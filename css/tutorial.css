@@ -25,12 +25,15 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 #tutorialProgress { display: flex; }
-#tutorialHome {
+:is(#tutorialContinue, #tutorialHome) {
     margin-top: 6px;
+    min-height: 44px;
     pointer-events: auto;
 }
-#tutorialOverlay:not(.speaking) #tutorialPrompt,
-#tutorialOverlay.dismissing #tutorialPrompt,
-#tutorialOverlay[data-step="done"] #tutorialPrompt,
+@media (max-width: 767px) {
+    :is(#tutorialContinue, #tutorialHome) { min-height: max(44px, calc(44px / var(--phone-zoom, 1))); }
+}
+#tutorialOverlay:not(.speaking) #tutorialContinue,
+#tutorialOverlay[data-step="done"] #tutorialContinue,
 #tutorialOverlay:not([data-step="done"]) #tutorialHome,
 #tutorialOverlay:not(.speaking) .lg-say { display: none; }

@@ -972,23 +972,38 @@ function pipeVerticalBounds(gap) {
 function spawnPipe(startX) {
     const px = (startX !== undefined) ? startX : width + 25 + Math.ceil(width * 0.03);
     const baseGap = pipeGapForLevel();   // просвет между верхней и нижней трубой: на старте чуть меньше, к Хард+ — как сейчас (234)
+    const options = tutorialSession ? (tutorialSession.lesson.pipePlan({ x: px, gap: baseGap }) ?? {}) : null;
+    let gap = baseGap;
+    if (options) {
+        const maxGap = Math.max(0, Math.floor(height - 38));
+        const plannedGap = Number.isFinite(options.gap) ? Math.round(options.gap) : baseGap;
+        gap = Math.max(Math.min(120, maxGap), Math.min(maxGap, plannedGap));
+    }
     const pipeWidth = 86;   // трубы примерно на 5% у́же (было 90) 
     // Проём выбирается так, чтобы шапки труб никогда не заходили под верхнюю и нижнюю панели (см. pipeVerticalBounds)
-    const vb = pipeVerticalBounds(baseGap);
-    const topHeight = vb.min + Math.floor(Math.random() * Math.max(1, vb.max - vb.min + 1));
-    const bottomHeight = height - (topHeight + baseGap);
+    const vb = pipeVerticalBounds(gap);
+    let topHeight = Number.isFinite(options?.lane)
+        ? Math.round(vb.min + (vb.max - vb.min) * Math.max(0, Math.min(1, options.lane)))
+        : vb.min + Math.floor(Math.random() * Math.max(1, vb.max - vb.min + 1));
+    if (options) {
+        const margin = Math.min(19, (height - gap) / 2);
+        topHeight = Math.max(margin, Math.min(height - gap - margin, topHeight));
+    }
 
     const pipe = {
         x: px,
         width: pipeWidth,
         top: topHeight,
-        gap: baseGap,
-        bottom: bottomHeight,
+        gap,
+        bottom: height - (topHeight + gap),
         passed: false
     };
+    if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
     pipes.push(pipe);
-    const itemType = tutorialSession ? tutorialSession.lesson.itemFor(pipe) : rollPipeItemType();
-    if (itemType) spawnPipeItem(pipe, itemType);
+    const itemType = options ? options.itemType : rollPipeItemType();
+    if (options ? ['music', 'stamina', 'drink', 'icecream', 'burger'].includes(itemType) : itemType) {
+        spawnPipeItem(pipe, itemType);
+    }
 }
 
 function rollPipeItemType() {
@@ -1120,7 +1135,10 @@ function spawnPipeItem(pipe, itemType) {
             radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
         });
     }
-    if (tutorialSession) pipe.tutorialItem = items[items.length - 1];
+    if (tutorialSession) {
+        pipe.tutorialItem = items[items.length - 1];
+        pipe.tutorialItem.tutorialDemo = ['drink', 'icecream', 'burger'].includes(itemType);
+    }
 }
 
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом

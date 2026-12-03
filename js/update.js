@@ -135,6 +135,10 @@ function update() {
     }
 
     if (invulnerableTime > 0) invulnerableTime -= dtMult;
+    if (tutorialSession && invulnerableTime <= 0 && lives <= 1 && startLives > lives) {
+        lives = Math.min(startLives, maxLives);
+        updateLivesHUD();
+    }
 
     updateBuffHUD();
 
@@ -178,7 +182,9 @@ function update() {
     
     // Расстояние между трубами меняется плавно: +14% при полном ускорении, -25% при полном замедлении (базовое расстояние чуть меньше: 262 вместо 275)
     const distMult = spacingFactor >= 1 ? 1 + (spacingFactor - 1) * (0.14 / 0.30) : 1 - (1 - spacingFactor) * (0.25 / 0.30);
-    let targetPipeDistance = 262 * distMult;
+    const practiceSpacing = tutorialSession?.lesson?.pipeSpacing;
+    const basePipeDistance = Number.isFinite(practiceSpacing) ? Math.max(180, Math.min(560, practiceSpacing)) : 262;
+    const targetPipeDistance = basePipeDistance * distMult;
 
     // Трубы, которые уже летят на экране, плавно сдвигаются ближе (замедление) или дальше (ускорение):
     // не нужно ждать, пока долетят новые трубы из-за края экрана
@@ -379,7 +385,7 @@ function update() {
                 stamina = Math.min(maxStamina, stamina + 15.0);   // коктейль
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+15% Сил', color: '#2DD4BF', icon: 'fa-martini-glass-citrus' };
-                it.extraFX = registerDrink();
+                it.extraFX = registerDrink(it.tutorialDemo);
             } else if (it.type === 'mocktail') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 10.0);   // пиво
@@ -400,7 +406,7 @@ function update() {
                 stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+20% Сил', color: '#B5E4FF', icon: 'fa-ice-cream' };
-                it.extraFX = registerIceCream();
+                it.extraFX = registerIceCream(it.tutorialDemo);
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
@@ -419,7 +425,7 @@ function update() {
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
                 updateLivesHUD(); StorageManager.save();
                 it.pendingFX = { target: 'heart', text: '+0.5 Жизни', color: '#F59E0B', icon: 'fa-burger' };
-                it.extraFX = registerJunkFood();
+                it.extraFX = registerJunkFood(it.tutorialDemo);
             } else if (it.type === 'hotdog') {
                 AudioFX.playCollect(true);
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
@@ -757,10 +763,12 @@ function renderBuffBar(bar, list) {
     });
 }
 
-function registerJunkFood() {
+function registerJunkFood(tutorialDemo = false) {
     if (shazamBusy()) return null;   // в ШАЗАМе не считается
+    const threshold = OVEREAT_TRIGGER + (window.skTrig ? skTrig('food') : 0);
+    if (tutorialSession && tutorialDemo) junkFoodCount = threshold - 1;
     junkFoodCount++;
-    if (junkFoodCount >= OVEREAT_TRIGGER + (window.skTrig ? skTrig('food') : 0)) {   // навык «Крепкий желудок»
+    if (junkFoodCount >= threshold) {   // навык «Крепкий желудок»
         junkFoodCount = 0;
         overeatTime = ADMIN_CFG.overeatSec * 60 * (window.skDur ? skDur('food') : 1);
         AudioFX.playOverEat();
@@ -770,10 +778,12 @@ function registerJunkFood() {
     return null;
 }
 
-function registerDrink() {
+function registerDrink(tutorialDemo = false) {
     if (shazamBusy()) return null;   // в ШАЗАМе не пьянеем и не считаем
+    const threshold = DRUNK_TRIGGER + (window.skTrig ? skTrig('drunk') : 0);
+    if (tutorialSession && tutorialDemo) drinkCount = threshold - 1;
     drinkCount++;
-    if (drinkCount >= DRUNK_TRIGGER + (window.skTrig ? skTrig('drunk') : 0)) {   // навык «Крепкая голова»
+    if (drinkCount >= threshold) {   // навык «Крепкая голова»
         drinkCount = 0;
         drunkTime = ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
         AudioFX.playDrunk();
@@ -990,7 +1000,7 @@ function handleHit(cause = 'Сова врезалась в трубу — это
     owl.vy = -3.8;
     updateLivesHUD(); StorageManager.save();
     triggerTopHUDPop('heart');
-    if (source === 'pipe' && Math.round((previousLives - lives) * 10) >= 10) tutorialSession?.lesson?.onPipeHit?.();
+    if (source === 'pipe' && previousLives > lives) tutorialSession?.lesson?.onPipeHit?.();
 }
 
 function handleStaminaDepletion() {

@@ -297,10 +297,12 @@ let FREEZE_TRIGGER = ADMIN_CFG.freezeEvery; // каждое N-е морожен�
 let iceCreamCount = 0;
 let freezeTime = 0;
 let currentFreezeFactor = 0.0;
-function registerIceCream() {
+function registerIceCream(tutorialDemo = false) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
+    const threshold = FREEZE_TRIGGER + (window.skTrig ? skTrig('cold') : 0);
+    if (tutorialSession && tutorialDemo) iceCreamCount = threshold - 1;
     iceCreamCount++;
-    if (iceCreamCount >= FREEZE_TRIGGER + (window.skTrig ? skTrig('cold') : 0)) {   // навык «Морозостойкость»: на 5-й ступени +1 мороженое
+    if (iceCreamCount >= threshold) {   // навык «Морозостойкость»: на 5-й ступени +1 мороженое
         iceCreamCount = 0;
         freezeTime = ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1);
         owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;

@@ -5,13 +5,19 @@
 // За каждый уровень — очко обучения (на каждом 5-м — два) и монеты, на каждом 5-м ещё и попытка.
 // Очки тратятся на навыки (как у учителей в «Готике» — ещё и монеты): у каждого навыка 5 ступеней, каждая дороже.
 const PF_KEY = 'bubo_profile', PG_KEY = 'bubo_prog', PS_KEY = 'bubo_stats';
-const PF_TUTORIAL_STEPS = ['flap', 'gate', 'feather', 'music', 'solo'];
+const PF_TUTORIAL_STEPS = ['flap', 'gate', 'music', 'feather', 'drunk', 'freeze', 'overeat', 'skills', 'practice', 'narrow'];
+const PF_TUTORIAL_STEP_VERSION = 2;
 function pfLoad(k, d) { try { const v = JSON.parse(BuboStorage.getItem(k)); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
 function pfStore(k, v) { try { BuboStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function pfGet() { const p = pfLoad(PF_KEY, null); return p && p.nick ? p : null; }
 function pfSet(p) { pfStore(PF_KEY, p); pfPlateSync(); }
 function pfTutorialStep(profile) {
-    return PF_TUTORIAL_STEPS.includes(profile?.tutorialStep) ? profile.tutorialStep : null;
+    const step = profile?.tutorialStep;
+    if (profile?.tutorialStepVersion === PF_TUTORIAL_STEP_VERSION) return PF_TUTORIAL_STEPS.includes(step) ? step : null;
+    if (profile?.tutorialStepVersion !== undefined) return null;
+    if (step === 'flap' || step === 'gate') return step;
+    if (step === 'music' || step === 'feather') return 'music';
+    return step === 'solo' ? 'drunk' : null;
 }
 let PG = Object.assign({ xp: 0, lvl: 1, pts: 0, sk: {} }, pfLoad(PG_KEY, {}));
 let PS = Object.assign({ q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' }, pfLoad(PS_KEY, {}));
