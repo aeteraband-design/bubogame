@@ -248,6 +248,11 @@ function drawScene() {
 let perfAvgDt = 16.7, perfSlowFrames = 0, perfCooldown = 240;
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
 function gameLoop(timestamp) {
+    if (container.inert || tutorialSession?.lesson?.paused) {
+        lastTime = 0;
+        requestAnimationFrame(gameLoop);
+        return;
+    }
     if (!lastTime) lastTime = timestamp;
     let dt = timestamp - lastTime;
     lastTime = timestamp;
@@ -282,6 +287,7 @@ function gameLoop(timestamp) {
     checkAttemptMilestone();
     flushHud();
     draw();
+    if (tutorialSession) tutorialSession.lesson?.afterFrame();
     requestAnimationFrame(gameLoop);
 }
 
@@ -299,6 +305,7 @@ function initMenuScenery() {
 }
 
 function startOrResumeFlight() {
+    if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры
@@ -469,6 +476,7 @@ function cutGameSfx() {
     } catch (e) {}
 }
 function returnToHome() {
+    if (tutorialSession) { tutorialSession.exit(); return; }
     const pausing = !!gameActive;   // пауза посреди полёта; иначе игра закончилась (победа, поражение) — в следующую ничего не переносим
     try { if (!pausing && typeof STORM !== 'undefined') STORM.pausedWx = null; } catch (e) {}
     // погода замирает вместе с игрой: запоминаем грозу как есть и вернём её при продолжении

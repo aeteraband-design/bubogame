@@ -1,0 +1,36 @@
+#tutorialFrame {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    z-index: 150;
+    visibility: hidden;
+}
+#tutorialFrame.ready { visibility: visible; }
+.needs-tutorial :is(#startBtn, #menuGoalCard, #understoodRulesBtn) { display: none !important; }
+.tutorial-flight #bottomHud { visibility: hidden; }
+.tutorial-flight #scoreBadge { display: none; }
+#tutorialOverlay {
+    position: absolute;
+    inset: 0;
+    z-index: 36;
+    pointer-events: none;
+}
+#gameContainer #tutorialOverlay .lg-say { z-index: 1; }
+#tutorialOverlay .lg-say-b { text-wrap: balance; }
+#tutorialOverlay .lg-say.below .lg-say-b::after { top: -8px; bottom: auto; transform: scaleY(-1); }
+#tutorialOverlay .lg-say.below .lg-say-b { transform-origin: var(--tx, 16px) -8px; }
+#tutorialControls {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+#tutorialProgress { display: flex; }
+#tutorialHome {
+    margin-top: 6px;
+    pointer-events: auto;
+}
+#tutorialOverlay:not(.speaking) #tutorialPrompt,
+#tutorialOverlay.dismissing #tutorialPrompt,
+#tutorialOverlay[data-step="done"] #tutorialPrompt,
+#tutorialOverlay:not([data-step="done"]) #tutorialHome,
+#tutorialOverlay:not(.speaking) .lg-say { display: none; }

@@ -5,6 +5,7 @@
 //  • главное меню — спрашиваем «Вы точно хотите выйти?».
 // После этого запись возвращается на место. Выход — только по «Да» (или повторным «назад» при открытом вопросе о выходе).
 (function () {
+    if (tutorialSession) return; // the owning game handles the single Android back-history entry
     const ST = { bubo: 'guard' };
     let exiting = false;
     // каждое обработанное «назад» снимает одну запись — сразу кладём новую (глубина истории не растёт)
@@ -103,6 +104,7 @@
     const quizTrap = () => { try { return typeof QS !== 'undefined' && (QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'pick'); } catch (e) { return false; } };
 
     function onBack() {
+        if (window.BuboTutorial?.back()) { arm(); return; }
         // идёт вопрос — назад не работает (js/quiz.js сам возвращает запись)
         if (quizTrap() && vis('quizModal')) return;
         if (isExitOpen()) { doExit(); return; }   // второй «назад» при открытом вопросе — выходим
@@ -132,6 +134,7 @@
     // Esc на компьютере — то же, что «назад», только без ухода со страницы
     window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape' || e.repeat) return;
+        if (window.BuboTutorial?.back()) return;
         if (isExitOpen()) { closeExit(true); return; }
         for (const [id, close] of WINDOWS) { if (vis(id)) { if (id === 'quizModal' && quizTrap()) return; try { close(); } catch (er) {} return; } }
     });

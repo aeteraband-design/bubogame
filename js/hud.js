@@ -408,6 +408,7 @@ function findArrivalTarget(targetType) {
 }
 function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, isBonus) {
     if (!fxLayer) return;
+    if (tutorialSession && targetType === 'music') targetType = 'other';
     // координаты мира → экран: учитываем увеличение мира и приближение камеры, иначе подсказка и шарик появляются левее и выше нужного места
     {
         const SK = viewScale * (typeof WORLD_K === 'number' ? WORLD_K : 1), cz = (typeof camZoom === 'number') ? camZoom : 1;
@@ -977,15 +978,20 @@ function spawnPipe(startX) {
     const topHeight = vb.min + Math.floor(Math.random() * Math.max(1, vb.max - vb.min + 1));
     const bottomHeight = height - (topHeight + baseGap);
 
-    pipes.push({
+    const pipe = {
         x: px,
         width: pipeWidth,
         top: topHeight,
         gap: baseGap,
         bottom: bottomHeight,
         passed: false
-    });
+    };
+    pipes.push(pipe);
+    const itemType = tutorialSession ? tutorialSession.lesson.itemFor(pipe) : rollPipeItemType();
+    if (itemType) spawnPipeItem(pipe, itemType);
+}
 
+function rollPipeItemType() {
     let itemType = 'question';
     const canSpawnFood = lives < maxLives;
     pipesSinceTheme++;
@@ -1093,6 +1099,11 @@ function spawnPipe(startX) {
     // редкий значок — «Опасные трубы» или «Водонапор» (что именно, решает случай): выпадает на месте обычного значка (не темы и не секретной звезды), когда набралось достаточно тем
     if (crystalPending && crystalTime <= 0 && !(typeof waterTime !== 'undefined' && waterTime > 0) && itemType !== 'secret' && !(CATEGORIES[itemType] && CATEGORIES[itemType].count)) { itemType = (typeof registerWater === 'function' && (crystalPending === 'water' || (crystalPending === true && Math.random() < 0.5))) ? 'water' : 'crystal'; crystalPending = false; }   // «Опасные трубы» или «Водонапор» — по плану
     if (typeof shazamBlockedType === 'function' && shazamBlockedType(itemType)) itemType = 'question';   // в ШАЗАМе щит, заморозка и т.п. на пути не появляются
+    return itemType;
+}
+
+function spawnPipeItem(pipe, itemType) {
+    const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     lastSpawnedItemType = itemType;
     const tokenRadius = 26;
     let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = Math.round(COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))] * (window.skCoinMul ? skCoinMul() : 1)); }   // навык «Монетный нюх»
@@ -1109,13 +1120,14 @@ function spawnPipe(startX) {
             radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
         });
     }
+    if (tutorialSession) pipe.tutorialItem = items[items.length - 1];
 }
 
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом
 const coinSpawns = { st: null, lastThemes: 0 };   // сколько раз монеты уже выпадали на каждой паре уровней
 function spawnInitialPipes() {
     const spawnLine = width + 25 + Math.ceil(width * 0.03);
-    const firstX = Math.min(spawnLine, owl.x + 383);
+    const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;
     while (px <= spawnLine) { spawnPipe(px); last = px; px += 262; }
     pipeDistanceTracker = Math.max(0, spawnLine - last);
@@ -1140,6 +1152,7 @@ function createTapRipple(clientX, clientY) {
 }
 
 function handleTap(e) {
+    if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap()) return;
     AudioFX.resume();
     if (e && e.clientX && e.clientY) {
         createTapRipple(e.clientX, e.clientY);
@@ -1166,12 +1179,14 @@ function handleTap(e) {
 
 window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'ArrowUp') {
+        if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
+        if (e.code === 'Space' && e.target.closest?.(tutorialSession ? 'button' : '#startBtn, #rulesTutorialBtn')) return;
         e.preventDefault(); handleTap({});
     }
 });
 
 container.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('#rulesModal') || e.target.closest('#adminModal') || e.target.closest('#gameOverModal') || e.target.closest('#rouletteModal') || e.target.closest('#winModal') || e.target.closest('#resetConfirmModal') || e.target.closest('#startScreen') || e.target.closest('#homeBtn') || e.target.closest('#musicToggleBtn')) return;
+    if (e.target.closest('#tutorialControls, #rulesModal, #adminModal, #gameOverModal, #rouletteModal, #winModal, #resetConfirmModal, #startScreen, #homeBtn, #musicToggleBtn')) return;
     if (!gameActive && !waitingFirstTap) return;
     handleTap(e);
 });

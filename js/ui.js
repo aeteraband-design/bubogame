@@ -16,20 +16,21 @@ function armAudioUnlock() {
 armAudioUnlock();
 // Игру свернули / ушли на другую вкладку: музыка затихает, а полёт ставится на паузу (открывается меню)
 function pauseIfHidden() {
+    if (tutorialSession?.lesson) { tutorialSession.lesson.freeze(); return; }
     let active = false;
     try { active = gameActive; } catch (e) {}
     if (active) returnToHome();
 }
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) { pauseIfHidden(); AudioFX.onHidden(); }
-    else AudioFX.onVisible();
+    else if (!container.inert) AudioFX.onVisible();
 });
 window.addEventListener('pagehide', pauseIfHidden);
 window.addEventListener('pagehide', () => AudioFX.onHidden());
 // отложенное сохранение (во время полёта) записываем сразу, если вкладку закрывают или сворачивают
 window.addEventListener('pagehide', () => { try { StorageManager.flushPending(); } catch (e) {} });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { try { StorageManager.flushPending(); } catch (e) {} } });
-window.addEventListener('pageshow', () => { if (!document.hidden) AudioFX.onVisible(); });
+window.addEventListener('pageshow', () => { if (!document.hidden && !container.inert) AudioFX.onVisible(); });
 // Если вкладку сворачивали и звук остановился — снова ждём касания
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden && AudioFX.ctx && AudioFX.ctx.state !== 'running') armAudioUnlock();

@@ -514,7 +514,7 @@ const StorageManager = {
         updateHUDAll();
 
         try {
-            if (typeof __firebase_config !== 'undefined') {
+            if (!tutorialSession && typeof __firebase_config !== 'undefined') {
                 const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
                 const { getAuth, signInWithCustomToken, signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
                 const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");

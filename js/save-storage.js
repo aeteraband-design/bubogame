@@ -1,5 +1,15 @@
-// Scripts cache progress in memory, so a save slot stays fixed until the page reloads.
+// The practice frame receives a fresh in-memory slot and the owner's display preferences.
+const tutorialSession = window.frameElement?.buboTutorial || null;
 const BuboStorage = (() => {
+    if (tutorialSession) {
+        const values = new Map(tutorialSession.preferences);
+        return Object.freeze({
+            activeVkId: '',
+            getItem(key) { return values.get(key) ?? null; },
+            setItem(key, value) { values.set(key, String(value)); },
+            removeItem(key) { values.delete(key); }
+        });
+    }
     const prefix = 'bubo-clean-vk-v1:';
     const sessionKey = prefix + 'active';
     const isVkId = (id) => typeof id === 'string' && id.length === 64 && /^[a-f0-9]+$/.test(id);

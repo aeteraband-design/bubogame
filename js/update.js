@@ -224,7 +224,8 @@ function update() {
             const effectiveTop = p.top + activeSqueeze;
             const effectiveBottom = p.bottom + activeSqueeze;
             if (owl.x + owl.radius > p.x && owl.x - owl.radius < p.x + p.width && (owl.y - owl.radius < effectiveTop || owl.y + owl.radius > height - effectiveBottom)) {
-                handleHit('Сова врезалась в трубу — это была последняя жизнь.');
+                if (tutorialSession) p.tutorialTouched = true;
+                handleHit('Сова врезалась в трубу — это была последняя жизнь.', 'pipe');
             }
         } else if (shieldTime > 0 && invulnerableTime <= 0 && !p.shieldPass) {
             // Щит: сердца не теряются, но сквозь трубу не пролететь — сова отскакивает, щит прогибается
@@ -972,36 +973,38 @@ function handleSecretRoulette(originX, originY) {
     })();
 }
 
-function handleHit(cause = 'Сова врезалась в трубу — это была последняя жизнь.') {
+function handleHit(cause = 'Сова врезалась в трубу — это была последняя жизнь.', source) {
     AudioFX.playHit();
     Haptics.hit();
 
-    if (lives <= 1.5) {
+    if (lives <= 1.5 && !tutorialSession) {
         lives = 0;
         updateLivesHUD();
         handleRunFailure(cause);
         return;
     }
 
-    lives = Math.round((lives - 1.0) * 10) / 10;
+    const previousLives = lives;
+    lives = Math.max(tutorialSession ? 1 : 0, Math.round((lives - 1.0) * 10) / 10);
     invulnerableTime = 130;
     owl.vy = -3.8;
     updateLivesHUD(); StorageManager.save();
     triggerTopHUDPop('heart');
+    if (source === 'pipe' && Math.round((previousLives - lives) * 10) >= 10) tutorialSession?.lesson?.onPipeHit?.();
 }
 
 function handleStaminaDepletion() {
     AudioFX.playHit();
     Haptics.hit();
 
-    if (lives <= 1.5) {
+    if (lives <= 1.5 && !tutorialSession) {
         lives = 0;
         updateLivesHUD();
         handleRunFailure('У совы закончились силы — это была последняя жизнь.');
         return;
     }
 
-    lives = Math.round((lives - 1.0) * 10) / 10;
+    lives = Math.max(tutorialSession ? 1 : 0, Math.round((lives - 1.0) * 10) / 10);
     stamina = maxStamina;
     invulnerableTime = 130;
     updateLivesHUD(); updateStaminaHUD(); StorageManager.save();

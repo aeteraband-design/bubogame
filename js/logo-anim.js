@@ -193,7 +193,7 @@
 
     function canRun() {
         const ss = document.getElementById('startScreen');
-        if (!ss || ss.classList.contains('hidden') || document.hidden) return false;
+        if (!ss || ss.classList.contains('hidden') || document.hidden || container.inert) return false;
         if (document.documentElement.classList.contains('booting') || window.__booting) return false;
         if (performance.now() < (window.__logoAnimHold || 0)) return false;   // после загрузки логотип сначала появляется джойстиком
         const cs = getComputedStyle(ss);
@@ -386,7 +386,12 @@
     ];
     const GREET = { id: 'hello', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
     // подсказка про кнопку внизу — с тем же названием, что сейчас на кнопке
-    const btnName = () => { const el = document.getElementById('startBtnLabel'); const t = ((el && el.textContent) || 'Начать полёт').trim().toLowerCase(); return (t.charAt(0).toUpperCase() + t.slice(1)).replace(/полет/g, 'полёт'); };
+    const btnName = () => {
+        if (document.documentElement.classList.contains('needs-tutorial')) return 'Пройти обучение';
+        const el = document.getElementById('startBtnLabel');
+        const t = ((el && el.textContent) || 'Начать полёт').trim().toLowerCase();
+        return (t.charAt(0).toUpperCase() + t.slice(1)).replace(/полет/g, 'полёт');
+    };
     const START = { id: 'start', text: () => `Жми «${btnName()}» внизу экрана!` };
     const NOATT = [
         { id: 'na1', text: 'Попытки на сегодня кончились. Новые будут завтра!' },
@@ -411,7 +416,7 @@
         return HINTS.find(h => h.id === id) || null;
     }
     const sst = document.createElement('style');
-    const Q = '#startScreen > .menu-logo-wrap ';
+    const Q = ':is(#startScreen > .menu-logo-wrap, #tutorialOverlay) ';
     sst.textContent = '#startScreen > .menu-logo-wrap{isolation:isolate}'
         // облачко живёт ЗА плиткой логотипа: вылетает из-за неё и прячется обратно
         + Q + '.lg-say{position:absolute;z-index:-1;pointer-events:none;width:0;height:0}'

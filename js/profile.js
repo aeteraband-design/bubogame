@@ -5,10 +5,14 @@
 // За каждый уровень — очко обучения (на каждом 5-м — два) и монеты, на каждом 5-м ещё и попытка.
 // Очки тратятся на навыки (как у учителей в «Готике» — ещё и монеты): у каждого навыка 5 ступеней, каждая дороже.
 const PF_KEY = 'bubo_profile', PG_KEY = 'bubo_prog', PS_KEY = 'bubo_stats';
+const PF_TUTORIAL_STEPS = ['flap', 'gate', 'feather', 'music', 'solo'];
 function pfLoad(k, d) { try { const v = JSON.parse(BuboStorage.getItem(k)); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
 function pfStore(k, v) { try { BuboStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function pfGet() { const p = pfLoad(PF_KEY, null); return p && p.nick ? p : null; }
 function pfSet(p) { pfStore(PF_KEY, p); pfPlateSync(); }
+function pfTutorialStep(profile) {
+    return PF_TUTORIAL_STEPS.includes(profile?.tutorialStep) ? profile.tutorialStep : null;
+}
 let PG = Object.assign({ xp: 0, lvl: 1, pts: 0, sk: {} }, pfLoad(PG_KEY, {}));
 let PS = Object.assign({ q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' }, pfLoad(PS_KEY, {}));
 if (!PG.sk || typeof PG.sk !== 'object') PG.sk = {};
@@ -266,6 +270,20 @@ let pfPlateAv = '';
 function pfPlateSync() {
     pfPlateBuild(); if (!pfPlate) return;
     const p = pfGet(), ss = document.getElementById('startScreen');
+    const needsTutorial = !!p?.tutorialPending;
+    document.documentElement.classList.toggle('needs-tutorial', needsTutorial);
+    const menuLesson = document.getElementById('menuTutorialBtn');
+    menuLesson.classList.toggle('hidden', !needsTutorial);
+    const rulesLesson = document.getElementById('rulesTutorialBtn');
+    rulesLesson.classList.toggle('sec', !needsTutorial);
+    rulesLesson.classList.toggle('btn-bubo', needsTutorial);
+    rulesLesson.classList.toggle('tutorial-primary', needsTutorial);
+    const lessonLabel = pfTutorialStep(p) ? 'Продолжить обучение' : 'Пройти обучение';
+    const menuLabel = document.getElementById('menuTutorialLabel') || menuLesson.querySelector('span > span');
+    const rulesLabel = document.getElementById('rulesTutorialLabel') ||
+        [...rulesLesson.childNodes].find(node => node.nodeType === 3 && node.textContent.trim());
+    if (menuLabel && menuLabel.textContent !== lessonLabel) menuLabel.textContent = lessonLabel;
+    if (rulesLabel && rulesLabel.textContent !== lessonLabel.toUpperCase()) rulesLabel.textContent = lessonLabel.toUpperCase();
     pfPlate.classList.toggle('hidden', !p); if (ss) ss.classList.toggle('has-prof', !!p);
     if (!p) return;
     pfTheme(pfPlate, p.av);
@@ -435,7 +453,7 @@ function auSaveVkNick(nick) {
         // Another tab may have created this profile while the nickname form was open.
         const existing = JSON.parse(BuboStorage.getForVk(auVkId, PF_KEY));
         if (!existing?.nick) {
-            BuboStorage.setForVk(auVkId, PF_KEY, JSON.stringify({ nick, av: 'normal', created: Date.now(), vk: true }));
+            BuboStorage.setForVk(auVkId, PF_KEY, JSON.stringify({ nick, av: 'normal', created: Date.now(), vk: true, tutorialPending: true }));
         }
         auSelectVk(auVkId);
     } catch (e) { auBad('nick', AU_VK_SAVE_ERROR); }
@@ -470,7 +488,7 @@ async function auSubmit() {
     auBusy = true;
     const ph = await pfHash(pass);
     auBusy = false;
-    pfSet({ nick, mail, ph, av: auAv, created: Date.now(), vk: false });
+    pfSet({ nick, mail, ph, av: auAv, created: Date.now(), vk: false, tutorialPending: true });
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     closeAuth();
     pfWelcome(nick);
@@ -803,6 +821,7 @@ function profResetAll() {
 
 // после экрана загрузки: нет профиля — сначала регистрация, есть — плашка игрока в меню
 (function () {
+    if (tutorialSession) return;
     pfPlateSync();
     const interrupted = location.hash === '#vk-login-interrupted';
     if (interrupted) history.replaceState(history.state, '', location.pathname + location.search);
