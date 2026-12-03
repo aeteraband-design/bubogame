@@ -766,11 +766,12 @@ function renderBuffBar(bar, list) {
 function registerJunkFood(tutorialDemo = false) {
     if (shazamBusy()) return null;   // в ШАЗАМе не считается
     const threshold = OVEREAT_TRIGGER + (window.skTrig ? skTrig('food') : 0);
-    if (tutorialSession && tutorialDemo) junkFoodCount = threshold - 1;
+    const demo = tutorialSession && tutorialDemo;
+    if (demo) junkFoodCount = threshold - 1;
     junkFoodCount++;
     if (junkFoodCount >= threshold) {   // навык «Крепкий желудок»
         junkFoodCount = 0;
-        overeatTime = ADMIN_CFG.overeatSec * 60 * (window.skDur ? skDur('food') : 1);
+        overeatTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.overeatSec * 60 * (window.skDur ? skDur('food') : 1);
         AudioFX.playOverEat();
         Haptics.powerup();
         return { target: 'other', text: 'Вы переели!', color: '#FB923C', icon: 'fa-burger' };
@@ -781,11 +782,12 @@ function registerJunkFood(tutorialDemo = false) {
 function registerDrink(tutorialDemo = false) {
     if (shazamBusy()) return null;   // в ШАЗАМе не пьянеем и не считаем
     const threshold = DRUNK_TRIGGER + (window.skTrig ? skTrig('drunk') : 0);
-    if (tutorialSession && tutorialDemo) drinkCount = threshold - 1;
+    const demo = tutorialSession && tutorialDemo;
+    if (demo) drinkCount = threshold - 1;
     drinkCount++;
     if (drinkCount >= threshold) {   // навык «Крепкая голова»
         drinkCount = 0;
-        drunkTime = ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
+        drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
         AudioFX.playDrunk();
         Haptics.powerup();
         return { target: 'other', text: 'Вы опьянели!', color: '#2DD4BF', icon: 'fa-martini-glass-citrus' };

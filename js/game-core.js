@@ -284,6 +284,7 @@ let currentDifficultySqueeze = 0.0;
 let lastBuffStateKey = '';
 
 // --- Новые состояния: Переедание и Опьянение ---
+const TUTORIAL_EFFECT_FRAMES = 300;
 let OVEREAT_TRIGGER = ADMIN_CFG.overeatEvery;      // каждая N-я порция вредной еды вызывает переедание
 let DRUNK_TRIGGER = ADMIN_CFG.drunkEvery;        // каждый N-й коктейль (любого вида) вызывает опьянение
 let junkFoodCount = 0;
@@ -300,11 +301,12 @@ let currentFreezeFactor = 0.0;
 function registerIceCream(tutorialDemo = false) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
     const threshold = FREEZE_TRIGGER + (window.skTrig ? skTrig('cold') : 0);
-    if (tutorialSession && tutorialDemo) iceCreamCount = threshold - 1;
+    const demo = tutorialSession && tutorialDemo;
+    if (demo) iceCreamCount = threshold - 1;
     iceCreamCount++;
     if (iceCreamCount >= threshold) {   // навык «Морозостойкость»: на 5-й ступени +1 мороженое
         iceCreamCount = 0;
-        freezeTime = ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1);
+        freezeTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1);
         owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;
         AudioFX.playFreeze();
         spawnIceBurst('freeze');

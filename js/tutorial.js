@@ -295,7 +295,7 @@ function startLesson() {
     function checkPickup(pickup, ahead) {
         if (pickupCaught) {
             if (pickup.timer() > 0) return;
-            recoverAfter ??= passed + 1;
+            recoverAfter ??= passed + 3;
             if (passed >= recoverAfter) nextPickupStage();
             return;
         }
