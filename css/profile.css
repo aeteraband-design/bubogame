@@ -49,7 +49,6 @@
     background: rgba(20, 3, 38, .25); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
 #authModal.hidden, #profModal.hidden { display: none; }
 #authModal { z-index: 47; }
-#authWin .pf-main:disabled { opacity: .7; cursor: progress; }
 #authWin, #pfWin { position: relative; width: 100%; max-width: 380px; zoom: var(--menu-zoom, 1); max-height: calc((100dvh - 24px) / var(--menu-zoom, 1));
     overflow-x: hidden; overflow-y: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
     border-radius: 28px; padding: 18px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px; font-family: Onest, sans-serif; color: #fff; text-align: left;
@@ -57,7 +56,6 @@
     background: radial-gradient(110% 40% at 50% -8%, color-mix(in srgb, var(--pfC) 26%, transparent), transparent 62%), radial-gradient(80% 36% at 0% 106%, color-mix(in srgb, var(--pfS) 14%, transparent), transparent 60%), rgba(29, 9, 54, .97);
     border-color: color-mix(in srgb, var(--pfC) 45%, transparent); }
 @supports not (height: 100dvh) { #authWin, #pfWin { max-height: calc((100vh - 24px) / var(--menu-zoom, 1)); } }
-#authWin:focus { outline: none; }
 #authWin::-webkit-scrollbar, #pfWin::-webkit-scrollbar { display: none; }
 #authWin > *, #pfWin > * { flex-shrink: 0; }
 #pfWin { max-width: 400px; overflow: hidden; height: min(calc((100dvh - 24px) / var(--menu-zoom, 1)), 860px); }
@@ -121,7 +119,10 @@ html.menu-pc #pfWin { max-width: calc(min(520px, 100vw - 48px) / var(--menu-zoom
 .pf-vk { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 12px 10px; border-radius: 16px; cursor: pointer;
     font: 800 13px/1 Onest, sans-serif; color: #fff; background: #0077FF; border: 1px solid rgba(147, 197, 253, .6); box-shadow: 0 0 12px rgba(0, 119, 255, .35); transition: transform .12s; }
 .pf-vk:active { transform: scale(.97); }
+.pf-vk[hidden] { display: none; }
 .pf-vk .vk-l { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 7px; background: #fff; color: #0077FF; font: 900 11px/1 Onest, sans-serif; letter-spacing: -.02em; }
+.pf-vk-status { text-align: center; font-weight: 600; font-size: 13px; line-height: 1.4; color: #DDD6FE; }
+#auVkWidget iframe { max-width: 100%; }
 .pf-link { text-align: center; font-weight: 600; font-size: 12px; color: #C4B5FD; }
 .pf-link button { font: inherit; font-weight: 800; color: var(--pfS); background: none; border: 0; padding: 4px; cursor: pointer; }
 .pf-note { display: flex; gap: 9px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: rgba(20, 3, 38, .55); border: 1px solid color-mix(in srgb, var(--pfS) 28%, transparent);

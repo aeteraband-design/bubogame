@@ -45,28 +45,20 @@
             rowDef('questionsPerAttempt', 'За +1 попытку', '', 'fa-circle-question', '#FE7600', (n) => ruPlural(n, ['вопрос', 'вопроса', 'вопросов'])),
             rowDef('maxLives', 'Макс. сердечек', '', 'fa-heart', '#EF4444', (n) => ruPlural(n, ['сердечко', 'сердечка', 'сердечек'])),
             rowDef('stormFreq', 'Частота гроз', '', 'fa-cloud-rain', '#93C5FD', (n) => ['редко', 'по умолчанию', 'часто', 'очень часто'][n] || ''),
-            rowDef('crystalFreq', 'Огонь и водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1-1-2-2-3-3 по уровням', 'раз за уровень', '2 раза за уровень'][n] || ''),
+            rowDef('crystalFreq', 'Опасные трубы / Водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1-1-2-2-3-3 по уровням', 'раз за уровень', '2 раза за уровень'][n] || ''),
         ]
     };
     let tab = 'themes';
-    let quizPreviewLevel = '';
 
-    function themeRows(district) {
-        const journey = window.BuboJourney;
-        const themes = window.BuboCampaignTopics.districtTopics(district);
-        return journey.themeKeys().map((key, index) => {
-            const theme = themes[index];
-            return rowDef('districtThemes.' + district + '.' + key, theme.name, '', theme.faClass, theme.color,
-                (n) => ruPlural(n, ['значок', 'значка', 'значков']));
+    function themeRows() {
+        return Object.keys(ADMIN_DEFAULTS.themes).map((k) => {
+            const c = CATEGORIES[k] || {};
+            return rowDef('themes.' + k, c.name || k, '', c.faClass || 'fa-star', c.color || '#fff', (n) => ruPlural(n, ['значок', 'значка', 'значков']));
         });
     }
-    const isThemeRow = key => key.startsWith('districtThemes.');
-    function getVal(key) {
-        if (!isThemeRow(key)) return ADMIN_CFG[key];
-        const [, district, slot] = key.split('.');
-        return window.BuboJourney.themeQuota(slot, district);
-    }
-    const specOf = key => isThemeRow(key) ? ADMIN_SPEC.theme : ADMIN_SPEC[key];
+    const getVal = (k) => k.indexOf('themes.') === 0 ? ADMIN_CFG.themes[k.slice(7)] : ADMIN_CFG[k];
+    const specOf = (k) => k.indexOf('themes.') === 0 ? ADMIN_SPEC.theme : ADMIN_SPEC[k];
+
     function rowHtml(r) {
         const v = getVal(r.k);
         return `<div class="adm-row" data-k="${r.k}">
@@ -80,6 +72,7 @@
     function renderTabs() {
         tabsEl.innerHTML = TABS.map((t) => `<button type="button" class="adm-tab${t.id === tab ? ' on' : ''}" data-tab="${t.id}"><i class="fa-solid ${t.icon}"></i><span>${t.name}</span></button>`).join('');
     }
+    function themesTotal() { return Object.keys(ADMIN_CFG.themes).reduce((a, k) => a + ADMIN_CFG.themes[k], 0); }
     // ===== Вкладка «Тест»: сова на звёздном небе — накидываем эффекты (можно несколько сразу) и смотрим, как она выглядит в игре =====
     // Рисуется настоящими функциями игры (owl.draw, drawFrozenOwl, звёздочки ускорения, щит, свечение пера). Игровое состояние на время
     // отрисовки подменяется и сразу возвращается обратно, так что на саму игру предпросмотр не влияет.
@@ -157,55 +150,29 @@
             owl.x = sv.x; owl.y = sv.y; owl.rotation = sv.rotation; owl.visible = sv.visible; owl.lean = sv.lean; owl.boostK = sv.boostK; owl.spinAngle = sv.spinAngle; owl.wing = sv.wing; owl.radius = sv.radius;
         }
     }
-    function bonusPlaytestHtml() {
-        if (typeof FlightQuizBonus === 'undefined') return '';
-        const status = FlightQuizBonus.status();
-        const enabled = status.enabled ? 'ВКЛ' : 'ВЫКЛ';
-        const thematic = status.thematicEnabled ? 'ВКЛ' : 'ВЫКЛ';
-        return '<div class="adq-acts">'
-            + '<button type="button" class="adq-btn" data-playtest="enabled" aria-pressed="' + status.enabled + '">Бонусы за полёт · ' + enabled + '</button>'
-            + '<button type="button" class="adq-btn" data-playtest="thematic" aria-pressed="' + !!status.thematicEnabled + '">Пробные темы · ' + thematic + '</button>'
-            + '</div><div class="adq-acts"><button type="button" class="adq-btn" data-playtest="copy">Скопировать замеры</button></div>'
-            + '<div class="adm-sum"><span>Тестовый доступ до перезагрузки</span><b id="admQuizPreview" role="status">'
-            + (quizPreviewLevel ? qzLevel(quizPreviewLevel).name : 'Выключен') + '</b></div>'
-            + '<div class="adq-acts"><button type="button" class="adq-btn" data-playtest="preview-m">Средне</button>'
-            + '<button type="button" class="adq-btn" data-playtest="preview-x">Сложно</button>'
-            + '<button type="button" class="adq-btn" data-playtest="preview-off">Закрыть доступ</button></div>';
-    }
     function renderBody() {
         const rb = $('admReset'); if (rb) rb.style.display = (tab === 'test' || tab === 'quiz') ? 'none' : '';
         if (tab === 'test') { renderTest(); return; }
-        if (tab === 'quiz') { prevStop(); body.innerHTML = bonusPlaytestHtml() + ROWS.quiz.map(rowHtml).join('') + (typeof quizAdminHtml === 'function' ? quizAdminHtml() : ''); body.scrollTop = 0; if (typeof quizAdminMount === 'function') quizAdminMount(body); return; }
+        if (tab === 'quiz') { prevStop(); body.innerHTML = ROWS.quiz.map(rowHtml).join('') + (typeof quizAdminHtml === 'function' ? quizAdminHtml() : ''); body.scrollTop = 0; if (typeof quizAdminMount === 'function') quizAdminMount(body); return; }
         prevStop();
-        const journey = window.BuboJourney;
+        const rows = tab === 'themes' ? themeRows() : ROWS[tab];
         let h = '';
-        if (tab === 'themes') {
-            for (const { id, name } of journey.districts()) {
-                h += '<div class="adm-sum"><span>' + name + ' · значков</span><b id="admTotal-' + id + '">' + journey.districtTotal(id) + '</b></div>';
-                h += themeRows(id).map(rowHtml).join('');
-            }
-        } else h += ROWS[tab].map(rowHtml).join('');        if (tab === 'game') h += `<div class="adq-acts"><button type="button" class="adq-btn" data-g="coins"><i class="fa-solid fa-coins"></i>+1000 монет</button><button type="button" class="adq-btn" data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень совы</button></div>`
+        if (tab === 'themes') h += `<div class="adm-sum"><span>Всего тем для победы</span><b id="admTotal">${themesTotal()}</b></div>`;
+        h += rows.map(rowHtml).join('');
+        if (tab === 'game') h += `<div class="adq-acts"><button type="button" class="adq-btn" data-g="coins"><i class="fa-solid fa-coins"></i>+1000 монет</button><button type="button" class="adq-btn" data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень совы</button></div>`
             + `<div class="adq-acts"><button type="button" class="adq-btn" data-g="spin1"><i class="fa-solid fa-dice"></i>+1 вращение рулетки</button><button type="button" class="adq-btn" data-g="spin5"><i class="fa-solid fa-dice"></i>+5 вращений</button></div>`
-            + '<section class="adm-flight-test" aria-label="Тестовый полёт"><div class="adm-sum"><label for="admFlightDifficulty">Тестовый полёт</label>'
-            + '<select id="admFlightDifficulty" class="adq-btn">' + DIFF_LEVELS.map((level, index) =>
-                '<option value="' + index + '">' + level.name + '</option>').join('') + '</select></div>'
-            + '<p id="admFlightTestStatus" role="status">Отдельная вкладка с тестовым сохранением.</p>'
-            + journey.districts().map(({ id, name }) =>
-                '<div class="adq-acts"><button type="button" class="adq-btn" data-g="flight-' + id + '">' + name + '</button>'
-                    + '<button type="button" class="adq-btn" data-g="stage-boss-' + id + '" aria-label="Босс · ' + name + '">Босс</button></div>').join('') + '</section>'
             + `<div class="adq-acts"><button type="button" class="adq-btn" data-g="out"><i class="fa-solid fa-right-from-bracket"></i>Выйти из админки</button></div>`;
         body.innerHTML = h;
         body.scrollTop = 0;
     }
     function refreshRow(k) {
-        const district = isThemeRow(k) ? k.split('.')[1] : '';
-        const rows = district ? themeRows(district) : ROWS[tab];
+        const rows = tab === 'themes' ? themeRows() : ROWS[tab];
         const r = rows.find((x) => x.k === k); if (!r) return;
         const el = body.querySelector(`.adm-row[data-k="${k}"]`); if (!el) return;
         const v = getVal(k);
         el.querySelector('.adm-num').textContent = v;
         el.querySelector('.adm-unit').textContent = r.unit(v);
-        const tot = $('admTotal-' + district); if (tot) tot.textContent = window.BuboJourney.districtTotal(district);
+        const tot = $('admTotal'); if (tot) tot.textContent = themesTotal();
     }
     function change(k, d) {
         const sp = specOf(k); if (!sp) return;
@@ -214,10 +181,7 @@
         let nv = Math.round((cur + d * sp[2]) / sp[2]) * sp[2];
         nv = Math.max(sp[0], Math.min(sp[1], nv));
         if (nv === cur) return;
-        if (isThemeRow(k)) {
-            const [, district, slot] = k.split('.');
-            cfg.districtThemes[district][slot] = nv;
-        } else cfg[k] = nv;
+        if (k.indexOf('themes.') === 0) cfg.themes[k.slice(7)] = nv; else cfg[k] = nv;
         window.applyAdminConfig(cfg);
         refreshRow(k);
     }
@@ -227,7 +191,7 @@
         const oldMax = MAX_ATTEMPTS, oldStorm = (ADMIN_CFG && ADMIN_CFG.stormFreq) | 0;
         ADMIN_CFG = normalizeAdminCfg(cfgIn);
         try { if (typeof wxAdminFreqChanged === 'function') wxAdminFreqChanged(oldStorm, ADMIN_CFG.stormFreq | 0); } catch (e) {}
-        try { BuboSaveStorage.setItem(ADMIN_KEY, JSON.stringify(ADMIN_CFG)); } catch (e) {}
+        try { BuboStorage.setItem(ADMIN_KEY, JSON.stringify(ADMIN_CFG)); } catch (e) {}
         MAX_ATTEMPTS = ADMIN_CFG.attempts;
         if (!hasStartedCampaign) { maxLives = ADMIN_CFG.maxLives; lives = Math.min(lives, maxLives); }   // новая игра — сразу новый максимум сердечек
         QUESTIONS_PER_ATTEMPT = ADMIN_CFG.questionsPerAttempt;
@@ -238,6 +202,7 @@
         for (const k in ADMIN_CFG.themes) {
             if (!CATEGORIES[k]) continue;
             CATEGORIES[k].count = ADMIN_CFG.themes[k];
+            if (collected && collected[k] > CATEGORIES[k].count) collected[k] = CATEGORIES[k].count;
         }
         TOTAL_THEMES = Object.keys(CATEGORIES).reduce((a, k) => a + (CATEGORIES[k].count || 0), 0);
         if (attempts === oldMax) attempts = MAX_ATTEMPTS;                        // игра ещё не начата — берём новое число попыток
@@ -245,7 +210,6 @@
         syncAll();
     };
     function syncAll() {
-        window.BuboJourney.syncTopicUnlocks();
         syncRulesCfg();
         try { renderLivesHUD(); } catch (e) {}
         try { renderRulesGoal(); } catch (e) {}
@@ -267,27 +231,19 @@
     //  ПРОГРЕСС — игра с нуля, как в новый день у нового игрока: попытки, темы, вопросы дня, монеты, вращения, уровень совы, навыки, статистика, запас.
     //             Профиль (ник, аватар) и настройки админки остаются;
     //  АДМИНКА  — только настройки админки к стандартным;
-    //  ВСЁ      — сброс игры и админки, затем выход на экран входа. Данные для входа сохраняются.
-    function admResetProgress(resetSettings = false) {
-        if (window.BuboJourney?.reloadIfOutdated()) return false;
-        if (resetSettings) admResetCfg();
-        window.BuboCampaign?.reset();
-        window.BuboJourney?.resetRoute({ retainRewards: false });
-        if (typeof qzSetAdminPreview === 'function') qzSetAdminPreview('');
-        quizPreviewLevel = '';
+    //  ВСЁ      — и то и другое, и выход из профиля: снова регистрация, как при первом запуске.
+    function admResetProgress() {
         try { resetEntireGame({ attempts: MAX_ATTEMPTS }); playDay = todayKey(); zeroDay = ''; } catch (er) {}
         try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
-        try { BuboSaveStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку
+        try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку
+        try { BuboStorage.removeItem('bubo_goal_hidden'); } catch (er) {}   // «Цель полёта» тоже снова покажется
         try { if (typeof coinsSet === 'function') coinsSet(0); } catch (er) {}
-        try { ['bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboSaveStorage.removeItem(k)); } catch (er) {}
+        try { ['bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
         try { if (typeof quizMenuBadge === 'function') quizMenuBadge(); } catch (er) {}
         try { if (typeof profResetProgress === 'function') profResetProgress(); } catch (er) {}   // уровень совы, навыки, статистика и запас — с нуля
         try { if (typeof quizResetSeen === 'function') quizResetSeen(); } catch (er) {}
-        try { rouletteSpins = 0; roulettePending = null; campaignSpinReceipts = []; if (typeof rwUpdateUI === 'function') rwUpdateUI(); } catch (er) {}
-        try { if (typeof qzSaveAttempt === 'function') qzSaveAttempt(null); } catch (er) {}
-        try { if (typeof FlightQuizBonus !== 'undefined') FlightQuizBonus.reset(); } catch (er) {}
+        try { rouletteSpins = 0; if (typeof rwUpdateUI === 'function') rwUpdateUI(); } catch (er) {}
         try { StorageManager.save(); updateHUDAll(); updateMenuVisibility(); } catch (er) {}
-        return true;
     }
     function admResetCfg() { try { window.applyAdminConfig(ADMIN_DEFAULTS); renderBody(); } catch (er) {} }
     function admTwoTap(id, label, run) {
@@ -305,16 +261,11 @@
     admTwoTap('admAttBtn', 'ПРОГРЕСС', admResetProgress);
     admTwoTap('admCfgBtn', 'АДМИНКА', admResetCfg);
     admTwoTap('admAllBtn', 'ВСЁ', () => {
-        if (!admResetProgress(true)) return;
-        try {
-            BuboSaveStorage.removeItem('bubo_inv_side');
-            BuboSaveStorage.removeItem('bubo_goal_hidden');
-            BuboSaveStorage.removeItem('bubo_hello_day');
-            if (!BuboLocalProfiles.activeId) BuboSaveStorage.removeItem('bubo_profile');
-        } catch (error) {}
-        if (!BuboLocalProfiles.select('ask', true)) return;
-        StorageManager.flushPending();
-        window.location.reload();
+        admResetCfg(); admResetProgress();
+        try { if (typeof profResetAll === 'function') profResetAll(); } catch (er) {}
+        try { BuboStorage.removeItem('bubo_inv_side'); } catch (er) {}
+        // окно админки закрываем — сразу регистрация, как при первом запуске
+        setTimeout(() => { try { close(); } catch (er) { modal.classList.add('hidden'); } try { if (typeof openAuth === 'function') openAuth('reg'); } catch (er) {} }, 600);
     });
     // кнопка неактивна, пока сбрасывать нечего: игра как новая (попытки полные, прогресса и вопросов дня нет)
     function admResetSync() {
@@ -322,12 +273,7 @@
         let fresh = false;
         try {
             const d = typeof quizDay === 'function' ? quizDay() : { ids: [] };
-            const pendingQuestion = typeof qzReadAttempt === 'function' && qzReadAttempt();
-            const bonusQuestions = typeof FlightQuizBonus !== 'undefined' && FlightQuizBonus.status().available;
-            fresh = attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0
-                && !d.ids.length && !d.cur && !pendingQuestion && !bonusQuestions
-                && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !roulettePending
-                && !(typeof PG !== 'undefined' && PG.xp);
+            fresh = attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !d.ids.length && !d.cur && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
         } catch (er) {}
         ab.disabled = fresh;
         ab.style.opacity = fresh ? '.4' : ''; ab.style.pointerEvents = fresh ? 'none' : ''; ab.style.filter = fresh ? 'saturate(.4)' : '';
@@ -344,66 +290,9 @@
             try { rwUpdateUI(); StorageManager.save(); } catch (er) {}
             b.innerHTML = '<i class="fa-solid fa-check"></i>Вращений: ' + rouletteSpins;
         }
-        else if (b.dataset.g.startsWith('flight-')) {
-            const difficulty = Number($('admFlightDifficulty').value);
-            const save = window.BuboJourney.testFlightSave(b.dataset.g.slice(7), difficulty);
-            if (!save) return;
-            const opened = BuboLocalProfiles.openTestFlight({
-                bubo_wipe: BuboSaveStorage.getItem('bubo_wipe'),
-                [ADMIN_KEY]: JSON.stringify(ADMIN_CFG),
-                [StorageManager.LOCAL_KEY]: JSON.stringify(save),
-                bubo_campaign_first_map_v1: JSON.stringify({ version: 1, seed: 1, stage: 1, pending: [] })
-            });
-            $('admFlightTestStatus').textContent = opened ? 'Тестовый полёт открыт в отдельной вкладке.'
-                : 'Браузер не открыл вкладку. Разреши всплывающие окна и попробуй ещё раз.';
-        }
-        else if (b.dataset.g.startsWith('stage-')) {
-            close();
-            if (!window.BuboCampaign?.setStageForTest(b.dataset.g.slice(6))) openReal();
-        }
-        else if (b.dataset.g === 'out') { try { BuboSaveStorage.removeItem(AUTH); } catch (er) {} close(); }
+        else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); }
     });
-    body.addEventListener('click', async (e) => {
-        const b = e.target.closest('[data-playtest]'); if (!b || tab !== 'quiz') return;
-        const action = b.dataset.playtest;
-        if (action.startsWith('preview-')) {
-            if (typeof qzSetAdminPreview !== 'function') return;
-            const level = action.slice(8);
-            if (qzSetAdminPreview(level === 'off' ? '' : level)) {
-                quizPreviewLevel = level === 'off' ? '' : level;
-                $('admQuizPreview').textContent = level === 'off' ? 'Выключен' : qzLevel(level).name;
-            }
-            return;
-        }
-        if (action === 'copy') {
-            const json = window.BuboPlaytest.export();
-            try {
-                await navigator.clipboard.writeText(json);
-                b.textContent = 'Замеры скопированы';
-            } catch (er) {
-                let field = body.querySelector('#admPlaytestExport');
-                if (!field) {
-                    field = document.createElement('textarea');
-                    field.id = 'admPlaytestExport';
-                    field.readOnly = true;
-                    field.setAttribute('aria-label', 'Данные замеров');
-                    b.parentElement.insertAdjacentElement('afterend', field);
-                }
-                field.value = json;
-                field.focus();
-                field.select();
-            }
-            return;
-        }
-        const status = FlightQuizBonus.status();
-        if (action === 'enabled') FlightQuizBonus.configure({ enabled: !status.enabled });
-        if (action === 'thematic') FlightQuizBonus.configure({ thematic: !status.thematicEnabled });
-        const next = FlightQuizBonus.status();
-        window.BuboPlaytest.record('experiment', { enabled: next.enabled, thematic: next.thematicEnabled });
-        renderBody();
-        body.querySelector('[data-playtest="' + action + '"]')?.focus();
-    });
-    // вкладка «Вопросы»: сброс показанных и дневного лимита
+    // вкладка «Вопросы»: сброс показанных и портал прямо сейчас (для проверки)
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-q]'); if (!b || tab !== 'quiz') return;
         if (b.dataset.q === 'reset') { quizResetSeen(); renderBody(); }
@@ -483,7 +372,7 @@
             login.querySelector('form').addEventListener('submit', (e) => {
                 e.preventDefault();
                 const u = login.querySelector('#alU').value.trim().toLowerCase(), p = login.querySelector('#alP').value.trim();
-                if (u === 'admin' && p === '19881988') { try { BuboSaveStorage.setItem(AUTH, '1'); } catch (er) {} login.classList.add('hidden'); openReal(); }
+                if (u === 'admin' && p === '19881988') { try { BuboStorage.setItem(AUTH, '1'); } catch (er) {} login.classList.add('hidden'); openReal(); }
                 else { login.querySelector('#alE').textContent = 'Неверный логин или пароль'; const b = login.querySelector('.al-box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); }
             });
         }
@@ -491,19 +380,13 @@
         login.classList.remove('hidden');
         setTimeout(() => { try { login.querySelector('#alU').focus(); } catch (er) {} }, 50);
     };
-    const open = (e) => { if (e) e.stopPropagation(); let ok = false; try { ok = BuboSaveStorage.getItem(AUTH) === '1'; } catch (er) {} if (ok) openReal(); else showLogin(); };
+    const open = (e) => { if (e) e.stopPropagation(); let ok = false; try { ok = BuboStorage.getItem(AUTH) === '1'; } catch (er) {} if (ok) openReal(); else showLogin(); };
     const close = (e) => { if (e) e.stopPropagation(); stopHold(); prevStop(); modal.classList.add('hidden'); syncAll(); };
     openBtn.addEventListener('click', open);
     $('admClose').addEventListener('click', close);
     $('admDone').addEventListener('click', close);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => modal.addEventListener(ev, (e) => e.stopPropagation()));
 
-    if (BuboLocalProfiles.testFlight) {
-        const notice = document.createElement('p');
-        notice.className = 'text-purple-200 text-center text-xs font-bold';
-        notice.textContent = 'Тестовый полёт · ' + window.BuboJourney.region().name;
-        $('campaignStartBtn').before(notice);
-    }
     syncRulesCfg();
     try { updateCollectionHUD(); } catch (e) {}
 })();

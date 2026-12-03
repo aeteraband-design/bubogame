@@ -7,6 +7,7 @@
 .btn-red { color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); background: linear-gradient(135deg, #DC2626 0%, #EF4444 100%); box-shadow: 0 4px 20px rgba(239, 68, 68, 0.45); transition: all 0.2s ease; }
 .btn-red:hover { filter: brightness(1.08); }
 .btn-red:active { transform: scale(0.96); }
+#startBtn.no-attempts { filter: grayscale(0.55) brightness(0.85); box-shadow: none; }
 
 /* ===== Экран смерти ===== */
 #gameOverModal .go-reason { display: flex; align-items: center; gap: 10px; text-align: left; padding: 9px 11px; border-radius: 14px;
@@ -382,12 +383,12 @@ html.hud-ll #buffBar .buff-tag { align-self: flex-start !important; }
 #rlWin .rl-btn.sec i { color: #FE7600; }
 
 /* ===== Крестик закрытия — во всех окнах как в лавке: еле заметная плашка в цвет окна, в правом верхнем углу ===== */
-#rlWin .win-x, #qzWin .qz-x, #shWin .sh-x, #rwWindow #closeRouletteBtn, #settingsModal #closeSettingsBtn, #journeyPicker .st-x, #adminModal #admClose {
+#rlWin .win-x, #qzWin .qz-x, #shWin .sh-x, #rwWindow #closeRouletteBtn, #settingsModal #closeSettingsBtn, #adminModal #admClose {
     position: absolute !important; top: 10px !important; right: 10px !important; z-index: 3; width: 32px !important; height: 32px !important; border-radius: 11px !important; padding: 0 !important;
     display: flex !important; align-items: center !important; justify-content: center !important; font-size: 14px !important; cursor: pointer;
     color: color-mix(in srgb, var(--xc, #E9D5FF) 55%, #fff) !important; background: color-mix(in srgb, var(--xc, #ffffff) 8%, transparent) !important;
     border: 1px solid color-mix(in srgb, var(--xc, #ffffff) 26%, transparent) !important; box-shadow: none !important; }
-#rlWin .win-x i, #qzWin .qz-x i, #shWin .sh-x i, #rwWindow #closeRouletteBtn i, #settingsModal #closeSettingsBtn i, #journeyPicker .st-x i, #adminModal #admClose i { font-size: 14px !important; color: inherit !important; }
+#rlWin .win-x i, #qzWin .qz-x i, #shWin .sh-x i, #rwWindow #closeRouletteBtn i, #settingsModal #closeSettingsBtn i, #adminModal #admClose i { font-size: 14px !important; color: inherit !important; }
 #rlWin { --xc: #FE7600; } #qzWin { --xc: #38BDF8; } #shWin { --xc: #FFC53D; } #rwWindow { } #settingsModal { } #adminModal { --xc: #FE7600; }
 #settingsModal > .glass-panel, #adminModal .adm-panel { position: relative; }
 
@@ -477,6 +478,8 @@ html.menu-pc #startScreen > .menu-logo-wrap { padding-top: 0 !important; padding
 #menuGoalCard > p:first-of-type { font-size: 14px !important; line-height: 1.4 !important; }
 #menuGoalCard > p:last-of-type { font-size: 13px !important; line-height: 1.4 !important; }
 #menuGoalCard > p:last-of-type i { font-size: 12px !important; }
+#menuGoalX { position: absolute; width: 28px; height: 28px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: rgba(233,213,255,.8); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); font-size: 13px; cursor: pointer; }
+#menuGoalX:active { transform: scale(.92); }
 /* v0.13.37: плитки тем в меню — те же размеры, что в игре */
 #statsCard .collection-badge-slot [class*="text-[8px]"] { font-size: calc(8px * var(--tb, 1)) !important; }
 #statsCard .collection-badge-slot [class*="text-[12px]"] { font-size: calc(12px * var(--tb, 1)) !important; }
@@ -549,6 +552,7 @@ html.menu-pc #startScreen > .menu-logo-wrap { padding-top: 0 !important; padding
 #qzWin .qz-curt span { font-size: 11.5px !important; font-weight: 900 !important; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 #qzWin .qz-curt span em { font-weight: 900; }
 #qzWin .qz-curt span .qz-coin { font-size: 13px !important; }
+#menuGoalX { top: 8px !important; right: 8px !important; }
 
 /* ===== Экран смерти v2 — в стиле окна вопросов ===== */
 @property --goA { syntax: '<angle>'; inherits: false; initial-value: 0deg; }

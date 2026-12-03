@@ -68,13 +68,12 @@ window.addEventListener('resize', resize);
 resize();
 
 function getTotalCollectedThemes() {
-    return window.BuboJourney.regionProgress().passed;
+    return (collected.music || 0) + (collected.logic || 0) + (collected.kino || 0) + (collected.series || 0) + (collected.cartoons || 0) + (collected.fun || 0);
 }
 
 function getDifficultyIndex() {
-    const campaign = window.BuboCampaign;
-    if (campaign?.isActive()) return campaign.difficultyIndex();
-    return window.BuboJourney.difficultyIndex();
+    const total = getTotalCollectedThemes();
+    return Math.max(0, Math.min(DIFF_LEVELS.length - 1, Math.floor(total * DIFF_LEVELS.length / TOTAL_THEMES)));
 }
 
 function getDifficultyMultipliers() {
@@ -118,7 +117,7 @@ function triggerMaxStaminaUp() {
 }
 
 // Золотая плашка с билетиком и надписью в одну строку: вспыхивает, разлетаются звёздочки, и она тает
-function showGoldBanner(text, icon, color, duration = 2700, campaignTopic = false) {
+function showGoldBanner(text, icon, color) {
     if (!fxLayer) return;
     const c = color || '#FFC53D';
     // уведомление о бонусе — в верхнем углу напротив таймеров (там, где пауза): жизни слева — справа, и наоборот
@@ -127,48 +126,24 @@ function showGoldBanner(text, icon, color, duration = 2700, campaignTopic = fals
     // у каждого вида бонуса свой лёгкий эффект: монеты — блеск и искорки, попытка — оборот стрелки, сила — мягкая пульсация
     const kind = icon === 'fa-coins' ? 'bt-coin' : icon === 'fa-rotate-right' ? 'bt-att' : (icon === 'fa-feather-pointed' ? 'bt-stam' : 'bt-gen');
     el.className = 'bonus-tag ' + kind + ' ' + (right ? 'on-right' : 'on-left');
-    if (campaignTopic) {
-        fxLayer.querySelector('.campaign-topic-tag')?.remove();
-        el.classList.add('campaign-topic-tag');
-    }
     el.style.setProperty('--c', c);
-    const slide = campaignTopic ? 8 : 18;
-    el.style.setProperty('--bx', (right ? slide : -slide) + 'px');
-    el.innerHTML = `<i class="fa-solid ${icon} bt-ic"></i><span class="bt-tx">${campaignTopic ? text : /^[+\d]/.test(text) ? text.toLowerCase() : sentenceCase(text)}</span>`
+    el.style.setProperty('--bx', (right ? 18 : -18) + 'px');
+    el.innerHTML = `<i class="fa-solid ${icon} bt-ic"></i><span class="bt-tx">${/^[+\d]/.test(text) ? text.toLowerCase() : sentenceCase(text)}</span>`
         + '<b class="bt-sp" style="left:5px;top:2px;--d:.3s">✦</b><b class="bt-sp" style="left:22px;top:20px;--d:.8s">✦</b>'
         + (kind === 'bt-coin' ? '<b class="bt-sp" style="left:70%;top:8%;--d:1.1s">✦</b>' : '');   // звёздочки поблёскивают у иконки, как у монет в меню
     try {
         const fr = fxLayer.getBoundingClientRect(), uz = uiFx();   // масштаб — как у таймеров
         const th = document.getElementById('topHud'), bb = document.getElementById('buffBar');
         let top = 56 * uz;
-        if (bb && bb.offsetParent) {
-            const bounds = bb.getBoundingClientRect();
-            const crowded = fr.width < 450 && bb.childElementCount > 0;
-            top = (crowded ? bounds.bottom + 6 * uz : bounds.top) - fr.top;
-        }
+        if (bb && bb.offsetParent) top = bb.getBoundingClientRect().top - fr.top;
         else if (th && th.offsetParent) top = th.getBoundingClientRect().bottom - fr.top + 8 * uz;
         const prev = [...fxLayer.querySelectorAll('.bonus-tag.' + (right ? 'on-right' : 'on-left'))].length;   // несколько подряд — столбиком
         el.style.top = (top + prev * 34 * uz) + 'px';
         el.style[right ? 'right' : 'left'] = (14 * uz) + 'px';
     } catch (e) {}
-    if (duration !== 2700) el.style.animationDuration = duration + 'ms';
     fxLayer.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, duration);
+    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2700);
 }
-function collectCampaignTopic({ id, slot, test }) {
-    const topics = window.BuboCampaignTopics;
-    const stamp = topics?.collect(id, slot, test);
-    if (!stamp) {
-        showGoldBanner('Сбой сохранения', 'fa-circle-exclamation', '#FCA5A5', 1700, true);
-        return false;
-    }
-    if (!stamp.changed) return false;
-    const topic = topics.visual(id) || CATEGORIES.question;
-    const label = (topic.label || topic.name) + ' · ' + stamp.progress + '/2';
-    showGoldBanner(label, topic.faClass, topic.color, 1200, true);
-    return true;
-}
-
 function showAttemptBanner(n) {
     AudioFX.playAttemptBonus();
     Haptics.powerup();
@@ -176,7 +151,7 @@ function showAttemptBanner(n) {
 }
 
 function triggerDiffLevelUp(info) {
-    if (!window.BuboJourney?.celebrate?.(info)) launchFireworkShow(info.color, info.idx + 1);
+    launchFireworkShow(info.color, info.idx + 1);   // столько фейерверков, каков номер уровня
     AudioFX.playLevelUp(); AudioFX.playLevelShift();
     // если на новом уровне трубы сжимаются — вместе со звуком уровня играет и звук сжатия труб
     if (info.idx > 0 && DIFF_LEVELS[info.idx].targetSqueeze > DIFF_LEVELS[info.idx - 1].targetSqueeze) {
@@ -207,8 +182,8 @@ function triggerDiffLevelUp(info) {
 }
 
 function updateDifficultyHUD() {
-    const { passed, total } = window.BuboJourney.flightProgress();
-    const p = Math.min(100, (passed / total) * 100);
+    const total = getTotalCollectedThemes();
+    const p = Math.min(100, (total / TOTAL_THEMES) * 100);
     const percent = Math.round(p);
     const info = getDifficultyMultipliers();
     // сила свечения плавно растёт вместе с заполнением шкалы (а значит и с каждым уровнем)
@@ -424,23 +399,15 @@ function findArrivalTarget(targetType) {
         } else targetElem = cont;
     } else if (targetType === 'attempts') {
         targetElem = document.getElementById('attemptsVal');
-    } else if (window.BuboJourney?.themeKeys().includes(targetType)) {
+    } else if (['music', 'logic', 'kino', 'series', 'cartoons', 'fun'].includes(targetType)) {
         targetElem = document.getElementById(`icon_${targetType}`) || document.getElementById(`badge-${targetType}`);
         isThemeBadge = true;
     }
 
     return { targetElem, isThemeBadge };
 }
-const reducedThemeMotion = matchMedia('(prefers-reduced-motion: reduce)');
-
-function arrivalCenter(target, layer) {
-    const rect = target.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
-    return { x: rect.left - layer.left + rect.width / 2, y: rect.top - layer.top + rect.height / 2 };
-}
-
-function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, isBonus, afterArrival) {
-    if (!fxLayer) { afterArrival?.(); return; }
+function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, isBonus) {
+    if (!fxLayer) return;
     // координаты мира → экран: учитываем увеличение мира и приближение камеры, иначе подсказка и шарик появляются левее и выше нужного места
     {
         const SK = viewScale * (typeof WORLD_K === 'number' ? WORLD_K : 1), cz = (typeof camZoom === 'number') ? camZoom : 1;
@@ -452,7 +419,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     let preTarget = null;
     if (targetType && targetType !== 'other') {
         preTarget = findArrivalTarget(targetType);
-        if (preTarget.targetElem) preTarget.center = arrivalCenter(preTarget.targetElem, fxLayer.getBoundingClientRect());
+        if (preTarget.targetElem) { preTarget.targetRect = preTarget.targetElem.getBoundingClientRect(); preTarget.containerRect = container.getBoundingClientRect(); }
     }
     let iconHtml = `<i class="fa-solid ${faIcon} text-[10px]" style="color:${color}"></i>`;
     if (faIcon === 'svg-compress') {
@@ -466,7 +433,6 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     if (textLabel) {
         const tag = document.createElement('div');
         tag.className = 'fly-label-tag text-[10px] font-black py-0.5 rounded-xl shadow-lg flex items-center border';
-        if (preTarget?.isThemeBadge) tag.dataset.themeSlot = targetType;
         tag.style.padding = '3px 6px 3px 6px';
         tag.style.gap = '3px';
         tag.style.left = `${Math.min(container.clientWidth - 95, Math.max(12, startX - 45))}px`;
@@ -495,27 +461,27 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         }, 880);
     }
 
-    if (!preTarget?.center) { afterArrival?.(); return; }
-    const { targetElem, isThemeBadge, center } = preTarget;
-    if (isThemeBadge && reducedThemeMotion.matches) {
-        triggerBadgeAnimation(targetType);
-        afterArrival?.();
-        return;
-    }
+    if (targetType === 'other' || !targetType) return;
+
+    const { targetElem, isThemeBadge } = preTarget || { targetElem: null, isThemeBadge: false };
+    if (!targetElem) return;
     const hudG = hudGroup(targetType);
     hudPending[hudG] = (hudPending[hudG] || 0) + 1;
-    const district = isThemeBadge ? window.BuboJourney.region().id : '';
+
+    const { targetRect, containerRect } = preTarget;
+
+    const endX = targetRect.left - containerRect.left + targetRect.width / 2;
+    const endY = targetRect.top - containerRect.top + targetRect.height / 2;
 
     const orb = document.createElement('div');
     orb.className = 'flying-orb';
-    if (isThemeBadge) orb.dataset.themeSlot = targetType;
     orb.style.width = '20px';
     orb.style.height = '20px';
     orb.style.left = `${startX - 10}px`;
     orb.style.top = `${startY - 10}px`;
     orb.style.backgroundColor = 'rgba(29, 9, 54, 0.95)';
     orb.style.border = `2px solid ${color}`;
-    if (!isThemeBadge || gfxQuality !== 'low') orb.style.boxShadow = `0 0 10px ${color}`;
+    orb.style.boxShadow = `0 0 10px ${color}`;
     
     if (faIcon === 'svg-compress') {
         orb.innerHTML = `<svg class="w-2.5 h-2.5 inline-block shrink-0" viewBox="0 0 24 24" fill=\"none\" stroke=\"${color}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v7.5m-4-3.5L12 9.5l4-3.5M12 22v-7.5m-4 3.5L12 14.5l4 3.5\"/></svg>`;
@@ -529,68 +495,59 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     
     fxLayer.appendChild(orb);
 
-    orb.style.transition = 'none';
-    const started = performance.now(), duration = 480;
-    let target = center, measured = started, finished = false;
-
-    function place(x, y, size) {
-        // Индивидуальный translate применяется в координатах слоя до масштаба самого значка.
-        orb.style.translate = (x - startX) + 'px ' + (y - startY) + 'px';
-        orb.style.transform = 'scale(' + size + ')';
-    }
-
-    function finishArrival() {
-        if (finished) return;
-        finished = true;
-        clearTimeout(fallback);
-        hudPending[hudG] = Math.max(0, hudPending[hudG] - 1);
-        flushHud();
-        const layer = fxLayer.getBoundingClientRect();
-        const destination = arrivalCenter(targetElem, layer);
-        if (!orb.isConnected || !destination || (district && district !== window.BuboJourney.region().id)) {
-            orb.remove();
-            afterArrival?.();
-            return;
+    // полёт — через transform, и каждый кадр шарик целится в ТЕКУЩУЮ позицию иконки (она может сдвигаться или пульсировать),
+    // поэтому прилетает точно в иконку. Смещение переводим в систему самого шарика (его масштаб scale: --ui-zoom).
+    const orbZ = uiFx();   // шарик масштабирован тем же множителем (scale: var(--fx)) — без запроса стилей у браузера
+    orb.style.transition = 'none';   // полёт ведём сами по кадрам — без CSS-перехода
+    const flyT0 = performance.now(), FLY_MS = 480;   // полёт заканчивается чуть раньше момента прилёта (500 мс), когда обновляется панель
+    let flyStop = false;
+    const flyEase = (t) => 1 - Math.pow(1 - t, 3);
+    let flyDX = 0, flyDY = 0, ex = endX, ey = endY, flyMeasT = flyT0, flyLate = false;
+    const flyTick = (now) => {
+        if (flyStop) return;   // после прилёта положение больше не меняем: панель обновляется и иконки сдвигаются, шарик не должен за ними «уезжать»
+        const t = Math.min(1, (now - flyT0) / FLY_MS);
+        // положение иконки перемеряем раз в 120 мс и ещё раз перед самым прилётом (а не каждый кадр): замер заставляет браузер пересчитывать всю вёрстку — от этого были подёргивания
+        if (now - flyMeasT > 120 || (t > 0.8 && !flyLate)) {
+            flyMeasT = now; if (t > 0.8) flyLate = true;
+            const tr = targetElem.getBoundingClientRect(), cr = container.getBoundingClientRect();
+            ex = tr.left - cr.left + tr.width / 2; ey = tr.top - cr.top + tr.height / 2;
         }
-        orb.style.transition = 'opacity .26s ease-in, transform .26s cubic-bezier(.55, 0, .9, .4)';
-        place(destination.x, destination.y, .05);
-        orb.style.opacity = '0';
-        setTimeout(() => orb.remove(), 300);
+        const k = flyEase(t);
+        flyDX = ((startX + (ex - startX) * k) - startX) / orbZ;
+        flyDY = ((startY + (ey - startY) * k) - startY) / orbZ;
+        orb.style.transform = `translate(${flyDX}px, ${flyDY}px) scale(0.8)`;
+        if (t < 1 && orb.parentNode) requestAnimationFrame(flyTick);
+    };
+    requestAnimationFrame(flyTick);
 
+    setTimeout(() => {
+        flyStop = true;
+        // долетев, шарик не исчезает рывком: плавно растворяется и «уходит» внутрь иконки (на месте прилёта)
+        orb.style.transition = 'opacity 0.26s ease-in, transform 0.26s cubic-bezier(0.55, 0, 0.9, 0.4)';   // впитывается: быстро сжимается в центр иконки и гаснет
+        orb.style.opacity = '0';
+        orb.style.transform = `translate(${flyDX}px, ${flyDY}px) scale(0.05)`;
+        setTimeout(() => { if (orb.parentNode) orb.parentNode.removeChild(orb); }, 380);
+        hudPending[hudG] = Math.max(0, hudPending[hudG] - 1);
+        flushHud(); // цифра на плашке меняется в момент прилёта
+        
         if (targetType === 'attempts') {
+            // попытка долетела: цифра обновляется и «подпрыгивает»
             updateAttemptsHUD();
             restartClass(targetElem, ['attempt-pop'], 'attempt-pop');
-        } else if (isThemeBadge) triggerBadgeAnimation(targetType);
-        else triggerTopHUDPop(targetType);
-        if (!isThemeBadge || gfxQuality !== 'low') {
-            const worldScale = viewScale * WORLD_K, zoom = camZoom || 1;
-            const origin = canvas.getBoundingClientRect();
-            const x = width / 2 + ((destination.x + layer.left - origin.left) / worldScale - width / 2) / zoom;
-            const y = height / 2 + ((destination.y + layer.top - origin.top) / worldScale - height / 2) / zoom;
-            for (let i = 0; i < 5; i++) {
-                particles.push({
-                    x, y, vx: (Math.random() - .5) * 2.5, vy: (Math.random() - .5) * 2.5,
-                    color, alpha: .9, size: Math.random() * 2 + 1
-                });
-            }
+        } else if (isThemeBadge) {
+            triggerBadgeAnimation(targetType);
+        } else {
+            triggerTopHUDPop(targetType);
         }
-        afterArrival?.();
-    }
-
-    function fly(now) {
-        if (finished) return;
-        const t = Math.min(1, Math.max(0, (now - started) / duration));
-        if (t === 1 || !orb.isConnected) { finishArrival(); return; }
-        if (now - measured >= 110) {
-            measured = now;
-            target = arrivalCenter(targetElem, fxLayer.getBoundingClientRect()) || target;
+        
+        for (let i = 0; i < 5; i++) {
+            particles.push({
+                x: endX / viewScale, y: endY / viewScale,
+                vx: (Math.random() - 0.5) * 2.5, vy: (Math.random() - 0.5) * 2.5,
+                color: color, alpha: 0.9, size: Math.random() * 2 + 1
+            });
         }
-        const ease = 1 - (1 - t) ** 3;
-        place(startX + (target.x - startX) * ease, startY + (target.y - startY) * ease, .8);
-        requestAnimationFrame(fly);
-    }
-    const fallback = setTimeout(finishArrival, 540);
-    requestAnimationFrame(fly);
+    }, 500);
 }
 
 function triggerTopHUDPop(type) {
@@ -805,24 +762,34 @@ function updateAttemptsHUD() {
 }
 
 function triggerBadgeAnimation(key, isLoss) {
-    const el = document.getElementById('badge-' + key);
-    const icon = document.getElementById('icon_' + key);
-    const theme = window.BuboJourney?.themeVisual(key) || CATEGORIES[key];
-    if (!el || !theme) return;
-    const effect = isLoss ? 'badge-loss' : 'badge-pop';
-    el.style.setProperty('--pop-col', theme.color);
-    clearTimeout(el.__themeEffectTimer);
-    restartClass(el, ['badge-animate', 'badge-pop', 'badge-loss'], effect);
-    el.__themeEffectTimer = setTimeout(() => el.classList.remove(effect), isLoss ? 680 : 420);
-    if (icon && isLoss && fxLayer && el.offsetParent !== null && !reducedThemeMotion.matches) {
-        // От плашки отделяется копия именно видимого значка текущего района.
-        const origin = arrivalCenter(icon, fxLayer.getBoundingClientRect());
-        if (!origin) return;
-        const { x: cx, y: cy } = origin;
+    const el = document.getElementById(`badge-${key}`);
+    const icon = document.getElementById(`icon_${key}`);
+    const col = (CATEGORIES[key] && CATEGORIES[key].color) || '#FE7600';
+    if (el) {
+        if (isLoss) {
+            restartClass(el, ['badge-animate', 'badge-pop', 'badge-loss'], 'badge-loss');
+            setTimeout(() => el.classList.remove('badge-loss'), 680);
+        } else {
+            el.style.setProperty('--pop-col', col);
+            restartClass(el, ['badge-animate', 'badge-pop', 'badge-loss'], 'badge-pop');
+            setTimeout(() => el.classList.remove('badge-pop'), 480);
+        }
+    }
+    if (icon && !isLoss) {
+        // иконка слегка поворачивается и увеличивается, как наверху
+        icon.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
+        icon.style.display = 'inline-block';
+        icon.style.transform = 'scale(1.4) rotate(15deg)';
+        setTimeout(() => { icon.style.transform = 'scale(1) rotate(0deg)'; }, 300);
+    }
+    if (icon && isLoss && fxLayer && el && el.offsetParent !== null) {
+        // копия иконки «отваливается» от плашки и падает вниз
+        const cr = container.getBoundingClientRect();
+        const ir = icon.getBoundingClientRect();
+        const cx = ir.left + ir.width / 2 - cr.left, cy = ir.top + ir.height / 2 - cr.top;
         const fall = document.createElement('i');
-        fall.className = 'fa-solid ' + theme.faClass + ' icon-fall';
-        fall.style.cssText = 'left:' + cx + 'px;top:' + cy + 'px;color:' + theme.color + ';font-size:15px';
-        if (gfxQuality !== 'low') fall.style.filter = 'drop-shadow(0 0 6px ' + theme.color + ')';
+        fall.className = `fa-solid ${CATEGORIES[key].faClass} icon-fall`;
+        fall.style.cssText += `left:${cx}px;top:${cy}px;color:${col};font-size:15px;filter:drop-shadow(0 0 6px ${col});`;
         fxLayer.appendChild(fall);
         const minus = document.createElement('div');
         minus.className = 'loss-minus';
@@ -838,14 +805,10 @@ function triggerBadgeAnimation(key, isLoss) {
 }
 
 function renderCollectionHUD() {
-    const journey = window.BuboJourney;
-    let labelsChanged = false;
-    journey.themeKeys().forEach(key => {
-        const maxCount = journey.themeQuota(key);
-        const count = Math.min(maxCount, collected[key] || 0);
-        const theme = journey.themeVisual(key);
-        const col = theme.color;
-        const name = theme.label || theme.name;
+    ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'].forEach(key => {
+        const count = collected[key] || 0;
+        const maxCount = CATEGORIES[key].count;
+        const col = CATEGORIES[key].color;
 
         const badge = document.getElementById(`badge-${key}`);
         const icon = document.getElementById(`icon_${key}`);
@@ -855,17 +818,6 @@ function renderCollectionHUD() {
         if (cntEl) cntEl.innerText = `${count}/${maxCount}`;
 
         if (badge && icon && label) {
-            if (label.textContent !== name) {
-                label.textContent = name;
-                badge.title = theme.name;
-                labelsChanged = true;
-            }
-            if (icon.dataset.themeIcon !== theme.faClass) {
-                if (icon.dataset.themeIcon) icon.classList.remove(icon.dataset.themeIcon);
-                else icon.classList.remove(CATEGORIES[key].faClass);
-                icon.classList.add(theme.faClass);
-                icon.dataset.themeIcon = theme.faClass;
-            }
             if (count === 0) {
                 badge.style.backgroundColor = 'rgba(20, 3, 38, 0.9)';
                 badge.style.borderColor = 'rgba(255, 255, 255, 0.08)';
@@ -889,17 +841,6 @@ function renderCollectionHUD() {
         if (menuCnt) menuCnt.innerText = `${count}/${maxCount}`;
         if (menuBadge && menuIcon) {
             const menuLabel = menuBadge.querySelector('.collection-theme-label');
-            if (menuLabel && menuLabel.textContent !== name) {
-                menuLabel.textContent = name;
-                menuBadge.title = theme.name;
-                labelsChanged = true;
-            }
-            if (menuIcon.dataset.themeIcon !== theme.faClass) {
-                if (menuIcon.dataset.themeIcon) menuIcon.classList.remove(menuIcon.dataset.themeIcon);
-                else menuIcon.classList.remove(CATEGORIES[key].faClass);
-                menuIcon.classList.add(theme.faClass);
-                menuIcon.dataset.themeIcon = theme.faClass;
-            }
             // те же цвета и подсветка, что у плиток в игре: оба набора выглядят одинаково
             if (count === 0) {
                 menuBadge.style.backgroundColor = 'rgba(20, 3, 38, 0.9)';
@@ -918,42 +859,38 @@ function renderCollectionHUD() {
             }
         }
     });
-    if (labelsChanged && typeof fitThemeLabels === 'function') fitThemeLabels();
     updateDifficultyHUD();
+}
+
+function checkVictoryCondition() {
+    if (!gameActive) return;
+    const isAllCollected = THEME_KEYS_ALL.every(k => (collected[k] || 0) >= CATEGORIES[k].count);
+    if (isAllCollected && !hasWonGame) {
+        hasWonGame = true;
+        StorageManager.save();
+        setTimeout(() => {
+            triggerVictory();
+        }, 600);
+    }
 }
 
 function updateMenuVisibility() {
     try { rwUpdateUI(); } catch (e) {}
-    window.refreshFlightBonusUI?.();
-    const needsTraining = !window.BuboCampaign?.status().practiced;
-    const campaignButton = document.getElementById('campaignStartBtn');
-    if (needsTraining) campaignButton?.removeAttribute('aria-haspopup');
-    else campaignButton?.setAttribute('aria-haspopup', 'dialog');
-    const pickerAttempts = document.getElementById('campaignStartAttempts');
-    if (pickerAttempts) pickerAttempts.textContent = needsTraining ? '3 трубы · без расхода попыток'
-        : window.BuboJourney.prizeDistrictId() ? 'Приз ждёт в рулетке'
-        : attempts > 0 ? 'Осталось попыток: ' + attempts : 'Попытки обновятся завтра';
-    const rulesLabel = document.getElementById('understoodRulesLabel');
-    if (rulesLabel) rulesLabel.textContent = needsTraining ? 'ПОНЯТНО, К ОБУЧЕНИЮ' : 'ПОНЯТНО, К КАРТЕ';
+    try { const sb = document.getElementById('startBtnSub'); if (sb) sb.innerText = attempts > 0 ? 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts : 'КУПИТЕ В ЛАВКЕ ИЛИ ЖДИТЕ ЗАВТРА'; } catch (e) {}
+    try { const sbt = document.getElementById('startBtn'); if (sbt) sbt.classList.toggle('no-attempts', attempts <= 0); } catch (e) {}
     const statsCard = document.getElementById('statsCard');
     const menuDiffCard = document.getElementById('menuDiffCard');
     const resetProgressBtn = document.getElementById('resetProgressBtn');
     const startBtnLabel = document.getElementById('startBtnLabel');
+    const menuAttempts = document.getElementById('menuAttempts');
     const menuScore = document.getElementById('menuScore');
     const menuTokens = document.getElementById('menuTokens');
 
     const total = getTotalCollectedThemes();
     const hasProgress = hasStartedCampaign || score > 0 || total > 0 || attempts < MAX_ATTEMPTS || isFlightPaused;
-    const goal = document.getElementById('menuGoalCard');
-    if (goal) {
-        let dismissed = false;
-        try { dismissed = BuboSaveStorage.getItem('bubo_goal_hidden') === '1'; } catch (error) {}
-        goal.classList.toggle('hidden', hasProgress || dismissed);
-    }
 
     if (startBtnLabel) {
-        startBtnLabel.textContent = needsTraining ? 'Пройти обучение' : hasWonGame ? 'Новый маршрут'
-            : hasProgress ? 'Продолжить полёт' : 'Начать полёт';
+        startBtnLabel.innerText = (attempts <= 0) ? 'ПОПЫТКИ КОНЧИЛИСЬ' : (hasWonGame ? 'НАЧАТЬ НОВЫЙ ПОЛЕТ' : (hasProgress ? 'ПРОДОЛЖИТЬ ПОЛЕТ' : 'НАЧАТЬ ПОЛЕТ'));
     }
 
     if (statsCard) {
@@ -972,6 +909,8 @@ function updateMenuVisibility() {
         }
     }
 
+    // «Цель полёта» — только до первой игры (и пока не закрыли крестиком)
+    try { const gc = document.getElementById('menuGoalCard'); if (gc) gc.classList.toggle('hidden', hasProgress || BuboStorage.getItem('bubo_goal_hidden') === '1'); } catch (e) {}
     if (resetProgressBtn) {
         if (false) {
             resetProgressBtn.classList.remove('hidden');
@@ -980,8 +919,10 @@ function updateMenuVisibility() {
         }
     }
 
+    const menuAttemptsVal = document.getElementById('menuAttemptsVal');
+    if (menuAttemptsVal) menuAttemptsVal.textContent = `${attempts}`;
     if (menuScore) menuScore.innerText = score;
-    if (menuTokens) menuTokens.innerText = `${total} / ${window.BuboJourney.regionProgress().total}`;
+    if (menuTokens) menuTokens.innerText = `${total} / ${TOTAL_THEMES}`;
 
     updateCollectionHUD();
     updateAttemptsHUD();
@@ -1027,65 +968,24 @@ function pipeVerticalBounds(gap) {
     if (hi < lo) { const mid = (lo + hi) / 2; lo = hi = mid; }    // очень низкий экран — проём ровно посередине между панелями
     return { min: Math.round(lo), max: Math.round(hi) };
 }
-const JOURNEY_SPECIAL_CHANCE = {
-    music: { speedup: 0.13 },
-    magic: { slowmo: 0.10, shield: 0.12 }
-};
-
-function spawnQuizStamps(pipe, topic, offset, test = false) {
-    const y = pipe.top + pipe.gap / 2;
-    for (const slot of topic?.slots || []) {
-        if (items.some(it => !it.collected && it.campaignTopic?.id === topic.id && it.campaignTopic.slot === slot)) continue;
-        items.push({
-            x: pipe.x + pipe.width / 2 + (slot === 0 ? -offset : offset), y, baseY: y, radius: 23,
-            type: 'campaign-topic', campaignTopic: { id: topic.id, slot, test }, campaignPipe: pipe,
-            isMoving: false, collected: false, floatOffset: slot * Math.PI
-        });
-    }
-}
-
 function spawnPipe(startX) {
-    const campaign = window.BuboCampaign;
-    const gate = campaign?.isActive() ? campaign.nextPipe() : undefined;
-    if (gate === null) return false;
     const px = (startX !== undefined) ? startX : width + 25 + Math.ceil(width * 0.03);
-    const baseGap = gate ? Math.round(pipeGapForLevel() * gate.gapScale) : pipeGapForLevel();   // просвет между верхней и нижней трубой: на старте чуть меньше, к Хард+ — как сейчас (234)
+    const baseGap = pipeGapForLevel();   // просвет между верхней и нижней трубой: на старте чуть меньше, к Хард+ — как сейчас (234)
     const pipeWidth = 86;   // трубы примерно на 5% у́же (было 90) 
     // Проём выбирается так, чтобы шапки труб никогда не заходили под верхнюю и нижнюю панели (см. pipeVerticalBounds)
     const vb = pipeVerticalBounds(baseGap);
-    const topHeight = gate
-        ? Math.round(vb.min + (vb.max - vb.min) * gate.center)
-        : vb.min + Math.floor(Math.random() * Math.max(1, vb.max - vb.min + 1));
+    const topHeight = vb.min + Math.floor(Math.random() * Math.max(1, vb.max - vb.min + 1));
     const bottomHeight = height - (topHeight + baseGap);
 
-    const pipe = {
+    pipes.push({
         x: px,
         width: pipeWidth,
         top: topHeight,
         gap: baseGap,
         bottom: bottomHeight,
         passed: false
-    };
-    if (gate) pipe.campaign = gate;
-    pipes.push(pipe);
+    });
 
-    if (gate) {
-        const y = topHeight + baseGap / 2;
-        spawnQuizStamps(pipe, window.BuboCampaignTopics?.forGate(gate), 50, gate.test);
-        if (gate.item) {
-            const launcher = gate.item === 'shazam';
-            items.push({
-                x: px + pipeWidth / 2, y, baseY: y, radius: 26,
-                type: launcher ? 'speedup' : gate.item,
-                __forceShz: launcher, campaignPipe: pipe,
-                isMoving: false, collected: false, floatOffset: 0
-            });
-        }
-        return true;
-    }
-
-    const journey = window.BuboJourney;
-    const district = journey?.isFlight() ? journey.region()?.id : '';
     let itemType = 'question';
     const canSpawnFood = lives < maxLives;
     pipesSinceTheme++;
@@ -1100,16 +1000,20 @@ function spawnPipe(startX) {
     } else {
         // ТЕМЫ: летят по одной, разные, не слишком часто и не слишком редко.
         // Тема, собранная до конца, больше не встречается — но если секретная звезда заберёт одну, она снова появится.
-        const openThemes = journey.themeKeys().filter(key => {
-            const outstanding = items.filter(item => item.type === key && !item.collected && item.x > owl.x).length;
-            return (collected[key] || 0) + outstanding < journey.themeQuota(key);
-        });
+        const themeKeysAll = ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'];
+        const openThemes = themeKeysAll.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
         let themeKey = null;
         const tl = Math.min(5, Math.max(0, getDifficultyIndex()));   // с каждым уровнем темы реже: 100% → 96 → 92 → 88 → 84 → 80%
         if (openThemes.length > 0 && pipesSinceTheme >= 3 && (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl])) {
             let pool = openThemes.filter(k => k !== lastThemeKey);
             if (pool.length === 0) pool = openThemes;
-            themeKey = pool[Math.floor(Math.random() * pool.length)];
+            const totalWeight = pool.reduce((acc, k) => acc + CATEGORIES[k].weight, 0);
+            let randW = Math.random() * totalWeight;
+            themeKey = pool[pool.length - 1];
+            for (const k of pool) {
+                if (randW < CATEGORIES[k].weight) { themeKey = k; break; }
+                randW -= CATEGORIES[k].weight;
+            }
         }
 
         if (themeKey) {
@@ -1133,22 +1037,25 @@ function spawnPipe(startX) {
                 { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([22, 24, 26, 28, 30, 32])), p: 0.15 }
             ];
             const afterSpecial = SPECIAL_TYPES.includes(lastSpawnedItemType);   // после эффекта следующий эффект не сразу
-            let hit = afterSpecial ? null : specials.find(s => s.since >= s.gap && Math.random() < s.p);
-            if (!hit) {
+            const hit = afterSpecial ? null : specials.find(s => s.since >= s.gap && Math.random() < s.p);
+            if (hit) {
+                itemType = hit.t;
+                if (hit.t === 'compress') lastCompressSpawnTime = frame;
+                else if (hit.t === 'speedup') lastSpeedSpawnTime = frame;
+                else if (hit.t === 'slowmo') lastSlowSpawnTime = frame;
+                else lastShieldSpawnTime = frame;
+            } else {
                 const r = Math.random();
-                const featherChance = district === 'dawn' ? 0.073 : 0.044;
-                const staminaCutoff = district === 'jungle' ? 0.170 : featherChance + 0.082;
-                if (r < featherChance) itemType = 'infinite';
-                else if (r < staminaCutoff) itemType = 'stamina';
+                if (r < 0.044) itemType = 'infinite';
+                else if (r < 0.126) itemType = 'stamina';
                 else if (r < 0.62) itemType = 'question';
                 else if (r < 0.71) itemType = 'secret';
                 else if (r < 0.87 && canSpawnFood) {
-                    // сердца и еда появляются только при неполных сердцах.
+                    // сердца и еда (лечат жизнь) — только пока жизней меньше максимума; при полном запасе на пути их нет совсем
                     const hRoll = Math.random();
-                    const [heart, pizza, burger] = district === 'jungle' ? [0.38, 0.62, 0.82] : [0.25, 0.50, 0.75];
-                    if (hRoll < heart) itemType = 'heart';
-                    else if (hRoll < pizza) itemType = 'pizza';
-                    else if (hRoll < burger) itemType = 'burger';
+                    if (hRoll < 0.25) itemType = 'heart';
+                    else if (hRoll < 0.50) itemType = 'pizza';
+                    else if (hRoll < 0.75) itemType = 'burger';
                     else itemType = 'hotdog';
                 }
                 else if (r < 0.87) itemType = 'question';
@@ -1158,18 +1065,6 @@ function spawnPipe(startX) {
                     else if (bRoll < 0.70) itemType = 'mocktail';
                     else itemType = 'icecream';
                 }
-                // Районный бонус иногда заменяет «?». Секретные звёзды и интервалы особых предметов сохраняются.
-                const localChance = JOURNEY_SPECIAL_CHANCE[district];
-                if (itemType === 'question' && !afterSpecial && localChance) {
-                    hit = specials.find(s => localChance[s.t] && s.since >= s.gap && Math.random() < localChance[s.t]);
-                }
-            }
-            if (hit) {
-                itemType = hit.t;
-                if (hit.t === 'compress') lastCompressSpawnTime = frame;
-                else if (hit.t === 'speedup') lastSpeedSpawnTime = frame;
-                else if (hit.t === 'slowmo') lastSlowSpawnTime = frame;
-                else lastShieldSpawnTime = frame;
             }
         }
     }
@@ -1185,20 +1080,22 @@ function spawnPipe(startX) {
         }
         if (itemType === 'icecream') pipesSinceIceCream = 0;
     }
-    // Up to four pickups in each pair of difficulty levels, saved with the district.
-    const coinLevel = getDifficultyIndex();
-    const coinTier = Math.floor(coinLevel / 2);
-    const coinChance = district === 'music' ? .04 : .03;
-    if (!CATEGORIES[itemType]?.count && itemType !== 'secret' && journey.availablePathCoins(coinTier) && Math.random() < coinChance) {
-        const outstanding = items.filter(item => item.type === 'coin' && item.coinTier === coinTier && !item.collected && item.x > owl.x).length;
-        if (outstanding < journey.availablePathCoins(coinTier)) itemType = 'coin';
+    // монеты на пути: редко и случайно — за пару уровней сложности (Суперлайт+Лайт, Медиум+Медиум+, Хард+Хард+) от 0 до 2 раз.
+    // Номинал растёт с уровнем: 5, 8, 12, 18, 24, 30 (COIN_PATH_VALUES); до 4 раз за каждые два уровня
+    {
+        const isThemeItem = !!(CATEGORIES[itemType] && CATEGORIES[itemType].count);
+        let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {}
+        const tier = Math.min(2, Math.floor(lv / 2));
+        if (!coinSpawns.st || (typeof getTotalCollectedThemes === 'function' && getTotalCollectedThemes() === 0 && coinSpawns.lastThemes > 0)) coinSpawns.st = [0, 0, 0];
+        try { coinSpawns.lastThemes = getTotalCollectedThemes(); } catch (e) {}
+        if (!isThemeItem && itemType !== 'secret' && coinSpawns.st[tier] < 4 && Math.random() < 0.03) { itemType = 'coin'; coinSpawns.st[tier]++; }
     }
     // редкий значок — «Опасные трубы» или «Водонапор» (что именно, решает случай): выпадает на месте обычного значка (не темы и не секретной звезды), когда набралось достаточно тем
-    if (!window.BuboCampaignCombat?.usesFlightHazards() && crystalPending && crystalTime <= 0 && !(typeof waterTime !== 'undefined' && waterTime > 0) && itemType !== 'secret' && !(CATEGORIES[itemType] && CATEGORIES[itemType].count)) { itemType = (typeof registerWater === 'function' && (crystalPending === 'water' || (crystalPending === true && Math.random() < 0.5))) ? 'water' : 'crystal'; crystalPending = false; }   // «Опасные трубы» или «Водонапор» — по плану
+    if (crystalPending && crystalTime <= 0 && !(typeof waterTime !== 'undefined' && waterTime > 0) && itemType !== 'secret' && !(CATEGORIES[itemType] && CATEGORIES[itemType].count)) { itemType = (typeof registerWater === 'function' && (crystalPending === 'water' || (crystalPending === true && Math.random() < 0.5))) ? 'water' : 'crystal'; crystalPending = false; }   // «Опасные трубы» или «Водонапор» — по плану
     if (typeof shazamBlockedType === 'function' && shazamBlockedType(itemType)) itemType = 'question';   // в ШАЗАМе щит, заморозка и т.п. на пути не появляются
     lastSpawnedItemType = itemType;
     const tokenRadius = 26;
-    const coinVal = itemType === 'coin' ? Math.round(COIN_PATH_VALUES[coinLevel] * (window.skCoinMul ? skCoinMul() : 1)) : 0;
+    let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = Math.round(COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))] * (window.skCoinMul ? skCoinMul() : 1)); }   // навык «Монетный нюх»
 
     if (itemType === 'stamina' || itemType === 'infinite') {
         items.push({
@@ -1209,18 +1106,18 @@ function spawnPipe(startX) {
     } else {
         items.push({
             x: px + pipeWidth / 2, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
-            radius: tokenRadius, type: itemType, themeVisual: journey.themeVisual(itemType), isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal, coinTier
+            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
         });
     }
-    return true;
 }
 
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом
+const coinSpawns = { st: null, lastThemes: 0 };   // сколько раз монеты уже выпадали на каждой паре уровней
 function spawnInitialPipes() {
     const spawnLine = width + 25 + Math.ceil(width * 0.03);
     const firstX = Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;
-    while (px <= spawnLine && spawnPipe(px)) { last = px; px += 262; }
+    while (px <= spawnLine) { spawnPipe(px); last = px; px += 262; }
     pipeDistanceTracker = Math.max(0, spawnLine - last);
 }
 
@@ -1249,11 +1146,6 @@ function handleTap(e) {
     }
 
     if (waitingFirstTap) {
-        const campaignFlight = window.BuboCampaign?.isActive();
-        if (!campaignFlight) {
-            try { checkDailyReset(); } catch (e) {}
-            window.FlightQuizBonus?.beginFlight(playDay || todayKey(), score);
-        }
         waitingFirstTap = false;
         gameActive = true;
         lastTime = 0; 
@@ -1261,7 +1153,7 @@ function handleTap(e) {
         if (tapMsg) tapMsg.classList.add('hidden');
         
         if (pipes.length === 0) spawnInitialPipes();
-        if (!campaignFlight && typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
+        if (typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
 
         owl.flap();
         return;

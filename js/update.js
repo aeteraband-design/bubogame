@@ -27,9 +27,7 @@ function update() {
     }
 
     shazamUpdate();
-    window.BuboCampaignCombat?.finishDash();
     if (!gameActive) return;
-    const campaign = window.BuboCampaign?.isActive() ? window.BuboCampaign : null;
     frame += dtMult;
     if (typeof quizActive === 'function' && quizActive()) { quizUpdate(); return; }   // квиз-мир: свой полёт, обычный мир стоит
 
@@ -160,7 +158,6 @@ function update() {
         }
     }
 
-    if (!gameActive && campaign) return;
     let baseSpeed = 2.24;
     baseSpeed *= diffInfo.speedMult;
 
@@ -189,11 +186,6 @@ function update() {
     prevDistMult = distMult;
     if (gameActive && Math.abs(dRatio - 1) > 1e-6 && Math.abs(dRatio - 1) < 0.05) {
         for (const it of items) {
-            if (it.campaignPipe) {
-                const p = it.campaignPipe;
-                if (p.x > owl.x) it.x += (p.x - owl.x) * (dRatio - 1);
-                continue;
-            }
             for (const p of pipes) {
                 if (p.x > owl.x && Math.abs(it.x - (p.x + p.width / 2)) < 60) { it.x += (p.x - owl.x) * (dRatio - 1); break; }
             }
@@ -225,10 +217,6 @@ function update() {
     for (let i = pipes.length - 1; i >= 0; i--) {
         const p = pipes[i];
         p.x -= currentSpeed * dtMult;
-        if (campaign && p.campaign) {
-            if (p.x - owl.x <= width * 0.53) window.BuboCampaignCombat?.approach(p);
-            window.BuboCampaignCombat?.beforeGate(p);
-        }
 
         if (shazamBusy()) {
             // ШАЗАМ: сова пролетает трубы насквозь (то за трубой, то перед ней)
@@ -266,13 +254,6 @@ function update() {
                 if (owl.x - r < 4) p.shieldPass = true;
             }
         }
-        if (!gameActive && campaign) return;
-        if (!p.passed && p.x + p.width < owl.x - owl.radius) {
-            p.passed = true;
-            if (campaign && p.campaign && campaign.onPipePassed(p)) return;
-            if (!campaign && window.BuboJourney.isFlight()) window.BuboJourney.onRegularGate();
-            if (!gameActive) return;
-        }
         if (p.x + p.width < -40 - width * 0.03) pipes.splice(i, 1);
     }
 
@@ -286,11 +267,7 @@ function update() {
         for (let i = shieldTouches.length - 1; i >= 0; i--) { shieldTouches[i].p *= Math.pow(0.9, dtMult); if (shieldTouches[i].p < 0.02) shieldTouches.splice(i, 1); }
     }
 
-    window.BuboCampaignCombat?.updateFlightHazard(dtMult);
-    const livesBeforeFire = lives;
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
-    if (gameActive && lives > 0 && lives < livesBeforeFire) owlReactToHeartLoss();
-    if (!gameActive && campaign) return;
     if (typeof waterUpdate === 'function') waterUpdate(currentSpeed, activeSqueeze);
     if (typeof quizUpdate2D === 'function') quizUpdate2D(currentSpeed, activeSqueeze);   // портал в квиз-мир   // эффект «Вода из труб»
     for (let i = items.length - 1; i >= 0; i--) {
@@ -314,8 +291,7 @@ function update() {
             if (it.shrinkStep >= 7 || it.scale <= 0.02) {
                 const burstX = it.centerX;
                 const burstY = it.centerY;
-                const topic = it.campaignTopic && window.BuboCampaignTopics?.visual(it.campaignTopic.id);
-                const itemCat = topic || it.themeVisual || CATEGORIES[it.type] || CATEGORIES.question;
+                const itemCat = CATEGORIES[it.type] || CATEGORIES.question;
 
                 spawnCollectionStarBurst(burstX, burstY, itemCat.color);
 
@@ -352,22 +328,12 @@ function update() {
         }
         shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
 
-        const nearItem = Math.hypot(owl.x - it.x, owl.y - it.y) < owl.radius + it.radius;
-        const inLauncherGate = it.__forceShz && window.BuboCampaignCombat?.catchLauncher(it);
-        if (!it.collected && (nearItem || inLauncherGate)) {
-            if (it.campaignTopic && !collectCampaignTopic(it.campaignTopic)) {
-                items.splice(i, 1);
-                continue;
-            }
+        if (Math.hypot(owl.x - it.x, owl.y - it.y) < owl.radius + it.radius && !it.collected) {
             it.collected = true;
             it.isCollecting = true;
             it.shrinkStep = 0;
             it.scale = 1.0;
             Haptics.collectTheme();
-            if (it.campaignTopic) {
-                AudioFX.playThemeCollect();
-                continue;
-            }
 
             const collectX = it.x;
             const collectY = it.y;
@@ -375,14 +341,12 @@ function update() {
             const oldDiffLevel = getDifficultyMultipliers().level;
 
             const shzBlock = shazamBusy() && ['shield', 'slowmo', 'compress', 'infinite'].includes(it.type);
-            if (campaign && it.__forceShz) {
-                window.BuboCampaignCombat?.launchShazam();
-            } else if (shzBlock) {
+            if (shzBlock) {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
             } else if (it.type === 'question') {
                 AudioFX.playCollect(false);
-                addFlightScore(1);
+                score++; scheduleHud('score');
                 StorageManager.save();
                 it.pendingFX = { target: 'score', text: '+1 Вопрос', color: '#FE7600', icon: 'fa-circle-question' };
                 if (attemptMilestone >= 0 && Math.floor(score / QUESTIONS_PER_ATTEMPT) > attemptMilestone) {   // этот вопрос даёт попытку: подсказки появятся и исчезнут вместе
@@ -423,12 +387,9 @@ function update() {
                 it.extraFX = registerDrink();
             } else if (it.type === 'coin') {
                 const n = it.coins || 50;
-                const tier = it.coinTier ?? Math.floor(getDifficultyIndex() / 2);
-                if (window.BuboJourney.availablePathCoins(tier) && addFlightCoins(n, 'pickup')) {
-                    window.BuboJourney.recordPathCoin(tier);
-                    try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
-                    showGoldBanner('+' + n + ' ' + ruPlural(n, ['монета', 'монеты', 'монет']), 'fa-coins', '#FFC53D');
-                }
+                if (typeof coinsAdd === 'function') coinsAdd(n);
+                try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
+                showGoldBanner(`+${n} монет`, 'fa-coins', '#FFC53D');   // в углу напротив таймеров
             } else if (it.type === 'water') {
                 it.pendingFX = registerWater();   // 10 с: из труб льётся вода
             } else if (it.type === 'crystal') {
@@ -438,11 +399,7 @@ function update() {
                 stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+20% Сил', color: '#B5E4FF', icon: 'fa-ice-cream' };
-                if (campaign && it.campaignPipe?.campaign?.wave === 'fire') {
-                    window.BuboCampaignCombat?.iceCream();
-                } else {
-                    it.extraFX = registerIceCream();
-                }
+                it.extraFX = registerIceCream();
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
@@ -483,8 +440,7 @@ function update() {
                 AudioFX.playStarCollect();
                 slowMotionTime = 0;
                 const shzWas = shazamBusy();
-                speedBoostTime = ADMIN_CFG.speedSec * 60;
-                const shz = !campaign && shazamOnSpeedup();
+                speedBoostTime = ADMIN_CFG.speedSec * 60; const shz = shazamOnSpeedup();
                 AudioFX.onSpeedChanged();
                 Haptics.powerup();
                 if (!shzWas) it.pendingFX = shz ? { target: 'other', text: `ШАЗАМ ${Math.round((SHZ.DUR + SHZ.FADE) / 60)}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' }
@@ -509,21 +465,19 @@ function update() {
                 StorageManager.save();
             } else {
                 AudioFX.playThemeCollect();
-                const cat = it.themeVisual || window.BuboJourney.themeVisual(it.type) || CATEGORIES[it.type];
-                const maxLimit = window.BuboJourney.themeQuota(it.type);
+                const cat = CATEGORIES[it.type];
+                const maxLimit = cat.count;
                 if (collected[it.type] < maxLimit) {
                     collected[it.type]++;
-                    const unlocked = window.BuboJourney.recordCollection(it.type)?.unlocked;
-                    if (unlocked) showGoldBanner('Открыто: ' + (cat.label || cat.name), cat.faClass, cat.color, 1800, true);
-                    if (typeof profFlightCollect === 'function') profFlightCollect('theme', 1);
-                    checkFlightThemeBonus(it.type);
                     if (typeof quizOnTheme === 'function') quizOnTheme();   // каждые 10% тем — портал в квиз-мир
                     crystalOnTheme();   // редкий значок «Опасные трубы»/«Водонапор»: считаем собранные темы
-                    it.pendingFX = { target: it.type, text: unlocked ? '' : `+1 ${cat.label || cat.name}`, color: cat.color, icon: cat.faClass };
+                    const labelText = collected[it.type] === maxLimit ? `+1 ${cat.name} (${maxLimit}/${maxLimit})` : `+1 ${cat.name}`;
+                    it.pendingFX = { target: it.type, text: labelText, color: cat.color, icon: cat.faClass };
                     updateCollectionHUD();
                     StorageManager.save();
+                    checkVictoryCondition();
                 } else {
-                    it.pendingFX = { target: it.type, text: `${cat.label || cat.name}: ${maxLimit}/${maxLimit}`, color: cat.color, icon: cat.faClass };
+                    it.pendingFX = { target: it.type, text: `${maxLimit}/${maxLimit} ${cat.name}`, color: cat.color, icon: cat.faClass };
                 }
             }
 
@@ -532,15 +486,6 @@ function update() {
                 AudioFX.onSpeedChanged();
             }
 
-            const arrival = it.pendingFX;
-            if (arrival && window.BuboJourney.themeKeys().includes(arrival.target) && window.BuboJourney.onCollectionComplete(finish => {
-                spawnCollectionStarBurst(collectX, collectY, arrival.color);
-                spawnFlyingArrivalFX(collectX, collectY, arrival.target, arrival.text, arrival.color, arrival.icon, false,
-                    () => setTimeout(finish, 160));
-            })) {
-                items.splice(i, 1);
-                return;
-            }
             continue;
         }
         if (it.x < -40) items.splice(i, 1);
@@ -584,14 +529,11 @@ function buffKeyForLabel(t) {
     if (/опьянели/i.test(t)) return 'drunk';
     return null;
 }
-function buffWaitsForLabel(key) {
-    return key !== 'crystal' && key !== 'water';
-}
 function sendTagToTimer(tag, key) {
     tag.__toTimer = true;
     const existing = document.querySelector(`#buffBar [data-key="${key}"]`);
     const alreadyShown = existing && existing.style.opacity !== '0' && !buffArrive[key];
-    if (!alreadyShown && buffWaitsForLabel(key)) buffArrive[key] = performance.now() + 2500;
+    if (!alreadyShown) buffArrive[key] = performance.now() + 2500;
     lastBuffStateKey = ''; updateBuffHUD();
     tag.style.animation = 'buffTagIntro 0.45s linear forwards';   // в начале движется так же, как обычные подсказки — соседние не наезжают
     const showTimer = () => {
@@ -730,13 +672,13 @@ function updateBuffHUD() {
         });
     }
 
-    // Некоторые таймеры ждут свою подсказку. Опасность должна быть видна сразу.
+    // Новый таймер, к которому вот-вот полетит подсказка, не показываем заранее: он проявится, когда подсказка долетит
     {
         const keysNow = activeBuffs.map(b => b.key);
         for (const b of activeBuffs) {
             const k = b.key;
             const refreshed = lastBuffLeft[k] !== undefined && b.left > lastBuffLeft[k] + 30;   // эффект взяли ещё раз — время подскочило
-            if (buffWaitsForLabel(k) && !lastBuffKeySet.has(k) && !buffArrive[k] && buffTagPending(k)) buffArrive[k] = performance.now() + 1600;
+            if (!lastBuffKeySet.has(k) && !buffArrive[k] && buffTagPending(k)) buffArrive[k] = performance.now() + 1600;
             if (refreshed && lastBuffKeySet.has(k)) buffRefreshed[k] = performance.now() + 1500;   // продление: подсказку не создаём, таймер пульсирует
             lastBuffLeft[k] = b.left;
         }
@@ -759,17 +701,6 @@ function makeBuffEl(b) {
     el.innerHTML = `<span style="display:inline-flex;min-width:11px;height:14px;justify-content:center;align-items:center;flex-shrink:0">${b.svgIcon ? b.svgIcon : `<i class="fa-solid ${b.icon}" style="color: ${b.color};"></i>`}</span><span class="buff-txt" style="font-weight:900!important;">${buffTxtHtml(b.text)}</span>`;
     return el;
 }
-function syncBuffText(el, buff) {
-    buffTxtSet(el.querySelector('.buff-txt'), buff.text);
-    const pending = buffWaitsForLabel(buff.key) ? buffArrive[buff.key] : undefined;
-    if (pending && performance.now() < pending) {
-        el.style.transition = 'opacity 0.12s';
-        el.style.opacity = '0';
-    } else if (!pending && el.style.opacity === '0') {
-        el.style.opacity = '1';
-    }
-}
-
 function renderBuffBar(bar, list) {
     if (typeof alignBuffBar === 'function' && !bar.children.length) alignBuffBar();   // первый таймер — выравниваем по краю панели
     const z = uiFx();   // панель таймеров масштабируется transform: scale(--fx)
@@ -780,7 +711,10 @@ function renderBuffBar(bar, list) {
         const cur = [...els.keys()];
         if (cur.length === list.length && list.every((b, i) => b.key === cur[i])) {
             list.forEach((b) => {
-                syncBuffText(els.get(b.key), b);
+                const el = els.get(b.key);
+                buffTxtSet(el.querySelector('.buff-txt'), b.text);
+                const hidden = !!(buffArrive[b.key] && performance.now() < buffArrive[b.key]);
+                if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0' && !buffArrive[b.key]) el.style.opacity = '1';
             });
             return;
         }
@@ -805,7 +739,9 @@ function renderBuffBar(bar, list) {
     list.forEach((b) => {
         let el = els.get(b.key);
         if (!el) el = makeBuffEl(b);
-        syncBuffText(el, b);
+        buffTxtSet(el.querySelector('.buff-txt'), b.text);
+        const hidden = !!(buffArrive[b.key] && performance.now() < buffArrive[b.key]);
+        if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0' && !buffArrive[b.key]) el.style.opacity = '1';
         bar.appendChild(el);   // переставляет в нужный порядок
     });
     // плавный сдвиг тех, кто поменял место (FLIP)
@@ -901,7 +837,7 @@ function pickWeighted(options) {
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
     const negativeChance = getDifficultyMultipliers().negChance;
-    const THEME_KEYS = window.BuboJourney.themeKeys();
+    const THEME_KEYS = ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'];
 
     if (Math.random() < negativeChance) {
         return pickWeightedNoRepeat('neg', [
@@ -918,7 +854,6 @@ function handleSecretRoulette(originX, originY) {
                     return { skip: true, label: '', color: '#EF4444', icon: 'fa-heart-crack', isScoreAdd: false };
                 }
                 lives = Math.round((lives - 1.0) * 10) / 10;
-                owlReactToHeartLoss();
                 AudioFX.playHit();
                 Haptics.hit();
                 updateLivesHUD();
@@ -945,7 +880,7 @@ function handleSecretRoulette(originX, originY) {
                 updateCollectionHUD();
                 AudioFX.playThemeLose();   // потеря темы — свой звук «вычитания», не удар
                 triggerBadgeAnimation(lostKey, true);
-                return { label: `Штраф: -1 ${window.BuboJourney.themeVisual(lostKey).name}`, color: '#F43F5E', icon: 'fa-triangle-exclamation', isScoreAdd: false };
+                return { label: `Штраф: -1 ${CATEGORIES[lostKey].name}`, color: '#F43F5E', icon: 'fa-triangle-exclamation', isScoreAdd: false };
             } },
             { w: 13, kind: 'compress', run() {
                 AudioFX.playCompressStart((1 - currentCompressionFactor) / COMPRESS_STEP / 60);
@@ -1007,31 +942,29 @@ function handleSecretRoulette(originX, originY) {
             return { label: `Замедление ${ADMIN_CFG.slowSec}с`, color: '#38BDF8', icon: 'fa-hourglass-half', isScoreAdd: false };
         } },
         { w: 20, run() {
-            const open = THEME_KEYS.filter(k => (collected[k] || 0) < window.BuboJourney.themeQuota(k));
+            const open = THEME_KEYS.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
             if (open.length > 0) {
                 const key = open[Math.floor(Math.random() * open.length)];
                 collected[key]++;
-                const theme = window.BuboJourney.themeVisual(key);
-                const unlocked = window.BuboJourney.recordCollection(key)?.unlocked;
-                if (unlocked) showGoldBanner('Открыто: ' + (theme.label || theme.name), theme.faClass, theme.color, 1800, true);
-                if (typeof profFlightCollect === 'function') profFlightCollect('theme', 1);
-                checkFlightThemeBonus(key);
                 updateCollectionHUD();
                 AudioFX.playThemeCollect();
                 StorageManager.save();
-                return { label: unlocked ? '' : `+1 ${theme.label || theme.name}`, color: theme.color, icon: theme.faClass, isScoreAdd: false, target: key };   // иконка темы летит вниз в свою плашку, как при обычном сборе
+                checkVictoryCondition();
+                return { label: `+1 ${CATEGORIES[key].name}`, color: CATEGORIES[key].color, icon: CATEGORIES[key].faClass, isScoreAdd: false, target: key };   // иконка темы летит вниз в свою плашку, как при обычном сборе
             }
             return null;
         } },
         { w: 20, run() {
-            addFlightScore(3);
+            score += 3;
+            scheduleHud('score');
             triggerTopHUDPop('score');
             AudioFX.playCollect(false);
             StorageManager.save();
             return { label: 'Бонус: +3 Вопроса', color: '#FE7600', icon: 'fa-circle-question', isScoreAdd: true };
         } }
     ]).run() || (() => {
-        addFlightScore(3);
+        score += 3;
+        scheduleHud('score');
         triggerTopHUDPop('score');
         AudioFX.playCollect(false);
         StorageManager.save();
@@ -1040,11 +973,6 @@ function handleSecretRoulette(originX, originY) {
 }
 
 function handleHit(cause = 'Сова врезалась в трубу — это была последняя жизнь.') {
-    if (window.BuboCampaign?.consumeGuard?.()) {
-        invulnerableTime = 130;
-        owl.vy = -3.8;
-        return;
-    }
     AudioFX.playHit();
     Haptics.hit();
 
@@ -1056,7 +984,6 @@ function handleHit(cause = 'Сова врезалась в трубу — это
     }
 
     lives = Math.round((lives - 1.0) * 10) / 10;
-    owlReactToHeartLoss();
     invulnerableTime = 130;
     owl.vy = -3.8;
     updateLivesHUD(); StorageManager.save();
@@ -1075,7 +1002,6 @@ function handleStaminaDepletion() {
     }
 
     lives = Math.round((lives - 1.0) * 10) / 10;
-    owlReactToHeartLoss();
     stamina = maxStamina;
     invulnerableTime = 130;
     updateLivesHUD(); updateStaminaHUD(); StorageManager.save();
@@ -1118,13 +1044,7 @@ function triggerOwlFeatherExplosion() {
 }
 
 function handleRunFailure(reason, opts) {
-    if (window.BuboCampaign?.onFatal(reason)) return;
-    const journey = window.BuboJourney;
-    const secondWind = Boolean(journey?.inSecondWind());
-    if (journey?.isFlight()) journey.recordLoss();
     gameActive = false;
-    const attemptsAfterLoss = secondWind ? attempts : Math.max(0, attempts - 1);
-    const earnedCoins = window.FlightQuizBonus?.endFlight(score, 'loss', attemptsAfterLoss) || 0;
     waitingFirstTap = false;
     isFlightPaused = false;
     clearAllBuffs();
@@ -1135,9 +1055,8 @@ function handleRunFailure(reason, opts) {
     AudioFX.stopMusic();
 
     setTimeout(() => {
-        if (!secondWind) attempts = Math.max(0, attempts - 1);
+        attempts = Math.max(0, attempts - 1);
         if (attempts <= 0 && !zeroDay) zeroDay = todayKey();
-        if (!gameActive && !waitingFirstTap) { journey?.leaveFlight(); window.BuboCampaignCombat?.resetFlightHazard(); }
         StorageManager.save();
 
         // Если за это время игрок уже вышел в главное меню — экран поражения не показываем
@@ -1148,36 +1067,32 @@ function handleRunFailure(reason, opts) {
         }
 
         AudioFX.setMode('death');
-        showGameOverScreen(reason, earnedCoins);
+        showGameOverScreen(reason);
     }, delay);
 }
 
 // Экран смерти: понятная причина и что будет с попытками и прогрессом
-function showGameOverScreen(reason, earnedCoins = 0, checkingAttempts = false) {
+function showGameOverScreen(reason) {
     const $ = (id) => document.getElementById(id);
     const totalItems = getTotalCollectedThemes();
     if ($('finalScore')) $('finalScore').innerText = score;
-    if ($('finalTokens')) $('finalTokens').innerText = `${totalItems}/${window.BuboJourney.regionProgress().total}`;   // без пробелов — влезает и 120/120
+    if ($('finalTokens')) $('finalTokens').innerText = `${totalItems}/${TOTAL_THEMES}`;   // без пробелов — влезает и 120/120
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
     if ($('gameOverReason')) $('gameOverReason').innerText = reason;
     let lvlName = '';
     try { lvlName = getDifficultyMultipliers().level; } catch (e) {}
     const has = attempts > 0;
     if ($('gameOverTitle')) $('gameOverTitle').innerText = has ? 'ПОПЫТКА ПОТЕРЯНА' : 'ПОПЫТКИ ЗАКОНЧИЛИСЬ';
-    if ($('gameOverSubtext')) {
-        $('gameOverSubtext').innerText = has ? 'Списана 1 попытка' : 'Списана последняя попытка';
-        $('gameOverSubtext').hidden = checkingAttempts;
-    }
+    if ($('gameOverSubtext')) $('gameOverSubtext').innerText = has ? 'Списана 1 попытка' : 'Списана последняя попытка';
     const modalEl = $('gameOverModal');
     if (modalEl) modalEl.classList.toggle('go-none', !has);
     if ($('goIcon')) $('goIcon').className = 'fa-solid ' + (has ? 'fa-heart-crack' : 'fa-hourglass-end');
     const info = $('gameOverInfo');
     if (info) {
-        const coins = earnedCoins ? ' За вылет получено ' + earnedCoins + ' ' + ruPlural(earnedCoins, ['монета', 'монеты', 'монет']) + '.' : '';
         info.classList.toggle('go-warn', !has);
         info.innerHTML = has
-            ? `<div class="go-ii"><i class="fa-solid fa-floppy-disk"></i></div><div><b>Прогресс сохранён</b>Продолжи с того же места${lvlName ? ` — сложность <span class="go-lvl">${lvlName}</span>` : ''}.${coins}</div>`
-            : `<div class="go-ii"><i class="fa-solid fa-triangle-exclamation"></i></div><div><b>Попытки на сегодня закончились</b>Собранные темы сохранятся до следующего вылета.${coins}</div>`;
+            ? `<div class="go-ii"><i class="fa-solid fa-floppy-disk"></i></div><div><b>Прогресс сохранён</b>Продолжите с того же места${lvlName ? ` — сложность <span class="go-lvl">${lvlName}</span>` : ''}. Темы, вопросы, перья и силы остаются.</div>`
+            : `<div class="go-ii"><i class="fa-solid fa-triangle-exclamation"></i></div><div><b>Попытки на сегодня закончились</b>Прогресс сохранён до конца дня — купите попытку в лавке за монеты. Завтра — ${MAX_ATTEMPTS} новые попытки и игра с начала.</div>`;
     }
     const contBtn = $('continueAttemptBtn'), restartBtn = $('restartFromGameOverBtn'), homeBtn = $('gameOverHomeBtn'), okBtn = $('gameOverOkBtn');
     if (contBtn) contBtn.classList.toggle('hidden', !has);
@@ -1186,6 +1101,7 @@ function showGameOverScreen(reason, earnedCoins = 0, checkingAttempts = false) {
     if (restartBtn) restartBtn.classList.add('hidden');
     if (homeBtn) homeBtn.classList.toggle('hidden', !has);
     if (okBtn) okBtn.classList.toggle('hidden', has);
+    if ($('earnAttemptBtn')) $('earnAttemptBtn').classList.toggle('hidden', has);   // попыток нет — можно купить в лавке
     updateMenuVisibility();
     const modal = $('gameOverModal');
     if (modal) modal.classList.remove('hidden');

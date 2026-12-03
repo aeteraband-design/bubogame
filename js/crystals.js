@@ -16,15 +16,9 @@ function crystalPlanBuild() {
     let f = 0; try { f = ADMIN_CFG.crystalFreq | 0; } catch (e) {}
     const T = Math.max(6, TOTAL_THEMES | 0), key = T + '|' + f;
     if (CRYSTAL.plan && CRYSTAL.planKey === key) return CRYSTAL.plan;
-    CRYSTAL.plan = makeCrystalPlan(T, f, getTotalCollectedThemes());
-    CRYSTAL.planKey = key;
-    return CRYSTAL.plan;
-}
-
-function makeCrystalPlan(T, f, passed, lastTrigger = Infinity) {
-    if (lastTrigger < 1) return [];
     const lvStart = (i) => Math.ceil(i * T / 6);   // с какого числа тем начинается уровень i
     const segs = [];
+    // по умолчанию: Суперлайт+Лайт — 1 раз, Медиум+Медиум+ — 2 раза, Хард+Хард+ — 3 раза; точки разнесены по отрезку
     // по умолчанию: Суперлайт — 1, Лайт — 1, Медиум — 2, Медиум+ — 2, Хард — 3, Хард+ — 3; точки разнесены по уровню
     if (f <= 0) [1, 1, 2, 2, 3, 3].forEach((k, j) => {
         const a = lvStart(j), b = lvStart(j + 1);
@@ -41,25 +35,26 @@ function makeCrystalPlan(T, f, passed, lastTrigger = Infinity) {
         for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
         if (!kinds.some((k, i) => i >= 2 && k === kinds[i - 1] && k === kinds[i - 2])) break;
     }
-    return segs.map(([a, b], i) => {
-        const lo = Math.min(lastTrigger, Math.max(1, a + 1));
-        const hi = Math.max(lo, Math.min(lastTrigger, b - 1));
+    const now = getTotalCollectedThemes();
+    CRYSTAL.plan = segs.map(([a, b], i) => {
+        const lo = Math.max(1, a + 1), hi = Math.max(lo, b - 1);
         const at = lo + Math.floor(Math.random() * (hi - lo + 1));
-        return { at, done: at <= passed, kind: kinds[i] };
+        return { at, done: at <= now, kind: kinds[i] };
     });
+    CRYSTAL.planKey = key;
+    return CRYSTAL.plan;
 }
 // после каждой собранной темы: дошли до точки из плана — следующий подходящий значок будет кристаллом
 function crystalOnTheme() {
-    if (window.BuboCampaignCombat?.usesFlightHazards()) return;
     const plan = crystalPlanBuild(), n = getTotalCollectedThemes();
     for (const p of plan) if (!p.done && n >= p.at) { p.done = true; crystalPending = p.kind || true; }
 }
 function crystalReset() { crystalTime = 0; crystals.length = 0; crystalRedK = 0; crystalMist.length = 0; }
 
 // значок взят: включаем эффект
-function registerCrystal({ pickedUp = true } = {}) {
+function registerCrystal() {
     crystalTime = CRYSTAL.SEC * 60; CRYSTAL.id++;
-    try { if (pickedUp) AudioFX.playStarCollect(); AudioFX.playPipesHeat(); if (pickedUp) Haptics.powerup(); } catch (e) {}
+    try { AudioFX.playStarCollect(); AudioFX.playPipesHeat(); Haptics.powerup(); } catch (e) {}
     return { target: 'other', text: `Опасные трубы ${CRYSTAL.SEC}с`, color: CRYSTAL.COLOR, icon: 'fa-fire' };
 }
 
@@ -119,7 +114,7 @@ function crystalBurst(x, y, n) {
 // вызывается каждый кадр после движения труб: speed — скорость, с которой уезжают трубы, squeeze — текущее сужение проёма
 // ===== жар труб: красный туман из устьев и лёгкое свечение раскалённых труб =====
 const crystalMist = [];
-let __cMistSpr = null, __cHeatSpr = null, __cPipeHeatSpr = null;
+let __cMistSpr = null, __cHeatSpr = null;
 function crystalMistSprite() {
     if (__cMistSpr) return __cMistSpr;
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
@@ -136,53 +131,29 @@ function crystalHeatSprite() {   // мягкое красное пятно у у
     g.fillStyle = gr; g.fillRect(0, 0, 96, 96);
     return (__cHeatSpr = c);
 }
-function crystalPipeHeatSprite() {
-    if (__cPipeHeatSpr) return __cPipeHeatSpr;
-    const c = document.createElement('canvas'); c.width = 2; c.height = 128;
-    const g = c.getContext('2d');
-    const fade = g.createLinearGradient(0, 0, 0, 64);
-    fade.addColorStop(0, '#ff3c28');
-    fade.addColorStop(1, '#ff282800');
-    g.fillStyle = fade;
-    g.fillRect(0, 0, 2, 64);
-    const reverse = g.createLinearGradient(0, 128, 0, 64);
-    reverse.addColorStop(0, '#ff3c28');
-    reverse.addColorStop(1, '#ff282800');
-    g.fillStyle = reverse;
-    g.fillRect(0, 64, 2, 64);
-    return (__cPipeHeatSpr = c);
-}
 function crystalSqueeze() { try { return currentDifficultySqueeze + (currentCompressionFactor * compressionMaxForLevel()); } catch (e) { return 0; } }
 // boost: 1 — обычно; в дождь рисуется ещё раз поверх серой пелены — ярко
 function crystalDrawHeat(boost) {
     const rk = typeof crystalRedK === 'number' ? crystalRedK : 0;
-    const combat = window.BuboCampaignCombat;
-    const warning = boost === 0.5 && gameActive && combat?.usesFlightHazards() ? combat.flightHazard() : null;
-    if (warning?.warning) window.BuboCampaignGuardian?.drawFlightWarning(ctx, pipes, width, height, crystalSqueeze(), warning.kind, combat.isFlightHazardPipe);
     if (rk < 0.02 && !crystalMist.length) return;
     const sq = crystalSqueeze(), hs = crystalHeatSprite(), ms = crystalMistSprite();
-    const selective = combat?.usesFlightHazards();
-    const campaign = window.BuboCampaign?.isActive();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     if (rk > 0.02) {
-        const pipeHeat = crystalPipeHeatSprite();
         const t = (typeof frame === 'number' ? frame : 0);
         for (const p of pipes) {
-            if ((campaign && p.campaign?.hazard !== 'fire') || (selective && !combat.isFlightHazardPipe(p, 'fire'))
-                || p.x + p.width < -40 || p.x > width + 40) continue;
+            if (p.x + p.width < -40 || p.x > width + 40) continue;
             const w = p.width, cx = p.x + w / 2, flick = 0.88 + 0.12 * Math.sin(t * 0.13 + p.x * 0.05);
             const yT = p.top + sq, yB = height - (p.bottom + sq);
             // раскалённая труба: красный отсвет по телу, сильнее у устья
-            const heat = rk * boost * flick;
-            const length = 150;
-            ctx.globalAlpha = Math.min(1, 0.16 * heat);
-            ctx.drawImage(pipeHeat, 0, 64, 2, 64, p.x - 5, yT - length, w + 10, length);
-            ctx.drawImage(pipeHeat, 0, 0, 2, 64, p.x - 5, yB, w + 10, length);
-            ctx.globalAlpha = Math.min(1, 0.55 * heat);
-            const radius = w * 0.95;
-            ctx.drawImage(hs, cx - radius, yT - radius * 0.55, radius * 2, radius * 1.1);
-            ctx.drawImage(hs, cx - radius, yB - radius * 0.55, radius * 2, radius * 1.1);
+            for (const [y0, dir] of [[yT, -1], [yB, 1]]) {
+                const L = 150, g = ctx.createLinearGradient(0, y0, 0, y0 + dir * L);
+                g.addColorStop(0, `rgba(255, 60, 40, ${(0.16 * rk * boost * flick).toFixed(3)})`); g.addColorStop(1, 'rgba(255, 40, 40, 0)');
+                ctx.globalAlpha = 1; ctx.fillStyle = g;
+                ctx.fillRect(p.x - 5, Math.min(y0, y0 + dir * L), w + 10, L);
+                ctx.globalAlpha = Math.min(1, 0.55 * rk * boost * flick);
+                const R = w * 0.95; ctx.drawImage(hs, cx - R, y0 - R * 0.55, R * 2, R * 1.1);   // свечение из устья
+            }
         }
     }
     for (const m of crystalMist) { ctx.globalAlpha = Math.max(0, Math.min(1, m.a * boost)); ctx.drawImage(ms, m.x - m.r, m.y - m.r, m.r * 2, m.r * 2); }
@@ -190,12 +161,9 @@ function crystalDrawHeat(boost) {
 }
 function crystalMistUpdate(speed, squeeze) {
     const dt = dtMult, rk = typeof crystalRedK === 'number' ? crystalRedK : 0;
-    const campaign = window.BuboCampaign?.isActive();
-    const combat = window.BuboCampaignCombat, selective = combat?.usesFlightHazards();
     if (rk > 0.1 && gfxQuality !== 'low') {
         for (const p of pipes) {
-            if ((campaign && p.campaign?.hazard !== 'fire') || (selective && !combat.isFlightHazardPipe(p, 'fire'))
-                || p.x + p.width < -30 || p.x > width + 30) continue;
+            if (p.x + p.width < -30 || p.x > width + 30) continue;
             if (Math.random() < 0.12 * rk * dt && crystalMist.length < 36) {
                 const top = Math.random() < 0.5, y0 = top ? p.top + squeeze : height - (p.bottom + squeeze);
                 crystalMist.push({ x: p.x + 6 + Math.random() * (p.width - 12), y: y0 + (top ? 4 : -4), vy: (top ? 1 : -1) * (0.12 + Math.random() * 0.3), vx: (Math.random() - 0.5) * 0.2, r: 14 + Math.random() * 12, a: 0.2 + 0.14 * rk });
@@ -210,33 +178,17 @@ function crystalMistUpdate(speed, squeeze) {
 }
 function crystalUpdate(speed, squeeze) {
     const dt = dtMult, shz = typeof shazamBusy === 'function' && shazamBusy();
-    const campaign = window.BuboCampaign?.isActive();
-    const combat = window.BuboCampaignCombat, selective = combat?.usesFlightHazards();
-    const fireGates = campaign ? pipes.filter(p => p.campaign?.hazard === 'fire' && p.x < width && p.x + p.width >= owl.x) : [];
     // новая игра (тем снова 0): план выпадения — заново
     if (CRYSTAL.plan && CRYSTAL.plan.some((q) => q.done) && getTotalCollectedThemes() === 0) { CRYSTAL.plan = null; crystalPending = false; }
-    const hot = campaign ? fireGates.length > 0 : crystalTime > 0;
-    crystalRedK = Math.max(0, Math.min(1, crystalRedK + (hot ? 1 : -1) * dt / 50));   // трубы краснеют и остывают ~0,8 с
+    crystalRedK = Math.max(0, Math.min(1, crystalRedK + (crystalTime > 0 ? 1 : -1) * dt / 50));   // трубы краснеют и остывают ~0,8 с
     crystalMistUpdate(speed, squeeze);
-    if (campaign && gameActive) {
-        for (const p of fireGates) {
-            // Один огненный шар на ворота. Сторона и момент выстрела привязаны к маршруту.
-            const x = p.x + p.width / 2;
-            if (p.campaignFired || x < owl.x || x - owl.x > Math.max(1, speed) * 44) continue;
-            p.campaignFired = true;
-            const d = p.campaign.index % 2 === 0 ? 1 : -1;
-            const y = d > 0 ? p.top + squeeze - 20 : height - (p.bottom + squeeze) + 20;
-            crystals.push({ pipe: p, lane: 0, x, y, d, vy: d * 1.8, age: 0, ph: p.campaign.index });
-            window.BuboCampaignCombat?.shot(p);
-            try { AudioFX.playPipesHeat(); } catch (e) {}
-        }
-    } else if (!campaign && crystalTime > 0) {
+    if (crystalTime > 0) {
         crystalTime -= dt;
         if (crystalTime <= 0 && !shz) { try { AudioFX.playPipesCool(); } catch (e) {} }   // трубы остывают
         let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {}
         const N = CRYSTAL.PER_PIPE[lv] || 1;
         for (const p of pipes) {
-            if ((selective && !combat.isFlightHazardPipe(p, 'fire')) || p.x + p.width < owl.x - 30 || p.x > width - 10) continue;   // трубы на экране впереди и рядом с совой
+            if (p.x + p.width < owl.x - 30 || p.x > width - 10) continue;   // трубы на экране впереди и рядом с совой
             if (p._cId !== CRYSTAL.id) { p._cId = CRYSTAL.id; p._cT = 10 + Math.random() * 50; }
             // из устьев труб всё время вылетают крошечные огненные искорки
             if (Math.random() < 0.3 * dt && particles.length < 500) {
@@ -296,11 +248,8 @@ function crystalUpdate(speed, squeeze) {
             if (shieldTime > 0) {
                 if (d < owl.radius * 1.45 + rr * 0.5) { try { shieldBump(Math.atan2(c.y - owl.y, c.x - owl.x), 0.45); } catch (e) {} knock(5); }
             } else if (invulnerableTime <= 0 && d < owl.radius * 0.85 + rr) {
-                if (window.BuboCampaignCombat?.blockFireball(c.pipe)) knock(5);
-                else {
-                    crystalBurst(c.x, c.y, 9); gone = true;
-                    crystalHit();
-                }
+                crystalBurst(c.x, c.y, 9); gone = true;
+                crystalHit();
             }
         }
         if (!gone && !gameActive && window.MENU_OBST) {   // главное меню: огненный шар отскакивает от логотипа
@@ -317,10 +266,6 @@ function crystalUpdate(speed, squeeze) {
 }
 // попадание: огонь обжигает сову — минус пол-жизни
 function crystalHit() {
-    if (window.BuboCampaign?.consumeGuard?.()) {
-        invulnerableTime = 70;
-        return;
-    }
     try { AudioFX.playHit(); Haptics.hit(); } catch (e) {}
     if (lives <= 1.0 + 1e-6) {
         lives = 0; updateLivesHUD();

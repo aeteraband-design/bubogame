@@ -11,30 +11,28 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png?v=8">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>BUBOGAME v0.18.11</title>
+    <title>BUBOGAME v0.14.27</title>
     <!-- Font Awesome 6 Free -->
-    <link rel="stylesheet" href="css/fontawesome.css?v=0.18.11">
+    <link rel="stylesheet" href="css/fontawesome.css?v=0.14.27">
     <!-- Onest: локальные файлы -->
-    <link rel="stylesheet" href="css/fonts.css?v=0.18.11">
+    <link rel="stylesheet" href="css/fonts.css?v=0.14.27">
 
-    <script src="js/music-hold.js?v=0.18.11"></script>
-    <link rel="stylesheet" href="css/style.css?v=0.18.11">
+    <script src="js/save-storage.js?v=0.14.27"></script>
+    <script src="js/music-hold.js?v=0.14.27"></script>
+    <link rel="stylesheet" href="css/style.css?v=0.14.27">
     
     
-<link rel="stylesheet" href="css/admin.css?v=0.18.11" id="adminStyle">
+<link rel="stylesheet" href="css/admin.css?v=0.14.27" id="adminStyle">
     <!-- Tailwind: готовый файл стилей вместо онлайн-компилятора (тот следил за каждым изменением страницы и пересобирал стили прямо во время игры) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=0.18.11">
-    <link rel="stylesheet" href="css/flight-quiz-bonus.css?v=0.18.11">
-    <link rel="stylesheet" href="css/campaign.css?v=0.18.11">
+    <link rel="stylesheet" href="css/tailwind.css?v=0.14.27">
 </head>
 <body class="flex items-center justify-center h-full w-full">
     <!-- ЭКРАН ЗАГРУЗКИ: свои стили (не зависят от Tailwind); логотип ставится ровно на место логотипа главного меню -->
-    <link rel="stylesheet" href="css/boot.css?v=0.18.11">
-    <link rel="stylesheet" href="css/features.css?v=0.18.11">
-    <link rel="stylesheet" href="css/rules.css?v=0.18.11">
-    <link rel="stylesheet" href="css/settings.css?v=0.18.11">
-    <link rel="stylesheet" href="css/profile.css?v=0.18.11">
-    <link rel="stylesheet" href="css/journey-polish.css?v=0.18.11">
+    <link rel="stylesheet" href="css/boot.css?v=0.14.27">
+    <link rel="stylesheet" href="css/features.css?v=0.14.27">
+    <link rel="stylesheet" href="css/rules.css?v=0.14.27">
+    <link rel="stylesheet" href="css/settings.css?v=0.14.27">
+    <link rel="stylesheet" href="css/profile.css?v=0.14.27">
     <div id="bootLoader">
         <canvas class="bl-stars" id="blStars"></canvas>
         <div class="bl-haze"></div>
@@ -50,10 +48,10 @@
             </div>
             <div class="bl-tap" id="blGo">Тапни, чтобы продолжить</div>
         </div>
-        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.18.11</div>
+        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.14.27</div>
     </div>
     <div id="menuHalo"><div class="mh"></div></div>   <!-- свечение совы с экрана загрузки остаётся и в главном меню -->
-    <script src="js/boot.js?v=0.18.11"></script>
+    <script src="js/boot.js?v=0.14.27"></script>
     <div id="gameContainer" class="relative w-full h-full max-w-md max-h-[920px] aspect-[9/16] shadow-2xl overflow-hidden flex flex-col justify-between bg-[#140326]">
         <!-- СТАРТОВЫЙ ЭКРАН / ГЛАВНОЕ МЕНЮ -->
         <div id="startScreen" class="absolute inset-0 z-30 flex flex-col justify-between p-3 bg-[#140326]/20 overflow-y-auto custom-scroll">
@@ -85,15 +83,21 @@
             </div>
 
             <div class="w-full space-y-2 py-1">
-                <div id="statsCard" class="hidden glass-panel-menu border-[#FE7600]/45 rounded-2xl p-3.5 shadow-xl text-left space-y-2">
-                    <div id="menuDiffCard" class="diff-card hidden space-y-1">
-                        <div class="flex justify-between items-center text-[10px] font-black text-purple-200">
-                            <div class="flex items-center space-x-1 text-cyan-400 uppercase tracking-tight">
-                                <i class="fa-solid fa-gauge-high text-[10px]"></i>
-                                <span>СЛОЖНОСТЬ: <strong id="menuDiffLabel" class="diff-label text-emerald-400 font-black">СУПЕРЛАЙТ</strong></span>
-                            </div>
+                <div id="menuDiffCard" class="diff-card hidden glass-panel-menu border-[#782CE9]/60 rounded-2xl p-3 shadow-xl space-y-1">
+                    <div class="flex justify-between items-center text-[10px] font-black text-purple-200">
+                        <div class="flex items-center space-x-1 text-cyan-400 uppercase tracking-tight">
+                            <i class="fa-solid fa-gauge-high text-[10px]"></i>
+                            <span>СЛОЖНОСТЬ: <strong id="menuDiffLabel" class="diff-label text-emerald-400 font-black">СУПЕРЛАЙТ</strong></span>
                         </div>
-                        <div class="diff-bar" data-prefix="menu"></div>
+                        <div id="menuDiffPercent" class="text-purple-300 font-black">0%</div>
+                    </div>
+                    <div class="diff-bar" data-prefix="menu"></div>
+                </div>
+
+                <div id="statsCard" class="hidden glass-panel-menu border-[#FE7600]/45 rounded-2xl p-3.5 shadow-xl text-left space-y-2">
+                    <div class="flex justify-between items-center text-[11px] text-[#FE7600] font-black">
+                        <span class="uppercase tracking-wider font-black" style="color:#fff"><i class="fa-solid fa-chart-line mr-1" style="color:#FE7600"></i> Прогресс</span>
+                        <div id="menuAttempts" class="flex items-center space-x-1 uppercase tracking-wider shrink-0" style="color:#fff;font-size:11px"><i class="fa-solid fa-rotate-right" style="color:#FE7600;font-size:11px"></i><span class="font-black" style="font-size:11px">ПОПЫТКИ: <strong id="menuAttemptsVal" class="font-black" style="color:#FE7600;font-size:11px">2</strong></span></div>
                     </div>
                     <div class="grid grid-cols-2 gap-2 text-purple-200">
                         <div class="bg-[#140326]/80 px-2.5 py-1 rounded-xl border border-purple-900/50 flex justify-between items-center whitespace-nowrap">
@@ -102,10 +106,20 @@
                         </div>
                         <div class="bg-[#140326]/80 px-2.5 py-1 rounded-xl border border-purple-900/50 flex justify-between items-center whitespace-nowrap">
                             <span class="text-[11px] font-bold" style="color:#A855F7">Темы:</span>
-                            <span id="menuTokens" class="text-[13px] font-black ml-1" style="color:#A855F7">0 / 100</span>
+                            <span id="menuTokens" class="text-[13px] font-black ml-1" style="color:#A855F7">0 / 70</span>
                         </div>
                     </div>
-                    <div class="district-collection-grid grid gap-1 pt-1 pb-0.5">
+                    <div class="grid grid-cols-6 gap-1 pt-1 pb-0.5">
+                        <div id="menu-badge-music" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between">
+                            <i id="menu-icon_music" class="fa-solid fa-music text-gray-500 text-[12px] leading-none"></i>
+                            <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Музыка</span>
+                            <span id="menu-cnt_music" class="text-[8px] text-gray-300 font-black leading-none">0/20</span>
+                        </div>
+                        <div id="menu-badge-logic" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between">
+                            <i id="menu-icon_logic" class="fa-solid fa-brain text-gray-500 text-[12px] leading-none"></i>
+                            <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Обо всём</span>
+                            <span id="menu-cnt_logic" class="text-[8px] text-gray-300 font-black leading-none">0/15</span>
+                        </div>
                         <div id="menu-badge-kino" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between">
                             <i id="menu-icon_kino" class="fa-solid fa-film text-gray-500 text-[12px] leading-none"></i>
                             <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Кино</span>
@@ -121,26 +135,26 @@
                             <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Мультики</span>
                             <span id="menu-cnt_cartoons" class="text-[8px] text-gray-300 font-black leading-none">0/10</span>
                         </div>
-                        <div id="menu-badge-music" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between">
-                            <i id="menu-icon_music" class="fa-solid fa-gamepad text-gray-500 text-[12px] leading-none"></i>
-                            <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Игры</span>
-                            <span id="menu-cnt_music" class="text-[8px] text-gray-300 font-black leading-none">0/20</span>
-                        </div>
                         <div id="menu-badge-fun" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between">
-                            <i id="menu-icon_fun" class="fa-solid fa-face-laugh-squint text-gray-500 text-[12px] leading-none"></i>
-                            <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Мемы</span>
-                            <span id="menu-cnt_fun" class="text-[8px] text-gray-300 font-black leading-none">0/20</span>
+                            <i id="menu-icon_fun" class="fa-solid fa-hat-wizard text-gray-500 text-[12px] leading-none"></i>
+                            <span class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Фан-дом</span>
+                            <span id="menu-cnt_fun" class="text-[8px] text-gray-300 font-black leading-none">0/5</span>
                         </div>
-
                     </div>
                 </div>
 
                 <div id="menuGoalCard" class="relative glass-panel-menu border-[#782CE9]/60 rounded-2xl p-3.5 shadow-xl text-left space-y-2">
+                    <button id="menuGoalX" type="button" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button>
                     <div class="flex items-center space-x-2 text-[12px] uppercase tracking-wider text-[#FE7600] font-black">
-                        <i class="fa-solid fa-bullseye text-sm" aria-hidden="true"></i>
+                        <i class="fa-solid fa-bullseye text-sm"></i>
                         <span class="font-black">Цель полёта</span>
                     </div>
-                    <p class="text-[11px] text-purple-100 leading-snug font-medium"><span id="menuGoalText"></span></p>
+                    <p class="text-[11px] text-purple-100 leading-snug font-medium">
+                        <span id="menuGoalText"></span>
+                    </p>
+                    <p class="text-[10px] text-purple-300 leading-snug font-medium">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 mr-1.5 text-[9px]"></i>Остерегайтесь труб и следите за силами совы — подбирайте перья и напитки, чтобы не выбиться из сил!
+                    </p>
                 </div>
             </div>
 
@@ -156,13 +170,14 @@
                     </button>
                 </div>
 
-                <button id="campaignStartBtn" class="btn-bubo w-full py-2 px-3 rounded-2xl flex flex-col items-center justify-center active:scale-95 transition-all" type="button">
-                    <span class="flex items-center space-x-2">
-                        <i class="fa-solid fa-play text-[11px] text-white" aria-hidden="true"></i>
-                        <span id="startBtnLabel" class="text-[15px] font-black tracking-wider uppercase text-white">Пройти обучение</span>
-                    </span>
-                    <span id="campaignStartAttempts" class="text-[11px] font-bold text-white mt-0.5 tracking-tight">3 трубы · без расхода попыток</span>
+                <button id="startBtn" class="btn-bubo w-full py-2 px-3 rounded-2xl flex flex-col items-center justify-center shadow-2xl active:scale-95 transition-all">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-play text-[11px] text-white font-black"></i>
+                        <span id="startBtnLabel" class="text-[15px] font-black tracking-wider uppercase text-white">НАЧАТЬ ПОЛЕТ</span>
+                    </div>
+                    <span id="startBtnSub" class="text-[9px] font-bold text-white/85 mt-0.5 tracking-tight uppercase">ОСТАЛОСЬ ПОПЫТОК: 2</span>
                 </button>
+
                 <button id="resetProgressBtn" class="hidden btn-secondary w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider flex items-center justify-center space-x-2 font-black">
                     <i class="fa-solid fa-rotate-left text-xs"></i>
                     <span class="font-black">ЗАНОВО</span>
@@ -205,16 +220,11 @@
         </div>
 
         <canvas id="gameCanvas" class="w-full h-full"></canvas>
-        <section id="campaignHUD" aria-label="Прогресс похода" hidden>
-            <div class="camp-hud-row"><strong id="campaignHudTitle"></strong><b id="campaignHudGates"></b></div>
-            <div class="camp-meter" id="campaignProgress" role="progressbar" aria-label="Пройдено труб"><span></span></div>
-            <div class="camp-hud-row camp-hud-detail"><span id="campaignHudHint"></span><span id="campaignHudTopics" hidden></span><span id="campaignHudPower" hidden></span></div>
-        </section>
 
         <div id="tapToStartMsg" class="hidden absolute inset-0 z-25 flex items-center justify-center pointer-events-none transition-opacity duration-300">
             <div class="glass-panel border-[#FE7600] px-5 py-2.5 rounded-2xl shadow-[0_0_24px_rgba(254,118,0,0.65)] flex items-center space-x-2.5 animate-bounce">
                 <i class="fa-solid fa-hand-pointer text-[#FE7600] text-sm"></i>
-                <span id="tapToStartLabel" class="text-white text-xs font-black uppercase tracking-wider">ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!</span>
+                <span class="text-white text-xs font-black uppercase tracking-wider">ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!</span>
             </div>
         </div>
 
@@ -244,7 +254,17 @@
                     </div>
                 </div>
 
-                <div class="district-collection-grid grid gap-1 pt-0.5 pb-0.5">
+                <div class="grid grid-cols-6 gap-1 pt-0.5 pb-0.5">
+                    <div id="badge-music" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between transition-all duration-300">
+                        <i id="icon_music" class="fa-solid fa-music text-gray-500 text-[12px] leading-none"></i>
+                        <span id="label_music" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Музыка</span>
+                        <span id="cnt_music" class="text-[8px] text-gray-300 font-black leading-none">0/20</span>
+                    </div>
+                    <div id="badge-logic" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between transition-all duration-300">
+                        <i id="icon_logic" class="fa-solid fa-brain text-gray-500 text-[12px] leading-none"></i>
+                        <span id="label_logic" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Обо всём</span>
+                        <span id="cnt_logic" class="text-[8px] text-gray-300 font-black leading-none">0/15</span>
+                    </div>
                     <div id="badge-kino" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between transition-all duration-300">
                         <i id="icon_kino" class="fa-solid fa-film text-gray-500 text-[12px] leading-none"></i>
                         <span id="label_kino" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Кино</span>
@@ -260,17 +280,11 @@
                         <span id="label_cartoons" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Мультики</span>
                         <span id="cnt_cartoons" class="text-[8px] text-gray-300 font-black leading-none">0/10</span>
                     </div>
-                    <div id="badge-music" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between transition-all duration-300">
-                        <i id="icon_music" class="fa-solid fa-gamepad text-gray-500 text-[12px] leading-none"></i>
-                        <span id="label_music" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Игры</span>
-                        <span id="cnt_music" class="text-[8px] text-gray-300 font-black leading-none">0/20</span>
-                    </div>
                     <div id="badge-fun" class="collection-badge-slot rounded-xl bg-[#140326]/90 border border-white/10 flex flex-col items-center justify-between transition-all duration-300">
-                        <i id="icon_fun" class="fa-solid fa-face-laugh-squint text-gray-500 text-[12px] leading-none"></i>
-                        <span id="label_fun" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Мемы</span>
-                        <span id="cnt_fun" class="text-[8px] text-gray-300 font-black leading-none">0/20</span>
+                        <i id="icon_fun" class="fa-solid fa-hat-wizard text-gray-500 text-[12px] leading-none"></i>
+                        <span id="label_fun" class="collection-theme-label text-[6px] text-gray-400 font-black leading-none">Фан-дом</span>
+                        <span id="cnt_fun" class="text-[8px] text-gray-300 font-black leading-none">0/5</span>
                     </div>
-
                 </div>
             </div>
         </div>
@@ -306,7 +320,7 @@
             <div class="ru-tabs" id="ruTabs" role="tablist"></div>
             <div class="ru-body"><div class="ru-scroll" id="ruScroll"><div class="ru-pane" id="ruPane"></div></div><i class="ru-sb"></i></div>
             <div class="ru-btns">
-                <button id="understoodRulesBtn" type="button" class="btn-bubo ru-btn"><i class="fa-solid fa-play"></i><span id="understoodRulesLabel">ПОНЯТНО, К ОБУЧЕНИЮ</span></button>
+                <button id="understoodRulesBtn" type="button" class="btn-bubo ru-btn"><i class="fa-solid fa-play"></i>ПОНЯТНО, В ПОЛЁТ!</button>
                 <button id="rulesBackBtn" type="button" class="ru-btn sec" onclick="event.stopPropagation(); document.getElementById('closeRulesBtn').click();"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button>
             </div>
         </div>
@@ -391,16 +405,15 @@
                 <div class="st-row" style="--c:#A855F7">
                     <div class="st-line">
                         <span class="st-lbl"><span class="st-ic"><i class="fa-solid fa-display"></i></span>Графика</span>
-                        <b id="gfxLabel" class="st-val">Авто</b>
+                        <b id="gfxLabel" class="st-val">Средняя</b>
                     </div>
-                    <input id="gfxSlider" type="range" min="0" max="3" step="1" value="0" class="st-range" aria-label="Качество графики">
+                    <input id="gfxSlider" type="range" min="0" max="2" step="1" value="1" class="st-range">
                     <div class="st-ticks">
-                        <span class="gfx-tick" data-q="auto">Авто</span>
                         <span class="gfx-tick" data-q="low">Низкая</span>
                         <span class="gfx-tick" data-q="medium">Средняя</span>
                         <span class="gfx-tick" data-q="high">Высокая</span>
                     </div>
-                    <div id="gfxHint" class="st-hint">Подбираем качество по устройству</div>
+                    <div id="gfxHint" class="st-hint">Баланс чёткости и скорости</div>
                 </div>
 
                 <!-- Полноэкранный режим (в установленном приложении скрыт) -->
@@ -419,58 +432,6 @@
         </div>
     </div>
 
-    <dialog id="journeyPicker" aria-labelledby="journeyPickerTitle">
-        <div class="journey-picker-content">
-            <header class="journey-picker-header">
-                <button id="journeyPickerClose" type="button" aria-label="Закрыть карту"><span class="st-x" aria-hidden="true"><i class="fa-solid fa-xmark"></i></span></button>
-                <span class="journey-picker-symbol" aria-hidden="true"><i class="fa-solid fa-map"></i></span>
-                <h2 id="journeyPickerTitle">Карта районов</h2>
-                <p id="journeyPickerProgress"></p>
-            </header>
-            <figure class="journey-picker-preview">
-                <img id="journeyPickerImage" width="640" height="400" alt="" decoding="async" fetchpriority="high">
-                <span id="journeyPickerLevelStatus"></span>
-                <figcaption>
-                    <strong id="journeyPickerLevelName"></strong>
-                    <p id="journeyPickerTopics"></p>
-                </figcaption>
-            </figure>
-            <div id="journeyPickerScroll">
-                <ol id="journeyPickerLevels" class="journey-picker-levels"></ol>
-            </div>
-            <footer class="journey-picker-footer">
-                <p id="journeyPickerHint" aria-live="polite"></p>
-                <button id="journeyPickerStart" class="btn-bubo w-full py-2 px-3 rounded-2xl flex items-center justify-center active:scale-95 transition-all" type="button">
-                    <span class="flex items-center space-x-2">
-                        <i class="fa-solid fa-play text-[11px] text-white" aria-hidden="true"></i>
-                        <span id="journeyPickerStartLabel" class="text-[15px] font-black tracking-wider uppercase text-white">В полёт</span>
-                    </span>
-                </button>
-                <button id="journeyPickerReturn" class="btn-secondary rounded-2xl" type="button" hidden><i class="fa-solid fa-arrow-left" aria-hidden="true"></i>К текущему району</button>
-            </footer>
-        </div>
-    </dialog>
-
-    <div id="campaignResult" hidden>
-        <section id="campaignResultCard" role="dialog" aria-modal="true" aria-labelledby="campaignResultTitle">
-            <div class="camp-result-icon" aria-hidden="true"><i class="fa-solid fa-flag-checkered"></i></div>
-            <div class="camp-result-copy">
-                <h2 id="campaignResultTitle"></h2>
-                <p id="campaignResultMessage"></p>
-            </div>
-            <div id="campaignReward" class="camp-rewards" hidden></div>
-            <p id="campaignTopicSummary" class="camp-topic-summary" hidden></p>
-            <p id="campaignAttemptDetail" class="camp-attempt-detail" hidden></p>
-            <div class="camp-result-actions">
-                <button id="campaignResultNext" class="btn-bubo camp-main" type="button" hidden></button>
-                <button id="campaignSecondWindConfirm" class="camp-alt" type="button" hidden>Отменить покупку</button>
-                <button id="campaignResultSkill" class="camp-alt camp-skill" type="button" hidden><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><span id="campaignResultSkillLabel">Выбрать навык</span></button>
-                <button id="campaignResultQuiz" class="camp-alt camp-question" type="button" hidden><i class="fa-solid fa-comments" aria-hidden="true"></i>Вопросы дня</button>
-                <button id="campaignResultHome" class="camp-alt" type="button">В главное меню</button>
-            </div>
-        </section>
-    </div>
-
     <!-- ЭКРАН ПОРАЖЕНИЯ -->
     <div id="gameOverModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-[#140326]/20 backdrop-blur-[7px] text-center">
         <div id="goWin">
@@ -483,12 +444,11 @@
 
             <div class="go-stats">
                 <div class="go-st" style="--c:#FE7600"><i class="fa-solid fa-rotate-right"></i><b id="finalAttempts">1</b><span>попыток</span></div>
-                <div class="go-st" style="--c:#A855F7"><i class="fa-solid fa-layer-group"></i><b id="finalTokens">0 / 100</b><span>собрано тем</span></div>
+                <div class="go-st" style="--c:#A855F7"><i class="fa-solid fa-layer-group"></i><b id="finalTokens">0 / 120</b><span>собрано тем</span></div>
                 <div class="go-st" style="--c:#38BDF8"><i class="fa-solid fa-circle-question"></i><b id="finalScore">0</b><span>вопросов</span></div>
             </div>
 
             <div id="gameOverInfo" class="go-info"></div>
-            <div id="goAttemptDetail" class="camp-attempt-detail" hidden></div>
 
             <div class="go-btns">
                 <button id="continueAttemptBtn" class="btn-bubo w-full py-3 px-3 rounded-2xl flex flex-col items-center justify-center shadow-xl active:scale-95 transition-all">
@@ -506,8 +466,10 @@
                     <i class="fa-solid fa-house text-sm font-black"></i>
                     <span class="font-black">В ГЛАВНОЕ МЕНЮ</span>
                 </button>
-                <button id="goQuizBtn" class="camp-alt camp-question" type="button" hidden><i class="fa-solid fa-comments" aria-hidden="true"></i>Вопросы дня</button>
-                <button id="goCampaignHelpBtn" class="camp-alt" type="button" hidden><i class="fa-solid fa-feather" aria-hidden="true"></i>Второе дыхание</button>
+                <button id="earnAttemptBtn" class="hidden go-shop w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider flex items-center justify-center space-x-2 font-black active:scale-95 transition-all">
+                    <i class="fa-solid fa-store text-sm font-black"></i>
+                    <span class="font-black text-white">КУПИТЬ ПОПЫТКУ В ЛАВКЕ</span>
+                </button>
                 <button id="gameOverHomeBtn" class="btn-secondary w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider flex items-center justify-center space-x-2 font-black">
                     <i class="fa-solid fa-house text-xs font-black text-[#FE7600]"></i>
                     <span class="font-black text-white">В ГЛАВНОЕ МЕНЮ</span>
@@ -610,70 +572,53 @@
         </div>
     </div>
 
-    <script src="js/local-profiles.js?v=0.18.11"></script>
-    <script src="js/audio.js?v=0.18.11"></script>
-    <script src="js/bubo-playtest.js?v=0.18.11"></script>
-    <script src="js/flight-quiz-bonus.js?v=0.18.11"></script>
-    <script src="js/journey.js?v=0.18.11"></script>
-    <script src="js/game-core.js?v=0.18.11"></script>
-    <script src="js/owl.js?v=0.18.11"></script>
-    <script src="js/hud.js?v=0.18.11"></script>
-    <script src="js/scenery.js?v=0.18.11"></script>
-    <script src="js/items.js?v=0.18.11"></script>
-    <script src="js/shazam.js?v=0.18.11"></script>
-    <script src="js/crystals.js?v=0.18.11"></script>
-    <script src="js/water.js?v=0.18.11"></script>
-    <script src="js/menu-fx.js?v=0.18.11"></script>
-    <script src="js/campaign-topics.js?v=0.18.11"></script>
-    <script src="js/quiz.js?v=0.18.11"></script>
-    <script src="js/quiz-bank.js?v=0.18.11"></script>
-    <script src="quiz-new/music.js?v=0.18.11"></script>
-    <script src="quiz-new/kino.js?v=0.18.11"></script>
-    <script src="quiz-new/series.js?v=0.18.11"></script>
-    <script src="quiz-new/cartoons.js?v=0.18.11"></script>
-    <script src="quiz-new/games.js?v=0.18.11"></script>
-    <script src="quiz-new/memes.js?v=0.18.11"></script>
-    <script src="quiz-new/hp.js?v=0.18.11"></script>
-    <script src="quiz-new/lit.js?v=0.18.11"></script>
-    <script src="quiz-new/history.js?v=0.18.11"></script>
-    <script src="quiz-new/geo.js?v=0.18.11"></script>
-    <script src="quiz-new/chem.js?v=0.18.11"></script>
-    <script src="quiz-new/phys.js?v=0.18.11"></script>
-    <script src="quiz-new/space.js?v=0.18.11"></script>
-    <script src="quiz-new/nature.js?v=0.18.11"></script>
-    <script src="quiz-new/sport.js?v=0.18.11"></script>
-    <script src="quiz-new/food.js?v=0.18.11"></script>
-    <script src="quiz-new/art.js?v=0.18.11"></script>
-    <script src="quiz-new/humor.js?v=0.18.11"></script>
-    <script src="quiz-new/architecture.js?v=0.18.11"></script>
-    <script src="quiz-new/transport.js?v=0.18.11"></script>
-    <script src="quiz-new/instruments.js?v=0.18.11"></script>
-    <script src="quiz-new/dance.js?v=0.18.11"></script>
-    <script src="quiz-new/mythology.js?v=0.18.11"></script>
-    <script src="quiz-new/animals.js?v=0.18.11"></script>
-    <script src="quiz-new/exploration.js?v=0.18.11"></script>
-    <script src="js/quiz-bank-build.js?v=0.18.11"></script>
-    <script src="js/shop.js?v=0.18.11"></script>
-    <script src="js/weather.js?v=0.18.11"></script>
-    <script src="js/second-wind.js?v=0.18.11"></script>
-    <script src="js/campaign.js?v=0.18.11"></script>
-    <script src="js/campaign-guardian.js?v=0.18.11"></script>
-    <script src="js/campaign-combat.js?v=0.18.11"></script>
-    <script src="js/update.js?v=0.18.11"></script>
-    <script src="js/campaign-day-art.js?v=0.18.11"></script>
-    <script src="js/render.js?v=0.18.11"></script>
-    <script src="js/wheel.js?v=0.18.11"></script>
-    <script src="js/ui.js?v=0.18.11"></script>
-    <script src="js/inventory.js?v=0.18.11"></script>
-    <script src="js/rules.js?v=0.18.11"></script>
-<script src="js/admin.js?v=0.18.11"></script>
-<script src="js/text-measure.js?v=0.18.11"></script>
-<script src="js/fullscreen.js?v=0.18.11"></script>
-<script src="js/settings-ui.js?v=0.18.11"></script>
-<script src="js/exit-confirm.js?v=0.18.11"></script>
-<script src="js/logo-anim.js?v=0.18.11"></script>
-<script src="js/profile.js?v=0.18.11"></script>
-<script src="js/campaign-ui.js?v=0.18.11"></script>
-<script src="js/scrollbars.js?v=0.18.11"></script>
+    <script src="js/audio.js?v=0.14.27"></script>
+    <script src="js/game-core.js?v=0.14.27"></script>
+    <script src="js/owl.js?v=0.14.27"></script>
+    <script src="js/hud.js?v=0.14.27"></script>
+    <script src="js/scenery.js?v=0.14.27"></script>
+    <script src="js/items.js?v=0.14.27"></script>
+    <script src="js/shazam.js?v=0.14.27"></script>
+    <script src="js/crystals.js?v=0.14.27"></script>
+    <script src="js/water.js?v=0.14.27"></script>
+    <script src="js/menu-fx.js?v=0.14.27"></script>
+    <script src="js/quiz.js?v=0.14.27"></script>
+    <script src="js/quiz-bank.js?v=0.14.27"></script>
+    <script src="quiz-new/music.js?v=0.14.27"></script>
+    <script src="quiz-new/kino.js?v=0.14.27"></script>
+    <script src="quiz-new/series.js?v=0.14.27"></script>
+    <script src="quiz-new/cartoons.js?v=0.14.27"></script>
+    <script src="quiz-new/games.js?v=0.14.27"></script>
+    <script src="quiz-new/memes.js?v=0.14.27"></script>
+    <script src="quiz-new/hp.js?v=0.14.27"></script>
+    <script src="quiz-new/lit.js?v=0.14.27"></script>
+    <script src="quiz-new/history.js?v=0.14.27"></script>
+    <script src="quiz-new/geo.js?v=0.14.27"></script>
+    <script src="quiz-new/chem.js?v=0.14.27"></script>
+    <script src="quiz-new/phys.js?v=0.14.27"></script>
+    <script src="quiz-new/space.js?v=0.14.27"></script>
+    <script src="quiz-new/nature.js?v=0.14.27"></script>
+    <script src="quiz-new/sport.js?v=0.14.27"></script>
+    <script src="quiz-new/food.js?v=0.14.27"></script>
+    <script src="quiz-new/art.js?v=0.14.27"></script>
+    <script src="quiz-new/humor.js?v=0.14.27"></script>
+    <script src="js/quiz-bank-build.js?v=0.14.27"></script>
+    <script src="js/shop.js?v=0.14.27"></script>
+    <script src="js/weather.js?v=0.14.27"></script>
+    <script src="js/update.js?v=0.14.27"></script>
+    <script src="js/render.js?v=0.14.27"></script>
+    <script src="js/wheel.js?v=0.14.27"></script>
+    <script src="js/ui.js?v=0.14.27"></script>
+    <script src="js/inventory.js?v=0.14.27"></script>
+    <script src="js/rules.js?v=0.14.27"></script>
+<script src="js/admin.js?v=0.14.27"></script>
+<script src="js/text-measure.js?v=0.14.27"></script>
+<script src="js/fullscreen.js?v=0.14.27"></script>
+<script src="js/settings-ui.js?v=0.14.27"></script>
+<script src="js/exit-confirm.js?v=0.14.27"></script>
+<script src="js/logo-anim.js?v=0.14.27"></script>
+<script src="js/vk-auth.js?v=0.14.27"></script>
+<script src="js/profile.js?v=0.14.27"></script>
+<script src="js/scrollbars.js?v=0.14.27"></script>
 </body>
 </html>

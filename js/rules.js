@@ -75,11 +75,8 @@
 
     // ---------- значения из игры ----------
     const V = {
-        themes() {
-            const journey = window.BuboJourney;
-            return journey.themeKeys().map(k => ({ k, ...journey.themeVisual(k), count: journey.themeQuota(k) }));
-        },
-        total() { return window.BuboJourney.regionProgress().total; },
+        themes() { const C = typeof CATEGORIES !== 'undefined' ? CATEGORIES : {}; const keys = typeof THEME_KEYS_ALL !== 'undefined' ? THEME_KEYS_ALL : []; return keys.map(k => ({ k, ...C[k] })); },
+        total() { return typeof TOTAL_THEMES !== 'undefined' ? TOTAL_THEMES : this.themes().reduce((a, t) => a + (t.count || 0), 0); },
         attempts() { return CFG().attempts || 2; },
         qpa() { return CFG().questionsPerAttempt || 200; },
         maxLives() { return CFG().maxLives || 5; },
@@ -90,7 +87,7 @@
         shz() { const S = typeof SHZ !== 'undefined' ? SHZ : { INTRO: 60, DUR: 900, FADE: 300 }; return { intro: Math.round(S.INTRO / 60), full: Math.round(S.DUR / 60), fade: Math.round(S.FADE / 60), total: Math.round((S.DUR + S.FADE) / 60) }; },
         crystal() { return typeof CRYSTAL !== 'undefined' ? CRYSTAL : { SEC: 10, HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 3, 3] }; },
         water() { return typeof WATERFX !== 'undefined' ? WATERFX : { SEC: 10 }; },
-        levelStart(i) { return Math.ceil(i * window.BuboJourney.flightProgress().total / Math.max(1, LV().length)); },
+        levelStart(i) { return Math.ceil(i * this.total() / Math.max(1, LV().length)); },
         coinOnPath(i) { return typeof COIN_PATH_VALUES !== 'undefined' ? COIN_PATH_VALUES[Math.max(0, Math.min(5, i))] : 5; },   // как в spawnPipe (hud.js)
         // монеты за рубежи вопросов в полёте — как в checkAttemptMilestone (game-core.js)
         milestoneCoins(k) { return typeof coinsForMilestone === 'function' ? coinsForMilestone(k) : 15; },
@@ -116,16 +113,10 @@
     function buildMain() {
         const T = V.total(), th = V.themes(), A = V.attempts(), drain = V.drain(), maxDrain = drain.length ? Math.max(...drain) : 1;
         const chips = `<div class="ru-themes">${th.map(t => `<span class="ru-th" style="--c:${t.color}"><i class="fa-solid ${t.faClass}"></i>${t.name}<b>${t.count}</b></span>`).join('')}</div>`;
-        const wind = window.BuboSecondWind;
-        const windPrice = coinsW(wind?.PRICE ?? 350);
-        const windDays = wind?.MAX_FREE_DAYS ?? 3;
-        const windFree = wind?.FREE_LIMIT ?? 2;
-        return sec('fa-map-location-dot', '#FFBD80', 'Маршрут совы',
-                 row('fa-feather', '#FFBD80', 'Первые три трубы', 'Учебный участок можно повторять свободно. Он не расходует попытки.')
-                 + row('fa-flag-checkered', '#C4A1FF', 'Уровни маршрута', 'Первый район — Ночной город. Чтобы открыть следующий, пройди все ступени, победи Смотрителя и забери приз.')
-                 + row('fa-layer-group', '#FFC53D', 'Коллекция', `Собери все ${T} значков. Внутри района включаются шесть ступеней скорости. После коллекции начинается бой за район.`) + chips
-                 + row('fa-comments', '#38BDF8', 'Темы викторины', 'Собери все значки одной темы, чтобы открыть её в викторине на Суперлайте и Лайте. По умолчанию нужно 20. «Обо всём» доступно сразу.')
-                 + row('fa-chess-rook', '#38BDF8', 'Смотритель башни', 'Красные глаза предупреждают об огне, голубые — о воде. В бою мороженое защищает от огня, ускорение помогает в воде. За победу полагается вращение.'))
+        const aPrice = V.price('a1');
+        return sec('fa-flag-checkered', '#FE7600', 'Цель игры',
+                p(`Лети между труб и собирай значки тем. Нужно собрать все <b class="ru-w">${T} ${pl(T, ['тему', 'темы', 'тем'])}</b>:`) + chips
+                + p(`Собрал всё — <b style="color:#FACC15">победа</b> и вращение рулетки призов.`))
             + sec('fa-hand-pointer', '#FE7600', 'Как летать',
                 row('fa-hand-pointer', '#FE7600', 'Нажимай на экран', 'сова взмахивает крыльями и подлетает вверх. Не нажимаешь — падает. Полёт начинается с первого касания.')
                 + row('fa-feather-pointed', '#67E8F9', 'Силы', `каждый взмах тратит немного сил, и понемногу они уходят даже без взмахов. Чем выше уровень сложности, тем быстрее (до ×${num(maxDrain)}).`)
@@ -137,26 +128,25 @@
             + sec('fa-rotate-right', '#FFC53D', 'Попытки',
                 row('fa-rotate-right', '#FE7600', `На день — ${A} ${pl(A, ['попытка', 'попытки', 'попыток'])}`, 'полёт закончился — сгорает одна попытка.')
                 + row('fa-floppy-disk', '#22C55E', 'Прогресс сохраняется', 'продолжаешь с того же места и уровня: темы, вопросы, перья и прокачка остаются, сердца снова 3, силы полные.')
-                + row('fa-star', '#FFC53D', 'Ещё попытки', `Каждые ${V.qpa()} очков в Свободном полёте, приз рулетки или награда за уровень совы дают обычные попытки.`)
-                + row('fa-sun', '#FACC15', 'Новый день', `Снова ${A} ${pl(A, ['попытка', 'попытки', 'попыток'])}. Счёт вопросов за день начинается с нуля. Коллекция, опыт, навыки, монеты и вращения сохраняются.`)
+                + row('fa-store', '#FFC53D', 'Ещё попытки', `${aPrice ? `купить в лавке за ${coinsW(aPrice)}; ` : ''}+1 за каждые ${V.qpa()} вопросов в полёте; приз рулетки. Иначе — ждать завтра.`)
+                + row('fa-sun', '#FACC15', 'Новый день', `снова ${A} ${pl(A, ['попытка', 'попытки', 'попыток'])}, полёт с нуля: темы, вопросы, сердца и прокачка сил сбрасываются. Монеты и вращения рулетки остаются.`)
                 + row('fa-pause', '#C4A1FF', 'Пауза', 'кнопка вверху экрана: выходишь в меню и потом продолжаешь ровно с того же места.'))
-            + sec('fa-feather', '#38BDF8', 'Второе дыхание',
-                row('fa-route', '#38BDF8', 'Дополнительный вылет', 'Когда обычные попытки закончились, Второе дыхание запускает ещё один вылет по текущему маршруту.')
-                + row('fa-gift', '#22C55E', 'Знакомство', `В первые ${windDays} дня после открытия Ночного города можно продолжить бесплатно один раз в день, всего до ${windFree} раз.`)
-                + row('fa-coins', '#FFC53D', 'Дальше', `С ${windDays + 1}-го дня Поход можно продолжить один раз в день за ${windPrice}. Если Ночной город был открыт до появления Второго дыхания, продолжение сразу стоит ${windPrice}.`))
             + sec('fa-trophy', '#FACC15', 'Победа',
-                row('fa-trophy', '#FACC15', 'Собраны все значки', 'Открывается башня. За победу над Смотрителем начисляются опыт и одно вращение рулетки.')
-                + row('fa-route', '#A855F7', 'Следующий полёт', 'После победы можно начать новый маршрут в Ночном городе и собирать значки заново.'));
+                row('fa-trophy', '#FACC15', 'Собраны все темы', 'попытка не тратится, а ты получаешь 1 вращение рулетки призов.')
+                + row('fa-route', '#A855F7', 'Следующий полёт', 'новый поход с первого уровня: темы собираются заново, а вопросы, сердца, перья и прокачка сил сохраняются.'));
     }
 
     function buildThemes() {
         const th = V.themes(), lv = LV(), Q = V.qpa();
         const tiles = `<div class="ru-tgrid">${th.map(t => `<div class="ru-tt" style="--c:${t.color}">${ball(t.faClass, t.color)}<b>${t.name}</b><span>нужно ${t.count}</span></div>`).join('')}</div>`;
-
+        const byW = th.slice().sort((a, b) => (b.weight || 0) - (a.weight || 0));
+        const often = byW.length && byW[0].weight !== byW[byW.length - 1].weight
+            ? `Чаще всех попадается <b style="color:${byW[0].color}">${byW[0].name}</b>, реже всех — <b style="color:${byW[byW.length - 1].color}">${byW[byW.length - 1].name}</b>.` : '';
         const ms = [1, 2, 3, 4].map(k => { const c = V.milestoneCoins(k); return `${k * 50} — ${c ? coinsW(c) : 'без монет'}`; }).join(', ');
         const c0 = V.coinOnPath(0), c1 = V.coinOnPath(Math.max(0, lv.length - 1));
         return sec('fa-layer-group', '#A855F7', 'Темы',
-                p('Главная цель. Значки тем летят по одному — через несколько труб. Собранная тема уступает место остальным.') + tiles
+                p('Главная цель. Значки тем летят по одному — через несколько труб и не два одинаковых подряд.') + tiles
+                + row('fa-scale-balanced', '#C4A1FF', '', often)
                 + row('fa-check-double', '#22C55E', 'Тема собрана до конца', 'её значки больше не попадаются. Если секретная звезда заберёт одну — тема снова появится.')
                 + row('fa-chart-line', '#FB923C', 'Выше уровень', 'темы попадаются реже.'))
             + sec('fa-circle-question', '#FE7600', 'Значки на пути',
@@ -262,9 +252,9 @@
                 + row('fa-arrow-trend-up', '#FFB25C', 'Опыт', `${PF_XP.q} за вопрос в полёте, ${PF_XP.theme} за тему, ${PF_XP.win} за победу; верный ответ в вопросах дня — столько же опыта, сколько монет.`)
                 + row('fa-infinity', '#5EEAD4', 'Не сгорает', 'уровень копится всегда — новый день его не сбрасывает.')
                 + row('fa-stairs', '#C084FC', 'Уровни копятся долго', 'каждый следующий требует больше опыта:') + `<div class="ru-chips">${need}</div>`
-                + row('fa-gift', '#FFC53D', 'Награда за уровень', `у новой совы на 2-м уровне — 2 очка обучения и ${coinsW(pfCoinsFor(2))}. За следующие уровни прибавляется по 5 монет. На каждом 5-м уровне — 2 очка и попытка.`))
+                + row('fa-gift', '#FFC53D', 'Награда за уровень', `очко обучения и ${coinsW(pfCoinsFor(2))} на 2-м (+5 с каждым уровнем); на каждом 5-м — 2 очка и попытка.`))
             + sec('fa-graduation-cap', '#4ADE80', 'Навыки',
-                row('fa-graduation-cap', '#C084FC', 'Очки обучения', 'тратятся во вкладке «Навыки» вместе с монетами. У «Мягкой посадки» одна ступень, у остальных — до пяти.')
+                row('fa-graduation-cap', '#C084FC', 'Очки обучения', 'тратятся во вкладке «Навыки» вместе с монетами. У навыка 5 ступеней, каждая следующая дороже.')
                 + row('fa-seedling', '#7DD3FC', 'Простые навыки', `${names('minor')}:`) + `<div class="ru-chips">${costs('minor', '#7DD3FC')}</div>`
                 + row('fa-gem', '#FFC53D', 'Сильные навыки', `${names('major')} — на них надо копить:`) + `<div class="ru-chips">${costs('major', '#FFC53D')}</div>`
                 + PF_SK.map(s => row(s.icon, s.col, s.name, (s.step + (s.top ? ' ' + s.top : '')).replace(/\.$/, '').replace(/^./, c => c.toLowerCase()) + '.')).join('')
@@ -274,18 +264,18 @@
     function buildQuiz() {
         const L = V.quizLevels(), N = V.quizPerDay();
         const lchips = `<div class="ru-chips">${L.map(l => `<span class="ru-chip" style="--c:${l.col}">${l.name} <em><i class="fa-solid fa-coins"></i>${l.coins}</em></span>`).join('')}</div>`;
+        const ms = [1, 2, 3].map(k => V.milestoneCoins(k)).join(', ');
         const lv = LV(), c0 = V.coinOnPath(0), c1 = V.coinOnPath(Math.max(0, lv.length - 1));
         const big = V.prizes().coins;
         return sec('fa-calendar-day', '#38BDF8', 'Вопросы дня',
                 row('fa-list-ol', '#38BDF8', `${N} ${pl(N, ['вопрос', 'вопроса', 'вопросов'])} в день`, 'кнопка — в главном меню, вверху. Новый день — новые вопросы.')
                 + row('fa-clock', '#FACC15', 'Время', `${secN(V.quizRead())} на чтение, потом ${secN(V.quizAnswer())} на ответ.`)
-                + row('fa-layer-group', '#A855F7', 'Темы', '«Обо всём» доступно сразу. Собранные в Походе темы можно выбрать на Суперлайте и Лайте. «Средне» и «Сложно» требуют отдельного доступа.')
+                + row('fa-layer-group', '#A855F7', 'Тема и сложность', 'выбираешь сам. Вопросы не повторяются, пока не пройдена вся база.')
                 + row('fa-coins', '#FFC53D', 'За верный ответ', 'монеты по сложности:') + lchips
-                + row('fa-door-open', '#C4A1FF', 'Выйти', 'можно между вопросами. Начатый вопрос сохраняется, а таймер идёт и в свернутой игре.')
-                 + row('fa-gift', '#FFC53D', 'Бонусные вопросы', 'Во Свободном полёте каждые 50 значков «?» дают один вопрос сверх дневного лимита. До пяти в день. До двух несыгранных переносятся на завтра.'))
+                + row('fa-door-open', '#C4A1FF', 'Выйти', 'можно между вопросами. Закрыл окно посреди вопроса — он засчитан как неотвеченный.'))
             + sec('fa-coins', '#FFC53D', 'Где взять монеты',
                 row('fa-circle-question', '#38BDF8', 'Вопросы дня', 'за верные ответы.')
-                + row('fa-circle-question', '#FE7600', 'В полёте', `за первые ${FLIGHT_STARTER_COINS.points} очков дня — ${coinsW(FLIGHT_STARTER_COINS.amount)}. Каждые 50 очков — ${coinsW(V.milestoneCoins(1))}. На рубеже попытки (${V.qpa()} очков) выдаётся попытка вместо монет.`)
+                + row('fa-circle-question', '#FE7600', 'В полёте', `каждые 50 вопросов — ${coinsW(V.milestoneCoins(1))}; каждые ${V.qpa()} — попытка вместо монет.`)
                 + row('fa-coins', '#FFD66B', 'Значок монет', `на пути: ${c0}–${c1} монет.`)
                 + (big ? row('fa-dice', '#F472B6', 'Рулетка', `приз ${coinsW(big.coins || 300)}.`) : '')
                 + row('fa-piggy-bank', '#22C55E', 'Не сгорают', 'монеты остаются и на следующий день. Тратятся в лавке.'));
@@ -295,17 +285,15 @@
         const items = typeof SHOP_ITEMS !== 'undefined' ? SHOP_ITEMS : [];
         const NOTE = { life: 'Только если сердца не полные.', hearts: 'До конца дня.', stamina: 'До конца дня, максимум — 200%.', refill: 'Только если силы не полные.' };
         const shopRows = items.map(it => row(it.icon, it.col, it.name, `${it.inv ? 'Эффект в запас: до 3 штук, включается кнопкой сбоку экрана, когда нужно (сторону выбираешь в настройках).' : it.desc + '.'}${NOTE[it.key] ? ' ' + NOTE[it.key] : ''}`, coin(it.price))).join('');
-        const weekly = typeof SHOP_WEEKLY === 'undefined' ? '' : row('fa-calendar', '#FE7600', 'Поставка недели',
-            `Один ШАЗАМ за ${coinsW(SHOP_WEEKLY.price)} с ${SHOP_WEEKLY.level}-го уровня совы. Поставка обновляется в понедельник в 00:00 по местному времени.`);
-        const P = V.prizes(), keys = Object.keys(P), tw = keys.reduce((a, k) => a + P[k].w, 0);
-        const prizeRows = keys.sort((a, b) => P[b].w - P[a].w).map(k => row(P[k].icon, P[k].col, capFirst(P[k].title), '', `<span class="ru-pct">${pct(P[k].w / tw * 100)}</span>`)).join('');
+        const P = V.prizes(), keys = Object.keys(P), tw = keys.reduce((a, k) => a + (P[k].w || 0), 0) || 1;
+        const prizeRows = keys.slice().sort((a, b) => P[b].w - P[a].w).map(k => row(P[k].icon, P[k].col, capFirst(P[k].title), '', `<span class="ru-pct">${pct(P[k].w / tw * 100)}</span>`)).join('');
         const sp = V.price('spin');
         return sec('fa-store', '#FFC53D', 'Лавка',
-                p('Кнопка — в главном меню, вверху. Покупка в два нажатия: первое — «Купить?», второе — подтверждение.') + weekly + shopRows)
+                p('Кнопка — в главном меню, вверху. Покупка в два нажатия: первое — «Купить?», второе — подтверждение.') + shopRows)
             + sec('fa-dice', '#F472B6', 'Рулетка призов',
-                row('fa-rotate', '#F472B6', 'Вращения', `За первую победу над Смотрителем и за победы в Свободном полёте${sp ? `. Также в лавке за ${coinsW(sp)}` : ''}. Вращения не сгорают.`)
-                + p('Базовые шансы призов:') + prizeRows
-                + row('fa-circle-info', '#C4A1FF', '', 'Полные сердца исключают приз «+1 жизнь», запас в 6 жизней исключает приз «6 жизней». Способ получения проходок и сертификатов пока в разработке.'));
+                row('fa-rotate', '#F472B6', 'Вращения', `1 — за каждую победу${sp ? `, ещё — в лавке за ${coinsW(sp)}` : ''}. Вращения не сгорают.`)
+                + p('Призы и шанс выпадения:') + prizeRows
+                + row('fa-circle-info', '#C4A1FF', '', '«+1 жизнь» не выпадает при полных сердцах, «6 жизней» — если максимум уже 6. Сертификаты и проходки — скоро здесь появится чат, где их забрать.'));
     }
 
     // ---------- отрисовка ----------
