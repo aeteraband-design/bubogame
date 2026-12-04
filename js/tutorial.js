@@ -56,16 +56,28 @@
         let hitExplained = owner?.tutorialHitExplained === true;
         let exhaustionExplained = owner?.tutorialExhaustionExplained === true;
         let completed = false;
-        function editOwner(edit) {
-            if (flightFrame !== frame || !owner || BuboStorage.activeVkId !== ownerVkId) return;
+        function currentOwner() {
+            if (!owner || BuboStorage.activeVkId !== ownerVkId) return null;
             const profile = pfGet();
-            if (!profile || !!profile.tutorialPending !== initial) return;
+            if (!profile) return null;
             const sameProfile = owner.created == null
                 ? profile.created == null && profile.nick === owner.nick
                 : profile.created === owner.created;
-            if (!sameProfile || !edit(profile)) return false;
+            return sameProfile ? profile : null;
+        }
+        function editOwner(edit) {
+            if (flightFrame !== frame) return false;
+            const profile = currentOwner();
+            if (!profile || !!profile.tutorialPending !== initial || !edit(profile)) return false;
             pfSet(profile);
             return true;
+        }
+        function flightButton() {
+            const profile = currentOwner();
+            if (!completed || !profile || profile.tutorialPending || !(attempts > 0) ||
+                document.documentElement.classList.contains('needs-tutorial')) return null;
+            const button = document.getElementById('startBtn');
+            return button && !button.disabled ? button : null;
         }
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
@@ -75,6 +87,7 @@
             get step() { return step; },
             get hitExplained() { return hitExplained; },
             get exhaustionExplained() { return exhaustionExplained; },
+            get canStartFlight() { return flightFrame === frame && !!flightButton(); },
             checkpoint(nextStep) {
                 if (flightFrame !== frame || completed) return;
                 const next = PF_TUTORIAL_STEPS.indexOf(nextStep);
@@ -129,6 +142,18 @@
                     window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Собирай темы и копи опыт.' };
                 }
             },
+            startFlight() {
+                if (flightFrame !== frame || !flightButton()) return;
+                closeLesson();
+                if (container.inert) return;
+                const button = flightButton();
+                if (!button) return;
+                button.click();
+                if (document.getElementById('startScreen')?.classList.contains('hidden')) {
+                    canvas.tabIndex = -1;
+                    canvas.focus({ preventScroll: true });
+                }
+            },
             exit: closeLesson
         };
         function loadFailed() {
@@ -160,9 +185,11 @@ function startLesson() {
     const bubble = overlay.querySelector('.lg-say'), bubbleBody = bubble.firstElementChild;
     const status = document.getElementById('tutorialProgress');
     const progressBar = document.getElementById('tutorialBar');
+    const progressFill = progressBar.firstElementChild;
     const launch = document.getElementById('tutorialLaunch');
     const next = document.getElementById('tutorialContinue');
     const home = document.getElementById('tutorialHome');
+    const startFlight = document.getElementById('tutorialStartFlight');
     const bubbleText = bubbleBody.querySelector('span');
     const chapters = {
         flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Музыка', drink: 'Коктейль', drunk: 'Опьянение',
@@ -173,19 +200,19 @@ function startLesson() {
     const pickups = {
         heart: { itemType: 'heart', retry: 'Сердце пролетело мимо. Поймай следующее.' },
         music: { itemType: 'music', intro: 'Фиолетовая нота — тема «Музыка». Собери все темы и сможешь разок крутануть рулетку призов.', retry: 'Нота пролетела мимо. Поймай следующую.' },
-        drink: { itemType: 'drink', intro: 'Коктейли пополняют силы. Поймай первый.', retry: 'Коктейль пролетел мимо. Поймай следующий.' },
-        drunk: { itemType: 'drink', effect: 'Ух, меня качает! После нескольких коктейлей наступает опьянение. Следи за высотой.', retry: 'Коктейль пролетел мимо. Поймай следующий.', timer: () => drunkTime },
-        food: { itemType: 'burger', intro: 'Еда добавляет полсердца. Поймай бургер.', retry: 'Бургер пролетел мимо. Поймай следующий.' },
+        drink: { itemType: 'drink', intro: 'Коктейли пополняют силы.\nПоймай первый.', retry: 'Коктейль пролетел мимо. Поймай следующий.' },
+        drunk: { itemType: 'drink', effect: 'Ух, меня качает! После нескольких коктейлей я пьянею, и управлять полётом труднее.', retry: 'Коктейль пролетел мимо. Поймай следующий.', timer: () => drunkTime },
+        food: { itemType: 'burger', intro: 'Еда добавляет полсердца.\nПоймай бургер.', retry: 'Бургер пролетел мимо. Поймай следующий.' },
         overeat: { itemType: 'hotdog', effect: 'Хот-дог возвращает полсердца. При переедании я тяжелее, быстрее падаю и трачу больше сил.', retry: 'Хот-дог пролетел мимо. Поймай следующий.', timer: () => overeatTime },
         icecream: { itemType: 'icecream', retry: 'Мороженое пролетело мимо. Поймай следующее.' },
-        freeze: { itemType: 'icecream', effect: 'Бр-р, крылья замёрзли! Мороженое вернуло силы, но теперь взмахи слабее. Взмахивай чаще.', retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
-        feather: { itemType: 'stamina', intro: 'Сил стало меньше. Поймай перо: оно летит волной и возвращает до 50% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
+        freeze: { itemType: 'icecream', effect: `Бр-р, крылья замёрзли! Мороженое вернуло силы, но теперь взмахи слабее. ${matchMedia('(pointer: coarse)').matches ? 'Тапай чаще.' : 'Нажимай чаще.'}`, retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
+        feather: { itemType: 'stamina', intro: 'Поймай перо. Оно возвращает до 50% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
     };
     const finishPickup = { itemType: 'tutorialFinish', retry: 'Флажок пролетел мимо. Поймай следующий.' };
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
     const lateDialogueGap = 156;
-    const narrowIntro = 'Три узких проёма без касаний. Затем лови флажок!';
+    const narrowIntro = 'Три узких проёма без касаний. Затем финиш!';
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
     let exhaustionExplained = tutorialSession.exhaustionExplained, exhaustionDemo = false;
@@ -194,7 +221,7 @@ function startLesson() {
     let totalIssued = 0, lastSupportIssued = 0, loss = null, currentNotice = null;
     let dialogueAfter = 0, narrowIntroPending = false, finishReady = false, finishAt = null;
     let practiceFeatherPlanned = false, heartsRestoredAt = null, heartsRestoredExplained = false;
-    let previousSize = null;
+    let previousSize = null, previousPercent = null;
 
     function progress() {
         const done = step === 'done';
@@ -205,7 +232,16 @@ function startLesson() {
         if (step === 'skills' || step === 'practice') detail = `. Чистых ${Math.min(clean, practicePasses)} из ${practicePasses}`;
         if (step === 'narrow') detail = finishReady ? '. Поймай финишный флажок' : `. Чистых ${clean} из 3`;
         status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Шаг ${number} из ${keys.length}. ${chapters[step]}${detail}`);
-        progressBar.firstElementChild.style.width = (done ? 100 : (number - 1) / keys.length * 100) + '%';
+        const percent = done ? 100 : (number - 1) / keys.length * 100;
+        if (percent !== previousPercent) {
+            progressFill.style.width = percent + '%';
+            if (previousPercent !== null && percent > previousPercent) {
+                progressBar.classList.remove('progressing');
+                void progressBar.offsetWidth;
+                progressBar.classList.add('progressing');
+            }
+            previousPercent = percent;
+        }
         overlay.dataset.step = step;
     }
 
@@ -215,20 +251,29 @@ function startLesson() {
         if (!scale || !overlay.classList.contains('speaking')) return;
         const x = (owl.x + 5) * scale, y = owl.y * scale;
         const item = pickupPipe()?.tutorialItem;
-        // Keep the actual pickup and its halo clear of the speech bubble.
-        const itemLeft = item && !item.collected && item.x > owl.x + owl.radius * 2 ? (item.x - item.radius - 9) * scale : area.width;
-        const rightEdge = itemLeft >= 128 ? Math.min(itemLeft, area.width) : area.width;
-        const maxWidth = Math.min(230, rightEdge - 16);
-        bubbleBody.style.maxWidth = maxWidth + 'px';
-        const w = bubbleBody.offsetWidth, h = bubbleBody.offsetHeight;
-        const left = Math.max(8, Math.min(rightEdge - w - 8, x - Math.min(25, w / 4)));
         const head = y - 25 * scale;
-        const below = head - h - 17 < document.getElementById('topHud').getBoundingClientRect().bottom - area.top;
+        const hudBottom = document.getElementById('topHud').getBoundingClientRect().bottom - area.top;
+        const footerTop = controls.getBoundingClientRect().top - area.top;
+        function fit(rightEdge) {
+            bubbleBody.style.maxWidth = Math.min(230, rightEdge - 16) + 'px';
+            const w = bubbleBody.offsetWidth, h = bubbleBody.offsetHeight;
+            const left = Math.max(8, Math.min(rightEdge - w - 8, x - Math.min(25, w / 4)));
+            const below = head - h - 17 < hudBottom;
+            const bottom = Math.min(below ? y + 25 * scale + 15 + h : head - 15, footerTop - 12);
+            return { w, left, below, bottom, top: bottom - h };
+        }
+        let placement = fit(area.width);
+        if (item && !item.collected && item.x > owl.x + owl.radius * 2) {
+            const halo = (item.radius + 9) * scale, itemY = item.y * scale, itemLeft = item.x * scale - halo;
+            if (itemLeft >= 128 && itemLeft < area.width && placement.left + placement.w + 8 > itemLeft &&
+                placement.top < itemY + halo && placement.bottom > itemY - halo) {
+                placement = fit(itemLeft);
+            }
+        }
+        const { w, left, below, bottom } = placement;
         bubble.classList.toggle('below', below);
         bubble.style.left = left + 'px';
-        const footerTop = controls.getBoundingClientRect().top - area.top;
-        const bottom = below ? y + 25 * scale + 15 + h : head - 15;
-        bubble.style.top = Math.min(bottom, footerTop - 12) + 'px';
+        bubble.style.top = bottom + 'px';
         bubbleBody.style.setProperty('--tx', Math.max(12, Math.min(w - 12, x - left)) + 'px');
     }
 
@@ -293,11 +338,12 @@ function startLesson() {
     }
 
     function finishLesson() {
+        startFlight.hidden = !tutorialSession.canStartFlight;
         change('done');
         speak('Обучение пройдено! Отличный полёт. Дальше собирай темы и береги силы.');
         mode = 'done';
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) vicConfetti(true);
-        if (!matchMedia('(pointer: coarse)').matches) home.focus({ preventScroll: true });
+        if (!matchMedia('(pointer: coarse)').matches) (startFlight.hidden ? home : startFlight).focus({ preventScroll: true });
     }
 
     function pickupLesson() {
@@ -321,7 +367,10 @@ function startLesson() {
             pickupTag = tag;
             plan.itemType = pickup.itemType;
             if (pickup.timer) plan.demo = true;
-            if (step === 'feather') lastSupportIssued = totalIssued;
+            if (step === 'feather') {
+                plan.stationary = true;
+                lastSupportIssued = totalIssued;
+            }
         } else if (practice && issued >= 1 && !practiceFeatherPlanned) {
             practiceFeatherPlanned = true;
             tag.support = true;
@@ -346,8 +395,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        const nextGoal = clean < practicePasses ? ' Впереди ещё один обычный проём.' : '';
-        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты.' + nextGoal, () => {
+        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);
@@ -443,7 +491,7 @@ function startLesson() {
         if (loss && !(staminaLoss && shrinking)) {
             if (staminaLoss) {
                 const text = loss === 'stamina'
-                    ? 'Силы закончились. Я потеряла часть здоровья, зато запас сил снова полный. Лови перья по пути.'
+                    ? 'Силы закончились. Я потерял часть здоровья, зато запас сил снова полный. Лови перья по пути.'
                     : 'Силы закончились. Обычно это стоит сердца. Здесь я оставлю тебе последнее и восстановлю запас сил.';
                 if (!exhaustionExplained || step === 'exhaust') speak(text, step === 'exhaust' ? enterSkills : undefined);
                 if (!exhaustionExplained) {
@@ -546,6 +594,14 @@ function startLesson() {
     };
     next.addEventListener('click', advance);
     home.addEventListener('click', () => tutorialSession.exit());
+    startFlight.addEventListener('click', () => {
+        if (mode !== 'done') return;
+        if (tutorialSession.canStartFlight) tutorialSession.startFlight();
+        else {
+            startFlight.hidden = true;
+            home.focus({ preventScroll: true });
+        }
+    });
     window.addEventListener('keydown', e => {
         if (e.key === 'Escape' && !e.repeat) {
             e.preventDefault();
@@ -578,7 +634,7 @@ function startLesson() {
         else if (step === 'exhaust' && canShowExhaustion()) exhaustionIntro();
         else if (step === 'flap' || step === 'gate') {
             const input = matchMedia('(pointer: coarse)').matches ? 'Касайся экрана' : 'Щёлкай по экрану или нажимай пробел';
-            speak(`${input}, чтобы взмахивать. Следи за силами и пройди два широких проёма без касаний.`);
+            speak(`${input}, чтобы лететь. Следи за силами и пройди два широких проёма без касаний.`);
         } else if (step === 'practice') {
             speak('Пройди два обычных проёма без касаний.');
         } else if (step === 'narrow') {
