@@ -172,25 +172,28 @@ function startLesson() {
     const keys = Object.keys(chapters);
     const pickups = {
         heart: { itemType: 'heart', retry: 'Сердце пролетело мимо. Поймай следующее.' },
-        music: { itemType: 'music', retry: 'Нота пролетела мимо. Поймай следующую.' },
+        music: { itemType: 'music', intro: 'Фиолетовая нота — тема «Музыка». Собери все темы и сможешь разок крутануть рулетку призов.', retry: 'Нота пролетела мимо. Поймай следующую.' },
         drink: { itemType: 'drink', intro: 'Коктейли пополняют силы. Поймай первый.', retry: 'Коктейль пролетел мимо. Поймай следующий.' },
         drunk: { itemType: 'drink', effect: 'Ух, меня качает! После нескольких коктейлей наступает опьянение. Следи за высотой.', retry: 'Коктейль пролетел мимо. Поймай следующий.', timer: () => drunkTime },
         food: { itemType: 'burger', intro: 'Еда добавляет полсердца. Поймай бургер.', retry: 'Бургер пролетел мимо. Поймай следующий.' },
         overeat: { itemType: 'hotdog', effect: 'Хот-дог возвращает полсердца. При переедании я тяжелее, быстрее падаю и трачу больше сил.', retry: 'Хот-дог пролетел мимо. Поймай следующий.', timer: () => overeatTime },
-        icecream: { itemType: 'icecream', intro: 'Мороженое возвращает силы. Поймай первое.', retry: 'Мороженое пролетело мимо. Поймай следующее.' },
+        icecream: { itemType: 'icecream', retry: 'Мороженое пролетело мимо. Поймай следующее.' },
         freeze: { itemType: 'icecream', effect: 'Бр-р, крылья замёрзли! Мороженое вернуло силы, но теперь взмахи слабее. Взмахивай чаще.', retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
         feather: { itemType: 'stamina', intro: 'Сил стало меньше. Поймай перо: оно летит волной и возвращает до 50% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
     };
     const finishPickup = { itemType: 'tutorialFinish', retry: 'Флажок пролетел мимо. Поймай следующий.' };
-    const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, practice: 0 };
+    const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
+    const lateDialogueGap = 156;
+    const narrowIntro = 'Три узких проёма без касаний. Затем лови флажок!';
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
     let exhaustionExplained = tutorialSession.exhaustionExplained, exhaustionDemo = false;
     if (step === 'exhaust' && exhaustionExplained) step = 'skills';
     let group = 0, issued = 0, clean = 0, pickupTag = null, pickupCaught = false, pickupExplained = false;
     let totalIssued = 0, lastSupportIssued = 0, loss = null, currentNotice = null;
-    let dialogueAfter = 0, finishReady = false, finishAt = null;
+    let dialogueAfter = 0, narrowIntroPending = false, finishReady = false, finishAt = null;
+    let practiceFeatherPlanned = false, heartsRestoredAt = null, heartsRestoredExplained = false;
     let previousSize = null;
 
     function progress() {
@@ -199,7 +202,7 @@ function startLesson() {
         status.setAttribute('aria-valuenow', String(done ? keys.length : number - 1));
         let detail = '';
         if (step === 'gate') detail = `. Чистых ${Math.min(clean, 2)} из 2`;
-        if (step === 'practice') detail = `. Чистых ${clean} из ${practicePasses}`;
+        if (step === 'skills' || step === 'practice') detail = `. Чистых ${Math.min(clean, practicePasses)} из ${practicePasses}`;
         if (step === 'narrow') detail = finishReady ? '. Поймай финишный флажок' : `. Чистых ${clean} из 3`;
         status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Шаг ${number} из ${keys.length}. ${chapters[step]}${detail}`);
         progressBar.firstElementChild.style.width = (done ? 100 : (number - 1) / keys.length * 100) + '%';
@@ -308,15 +311,25 @@ function startLesson() {
     function pipePlan({ gap }) {
         const tag = { group, entered: false, counted: false };
         const pickup = pickupLesson();
-        const opening = finishReady ? gap : step === 'narrow' ? gap - 10 * Math.min(issued, 2) : gap + (gapOffsets[step] ?? 40);
+        const spacer = (step === 'music' || step === 'drink') && issued === 0 &&
+            !pipes.some(p => !p.tutorialItem && p.x > owl.x + 2 * owl.radius);
+        const practice = step === 'skills' || step === 'practice';
+        const opening = finishReady || spacer ? gap : step === 'narrow' ? gap - 10 * Math.min(issued, 2) : gap + (gapOffsets[step] ?? 40);
         const plan = { gap: opening, lane: [0.46, 0.53, 0.49, 0.55][issued % 4], tag };
         const readyForPickup = step !== 'feather' || stamina <= maxStamina * 0.8;
-        if (pickup && readyForPickup && !pickupTag && !pickupCaught && finishAt === null) {
+        if (pickup && !spacer && readyForPickup && !pickupTag && !pickupCaught && finishAt === null) {
             pickupTag = tag;
             plan.itemType = pickup.itemType;
             if (pickup.timer) plan.demo = true;
             if (step === 'feather') lastSupportIssued = totalIssued;
-        } else if (!finishReady && keys.indexOf(step) > keys.indexOf('exhaust') && (stamina <= 35 || totalIssued - lastSupportIssued >= 3)) {
+        } else if (practice && issued >= 1 && !practiceFeatherPlanned) {
+            practiceFeatherPlanned = true;
+            tag.support = true;
+            plan.itemType = 'stamina';
+            plan.stationary = true;
+            lastSupportIssued = totalIssued;
+        } else if (!finishReady && (!practice || practiceFeatherPlanned) && keys.indexOf(step) > keys.indexOf('exhaust') &&
+                   (stamina <= 35 || totalIssued - lastSupportIssued >= 3)) {
             const supportAhead = pipes.some(p => {
                 const item = p.tutorialItem;
                 return p.tutorialTag?.support && item && !item.collected && item.x + item.radius >= owl.x - owl.radius;
@@ -333,12 +346,18 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты. Пройди два обычных проёма без касаний.', () => change('practice'));
+        const nextGoal = clean < practicePasses ? ' Впереди ещё один обычный проём.' : '';
+        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты.' + nextGoal, () => {
+            // Первый обычный проём уже прошли до реплики о навыках.
+            step = 'practice';
+            tutorialSession.checkpoint(step);
+            progress();
+        });
     }
 
     function enterSkills() {
         change('skills');
-        dialogueAfter = Math.max(dialogueAfter, frame + 84);
+        dialogueAfter = Math.max(dialogueAfter, frame + lateDialogueGap);
     }
 
     function canShowExhaustion() {
@@ -346,7 +365,7 @@ function startLesson() {
     }
 
     function exhaustionIntro() {
-        speak('Учебный пример. Покажу, что будет, когда силы закончатся. Оставлю себе совсем немного сил.', () => {
+        speak('Учебный пример. Оставлю чуть сил и покажу, что будет, когда они закончатся.', () => {
             stamina = Math.min(stamina, maxStamina * 0.05);
             updateStaminaHUD();
             exhaustionDemo = true;
@@ -358,9 +377,9 @@ function startLesson() {
             enterSkills();
             return;
         }
-        if (step === 'feather') dialogueAfter = Math.max(dialogueAfter, frame + 84);
+        if (step === 'feather') dialogueAfter = Math.max(dialogueAfter, frame + lateDialogueGap);
         change(keys[keys.indexOf(step) + 1]);
-        if (step === 'music') speak('Сердце возвращает одну жизнь. Поймай фиолетовую ноту для коллекции тем.');
+        if (step === 'music') speak(`Сердце возвращает одну жизнь. На старте ${startLives}, максимум ${maxLives}.`);
     }
 
     function checkPickup(pickup, ahead) {
@@ -384,12 +403,7 @@ function startLesson() {
         } else if (pickup.intro && !pickupExplained && item.x <= ahead && item.x + item.radius < width &&
                    (frame >= dialogueAfter || item.x <= owl.x + owl.radius + item.radius + 16)) {
             pickupExplained = true;
-            if (step === 'icecream' && stamina <= maxStamina * 0.15) {
-                const category = CATEGORIES.icecream;
-                showEffectHint('Учебный полёт', pickup.intro, category.color, category.faClass, 1250);
-            } else {
-                speak(pickup.intro);
-            }
+            speak(pickup.intro);
         }
     }
 
@@ -405,7 +419,7 @@ function startLesson() {
             if (p.x + p.width >= owl.x - r) continue;
             tag.counted = true;
             if (tag.entered && !p.tutorialTouched) clean++;
-            if (step === 'gate' || step === 'practice' || step === 'narrow') progress();
+            if (step === 'gate' || step === 'skills' || step === 'practice' || step === 'narrow') progress();
         }
     }
 
@@ -424,8 +438,10 @@ function startLesson() {
         const ahead = owl.x + Math.min(235, (width - owl.x) * 0.65);
         const pickup = pickupLesson();
         countPasses();
-        if (loss) {
-            if (loss === 'stamina' || loss === 'stamina-refill') {
+        const staminaLoss = loss === 'stamina' || loss === 'stamina-refill';
+        const shrinking = overeatTime === 0 && currentOvereatFactor > 0.04;
+        if (loss && !(staminaLoss && shrinking)) {
+            if (staminaLoss) {
                 const text = loss === 'stamina'
                     ? 'Силы закончились. Я потеряла часть здоровья, зато запас сил снова полный. Лови перья по пути.'
                     : 'Силы закончились. Обычно это стоит сердца. Здесь я оставлю тебе последнее и восстановлю запас сил.';
@@ -451,14 +467,26 @@ function startLesson() {
             checkPickup(pickup, ahead);
         } else if (step === 'exhaust' && !exhaustionDemo && frame >= dialogueAfter && canShowExhaustion()) {
             exhaustionIntro();
-        } else if (step === 'skills' && frame >= dialogueAfter) {
+        } else if (step === 'skills' && clean >= 1 && frame >= dialogueAfter) {
             skillsIntro();
         } else if (step === 'practice' && clean >= practicePasses) {
             change('narrow');
-            speak('Дальше три проёма: каждый уже предыдущего. Пройди их без касаний и поймай финишный флажок.');
+            narrowIntroPending = true;
+        } else if (step === 'narrow' && narrowIntroPending && frame >= dialogueAfter) {
+            narrowIntroPending = false;
+            speak(narrowIntro);
         } else if (step === 'narrow' && clean >= 3) {
             finishReady = true;
             resetGroup();
+        }
+        if (heartsRestoredAt !== null && mode === 'flying' && !finishReady && frame >= Math.max(heartsRestoredAt + 90, dialogueAfter) &&
+            !shrinking && !(drunkTime > 0 || overeatTime > 0 || freezeTime > 0)) {
+            const item = pickupPipe()?.tutorialItem;
+            if (!item || item.collected || item.x > ahead) {
+                heartsRestoredAt = null;
+                heartsRestoredExplained = true;
+                speak('Потеря последнего сердца в обычном полёте стоит попытки. Здесь сердца восстановились.');
+            }
         }
     }
 
@@ -491,11 +519,15 @@ function startLesson() {
         onStaminaDepleted(lifeLost) {
             if (mode === 'flying') loss = lifeLost ? 'stamina' : 'stamina-refill';
         },
+        onHeartsRestored() {
+            if (!heartsRestoredExplained) heartsRestoredAt ??= frame;
+        },
         interceptTap() {
             if (mode === 'ready') {
                 mode = 'flying';
                 launch.classList.add('hidden');
-                dialogueAfter = Math.max(dialogueAfter, frame + 84);
+                const gap = keys.indexOf(step) >= keys.indexOf('feather') ? lateDialogueGap : 84;
+                dialogueAfter = Math.max(dialogueAfter, frame + gap);
                 lastTime = 0;
                 if (step === 'flap') {
                     step = 'gate';
@@ -542,7 +574,7 @@ function startLesson() {
     document.fonts.ready.then(() => {
         draw();
         tutorialSession.ready();
-        if (step === 'skills') skillsIntro();
+        if (step === 'skills' || step === 'music' || step === 'drink') awaitFlight();
         else if (step === 'exhaust' && canShowExhaustion()) exhaustionIntro();
         else if (step === 'flap' || step === 'gate') {
             const input = matchMedia('(pointer: coarse)').matches ? 'Касайся экрана' : 'Щёлкай по экрану или нажимай пробел';
@@ -550,9 +582,7 @@ function startLesson() {
         } else if (step === 'practice') {
             speak('Пройди два обычных проёма без касаний.');
         } else if (step === 'narrow') {
-            speak('Пройди три проёма без касаний. Каждый следующий чуть уже предыдущего. В конце поймай флажок.');
-        } else if (step === 'music') {
-            speak('Поймай фиолетовую ноту для коллекции тем.');
+            speak(narrowIntro);
         } else {
             speak('Продолжим с последнего этапа. Следи за предметом впереди.');
         }

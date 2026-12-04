@@ -266,10 +266,13 @@ function drawTutorialPause(timestamp) {
     p.time = p.still ? 0 : Math.min(65, p.time + dt);
     const changed = updateFlightEffectFactors(p.still ? 50 : dt);
     const redrawBackdrop = !p.owlTransform || p.backdrop.width !== canvas.width || p.backdrop.height !== canvas.height;
-    const animateOwl = p.time !== previousTime && (drunkTime > 0 || freezeTime > 0);
-    if (!redrawBackdrop && !changed && !animateOwl) return;
+    const animateEyes = !p.still && drunkTime > 0 && dt > 0;
+    const animateIce = freezeTime > 0 && p.time !== previousTime;
+    if (!redrawBackdrop && !changed && !animateEyes && !animateIce) return;
+    if (animateEyes) tutorialDrunkEyePhase = (tutorialDrunkEyePhase + dt * DRUNK_EYE_ORBIT_SPEED) % (2 * Math.PI);
 
-    const liveDt = dtMult, liveFrame = frame, liveRotation = owl.rotation, liveBlink = window.__noBlink;
+    const liveDt = dtMult, liveFrame = frame, liveRotation = owl.rotation;
+    const liveEyePhase = tutorialDrunkEyePhase, liveBlink = window.__noBlink;
     dtMult = 0;
     ctx.save();
     try {
@@ -285,14 +288,21 @@ function drawTutorialPause(timestamp) {
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(p.backdrop, 0, 0);
         ctx.setTransform(p.owlTransform);
-        frame += p.time;
-        if (!p.still && drunkTime > 0) owl.rotation += Math.sin(p.time * 0.09) * 0.12 * currentDrunkFactor;
+        if (freezeTime > 0) {
+            frame += p.time;
+            tutorialDrunkEyePhase -= p.time * DRUNK_EYE_ORBIT_SPEED;
+        }
+        if (!p.still && drunkTime > 0) {
+            const fade = Math.min(1, (65 - p.time) / 12);
+            owl.rotation += Math.sin(p.time * 0.09) * 0.12 * currentDrunkFactor * fade;
+        }
         window.__noBlink = true;
         drawFlightOwl();
     } finally {
         dtMult = liveDt;
         frame = liveFrame;
         owl.rotation = liveRotation;
+        tutorialDrunkEyePhase = liveEyePhase;
         window.__noBlink = liveBlink;
         ctx.restore();
     }
@@ -338,7 +348,8 @@ function gameLoop(timestamp) {
         } else perfSlowFrames = Math.max(0, perfSlowFrames - 2);
     }
 
-    update(); 
+    update();
+    if (tutorialDrunkEyePhase && currentDrunkFactor <= 0) tutorialDrunkEyePhase = 0;
     if (typeof updateShieldBubbles === 'function') updateShieldBubbles(dtMult);
     checkAttemptMilestone();
     flushHud();

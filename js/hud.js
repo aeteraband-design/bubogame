@@ -1002,7 +1002,7 @@ function spawnPipe(startX) {
     pipes.push(pipe);
     const itemType = options ? options.itemType : rollPipeItemType();
     if (options ? ['heart', 'music', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
-        spawnPipeItem(pipe, itemType, options?.demo === true);
+        spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
 }
 
@@ -1117,13 +1117,14 @@ function rollPipeItemType() {
     return itemType;
 }
 
-function spawnPipeItem(pipe, itemType, demo = false) {
+function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     lastSpawnedItemType = itemType;
     const tokenRadius = 26;
     let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = Math.round(COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))] * (window.skCoinMul ? skCoinMul() : 1)); }   // навык «Монетный нюх»
 
-    if (itemType === 'stamina' || itemType === 'infinite') {
+    const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
+    if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
             x: px + 35, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
             radius: tokenRadius, type: itemType, isMoving: true, speedX: 1.2, waveAmp: 28, waveSpeed: 0.08, collected: false, floatOffset: Math.random() * Math.PI * 2,
@@ -1138,6 +1139,7 @@ function spawnPipeItem(pipe, itemType, demo = false) {
     if (tutorialSession) {
         pipe.tutorialItem = items[items.length - 1];
         pipe.tutorialItem.tutorialDemo = demo && ['drink', 'hotdog', 'icecream'].includes(itemType);
+        if (fixedFeather) pipe.tutorialItem.tutorialStationary = true;
     }
 }
 

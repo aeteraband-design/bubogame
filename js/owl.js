@@ -39,6 +39,8 @@ function mkGrad(kind, a, stops) {
     for (const st of stops) g.addColorStop(st[0], st[1]);
     return g;
 }
+const DRUNK_EYE_ORBIT_SPEED = 0.17;
+let tutorialDrunkEyePhase = 0;
 const owl = {
     x: 90,
     y: 260,
@@ -452,7 +454,7 @@ const owl = {
         ctx.beginPath(); ctx.arc(5.2, -4.0, 6.7, 0, Math.PI * 2); ctx.fill();
 
         // Опьянение: зрачок вместе с бликами двигается по орбите внутри белка
-        const eyeAng = frame * 0.17;
+        const eyeAng = frame * DRUNK_EYE_ORBIT_SPEED + tutorialDrunkEyePhase;
         // При ускорении зрачок смотрит строго вперёд (по горизонтали экрана), даже когда сова наклонена вниз/вверх:
         // его цель задаётся в мировых координатах и пересчитывается обратно в систему совы
         const gazeT = (this.rotation || 0) + (this.lean || 0), gb = (this.boostK || 0) * (1 - (currentFreezeFactor || 0));

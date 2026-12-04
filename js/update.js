@@ -135,8 +135,10 @@ function update() {
 
     if (invulnerableTime > 0) invulnerableTime -= dtMult;
     if (tutorialSession && invulnerableTime <= 0 && lives <= 1 && startLives > lives) {
+        const previousLives = lives;
         lives = Math.min(startLives, maxLives);
         updateLivesHUD();
+        if (lives > previousLives) tutorialSession.lesson?.onHeartsRestored?.();
     }
 
     updateBuffHUD();
@@ -328,7 +330,7 @@ function update() {
             if (it.trail.length > 8) it.trail.pop();
         } else {
             it.x -= currentSpeed * dtMult;
-            it.y = it.baseY + Math.sin(frame * 0.07 + it.floatOffset) * 3.5;
+            it.y = it.tutorialStationary ? it.baseY : it.baseY + Math.sin(frame * 0.07 + it.floatOffset) * 3.5;
             it.centerX = it.x;
             it.centerY = it.y;
         }
