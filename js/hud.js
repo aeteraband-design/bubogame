@@ -1001,7 +1001,7 @@ function spawnPipe(startX) {
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
     pipes.push(pipe);
     const itemType = options ? options.itemType : rollPipeItemType();
-    if (options ? ['heart', 'music', 'stamina', 'drink', 'icecream', 'burger', 'hotdog'].includes(itemType) : itemType) {
+    if (options ? ['heart', 'music', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
         spawnPipeItem(pipe, itemType, options?.demo === true);
     }
 }

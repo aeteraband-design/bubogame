@@ -1,4 +1,4 @@
-function draw() {
+function draw(preview) {
     if (typeof quizActive === 'function' && quizActive()) {   // квиз-мир: вид из-за спины совы
         const ss = document.getElementById('startScreen'), go = document.getElementById('gameOverModal');
         if ((ss && !ss.classList.contains('hidden')) || (go && !go.classList.contains('hidden'))) quizAbort();   // вышли в меню — квиз закрываем вместе с подсказками
@@ -6,7 +6,7 @@ function draw() {
     }
     ctx.setTransform(viewScale * renderScale * WORLD_K, 0, 0, viewScale * renderScale * WORLD_K, 0, 0);
     const ssEl = draw.__ss || (draw.__ss = document.getElementById('startScreen'));
-    const df = (ssEl && !ssEl.classList.contains('hidden')) ? 0 : currentDrunkFactor;   // в меню — без «пьяного» качания экрана: меню сразу ровное
+    const df = (ssEl && !ssEl.classList.contains('hidden')) ? 0 : (preview?.cameraDrunk ?? tutorialCameraDrunk ?? currentDrunkFactor);   // в меню — без «пьяного» качания экрана: меню сразу ровное
     if (df > 0.001) {
         ctx.clearRect(0, 0, width, height);
         ctx.fillStyle = '#090117';
@@ -17,10 +17,10 @@ function draw() {
         const z = 1 + (0.07 + 0.025 * Math.sin(frame * 0.05 + 1)) * df;
         ctx.scale(z, z);
         ctx.translate(-width / 2, -height / 2);
-        drawScene();
+        drawScene(preview);
         ctx.restore();
     } else {
-        drawScene();
+        drawScene(preview);
     }
 }
 
@@ -112,10 +112,10 @@ function drawParticleList(list) {
     });
 }
 
-function drawScene() {
+function drawScene(preview) {
     ctx.clearRect(0, 0, width, height);
     
-    stormUpdate();
+    if (!preview) stormUpdate();
     ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
 
     if (!window.__starGlow) {
@@ -180,9 +180,10 @@ function drawScene() {
     }
     ctx.save();
     if (Math.abs(camZoom - 1) > 0.0005) { ctx.translate(width / 2, height / 2); ctx.scale(camZoom, camZoom); ctx.translate(-width / 2, -height / 2); }
+    if (preview) preview.owlTransform = ctx.getTransform();
     const owlInPlay = (gameActive || waitingFirstTap) && !isStartMenuOpen;   // в меню, его окнах и на экране поражения сову не рисуем
     const owlBehind = shazamOwlBehind() && owlInPlay;   // ШАЗАМ: сова пролетает за трубой — рисуем её до труб
-    if (owlBehind) { drawSpeedStars(); owl.draw(); }
+    if (owlBehind) { drawSpeedStars(); if (!preview) owl.draw(); }
     window.__sceneDrawn = true;
     const booting = !!window.__booting;   // на экране загрузки — только фон: небо, город, облака (без труб, значков и совы)
     if (booting && window.__bootPipes && typeof drawMenuPipes === 'function') drawMenuPipes();   // тап на загрузке — трубы выезжают вокруг совы
@@ -234,25 +235,80 @@ function drawScene() {
 
     if (!owlBehind && !booting && owlInPlay) {   // сова видна только в игре — на фоне меню и окон её нет
         drawSpeedStars();
-        if (currentFreezeFactor > 0.01 && owl.visible) drawFrozenOwl(); else owl.draw();
+        if (!preview) drawFlightOwl();
     }
     if (typeof drawShieldBubbles === 'function') drawShieldBubbles();   // пузырьки от щита
     shazamDrawFx();
     drawIceShards();
     ctx.restore();   // конец слоя камеры
     if (typeof stormGrade === 'function') stormGrade();   // в дождь — серее и мрачнее
-    if (!booting && typeof stormGradeK === 'function') { const lk = stormGradeK(); if (lk >= 0.02) { stormDrawHotFx(lk, camZoom); stormDrawLitTokens(lk, camZoom); if (typeof stormDrawLitOwl === 'function') stormDrawLitOwl(lk, camZoom); } }   // значки — яркие и светятся
+    if (!booting && typeof stormGradeK === 'function') { const lk = stormGradeK(); if (lk >= 0.02) { stormDrawHotFx(lk, camZoom); stormDrawLitTokens(lk, camZoom); if (!preview && typeof stormDrawLitOwl === 'function') stormDrawLitOwl(lk, camZoom); } }   // значки — яркие и светятся
     stormDrawRain();        // дождь — поверх труб, значков и совы
+}
+
+function drawFlightOwl() {
+    if (currentFreezeFactor > 0.01 && owl.visible) drawFrozenOwl();
+    else owl.draw();
+}
+
+let tutorialPausePreview = null;
+let tutorialCameraDrunk = null;
+function drawTutorialPause(timestamp) {
+    if (document.hidden || !gameActive || !owl.visible || !(drunkTime > 0 || freezeTime > 0 || overeatTime > 0)) return;
+    const p = tutorialPausePreview || (tutorialPausePreview = {
+        timestamp, time: 0, cameraDrunk: tutorialCameraDrunk ?? currentDrunkFactor,
+        still: matchMedia('(prefers-reduced-motion: reduce)').matches,
+        backdrop: document.createElement('canvas')
+    });
+    const dt = Math.max(0, Math.min(3, (timestamp - p.timestamp) / 16.666));
+    p.timestamp = timestamp;
+    const previousTime = p.time;
+    p.time = p.still ? 0 : Math.min(65, p.time + dt);
+    const changed = updateFlightEffectFactors(p.still ? 50 : dt);
+    const redrawBackdrop = !p.owlTransform || p.backdrop.width !== canvas.width || p.backdrop.height !== canvas.height;
+    const animateOwl = p.time !== previousTime && (drunkTime > 0 || freezeTime > 0);
+    if (!redrawBackdrop && !changed && !animateOwl) return;
+
+    const liveDt = dtMult, liveFrame = frame, liveRotation = owl.rotation, liveBlink = window.__noBlink;
+    dtMult = 0;
+    ctx.save();
+    try {
+        if (redrawBackdrop) {
+            p.backdrop.width = canvas.width;
+            p.backdrop.height = canvas.height;
+            const cloudElapsed = STORM.cldAcc, nearCloudElapsed = STORM.cl2Acc;
+            STORM.cldAcc = STORM.cl2Acc = 0;
+            try { draw(p); }
+            finally { STORM.cldAcc = cloudElapsed; STORM.cl2Acc = nearCloudElapsed; }
+            p.backdrop.getContext('2d').drawImage(canvas, 0, 0);
+        }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.drawImage(p.backdrop, 0, 0);
+        ctx.setTransform(p.owlTransform);
+        frame += p.time;
+        if (!p.still && drunkTime > 0) owl.rotation += Math.sin(p.time * 0.09) * 0.12 * currentDrunkFactor;
+        window.__noBlink = true;
+        drawFlightOwl();
+    } finally {
+        dtMult = liveDt;
+        frame = liveFrame;
+        owl.rotation = liveRotation;
+        window.__noBlink = liveBlink;
+        ctx.restore();
+    }
 }
 
 let perfAvgDt = 16.7, perfSlowFrames = 0, perfCooldown = 240;
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
 function gameLoop(timestamp) {
     if (container.inert || tutorialSession?.lesson?.paused) {
+        if (!container.inert && tutorialSession) drawTutorialPause(timestamp);
         lastTime = 0;
         requestAnimationFrame(gameLoop);
         return;
     }
+    if (tutorialPausePreview?.owlTransform) tutorialCameraDrunk = tutorialPausePreview.cameraDrunk;
+    tutorialPausePreview = null;
     if (!lastTime) lastTime = timestamp;
     let dt = timestamp - lastTime;
     lastTime = timestamp;
@@ -286,6 +342,11 @@ function gameLoop(timestamp) {
     if (typeof updateShieldBubbles === 'function') updateShieldBubbles(dtMult);
     checkAttemptMilestone();
     flushHud();
+    if (tutorialCameraDrunk !== null) {
+        const delta = currentDrunkFactor - tutorialCameraDrunk;
+        const step = Math.max(0, dtMult) * 0.02;
+        tutorialCameraDrunk = Math.abs(delta) <= step ? null : tutorialCameraDrunk + Math.sign(delta) * step;
+    }
     draw();
     if (tutorialSession) tutorialSession.lesson?.afterFrame();
     requestAnimationFrame(gameLoop);

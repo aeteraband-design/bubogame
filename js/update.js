@@ -1,3 +1,14 @@
+function updateFlightEffectFactors(dt) {
+    const fStep = 0.025 * dt, dStep = 0.02 * dt;
+    const fDelta = Math.max(-fStep, Math.min(fStep, (freezeTime > 0 ? 1 : 0) - currentFreezeFactor));
+    const oDelta = Math.max(-dStep, Math.min(dStep, (overeatTime > 0 ? 1 : 0) - currentOvereatFactor));
+    const dDelta = Math.max(-dStep, Math.min(dStep, (drunkTime > 0 ? 1 : 0) - currentDrunkFactor));
+    currentFreezeFactor += fDelta;
+    currentOvereatFactor += oDelta;
+    currentDrunkFactor += dDelta;
+    return !!(fDelta || oDelta || dDelta);
+}
+
 function update() {
     if (deathFreeze > 0) {
         deathFreeze -= dtMult;
@@ -102,19 +113,7 @@ function update() {
         if (freezeTime > 0 && iceWet > 0.1 && shieldTime <= 0) STORM.ice = Math.min(1, (STORM.ice || 0) + dtMult / (owl._wWet > 0.1 ? 300 : 600) * Math.min(1, iceWet * 1.3));
         else if (freezeTime <= 0) STORM.ice = Math.max(0, (STORM.ice || 0) - 0.05 * dtMult);
     }
-    {
-        const fStep = 0.025 * dtMult;
-        const fTarget = freezeTime > 0 ? 1 : 0;
-        currentFreezeFactor += Math.max(-fStep, Math.min(fStep, fTarget - currentFreezeFactor));
-    }
-    {
-        const oStep = 0.02 * dtMult;
-        const oTarget = overeatTime > 0 ? 1 : 0;
-        currentOvereatFactor += Math.max(-oStep, Math.min(oStep, oTarget - currentOvereatFactor));
-        const dStep = 0.02 * dtMult;
-        const dTarget = drunkTime > 0 ? 1 : 0;
-        currentDrunkFactor += Math.max(-dStep, Math.min(dStep, dTarget - currentDrunkFactor));
-    }
+    updateFlightEffectFactors(dtMult);
 
     if (compressionTime > 0) {
         compressionTime -= dtMult;
@@ -341,6 +340,11 @@ function update() {
             it.shrinkStep = 0;
             it.scale = 1.0;
             Haptics.collectTheme();
+
+            if (tutorialSession && it.type === 'tutorialFinish') {
+                AudioFX.playCollect(false);
+                continue;
+            }
 
             const collectX = it.x;
             const collectY = it.y;

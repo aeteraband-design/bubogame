@@ -97,6 +97,7 @@ function tokFontsReady() {
 
 // Оптический центр каждой иконки (в основном по её габаритам, с небольшой поправкой на «центр тяжести»): иконку сдвигаем на эту величину назад, чтобы она визуально стояла ровно в центре круга
 const SHZ_TOKEN = { name: 'ШАЗАМ', color: '#FF7A00', iconCode: '\ue0b7', faClass: 'fa-bolt-lightning' };
+const TUTORIAL_FINISH_TOKEN = { color: CATEGORIES.question.color, iconCode: '\uf11e' };
 const TOKEN_OPTICAL = { crystal: [0, 0.3], water: [0, 0.6], music: [0.49, 0.03], logic: [-0.02, 0.16], kino: [-0.01, 0.07], series: [-0.07, 0.46], cartoons: [-0.08, 0.35], fun: [0.13, 0.92], secret: [-0.06, 0.38], shield: [-0.39, -0.2], stamina: [0.46, -0.31], drink: [-0.19, -0.36], mocktail: [0.25, -0.02], icecream: [-0.06, -0.47], heart: [-0.06, -0.15], pizza: [-0.18, 0.18], burger: [-0.06, 0.22], hotdog: [-0.07, 0.07], speedup: [-0.06, 0.07], slowmo: [-0.06, 0.19], question: [-0.02, 0.14] };
 
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'cartoons', 'fun', 'secret']);
@@ -114,7 +115,8 @@ function drawToken(item) {
     // ускорение, которое включит ШАЗАМ, выглядит как значок ШАЗАМа (оранжевая молния, как в правилах)
     // взятый значок доигрывает анимацию тем же видом, что был до подбора (иначе на миг мелькала обычная иконка ускорения)
     const shzCharged = item.type === 'speedup' && (item.__forceShz || (item.collected ? !!item.__shzLatch : (item.__shzLatch = typeof shazamNextCharged === 'function' && shazamNextCharged())));
-    const cat = shzCharged ? SHZ_TOKEN : (CATEGORIES[item.type] || CATEGORIES.question);
+    const cat = shzCharged ? SHZ_TOKEN :
+        (tutorialSession && item.type === 'tutorialFinish') ? TUTORIAL_FINISH_TOKEN : (CATEGORIES[item.type] || CATEGORIES.question);
     const col = cat.color;
     const isThematic = TOKEN_THEMATIC.has(item.type);
 
