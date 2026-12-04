@@ -64,6 +64,8 @@ document.addEventListener('touchcancel', () => { Haptics._down = false; }, true)
     setTimeout(() => { Haptics._gesture = false; }, 0);
 }, true));
 
+const TUTORIAL_NOTE_STEP = 60 / 128 / 4;
+
 const AudioFX = {
     ctx: null,
     musicGain: null,
@@ -100,6 +102,23 @@ const AudioFX = {
     ],
     menuRoots: [146.83, 116.54, 174.61, 130.81],
     menuChords: [[293.66, 349.23, 440.00], [293.66, 349.23, 466.16], [261.63, 349.23, 440.00], [261.63, 329.63, 392.00]],
+    // Обучение: 128 BPM, восемь тактов с двумя фразами (D – G – Bm – A – D/F♯ – G – Em7 – A).
+    tutorialLead: [
+        [587.33, 0, 739.99, 0, 880.00, 0, 0, 739.99, 659.25, 0, 587.33, 0, 739.99, 0, 880.00, 0],
+        [987.77, 0, 0, 880.00, 783.99, 0, 587.33, 0, 783.99, 0, 880.00, 0, 987.77, 0, 0, 0],
+        [880.00, 0, 739.99, 0, 587.33, 0, 0, 659.25, 739.99, 0, 880.00, 0, 987.77, 0, 880.00, 0],
+        [659.25, 0, 0, 739.99, 880.00, 0, 1108.73, 0, 987.77, 0, 880.00, 0, 659.25, 0, 554.37, 0],
+        [587.33, 0, 739.99, 880.00, 0, 0, 1174.66, 0, 1108.73, 0, 880.00, 0, 739.99, 0, 659.25, 0],
+        [783.99, 0, 0, 880.00, 987.77, 0, 1174.66, 0, 987.77, 0, 880.00, 0, 783.99, 0, 0, 0],
+        [659.25, 0, 783.99, 0, 987.77, 0, 0, 1174.66, 987.77, 0, 783.99, 0, 739.99, 0, 659.25, 0],
+        [880.00, 0, 0, 659.25, 554.37, 0, 659.25, 0, 739.99, 0, 880.00, 0, 987.77, 880.00, 659.25, 554.37]
+    ],
+    tutorialRoots: [146.83, 98.00, 123.47, 110.00, 92.50, 98.00, 82.41, 110.00],
+    tutorialChords: [
+        [293.66, 369.99, 440.00], [293.66, 392.00, 493.88], [293.66, 369.99, 493.88], [277.18, 329.63, 440.00],
+        [293.66, 369.99, 440.00], [293.66, 392.00, 493.88], [293.66, 329.63, 392.00], [277.18, 329.63, 440.00]
+    ],
+    tutorialBassPulse: [1, 0, 0, 1.5, 0, 0, 2, 0, 1, 0, 0, 1.5, 0, 1, 0, 0],
     gameBass:   [146.83, 146.83, 174.61, 146.83, 196.00, 174.61, 130.81, 164.81],
     gameArp:    [293.66, 349.23, 440.00, 587.33, 523.25, 440.00, 349.23, 392.00],
     // вопросы дня — своя музыка «на подумать» для каждого уровня: Суперлайт и Лайт — мягкая колыбельная, Средне — живее, Сложно — напряжённее, но дружелюбно
@@ -301,7 +320,7 @@ const AudioFX = {
         while (st % per !== 0) { T += d; st++; }
         if (T - nowT < 0.09) T += d * per;
         if (T - nowT > 0.65) T = nowT + 0.65;
-        const energetic = (m) => m === 'menu' || m === 'game' || m === 'shop' || m === 'victory';
+        const energetic = (m) => m === 'menu' || m === 'game' || m === 'shop' || m === 'victory' || m === 'tutorial';
         const calm = (m) => m === 'library' || m === 'quiz' || m === 'death';
         const kind = newMode === 'workshop' || from === 'workshop' ? 'ws' : (energetic(from) && energetic(newMode) ? 'ee' : (energetic(from) && calm(newMode) ? 'ec' : (calm(from) && energetic(newMode) ? 'ce' : 'cc')));
         this._pendMode = newMode; this._stopAt = T;
@@ -360,6 +379,7 @@ const AudioFX = {
     },
     // длина шага и высота музыки режима (в игре — с учётом сложности, ускорения и замедления)
     _modeStep(m) {
+        if (m === 'tutorial') return { d: TUTORIAL_NOTE_STEP, p: 1 };
         let d = m === 'game' ? 0.185 : (m === 'death' ? 0.56 : (m === 'victory' ? 0.2 : (m === 'quiz' ? 0.3 : (m === 'shop' ? 0.19 : (m === 'library' ? 0.34 : (m === 'menu' ? 60 / 140 / 4 : (m === 'workshop' ? 0.2 : (m === 'think' ? this._thinkD() : 0.29)))))))), p = 1;
         if (m === 'game') {
             try { const diff = getDifficultyMultipliers(); if (diff.musicTempoMult) { d /= diff.musicTempoMult; p *= diff.musicTempoMult; } } catch (e) {}
@@ -372,6 +392,7 @@ const AudioFX = {
         const s16 = s % 16, ph = Math.floor(s / 16) % 2;
         let f = 0;
         if (m === 'menu') f = this.menuLead[Math.floor(s / 16) % 4][s16];
+        else if (m === 'tutorial') f = this.tutorialLead[Math.floor(s / 16) % this.tutorialLead.length][s16];
         else if (m === 'shop') f = (ph ? this.shopMelody2 : this.shopMelody)[s16];
         else if (m === 'quiz') f = (ph ? this.quizMelody2 : this.quizMelody)[s16];
         else if (m === 'library') f = this.libChords[Math.floor(s / 8) % 4][this.libArp[s % 8]];
@@ -386,8 +407,8 @@ const AudioFX = {
         for (let s = 0; s < 4; s++) { const f = this._melodyAt(m, s, p); if (f) return f; }
         return 440;
     },
-    _rootOf(m) { return { think: 130.81, workshop: 110.00, library: 146.83, menu: 146.83, game: 146.83, shop: 130.81, victory: 130.81, quiz: 110.00, death: 110.00 }[m] || 130.81; },
-    _modeTone(m) { return { library: 'soft', shop: 'pluck', game: 'pluck', victory: 'brass', quiz: 'soft', death: 'soft' }[m] || 'tri'; },
+    _rootOf(m) { return { think: 130.81, workshop: 110.00, library: 146.83, menu: 146.83, game: 146.83, shop: 130.81, victory: 130.81, tutorial: this.tutorialRoots[0], quiz: 110.00, death: 110.00 }[m] || 130.81; },
+    _modeTone(m) { return { library: 'soft', shop: 'pluck', game: 'pluck', victory: 'brass', tutorial: 'pluck', quiz: 'soft', death: 'soft' }[m] || 'tri'; },
     _transNote(t, f, dur, tone, last) {
         const ctx = this.ctx;
         if (!this._stingGain) { this._stingGain = ctx.createGain(); this._stingGain.connect(this.master || ctx.destination); }
@@ -410,6 +431,7 @@ const AudioFX = {
     },
     // какая музыка должна звучать по тому, что сейчас на экране (null — не трогаем: открыто окно со своей музыкой)
     _wantMode() {
+        if (window.BuboTutorial?.musicActive) return 'tutorial';
         const vis = (id) => { const el = document.getElementById(id); return !!(el && !el.classList.contains('hidden') && el.offsetParent !== null); };
         if (['quizModal', 'shopModal', 'rouletteModal', 'rulesModal', 'settingsModal', 'gameOverModal', 'winModal', 'bootLoader'].some(vis)) return null;
         const ss = document.getElementById('startScreen');
@@ -432,7 +454,7 @@ const AudioFX = {
             if (performance.now() < (this._silentUntil || 0)) return;   // пауза после крушения — так задумано
             if (!this.musicTimer && !(window.__musicHold && document.getElementById('bootLoader'))) { this.startMusicLoop(); return; }   // музыка остановилась и не запустилась снова
             const want = this._wantMode();
-            if (want && this.mode !== want && (this.mode === 'menu' || this.mode === 'game' || this.mode === 'library' || this.mode === 'workshop' || this.mode === 'quiz' || this.mode === 'shop')) {
+            if (want && this.mode !== want && (this.mode === 'menu' || this.mode === 'game' || this.mode === 'library' || this.mode === 'workshop' || this.mode === 'quiz' || this.mode === 'shop' || this.mode === 'tutorial')) {
                 this.setMode(want, { fade: true });
                 return;
             }
@@ -626,6 +648,7 @@ const AudioFX = {
     },
 
     startMusicLoop() {
+        if (typeof tutorialSession !== 'undefined' && tutorialSession) return;
         if (this._pendMode) return;   // идёт музыкальный переход — новая музыка вступит сама после связки
         if (window.__musicHold && document.getElementById('bootLoader')) return;   // экран загрузки ещё на месте — музыка не играет, она начнётся только в меню
         this.stopMusic();
@@ -639,6 +662,10 @@ const AudioFX = {
                     // ноты ставятся заранее (на 0.35 с вперёд) точно по времени аудио — подвисания игры музыку не рвут
                     while (this.nextNoteTime < t + 0.35 && !(this._stopAt && this.nextNoteTime >= this._stopAt - 0.001)) {
                         this.playMusicStep(this.nextNoteTime);
+                        if (this.mode === 'tutorial') {
+                            this.nextNoteTime += TUTORIAL_NOTE_STEP;
+                            continue;
+                        }
                         let d = (this.mode === 'game') ? 0.185 : (this.mode === 'death' ? 0.56 : (this.mode === 'victory' ? 0.2 : (this.mode === 'quiz' ? 0.3 : (this.mode === 'shop' ? 0.19 : (this.mode === 'library' ? 0.34 : (this.mode === 'menu' ? 60 / 140 / 4 : (this.mode === 'workshop' ? 0.2 : (this.mode === 'think' ? this._thinkD() : 0.29))))))));
                         if (this.mode !== 'death' && this.mode !== 'victory' && this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // в меню темп всегда стандартный — не зависит ни от сложности, ни от ускорения
                             const diff = getDifficultyMultipliers();
@@ -680,6 +707,11 @@ const AudioFX = {
         if (this.isMusicMuted && this.musicGain.gain.value < 0.02) return;   // при выключении ноты звучат, пока громкость падает, и обрываются только в самом конце
         if (this.ctx.state !== 'running') return;
         const now = when || this.ctx.currentTime;
+        if (this.mode === 'tutorial') {
+            this._playTutorialMusicStep(now);
+            this.step++;
+            return;
+        }
         let pitchMultiplier = 1.0;
 
         if (this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // музыка меню всегда в стандартном темпе и высоте — сложность и ускорение на неё не влияют
@@ -1091,6 +1123,74 @@ const AudioFX = {
             }
         }
         this.step++;
+    },
+
+    _tutorialTone(out, type, frequency, start, volume, duration, endFrequency) {
+        const osc = this.ctx.createOscillator(), envelope = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(frequency, start);
+        if (endFrequency) osc.frequency.exponentialRampToValueAtTime(endFrequency, start + duration * 0.7);
+        envelope.gain.setValueAtTime(0.0001, start);
+        envelope.gain.linearRampToValueAtTime(volume, start + 0.006);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        osc.connect(envelope);
+        envelope.connect(out);
+        osc.start(start);
+        osc.stop(start + duration + 0.01);
+    },
+
+    _playTutorialMusicStep(now) {
+        const sixteenth = this.step % 16;
+        const bar = Math.floor(this.step / 16) % this.tutorialLead.length;
+        const embellished = Math.floor(this.step / (16 * this.tutorialLead.length)) % 2 !== 0;
+        const tone = (type, f, volume, duration, endFrequency) =>
+            this._tutorialTone(this.musicGain, type, f, now, volume, duration, endFrequency);
+        const noise = (type, frequency, volume, duration) => {
+            const src = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter(), envelope = this.ctx.createGain();
+            src.buffer = this._iceNoise();
+            filter.type = type;
+            filter.frequency.setValueAtTime(frequency, now);
+            filter.Q.value = 0.8;
+            envelope.gain.setValueAtTime(volume, now);
+            envelope.gain.exponentialRampToValueAtTime(0.001, now + duration);
+            src.connect(filter);
+            filter.connect(envelope);
+            envelope.connect(this.musicGain);
+            src.start(now);
+            src.stop(now + duration + 0.01);
+        };
+        if (sixteenth === 0 || sixteenth === 8 || (bar === 7 && sixteenth === 10)) {
+            tone('sine', 100, 0.36, 0.17, 47);
+        }
+        if (sixteenth === 4 || sixteenth === 12) noise('bandpass', 2400, 0.12, 0.10);
+        if (sixteenth % 2 === 0) noise('highpass', 7100, sixteenth % 4 === 2 ? 0.054 : 0.023, sixteenth === 14 ? 0.095 : 0.045);
+
+        const bass = this.tutorialBassPulse[sixteenth];
+        if (bass) tone('triangle', this.tutorialRoots[bar] * bass, 0.24, sixteenth % 4 === 0 ? 0.23 : 0.15);
+        if (sixteenth % 4 === 2) {
+            this.tutorialChords[bar].forEach((f, index) => {
+                tone(index === 0 ? 'triangle' : 'sine', f, 0.046, 0.13);
+            });
+        }
+        const f = this._melodyAt('tutorial', this.step, 1);
+        if (f) {
+            tone('triangle', f, 0.24, sixteenth % 4 === 0 ? 0.26 : 0.16);
+            tone('sine', f * 2, 0.045, 0.085);
+            if (embellished && (sixteenth === 0 || sixteenth === 8)) tone('sine', f * 3, 0.029, 0.38);
+        }
+    },
+
+    playTutorialFinish() {
+        try {
+            if (!this.ctx || this.ctx.state !== 'running' || this.isSfxMuted || this.sfxVolume <= 0) return;
+            const now = this.ctx.currentTime, out = this.sfxGain || this.ctx.destination;
+            [587.33, 880.00, 1108.73, 1174.66].forEach((f, i) => {
+                this._tutorialTone(out, 'triangle', f, now + i * 0.084, 0.15, i === 3 ? 0.34 : 0.14);
+                this._tutorialTone(out, 'sine', f * 2, now + i * 0.084, 0.045, 0.16);
+            });
+            this._tutorialTone(out, 'sine', 739.99, now + 0.252, 0.095, 0.30);
+            this._tutorialTone(out, 'sine', 880.00, now + 0.252, 0.060, 0.30);
+        } catch (e) {}
     },
 
     playFlap() {

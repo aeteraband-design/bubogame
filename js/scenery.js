@@ -568,6 +568,7 @@ let moonPhase = -1, moonRendered = -1;   // фаза луны: доля осве
 const MOON_MENU_PHASE = [0.12, 0.25, 0.5, 0.72, 1][Math.floor(Math.random() * 5)];
 function moonPhaseTarget() {
     const ss = moonPhaseTarget.__s || (moonPhaseTarget.__s = document.getElementById('startScreen'));
+    if (tutorialSession) return 1;
     if (window.__booting || (ss && !ss.classList.contains('hidden'))) return 1;   // на загрузке и в меню — всегда полная луна вверху; в игре — по прогрессу
     let p = 0;
     try { p = Math.min(1, getTotalCollectedThemes() / TOTAL_THEMES); } catch (e) {}
@@ -583,7 +584,8 @@ function drawMoon() {
     const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
     const mss = moonPhaseTarget.__s, moonMenu = window.__booting || (mss && !mss.classList.contains('hidden'));
     const mcv = drawMoon.__cv || (drawMoon.__cv = document.getElementById('gameCanvas'));
-    const moonY = Math.round(height * 0.455 + (130 - height * 0.455) * re + (moonMenu ? 15 * height / ((mcv && mcv.clientHeight) || height) : 0));   // загрузка и меню: полная луна на 15 экранных пикселей ниже
+    const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
+        : Math.round(height * 0.455 + (130 - height * 0.455) * re + (moonMenu ? 15 * height / ((mcv && mcv.clientHeight) || height) : 0));   // загрузка и меню: полная луна на 15 экранных пикселей ниже
     const half = Math.ceil(moonRadius * 2.8) + 2;
     const S = Math.max(1, viewScale * renderScale);
     // плавно подтягиваем показанную фазу к целевой — смена почти незаметна
@@ -591,7 +593,7 @@ function drawMoon() {
     // вышли из меню в игру (или вернулись в меню) — луна сразу в нужной фазе, без «откатывания» от прошлой
     const inMenu = !!(moonPhaseTarget.__s && !moonPhaseTarget.__s.classList.contains('hidden'));
     if (drawMoon.__menu !== inMenu) { drawMoon.__menu = inMenu; moonPhase = target; moonRendered = -1; }
-    if (moonPhase < 0 || target < moonPhase - 0.05) { moonPhase = target; moonRendered = -1; }   // новая игра (прогресс сброшен) — сразу начальная луна
+    if (moonPhase < 0 || target < moonPhase - 0.05 || (tutorialSession && moonPhase !== target)) { moonPhase = target; moonRendered = -1; }   // новая игра и обучение — сразу нужная фаза
     else moonPhase += (target - moonPhase) * Math.min(1, 0.02 * dtMult);
     // луна перерисовывается, когда фаза заметно сдвинулась (шаг 0,007 — раньше 0,003: после каждой темы луна перерисовывалась 4–5 раз подряд,
     // и каждая перерисовка с большим мягким свечением давала подёргивание). Холст луны используется повторно, новый не создаётся
@@ -804,7 +806,7 @@ function drawSpeedStars() {
 
 // ===== Замёрзшая сова: синеет целиком и поблёскивает, как покрытая льдом =====
 let frozenCanvas = null, frozenCtx = null;
-function drawFrozenOwl() {
+function drawFrozenOwl(shineFrameOffset = 0) {
     const S = viewScale * renderScale, box = 150, px = Math.ceil(box * S);
     if (!frozenCanvas || frozenCanvas.width !== px) {
         frozenCanvas = document.createElement('canvas');
@@ -822,7 +824,7 @@ function drawFrozenOwl() {
     fc.globalCompositeOperation = 'source-atop';
     fc.fillStyle = `rgba(96, 175, 255, ${0.5 * fz})`;          // сова синеет
     fc.fillRect(0, 0, px, px);
-    const t = (frame % 110) / 110, bx = (-0.45 + t * 1.9) * px; // ледяной блик пробегает по сове
+    const t = ((frame + shineFrameOffset) % 110) / 110, bx = (-0.45 + t * 1.9) * px; // ледяной блик пробегает по сове
     const g = fc.createLinearGradient(bx, 0, bx + px * 0.35, px * 0.35);
     g.addColorStop(0, 'rgba(255,255,255,0)');
     g.addColorStop(0.5, `rgba(255,255,255,${0.6 * fz})`);

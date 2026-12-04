@@ -23,14 +23,14 @@ function pauseIfHidden() {
 }
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) { pauseIfHidden(); AudioFX.onHidden(); }
-    else if (!container.inert) AudioFX.onVisible();
+    else if (!container.inert || window.BuboTutorial?.musicActive) AudioFX.onVisible();
 });
 window.addEventListener('pagehide', pauseIfHidden);
 window.addEventListener('pagehide', () => AudioFX.onHidden());
 // отложенное сохранение (во время полёта) записываем сразу, если вкладку закрывают или сворачивают
 window.addEventListener('pagehide', () => { try { StorageManager.flushPending(); } catch (e) {} });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { try { StorageManager.flushPending(); } catch (e) {} } });
-window.addEventListener('pageshow', () => { if (!document.hidden && !container.inert) AudioFX.onVisible(); });
+window.addEventListener('pageshow', () => { if (!document.hidden && (!container.inert || window.BuboTutorial?.musicActive)) AudioFX.onVisible(); });
 // Если вкладку сворачивали и звук остановился — снова ждём касания
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden && AudioFX.ctx && AudioFX.ctx.state !== 'running') armAudioUnlock();
@@ -86,6 +86,7 @@ function updateMenuZoom() {
 updateMenuZoom();
 window.addEventListener('resize', updateMenuZoom);
 
+if (tutorialSession) AudioFX.setMuted(true);
 AudioFX.init();
 AudioFX.updateMusicUI();
 
@@ -600,6 +601,7 @@ fitThemeLabels();
     let was = !m.classList.contains('hidden');
     new MutationObserver(() => {
         const open = !m.classList.contains('hidden'); if (open === was) return; was = open;
+        if (window.BuboTutorial?.musicActive) return;
         try {
             if (open) { if (AudioFX.mode === 'menu' || AudioFX._pendMode === 'menu') AudioFX.setMode(MODE, { fade: true }); }
             else if (AudioFX.mode === MODE || AudioFX._pendMode === MODE) AudioFX.setMode('menu', { fade: true });

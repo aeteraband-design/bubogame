@@ -21,7 +21,7 @@
         icon.classList.toggle('fa-spin', busy);
     }
 
-    function closeLesson() {
+    function closeLesson(toFlight = false) {
         if (!flightFrame) return;
         const old = flightFrame;
         flightFrame = null;
@@ -31,6 +31,7 @@
         container.inert = false;
         rulesPanel.inert = false;
         setLoading(opener, false);
+        if (!toFlight && old.classList.contains('ready')) AudioFX.setMode('menu', { fade: true });
         if (window.__owlSayNext?.id === 'tutorial-complete') window.logoAnimPlay?.('normal');
         if (!document.hidden) AudioFX.onVisible();
         const homeAction = document.documentElement.classList.contains('needs-tutorial') ? 'menuTutorialBtn' : 'startBtn';
@@ -39,6 +40,7 @@
 
     function openLesson(e) {
         if (flightFrame) return;
+        AudioFX.resume();
         opener = e.currentTarget;
         setLoading(opener, true);
         container.inert = true;
@@ -82,7 +84,7 @@
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
             preferences,
-            sound: { music: AudioFX.musicVolume, sfx: AudioFX.sfxVolume, muteMusic: AudioFX.isMusicMuted, vibration: Haptics.enabled },
+            sound: { sfx: AudioFX.sfxVolume, vibration: Haptics.enabled },
             resuming: savedStep !== null,
             get step() { return step; },
             get hitExplained() { return hitExplained; },
@@ -122,11 +124,15 @@
             ready() {
                 if (flightFrame !== frame) return;
                 clearTimeout(loadTimer);
+                frame.classList.add('ready');
                 rulesPanel.classList.add('hidden');
                 window.logoAnimStop?.();
-                AudioFX.fadeTo(0, 0.15);
-                frame.classList.add('ready');
+                if (!document.hidden) AudioFX.onVisible();
+                AudioFX.setMode('tutorial', { fade: true });
                 frame.contentWindow.focus();
+            },
+            resumeMusic() {
+                if (flightFrame === frame && !document.hidden) AudioFX.resume();
             },
             complete() {
                 if (flightFrame !== frame || completed || step !== 'narrow') return;
@@ -142,12 +148,17 @@
                     window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Собирай темы и копи опыт.' };
                 }
             },
+            playFinishSound() {
+                if (flightFrame === frame && completed) AudioFX.playTutorialFinish();
+            },
             startFlight() {
                 if (flightFrame !== frame || !flightButton()) return;
-                closeLesson();
-                if (container.inert) return;
+                closeLesson(true);
                 const button = flightButton();
-                if (!button) return;
+                if (container.inert || !button) {
+                    AudioFX.setMode('menu', { fade: true });
+                    return;
+                }
                 button.click();
                 if (document.getElementById('startScreen')?.classList.contains('hidden')) {
                     canvas.tabIndex = -1;
@@ -171,6 +182,7 @@
     document.getElementById('menuTutorialBtn').addEventListener('click', openLesson);
     document.getElementById('rulesTutorialBtn').addEventListener('click', openLesson);
     window.BuboTutorial = {
+        get musicActive() { return flightFrame?.classList.contains('ready') === true; },
         back() {
             if (!flightFrame) return false;
             closeLesson();
@@ -206,13 +218,13 @@ function startLesson() {
         overeat: { itemType: 'hotdog', effect: 'Хот-дог возвращает полсердца. При переедании я тяжелее, быстрее падаю и трачу больше сил.', retry: 'Хот-дог пролетел мимо. Поймай следующий.', timer: () => overeatTime },
         icecream: { itemType: 'icecream', retry: 'Мороженое пролетело мимо. Поймай следующее.' },
         freeze: { itemType: 'icecream', effect: `Бр-р, крылья замёрзли! Мороженое вернуло силы, но теперь взмахи слабее. ${matchMedia('(pointer: coarse)').matches ? 'Тапай чаще.' : 'Нажимай чаще.'}`, retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
-        feather: { itemType: 'stamina', intro: 'Поймай перо. Оно возвращает до 50% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
+        feather: { itemType: 'stamina', intro: 'Поймай перо.\nОно возвращает до\u00a050% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
     };
     const finishPickup = { itemType: 'tutorialFinish', retry: 'Флажок пролетел мимо. Поймай следующий.' };
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
     const lateDialogueGap = 156;
-    const narrowIntro = 'Три узких проёма без касаний. Затем финиш!';
+    const narrowIntro = 'Проёмы будут сужаться. Пройди три без касаний, затем финиш.';
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
     let exhaustionExplained = tutorialSession.exhaustionExplained, exhaustionDemo = false;
@@ -255,7 +267,7 @@ function startLesson() {
         const hudBottom = document.getElementById('topHud').getBoundingClientRect().bottom - area.top;
         const footerTop = controls.getBoundingClientRect().top - area.top;
         function fit(rightEdge) {
-            bubbleBody.style.maxWidth = Math.min(230, rightEdge - 16) + 'px';
+            bubbleBody.style.maxWidth = Math.min(step === 'skills' ? 254 : 230, rightEdge - 16) + 'px';
             const w = bubbleBody.offsetWidth, h = bubbleBody.offsetHeight;
             const left = Math.max(8, Math.min(rightEdge - w - 8, x - Math.min(25, w / 4)));
             const below = head - h - 17 < hudBottom;
@@ -315,6 +327,7 @@ function startLesson() {
         acknowledge?.();
         if (currentNotice) return;
         AudioFX.resume();
+        tutorialSession.resumeMusic();
         awaitFlight();
     }
 
@@ -343,6 +356,7 @@ function startLesson() {
         speak('Обучение пройдено! Отличный полёт. Дальше собирай темы и береги силы.');
         mode = 'done';
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) vicConfetti(true);
+        tutorialSession.playFinishSound();
         if (!matchMedia('(pointer: coarse)').matches) (startFlight.hidden ? home : startFlight).focus({ preventScroll: true });
     }
 
@@ -395,7 +409,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты.', () => {
+        speak('Опыт повышает уровень. Во вкладке «Навыки» трать очки обучения и монеты. «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);
@@ -573,6 +587,7 @@ function startLesson() {
         interceptTap() {
             if (mode === 'ready') {
                 mode = 'flying';
+                tutorialSession.resumeMusic();
                 launch.classList.add('hidden');
                 const gap = keys.indexOf(step) >= keys.indexOf('feather') ? lateDialogueGap : 84;
                 dialogueAfter = Math.max(dialogueAfter, frame + gap);
@@ -615,8 +630,8 @@ function startLesson() {
     canvas.tabIndex = -1;
     window.addEventListener('resize', () => requestAnimationFrame(resizeScene));
     const sound = tutorialSession.sound;
-    AudioFX.setMusicVolume(sound.music); AudioFX.setSfxVolume(sound.sfx);
-    AudioFX.setMuted(sound.muteMusic); Haptics.enabled = sound.vibration;
+    AudioFX.setSfxVolume(sound.sfx);
+    Haptics.enabled = sound.vibration;
     window.__musicHold = false;
     container.classList.add('tutorial-flight');
     const collection = document.getElementById('bottomHud');
