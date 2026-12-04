@@ -33,9 +33,10 @@
 #bootLoader .bl-bar { position: relative; height: 4px; width: 100%; margin-top: 14px; border-radius: 9999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
 #bootLoader .bl-mask { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 9999px; background: linear-gradient(90deg, #FE7600, #A855F7); box-shadow: 0 0 10px rgba(254, 118, 0, 0.6); }
 /* когда всё готово — аккуратная надпись под полоской; нажать можно в любом месте экрана */
-#bootLoader .bl-tap { zoom: var(--menu-zoom, 1); position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center;
-    font-size: 14px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #b7aed3; text-shadow: 0 0 10px rgba(183, 174, 211, 0.55); opacity: 0; pointer-events: none; }
-#bootLoader .bl-tap.ready { opacity: 1; pointer-events: auto; animation: blTapIn 0.5s ease-out 0.5s both, blTapPulse 2s ease-in-out 1s infinite; }   /* сначала загрузка полностью гаснет (0,5 с), потом надпись плавно появляется (0,5 с), затем без рывка — пульсация */
+#bootLoader .bl-tap { zoom: var(--menu-zoom, 1); position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; opacity: 0; pointer-events: none; }
+#bootLoader .bl-tap, #tutorialLaunch.bl-tap { font-size: 14px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #b7aed3; text-shadow: 0 0 10px rgba(183, 174, 211, 0.55); }
+#bootLoader .bl-tap.ready, #tutorialLaunch.bl-tap.ready { opacity: 1; animation: blTapIn 0.5s ease-out 0.5s both, blTapPulse 2s ease-in-out 1s infinite; }
+#bootLoader .bl-tap.ready { pointer-events: auto; }
 @keyframes blTapIn { from { opacity: 0; } to { opacity: 0.72; } }
 @keyframes blTapPulse { 0%, 100% { opacity: 0.72; text-shadow: 0 0 8px rgba(183, 174, 211, 0.4); } 50% { opacity: 1; text-shadow: 0 0 14px rgba(205, 196, 232, 0.9), 0 0 30px rgba(183, 174, 211, 0.5); } }
 @keyframes blHalo { 0%, 100% { transform: scale(0.94); opacity: 0.8; } 50% { transform: scale(1.06); opacity: 1; } }

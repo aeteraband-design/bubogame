@@ -5,19 +5,24 @@
 // За каждый уровень — очко обучения (на каждом 5-м — два) и монеты, на каждом 5-м ещё и попытка.
 // Очки тратятся на навыки (как у учителей в «Готике» — ещё и монеты): у каждого навыка 5 ступеней, каждая дороже.
 const PF_KEY = 'bubo_profile', PG_KEY = 'bubo_prog', PS_KEY = 'bubo_stats';
-const PF_TUTORIAL_STEPS = ['flap', 'gate', 'music', 'feather', 'drunk', 'freeze', 'overeat', 'skills', 'practice', 'narrow'];
-const PF_TUTORIAL_STEP_VERSION = 2;
+const PF_TUTORIAL_STEPS = ['flap', 'gate', 'heart', 'music', 'drink', 'drunk', 'food', 'overeat', 'icecream', 'freeze', 'feather', 'exhaust', 'skills', 'practice', 'narrow'];
+const PF_TUTORIAL_STEP_VERSION = 4;
 function pfLoad(k, d) { try { const v = JSON.parse(BuboStorage.getItem(k)); return v && typeof v === 'object' ? v : d; } catch (e) { return d; } }
 function pfStore(k, v) { try { BuboStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 function pfGet() { const p = pfLoad(PF_KEY, null); return p && p.nick ? p : null; }
 function pfSet(p) { pfStore(PF_KEY, p); pfPlateSync(); }
 function pfTutorialStep(profile) {
     const step = profile?.tutorialStep;
-    if (profile?.tutorialStepVersion === PF_TUTORIAL_STEP_VERSION) return PF_TUTORIAL_STEPS.includes(step) ? step : null;
-    if (profile?.tutorialStepVersion !== undefined) return null;
+    const version = profile?.tutorialStepVersion;
+    if (version === PF_TUTORIAL_STEP_VERSION) return PF_TUTORIAL_STEPS.includes(step) ? step : null;
+    if (version === 2 || version === 3) {
+        if (['feather', 'drunk', 'overeat', 'freeze'].includes(step)) return 'drink';
+        return ['flap', 'gate', 'heart', 'music', 'skills', 'practice', 'narrow'].includes(step) ? step : null;
+    }
+    if (version !== undefined && version !== 1) return null;
     if (step === 'flap' || step === 'gate') return step;
     if (step === 'music' || step === 'feather') return 'music';
-    return step === 'solo' ? 'drunk' : null;
+    return step === 'solo' ? 'drink' : null;
 }
 let PG = Object.assign({ xp: 0, lvl: 1, pts: 0, sk: {} }, pfLoad(PG_KEY, {}));
 let PS = Object.assign({ q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' }, pfLoad(PS_KEY, {}));
@@ -501,7 +506,12 @@ async function auSubmit() {
 }
 // приветствие говорит сова в логотипе — в своём облачке (одна подсказка, а не несколько поверх друг друга)
 function pfWelcome(nick) {
-    window.__owlSayNext = { id: 'welcome', text: `Привет, ${nick}! Летай, копи опыт и прокачивай сову` };
+    if (pfGet()?.tutorialPending) {
+        window.__owlSayNext = null;
+        window.logoAnimPlay?.('normal');
+    } else {
+        window.__owlSayNext = { id: 'welcome', text: `Привет, ${nick}! Летай, копи опыт и прокачивай сову` };
+    }
     try { BuboStorage.setItem('bubo_hello_day', (() => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); })()); } catch (e) {}
 }
 function openAuth(mode) {

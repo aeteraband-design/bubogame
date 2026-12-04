@@ -385,7 +385,7 @@ function update() {
                 stamina = Math.min(maxStamina, stamina + 15.0);   // коктейль
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+15% Сил', color: '#2DD4BF', icon: 'fa-martini-glass-citrus' };
-                it.extraFX = registerDrink(it.tutorialDemo);
+                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerDrink(it.tutorialDemo);
             } else if (it.type === 'mocktail') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 10.0);   // пиво
@@ -406,7 +406,7 @@ function update() {
                 stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+20% Сил', color: '#B5E4FF', icon: 'fa-ice-cream' };
-                it.extraFX = registerIceCream(it.tutorialDemo);
+                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerIceCream(it.tutorialDemo);
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
@@ -425,13 +425,13 @@ function update() {
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
                 updateLivesHUD(); StorageManager.save();
                 it.pendingFX = { target: 'heart', text: '+0.5 Жизни', color: '#F59E0B', icon: 'fa-burger' };
-                it.extraFX = registerJunkFood(it.tutorialDemo);
+                if (!tutorialSession) it.extraFX = registerJunkFood();
             } else if (it.type === 'hotdog') {
                 AudioFX.playCollect(true);
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
                 updateLivesHUD(); StorageManager.save();
                 it.pendingFX = { target: 'heart', text: '+0.5 Жизни', color: '#FB923C', icon: 'fa-hotdog' };
-                it.extraFX = registerJunkFood();
+                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerJunkFood(it.tutorialDemo);
             } else if (it.type === 'shield') {
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
@@ -1016,11 +1016,13 @@ function handleStaminaDepletion() {
         return;
     }
 
+    const previousLives = lives;
     lives = Math.max(tutorialSession ? 1 : 0, Math.round((lives - 1.0) * 10) / 10);
     stamina = maxStamina;
     invulnerableTime = 130;
     updateLivesHUD(); updateStaminaHUD(); StorageManager.save();
     triggerTopHUDPop('heart');
+    tutorialSession?.lesson?.onStaminaDepleted?.(previousLives > lives);
 }
 
 function triggerOwlFeatherExplosion() {

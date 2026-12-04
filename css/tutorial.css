@@ -25,13 +25,20 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 #tutorialProgress { display: flex; }
+#tutorialLaunch { margin-bottom: 8px; }
 :is(#tutorialContinue, #tutorialHome) {
-    margin-top: 6px;
+    margin-bottom: 10px;
     min-height: 44px;
     pointer-events: auto;
 }
+#tutorialContinue { min-height: 52px; }
 @media (max-width: 767px) {
     :is(#tutorialContinue, #tutorialHome) { min-height: max(44px, calc(44px / var(--phone-zoom, 1))); }
+    #tutorialContinue { min-height: max(52px, calc(52px / var(--phone-zoom, 1))); }
+}
+:is(#tutorialContinue, #tutorialHome):focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+@media (pointer: coarse) {
+    :is(#tutorialContinue, #tutorialHome):focus:not(:focus-visible) { outline: none; }
 }
 #tutorialOverlay:not(.speaking) #tutorialContinue,
 #tutorialOverlay[data-step="done"] #tutorialContinue,

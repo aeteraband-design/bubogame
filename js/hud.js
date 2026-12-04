@@ -1001,8 +1001,8 @@ function spawnPipe(startX) {
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
     pipes.push(pipe);
     const itemType = options ? options.itemType : rollPipeItemType();
-    if (options ? ['music', 'stamina', 'drink', 'icecream', 'burger'].includes(itemType) : itemType) {
-        spawnPipeItem(pipe, itemType);
+    if (options ? ['heart', 'music', 'stamina', 'drink', 'icecream', 'burger', 'hotdog'].includes(itemType) : itemType) {
+        spawnPipeItem(pipe, itemType, options?.demo === true);
     }
 }
 
@@ -1117,7 +1117,7 @@ function rollPipeItemType() {
     return itemType;
 }
 
-function spawnPipeItem(pipe, itemType) {
+function spawnPipeItem(pipe, itemType, demo = false) {
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     lastSpawnedItemType = itemType;
     const tokenRadius = 26;
@@ -1137,7 +1137,7 @@ function spawnPipeItem(pipe, itemType) {
     }
     if (tutorialSession) {
         pipe.tutorialItem = items[items.length - 1];
-        pipe.tutorialItem.tutorialDemo = ['drink', 'icecream', 'burger'].includes(itemType);
+        pipe.tutorialItem.tutorialDemo = demo && ['drink', 'hotdog', 'icecream'].includes(itemType);
     }
 }
 

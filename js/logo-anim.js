@@ -385,14 +385,15 @@
         { id: 'save', text: 'Прогресс сохраняется: вернёшься завтра — продолжишь с того же уровня.' }
     ];
     const GREET = { id: 'hello', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
+    const TUTORIAL_START = { id: 'tutorial-start', text: 'Пройди обучение, чтобы освоить полёт' };
+    const needsTutorial = () => document.documentElement.classList.contains('needs-tutorial');
     // подсказка про кнопку внизу — с тем же названием, что сейчас на кнопке
     const btnName = () => {
-        if (document.documentElement.classList.contains('needs-tutorial')) return 'Пройти обучение';
         const el = document.getElementById('startBtnLabel');
         const t = ((el && el.textContent) || 'Начать полёт').trim().toLowerCase();
         return (t.charAt(0).toUpperCase() + t.slice(1)).replace(/полет/g, 'полёт');
     };
-    const START = { id: 'start', text: () => `Жми «${btnName()}» внизу экрана!` };
+    const START = { id: 'start', text: () => needsTutorial() ? TUTORIAL_START.text : `Жми «${btnName()}» внизу экрана!` };
     const NOATT = [
         { id: 'na1', text: 'Попытки на сегодня кончились. Новые будут завтра!' },
         { id: 'na2', text: 'Нет попыток? Их можно купить в лавке за монеты.' },
@@ -404,6 +405,7 @@
     const LS_SET = (k, v) => { try { BuboStorage.setItem(k, v); } catch (e) {} };
     const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
     let greetPending = LS_GET('bubo_hello_day') !== dayKey(), lastShown = true, sayNow = null, sayHideT = 0, seenN = 0, startTg = false;
+    let tutorialPromptShown = false;
     function nextHint() {   // по кругу без повторов
         const ids = HINTS.filter(h => h && h.text).map(h => h.id);
         if (!ids.length) return null;
@@ -447,6 +449,14 @@
     const sayClear = () => { saySteps.forEach(clearTimeout); saySteps = []; };
     function pickSay() {   // какую реплику скажет сова при этом появлении (или промолчит)
         seenN++;
+        if (!needsTutorial()) tutorialPromptShown = false;
+        else if (!tutorialPromptShown || window.__owlSayNext?.id === 'welcome') {
+            tutorialPromptShown = true;
+            window.__owlSayNext = null;
+            greetPending = false;
+            lastShown = true;
+            return TUTORIAL_START;
+        }
         if (window.__owlSayNext) { const s = window.__owlSayNext; window.__owlSayNext = null; greetPending = false; lastShown = true; return s; }   // сказать сразу (приветствие после регистрации)
         if (greetPending) { greetPending = false; LS_SET('bubo_hello_day', dayKey()); lastShown = true; return GREET; }
         const back = window.__saySoon; window.__saySoon = false;

@@ -31,6 +31,7 @@
         container.inert = false;
         rulesPanel.inert = false;
         setLoading(opener, false);
+        if (window.__owlSayNext?.id === 'tutorial-complete') window.logoAnimPlay?.('normal');
         if (!document.hidden) AudioFX.onVisible();
         const homeAction = document.documentElement.classList.contains('needs-tutorial') ? 'menuTutorialBtn' : 'startBtn';
         (opener.offsetParent ? opener : document.getElementById(homeAction)).focus({ preventScroll: true });
@@ -53,6 +54,7 @@
         const savedStep = pfTutorialStep(owner);
         let step = savedStep || 'flap';
         let hitExplained = owner?.tutorialHitExplained === true;
+        let exhaustionExplained = owner?.tutorialExhaustionExplained === true;
         let completed = false;
         function editOwner(edit) {
             if (flightFrame !== frame || !owner || BuboStorage.activeVkId !== ownerVkId) return;
@@ -61,7 +63,9 @@
             const sameProfile = owner.created == null
                 ? profile.created == null && profile.nick === owner.nick
                 : profile.created === owner.created;
-            if (sameProfile && edit(profile)) pfSet(profile);
+            if (!sameProfile || !edit(profile)) return false;
+            pfSet(profile);
+            return true;
         }
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
@@ -70,6 +74,7 @@
             resuming: savedStep !== null,
             get step() { return step; },
             get hitExplained() { return hitExplained; },
+            get exhaustionExplained() { return exhaustionExplained; },
             checkpoint(nextStep) {
                 if (flightFrame !== frame || completed) return;
                 const next = PF_TUTORIAL_STEPS.indexOf(nextStep);
@@ -92,6 +97,15 @@
                     return true;
                 });
             },
+            markExhaustionExplained() {
+                if (flightFrame !== frame || completed || exhaustionExplained) return;
+                exhaustionExplained = true;
+                editOwner(profile => {
+                    if (profile.tutorialExhaustionExplained === true) return false;
+                    profile.tutorialExhaustionExplained = true;
+                    return true;
+                });
+            },
             ready() {
                 if (flightFrame !== frame) return;
                 clearTimeout(loadTimer);
@@ -104,13 +118,16 @@
             complete() {
                 if (flightFrame !== frame || completed || step !== 'narrow') return;
                 completed = true;
-                editOwner(profile => {
+                if (editOwner(profile => {
                     delete profile.tutorialPending;
                     delete profile.tutorialStep;
                     delete profile.tutorialStepVersion;
                     delete profile.tutorialHitExplained;
+                    delete profile.tutorialExhaustionExplained;
                     return true;
-                });
+                })) {
+                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Собирай темы и копи опыт.' };
+                }
             },
             exit: closeLesson
         };
@@ -147,22 +164,31 @@ function startLesson() {
     const next = document.getElementById('tutorialContinue');
     const home = document.getElementById('tutorialHome');
     const chapters = {
-        flap: 'Взмах', gate: 'Широкие проёмы', music: 'Музыка', feather: 'Запас сил', drunk: 'Опьянение',
-        freeze: 'Замерзание', overeat: 'Переедание', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы'
+        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Музыка', drink: 'Коктейль', drunk: 'Опьянение',
+        food: 'Еда', overeat: 'Переедание', icecream: 'Мороженое', freeze: 'Замерзание', feather: 'Перо сил',
+        exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы'
     };
     const keys = Object.keys(chapters);
     const pickups = {
-        music: { itemType: 'music', intro: 'Поймай фиолетовую ноту. В обычном полёте такие значки попадают в коллекцию тем.', retry: 'Нота пролетела мимо. Поймай следующую.' },
-        feather: { itemType: 'stamina', intro: 'В полёте и при взмахах тратятся силы. Поймай летящее волной перо: оно вернёт до 50% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' },
-        drunk: { itemType: 'drink', intro: 'В игре сову качает после нескольких напитков. Сейчас для опьянения хватит одного. Поймай напиток.', retry: 'Напиток пролетел мимо. Поймай следующий.', timer: () => drunkTime },
-        freeze: { itemType: 'icecream', intro: 'Поймай мороженое, чтобы вернуть силы. В игре несколько порций замораживают сову и ослабляют взмахи. Здесь хватит одной.', retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
-        overeat: { itemType: 'burger', intro: 'Бургер даёт полсердца. После нескольких порций сова быстрее падает и тратит больше сил. Здесь хватит одного бургера.', retry: 'Бургер пролетел мимо. Поймай следующий.', timer: () => overeatTime }
+        heart: { itemType: 'heart', retry: 'Сердце пролетело мимо. Поймай следующее.' },
+        music: { itemType: 'music', intro: 'Поймай фиолетовую ноту. В полёте такие значки попадают в коллекцию тем.', retry: 'Нота пролетела мимо. Поймай следующую.' },
+        drink: { itemType: 'drink', intro: 'Коктейли пополняют силы. Поймай первый.', retry: 'Коктейль пролетел мимо. Поймай следующий.' },
+        drunk: { itemType: 'drink', effect: 'Ух, меня качает! После нескольких коктейлей наступает опьянение. Следи за высотой.', retry: 'Коктейль пролетел мимо. Поймай следующий.', timer: () => drunkTime },
+        food: { itemType: 'burger', intro: 'Еда добавляет полсердца. Поймай бургер.', retry: 'Бургер пролетел мимо. Поймай следующий.' },
+        overeat: { itemType: 'hotdog', effect: 'Хот-дог возвращает полсердца. При переедании я тяжелее, быстрее падаю и трачу больше сил.', retry: 'Хот-дог пролетел мимо. Поймай следующий.', timer: () => overeatTime },
+        icecream: { itemType: 'icecream', intro: 'Мороженое возвращает силы. Поймай первое.', retry: 'Мороженое пролетело мимо. Поймай следующее.' },
+        freeze: { itemType: 'icecream', effect: 'Бр-р, крылья замёрзли! Мороженое вернуло силы, но теперь взмахи слабее. Взмахивай чаще.', retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
+        feather: { itemType: 'stamina', intro: 'Сил стало меньше. Поймай перо: оно летит волной и возвращает до 50% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
     };
+    const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, practice: 0 };
     const practicePasses = 2;
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
-    let group = 0, issued = 0, passed = 0, clean = 0, pickupTag = null, pickupCaught = false, pickupExplained = false;
-    let recoverAfter = null;
+    let exhaustionExplained = tutorialSession.exhaustionExplained, exhaustionDemo = false;
+    if (step === 'exhaust' && exhaustionExplained) step = 'skills';
+    let group = 0, issued = 0, clean = 0, pickupTag = null, pickupCaught = false, pickupExplained = false;
+    let totalIssued = 0, lastSupportIssued = 0, loss = null, currentNotice = null;
+    const notices = [];
     let previousSize = null;
 
     function progress() {
@@ -170,7 +196,7 @@ function startLesson() {
         const number = done ? keys.length : keys.indexOf(step) + 1;
         status.setAttribute('aria-valuenow', String(done ? keys.length : number - 1));
         let detail = '';
-        if (step === 'gate') detail = `. Пройдено ${Math.min(passed, 3)} из 3. Чистых ${Math.min(clean, 2)} из 2`;
+        if (step === 'gate') detail = `. Чистых ${Math.min(clean, 2)} из 2`;
         if (step === 'practice') detail = `. Чистых ${clean} из ${practicePasses}`;
         if (step === 'narrow') detail = `. Чистых ${clean} из 3`;
         status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Шаг ${number} из ${keys.length}. ${chapters[step]}${detail}`);
@@ -201,7 +227,12 @@ function startLesson() {
         bubbleBody.style.setProperty('--tx', Math.max(12, Math.min(w - 12, x - left)) + 'px');
     }
 
-    function speak(text) {
+    function speak(text, acknowledge) {
+        if (currentNotice) {
+            notices.push({ text, acknowledge });
+            return;
+        }
+        currentNotice = { acknowledge };
         mode = 'talk';
         launch.classList.add('hidden');
         overlay.classList.add('speaking');
@@ -210,7 +241,7 @@ function startLesson() {
         place();
         void bubbleBody.offsetWidth;
         bubbleBody.classList.add('v');
-        next.focus({ preventScroll: true });
+        if (!matchMedia('(pointer: coarse)').matches) next.focus({ preventScroll: true });
     }
 
     function resumeFlight() {
@@ -227,7 +258,15 @@ function startLesson() {
             started = true;
             tutorialSession.checkpoint(step);
         }
-        if (step === 'skills') change('practice');
+        const acknowledge = currentNotice?.acknowledge;
+        currentNotice = null;
+        acknowledge?.();
+        if (currentNotice) return;
+        if (notices.length) {
+            const notice = notices.shift();
+            speak(notice.text, notice.acknowledge);
+            return;
+        }
         AudioFX.resume();
         resumeFlight();
     }
@@ -239,10 +278,9 @@ function startLesson() {
 
     function resetGroup() {
         group++;
-        issued = passed = clean = 0;
+        issued = clean = 0;
         pickupTag = null;
         pickupCaught = pickupExplained = false;
-        recoverAfter = null;
         progress();
     }
 
@@ -254,11 +292,11 @@ function startLesson() {
 
     function finishLesson() {
         change('done');
-        speak('Обучение пройдено! В настоящем полёте собирай темы и береги силы.');
+        speak('Обучение пройдено! Отличный полёт. Дальше собирай темы и береги силы.');
         mode = 'done';
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) vicConfetti(true);
         tutorialSession.complete();
-        home.focus({ preventScroll: true });
+        if (!matchMedia('(pointer: coarse)').matches) home.focus({ preventScroll: true });
     }
 
     function pickupLesson() {
@@ -272,43 +310,79 @@ function startLesson() {
     function pipePlan({ gap }) {
         const tag = { group, entered: false, counted: false };
         const pickup = pickupLesson();
-        const warmup = step === 'music' || step === 'feather' ? 2 : 1;
-        const ordinary = step === 'practice' || (pickup && !pickup.timer && issued < warmup);
-        const plan = { gap: step === 'narrow' ? gap - 20 : ordinary ? gap : gap + 40, lane: [0.46, 0.53, 0.49, 0.55][issued % 4], tag };
-        if (pickup && issued >= warmup && !pickupTag && !pickupCaught) {
+        const opening = step === 'narrow' ? gap - 10 * Math.min(issued, 2) : gap + (gapOffsets[step] ?? 40);
+        const plan = { gap: opening, lane: [0.46, 0.53, 0.49, 0.55][issued % 4], tag };
+        const readyForPickup = step !== 'feather' || stamina <= maxStamina * 0.65;
+        if (pickup && readyForPickup && !pickupTag && !pickupCaught) {
             pickupTag = tag;
             plan.itemType = pickup.itemType;
+            if (pickup.timer) plan.demo = true;
+            if (step === 'feather') lastSupportIssued = totalIssued;
+        } else if (keys.indexOf(step) > keys.indexOf('exhaust') && (stamina <= 35 || totalIssued - lastSupportIssued >= 3)) {
+            const supportAhead = pipes.some(p => {
+                const item = p.tutorialItem;
+                return p.tutorialTag?.support && item && !item.collected && item.x + item.radius >= owl.x - owl.radius;
+            });
+            if (!supportAhead) {
+                tag.support = true;
+                plan.itemType = 'stamina';
+                lastSupportIssued = totalIssued;
+            }
         }
         issued++;
+        totalIssued++;
         return plan;
     }
 
     function skillsIntro() {
-        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты. Пройди два обычных проёма без касаний.');
+        speak('За опыт растёт уровень. Очки обучения и монеты трать во вкладке «Навыки». «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты. Пройди два обычных проёма без касаний.', () => change('practice'));
+    }
+
+    function enterSkills() {
+        change('skills');
+        skillsIntro();
+    }
+
+    function canShowExhaustion() {
+        return lives > 1 && !pipes.some(p => p.x < owl.x + 225 && p.x + p.width > owl.x - owl.radius);
+    }
+
+    function exhaustionIntro() {
+        speak('Учебный пример. Покажу, что будет, когда силы закончатся. Оставлю себе совсем немного сил.', () => {
+            stamina = Math.min(stamina, maxStamina * 0.05);
+            updateStaminaHUD();
+            exhaustionDemo = true;
+        });
     }
 
     function nextPickupStage() {
+        if (step === 'feather' && exhaustionExplained) {
+            enterSkills();
+            return;
+        }
         change(keys[keys.indexOf(step) + 1]);
-        if (step === 'skills') skillsIntro();
+        if (step === 'music') speak('Сердце возвращает одну жизнь. Дальше поймай ноту.');
     }
 
     function checkPickup(pickup, ahead) {
         if (pickupCaught) {
-            if (pickup.timer() > 0) return;
-            recoverAfter ??= passed + 3;
-            if (passed >= recoverAfter) nextPickupStage();
+            if (pickup.timer() <= 0) nextPickupStage();
             return;
         }
         const item = pickupPipe()?.tutorialItem;
         if (!item) return;
         if (item.collected) {
-            if (pickup.timer) pickupCaught = true;
-            else nextPickupStage();
+            if (pickup.timer) {
+                pickupCaught = true;
+                speak(pickup.effect);
+            } else {
+                nextPickupStage();
+            }
         } else if (item.x + item.radius < owl.x - owl.radius) {
             pickupTag = null;
             pickupExplained = false;
             speak(pickup.retry);
-        } else if (!pickupExplained && item.x <= ahead && item.x + item.radius < width) {
+        } else if (pickup.intro && !pickupExplained && item.x <= ahead && item.x + item.radius < width) {
             pickupExplained = true;
             speak(pickup.intro);
         }
@@ -325,7 +399,6 @@ function startLesson() {
             }
             if (p.x + p.width >= owl.x - r) continue;
             tag.counted = true;
-            passed++;
             if (tag.entered && !p.tutorialTouched) clean++;
             if (step === 'gate' || step === 'practice' || step === 'narrow') progress();
         }
@@ -337,13 +410,36 @@ function startLesson() {
         const ahead = owl.x + Math.min(235, (width - owl.x) * 0.65);
         const pickup = pickupLesson();
         countPasses();
-        if (step === 'gate' && passed >= 3 && clean >= 2) {
-            change('music');
+        if (loss) {
+            if (loss === 'stamina' || loss === 'stamina-refill') {
+                const text = loss === 'stamina'
+                    ? 'Силы закончились. Я потеряла часть здоровья, зато запас сил снова полный. Лови перья по пути.'
+                    : 'Силы закончились. Обычно это стоит сердца. Здесь я оставлю тебе последнее и восстановлю запас сил.';
+                speak(text, step === 'exhaust' ? enterSkills : undefined);
+                if (!exhaustionExplained) {
+                    exhaustionExplained = true;
+                    tutorialSession.markExhaustionExplained();
+                }
+            } else if (!hitExplained) {
+                speak('У-у, задели трубу. При ударе теряешь здоровье. Лети в просвет.');
+                hitExplained = true;
+                tutorialSession.markHitExplained();
+            } else {
+                speak('Потеряли здоровье. Целься в середину проёма.');
+            }
+            loss = null;
+            if (pickup && pickupPipe()?.tutorialItem?.collected) checkPickup(pickup, ahead);
+            return;
+        }
+        if (step === 'gate' && clean >= 2) {
+            change('heart');
         } else if (pickup) {
             checkPickup(pickup, ahead);
+        } else if (step === 'exhaust' && !exhaustionDemo && canShowExhaustion()) {
+            exhaustionIntro();
         } else if (step === 'practice' && clean >= practicePasses) {
             change('narrow');
-            speak('Теперь три проёма чуть уже. Пройди их без касаний.');
+            speak('Дальше три проёма: каждый уже предыдущего. В обычной игре проёмы сужаются с ростом сложности. Пройди их без касаний.');
         } else if (step === 'narrow' && clean >= 3) {
             finishLesson();
         }
@@ -369,18 +465,14 @@ function startLesson() {
 
     tutorialSession.lesson = {
         get paused() { return mode !== 'flying'; },
-        get pipeSpacing() { return 540; },
+        get pipeSpacing() { return 360; },
         pipePlan,
         afterFrame,
         onPipeHit() {
-            if (mode !== 'flying') return;
-            if (!hitExplained) {
-                speak('Задели трубу и потеряли сердце. Держись в проёме между трубами.');
-                hitExplained = true;
-                tutorialSession.markHitExplained();
-            } else {
-                speak('Минус сердце. Целься в середину проёма.');
-            }
+            if (mode === 'flying') loss = 'pipe';
+        },
+        onStaminaDepleted(lifeLost) {
+            if (mode === 'flying') loss = lifeLost ? 'stamina' : 'stamina-refill';
         },
         interceptTap() {
             if (mode !== 'flying') return true;
@@ -432,13 +524,14 @@ function startLesson() {
         draw();
         tutorialSession.ready();
         if (step === 'skills') skillsIntro();
+        else if (step === 'exhaust' && canShowExhaustion()) exhaustionIntro();
         else if (step === 'flap' || step === 'gate') {
             const input = matchMedia('(pointer: coarse)').matches ? 'Касайся экрана' : 'Щёлкай по экрану или нажимай пробел';
-            speak(`${input}, чтобы взмахивать. Пройди три широких проёма, хотя бы два — без касаний.`);
+            speak(`${input}, чтобы взмахивать. Следи за силами и пройди два широких проёма без касаний.`);
         } else if (step === 'practice') {
             speak('Пройди два обычных проёма без касаний.');
         } else if (step === 'narrow') {
-            speak('Пройди три проёма чуть уже без касаний.');
+            speak('Пройди три проёма без касаний. Каждый следующий чуть уже предыдущего.');
         } else {
             speak('Продолжим с последнего этапа. Следи за предметом впереди.');
         }
