@@ -867,13 +867,13 @@ function checkVictoryCondition() {
     if (!gameActive) return;
     const isAllCollected = THEME_KEYS_ALL.every(k => (collected[k] || 0) >= CATEGORIES[k].count);
     if (isAllCollected && !hasWonGame) {
-        hasWonGame = true;
-        pfOnFlight('win');
-        StorageManager.save();
-        setTimeout(() => {
-            triggerVictory();
-        }, 600);
+        cityFinish();
+        gameActive = false;
+        waitingFirstTap = false;
+        triggerVictory();
+        return true;
     }
+    return false;
 }
 
 function updateMenuVisibility() {
@@ -892,7 +892,7 @@ function updateMenuVisibility() {
     const hasProgress = hasStartedCampaign || score > 0 || total > 0 || attempts < MAX_ATTEMPTS || isFlightPaused;
 
     if (startBtnLabel) {
-        startBtnLabel.innerText = (attempts <= 0) ? 'ПОПЫТКИ КОНЧИЛИСЬ' : (hasWonGame ? 'НАЧАТЬ НОВЫЙ ПОЛЕТ' : (hasProgress ? 'ПРОДОЛЖИТЬ ПОЛЕТ' : 'НАЧАТЬ ПОЛЕТ'));
+        startBtnLabel.innerText = (attempts <= 0) ? 'ПОПЫТКИ КОНЧИЛИСЬ' : (hasWonGame ? 'НАЧАТЬ НОВЫЙ ПОЛЕТ' : (hasProgress ? 'ПРОДОЛЖИТЬ ПОЛЁТ' : 'НАЧАТЬ ПОЛЕТ'));
     }
 
     if (statsCard) {
@@ -925,6 +925,7 @@ function updateMenuVisibility() {
     if (menuAttemptsVal) menuAttemptsVal.textContent = `${attempts}`;
     if (menuScore) menuScore.innerText = score;
     if (menuTokens) menuTokens.innerText = `${total} / ${TOTAL_THEMES}`;
+    if (typeof syncCityMenu === 'function') syncCityMenu();
 
     updateCollectionHUD();
     updateAttemptsHUD();
@@ -1026,7 +1027,7 @@ function rollPipeItemType() {
         const openThemes = themeKeysAll.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
         let themeKey = null;
         const tl = Math.min(5, Math.max(0, getDifficultyIndex()));   // с каждым уровнем темы реже: 100% → 96 → 92 → 88 → 84 → 80%
-        if (openThemes.length > 0 && pipesSinceTheme >= 3 && (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl])) {
+        if (openThemes.length > 0 && pipesSinceTheme >= 3 && (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl] * CITIES[route.current].rate)) {
             let pool = openThemes.filter(k => k !== lastThemeKey);
             if (pool.length === 0) pool = openThemes;
             const totalWeight = pool.reduce((acc, k) => acc + CATEGORIES[k].weight, 0);

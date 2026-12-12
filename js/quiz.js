@@ -122,6 +122,7 @@ function qzLeft(theme, lvl) { const seen = quizSeen(); return qzPool(theme).filt
 // следующий вопрос: из выбранной темы и выбранной сложности; один и тот же вопрос второй раз не попадается
 function quizNextId(day) {
     const seen = quizSeen(), th = day.theme || 'all', lv = day.lvl || 'm';
+    if (!topicAvailable(th)) return 0;
     const free = qzPool(th).filter(q => seen.indexOf(q.id) < 0 && day.ids.indexOf(q.id) < 0);
     if (!free.length) return 0;
     const f = free.filter(q => q.lvl === lv);   // только выбранной сложности
@@ -293,7 +294,7 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-thn{font-weight:800;font-size:12px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #qzWin .qz-thc{font-weight:700;font-size:9.5px;color:rgba(237,229,248,.6);white-space:nowrap}
 #qzWin .qz-thb{display:block;height:3px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:1px}
-#qzWin .qz-thb i{display:block;height:100%;min-width:3px;border-radius:2px;background:var(--tc);box-shadow:0 0 6px var(--tc)}
+#qzWin .qz-thb i{display:block;height:100%;border-radius:2px;background:var(--tc);box-shadow:0 0 6px var(--tc)}
 #qzWin .qz-stick{position:sticky;bottom:-22px;z-index:2;margin:0 -18px -22px;padding:12px 18px 18px;background:linear-gradient(180deg,rgba(29,9,54,0),rgba(29,9,54,.96) 30%)}
 #qzWin .qz-thk{position:absolute;top:6px;right:8px;font-size:11px;color:var(--tc);opacity:0;transform:scale(.4);transition:all .2s}
 #qzWin .qz-th.on .qz-thk{opacity:1;transform:scale(1)}
@@ -403,6 +404,11 @@ function qzRenderReady() {
     { const w = document.getElementById('qzWin'); if (w) w.classList.remove('busy'); }
     QS.phase = 'ready';
     if (d.ids.length >= QUIZ_PER_DAY) { qzRenderDone(); return; }
+    if (d.theme && !topicAvailable(d.theme)) {
+        d.theme='all';
+        if (!d.shown) { d.cur=0; d.ord=''; }
+        quizSaveDay(d);
+    }
     if (d.lvl && qzLvLocked(d.lvl)) { d.lvl = ''; if (!d.shown) { d.cur = 0; d.ord = ''; } quizSaveDay(d); }
     if (!d.theme || !d.lvl) { if (d.ids.length) { qzRenderPick(); return; } qzRenderIntro(d, body); return; }
     const n = d.ids.length + 1, th = qzTheme(d.theme), lv = qzLevel(d.lvl);
@@ -416,7 +422,7 @@ function qzRenderReady() {
 function qzRulesHtml() {
     return `<div class="qz-rules">`
         + `<div class="qz-rule"><i class="fa-solid fa-list-ol"></i><span>В день — ${QUIZ_PER_DAY} вопросов. ${QZ_READ} с на чтение, потом ${QZ_ANSWER} с на ответ</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>Повышай уровень совы, чтобы открывать новые сложности. Вопросы не повторяются</span></div>`
+        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>«Обо всём» включает все темы. Пройди город, чтобы выбирать его темы отдельно. Сложности открываются по уровню совы.</span></div>`
         + `<div class="qz-rule"><i class="fa-solid fa-coins"></i><span>За верный ответ: ${qzLevelsOn().map(l => `<b style="color:${l.col}">${l.name.toLowerCase()}</b> — ${l.coins}`).join(', ')} ${ruPlural(qzLevelsOn().slice(-1)[0].coins, ['монета', 'монеты', 'монет'])}</span></div>`
         + `<div class="qz-rule"><i class="fa-solid fa-fire"></i><span>Первые ${QZ_STREAK} верных подряд — ещё ${QZ_STREAK_COINS} монет. Все ${QUIZ_PER_DAY} без ошибок — ещё ${QZ_PERFECT_COINS}</span></div></div>`;
 }
@@ -438,6 +444,7 @@ function qzRenderPick(msg, ok) {
     try { sT = BuboStorage.getItem('bubo_quiz_theme') || ''; sL = BuboStorage.getItem('bubo_quiz_lvl') || ''; } catch (e) {}
     if (QS.selT === undefined) QS.selT = d.theme || (qzTheme(sT).id === sT ? sT : '') || 'all';   // новичку — «Обо всём», иначе последняя выбранная
     if (QS.selL === undefined) { const c = d.lvl || (QZ_LEVELS.some(l => l.id === sL) ? sL : ''); QS.selL = (c && !qzLvLocked(c) ? c : '') || 's'; }
+    if (!topicAvailable(QS.selT)) QS.selT='all';
     const lvOn = qzLevelsOn(); if (!lvOn.some(l => l.id === QS.selL)) QS.selL = lvOn[0].id;   // уровень без вопросов — берём первый доступный
     if (QS.selT && !qzLeft(QS.selT, QS.selL)) QS.selT = '';   // по умолчанию — Суперлайт
     const themes = qzThemeCards(QS.selL);
@@ -450,15 +457,19 @@ function qzRenderPick(msg, ok) {
 }
 function qzGoBtn(d) {
     if (qzLvLocked(QS.selL)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>С ${qzLevel(QS.selL).level}-ГО УРОВНЯ СОВЫ</button>`;
+    if (QS.selT && !topicAvailable(QS.selT)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>Пройди город ${cityForTopic(QS.selT)+1}</button>`;
     return `<button type="button" class="btn-bubo qz-btn" data-qa="pickgo"${QS.selT && QS.selL ? '' : ' disabled'}><i class="fa-solid fa-play"></i>${d.ids.length ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ'}</button>`;
 }
 // карточки тем: сколько вопросов выбранной сложности пройдено из скольких
 function qzThemeCards(lv) {
     const lk = qzLvLocked(lv);
-    return QZ_THEMES.map(t => {
+    const ordered = ['all', ...CITIES.flatMap(c=>c.topics)];
+    return ordered.map(id => {
+        const t=qzTheme(id), i=cityForTopic(id), c=CITIES[i], blocked=!topicAvailable(id);
+        const section=c?.topics[0]===id ? `<div class="qz-city" style="color:${c.color}"><i class="fa-solid fa-${c.icon}"></i>${c.name}<span>${blocked?'После города '+(i+1):'Открыто'}</span></div>` : '';
         const pool = qzPool(t.id).filter(q => !lv || q.lvl === lv), total = pool.length, left = qzLeft(t.id, lv), done = total - left, on = QS.selT === t.id;
-        return `<button type="button" class="qz-th${t.id === 'all' ? ' wide' : ''}${on ? ' on' : ''}${left ? '' : ' empty'}" data-th="${t.id}" style="--tc:${t.col};--tcA:${t.col}55;--tcB:${t.col}22">`
-            + `<span class="qz-thi"><i class="fa-solid ${t.icon}"></i></span><span class="qz-thtx"><span class="qz-thn">${t.name}</span><span class="qz-thc">${left ? 'Пройдено ' + done + '/' + total : (total ? 'Всё пройдено!' : 'Пока нет вопросов')}</span><span class="qz-thb"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span></span>${lk ? '<i class="fa-solid fa-lock qz-thl"></i>' : '<i class="fa-solid fa-check qz-thk"></i>'}</button>`;
+        return section + `<button type="button" class="qz-th${t.id === 'all' ? ' wide' : ''}${on ? ' on' : ''}${left ? '' : ' empty'}" data-th="${t.id}" style="--tc:${t.col};--tcA:${t.col}55;--tcB:${t.col}22">`
+            + `<span class="qz-thi"><i class="fa-solid ${t.icon}"></i></span><span class="qz-thtx"><span class="qz-thn">${t.name}</span><span class="qz-thc">${blocked ? total + ' ' + ruPlural(total,['вопрос','вопроса','вопросов']) : left ? 'Пройдено ' + done + '/' + total : (total ? 'Всё пройдено!' : 'Пока нет вопросов')}</span><span class="qz-thb"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span></span>${lk || blocked ? '<i class="fa-solid fa-lock qz-thl"></i>' : '<i class="fa-solid fa-check qz-thk"></i>'}</button>`;
     }).join('');
 }
 function qzPickSync(lvChanged) {
@@ -473,7 +484,7 @@ function qzPickSync(lvChanged) {
 }
 function qzPickGo() {
     if (!QS.selT || !QS.selL) return;
-    if (qzLvLocked(QS.selL)) { qzRenderPick(); return; }
+    if (qzLvLocked(QS.selL) || !topicAvailable(QS.selT)) { qzPickSync(); return; }
     const d = quizDay();
     if (d.theme !== QS.selT || d.lvl !== QS.selL) { if (!d.shown) { d.cur = 0; d.ord = ''; } }
     d.theme = QS.selT; d.lvl = QS.selL; quizSaveDay(d);
@@ -574,6 +585,10 @@ function qzStartQuestion() {
     if (QS.phase === 'reveal' || QS.phase === 'ready' || QS.phase === 'idle') {
         if (d.ids.length >= QUIZ_PER_DAY) { qzRenderDone(); return; }
         if (!d.theme || !d.lvl) { qzRenderPick(); return; }
+        if (!topicAvailable(d.theme)) {
+            d.theme=''; d.cur=0; d.ord=''; d.shown=false; quizSaveDay(d); QS.selT='all';
+            qzRenderPick(); return;
+        }
         if (qzLvLocked(d.lvl)) {
             d.lvl = ''; d.cur = 0; d.ord = ''; d.shown = false; quizSaveDay(d); QS.selL = undefined;
             qzRenderPick('Выбери доступную сложность. Новые откроются с ростом уровня совы.'); return;

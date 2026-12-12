@@ -1,0 +1,167 @@
+// Панорамы для карты и полёта. Рисуем один раз, в игре прокручиваем готовый слой.
+const cityPictures = new Map();
+function cityPicture(index, preview=false, mountains=false) {
+    const key = index + ':' + preview + ':' + mountains;
+    if (cityPictures.has(key)) return cityPictures.get(key);
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = 1000; c.height = 540;
+    const random = cityRng(658 + index * 121), north = index===2, port = index===1;
+    function gradient(y,h,...colors) {
+        const a=g.createLinearGradient(0,y,0,y+h);
+        colors.forEach((v,i)=>a.addColorStop(i/(colors.length-1),v));
+        return a;
+    }
+    function poly(points,color) {
+        g.beginPath(); for(const [x,y] of points)g.lineTo(x,y);
+        g.closePath();g.fillStyle=color;g.fill();
+    }
+    function dot(x,y,r,col) { g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill(); }
+    function glow(x,y,r,col) {
+        const a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,col);a.addColorStop(1,col.slice(0,7)+'00');dot(x,y,r,a);
+    }
+    function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
+    const sky = north ? ['#060F34','#125475','#3FC0BC'] : port ? ['#141040','#6B347D','#FF876F'] : ['#170D47','#692AB0','#E87AAE'];
+    if (!mountains) rect(0,0,1000,540,gradient(0,444,...sky));
+    if(north && !mountains) {
+        for(let x=0;x<1000;x+=2) {
+            const t=x*Math.PI/500;
+            const y=135+36*Math.cos(t*3)+23*Math.sin(t*5);
+            g.globalAlpha=.54+.28*random()+.15*Math.sin(t*11);
+            rect(x,y-142,2,172,gradient(y-142,172,'#1affde00','#27EFC744','#77FFDDAA','#27DCE000'));
+            rect(x,y-120,2,95,gradient(y-120,95,'#686EFF00','#7775FF52','#C395FF00'));
+        }
+        g.globalAlpha=1;
+    }
+    if(preview) {
+        for(let i=0;i<130;i++)dot(random()*1000,random()*330,.8+random()*1.7,'#F7EDFFB0');
+        const mx=north?735:815;
+        glow(mx,167,122,'#FFF5C488');dot(mx,167,48,north?'#D6FFFF':'#FFEBBD');
+        dot(mx-18,152,8,'#CCADAF3A');dot(mx+13,182,12,'#CCADAF3A');
+    }
+    if(north && (mountains || preview)) {
+        rect(0,415,1000,125,'#0F193E');
+        // Горный хребет уходит за дома. Снег обрывается вдоль ребра вершины.
+        for(let layer=0;layer<2;layer++){
+            const peaks=Array.from({length:8},()=>191+random()*69+layer*70);
+            for(let n=-1;n<=9;n++) {
+                const x=n*125+55, peak=peaks[(n+8)%8], foot=426, d=foot-peak;
+                const left=x-145, right=x+155;
+                const ridge=[[x,peak],[x+10,peak+d*.16],[x+4,peak+d*.24],[x+32,peak+d*.45],[x+26,peak+d*.52],[x+65,foot]];
+                poly([[left,foot],[x,peak],[right,foot]],gradient(peak,d,layer?'#21496C':'#36638A','#0F193E'));
+                poly([...ridge,[right,foot]],gradient(peak,d,layer?'#132951':'#1A375F','#0C1236'));
+                poly([[x-40.6,peak+d*.28],[x,peak],[x+10,peak+d*.16],[x+4,peak+d*.24],[x+18,peak+d*.345],
+                    [x-2,peak+d*.195],[x-8,peak+d*.25],[x-9,peak+d*.12]],layer?'#69A1BB':'#91D4DD');
+                poly([[x,peak],[x+34.1,peak+d*.22],[x+15,peak+d*.14],[x+17,peak+d*.22],[x+10,peak+d*.16]],'#5387A8');
+            }
+        }
+    }
+    if(preview) {
+        // Ровно те же слои, что и в полёте, с зажжёнными окнами и маячками.
+        for(const far of [true,false]){
+            const layer=cityBuildingLayer(index,far,c.width,540,1);
+            const y=c.height-layer.H;
+            g.drawImage(layer.canvas,0,y);
+            for(const w of layer.windows) if(w.on) {
+                g.globalAlpha=Math.min(1,w.a*1.6);
+                rect(w.x,y+w.y,w.w,w.h,w.rgb);
+            }
+            g.globalAlpha=1;
+            for(const b of layer.beacons)dot(b.x,y+b.y,2.4,'#FF6961');
+            if(port && far)g.drawImage(harbourSprite(),0,0,1000,540);
+        }
+    }
+    cityPictures.set(key,c);
+    return c;
+}
+// Рисуем непрерывный узор. Полупрозрачные края соседних копий не накладываются.
+const routePatterns = new WeakMap();
+function tileRouteLayer(c,off,w) {
+    let pattern=routePatterns.get(c);
+    if (!pattern) {
+        pattern=ctx.createPattern(c,'repeat-x');
+        routePatterns.set(c,pattern);
+    }
+    const scale=w/c.width;
+    ctx.translate(-off,0);
+    ctx.scale(scale,height/c.height);
+    ctx.fillStyle=pattern;
+    ctx.fillRect(off/scale,0,width/scale,c.height);
+}
+function drawRouteSky(mountains=false) {
+    const i=route.current;
+    if (!i || tutorialSession) return;
+    const c=cityPicture(i,false,mountains), w=height*1000/540;
+    const off=((cityOffset*.045+.58*w)%w+w)%w;
+    ctx.save();
+    ctx.globalAlpha=mountains?1:.8*(1-.82*stormCover);
+    tileRouteLayer(c,off,w);
+    ctx.restore();
+}
+
+function harbourSprite(){
+    if (cityPictures.has('pier')) return cityPictures.get('pier');
+    const c=document.createElement('canvas'), g=c.getContext('2d');
+    c.width=2000; c.height=1080;g.scale(2,2);
+    const ink='#170D2E';
+    function line(x,y,ex,ey,w,col){
+        g.lineCap='round';g.lineWidth=w;g.strokeStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(ex,ey);g.stroke();
+    }
+    function box(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
+    function glow(x,y,r,col){
+        const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,col);grad.addColorStop(1,col.slice(0,7)+'00');
+        box(x-r,y-r,2*r,2*r,grad);
+    }
+    // Мост с освещёнными тросами и отражениями огней в воде.
+    for(let x=82;x<=832;x+=250){
+        for(let i=0;i<250;i+=2){
+            const y=282+59*Math.sin(i/250*Math.PI);
+            const start=(x+i)%1000, endY=282+59*Math.sin((i+2)/250*Math.PI);
+            line(start,y,start+2,endY,1.35,'#DD9A83');
+            if(i%10===0){line((x+i)%1000,y,(x+i)%1000,358,1,'#C58B994D');box((x+i)%1000-1,y-1,2.5,2.5,'#FFE0A6');}
+        }
+        for(const a of [-7,6]){
+            box(x+a,278,5,121,ink);box(x+a+4,279,1,118,'#864A67');
+            box(x+a+1,275,2,3,'#FFD074');glow(x+a+2,277,9,'#FF905988');
+        }
+        for(let y=286;y<350;y+=17)line(x-4,y,x+7,y,3,ink);
+    }
+    box(0,356,1000,9,ink);box(0,357,1000,1.3,'#F49464');
+    for(let x=9;x<1000;x+=18){box(x,354,2,2,'#FFE2B1');glow(x+1,355,5,'#FFA45166');}
+    const water=g.createLinearGradient(0,386,0,540);
+    water.addColorStop(0,'#452246');water.addColorStop(.5,'#281338');water.addColorStop(1,ink);
+    box(0,386,1000,154,water);
+    const rand=cityRng(735);
+    for(let j=0;j<800;j++){
+        const x=rand()*991,y=386+rand()*123;
+        box(x,y,2+rand()*7,1,Math.abs(x-711)<23?'#FFBF6966':'#E886D728');
+    }
+    for(const x of [295,708]) {
+        g.save();g.translate(x,0);
+        const stripe=g.createLinearGradient(-18,0,18,0);
+        stripe.addColorStop(0,'#2B163C');stripe.addColorStop(.5,'#5F3054');stripe.addColorStop(1,'#BD6971');
+        g.save();g.beginPath();g.moveTo(-20,388);g.lineTo(-10,264);g.lineTo(10,264);g.lineTo(20,388);g.clip();
+        box(-22,264,44,124,stripe);
+        for(let y=284;y<380;y+=40)box(-22,y,44,17,'#110B2AAA');
+        for(let y=276;y<370;y+=40)box(3,y,3,6,'#FFD297');
+        g.restore();
+        box(-26,379,52,10,ink);box(-16,261,32,7,ink);box(-14,240,28,21,ink);
+        const beam=g.createLinearGradient(-165,0,0,0);
+        beam.addColorStop(0,'#FFE9A800');beam.addColorStop(1,'#FFD58862');
+        g.fillStyle=beam;g.beginPath();g.moveTo(0,250);g.lineTo(-165,210);g.lineTo(-165,263);g.fill();
+        box(-10,243,20,15,'#FFD28B');box(-6,244,10,14,'#FFF5B8');
+        line(-6,242,-6,259,1.3,ink);line(7,242,7,259,1.3,ink);
+        g.beginPath();g.moveTo(-18,241);g.lineTo(0,227);g.lineTo(18,241);g.fillStyle=ink;g.fill();
+        line(0,227,0,220,1.6,ink);glow(0,250,51,'#FFAF5599');glow(0,250,24,'#FFF59A88');
+        g.restore();
+    }
+    cityPictures.set('pier',c);
+    return c;
+}
+function drawRouteLandmark(i) {
+    if(i!==1) return;
+    const w=height*1000/540;
+    const off=((cityOffset*.15+.708*w-.76*width)%w+w)%w;
+    ctx.save();ctx.globalAlpha=1-stormCover*.35;
+    tileRouteLayer(harbourSprite(),off,w);
+    ctx.restore();
+}

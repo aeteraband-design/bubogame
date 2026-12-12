@@ -10,6 +10,7 @@
         { s: '#ruScroll', f: '#rlWin', c: '#FE7600' },
         { s: '#rwWindow', c: '#F472B6' },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },
+        { s: '#cityWindow', c: '#C799FF' },
         { s: '#adminModal #admBody', f: '#adminModal .adm-panel', c: '#FE7600' },
         { s: '#startScreen', c: '#A855F7', edge: true }
     ];

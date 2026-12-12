@@ -157,7 +157,7 @@
         prevStop();
         const rows = tab === 'themes' ? themeRows() : ROWS[tab];
         let h = '';
-        if (tab === 'themes') h += `<div class="adm-sum"><span>Всего тем для победы</span><b id="admTotal">${themesTotal()}</b></div>`;
+        if (tab === 'themes') h += `<div class="adm-sum"><span>Значков для победы</span><b id="admTotal">${themesTotal()}</b></div>`;
         if (tab === 'game') {
             h += `<div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
                 <button data-g="coins"><i class="fa-solid fa-coins"></i>+1 000 монет</button>
@@ -245,6 +245,7 @@
     //  АДМИНКА  — только настройки админки к стандартным;
     //  ВСЁ      — и то и другое, и выход из профиля: снова регистрация, как при первом запуске.
     function admResetProgress() {
+        route = freshRoute(); applyCityTopics();
         try { resetEntireGame({ attempts: MAX_ATTEMPTS }); playDay = todayKey(); zeroDay = ''; } catch (er) {}
         try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку

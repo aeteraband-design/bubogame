@@ -297,7 +297,7 @@ function shopSyncBtn() {
     const st = document.createElement('style');
     st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}';
     document.head.appendChild(st);
-    const POPS = ['accessModal', 'authModal', 'profModal', 'rouletteModal', 'quizModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
+    const POPS = ['cityModal', 'accessModal', 'authModal', 'profModal', 'rouletteModal', 'quizModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
     const sync = () => {
         const ss = document.getElementById('startScreen'); if (!ss) return;
         const any = POPS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden') && e.style.display !== 'none' && !e.classList.contains('closing') && e.offsetParent !== null; });

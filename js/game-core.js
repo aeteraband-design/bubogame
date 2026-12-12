@@ -27,7 +27,7 @@ const ADMIN_KEY = 'bubo_admin_cfg_v1';
     } catch (e) {}
 })();
 const ADMIN_DEFAULTS = {
-    themes: { music: 20, logic: 20, kino: 20, series: 20, cartoons: 20, fun: 20 },   // сколько собрать каждой темы для победы (по умолчанию — по 20)
+    themes: { music: 10, logic: 10, kino: 10, series: 10, cartoons: 10, fun: 10 },
     quizOn: 0,                           // вопросы и порталы в другой мир: 0 — выключены (по умолчанию), 1 — включены
     overeatEvery: 3, overeatSec: 10,     // порций еды до переедания / его длительность
     drunkEvery: 6, drunkSec: 10,         // напитков до опьянения / его длительность
@@ -53,9 +53,12 @@ function normalizeAdminCfg(raw) {
     for (const k in ADMIN_SPEC) if (k !== 'theme' && k in raw) out[k] = cl(raw[k], ADMIN_SPEC[k], out[k]);
     if (raw.qpaV !== 5) out.questionsPerAttempt = ADMIN_DEFAULTS.questionsPerAttempt;   // один раз переходим на «попытка за 300 вопросов» (новая экономика)
     out.qpaV = 5;
-    // темы: старые сохранённые значения (до перехода на «по 20») не берём — один раз сбрасываем на новые стандартные
-    if (raw.themesV === 2 && raw.themes && typeof raw.themes === 'object') for (const k in out.themes) if (k in raw.themes) out.themes[k] = cl(raw.themes[k], ADMIN_SPEC.theme, out.themes[k]);
-    out.themesV = 2;
+    // Сохраняем индивидуальные настройки и заменяем прежний стандарт 6 × 20.
+    const custom = raw.themesV === 2 && Object.keys(out.themes).some(k => raw.themes?.[k] !== 20);
+    if ((custom || raw.themesV === 3) && raw.themes && typeof raw.themes === 'object') for (const k in out.themes) {
+        if (k in raw.themes) out.themes[k] = cl(raw.themes[k], ADMIN_SPEC.theme, out.themes[k]);
+    }
+    out.themesV = 3;
     return out;
 }
 let ADMIN_CFG = (function () { try { return normalizeAdminCfg(JSON.parse(BuboStorage.getItem(ADMIN_KEY))); } catch (e) { return normalizeAdminCfg(null); } })();
@@ -250,6 +253,7 @@ let waitingFirstTap = true;
 let hoverAngle = 0;
 let hasStartedCampaign = false;
 let hasWonGame = false;
+let rouletteSpins = 0;
 let isFlightPaused = false;
 let deathFreeze = 0, deathFreezeReason = '';   // короткая пауза после секрета, забравшего последнюю жизнь
 let lastKnownDiffIdx = -1;
@@ -260,7 +264,7 @@ let lives = 3.0;
 let maxLives = ADMIN_CFG.maxLives;
 let startLives = 3.0;   // с сколькими сердцами начинается полёт (бонус рулетки: 4 из 6)
 let heartOverflow = 0;   // сердца, пойманные при полном запасе: каждые 2 → «Макс. жизнь +1»
-let zeroDay = '', playDay = '';   // playDay — день, к которому относится весь текущий прогресс (новый день — всё с начала)
+let zeroDay = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 let stamina = 100.0;
 // Запас сил: после FEATHERS_FOR_MAX_UP волшебных перьев за игру максимум растёт со 100 до 130%
@@ -409,12 +413,12 @@ function resetSpecialTimers() { lastCompressSpawnTime = frame; lastSpeedSpawnTim
 let lastThemeKey = '';     // какая тема была последней
 
 const CATEGORIES = {
-    music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 20, weight: 6 },
-    logic:        { name: 'Обо всём',   color: '#4ADE80', iconCode: '\uf5dc', faClass: 'fa-brain', count: 15, weight: 5 },
-    kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', count: 10, weight: 4 },
-    series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', count: 10, weight: 4 },
-    cartoons:     { name: 'Мультики',   color: '#38BDF8', iconCode: '\uf1b0', faClass: 'fa-paw', count: 10, weight: 4 },
-    fun:          { name: 'Фан-дом',    color: '#2DD4BF', iconCode: '\uf6e8', faClass: 'fa-hat-wizard', count: 5, weight: 2 },
+    music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 10, weight: 1 },
+    logic:        { name: 'Мемы',       color: '#FACC15', iconCode: '\uf59b', faClass: 'fa-face-laugh-squint', count: 10, weight: 1 },
+    kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', count: 10, weight: 1 },
+    series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', count: 10, weight: 1 },
+    cartoons:     { name: 'Мультики',   color: '#38BDF8', iconCode: '\uf1b0', faClass: 'fa-paw', count: 10, weight: 1 },
+    fun:          { name: 'Игры',       color: '#A3E635', iconCode: '\uf11b', faClass: 'fa-gamepad', count: 10, weight: 1 },
     secret:       { name: 'Секрет',     color: '#FFD700', iconCode: '\uf005', faClass: 'fa-star' },
     shield:       { name: 'Щит',        color: '#22C55E', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
     infinite:     { name: 'Макс. силы', color: '#00F0FF', faClass: 'fa-feather-pointed' },
@@ -434,14 +438,17 @@ const CATEGORIES = {
     slowmo:       { name: 'Замедление', color: '#38BDF8', iconCode: '\uf252', faClass: 'fa-hourglass-half' },
     question:     { name: 'Вопрос',     color: '#FE7600', iconCode: '\uf128', faClass: 'fa-circle-question' }
 };
-// Сколько всего тем нужно собрать (считается из категорий). ТЕСТ: по 1 из каждой; для полной игры: 20, 15, 10, 10, 10, 5
+// Цели по ячейкам коллекции общие для всех городов.
 for (const k in ADMIN_CFG.themes) if (CATEGORIES[k]) CATEGORIES[k].count = ADMIN_CFG.themes[k];   // сколько тем нужно собрать — из админки
 let TOTAL_THEMES = Object.keys(CATEGORIES).reduce((a, k) => a + (CATEGORIES[k].count || 0), 0);
 const THEME_KEYS_ALL = Object.keys(CATEGORIES).filter(k => CATEGORIES[k].count);
 function renderRulesGoal() {
     // один и тот же текст цели — в правилах и в «Цели полёта» в меню (числа берутся из настроек тем)
-    const parts = THEME_KEYS_ALL.map(k => `<span style="color:${CATEGORIES[k].color}" class="font-black">${CATEGORIES[k].name} ${CATEGORIES[k].count}</span>`).join(', ');
-    const html = `Лети между труб и собирай значки тем. Нужно собрать все <span class="text-white font-black">${TOTAL_THEMES} тем</span>: ${parts} — тогда ты сможешь крутить рулетку призов!`;
+    const n = CATEGORIES[THEME_KEYS_ALL[0]].count;
+    const goal = THEME_KEYS_ALL.every(k=>CATEGORIES[k].count===n)
+        ? `по <b>${n} ${ruPlural(n,['значку','значка','значков'])}</b> каждой из шести тем`
+        : `<b>${TOTAL_THEMES} ${ruPlural(TOTAL_THEMES,['значок','значка','значков'])}</b>`;
+    const html = `Собери ${goal}. На финише — рулетка и новые темы в «Вопросах дня».`;
     ['rulesGoalText', 'menuGoalText'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = html; });
 }
 renderRulesGoal();
@@ -475,14 +482,7 @@ const StorageManager = {
                 if (typeof data.playDay === 'string') playDay = data.playDay;
                 if (typeof data.rouletteSpins === 'number') rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins));
                 if (typeof data.featherMaxBonus === 'number') featherMaxBonus = Math.max(0, data.featherMaxBonus);
-                if (data.collected) {
-                    collected.music = data.collected.music || 0;
-                    collected.logic = data.collected.logic || 0;
-                    collected.kino = data.collected.kino || 0;
-                    collected.series = data.collected.series || 0;
-                    collected.cartoons = data.collected.cartoons || 0;
-                    collected.fun = data.collected.fun || 0;
-                }
+                loadRoute(data);
                 if (data.settings) {
                     if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
                     if (typeof data.settings.sfxVolume === 'number') AudioFX.setSfxVolume(data.settings.sfxVolume);
@@ -498,7 +498,7 @@ const StorageManager = {
         try {
             const payload = {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, rouletteSpins, heartOverflow, zeroDay, playDay,
-                collected: { ...collected },
+                collected: { ...collected }, route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
                     sfxVolume: AudioFX.sfxVolume,
@@ -546,13 +546,9 @@ const StorageManager = {
                         stamina = typeof data.stamina === 'number' ? data.stamina : stamina;
                         hasStartedCampaign = typeof data.hasStartedCampaign === 'boolean' ? data.hasStartedCampaign : hasStartedCampaign;
                         hasWonGame = typeof data.hasWonGame === 'boolean' ? data.hasWonGame : hasWonGame;
-                        if (data.collected) {
-                            collected.music = data.collected.music || 0;
-                            collected.logic = data.collected.logic || 0;
-                            collected.kino = data.collected.kino || 0;
-                            collected.series = data.collected.series || 0;
-                            collected.cartoons = data.collected.cartoons || 0;
-                            collected.fun = data.collected.fun || 0;
+                        if (data.route) {
+                            rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins | 0));
+                            loadRoute(data);
                         }
                         if (data.settings) {
                             if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
@@ -597,7 +593,7 @@ const StorageManager = {
             const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state');
             await setDoc(progressRef, {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, rouletteSpins, heartOverflow, zeroDay, playDay,
-                collected: { ...collected },
+                collected: { ...collected }, route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
                     sfxVolume: AudioFX.sfxVolume,

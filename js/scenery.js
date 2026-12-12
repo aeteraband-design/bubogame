@@ -360,11 +360,26 @@ function winGlowSprite(rgb) {
     g.fillStyle = m; g.fillRect(0, 0, S, S);
     return (winGlowCache[rgb] = c);
 }
+// Для всех городов и карты используем один генератор домов, фасадов и окон.
+function cityBuildingLayer(i,far,tileW,h,S) {
+    const palettes = [
+        ['#140627','#12051e','#190833','#150627'],
+        ['#2F1745','#160F2C','#201037','#150823'],
+        ['#13254B','#101439','#161A3D','#0D0B26']
+    ];
+    const [ft,fb,nt,nb]=palettes[i];
+    const opts=far
+        ? {far:true,minW:62,maxW:124,minH:i ? .52 : .68,maxH:1,top:ft,bottom:fb,gapMin:6,stepX:10,stepY:12,winW:3,winH:4,lit:.15,litA:i ? .55 : .42}
+        : {minW:82,maxW:156,minH:.32,maxH:1,top:nt,bottom:nb,gapMin:8,stepX:12,stepY:15,winW:4,winH:5,lit:.18,litA:.72};
+    const H=h*(far?[.68,.54,.52][i]:[.44,.35,.37][i]);
+    return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
+}
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
-    const key = `${Math.round(height)}|${S.toFixed(2)}|${gfxQuality}`;
+    const i = tutorialSession ? 0 : route.current;
+    const key = `${Math.round(height)}|${S.toFixed(2)}|${gfxQuality}|${i}`;
     // автоматическое понижение качества: высота та же, а чёткость ниже — уже готовый город просто рисуется как есть (без пересборки и рывка)
-    if (citySprites && citySpritesKey !== key && __gfxSoft && citySpritesKey.split('|')[0] === String(Math.round(height)) && S <= parseFloat(citySpritesKey.split('|')[1])) {
+    if (citySprites && citySpritesKey !== key && __gfxSoft && citySpritesKey.endsWith('|'+i) && citySpritesKey.split('|')[0] === String(Math.round(height)) && S <= parseFloat(citySpritesKey.split('|')[1])) {
         if (gfxQuality === 'low' && citySprites.length > 1) citySprites = [citySprites[citySprites.length - 1]];
         citySpritesKey = key;
     }
@@ -372,12 +387,7 @@ function drawCity() {
         citySpritesKey = key;
         const tileW = 1400;
         // дома крупнее и реже; цвета к низу теплеют — в тон свечения города у горизонта
-        citySprites = [
-            { speed: 0.10, tileW, H: height * 0.68,
-              ...buildCityLayer(tileW, height * 0.68, { far: true, minW: 62, maxW: 124, minH: 0.68, maxH: 1.0, top: '#140627', bottom: '#12051e', gapMin: 6, gapVar: 16, stepX: 10, stepY: 12, winW: 3, winH: 4, lit: 0.15, litA: 0.42 }, S, 7) },
-            { speed: 0.22, tileW, H: height * 0.44,
-              ...buildCityLayer(tileW, height * 0.44, { minW: 82, maxW: 156, minH: 0.32, maxH: 1.0, top: '#190833', bottom: '#150627', gapMin: 8, gapVar: 22, stepX: 12, stepY: 15, winW: 4, winH: 5, lit: 0.18, litA: 0.72 }, S, 42) }
-        ];
+        citySprites = [cityBuildingLayer(i,true,tileW,height,S),cityBuildingLayer(i,false,tileW,height,S)];
         if (gfxQuality === 'low') citySprites = [citySprites[1]];
     }
     if (!window.__cityHaze || window.__cityHazeH !== height) {
@@ -404,6 +414,7 @@ function drawCity() {
 
     const fwL = fireworks.length ? fwLightsNow() : [];
     citySprites.forEach((L, li) => {
+        if (i && li === citySprites.length-1) drawRouteLandmark(i);
         const off = ((cityOffset * L.speed) % L.tileW + L.tileW) % L.tileW;
         const y0 = height - L.H;
         {
@@ -584,8 +595,9 @@ function drawMoon() {
     const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
     const mss = moonPhaseTarget.__s, moonMenu = window.__booting || (mss && !mss.classList.contains('hidden'));
     const mcv = drawMoon.__cv || (drawMoon.__cv = document.getElementById('gameCanvas'));
+    const rise = height * (route.current === 2 ? .312 : route.current === 1 ? .33 : .455);
     const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
-        : Math.round(height * 0.455 + (130 - height * 0.455) * re + (moonMenu ? 15 * height / ((mcv && mcv.clientHeight) || height) : 0));   // загрузка и меню: полная луна на 15 экранных пикселей ниже
+        : Math.round(rise + (130 - rise) * re + (moonMenu ? 15 * height / ((mcv && mcv.clientHeight) || height) : 0));   // загрузка и меню: полная луна на 15 экранных пикселей ниже
     const half = Math.ceil(moonRadius * 2.8) + 2;
     const S = Math.max(1, viewScale * renderScale);
     // плавно подтягиваем показанную фазу к целевой — смена почти незаметна

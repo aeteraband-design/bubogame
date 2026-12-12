@@ -467,6 +467,7 @@ function update() {
                 it.pendingFX = { target: 'other', text: `Замедление ${ADMIN_CFG.slowSec}с`, color: '#38BDF8', icon: 'fa-hourglass-half' };
             } else if (it.type === 'secret') {
                 const rouletteResult = handleSecretRoulette(collectX, collectY);
+                if (!gameActive) return;
                 if (!rouletteResult.skip) {
                     it.pendingFX = { target: rouletteResult.target || (rouletteResult.isScoreAdd ? 'score' : 'other'), text: rouletteResult.label, color: rouletteResult.color, icon: rouletteResult.icon };
                     if (rouletteResult.target === 'heart' || rouletteResult.target === 'stamina') {   // жизнь/силы засчитаются в плашке, когда долетит шарик
@@ -488,7 +489,7 @@ function update() {
                     it.pendingFX = { target: it.type, text: labelText, color: cat.color, icon: cat.faClass };
                     updateCollectionHUD();
                     StorageManager.save();
-                    checkVictoryCondition();
+                    if (checkVictoryCondition()) return;
                 } else {
                     it.pendingFX = { target: it.type, text: `${maxLimit}/${maxLimit} ${cat.name}`, color: cat.color, icon: cat.faClass };
                 }

@@ -10,7 +10,21 @@ const BuboStorage = (() => {
             removeItem(key) { values.delete(key); }
         });
     }
-    const prefix = 'bubo-clean-vk-v1:';
+    // С 0.14.45 на GitHub Pages все начинают с регистрации. Старые вкладки
+    // могут дописать v1, но никогда не перезапишут заново созданный профиль v2.
+    const hosted = location.hostname === 'aeteraband-design.github.io' && location.pathname.startsWith('/bubogame/');
+    const oldPrefix = 'bubo-clean-vk-v1:';
+    const prefix = hosted ? 'bubo-clean-vk-v2:' : oldPrefix;
+    if (hosted) {
+        try { sessionStorage.removeItem(oldPrefix + 'active'); } catch (e) {}
+        try {
+            for (const key of Object.keys(localStorage)) {
+                if (key.startsWith(oldPrefix + 'guest:') || key.startsWith(oldPrefix + 'account:')) {
+                    localStorage.removeItem(key);
+                }
+            }
+        } catch (e) {}
+    }
     const sessionKey = prefix + 'active';
     const isVkId = (id) => typeof id === 'string' && id.length === 64 && /^[a-f0-9]+$/.test(id);
     const vkPrefix = (id) => {

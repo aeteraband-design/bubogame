@@ -1,0 +1,111 @@
+// Шесть постоянных ячеек полёта. В каждом городе у них собственные темы из базы викторины.
+const CITIES = [
+    { name:'Ночной город', color:'#C799FF', icon:'city', rate:1, topics:['music','memes','kino','series','cartoons','games'] },
+    { name:'Лунная гавань', color:'#FFBD7A', icon:'anchor', rate:.9, topics:['history','geo','lit','art','sport','food'] },
+    { name:'Северное сияние', color:'#6AFBE5', icon:'mountain', rate:.8, topics:['space','nature','chem','phys','hp','humor'] }
+];
+const CITY_GLYPHS = {
+    music:0xf001, memes:0xf59b, kino:0xf008, series:0xe131, cartoons:0xf1b0, games:0xf11b,
+    history:0xf66f, geo:0xf7a2, lit:0xf518, art:0xf53f, sport:0xf1e3, food:0xf805,
+    space:0xf135, nature:0xf6ed, chem:0xf0c3, phys:0xf5d2, hp:0xf6e8, humor:0xf586
+};
+const CITY_SHORT = {cartoons:'Мультики',geo:'Геогр.',lit:'Книги',art:'Арт',hp:'Поттер'};
+function freshRoute() {
+    return { current:0, unlocked:0, cleared:0, runs:CITIES.map(()=>({})), pending:false, prize:null };
+}
+let route = freshRoute();
+function cityForTopic(id) { return CITIES.findIndex(c=>c.topics.includes(id)); }
+function topicAvailable(id) { return id === 'all' || (cityForTopic(id) >= 0 && cityForTopic(id) < route.cleared); }
+function cityCounts(values) {
+    return Object.fromEntries(THEME_KEYS_ALL.map(k=>[k,Math.max(0,Math.min(CATEGORIES[k].count,Math.floor(+values?.[k]||0)))]));
+}
+function saveRoute() {
+    route.runs[route.current] = {...collected};
+    return route;
+}
+function loadRoute(data) {
+    route = freshRoute();
+    if (tutorialSession) return;
+    const prev = data.route;
+    if (prev && Array.isArray(prev.runs)) {
+        route.unlocked = Math.max(0,Math.min(CITIES.length-1,prev.unlocked|0));
+        route.current = Math.max(0,Math.min(route.unlocked,prev.current|0));
+        route.cleared = Math.max(0,Math.min(CITIES.length,prev.cleared|0));
+        route.pending = !!prev.pending;
+        route.prize = route.pending && typeof prev.prize === 'string' ? prev.prize : null;
+        route.runs = CITIES.map((_,i)=>cityCounts(prev.runs[i]));
+        collected = route.runs[route.current];
+        hasWonGame = !!data.hasWonGame || route.pending;
+        if (route.pending && !route.prize) rouletteSpins = Math.max(1, Math.min(100,data.rouletteSpins || 1));
+    } else {
+        // Старую коллекцию переносим по ячейкам. Старая победа уже награждена.
+        collected = cityCounts(data.collected);
+        if (data.hasWonGame) {
+            route.cleared = 1;
+            route.unlocked = 1;
+        }
+    }
+    saveRoute();
+    if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
+}
+function applyCityTopics() {
+    if (tutorialSession) return;
+    const city = CITIES[route.current];
+    THEME_KEYS_ALL.forEach((key,i)=>{
+        const id = city.topics[i], theme = QZ_THEMES.find(t=>t.id===id);
+        const cat = CATEGORIES[key], icon = 'fa-solid ' + theme.icon;
+        Object.assign(cat,{name:theme.name,color:theme.col,faClass:theme.icon,iconCode:String.fromCodePoint(CITY_GLYPHS[id]),weight:1});
+        for (const prefix of ['', 'menu-']) {
+            const badge = document.getElementById(prefix+'badge-'+key);
+            if (!badge) continue;
+            const pic = badge.querySelector('i'), label = badge.querySelector('.collection-theme-label');
+            if (pic) pic.className = icon + ' text-gray-500 text-[12px] leading-none';
+            if (label) label.textContent = CITY_SHORT[id] || theme.name;
+            badge.title = theme.name;
+        }
+    });
+    renderRulesGoal();
+    if (typeof fitThemeLabels === 'function') requestAnimationFrame(fitThemeLabels);
+}
+function cityFinish() {
+    if (route.pending) return;
+    route.cleared = Math.max(route.cleared,route.current+1);
+    route.pending = true;
+    route.prize = null;
+    rouletteSpins++;
+    hasWonGame = true;
+    stamina = maxStamina;
+    lives = Math.max(startLives, lives);
+    pfOnFlight('win');
+    pfStore(PS_KEY, PS);
+    pfSaveProg();
+    StorageManager.saveLocal();
+}
+function chooseCity(i) {
+    if (route.pending || gameActive || !CITIES[i] || i>route.unlocked) return;
+    if (i !== route.current) {
+        saveRoute();
+        route.current = i;
+        cityOffset = 0;
+        collected = cityCounts(route.runs[i]);
+        hasWonGame = i < route.cleared && getTotalCollectedThemes() === TOTAL_THEMES;
+        isFlightPaused = false;
+        pausedSnapshot = null;
+        if (typeof STORM !== 'undefined') STORM.pausedWx = null;
+        if (typeof MFX !== 'undefined') MFX.stash = null;
+        pipes = []; items = []; particles = [];
+        pipesSinceTheme = 0; lastThemeKey = '';
+        applyCityTopics();
+        snapProgressVisuals();
+        updateHUDAll();
+        StorageManager.save();
+    }
+    closeCities();
+}
+function cityClaimed() {
+    if (!route.pending) return false;
+    route.pending = false;
+    route.prize = null;
+    route.unlocked = Math.min(CITIES.length-1,Math.max(route.unlocked,route.current+1));
+    return true;
+}

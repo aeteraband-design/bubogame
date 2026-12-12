@@ -95,6 +95,7 @@
         ['adminModal', click('admClose')],
         ['winModal', () => { try { closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); } catch (e) { hide('winModal')(); } }],
         ['rouletteModal', call('closeRoulette', click('closeRouletteBtn'))],
+        ['cityModal', click('closeCitiesBtn')],
         ['accessModal', click('closeAccessBtn')],
         ['quizModal', call('closeQuiz', hide('quizModal'))],
         ['shopModal', call('closeShop', hide('shopModal'))],

@@ -358,7 +358,7 @@ function pfPlateFit() {
     if (!pfPlate || pfPlate.classList.contains('hidden')) return;
     const sh = document.getElementById('openShopBtn'); if (!sh || !sh.offsetParent) return;
     const r = pfPlate.getBoundingClientRect(), z = (r.width / pfPlate.offsetWidth) || 1, br = sh.getBoundingClientRect();
-    const w = Math.max(150, Math.min(250, (br.left - r.left) / z - 12));
+    const w = Math.max(150, Math.min(250, (br.left - r.left) / z - 8));
     pfPlate.style.width = w.toFixed(1) + 'px';
 }
 // длинный ник плавно тает у монет (монеты всегда видны целиком)
@@ -414,7 +414,7 @@ function auRender() {
     const tw = [[-44, -30, 8, 0], [46, -10, 7, .9], [38, 34, 6, 1.7]].map(([x, y, s, d]) => `<i class="pf-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
     auRoot.innerHTML = `<div id="authWin" style="--pfC:${pfAv('normal').c};--pfL:${pfAv('normal').l};--pfS:${pfAv('normal').s}">
         <div class="au-emb">${pfAvHTML('normal', 'round')}<div class="pf-ring"></div>${tw}</div>
-        <div class="pf-title"><b>${reg ? 'НОВЫЙ ИГРОК' : 'ВХОД'}</b><span>${reg ? 'Создай профиль совы: уровень, навыки и статистика будут копиться с каждым полётом' : 'Войди в свой профиль совы'}</span></div>
+        <div class="pf-title"><b>${reg ? 'НОВЫЙ ИГРОК' : 'ВХОД'}</b><span>${reg ? 'Начни с классической совы. В полётах зарабатывай монеты и открывай новые облики.' : 'Войди в свой профиль совы'}</span></div>
         <div class="pf-fields">
             ${reg ? `<label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="auNick" type="text" maxlength="16" placeholder="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label>` : ''}
             <label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i><input id="auMail" type="email" maxlength="60" placeholder="${reg ? 'Почта' : 'Почта или никнейм'}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label>
@@ -704,7 +704,7 @@ function pfRenderPane() {
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz) + ' / ' + pfQuizLimit())
             + pfStatTile('fa-circle-question', '#FE7600', 'Вопросов собрано', pfFmt(PS.q))
             + pfStatTile('fa-trophy', '#FACC15', 'Рекорд за день', pfFmt(PS.best))
-            + pfStatTile('fa-layer-group', '#A855F7', 'Тем собрано', pfFmt(PS.themes))
+            + pfStatTile('fa-layer-group', '#A855F7', 'Значков собрано', pfFmt(PS.themes))
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
             + pfStatTile('fa-rotate-right', '#FB923C', 'Попыток сыграно', pfFmt(PS.att))
             + pfStatTile('fa-coins', '#FFC53D', 'Монет заработано', pfFmt(PS.coins))

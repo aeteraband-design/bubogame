@@ -118,6 +118,7 @@ function drawScene(preview) {
     if (!preview) stormUpdate();
     ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
 
+    drawRouteSky();
     if (!window.__starGlow) {
         const c = document.createElement('canvas'); c.width = c.height = 32;
         const g = c.getContext('2d');
@@ -153,6 +154,7 @@ function drawScene(preview) {
         if (cr.height && mr && mr.height) { const base = mr.top + mr.height / 2 - (dsEl.h.__dy || 0), dy = Math.round((cr.top + MENU_PIPE.cy / height * cr.height - base) * 2) / 2; if (dsEl.h.__dy !== dy) { dsEl.h.__dy = dy; dsEl.h.style.transform = 'translateY(' + dy + 'px)'; } }
     }   // свечение совы — только в меню
     drawMoon();
+    if (!tutorialSession && route.current===2) drawRouteSky(true);
     stormDrawBack();      // гроза: тучи, зарницы и разряды — позади домов
     // фон на загрузке может ускоряться (сова в ускорении, рывок ШАЗАМа) — после загрузки плавно возвращается к обычному
     if (!window.__booting && (window.__bgSpeed || 1) > 1.001) window.__bgSpeed += (1 - window.__bgSpeed) * Math.min(1, 0.035 * dtMult);
@@ -373,13 +375,17 @@ function initMenuScenery() {
 
 function startOrResumeFlight() {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
+    if (!tutorialSession && route.pending) { openRoulette({}); return; }
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры
     // попытки закончились — стартуем новую игру с полным набором попыток
     try { checkDailyReset(); } catch (e) {}
-    if (attempts <= 0) { returnToHome(); try { openShop(); } catch (e) {} return; }   // попытки на сегодня кончились — в лавку
-    // после победы — новый поход с первого уровня (иначе несколько секунд играла бы музыка и светила луна прошлого прохождения)
+    // Если после изменения цели коллекция уже полна, финиш доступен даже без попыток.
+    if (!tutorialSession && !hasWonGame && getTotalCollectedThemes() === TOTAL_THEMES) {
+        cityFinish(); triggerVictory(); return;
+    }
+    if (attempts <= 0) { returnToHome(); try { openShop(); } catch (e) {} return; }
     if (hasWonGame) startNewQuestKeepScore();
     snapProgressVisuals();
     AudioFX.resume();
@@ -396,7 +402,15 @@ function startOrResumeFlight() {
     if (rulesModal) rulesModal.classList.add('hidden');
     if (gameOverModal) gameOverModal.classList.add('hidden');
     if (victoryModal) victoryModal.classList.add('hidden');
-    if (tapMsg) tapMsg.classList.remove('hidden');
+    if (tapMsg) {
+        const intro = document.getElementById('flightCity');
+        if (intro && !tutorialSession) {
+            const city=CITIES[route.current];
+            intro.style.setProperty('--city',city.color);
+            intro.innerHTML=cityLettering(route.current);
+        }
+        tapMsg.classList.remove('hidden');
+    }
 
     if (topHud) topHud.classList.remove('hidden');
     if (bottomHud) bottomHud.classList.remove('hidden');
@@ -485,7 +499,7 @@ function startNewQuestKeepScore() {
 function resetEntireGame(opts) {
     const o = opts || {};
     attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; maxStamina = 100; magicFeathersCaught = 0; featherMaxBonus = 0; stamina = 100.0; hasStartedCampaign = false;
-    hasWonGame = false;
+    if (!o.keepCity) hasWonGame = false;
     isFlightPaused = false;
     owl.visible = true;
     // Новая игра: сложность сбрасывается, и трубы СРАЗУ становятся стандартной ширины
@@ -494,7 +508,7 @@ function resetEntireGame(opts) {
     attemptMilestone = 0; coinMilestone = 0;
     currentDifficultySqueeze = 0;
     pipesSinceTheme = 0; lastThemeKey = '';
-    collected = { music: 0, logic: 0, kino: 0, series: 0, cartoons: 0, fun: 0 };
+    if (!o.keepCity) collected = { music: 0, logic: 0, kino: 0, series: 0, cartoons: 0, fun: 0 };
     if (typeof quizResetProgress === 'function') quizResetProgress();   // новая игра: порталы квиза — снова с 10%
     resetSpecialTimers();
     if (typeof shazamReset === 'function') shazamReset(); shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0; currentCompressionFactor = 0; speedBoostTime = 0; slowMotionTime = 0; AudioFX._lastSpeedState = 'normal'; invulnerableTime = 0;
@@ -516,7 +530,7 @@ function checkDailyReset() {
     if (playDay === t) return false;
     const fresh = !playDay;
     playDay = t;
-    if (!fresh) resetEntireGame({ attempts: MAX_ATTEMPTS });
+    if (!fresh) resetEntireGame({ attempts: MAX_ATTEMPTS, keepCity:true });
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     return !fresh;
 }
@@ -588,5 +602,6 @@ function returnToHome() {
 }
 
 // Запуск сохранения/интерфейса после загрузки всех файлов игры
+applyCityTopics();
 StorageManager.init();
 try { checkDailyReset(); } catch (e) {}

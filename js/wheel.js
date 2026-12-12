@@ -40,7 +40,6 @@ const RL_BACK = {
 };
 const RL_PATTERN = ['a1', 'hearts', 'bar', 'life', 'coins', 'pass', 'stamina', 'a1', 'pass4', 'life', 'discTeam', 'hearts', 'coins', 'a1', 'stamina', 'passTeam', 'life', 'bar'];
 const RW_GAP = 14;     // промежуток между карточками
-let rouletteSpins = 0;   // попытки вращения рулетки: даются за победу и как приз «ещё одно вращение»
 const rw = { spinning: false, prize: null, pos: 0, pitch: 130, cw: 120, pool: [], N: 0, vw: 300, drag: null, vel: 0, resumeAt: 0, idleRAF: 0, lastT: 0 };
 const rwEl = (id) => document.getElementById(id);
 
@@ -201,10 +200,13 @@ function openRoulette(opts) {
     rwUpdateUI();
     rw.wave = null; rw.nextWave = performance.now() + 2500;
     if (!rw.pos) rw.pos = Math.random() * RL_PATTERN.length * rw.pitch;
-    requestAnimationFrame(() => { rwLayout(); rwStartIdle(); });
+    if (route.pending && route.prize && RL_PRIZES[route.prize]) {
+        rw.prize = route.prize;
+        requestAnimationFrame(() => { rwLayout(); rwShowResult(rw.prize); });
+    } else requestAnimationFrame(() => { rwLayout(); rwStartIdle(); });
 }
 function closeRoulette() {
-    if (rw.spinning) return;
+    if (rw.spinning || rw.prize) return;
     const res = rwEl('rwResult'); if (res && !res.classList.contains('hidden')) return;   // приз нужно забрать
     const m = rwEl('rouletteModal'); if (m) m.classList.add('hidden');
     if (AudioFX.mode === 'victory' || AudioFX._pendMode === 'victory') AudioFX.setMode('menu', { fade: true });
@@ -213,7 +215,10 @@ function spinRoulette() {
     if (rw.spinning || rw.prize || rouletteSpins <= 0) return;
     const viewport = rwEl('rwReel'); if (!viewport) return;
     AudioFX.resume();
-    rouletteSpins--; StorageManager.save();
+    const prizeKey = rwPickPrize();
+    rouletteSpins--;
+    if (route.pending) route.prize = prizeKey;
+    StorageManager.save();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
     { const w = rwEl('rwWindow'); if (w) w.classList.add('rw-is-spinning'); }
     const spin = rwEl('rwSpinBtn'), lbl = rwEl('rwSpinLabel'), sub2 = rwEl('rwSpinSub');
@@ -224,7 +229,6 @@ function spinRoulette() {
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', rouletteSpins > 0);
     const badge = rwEl('rwMenuBadge'); if (badge) { badge.innerText = String(rouletteSpins); badge.classList.toggle('hidden', rouletteSpins <= 0); }
     rwLayout();
-    const prizeKey = rwPickPrize();
     const idxs = RL_PATTERN.map((k, i) => k === prizeKey ? i : -1).filter(i => i >= 0);
     const target = idxs[Math.floor(Math.random() * idxs.length)];
     const pitch = rw.pitch, patW = RL_PATTERN.length * pitch, vw = rw.vw;
@@ -332,13 +336,16 @@ function claimRoulettePrize() {
     if (key === 'life') { const base = lives <= 0.5 ? startLives : lives; lives = Math.min(maxLives, base + 1); updateLivesHUD(); }
     if (key === 'stamina') { maxStamina += 20; stamina = maxStamina; updateStaminaHUD(); }
     try { BuboStorage.setItem('bubo_last_prize', key + ':' + Date.now()); } catch (e) {}   // пригодится для будущего перехода в чат
+    const completedCity = cityClaimed();
     StorageManager.save();
     rwEl('rwResult').classList.add('hidden'); rwEl('rwResult').classList.remove('rw-res-in');
     { const st = rwEl('rwResStage'); if (st) st.innerHTML = ''; }
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     rw.pool.forEach(el => el.classList.remove('rw-win', 'rw-focus'));
     rw.prize = null; rw.resumeAt = performance.now() + 800;
-    rwUpdateUI(); rwStartIdle();
+    rwUpdateUI();
+    if (completedCity) { closeRoulette(); openCities(true); }
+    else rwStartIdle();
 }
 function initRouletteUI() {
     try { rwBuildWheel(); } catch (e) {}
@@ -405,7 +412,6 @@ function rwBuildWheel() {
 // Победа (100%): попытка не тратится, даём вращение рулетки и показываем окно «Победа» (рулетка — по кнопке)
 function triggerVictory() {
     gameActive = false; waitingFirstTap = false;
-    rouletteSpins++;
     StorageManager.save();
     Haptics.powerup();
     returnToHome();
@@ -439,6 +445,8 @@ function vicConfetti(on) {
 function openVictoryModal() {
     const m = rwEl('winModal'); if (!m) return;
     vicUpdate(); vicConfetti(true);
+    m.querySelector('.win-text').innerHTML = cityVictoryText();
+    rwEl('vicNewGameBtn').hidden = true;
     // кнопки срабатывают не сразу: игрок ещё тапает по экрану после полёта и мог случайно нажать «Вращать рулетку»
     m.__lockUntil = performance.now() + 1000;   // кнопки выглядят как обычно, но первую 1 с не нажимаются
     m.classList.remove('hidden');
@@ -451,7 +459,7 @@ function closeVictoryModal() {
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };
     on('vicSpinBtn', () => { if (rouletteSpins <= 0) return; closeVictoryModal(); openRoulette({}); });
-    on('vicNewGameBtn', () => { closeVictoryModal(); startOrResumeFlight(); });
+    on('vicNewGameBtn', () => { closeVictoryModal(); openCities(); });
     on('vicHomeBtn', () => { closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); });
 })();
 
