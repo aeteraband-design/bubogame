@@ -17,11 +17,6 @@
 /* В шапке показываем саму сову без отдельной плитки. */
 #profPlate .pp-av { position: relative; flex: 0 0 38px; width: 38px; height: 38px; }
 #profPlate .pp-av .pf-av { position: absolute; inset: -1px; background: none; box-shadow: none; border-radius: 0; }
-#profPlate .pp-pts { position: absolute; z-index: 2; top: -5px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; box-sizing: border-box; border-radius: 8px;
-    display: flex; align-items: center; justify-content: center; font: 900 9px/1 Onest, sans-serif; color: #fff;
-    background: #A855F7; border: 1.5px solid #1d0936; box-shadow: 0 0 8px rgba(168, 85, 247, .8); animation: ppPulse 1.6s ease-in-out infinite; }
-#profPlate .pp-pts.hidden { display: none; }
-@keyframes ppPulse { 50% { transform: scale(1.15); } }
 #profPlate .pp-mid { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 6px; }
 /* верхняя строка: ник и напротив — монеты; длинный ник плавно тает у монет */
 #profPlate .pp-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
