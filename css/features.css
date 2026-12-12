@@ -487,7 +487,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #menuGoalCard > p:last-of-type i { font-size: 12px !important; }
 #menuGoalX { position: absolute; width: 28px; height: 28px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: rgba(233,213,255,.8); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); font-size: 13px; cursor: pointer; }
 #menuGoalX:active { transform: scale(.92); }
-#statsCard .collection-badge-slot [id^="menu-cnt_"] { font-size: var(--menu-detail); font-variant-numeric: tabular-nums; }
+#statsCard .collection-badge-slot [id^="menu-cnt_"] { font-size: var(--menu-detail); }
 #statsCard .collection-badge-slot [class*="text-[12px]"] { font-size: calc(12px * var(--tb, 1)) !important; }
 /* v0.13.37: градиентные иконки не обрезаются — запас поля вокруг глифа, градиенты без шва */
 .qz-coin, #qzWin .qz-core i, #shWin .sh-cg, #shWin .sh-core i, #menuCoins .mc-coin, #rlWin .rl-core i, .buff-shazam i {
@@ -666,7 +666,7 @@ html #rouletteModal > .glass-panel { max-width: calc(380px * var(--menu-zoom, 1)
 }
 #startScreen .menu-detail { font-size: var(--menu-detail); line-height: 1.25; }
 #startScreen .menu-label, #openRulesBtn, #openSettingsBtn, #resumeLesson { font-size: var(--menu-text); line-height: 1.25; }
-#startScreen .menu-value { font-size: var(--menu-value); line-height: 1.25; font-variant-numeric: tabular-nums; }
+#startScreen .menu-value { font-size: var(--menu-value); line-height: 1.25; }
 #startScreen #openRouletteBtn.rw-menu-btn, #startScreen #openQuizBtn.rw-menu-btn, #startScreen #openShopBtn.rw-menu-btn {
     width: var(--menu-top-size) !important; height: var(--menu-top-size) !important; border-radius: 14px !important;
 }

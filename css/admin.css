@@ -33,7 +33,7 @@
 #adminModal .adm-step button { width: 30px; height: 30px; border-radius: 9px; border: 1px solid rgba(120, 44, 233, 0.6); background: rgba(120, 44, 233, 0.35); color: #fff; display: flex; align-items: center; justify-content: center;
     font-size: 11px; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
 #adminModal .adm-step button:active { background: #FE7600; border-color: #FE7600; }
-#adminModal .adm-num { min-width: 30px; text-align: center; color: #fff; font-weight: 900; font-size: 12px; font-variant-numeric: tabular-nums; }
+#adminModal .adm-num { min-width: 30px; text-align: center; color: #fff; font-weight: 900; font-size: 12px; }
 #adminModal .adm-foot { display: flex; gap: 8px; flex: 0 0 auto; padding-top: 8px; border-top: 1px solid rgba(120, 44, 233, 0.3); }
 #adminModal .adm-btn { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 10px; border-radius: 14px; border: 0; font-weight: 900; text-transform: uppercase; letter-spacing: 0.05em; font-size: 11px; }
 #adminModal .adm-btn-1 { background: linear-gradient(90deg, #FE7600, #FF9F1C); color: #fff; box-shadow: 0 6px 16px rgba(254, 118, 0, 0.4); }

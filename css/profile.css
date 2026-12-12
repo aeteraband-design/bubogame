@@ -30,7 +30,7 @@
 #profPlate .pp-lv { flex: 0 0 auto; font-weight: 900; font-size: var(--menu-detail); line-height: 1; letter-spacing: .04em; color: #FFB25C; }
 :is(#profPlate, #tutorialControls) .pp-bar { flex: 1 1 auto; min-width: 20px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
 :is(#profPlate, #tutorialControls) .pp-bar > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #FE7600, #A855F7); box-shadow: 0 0 6px rgba(254, 118, 0, .5); transition: width .5s ease; }
-#profPlate .pp-pct { flex: 0 0 auto; font-weight: 900; font-size: var(--menu-detail); font-variant-numeric: tabular-nums; line-height: 1; color: #D8C4FF; }
+#profPlate .pp-pct { flex: 0 0 auto; font-weight: 900; font-size: var(--menu-detail); min-width: 2.7em; text-align: right; line-height: 1; color: #D8C4FF; }
 /* монеты показаны в плашке игрока — отдельная плашка монет в меню не нужна */
 #startScreen.has-prof #menuCoins { display: none !important; }
 

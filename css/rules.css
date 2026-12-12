@@ -131,7 +131,7 @@
 #rlWin .ru-tbl th { padding: 0 3px 2px; font-weight: 800; font-size: 9.5px; letter-spacing: .03em; text-transform: uppercase; color: #B79DF0; text-align: center; white-space: nowrap; }
 #rlWin .ru-tbl th:first-child { text-align: left; }
 #rlWin .ru-tbl th i { color: #FFD700; font-size: 9px; }
-#rlWin .ru-tbl td { padding: 4px 3px; text-align: center; font-weight: 800; color: #fff; background: rgba(255, 255, 255, 0.04); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#rlWin .ru-tbl td { padding: 4px 3px; text-align: center; font-weight: 800; color: #fff; background: rgba(255, 255, 255, 0.04); white-space: nowrap; }
 #rlWin .ru-tbl td:first-child { text-align: left; border-radius: 9px 0 0 9px; padding-left: 4px; }
 #rlWin .ru-tbl td:last-child { border-radius: 0 9px 9px 0; }
 
