@@ -76,3 +76,12 @@
 #tutorialStartFlight[hidden],
 #tutorialOverlay:not([data-step="done"]) :is(#tutorialStartFlight, #tutorialHome),
 #tutorialOverlay:not(.speaking) .lg-say { display: none; }
+
+#skipLesson{display:none;align-items:center;justify-content:center;gap:8px;min-height:44px;font:900 12px Onest,sans-serif;color:#EAD9FF;text-transform:uppercase}
+.needs-tutorial #skipLesson{display:flex}
+#skipLesson i{color:#ffa74d}
+#lessonChapter{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 0 8px;border:1px solid color-mix(in srgb,var(--tone) 42%,transparent);border-radius:15px;background:#1a0b32e8;color:var(--tone);font:800 13px/1.2 Onest,sans-serif}
+#lessonChapter strong{color:#fff;font-weight:900}
+#lessonChapter span{margin-left:auto;font-size:12px;letter-spacing:.04em}
+#lessonChapter i{width:18px;text-align:center}
+#tutorialOverlay .lg-say-b>span{line-height:1.32}

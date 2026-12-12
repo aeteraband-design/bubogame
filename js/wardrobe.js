@@ -74,6 +74,7 @@ function drawOwlHat(g, id) {
         path('M-7.5 -4.4v1.5 M-6 -5.4v3.4 M-4.5 -4.6v1.9',null,'#56FFFF',.82);
     } else if (id === 'cap') {
         g.rotate(-.16);
+        g.translate(0,-10); g.scale(.87,.86); g.translate(0,10);
         path('M-9 -10 Q-10 -22 -1 -21 Q6 -20 7 -11Z',shade('#FF96D8','#C01A70'));
         for(let i=-6;i<=4;i+=2.5) path('M'+i+' -12 q0 -4 '+(-i*.5)+' -6',null,'#FFB8DB',.65);
         dot(-2,-22,2.95,'#FFF1EF');
@@ -82,6 +83,7 @@ function drawOwlHat(g, id) {
         path('M-5 -13l3 -.5 .5 3.6 -3 .4Z','#FF4983',ink,.45);
     } else if (id === 'crown') {
         g.rotate(-.18);
+        g.translate(0,-11); g.scale(.85,.85); g.translate(0,11);
         path('M-8 -19 L-3.5 -16 L0 -22 L3.6 -16 L8 -19 L6 -11 Q0 -13 -6 -10Z',shade('#FFF37A','#FF8C00'));
         path('M-6 -13 Q0 -15 6 -13 L6 -10 Q1 -12 -6 -10Z',shade('#FFFFC8','#FFAA0F',-14,4));
         for(const [x,y] of [[-8,-19],[0,-22],[8,-19]]) dot(x,y,1.2,'#FFEF70');

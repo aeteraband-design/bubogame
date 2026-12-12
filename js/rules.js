@@ -1,7 +1,7 @@
 // ===== ОКНО ПРАВИЛ: разделы-вкладки, текст собирается из настоящих значений игры при каждом открытии =====
 // Числа берутся из ADMIN_CFG, DIFF_LEVELS, CATEGORIES, CRYSTAL, WATERFX, SHZ, SHOP_ITEMS, RL_PRIZES, QZ_LEVELS и т.д. —
 // поменяли значение в коде или в админке, правила поменялись сами.
-// Высота окна — по содержимому вкладки (до краёв экрана), при переключении плавно подстраивается.
+// Шапка и вкладки остаются на месте, прокручивается только текст раздела.
 (function () {
     const modal = document.getElementById('rulesModal');
     const win = document.getElementById('rlWin');
@@ -9,30 +9,6 @@
     const tabsEl = document.getElementById('ruTabs'), scrollEl = document.getElementById('ruScroll'), paneEl = document.getElementById('ruPane');
     const bodyEl = win.querySelector('.ru-body');
     if (!tabsEl || !scrollEl || !paneEl) return;
-    // шапка (крестик, эмблема, заголовок) листается вместе с текстом и уходит вверх, а вкладки прилипают к верху окна
-    const headEl = win.querySelector('.ru-head'), xEl = document.getElementById('closeRulesBtn');
-    // вкладки — поверх ленты (вне её): пока шапка видна, едут под ней; шапка ушла — стоят у верхнего края, а текст под ними
-    // уходит в тень так же, как над кнопками снизу (маска ленты), без всякой плашки
-    let phEl = null;
-    if (headEl && bodyEl) {
-        scrollEl.insertBefore(headEl, paneEl);
-        phEl = document.createElement('div'); phEl.className = 'ru-tabsph'; scrollEl.insertBefore(phEl, paneEl);   // место под вкладками в ленте
-        bodyEl.insertBefore(tabsEl, bodyEl.firstChild);
-        if (xEl) headEl.appendChild(xEl);
-        win.classList.add('ru-stick');
-    }
-    const headBottom = () => (phEl ? phEl.offsetTop : 0);
-    function syncTabsPos() {
-        if (!phEl) return;
-        const th = tabsEl.offsetHeight;
-        if (phEl.style.height !== th + 'px') phEl.style.height = th + 'px';
-        const y = Math.max(0, phEl.offsetTop - scrollEl.scrollTop);
-        tabsEl.style.transform = y > 0.5 ? `translateY(${y}px)` : '';
-        win.classList.toggle('ru-stuck', y <= 0.5);
-        bodyEl.style.setProperty('--tabH', th + 'px');
-    }
-    window.addEventListener('resize', () => syncTabsPos());
-
     // ---------- помощники ----------
     const has = (fn) => { try { return fn(); } catch (e) { return undefined; } };
     const CFG = () => (typeof ADMIN_CFG !== 'undefined' ? ADMIN_CFG : {});
@@ -115,8 +91,9 @@
         const chips = `<div class="ru-themes">${th.map(t => `<span class="ru-th" style="--c:${t.color}"><i class="fa-solid ${t.faClass}"></i>${t.name}<b>${t.count}</b></span>`).join('')}</div>`;
         const aPrice = V.price('a1');
         return sec('fa-flag-checkered', '#FE7600', 'Цель игры',
-                p(`В городе «${CITIES[route.current].name}» собери <b class="ru-w">${T} ${pl(T, ['значок', 'значка', 'значков'])}</b>:`) + chips
-                + p(`Собрал всё — <b style="color:#FACC15">победа</b> и вращение рулетки призов.`))
+                p('В каждом городе свои шесть тем. Собери все их значки за один или несколько полётов.')
+                + p(`«${CITIES[route.current].name}» — <b class="ru-w">${T} ${pl(T, ['значок', 'значка', 'значков'])}</b>:`) + chips
+                + p(`На финише откроются шесть тем города в «Вопросах дня». Крути рулетку и забирай приз, чтобы выбрать следующий город. В «Обо всём» вопросы из всех городов доступны сразу.`))
             + sec('fa-hand-pointer', '#FE7600', 'Как летать',
                 row('fa-hand-pointer', '#FE7600', 'Нажимай на экран', 'сова взмахивает крыльями и подлетает вверх. Не нажимаешь — падает. Полёт начинается с первого касания.')
                 + row('fa-feather-pointed', '#67E8F9', 'Силы', `каждый взмах тратит немного сил, и понемногу они уходят даже без взмахов. Чем выше уровень сложности, тем быстрее (до ×${num(maxDrain)}).`)
@@ -158,7 +135,7 @@
             + sec('fa-star', '#FFD700', 'Секретная звезда',
                 p('Сюрприз: бонус или штраф. Чем выше уровень, тем чаще штраф:') + lvChips(l => Math.round(l.negChance * 100) + '%')
                 + row('fa-gift', '#22C55E', 'Бонус', 'полные силы, +1 или +½ сердца, щит, замедление, +1 тема или +3 вопроса.')
-                + row('fa-triangle-exclamation', '#F43F5E', 'Штраф', 'минус сердце (если их полтора или меньше — конец полёта), −35% сил, минус одна собранная тема (если тем нет — −25% сил), сжатие или ускорение — оно может включить ШАЗАМ.'));
+                + row('fa-triangle-exclamation', '#F43F5E', 'Штраф', 'минус сердце (если их полтора или меньше — конец полёта), −35% сил, минус один собранный значок (если значков нет — −25% сил), сжатие или ускорение — оно может включить ШАЗАМ.'));
     }
 
     function buildBonus() {
@@ -227,7 +204,7 @@
         const lv = LV(), dr = V.drain(), n = lv.length;
         const rows = lv.map((l, i) => `<tr><td>${lvChip(i)}</td><td>${V.levelStart(i)}</td><td>×${num(l.speedMult)}</td><td>×${num(dr[i] || 1)}</td><td>${Math.round(l.negChance * 100)}%</td></tr>`).join('');
         return sec('fa-gauge-high', '#84CC16', 'Уровни',
-                p(`Уровень зависит от того, сколько тем собрано: шкала внизу экрана делится на ${n} равных частей.`)
+                p(`Уровень зависит от того, сколько значков собрано в городе: шкала внизу экрана делится на ${n} равных частей.`)
                 + `<div class="ru-tblw"><table class="ru-tbl"><thead><tr><th>Уровень</th><th>с тем</th><th>Скорость</th><th>Силы</th><th><i class="fa-solid fa-star"></i> штраф</th></tr></thead><tbody>${rows}</tbody></table></div>`
                 + row('fa-floppy-disk', '#22C55E', 'Проиграл', 'уровень сохраняется — продолжаешь с него.')
                 + row('fa-trophy', '#FACC15', 'Победил', 'следующий поход — снова с первого уровня.'))
@@ -300,8 +277,8 @@
                 + row('fa-crown', '#FFC53D', 'Корона', 'пока доступна только для примерки. Внешность не меняет способности совы.'))
             + sec('fa-dice', '#F472B6', 'Рулетка призов',
                 row('fa-rotate', '#F472B6', 'Вращения', `1 — за каждую победу${sp ? `, ещё — в лавке за ${coinsW(sp)}` : ''}. Вращения не сгорают.`)
-                + p('Призы и шанс выпадения:') + prizeRows
-                + row('fa-circle-info', '#C4A1FF', '', '«+1 жизнь» не выпадает при полных сердцах, «6 жизней» — если максимум уже 6. Сертификаты и проходки — скоро здесь появится чат, где их забрать.'));
+                + p('Шансы при полном наборе призов. Если жизни уже заполнены, соответствующие призы исключаются, а шансы остальных растут.') + prizeRows
+                + row('fa-circle-info', '#C4A1FF', '', '«+1 жизнь» не выпадает при полных сердцах, «6 жизней» — если максимум уже 6. Результаты сохраняются в «Истории». Проходки и сертификаты пока доступны только как карточки на этом устройстве.'));
     }
 
     // ---------- отрисовка ----------
@@ -329,33 +306,9 @@
         tabsEl.classList.toggle('fr', tabsEl.scrollLeft < max - 2);
     }
     function syncScroll() {
-        syncTabsPos();   // вкладки: под шапкой или у верхнего края
         const max = scrollEl.scrollHeight - scrollEl.clientHeight, can = max > 3;
         bodyEl.classList.toggle('ft', can && scrollEl.scrollTop > 2);
         bodyEl.classList.toggle('fb', can && scrollEl.scrollTop < max - 2);
-    }
-    // высота окна: плавно от прежней к новой (меряем через computed height — в тех же единицах, что и style.height, при любом zoom)
-    let hEnd = null;
-    function animateHeight(fn) {
-        const h0 = parseFloat(getComputedStyle(win).height);
-        if (hEnd) { win.removeEventListener('transitionend', hEnd); hEnd = null; }
-        win.style.transition = 'none'; win.style.height = '';
-        fn();
-        const h1 = parseFloat(getComputedStyle(win).height);
-        if (!isFinite(h0) || !isFinite(h1) || Math.abs(h1 - h0) < 1) { win.style.transition = ''; syncScroll(); return; }
-        win.style.height = h0 + 'px';
-        void win.offsetHeight;
-        win.style.transition = '';
-        win.style.height = h1 + 'px';
-        win.classList.add('ru-anim');
-        hEnd = (e) => {
-            if (e && (e.target !== win || e.propertyName !== 'height')) return;
-            win.removeEventListener('transitionend', hEnd); hEnd = null;
-            win.style.height = ''; win.classList.remove('ru-anim'); syncScroll();
-        };
-        win.addEventListener('transitionend', hEnd);
-        setTimeout(() => { if (hEnd) hEnd(); }, 600);   // страховка, если transitionend не придёт
-        syncScroll();
     }
     function selectTab(id, smooth) {
         if (!TABS.some(t => t.id === id)) id = 'main';
@@ -363,11 +316,10 @@
         cur = id;
         tabsEl.querySelectorAll('.ru-tab').forEach(b => { const on = b.dataset.ruTab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
         centerTab(smooth);
-        // шапка уже уехала — вкладки остаются прилипшими, новый раздел начинается сразу под ними
-        if (same) { scrollEl.scrollTo({ top: Math.min(scrollEl.scrollTop, headBottom()), behavior: 'smooth' }); return; }
-        const keepTop = Math.min(scrollEl.scrollTop, headBottom());
-        const run = () => { renderPane(); scrollEl.scrollTop = keepTop; };
-        if (smooth) animateHeight(run); else { win.style.height = ''; run(); syncScroll(); }
+        if (same) { scrollEl.scrollTo({top:0, behavior:'smooth'}); return; }
+        renderPane();
+        scrollEl.scrollTop = 0;
+        syncScroll();
         try { Haptics.flap(); } catch (e) {}
     }
     // низкое окно (с учётом масштаба интерфейса) — шапка компактнее, чтобы тексту оставалось место

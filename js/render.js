@@ -331,6 +331,7 @@ function gameLoop(timestamp) {
     dtDebt += dt - dtUse;                                                   // разница копится и возвращается — общее время точно сохраняется
     dt = dtUse;
     dtMult = dt / 16.666;
+    if (tutorialSession?.lesson) dtMult *= tutorialSession.lesson.timeScale(dt);
     // Автоматическое облегчение графики на слабых телефонах: если кадры стабильно долгие, снижаем качество на ступень.
     // Скорость игры от этого не меняется (она считается по реальному времени кадра).
     if (gameActive && !document.hidden && rawDt > 0 && rawDt < 250) {

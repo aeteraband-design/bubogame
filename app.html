@@ -11,32 +11,33 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png?v=8">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>BUBOGAME v0.14.46</title>
+    <title>BUBOGAME v0.14.47</title>
     <!-- Font Awesome 6 Free -->
-    <link rel="stylesheet" href="css/fontawesome.css?v=0.14.46">
+    <link rel="stylesheet" href="css/fontawesome.css?v=0.14.47">
     <!-- Onest: локальные файлы -->
-    <link rel="stylesheet" href="css/fonts.css?v=0.14.46">
+    <link rel="stylesheet" href="css/fonts.css?v=0.14.47">
 
-    <script src="js/save-storage.js?v=0.14.46"></script>
-    <script src="js/music-hold.js?v=0.14.46"></script>
-    <link rel="stylesheet" href="css/style.css?v=0.14.46">
+    <script src="js/save-storage.js?v=0.14.47"></script>
+    <script src="js/music-hold.js?v=0.14.47"></script>
+    <link rel="stylesheet" href="css/style.css?v=0.14.47">
     
     
-<link rel="stylesheet" href="css/admin.css?v=0.14.46" id="adminStyle">
+<link rel="stylesheet" href="css/admin.css?v=0.14.47" id="adminStyle">
     <!-- Tailwind: готовый файл стилей вместо онлайн-компилятора (тот следил за каждым изменением страницы и пересобирал стили прямо во время игры) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=0.14.46">
+    <link rel="stylesheet" href="css/tailwind.css?v=0.14.47">
 </head>
 <body class="flex items-center justify-center h-full w-full">
     <!-- ЭКРАН ЗАГРУЗКИ: свои стили (не зависят от Tailwind); логотип ставится ровно на место логотипа главного меню -->
-    <link rel="stylesheet" href="css/boot.css?v=0.14.46">
-    <link rel="stylesheet" href="css/features.css?v=0.14.46">
-    <link rel="stylesheet" href="css/rules.css?v=0.14.46">
-    <link rel="stylesheet" href="css/settings.css?v=0.14.46">
-    <link rel="stylesheet" href="css/profile.css?v=0.14.46">
-    <link rel="stylesheet" href="css/tutorial.css?v=0.14.46">
-    <link rel="stylesheet" href="css/cities.css?v=0.14.46">
-    <link rel="stylesheet" href="css/access.css?v=0.14.46">
-    <link rel="stylesheet" href="css/wardrobe.css?v=0.14.46">
+    <link rel="stylesheet" href="css/boot.css?v=0.14.47">
+    <link rel="stylesheet" href="css/features.css?v=0.14.47">
+    <link rel="stylesheet" href="css/rules.css?v=0.14.47">
+    <link rel="stylesheet" href="css/settings.css?v=0.14.47">
+    <link rel="stylesheet" href="css/profile.css?v=0.14.47">
+    <link rel="stylesheet" href="css/tutorial.css?v=0.14.47">
+    <link rel="stylesheet" href="css/cities.css?v=0.14.47">
+    <link rel="stylesheet" href="css/access.css?v=0.14.47">
+    <link rel="stylesheet" href="css/wardrobe.css?v=0.14.47">
+    <link rel="stylesheet" href="css/windows.css?v=0.14.47">
     <div id="bootLoader">
         <canvas class="bl-stars" id="blStars"></canvas>
         <div class="bl-haze"></div>
@@ -52,10 +53,10 @@
             </div>
             <div class="bl-tap" id="blGo">Тапни, чтобы продолжить</div>
         </div>
-        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.14.46</div>
+        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.14.47</div>
     </div>
     <div id="menuHalo"><div class="mh"></div></div>   <!-- свечение совы с экрана загрузки остаётся и в главном меню -->
-    <script src="js/boot.js?v=0.14.46"></script>
+    <script src="js/boot.js?v=0.14.47"></script>
     <div id="gameContainer" class="relative w-full h-full max-w-md max-h-[920px] aspect-[9/16] shadow-2xl overflow-hidden flex flex-col justify-between bg-[#140326]">
         <!-- СТАРТОВЫЙ ЭКРАН / ГЛАВНОЕ МЕНЮ -->
         <div id="startScreen" class="absolute inset-0 z-30 flex flex-col justify-between p-3 bg-[#140326]/20 overflow-y-auto custom-scroll">
@@ -190,8 +191,9 @@
                 </button>
                 <button id="menuTutorialBtn" type="button" class="hidden tutorial-primary btn-bubo w-full py-2 px-3 rounded-2xl flex flex-col items-center justify-center shadow-2xl active:scale-95 transition-all">
                     <span class="flex items-center space-x-2"><i class="fa-solid fa-graduation-cap text-[13px] text-white"></i><span class="text-[15px] font-black tracking-wider uppercase text-white">Пройти обучение</span></span>
-                    <span class="text-[9px] font-bold text-white/85 mt-0.5 tracking-tight uppercase">Без потери попыток</span>
+                    <span class="text-[9px] font-bold text-white/85 mt-0.5 tracking-tight uppercase">+50 опыта и +50 монет за прохождение</span>
                 </button>
+                <button id="skipLesson" type="button" class="btn-secondary w-full rounded-2xl">Сразу в игру <i class="fa-solid fa-arrow-right"></i></button>
             </div>
         </div>
 
@@ -233,6 +235,7 @@
         <div id="tutorialOverlay" class="hidden">
             <div class="lg-say"><div class="lg-say-b"><span role="status"></span></div></div>
             <div id="tutorialControls" class="absolute left-3.5 right-3.5 bottom-3.5">
+                <div id="lessonChapter"><i></i><strong></strong><span></span></div>
                 <p id="tutorialLaunch" class="bl-tap ready hidden text-center">Тапни, чтобы взлететь</p>
                 <button id="tutorialContinue" type="button" class="tutorial-primary btn-bubo w-full py-3 rounded-2xl text-[15px] uppercase tracking-wider flex items-center justify-center space-x-2 font-black">
                     <i class="fa-solid fa-play text-[13px]" aria-hidden="true"></i><span>Продолжить</span>
@@ -550,7 +553,7 @@
     <div id="rouletteModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-[#140326]/20 backdrop-blur-[7px]">
         <div id="rwWindow" class="glass-panel w-full max-w-sm rounded-3xl p-4 sm:p-5 flex flex-col border-[#782CE9]/60 shadow-2xl space-y-4 relative">
             <div class="rwp-deco" aria-hidden="true"><div class="rwp-blob b1"></div><div class="rwp-blob b2"></div><div class="rwp-ring"></div><i class="rwp-spark" style="left:30%;top:6%;--d:0.00s;--s:10px"></i><i class="rwp-spark" style="left:70%;top:6%;--d:0.37s;--s:9px"></i><i class="rwp-spark" style="left:24%;top:14%;--d:0.74s;--s:8px"></i><i class="rwp-spark" style="left:77%;top:14%;--d:1.11s;--s:11px"></i><i class="rwp-spark" style="left:33%;top:20%;--d:1.48s;--s:7px"></i><i class="rwp-spark" style="left:67%;top:20%;--d:1.85s;--s:8px"></i><i class="rwp-spark" style="left:8%;top:8%;--d:2.22s;--s:8px"></i><i class="rwp-spark" style="left:92%;top:24%;--d:0.19s;--s:8px"></i><i class="rwp-spark" style="left:12%;top:22%;--d:0.56s;--s:7px"></i><i class="rwp-spark" style="left:20%;top:4%;--d:0.93s;--s:6px"></i><i class="rwp-spark" style="left:80%;top:3%;--d:1.30s;--s:6px"></i><i class="rwp-spark" style="left:88%;top:14%;--d:1.67s;--s:7px"></i></div>
-            <button id="closeRouletteBtn" class="absolute right-3 top-3 z-10 w-8 h-8 rounded-xl bg-[#782CE9]/30 hover:bg-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center transition-all">
+            <button id="closeRouletteBtn" aria-label="Закрыть" class="absolute right-3 top-3 z-10 w-8 h-8 rounded-xl bg-[#782CE9]/30 hover:bg-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center transition-all">
                 <i class="fa-solid fa-xmark text-base font-black"></i>
             </button>
 
@@ -567,9 +570,9 @@
             </div>
             <div class="rw-hint">Потяни ленту, чтобы посмотреть все призы<br><span class="rw-sep"> · </span>Нажми на карточку, чтобы узнать подробнее</div>
 
-            <div id="rwSpinsPill" class="rw-spins-pill">
-                <div class="rw-spins-ring"><i class="fa-solid fa-dice"></i></div>
-                <div class="rw-spins-text"><span>Попыток вращения:</span><b id="rwSpins">0</b></div>
+            <div class="pr-tools">
+                <div id="rwSpinsPill"><i class="fa-solid fa-dice"></i> Вращения <b id="rwSpins">0</b></div>
+                <button type="button" id="rwHistoryBtn"><i class="fa-solid fa-clock-rotate-left"></i> История</button>
             </div>
 
             <div class="rw-btns space-y-2">
@@ -583,79 +586,74 @@
                 </button>
             </div>
 
-            <!-- выпавший приз: затемнение, карточка вылетает в центр с переворотом и блёстками -->
-            <div id="rwResult" class="hidden rw-result rw-result2">
-                <div id="rwResCard" class="rw-res-pop">
-                    <div class="rw-res-stage" id="rwResStage"></div>
-                    <div class="rw-res-text">
-                        <div class="rw-res-kicker2">ВЫ ВЫИГРАЛИ!</div>
-                        <div class="rw-res-title" id="rwResTitle"></div>
-                        <div class="rw-res-sub" id="rwResSub"></div>
-                        <p class="rw-res-desc" id="rwResDesc"></p>
-                        <button id="rwClaimBtn" class="btn-bubo w-full py-3 rounded-2xl text-[12px] uppercase tracking-wider flex items-center justify-center space-x-2 font-black">
-                            <i class="fa-solid fa-gift font-black"></i>
-                            <span class="font-black">ЗАБРАТЬ ПРИЗ</span>
-                        </button>
-                    </div>
-                </div>
-                <span id="rwResIco" class="hidden"></span>
-            </div>
+        </div>
+        <div id="rwResult" class="pr-screen hidden">
+            <section id="rwResCard" role="dialog" aria-modal="true" aria-labelledby="prTitle"></section>
+        </div>
+        <div id="rwArchive" class="pr-screen hidden">
+            <section id="rwLog" role="dialog" aria-modal="true" aria-labelledby="rwLogTitle">
+                <button type="button" id="rwHistoryClose" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
+                <i class="fa-solid fa-trophy"></i>
+                <h2 id="rwLogTitle">История выигрышей</h2>
+                <div id="rwList"></div>
+                <button type="button" class="btn-bubo pr-action" id="rwLogBack"><i class="fa-solid fa-dice"></i>К рулетке</button>
+            </section>
         </div>
     </div>
 
-    <script src="js/audio.js?v=0.14.46"></script>
-    <script src="js/cities.js?v=0.14.46"></script>
-    <script src="js/game-core.js?v=0.14.46"></script>
-    <script src="js/wardrobe.js?v=0.14.46"></script>
-    <script src="js/owl.js?v=0.14.46"></script>
-    <script src="js/hud.js?v=0.14.46"></script>
-    <script src="js/scenery.js?v=0.14.46"></script>
-    <script src="js/items.js?v=0.14.46"></script>
-    <script src="js/shazam.js?v=0.14.46"></script>
-    <script src="js/crystals.js?v=0.14.46"></script>
-    <script src="js/water.js?v=0.14.46"></script>
-    <script src="js/menu-fx.js?v=0.14.46"></script>
-    <script src="js/quiz.js?v=0.14.46"></script>
-    <script src="js/quiz-bank.js?v=0.14.46"></script>
-    <script src="quiz-new/music.js?v=0.14.46"></script>
-    <script src="quiz-new/kino.js?v=0.14.46"></script>
-    <script src="quiz-new/series.js?v=0.14.46"></script>
-    <script src="quiz-new/cartoons.js?v=0.14.46"></script>
-    <script src="quiz-new/games.js?v=0.14.46"></script>
-    <script src="quiz-new/memes.js?v=0.14.46"></script>
-    <script src="quiz-new/hp.js?v=0.14.46"></script>
-    <script src="quiz-new/lit.js?v=0.14.46"></script>
-    <script src="quiz-new/history.js?v=0.14.46"></script>
-    <script src="quiz-new/geo.js?v=0.14.46"></script>
-    <script src="quiz-new/chem.js?v=0.14.46"></script>
-    <script src="quiz-new/phys.js?v=0.14.46"></script>
-    <script src="quiz-new/space.js?v=0.14.46"></script>
-    <script src="quiz-new/nature.js?v=0.14.46"></script>
-    <script src="quiz-new/sport.js?v=0.14.46"></script>
-    <script src="quiz-new/food.js?v=0.14.46"></script>
-    <script src="quiz-new/art.js?v=0.14.46"></script>
-    <script src="quiz-new/humor.js?v=0.14.46"></script>
-    <script src="js/quiz-bank-build.js?v=0.14.46"></script>
-    <script src="js/shop.js?v=0.14.46"></script>
-    <script src="js/weather.js?v=0.14.46"></script>
-    <script src="js/update.js?v=0.14.46"></script>
-    <script src="js/city-art.js?v=0.14.46"></script>
-    <script src="js/render.js?v=0.14.46"></script>
-    <script src="js/wheel.js?v=0.14.46"></script>
-    <script src="js/ui.js?v=0.14.46"></script>
-    <script src="js/inventory.js?v=0.14.46"></script>
-    <script src="js/rules.js?v=0.14.46"></script>
-<script src="js/admin.js?v=0.14.46"></script>
-<script src="js/text-measure.js?v=0.14.46"></script>
-<script src="js/fullscreen.js?v=0.14.46"></script>
-<script src="js/settings-ui.js?v=0.14.46"></script>
-<script src="js/exit-confirm.js?v=0.14.46"></script>
-<script src="js/logo-anim.js?v=0.14.46"></script>
-<script src="js/vk-auth.js?v=0.14.46"></script>
-<script src="js/profile.js?v=0.14.46"></script>
-<script src="js/city-menu.js?v=0.14.46"></script>
-<script src="js/access.js?v=0.14.46"></script>
-<script src="js/scrollbars.js?v=0.14.46"></script>
-<script src="js/tutorial.js?v=0.14.46"></script>
+    <script src="js/audio.js?v=0.14.47"></script>
+    <script src="js/cities.js?v=0.14.47"></script>
+    <script src="js/game-core.js?v=0.14.47"></script>
+    <script src="js/wardrobe.js?v=0.14.47"></script>
+    <script src="js/owl.js?v=0.14.47"></script>
+    <script src="js/hud.js?v=0.14.47"></script>
+    <script src="js/scenery.js?v=0.14.47"></script>
+    <script src="js/items.js?v=0.14.47"></script>
+    <script src="js/shazam.js?v=0.14.47"></script>
+    <script src="js/crystals.js?v=0.14.47"></script>
+    <script src="js/water.js?v=0.14.47"></script>
+    <script src="js/menu-fx.js?v=0.14.47"></script>
+    <script src="js/quiz.js?v=0.14.47"></script>
+    <script src="js/quiz-bank.js?v=0.14.47"></script>
+    <script src="quiz-new/music.js?v=0.14.47"></script>
+    <script src="quiz-new/kino.js?v=0.14.47"></script>
+    <script src="quiz-new/series.js?v=0.14.47"></script>
+    <script src="quiz-new/cartoons.js?v=0.14.47"></script>
+    <script src="quiz-new/games.js?v=0.14.47"></script>
+    <script src="quiz-new/memes.js?v=0.14.47"></script>
+    <script src="quiz-new/hp.js?v=0.14.47"></script>
+    <script src="quiz-new/lit.js?v=0.14.47"></script>
+    <script src="quiz-new/history.js?v=0.14.47"></script>
+    <script src="quiz-new/geo.js?v=0.14.47"></script>
+    <script src="quiz-new/chem.js?v=0.14.47"></script>
+    <script src="quiz-new/phys.js?v=0.14.47"></script>
+    <script src="quiz-new/space.js?v=0.14.47"></script>
+    <script src="quiz-new/nature.js?v=0.14.47"></script>
+    <script src="quiz-new/sport.js?v=0.14.47"></script>
+    <script src="quiz-new/food.js?v=0.14.47"></script>
+    <script src="quiz-new/art.js?v=0.14.47"></script>
+    <script src="quiz-new/humor.js?v=0.14.47"></script>
+    <script src="js/quiz-bank-build.js?v=0.14.47"></script>
+    <script src="js/shop.js?v=0.14.47"></script>
+    <script src="js/weather.js?v=0.14.47"></script>
+    <script src="js/update.js?v=0.14.47"></script>
+    <script src="js/city-art.js?v=0.14.47"></script>
+    <script src="js/render.js?v=0.14.47"></script>
+    <script src="js/wheel.js?v=0.14.47"></script>
+    <script src="js/ui.js?v=0.14.47"></script>
+    <script src="js/inventory.js?v=0.14.47"></script>
+    <script src="js/rules.js?v=0.14.47"></script>
+<script src="js/admin.js?v=0.14.47"></script>
+<script src="js/text-measure.js?v=0.14.47"></script>
+<script src="js/fullscreen.js?v=0.14.47"></script>
+<script src="js/settings-ui.js?v=0.14.47"></script>
+<script src="js/exit-confirm.js?v=0.14.47"></script>
+<script src="js/logo-anim.js?v=0.14.47"></script>
+<script src="js/vk-auth.js?v=0.14.47"></script>
+<script src="js/profile.js?v=0.14.47"></script>
+<script src="js/city-menu.js?v=0.14.47"></script>
+<script src="js/access.js?v=0.14.47"></script>
+<script src="js/scrollbars.js?v=0.14.47"></script>
+<script src="js/tutorial.js?v=0.14.47"></script>
 </body>
 </html>

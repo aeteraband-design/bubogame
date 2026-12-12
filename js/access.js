@@ -9,7 +9,7 @@ const ACCESS_PLANS = [
 
 function startTrial() {
     const profile = pfGet();
-    if (!profile || profile.tutorialPending || profile.trialStart || tutorialSession) return;
+    if (!profile || (profile.tutorialPending && !profile.tutorialSkipped) || profile.trialStart || tutorialSession) return;
     profile.trialStart = Date.now();
     pfStore(PF_KEY, profile);
     updateTrial();

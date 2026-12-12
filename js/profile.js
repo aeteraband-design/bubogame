@@ -321,7 +321,7 @@ let pfPlateAv = '';
 function pfPlateSync() {
     pfPlateBuild(); if (!pfPlate) return;
     const p = pfGet(), ss = document.getElementById('startScreen');
-    const needsTutorial = !!p?.tutorialPending;
+    const needsTutorial = !!p?.tutorialPending && !p.tutorialSkipped;
     document.documentElement.classList.toggle('needs-tutorial', needsTutorial);
     const menuLesson = document.getElementById('menuTutorialBtn');
     menuLesson.classList.toggle('hidden', !needsTutorial);

@@ -4,39 +4,26 @@
 const RL_SPIN_T = 15, RL_FAST_T = 2.5;     // вращение ≈15 с: 2,5 с на полной скорости, потом долгое плавное торможение — в конце лента медленно доползает до приза
 // w — вес выпадения (на 100 000 условных шансов): командные призы выпадают совсем редко
 const RL_PRIZES = {
-    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 16000, card: '+20%', cardSub: 'к силе',
-               title: '+20% К СИЛЕ', sub: 'Бонус', desc: 'Максимальный запас сил увеличен на 20%. Бонус сохраняется до сброса прогресса.' },
+    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 16000, card: '+20', cardSub: 'к запасу сил',
+               title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'До конца дня запас сил увеличится на 20 единиц.' },
     hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 14000, card: '6 ЖИЗНЕЙ', cardSub: 'макс. запас<br>сердец',
-               title: '6 ЖИЗНЕЙ', sub: 'Максимальный запас сердец', desc: 'Максимум сердец — 6. Полёт начинается с 4 из 6 сердец, остальные можно добрать в полёте.' },
+               title: '6 ЖИЗНЕЙ', sub: 'Максимальный запас сердец', desc: 'До конца дня старт с 4 сердцами. В полёте можно собрать до 6.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 22000, card: '+1', cardSub: 'жизнь',
-               title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце уже добавлено к твоим жизням.' },
+               title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
     coins:   { icon: 'fa-coins', col: '#FFC53D', w: 5000, card: '300', cardSub: 'монет', coins: 300,
-               title: '300 МОНЕТ', sub: 'Редкий приз', desc: '300 монет уже в твоём кошельке — потрать их в лавке на попытки и бонусы.' },
+               title: '300 МОНЕТ', sub: 'Редкий приз', desc: '300 монет на покупки в лавке.' },
     a1:      { icon: 'fa-rotate-right', col: '#FE7600', w: 30000, card: '+1', cardSub: 'попытка', attempts: 1,
-               title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Ещё одна попытка уже добавлена к твоим попыткам.' },
+               title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Ещё одна попытка на сегодня.' },
     bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 1000, card: '1 000 ₽', cardSub: 'сертификат<br>в бар',
-               title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1 000 ₽', desc: 'Сертификат в бар на 1 000 рублей! Скоро здесь появится переход в чат, где ты сможешь его забрать.' },
+               title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1 000 ₽', desc: 'Сертификат в бар на 1 000 ₽. Пока только карточка в истории.' },
     pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 250, card: 'ПРОХОДКА', cardSub: 'на 1<br>человека',
-               title: 'ПРОХОДКА НА 1 ЧЕЛОВЕКА', sub: 'Очень редкий приз', desc: 'Бесплатная проходка на игру для одного человека! Скоро здесь появится переход в чат, где ты сможешь её забрать.' },
+               title: 'ПРОХОДКА НА 1 ЧЕЛОВЕКА', sub: 'Очень редкий приз', desc: 'Проходка на одного. Пока только карточка в истории.' },
     pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 25, card: 'ПРОХОДКА', cardSub: 'на 4 человека<br>в команде',
-               title: 'ПРОХОДКА НА 4 ЧЕЛОВЕКА', sub: 'Сверхредкий приз · 4 человека в команде', desc: 'Бесплатные проходки на игру для четырёх человек из твоей команды! Скоро здесь появится переход в чат, где ты сможешь их забрать.' },
+               title: 'ПРОХОДКА НА 4 ЧЕЛОВЕКА', sub: 'Сверхредкий приз · 4 человека в команде', desc: 'Проходка на четверых. Пока только карточка в истории.' },
     passTeam:{ icon: 'fa-ticket', col: '#A3E635', w: 1, card: 'ПРОХОДКА', cardSub: 'на всю<br>команду',
-               title: 'ПРОХОДКА НА ВСЮ КОМАНДУ', sub: 'Легендарный приз', desc: 'Бесплатные проходки на игру для всей твоей команды! Это самый редкий приз рулетки. Скоро здесь появится переход в чат, где ты сможешь их забрать.' },
+               title: 'ПРОХОДКА НА ВСЮ КОМАНДУ', sub: 'Легендарный приз', desc: 'Проходка на всю команду. Пока только карточка в истории.' },
     discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 3, card: '−50%', cardSub: 'скидка на<br>всю команду',
-               title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% на проходки для всей твоей команды! Скоро здесь появится переход в чат, где ты сможешь её забрать.' }
-};
-// короткий текст на обратной стороне карточки (переворачивается по нажатию или само через 5 с бездействия)
-const RL_BACK = {
-    stamina: 'Максимум силы +20%. Бонус сохранится до сброса прогресса.',
-    hearts: 'Максимум жизней становится 6. Полёт начинается с 4 из 6 сердец.',
-    life: 'Плюс 1 жизнь: дополнительное сердце уже добавлено к твоим жизням.',
-    a1: 'Плюс 1 попытка: она уже добавлена к твоим попыткам.',
-    coins: '300 монет уже в кошельке — загляни в лавку.',
-    bar: 'Сертификат в бар на 1 000 ₽. Скоро здесь появится чат, где его забрать.',
-    pass: 'Проходка на игру для одного человека. Скоро здесь появится чат, где её забрать.',
-    pass4: 'Проходки на игру для 4 человек из твоей команды. Скоро здесь появится чат.',
-    passTeam: 'Проходки на игру для всей команды — самый редкий приз. Скоро здесь появится чат.',
-    discTeam: 'Скидка 50% на проходки для всей твоей команды. Скоро здесь появится чат.'
+               title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% для команды. Пока только карточка в истории.' }
 };
 const RL_PATTERN = ['a1', 'hearts', 'bar', 'life', 'coins', 'pass', 'stamina', 'a1', 'pass4', 'life', 'discTeam', 'hearts', 'coins', 'a1', 'stamina', 'passTeam', 'life', 'bar'];
 const RW_GAP = 14;     // промежуток между карточками
@@ -61,7 +48,7 @@ function rwPickPrize() {
     for (const k of keys) { if (r < RL_PRIZES[k].w) return k; r -= RL_PRIZES[k].w; }
     return keys[0];
 }
-function rwCardInner(k) { const p = RL_PRIZES[k]; return `<div class="rw-flip"><div class="rw-front"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div><div class="rw-back-face"><div class="rw-back-txt">${RL_BACK[k] || p.desc}</div></div></div>`; }
+function rwCardInner(k) { const p = RL_PRIZES[k]; return `<div class="rw-flip"><div class="rw-front"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div><div class="rw-back-face"><div class="rw-back-txt">${p.desc}</div></div></div>`; }
 function rwCardStyle(k) { const c = RL_PRIZES[k].col; return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
 function rwLayout() {
     const reel = rwEl('rwReel'), win = rwEl('rwWindow'); if (!reel || !win) return;
@@ -200,24 +187,28 @@ function openRoulette(opts) {
     rwUpdateUI();
     rw.wave = null; rw.nextWave = performance.now() + 2500;
     if (!rw.pos) rw.pos = Math.random() * RL_PATTERN.length * rw.pitch;
-    if (route.pending && route.prize && RL_PRIZES[route.prize]) {
-        rw.prize = route.prize;
+    rwEl('rwWindow').inert=false;
+    rwEl('rwArchive').classList.add('hidden');
+    const saved = route.draw?.key || (route.pending && route.prize);
+    if (saved && Object.hasOwn(RL_PRIZES,saved)) {
+        rw.prize = saved;
         requestAnimationFrame(() => { rwLayout(); rwShowResult(rw.prize); });
     } else requestAnimationFrame(() => { rwLayout(); rwStartIdle(); });
 }
 function closeRoulette() {
     if (rw.spinning || rw.prize) return;
-    const res = rwEl('rwResult'); if (res && !res.classList.contains('hidden')) return;   // приз нужно забрать
+    if (rwEl('rwWindow').inert) { rwHideHistory(); return; }   // приз нужно забрать
     const m = rwEl('rouletteModal'); if (m) m.classList.add('hidden');
     if (AudioFX.mode === 'victory' || AudioFX._pendMode === 'victory') AudioFX.setMode('menu', { fade: true });
 }
 function spinRoulette() {
-    if (rw.spinning || rw.prize || rouletteSpins <= 0) return;
+    if (rw.spinning || rw.prize || route.draw || rouletteSpins <= 0) return;
     const viewport = rwEl('rwReel'); if (!viewport) return;
     AudioFX.resume();
     const prizeKey = rwPickPrize();
     rouletteSpins--;
     if (route.pending) route.prize = prizeKey;
+    route.draw = {key:prizeKey,at:Date.now(),city:route.pending?route.current:null};
     StorageManager.save();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
     { const w = rwEl('rwWindow'); if (w) w.classList.add('rw-is-spinning'); }
@@ -272,63 +263,84 @@ function spinRoulette() {
     };
     requestAnimationFrame(frame);
 }
-function rwShowResult(key) {
-    const p = RL_PRIZES[key], res = rwEl('rwResult'), info = rwEl('rwResCard'), stage = rwEl('rwResStage'), win = rwEl('rwWindow');
-    if (!res || !info || !stage || !win) return;
-    info.style.setProperty('--c', p.col);
-    rwEl('rwResTitle').innerText = p.title;
-    rwEl('rwResSub').innerText = p.sub;
-    rwEl('rwResDesc').innerText = p.desc;
-    stage.innerHTML = '';
-    res.classList.remove('hidden', 'rw-res-in');
-    void res.offsetWidth;
-    res.classList.add('rw-res-in');   // фон плавно затемняется, текст и кнопка проявляются после полёта карточки
-    // карточка-победитель вылетает из ленты в центр с переворотом
-    const src = rw.pool.find(el => el.classList.contains('rw-win')) || rwCenterSlot(rw.pos);
-    const wr = win.getBoundingClientRect(), z = wr.width / (win.offsetWidth || wr.width) || 1;
-    const reel = rwEl('rwReel'), cs = reel ? getComputedStyle(reel) : null;
-    const card = document.createElement('div');
-    card.className = 'rw-card rw-win rw-fly';
-    card.style.cssText = rwCardStyle(key);
-    card.innerHTML = rwCardInner(key);
-    if (cs) ['--cw', '--cwd', '--ch'].forEach(v => card.style.setProperty(v, cs.getPropertyValue(v)));
-    const cw = rw.cw || 110, ch = rw.ch || 134;
-    card.style.width = cw + 'px'; card.style.height = ch + 'px';
-    stage.appendChild(card);
-    const pop = rwEl('rwResCard');
-    const big = Math.min(1.5, ((pop ? pop.clientWidth : win.clientWidth) * 0.5) / cw, (win.clientHeight * 0.36) / ch);
-    stage.style.height = Math.round(ch * big + 16) + 'px';
-    // ореол и подсветка контура — отдельные слои под карточкой (у карточки тень запрещена стилями ленты)
-    const cwv = parseFloat(cs ? cs.getPropertyValue('--cw') : '') || cw;
-    const halo = document.createElement('div'); halo.className = 'rw-res-halo'; halo.style.setProperty('--c', p.col);
-    const glow = document.createElement('div'); glow.className = 'rw-res-glow';
-    glow.style.cssText = `--c:${p.col};width:${(cw * big).toFixed(1)}px;height:${(ch * big).toFixed(1)}px;border-radius:${(cwv * 0.12 * big).toFixed(1)}px`;
-    stage.insertBefore(glow, card); stage.insertBefore(halo, glow);
-    const sr = stage.getBoundingClientRect();
-    let fromX = 0, fromY = 0;
-    if (src) { const r = src.getBoundingClientRect(); fromX = (r.left + r.width / 2 - (sr.left + sr.width / 2)) / z; fromY = (r.top + r.height / 2 - (sr.top + sr.height / 2)) / z; }
-    // карточка плавно перелетает из ленты в центр и чуть увеличивается — без переворотов
-    const anim = card.animate([
-        { transform: `translate(${fromX}px,${fromY}px) scale(1)` },
-        { transform: `translate(0,0) scale(${big})` }
-    ], { duration: 750, easing: 'cubic-bezier(.22,.8,.24,1)', fill: 'forwards' });
-    anim.onfinish = () => {
-        halo.classList.add('on'); glow.classList.add('on');
-        // мерцающие звёздочки вокруг карточки — как у колеса рулетки
-        const hw = cw * big / 2, hh = ch * big / 2;
-        [[-1.25, -0.7], [1.22, -0.45], [-1.3, 0.35], [1.3, 0.7], [-0.6, -1.12], [0.75, -1.1], [-0.8, 1.12], [0.55, 1.14]].forEach(([kx, ky], i) => {
-            const t = document.createElement('i'); t.className = 'rw-res-tw';
-            t.style.cssText = `margin-left:${(kx * hw).toFixed(1)}px;margin-top:${(ky * hh).toFixed(1)}px;--s:${(8 + (i % 3) * 3)}px;--d:${(i * 0.35).toFixed(2)}s`;
-            stage.appendChild(t);
-        });
-        try { AudioFX.playLevelUp(); } catch (e) {}
+// Результат выбирается один раз до начала анимации. История не выдаёт приз повторно.
+const rwPhysical = key => ['pass','pass4','passTeam','bar','discTeam'].includes(key);
+const rwTitles = {
+    pass:'Проходка на одного', pass4:'Проходка на четверых', passTeam:'Проходка на всю команду',
+    bar:'Сертификат в бар', discTeam:'Скидка для команды', life:'+1 жизнь', hearts:'6 жизней',
+    coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
+};
+function rwDate(at) {
+    return new Date(at).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
+}
+function rwArtwork(key) {
+    const p = RL_PRIZES[key];
+    const art = rwPhysical(key)
+        ? `<div class="pr-ticket"><div><b>BUBO</b><span>GAME</span><em>✦ ✦ ✦</em></div><i class="fa-solid ${p.icon}"></i></div>`
+        : `<div class="pr-medal"><i class="fa-solid ${p.icon}"></i></div>`;
+    return `<div class="pr-art" aria-hidden="true">${art}<span>✦</span><span>✦</span><span>✦</span><span>✦</span></div>`;
+}
+function rwPresent(record, archived=false) {
+    const {key,at,city} = record, p = RL_PRIZES[key], special = rwPhysical(key);
+    const res = rwEl('rwResult'), card = rwEl('rwResCard');
+    rwEl('rwWindow').inert = true;
+    rwEl('rwArchive').classList.add('hidden');
+    card.style.setProperty('--tone',special ? '#ffd178' : p.col);
+    const description = {
+        life:'Одно дополнительное сердце для полёта.',
+        stamina:'Максимальный запас сил увеличится на 20 единиц до конца дня.',
+        a1:'Ещё один полёт сегодня. Собранные значки останутся с тобой.',
+        coins:'Можно потратить в лавке на помощь в полёте или новый облик.',
+        hearts:'До конца дня начинаешь с четырьмя сердцами. В полёте можно собрать до шести.'
     };
+    const extra = key==='bar' ? '1 000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
+    const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
+        archived ? 'Бонус начислен в момент получения.' : description[key];
+    card.innerHTML = `<div class="pr-kicker">${archived?'Из истории выигрышей':'Твой выигрыш'}</div>
+        ${rwArtwork(key)}
+        <h2 id="prTitle">${rwTitles[key]}</h2>
+        ${special ? '<div class="pr-rarity">'+extra+'</div>' : ''}
+        <div class="pr-note">${notes}</div>
+        <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITIES[city].icon}"></i> ${city===null?'Рулетка':CITIES[city].name}</span><span>${rwDate(at)}</span></div>
+        <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':'Забрать приз'}</button>`;
+    res.classList.remove('hidden');
+    card.scrollTop = 0;
+    const action = card.querySelector('button');
+    action.addEventListener('click',archived ? rwShowHistory : claimRoulettePrize,{once:true});
+    action.focus({preventScroll:true});
+}
+function rwShowResult(key) {
+    if (!key || rw.prize!==key) return;
+    if (!route.draw) route.draw={key,at:Date.now(),city:route.pending?route.current:null};
+    rwPresent(route.draw);
+    AudioFX.playLevelUp();
     Haptics.powerup();
+}
+function rwShowHistory() {
+    if (rw.spinning || rw.prize) return;
+    rwEl('rwResult').classList.add('hidden');
+    rwEl('rwWindow').inert = true;
+    const box=rwEl('rwArchive'), list=rwEl('rwList');
+    route.history=route.history.filter(w=>Object.hasOwn(RL_PRIZES,w.key));
+    list.innerHTML=route.history.map(({key,at},index)=>{
+        const prize=RL_PRIZES[key];
+        return `<button data-win="${index}" style="--tone:${prize.col}"><i class="fa-solid ${prize.icon}"></i><span><b>${rwTitles[key]}</b><small>${rwDate(at)}</small></span><i class="fa-solid fa-chevron-right"></i></button>`;
+    }).join('') || '<p>Здесь появятся твои призы после первого вращения.</p>';
+    box.classList.remove('hidden');
+    rwEl('rwHistoryClose').focus({preventScroll:true});
+}
+function rwHideHistory() {
+    if (rw.prize || rw.spinning) return;
+    rwEl('rwArchive').classList.add('hidden');
+    rwEl('rwResult').classList.add('hidden');
+    rwEl('rwWindow').inert=false;
+    rwEl('rwHistoryBtn').focus({preventScroll:true});
 }
 function claimRoulettePrize() {
     const key = rw.prize;
     if (!key) return;
     const p = RL_PRIZES[key];
+    if (!route.draw || route.draw.key!==key) return;
     if (p.attempts) { attempts += p.attempts; updateAttemptsHUD(); }
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
@@ -336,10 +348,13 @@ function claimRoulettePrize() {
     if (key === 'life') { const base = lives <= 0.5 ? startLives : lives; lives = Math.min(maxLives, base + 1); updateLivesHUD(); }
     if (key === 'stamina') { maxStamina += 20; stamina = maxStamina; updateStaminaHUD(); }
     try { BuboStorage.setItem('bubo_last_prize', key + ':' + Date.now()); } catch (e) {}   // пригодится для будущего перехода в чат
-    const completedCity = cityClaimed();
+    const win = route.draw;
+    if (win) route.history.unshift(win);
+    route.draw = null;
+    const completedCity = win?.city != null && cityClaimed();
     StorageManager.save();
-    rwEl('rwResult').classList.add('hidden'); rwEl('rwResult').classList.remove('rw-res-in');
-    { const st = rwEl('rwResStage'); if (st) st.innerHTML = ''; }
+    rwEl('rwResult').classList.add('hidden');
+    rwEl('rwWindow').inert = false;
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     rw.pool.forEach(el => el.classList.remove('rw-win', 'rw-focus'));
     rw.prize = null; rw.resumeAt = performance.now() + 800;
@@ -354,7 +369,13 @@ function initRouletteUI() {
     on('closeRouletteBtn', closeRoulette);
     on('rwLaterBtn', closeRoulette);
     on('rwSpinBtn', spinRoulette);
-    on('rwClaimBtn', claimRoulettePrize);
+    on('rwHistoryBtn',rwShowHistory);
+    on('rwHistoryClose',rwHideHistory);
+    on('rwLogBack',rwHideHistory);
+    rwEl('rwList').addEventListener('click',e=>{
+        const entry=e.target.closest('[data-win]');
+        if(entry && !rw.prize) rwPresent(route.history[Number(entry.dataset.win)],true);
+    });
     const vp = rwEl('rwReel');
     if (vp) {
         const zoom = () => Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);

@@ -385,7 +385,7 @@
         { id: 'save', text: 'Прогресс сохраняется: вернёшься завтра — продолжишь с того же уровня.' }
     ];
     const GREET = { id: 'hello', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
-    const TUTORIAL_START = { id: 'tutorial-start', text: 'Пройди обучение, чтобы освоить полёт' };
+    const TUTORIAL_START = { id: 'tutorial-start', text: 'Научимся летать или сразу в город?' };
     const needsTutorial = () => document.documentElement.classList.contains('needs-tutorial');
     // подсказка про кнопку внизу — с тем же названием, что сейчас на кнопке
     const btnName = () => {

@@ -84,6 +84,11 @@
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
             preferences,
+            portions: {
+                drink: DRUNK_TRIGGER + skTrig('drunk'),
+                food: OVEREAT_TRIGGER + skTrig('food'),
+                ice: FREEZE_TRIGGER + skTrig('cold')
+            },
             sound: { sfx: AudioFX.sfxVolume, vibration: Haptics.enabled },
             resuming: savedStep !== null,
             get step() { return step; },
@@ -140,6 +145,7 @@
                 completed = true;
                 if (editOwner(profile => {
                     delete profile.tutorialPending;
+                    delete profile.tutorialSkipped;
                     delete profile.tutorialStep;
                     delete profile.tutorialStepVersion;
                     delete profile.tutorialHitExplained;
@@ -187,6 +193,15 @@
 
     document.getElementById('menuTutorialBtn').addEventListener('click', openLesson);
     document.getElementById('rulesTutorialBtn').addEventListener('click', openLesson);
+    document.getElementById('skipLesson').addEventListener('click', e => {
+        e.stopPropagation();
+        const p = pfGet();
+        if (!p?.tutorialPending || flightFrame || container.inert) return;
+        // Пропуск открывает полёт, но не выдаёт и не отменяет награду за обучение.
+        pfSet({...p, tutorialSkipped:true});
+        updateMenuVisibility();
+        startOrResumeFlight();
+    });
     window.BuboTutorial = {
         get musicActive() { return flightFrame?.classList.contains('ready') === true; },
         back() {
@@ -214,16 +229,28 @@ function startLesson() {
         exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы'
     };
     const keys = Object.keys(chapters);
+    const units = [
+        ['Управление','hand-pointer',['flap','gate']],
+        ['Жизни и значки','heart',['heart','music']],
+        ['Опьянение','martini-glass-citrus',['drink','drunk']],
+        ['Переедание','burger',['food','overeat']],
+        ['Замерзание','snowflake',['icecream','freeze']],
+        ['Запас сил','feather-pointed',['feather','exhaust']],
+        ['Навыки','graduation-cap',['skills','practice']],
+        ['Финиш','flag-checkered',['narrow']]
+    ];
+    const chapter = document.getElementById('lessonChapter');
+    const portions = tutorialSession.portions;
     const pickups = {
-        heart: { itemType: 'heart', retry: 'Сердце пролетело мимо. Поймай следующее.' },
-        music: { itemType: 'music', intro: 'Нота — значок «Музыки». Собери все значки города, чтобы открыть шесть тем и крутить рулетку.', retry: 'Нота пролетела мимо. Поймай следующую.' },
-        drink: { itemType: 'drink', intro: 'Коктейли пополняют силы.\nПоймай первый.', retry: 'Коктейль пролетел мимо. Поймай следующий.' },
-        drunk: { itemType: 'drink', effect: 'Ух, меня качает! После нескольких коктейлей я пьянею, и управлять полётом труднее.', retry: 'Коктейль пролетел мимо. Поймай следующий.', timer: () => drunkTime },
-        food: { itemType: 'burger', intro: 'Еда добавляет полсердца.\nПоймай бургер.', retry: 'Бургер пролетел мимо. Поймай следующий.' },
-        overeat: { itemType: 'hotdog', effect: 'Хот-дог возвращает полсердца. При переедании я тяжелее, быстрее падаю и трачу больше сил.', retry: 'Хот-дог пролетел мимо. Поймай следующий.', timer: () => overeatTime },
-        icecream: { itemType: 'icecream', retry: 'Мороженое пролетело мимо. Поймай следующее.' },
-        freeze: { itemType: 'icecream', effect: `Бр-р, крылья замёрзли! Мороженое вернуло силы, но теперь взмахи слабее. ${matchMedia('(pointer: coarse)').matches ? 'Тапай чаще.' : 'Нажимай чаще.'}`, retry: 'Мороженое пролетело мимо. Поймай следующее.', timer: () => freezeTime },
-        feather: { itemType: 'stamina', intro: 'Поймай перо.\nОно возвращает до\u00a050% сил.', retry: 'Перо пролетело мимо. Поймай следующее.' }
+        heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт одну жизнь. Если задеть трубу, потеряешь сердце.', retry:'Попробуй поймать следующее сердце.' },
+        music: { itemType:'music', intro:'Нота — значок музыки. В каждом городе шесть тем. Собери все значки и крути рулетку!', retry:'Поймай следующую ноту.' },
+        drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Поймай следующий коктейль.' },
+        drunk: { itemType:'drink', intro:`Опьянение после ${portions.drink} напитков. Для примера хватит этого. Меня начнёт качать — держись ближе к центру.`, retry:'Поймай следующий коктейль.', timer:()=>drunkTime },
+        food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Поймай следующий бургер.' },
+        overeat: { itemType:'hotdog', intro:`Переедание после ${portions.food} порций. Попробуем на этом хот-доге. Я стану тяжелее и буду быстрее терять силы.`, retry:'Поймай следующий хот-дог.', timer:()=>overeatTime },
+        icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Поймай следующее мороженое.' },
+        freeze: { itemType:'icecream', intro:`Заморозка после ${portions.ice} порций. Сейчас крылья замёрзнут от одной. Взмахи станут слабее, нажимай чаще!`, retry:'Поймай следующее мороженое.', timer:()=>freezeTime },
+        feather: { itemType:'stamina', intro:'Каждый взмах расходует силы. Перо вернёт до половины запаса. Лови!', retry:'Поймай следующее перо.' }
     };
     const finishPickup = { itemType: 'tutorialFinish' };
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
@@ -238,6 +265,9 @@ function startLesson() {
     let totalIssued = 0, lastSupportIssued = 0, loss = null, currentNotice = null;
     let dialogueAfter = 0, narrowIntroPending = false, finishReady = false, finishAt = null;
     let practiceFeatherPlanned = false, heartsRestoredPending = false, heartsRestoredExplained = false;
+    let braking = null, ramp = 1;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const ease = t => t*t*(3-2*t);
     let previousSize = null, previousPercent = null;
 
     function progress() {
@@ -261,6 +291,12 @@ function startLesson() {
             }
             previousPercent = percent;
         }
+        const unit = done ? units.length-1 : units.findIndex(u=>u[2].includes(step));
+        const [title, icon] = units[unit];
+        chapter.firstElementChild.className='fa-solid fa-'+icon;
+        chapter.querySelector('strong').textContent=done ? 'Обучение пройдено' : title;
+        chapter.lastElementChild.textContent=done ? 'Готово!' : (unit+1)+' / '+units.length;
+        chapter.style.setProperty('--tone',['#FFB36B','#FF839E','#54E6D1','#FFB36B','#82E6FF','#71ECB4','#D5ACFF','#FFD36A'][unit]);
         overlay.dataset.step = step;
     }
 
@@ -297,6 +333,14 @@ function startLesson() {
     }
 
     function speak(text, acknowledge) {
+        if (mode === 'flying' && gameActive && step !== 'done' && !document.hidden && !reducedMotion.matches) {
+            braking = {text, acknowledge, elapsed:0, speed:ease(ramp)};
+            return;
+        }
+        showSpeech(text, acknowledge);
+    }
+
+    function showSpeech(text, acknowledge) {
         const speech = currentNotice ? bubbleText.textContent + ' ' + text : text;
         const formatted = speech.replace(/(^|[^\p{L}\p{N}_])((?:(?:а|и|в|во|к|ко|с|со|у|о|об|от|до|за|по|из|на|для|без|над|под|при|про)(?: +|\u00a0))+)(?=[«„“"\p{L}\p{N}])/giu,
             (_, delimiter, words) => delimiter + words.replace(/ +/g, '\u00a0'));
@@ -307,6 +351,7 @@ function startLesson() {
             return;
         }
         currentNotice = { acknowledge };
+        next.querySelector('span').textContent = waitingFirstTap ? 'Взлететь' : 'Лететь дальше';
         mode = 'talk';
         launch.classList.add('hidden');
         overlay.classList.add('speaking');
@@ -337,13 +382,17 @@ function startLesson() {
         acknowledge?.();
         if (currentNotice) return;
         AudioFX.resume();
-        tutorialSession.resumeMusic();
+        // Одна кнопка вместо второго обязательного тапа после каждой подсказки.
         awaitFlight();
+        if (waitingFirstTap) handleTap();
+        else tutorialSession.lesson.interceptTap();
     }
 
     function freeze() {
         if (mode !== 'flying') return;
-        speak('Полёт на паузе. Продолжим отсюда.');
+        const note = braking;
+        braking = null;
+        showSpeech(note?.text || 'Полёт на паузе. Продолжим отсюда.', note?.acknowledge);
     }
 
     function resetGroup() {
@@ -419,7 +468,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('Опыт повышает уровень. Во вкладке «Навыки» трать очки обучения и монеты. «Крепкая голова», «Морозостойкость» и «Крепкий желудок» сокращают эффекты.', () => {
+        speak('За уровень совы ты получаешь очки обучения. В «Навыках» можно научиться дольше летать без опьянения, переедания и заморозки.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);
@@ -451,7 +500,7 @@ function startLesson() {
         }
         if (step === 'feather') dialogueAfter = Math.max(dialogueAfter, frame + lateDialogueGap);
         change(keys[keys.indexOf(step) + 1]);
-        if (step === 'music') speak(`Сердце возвращает одну жизнь.\nНа старте ${startLives}, максимум ${maxLives}.`);
+
     }
 
     function checkPickup(pickup, ahead) {
@@ -464,7 +513,7 @@ function startLesson() {
         if (item.collected) {
             if (pickup.timer) {
                 pickupCaught = true;
-                speak(pickup.effect);
+                // После подбора даём испытать эффект в полёте без второй паузы.
             } else {
                 nextPickupStage();
             }
@@ -473,7 +522,7 @@ function startLesson() {
             const category = CATEGORIES[pickup.itemType];
             if (category) showEffectHint('Учебный полёт', pickup.retry, category.color, category.faClass, 1250);
         } else if (pickup.intro && !pickupExplained && item.x <= ahead && item.x + item.radius < width &&
-                   (frame >= dialogueAfter || item.x <= owl.x + owl.radius + item.radius + 16)) {
+                   (frame >= dialogueAfter || item.x <= owl.x + owl.radius + item.radius + 90)) {
             pickupExplained = true;
             speak(pickup.intro);
         }
@@ -498,8 +547,16 @@ function startLesson() {
     // Движок уже обработал столкновения и подборы. Новую цель создаст следующая труба за правой границей.
     function afterFrame() {
         if (!gameActive || mode !== 'flying') return;
+        if (braking) {
+            if (braking.elapsed >= 1) {
+                const note = braking;
+                braking = null;
+                showSpeech(note.text, note.acknowledge);
+            }
+            return;
+        }
         updateLesson();
-        if (heartsRestoredPending) {
+        if (heartsRestoredPending && !braking && mode === 'flying') {
             heartsRestoredPending = false;
             heartsRestoredExplained = true;
             speak('В обычном полёте потеря последнего сердца стоит одной попытки.\nВ обучении я вернул сердца.');
@@ -538,7 +595,7 @@ function startLesson() {
                 tutorialSession.markHitExplained();
             }
             loss = null;
-            if (mode !== 'flying') {
+            if (mode !== 'flying' || braking) {
                 if (pickup && pickupPipe()?.tutorialItem?.collected) checkPickup(pickup, ahead);
                 return;
             }
@@ -582,6 +639,15 @@ function startLesson() {
     }
 
     tutorialSession.lesson = {
+        // Один коэффициент для совы, труб, предметов и таймеров. Длительность в реальном времени.
+        timeScale(ms) {
+            if (braking) {
+                braking.elapsed = Math.min(1, braking.elapsed+Math.max(0,ms)/420);
+                return braking.speed*(1-ease(braking.elapsed));
+            }
+            ramp = Math.min(1, ramp+Math.max(0,ms)/320);
+            return .18+.82*ease(ramp);
+        },
         get paused() { return mode !== 'flying'; },
         get pipeSpacing() { return pickupLesson() && !pickupTag && !pickupCaught ? 310 : 360; },
         pipePlan,
@@ -597,6 +663,7 @@ function startLesson() {
         },
         interceptTap() {
             if (mode === 'ready') {
+                ramp = started && !waitingFirstTap && !reducedMotion.matches ? 0 : 1;
                 mode = 'flying';
                 tutorialSession.resumeMusic();
                 launch.classList.add('hidden');
@@ -656,11 +723,11 @@ function startLesson() {
     document.fonts.ready.then(() => {
         draw();
         tutorialSession.ready();
-        if (step === 'skills' || step === 'music' || step === 'drink') awaitFlight();
+        if (step === 'skills' || pickups[step]) awaitFlight();
         else if (step === 'exhaust' && canShowExhaustion()) exhaustionIntro();
         else if (step === 'flap' || step === 'gate') {
             const input = matchMedia('(pointer: coarse)').matches ? 'Касайся экрана' : 'Щёлкай по экрану или нажимай пробел';
-            speak(`${input}, чтобы лететь. Следи за силами и пройди два широких проёма без касаний.`);
+            speak(`${input} для взмаха. Без взмахов я снижаюсь. Пролети через два проёма, не касаясь труб.`);
         } else if (step === 'practice') {
             speak('Пройди два обычных проёма без касаний.');
         } else if (step === 'narrow') {

@@ -39,7 +39,7 @@ const SHOP_ITEMS = [
     { key: 'hearts', name: '6 жизней', desc: 'Старт с 4 до конца дня', icon: 'fa-heart', col: '#F43F5E', price: 500,
       can() { return maxLives < 6 ? '' : 'Уже есть'; },
       buy() { startLives = Math.max(startLives, 4); maxLives = Math.max(maxLives, 6); } },
-    { key: 'stamina', name: '+20% к силе', desc: 'Больше сил до конца дня', icon: 'fa-bolt', col: '#00F0FF', price: 300,
+    { key: 'stamina', name: '+20 к силе', desc: 'Больше сил до конца дня', icon: 'fa-bolt', col: '#00F0FF', price: 300,
       can() { return maxStamina < 200 ? '' : 'Максимум'; },
       buy() { maxStamina = Math.min(200, maxStamina + 20); stamina = maxStamina; } },
     { key: 'refill', name: 'Полные силы', desc: 'Восстановить прямо сейчас', icon: 'fa-battery-full', col: '#22C55E', price: 50,
@@ -110,15 +110,20 @@ const SHOP_ITEMS = [
 #shWin #shGrid .sh-ds b{color:var(--c)}
 #shWin #shGrid{min-height:180px!important;align-content:stretch}
 @media(max-width:819px){
- #shWin #shGrid.stock .sh-it{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:1fr 1fr auto;gap:0 4px;padding:5px 7px}
- #shWin #shGrid.stock .sh-ic{grid-row:1/3;width:32px;height:32px;font-size:14px;justify-self:center}
- #shWin #shGrid.stock .sh-nm,#shWin #shGrid.stock .sh-ds{min-height:0;justify-content:center}
- #shWin #shGrid.stock .sh-nm{align-self:end}
- #shWin #shGrid.stock .sh-ds{align-self:start;margin-top:2px}
+ #shWin #shGrid.stock .sh-it{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 7px}
+ #shWin #shGrid.stock .sh-ic{width:36px;height:36px;font-size:16px}
+ #shWin #shGrid.stock .sh-nm,#shWin #shGrid.stock .sh-ds{min-height:0;justify-content:center;text-align:center}
  #shWin #shGrid.stock .sh-ds span{display:none}
- #shWin #shGrid.stock .sh-buy{grid-column:1/-1;margin-top:4px;min-height:31px;padding-block:4px}
+ #shWin #shGrid.stock .sh-buy{margin-top:auto;min-height:32px;padding-block:4px}
 }
 @media(max-width:360px){#shWin #shGrid{gap:6px}#shWin #shGrid .sh-nm{font-size:10.5px}#shWin #shGrid .sh-buy{padding-inline:1px;font-size:10px}}
+@media(max-height:650px) and (max-width:819px){
+ #shopModal #shWin{gap:8px}
+ #shopModal #shWin .sh-emb{width:74px;height:74px}
+ #shopModal #shWin .sh-core i{font-size:30px}
+ #shopModal #shWin .sh-top{gap:2px}
+ #shopModal #shWin .sh-title b{font-size:25px}
+}
 @media(min-width:820px){#shWin #shGrid.stock{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 #shWin>*:not(.sh-grid){flex-shrink:0}
 #shWin .sh-earn.gone{display:none}

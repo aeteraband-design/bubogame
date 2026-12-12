@@ -34,8 +34,14 @@ const BuboStorage = (() => {
 
     let activeVkId = '';
     try {
-        const selected = sessionStorage.getItem(sessionKey);
-        if (isVkId(selected)) activeVkId = selected;
+        // Запоминаем только выбор локального профиля, без токенов VK.
+        const saved = localStorage.getItem(sessionKey);
+        const selected = saved ?? sessionStorage.getItem(sessionKey);
+        if (isVkId(selected) && localStorage.getItem(vkPrefix(selected) + 'bubo_profile')) {
+            activeVkId = selected;
+            if (saved === null) localStorage.setItem(sessionKey, selected);
+        }
+        sessionStorage.removeItem(sessionKey);
     } catch (e) {}
 
     // Keep the clean game's public guest data separate from the previous release.
@@ -52,11 +58,12 @@ const BuboStorage = (() => {
         setForVk(id, key, value) { localStorage.setItem(`${vkPrefix(id)}${key}`, value); },
         selectVk(id) {
             if (id === '') {
+                localStorage.setItem(sessionKey, '');
                 sessionStorage.removeItem(sessionKey);
                 return;
             }
             if (!isVkId(id)) throw new TypeError('Invalid VK save ID');
-            sessionStorage.setItem(sessionKey, id);
+            localStorage.setItem(sessionKey, id);
         },
     });
 })();

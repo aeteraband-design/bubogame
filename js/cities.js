@@ -11,7 +11,7 @@ const CITY_GLYPHS = {
 };
 const CITY_SHORT = {cartoons:'Мультики',geo:'Геогр.',lit:'Книги',art:'Арт',hp:'Поттер'};
 function freshRoute() {
-    return { current:0, unlocked:0, cleared:0, runs:CITIES.map(()=>({})), pending:false, prize:null };
+    return { current:0, unlocked:0, cleared:0, runs:CITIES.map(()=>({})), pending:false, prize:null, history:[], draw:null };
 }
 let route = freshRoute();
 function cityForTopic(id) { return CITIES.findIndex(c=>c.topics.includes(id)); }
@@ -33,6 +33,12 @@ function loadRoute(data) {
         route.cleared = Math.max(0,Math.min(CITIES.length,prev.cleared|0));
         route.pending = !!prev.pending;
         route.prize = route.pending && typeof prev.prize === 'string' ? prev.prize : null;
+        // RL_PRIZES загружается позже сценария восстановления профиля.
+        const parseWin = win => win && typeof win.key==='string' && Number.isFinite(win.at)
+            && Number.isFinite(new Date(win.at).getTime())
+            && (win.city===null || (Number.isInteger(win.city) && CITIES[win.city])) ? win : null;
+        route.history = Array.isArray(prev.history) ? prev.history.filter(parseWin) : [];
+        route.draw = parseWin(prev.draw);
         route.runs = CITIES.map((_,i)=>cityCounts(prev.runs[i]));
         collected = route.runs[route.current];
         hasWonGame = !!data.hasWonGame || route.pending;
