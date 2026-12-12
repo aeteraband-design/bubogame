@@ -139,7 +139,7 @@
             resumeMusic() {
                 if (flightFrame === frame && !document.hidden) AudioFX.resume();
             },
-            rewardText: '',
+            reward: null,
             complete() {
                 if (flightFrame !== frame || completed || step !== 'narrow') return;
                 completed = true;
@@ -155,7 +155,7 @@
                     if (initial) {
                         coinsAdd(PF_XP.tutorialCoins);
                         pfXpAdd(PF_XP.tutorial);
-                        this.rewardText = `+${PF_XP.tutorial} опыта и +${PF_XP.tutorialCoins} монет`;
+                        this.reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins };
                     }
                     window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Собирай темы и копи опыт.' };
                 }
@@ -218,6 +218,9 @@ function startLesson() {
     const controls = document.getElementById('tutorialControls');
     const bubble = overlay.querySelector('.lg-say'), bubbleBody = bubble.firstElementChild;
     const status = document.getElementById('tutorialProgress');
+    const cue = document.getElementById('lessonCue');
+    const rewardRow = document.getElementById('lessonReward');
+    let cueTimer;
     const progressBar = document.getElementById('tutorialBar');
     const launch = document.getElementById('tutorialLaunch');
     const next = document.getElementById('tutorialContinue');
@@ -243,15 +246,15 @@ function startLesson() {
     const chapter = document.getElementById('lessonChapter');
     const portions = tutorialSession.portions;
     const pickups = {
-        heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Попробуй поймать следующее сердце.' },
-        music: { itemType:'music', intro:'Лови ноту! Собери значки всех четырёх тем города, чтобы крутить рулетку.', retry:'Поймай следующую ноту.' },
-        drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Поймай следующий коктейль.' },
-        drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Поймай следующий коктейль.', timer:()=>drunkTime },
-        food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Поймай следующий бургер.' },
-        overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Поймай следующий хот-дог.', timer:()=>overeatTime },
-        icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Поймай следующее мороженое.' },
-        freeze: { itemType:'icecream', intro:`С ${portions.ice}‑й порции крылья замёрзнут. В уроке хватит этой. Нажимай чаще!`, retry:'Поймай следующее мороженое.', timer:()=>freezeTime },
-        feather: { itemType:'stamina', intro:'Каждый взмах расходует силы. Перо вернёт до половины запаса. Лови!', retry:'Поймай следующее перо.' }
+        heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
+        music: { itemType:'music', intro:'Лови ноту! Собери значки всех четырёх тем города, чтобы крутить рулетку.', retry:'Лови следующую ноту!' },
+        drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
+        drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
+        food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Лови следующий бургер!' },
+        overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Лови следующий хот-дог!', timer:()=>overeatTime },
+        icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Лови следующее мороженое!' },
+        freeze: { itemType:'icecream', intro:`С ${portions.ice}‑й порции крылья замёрзнут. В уроке хватит этой. Нажимай чаще!`, retry:'Лови следующее мороженое!', timer:()=>freezeTime },
+        feather: { itemType:'stamina', intro:'Каждый взмах расходует силы. Перо вернёт до половины запаса. Лови!', retry:'Лови следующее перо!' }
     };
     const finishPickup = { itemType: 'tutorialFinish' };
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
@@ -271,6 +274,28 @@ function startLesson() {
     const ease = t => t*t*(3-2*t);
     let previousSize = null;
 
+    // Одна строка над игровым полем для всех пропусков. Финиш остаётся до выбора игрока.
+    function hideCue() {
+        clearTimeout(cueTimer);
+        cue.classList.remove('visible');
+    }
+
+    function showCue(text, icon, color, final = false) {
+        clearTimeout(cueTimer);
+        cue.style.setProperty('--accent', color);
+        cue.querySelector('i').className = 'fa-solid ' + icon;
+        cue.querySelector('strong').textContent = text;
+        const reward = final && tutorialSession.reward;
+        rewardRow.hidden = !reward;
+        if (reward) {
+            const [xp, coins] = rewardRow.querySelectorAll('b');
+            xp.textContent = '+' + reward.xp + ' опыта';
+            coins.textContent = '+' + reward.coins + ' монет';
+        }
+        cue.classList.add('visible');
+        if (!final) cueTimer = setTimeout(hideCue, 1800);
+    }
+
     function progress() {
         const done = step === 'done';
         const unit = done ? units.length-1 : units.findIndex(u=>u[2].includes(step));
@@ -284,8 +309,8 @@ function startLesson() {
         if (step === 'narrow') detail = finishReady ? '. Пересеки финиш' : `. Чистых ${clean} из 3`;
         status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Этап ${unit + 1} из ${units.length}. ${chapters[step]}${detail}`);
         chapter.firstElementChild.className='fa-solid fa-'+icon;
-        chapter.querySelector('strong').textContent=done ? 'Обучение пройдено' : title;
-        chapter.querySelector('span').textContent=done ? 'Готово!' : (unit+1)+' / '+units.length;
+        chapter.querySelector('strong').textContent=title;
+        chapter.querySelector('span').textContent=(unit+1)+' / '+units.length;
         chapter.style.setProperty('--tone',['#FFB36B','#FF839E','#54E6D1','#FFB36B','#82E6FF','#71ECB4','#D5ACFF','#FFD36A'][unit]);
         overlay.dataset.step = step;
     }
@@ -331,6 +356,7 @@ function startLesson() {
     }
 
     function showSpeech(text, acknowledge) {
+        hideCue();
         const speech = currentNotice ? bubbleText.textContent + ' ' + text : text;
         const formatted = speech.replace(/(^|[^\p{L}\p{N}_])((?:(?:а|и|в|во|к|ко|с|со|у|о|об|от|до|за|по|из|на|для|без|над|под|при|про)(?: +|\u00a0))+)(?=[«„“"\p{L}\p{N}])/giu,
             (_, delimiter, words) => delimiter + words.replace(/ +/g, '\u00a0'));
@@ -392,6 +418,7 @@ function startLesson() {
     }
 
     function change(nextStep) {
+        hideCue();
         step = nextStep;
         resetGroup();
         if (step !== 'done') tutorialSession.checkpoint(step);
@@ -400,7 +427,7 @@ function startLesson() {
     function finishLesson() {
         startFlight.hidden = !tutorialSession.canStartFlight;
         change('done');
-        speak(tutorialSession.rewardText ? 'Обучение пройдено!\n' + tutorialSession.rewardText : 'Обучение пройдено! Отличный полёт. Дальше собирай темы и береги силы.');
+        showCue('Обучение пройдено!', 'fa-flag-checkered', '#FFD36A', true);
         mode = 'done';
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) vicConfetti(true);
         tutorialSession.playFinishSound();
@@ -508,7 +535,7 @@ function startLesson() {
         } else if (item.x + item.radius < owl.x - owl.radius) {
             pickupTag = null;
             const category = CATEGORIES[pickup.itemType];
-            if (category) showEffectHint('Учебный полёт', pickup.retry, category.color, category.faClass, 1250);
+            if (category && pickup.retry) showCue(pickup.retry, category.faClass, category.color);
         } else if (pickup.intro && !pickupExplained && item.x <= ahead && item.x + item.radius < width &&
                    (frame >= dialogueAfter || item.x <= owl.x + owl.radius + item.radius + 90)) {
             pickupExplained = true;
@@ -669,6 +696,7 @@ function startLesson() {
         freeze,
         pauseManually: tutorialSession.exit,
         dispose() {
+            hideCue();
             if (mode === 'done') vicConfetti(false);
             if (AudioFX.ctx && AudioFX.ctx.state !== 'closed') AudioFX.ctx.close().catch(() => {});
         }

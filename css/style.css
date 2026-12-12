@@ -272,15 +272,6 @@
         }
         .diff-ring { position: absolute; top: 6px; width: 14px; height: 14px; border-radius: 9999px; border: 2px solid var(--lvl); box-shadow: 0 0 10px var(--lvl); pointer-events: none; opacity: 0; animation: diffRing 0.9s ease-out forwards; z-index: 5; }
 
-        /* ===== Центральные подсказки (Бонус / Штраф / новый уровень) ===== */
-        @keyframes fxBannerAnim {
-            0%   { opacity: 0; transform: translate(-50%, -50%) scale(0.6); }
-            12%  { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
-            22%  { transform: translate(-50%, -50%) scale(1); }
-            82%  { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-            100% { opacity: 0; transform: translate(-50%, -62%) scale(1); }
-        }
-        .fx-banner { position: absolute; left: 50%; top: 30%; z-index: 70; pointer-events: none; text-align: center; max-width: 90%; animation: fxBannerAnim var(--dur, 2.4s) ease-out forwards; }
         /* Плашка жизней */
         .lives-max { box-shadow: 0 0 12px rgba(239, 68, 68, 0.6) !important; border-color: rgba(239, 68, 68, 0.95) !important; }
         @keyframes livesDangerPulse {
@@ -448,9 +439,7 @@
             animation: staminaSweep 1.1s linear forwards;
         }
         .fly-label-tag { transform-origin: left center; }
-        /* Подсказки, летящие шарики и центральные надписи растут вместе с интерфейсом на больших экранах */
 
-        .fx-banner { scale: var(--ui-zoom, 1); }
         /* Окна правил, настроек, поражения и победы на ПК — крупнее, как и меню */
         #rulesModal > div, #settingsModal > div, #gameOverModal > div, #victoryModal > .glass-panel { zoom: var(--menu-zoom, 1); }
         /* Окна не выходят за экран по высоте: отступ сверху и снизу, шапка и кнопки всегда видны, листается середина */

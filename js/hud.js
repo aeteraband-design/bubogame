@@ -83,28 +83,6 @@ function getDifficultyMultipliers() {
     return { speedMult: L.speedMult, targetSqueeze: L.targetSqueeze, musicTempoMult: L.musicTempoMult, level: L.name, color: L.color, idx: idx, negChance: L.negChance };
 }
 
-// Большая подсказка по центру экрана
-function showFxBanner(html, durMs) {
-    if (!fxLayer) return;
-    const el = document.createElement('div');
-    el.className = 'fx-banner';
-    el.style.setProperty('--dur', (durMs / 1000) + 's');
-    el.innerHTML = html;
-    fxLayer.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, durMs + 80);
-}
-
-// Подсказка «Штраф: ...» / «Бонус: ...»
-function showEffectHint(kind, text, color, icon, durMs) {
-    showFxBanner(`<div class="glass-panel rounded-2xl px-4 py-3 flex items-center space-x-3" style="border-color:${color};box-shadow:0 0 26px ${color}88">
-        <i class="fa-solid ${icon}" style="color:${color};font-size:24px"></i>
-        <div class="text-left">
-            <div class="font-black" style="font-size:10px;letter-spacing:.16em;color:${color}">${kind}</div>
-            <div class="text-white font-black" style="font-size:13px;line-height:1.25">${text}</div>
-        </div></div>`, durMs || 2200);
-}
-
-// Красивое событие: открыт новый уровень сложности
 // Запас сил вырос до 130%: звук, подсказка и вспышка плашки сил
 function triggerMaxStaminaUp() {
     AudioFX.playMaxStaminaChime();

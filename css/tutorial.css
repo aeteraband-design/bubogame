@@ -17,6 +17,45 @@
     z-index: 36;
     pointer-events: none;
 }
+#lessonCue {
+    --accent:#FFD36A;
+    position:absolute;
+    top:max(12%, calc(64px * var(--ui-zoom,1)));
+    left:50%;
+    transform:translateX(-50%);
+    width:max-content;
+    max-width:calc(100% - 12px);
+    visibility:hidden;
+    opacity:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:9px;
+    padding:12px clamp(24px, 10vw, 46px);
+    color:white;
+    background:linear-gradient(90deg, transparent, #170832ed 12% 88%, transparent);
+    text-shadow:0 2px 4px #0e0225;
+    text-align:center;
+}
+#lessonCue.visible {visibility:visible;opacity:1}
+#lessonReward[hidden] {display:none!important}
+#lessonCue > div, #lessonReward span {display:flex;align-items:center;justify-content:center;gap:9px}
+#lessonCue #lessonReward {gap:18px}
+#lessonCue #lessonReward span {font:800 13px/1.3 Onest,sans-serif;gap:6px;white-space:nowrap;}
+#lessonCue strong {font:900 clamp(14px,4vw,17px)/1.25 Onest,sans-serif;text-wrap:balance}
+#lessonCue i {font-size:21px;color:var(--accent);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent) 56%,transparent))}
+#lessonCue::before, #lessonCue::after {
+    content:'';position:absolute;inset:0 5% auto;height:1px;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 53%,transparent),transparent)
+}
+#lessonCue::after {top:auto;bottom:0}
+#lessonCue #lessonReward i {font-size:14px;filter:none}
+#lessonReward span:first-child i {--accent:#C6A0FF}
+@media (prefers-reduced-motion:no-preference) {
+    #lessonCue {transition:opacity .22s ease,visibility 0s linear .22s}
+    #lessonCue.visible {transition-delay:0s}
+}
 #gameContainer #tutorialOverlay .lg-say { z-index: 1; }
 #gameContainer #tutorialOverlay .lg-say-b { padding: 6px 11px; }
 #tutorialOverlay .lg-say-b > span { white-space: pre-line; overflow-wrap: anywhere; text-wrap: pretty; }
