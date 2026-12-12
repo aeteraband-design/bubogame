@@ -241,7 +241,7 @@ function pfMotionP(id, ph) {   // движение по фазе петли 0..1
 const PF_FR = new Map();   // кадры: ключ «сова|ширина|высота|масштаб» → { n, L, f: [холсты], next }
 const PF_Q = [];           // очередь дорисовки
 function pfFrames(id, W, H, k, px) {
-    const key = id + '|' + W + '|' + H + '|' + k;
+    const key = owlLook.plumage.id + '|' + owlLook.hat.id + '|' + id + '|' + W + '|' + H + '|' + k;
     let e = PF_FR.get(key);
     if (!e) {
         if (PF_FR.size >= 20) { const old = PF_FR.keys().next().value; PF_FR.delete(old); }
@@ -337,6 +337,7 @@ function pfPlateSync() {
     const rulesAction = needsTutorial ? lessonLabel.toUpperCase() : 'ОБУЧЕНИЕ';
     if (rulesLabel && rulesLabel.textContent !== rulesAction) rulesLabel.textContent = rulesAction;
     pfPlate.classList.toggle('hidden', !p); if (ss) ss.classList.toggle('has-prof', !!p);
+    owlLook = savedLook(p);
     if (!p) return;
     pfTheme(pfPlate, p.av);
     pfPlateCoins();
@@ -380,7 +381,7 @@ setInterval(pfPlateCoins, 400);
 window.addEventListener('resize', () => { pfPlateFit(); setTimeout(() => { pfPlateFit(); if (pfPlate) pfPaintAll(pfPlate); }, 120); });
 
 // ---- окно регистрации ----
-let auRoot = null, auMode = 'reg', auAv = 'normal';
+let auRoot = null, auMode = 'reg';
 let auVkId = '', auVkClose = null, auVkReturn = 'reg';
 const AU_VK_SAVE_ERROR = 'Не удалось переключить профиль. Проверь настройки хранилища браузера и попробуй снова.';
 function auBuild() {
@@ -392,8 +393,7 @@ function auBuild() {
     auRoot.addEventListener('click', (e) => {
         const b = e.target.closest('[data-au]'); if (!b) return;
         const a = b.dataset.au;
-        if (a === 'av') { auAv = b.dataset.av; auRoot.querySelectorAll('.pf-avs .pf-av').forEach(x => x.classList.toggle('on', x === b)); const em = auRoot.querySelector('.au-emb .pf-av'); if (em) { em.dataset.av = auAv; em.style.setProperty('--g', pfAv(auAv).g); pfPaintAv(em); } pfTheme(document.getElementById('authWin'), auAv); try { Haptics.flap(); } catch (er) {} }
-        else if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
+        if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
         else if (a === 'go') auSubmit();
         else if (a === 'vk') auOpenVk(auMode);
         else if (a === 'vkRetry') auStartVk();
@@ -412,10 +412,9 @@ function auRender() {
     }
     const reg = auMode === 'reg';
     const tw = [[-44, -30, 8, 0], [46, -10, 7, .9], [38, 34, 6, 1.7]].map(([x, y, s, d]) => `<i class="pf-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
-    auRoot.innerHTML = `<div id="authWin" style="--pfC:${pfAv(reg ? auAv : 'normal').c};--pfL:${pfAv(reg ? auAv : 'normal').l};--pfS:${pfAv(reg ? auAv : 'normal').s}">
-        <div class="au-emb">${pfAvHTML(reg ? auAv : 'normal', 'round')}<div class="pf-ring"></div>${tw}</div>
+    auRoot.innerHTML = `<div id="authWin" style="--pfC:${pfAv('normal').c};--pfL:${pfAv('normal').l};--pfS:${pfAv('normal').s}">
+        <div class="au-emb">${pfAvHTML('normal', 'round')}<div class="pf-ring"></div>${tw}</div>
         <div class="pf-title"><b>${reg ? 'НОВЫЙ ИГРОК' : 'ВХОД'}</b><span>${reg ? 'Создай профиль совы: уровень, навыки и статистика будут копиться с каждым полётом' : 'Войди в свой профиль совы'}</span></div>
-        ${reg ? `<div class="pf-lbl">Выбери аватар</div><div class="pf-avs">${PF_AV.map(a => pfAvHTML(a.id, a.id === auAv ? 'on' : '', 'data-au="av"')).join('')}</div>` : ''}
         <div class="pf-fields">
             ${reg ? `<label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="auNick" type="text" maxlength="16" placeholder="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label>` : ''}
             <label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i><input id="auMail" type="email" maxlength="60" placeholder="${reg ? 'Почта' : 'Почта или никнейм'}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label>
@@ -540,7 +539,7 @@ async function auSubmit() {
     auBusy = true;
     const ph = await pfHash(pass);
     auBusy = false;
-    pfSet({ nick, mail, ph, av: auAv, created: Date.now(), vk: false, tutorialPending: true });
+    pfSet({ nick, mail, ph, av: 'normal', created: Date.now(), vk: false, tutorialPending: true });
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     closeAuth();
     pfWelcome(nick);
@@ -559,7 +558,6 @@ function openAuth(mode) {
     auBuild();
     auVkId = BuboStorage.activeVkId;
     auMode = auVkId ? 'vkNick' : mode || 'reg';
-    const p = pfGet(); auAv = p ? p.av : 'normal';
     auRender();
     auRoot.classList.remove('hidden');
 }
@@ -601,6 +599,7 @@ function pfBuild() {
         else if (a === 'shop') { closeProfile(); try { openShop(); } catch (er) {} }
         else if (a === 'quiz') { closeProfile(); try { openQuiz(); } catch (er) {} }
         else if (a.startsWith('sk:')) pfSkTap(a.slice(3));
+        else if (a === 'wardrobe') { closeProfile(); openShop(null, 3); }
         else if (a === 'av') { const p = pfGet(); if (!p) return; pfPendAv = b.dataset.av === p.av ? null : b.dataset.av; pfRenderHero(); pfRenderPane(); try { Haptics.flap(); } catch (er) {} }   // пока не сохранили — только примерка
         else if (a === 'avok') { const p = pfGet(); if (!p || !pfPendAv) return; p.av = pfPendAv; pfPendAv = null; pfSet(p); pfRenderHero(); pfRenderPane(); pfToast(document.getElementById('pfWin'), 'Аватар сохранён'); try { Haptics.powerup(); } catch (er) {} }
         else if (a === 'avno') { pfPendAv = null; pfRenderHero(); pfRenderPane(); }
@@ -614,7 +613,6 @@ function pfBuild() {
         }
     });
     pfRoot.addEventListener('input', (e) => { const f = e.target.closest('.pf-f'); if (f) f.classList.remove('bad'); });
-    pfRoot.querySelector('#pfTabs').addEventListener('scroll', pfTabsEdge, { passive: true });
     pfRoot.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' || e.target.tagName !== 'INPUT') return;
         e.preventDefault(); const id = e.target.id;
@@ -637,27 +635,11 @@ function pfRenderHero() {
 }
 function pfRenderTabs() {
     const t = document.getElementById('pfTabs'); if (!t) return;
-    const sl = t.scrollLeft;
     t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id === 'skills' && PG.pts > 0 ? `<b class="pf-dot">${PG.pts}</b>` : ''}</button>`).join('');
-    t.scrollLeft = sl;
-    pfTabsEdge();
-}
-// лента вкладок листается пальцем (как в правилах): у краёв, за которыми есть ещё вкладки, — мягкое затенение
-function pfTabsEdge() {
-    const t = document.getElementById('pfTabs'); if (!t) return;
-    t.classList.toggle('fl', t.scrollLeft > 2);
-    t.classList.toggle('fr', t.scrollLeft < t.scrollWidth - t.clientWidth - 2);
-}
-// выбранная вкладка целиком в ленте
-function pfTabReveal() {
-    const t = document.getElementById('pfTabs'), b = t && t.querySelector('.pf-tab.on'); if (!b) return;
-    const pad = 16, l = b.offsetLeft - pad, r = b.offsetLeft + b.offsetWidth + pad - t.clientWidth;
-    if (t.scrollLeft > l) t.scrollTo({ left: Math.max(0, l), behavior: 'smooth' });
-    else if (t.scrollLeft < r) t.scrollTo({ left: r, behavior: 'smooth' });
 }
 function pfShowTab(id) {
     if (!PF_TABS.some(x => x.id === id)) id = 'owl';
-    pfTab = id; pfSure = null; pfRenderTabs(); pfRenderPane(); pfTabReveal();
+    pfTab = id; pfSure = null; pfRenderTabs(); pfRenderPane();
     const pn = document.getElementById('pfPane'); if (pn) pn.scrollTop = 0;
 }
 function pfFmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
@@ -734,7 +716,7 @@ function pfRenderPane() {
     } else {
         const cur = pfAvCur(), dirty = cur !== p.av;
         const vk = !!BuboStorage.activeVkId;
-        h += `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-circle-user"></i>Аватар</div><div class="pf-avs">${PF_AV.map(a => pfAvHTML(a.id, a.id === cur ? 'on' : '', 'data-pf="av"')).join('')}</div>`
+        h += `<button type="button" class="look-link" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Одеть сову<i class="fa-solid fa-chevron-right"></i></button><div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-circle-user"></i>Настроение аватара</div><div class="pf-avs">${PF_AV.map(a => pfAvHTML(a.id, a.id === cur ? 'on' : '', 'data-pf="av"')).join('')}</div>`
             + `<div class="pf-avsave${dirty ? '' : ' hidden'}"><button type="button" class="no" data-pf="avno">Отмена</button><button type="button" class="ok" data-pf="avok"><i class="fa-solid fa-check"></i>СОХРАНИТЬ АВАТАР</button></div>`
             + `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-user"></i>Никнейм</div>`
             + `<div class="pf-row"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="pfNick" type="text" maxlength="16" value="${pfEsc(p.nick)}" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label><button type="button" class="pf-save" data-pf="nick" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div>`
@@ -850,7 +832,6 @@ function openProfile(tab) {
     pfRoot.classList.remove('hidden');
     pfRenderHero(); pfRenderPane();
     const w = document.getElementById('pfPane'); if (w) w.scrollTop = 0;
-    const t = document.getElementById('pfTabs'); if (t) { t.scrollLeft = 0; pfTabReveal(); pfTabsEdge(); }
     pfAnimOpen(pr);
 }
 function closeProfile() {

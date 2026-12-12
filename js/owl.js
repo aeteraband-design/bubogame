@@ -12,7 +12,7 @@ function spawnFlapParticles(x, y, flapKind, list) {
         }
         return;
     }
-    const flapColors = ['#A855F7', '#C084FC', '#E9D5FF', '#782CE9'];
+    const flapColors = owlLook.trail.colors;
     for (let i = 0; i < 4; i++) {
         const col = flapColors[i % flapColors.length];
         const isMote = (i === 0);
@@ -33,7 +33,7 @@ function spawnFlapParticles(x, y, flapKind, list) {
 }
 
 // Постоянные градиенты совы (в её собственных координатах): создаются один раз, а не на каждый кадр
-const OWL_G = {};
+
 function mkGrad(kind, a, stops) {
     const g = kind === 'r' ? ctx.createRadialGradient(a[0], a[1], a[2], a[3], a[4], a[5]) : ctx.createLinearGradient(a[0], a[1], a[2], a[3]);
     for (const st of stops) g.addColorStop(st[0], st[1]);
@@ -228,9 +228,11 @@ const owl = {
         ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
         ctx.shadowBlur = 2.5;
 
+        const OWL_G = owlFeathers();
+        const { ink, spot } = owlLook.plumage;
         const tailGrad = OWL_G.tail || (OWL_G.tail = mkGrad('l', [-8.5, 7.0, -16.5, 13.5], [[0, '#782CE9'], [0.55, '#5216BD'], [1, '#2B0762']]));
         ctx.fillStyle = tailGrad;
-        ctx.strokeStyle = '#1D0542';
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 1.0 / 1.04;   // с учётом масштаба хвоста — контур такой же, как на теле
 
         ctx.beginPath();
@@ -259,7 +261,7 @@ const owl = {
         const bodyGrad = OWL_G.body || (OWL_G.body = mkGrad('r', [-3, -10, 2, -3, -10, 28], [[0, '#9248FB'], [0.5, '#6A20D4'], [1, '#30066B']]));
         ctx.fillStyle = bodyGrad;
         
-        ctx.strokeStyle = '#1D0542';
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 1.0;
 
         ctx.beginPath();
@@ -293,7 +295,7 @@ const owl = {
         const breastGrad = OWL_G.breast || (OWL_G.breast = mkGrad('l', [0, -3, 2, 17], [[0, '#FFFFFF'], [0.65, '#FFFDF8'], [1, '#EDE5F8']]));
         ctx.fillStyle = breastGrad;
         
-        ctx.strokeStyle = '#1D0542';
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 1.0;
 
         ctx.beginPath();
@@ -312,7 +314,7 @@ const owl = {
         ctx.stroke();
         ctx.restore();
 
-        ctx.fillStyle = '#481387';
+        ctx.fillStyle = spot;
         const breastDots = [
             { x: 9.0, y: 4.3, rx: 0.95, ry: 0.65 },     // все точки на ~1 пиксель ближе к правому краю пузика
             { x: 10.2, y: 7.0, rx: 1.05, ry: 0.70 },
@@ -341,7 +343,7 @@ const owl = {
         ctx.ellipse(footX + 0.9, footBaseY + 0.9, 2.1, 0.95, 0.38, 0, Math.PI * 2);   // второй палец, чуть ниже
         ctx.ellipse(footX - 1.1, footBaseY + 0.4, 1.2, 0.85, -0.2, 0, Math.PI * 2);   // маленький задний палец
         // тонкий тёмный контур, как у всего тела: сначала обводка, поверх заливка — остаётся только внешний край без линий внутри
-        ctx.strokeStyle = '#1D0542'; ctx.lineWidth = 2.0; ctx.lineJoin = 'round';
+        ctx.strokeStyle = ink; ctx.lineWidth = 2.0; ctx.lineJoin = 'round';
         ctx.stroke();
         ctx.fill();
 
@@ -367,7 +369,7 @@ const owl = {
 
         const wingGrad = OWL_G.wing || (OWL_G.wing = mkGrad('l', [6, -4, -22, 4], [[0, '#7C2CE8'], [0.5, '#5216AC'], [1, '#2E0868']]));
         ctx.fillStyle = wingGrad;
-        ctx.strokeStyle = '#20044A';
+        ctx.strokeStyle = ink;
         ctx.lineWidth = 1.0 / 1.02;   // контур такой же тонкий, как на теле
         ctx.save();
         ctx.translate(-5.0, 0.8); ctx.scale(1.016, 1.03); ctx.translate(5.0, -0.8);   // крыло чуть шире по краю — внешний силуэт остаётся прежним
@@ -402,7 +404,7 @@ const owl = {
         ctx.quadraticCurveTo(-4.84, -3.66, -12.59, 0.47);   // вплотную к верхнему контуру крыла
         ctx.stroke();
 
-        ctx.strokeStyle = 'rgba(32, 4, 75, 0.7)';
+        ctx.strokeStyle = ink + 'B3';
         ctx.lineWidth = 1.0; ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(-0.8, 0.5); ctx.lineTo(-9.5, 2.0);
@@ -429,7 +431,7 @@ const owl = {
         ctx.closePath();
         ctx.fill();
         // тонкий контур клюва в тон контуру тела (без линии у основания, где клюв примыкает к голове)
-        ctx.strokeStyle = '#1D0542'; ctx.lineWidth = 1.0 / beakK; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';   // без круглых концов у основания — не налезает на контур
+        ctx.strokeStyle = ink; ctx.lineWidth = 1.0 / beakK; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';   // без круглых концов у основания — не налезает на контур
         ctx.beginPath();
         ctx.moveTo(11.2, -4.0);
         ctx.quadraticCurveTo(15, -3.3, 18.3, -0.6);
@@ -444,10 +446,11 @@ const owl = {
         ctx.stroke();
         ctx.restore();
 
+        drawOwlHat(ctx, owlLook.hat.id);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
         const eyeS = (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
         ctx.translate(5.2, -4.0); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4.0);
-        ctx.fillStyle = '#2F065A';
+        ctx.fillStyle = ink;
         ctx.beginPath(); ctx.arc(5.2, -4.0, 7.8, 0, Math.PI * 2); ctx.fill();
 
         ctx.fillStyle = '#FFF8E1';

@@ -8,14 +8,14 @@
     const rowDef = (k, t, s, i, c, unit) => ({ k, t, s, i, c, unit });
 
     const TABS = [
+        { id: 'game', name: 'Игра', icon: 'fa-gamepad' },
         { id: 'themes', name: 'Темы', icon: 'fa-layer-group' },
+        { id: 'quiz', name: 'Вопросы', icon: 'fa-circle-question' },
+        { id: 'test', name: 'Тест', icon: 'fa-flask' },
         { id: 'food', name: 'Еда', icon: 'fa-burger' },
         { id: 'drinks', name: 'Напитки', icon: 'fa-martini-glass-citrus' },
         { id: 'cold', name: 'Холод', icon: 'fa-snowflake' },
-        { id: 'bonus', name: 'Бонусы', icon: 'fa-star' },
-        { id: 'game', name: 'Игра', icon: 'fa-gamepad' },
-        { id: 'quiz', name: 'Вопросы', icon: 'fa-circle-question' },
-        { id: 'test', name: 'Тест', icon: 'fa-flask' }
+        { id: 'bonus', name: 'Бонусы', icon: 'fa-star' }
     ];
     const ROWS = {
         quiz: [],
@@ -48,7 +48,7 @@
             rowDef('crystalFreq', 'Опасные трубы / Водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1-1-2-2-3-3 по уровням', 'раз за уровень', '2 раза за уровень'][n] || ''),
         ]
     };
-    let tab = 'themes';
+    let tab = 'game';
 
     function themeRows() {
         return Object.keys(ADMIN_DEFAULTS.themes).map((k) => {
@@ -70,7 +70,7 @@
         </div>`;
     }
     function renderTabs() {
-        tabsEl.innerHTML = TABS.map((t) => `<button type="button" class="adm-tab${t.id === tab ? ' on' : ''}" data-tab="${t.id}"><i class="fa-solid ${t.icon}"></i><span>${t.name}</span></button>`).join('');
+        tabsEl.innerHTML = TABS.map((t) => `<button type="button" class="adm-tab${t.id === tab ? ' on' : ''}" aria-pressed="${t.id === tab}" data-tab="${t.id}"><i class="fa-solid ${t.icon}"></i><span>${t.name}</span></button>`).join('');
     }
     function themesTotal() { return Object.keys(ADMIN_CFG.themes).reduce((a, k) => a + ADMIN_CFG.themes[k], 0); }
     // ===== Вкладка «Тест»: сова на звёздном небе — накидываем эффекты (можно несколько сразу) и смотрим, как она выглядит в игре =====
@@ -82,7 +82,7 @@
     function renderTest() {
         body.innerHTML = '<div class="adm-prev"><canvas id="admPrevCv"></canvas></div>'
             + '<div class="adm-effs">' + T_EFFECTS.map((e) => `<button type="button" class="adm-chk${pv.on[e[0]] ? ' on' : ''}" data-e="${e[0]}"><span class="adm-box"><i class="fa-solid fa-check"></i></span><i class="fa-solid ${e[2]} adm-ei"></i><span>${e[1]}</span></button>`).join('') + '</div>'
-            + '<div class="adm-prev-reset"><button type="button" class="adm-chip-reset" data-e="reset"><i class="fa-solid fa-rotate-left"></i> Сбросить всё</button></div>';
+            + '<div class="adm-prev-reset"><button type="button" class="adm-chip-reset" data-e="reset"><i class="fa-solid fa-rotate-left"></i> Снять эффекты</button></div>';
         body.scrollTop = 0; prevStart();
     }
     function prevStop() { if (pv.raf) cancelAnimationFrame(pv.raf); pv.raf = 0; }
@@ -151,19 +151,31 @@
         }
     }
     function renderBody() {
-        const rb = $('admReset'); if (rb) rb.style.display = (tab === 'test' || tab === 'quiz') ? 'none' : '';
+        toggleResets(false);
         if (tab === 'test') { renderTest(); return; }
         if (tab === 'quiz') { prevStop(); body.innerHTML = ROWS.quiz.map(rowHtml).join('') + (typeof quizAdminHtml === 'function' ? quizAdminHtml() : ''); body.scrollTop = 0; if (typeof quizAdminMount === 'function') quizAdminMount(body); return; }
         prevStop();
         const rows = tab === 'themes' ? themeRows() : ROWS[tab];
         let h = '';
         if (tab === 'themes') h += `<div class="adm-sum"><span>Всего тем для победы</span><b id="admTotal">${themesTotal()}</b></div>`;
+        if (tab === 'game') {
+            h += `<div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
+                <button data-g="coins"><i class="fa-solid fa-coins"></i>+1 000 монет</button>
+                <button data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень</button>
+                <button data-g="spin1"><i class="fa-solid fa-dice"></i>+1 вращение</button>
+                <button data-g="spin5"><i class="fa-solid fa-dice"></i>+5 вращений</button>
+            </div>`;
+        }
         h += rows.map(rowHtml).join('');
-        if (tab === 'game') h += `<div class="adq-acts"><button type="button" class="adq-btn" data-g="coins"><i class="fa-solid fa-coins"></i>+1000 монет</button><button type="button" class="adq-btn" data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень совы</button></div>`
-            + `<div class="adq-acts"><button type="button" class="adq-btn" data-g="spin1"><i class="fa-solid fa-dice"></i>+1 вращение рулетки</button><button type="button" class="adq-btn" data-g="spin5"><i class="fa-solid fa-dice"></i>+5 вращений</button></div>`
-            + `<div class="adq-acts"><button type="button" class="adq-btn" data-g="out"><i class="fa-solid fa-right-from-bracket"></i>Выйти из админки</button></div>`;
+        if (tab === 'game') h += `<div class="adm-actions"><button data-g="out"><i class="fa-solid fa-right-from-bracket"></i>Выйти из админки</button></div>`;
         body.innerHTML = h;
+        if (tab === 'game') renderStats();
         body.scrollTop = 0;
+    }
+    function renderStats() {
+        const stats = body.querySelector('.adm-stats');
+        if (stats) stats.innerHTML = [['Монеты', pfFmt(coinsGet())],['Уровень', PG.lvl],['Вращения',rouletteSpins]]
+            .map(([label,n]) => `<div><span>${label}</span><b>${n}</b></div>`).join('');
     }
     function refreshRow(k) {
         const rows = tab === 'themes' ? themeRows() : ROWS[tab];
@@ -248,18 +260,20 @@
     function admResetCfg() { try { window.applyAdminConfig(ADMIN_DEFAULTS); renderBody(); } catch (er) {} }
     function admTwoTap(id, label, run) {
         const b = $(id); if (!b) return; let sure = false, t = 0;
+        b.dataset.label = label;
         b.addEventListener('click', (e) => {
             e.stopPropagation();
             const lbl = b.querySelector('span');
-            if (!sure) { sure = true; b.classList.add('sure'); lbl.textContent = 'ТОЧНО?'; clearTimeout(t); t = setTimeout(() => { sure = false; b.classList.remove('sure'); lbl.textContent = label; }, 3000); return; }
+            if (!sure || !b.classList.contains('sure')) { sure = true; b.classList.add('sure'); lbl.textContent = 'ТОЧНО?'; clearTimeout(t); t = setTimeout(() => { sure = false; b.classList.remove('sure'); lbl.textContent = label; }, 3000); return; }
             sure = false; clearTimeout(t); b.classList.remove('sure');
             run();
+            renderStats();
             lbl.textContent = 'ГОТОВО'; setTimeout(() => { if (lbl.textContent === 'ГОТОВО') lbl.textContent = label; admResetSync(); }, 1500);
             admResetSync();
         });
     }
     admTwoTap('admAttBtn', 'ПРОГРЕСС', admResetProgress);
-    admTwoTap('admCfgBtn', 'АДМИНКА', admResetCfg);
+    admTwoTap('admCfgBtn', 'НАСТРОЙКИ', admResetCfg);
     admTwoTap('admAllBtn', 'ВСЁ', () => {
         admResetCfg(); admResetProgress();
         try { if (typeof profResetAll === 'function') profResetAll(); } catch (er) {}
@@ -282,19 +296,26 @@
     // вкладка «Игра»: вернуть дневные попытки, тестовые монеты, выход
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-g]'); if (!b || tab !== 'game') return;
-        if (b.dataset.g === 'att') { attempts = Math.max(attempts, MAX_ATTEMPTS); zeroDay = ''; try { StorageManager.save(); updateHUDAll(); } catch (er) {} b.innerHTML = '<i class="fa-solid fa-check"></i>Попытки: ' + attempts; }
-        else if (b.dataset.g === 'lvl') { if (typeof profAdminLevel === 'function') profAdminLevel(); b.innerHTML = '<i class="fa-solid fa-check"></i>Уровень: ' + (typeof PG !== 'undefined' ? PG.lvl : ''); }
-        else if (b.dataset.g === 'coins') { if (typeof coinsAdd === 'function') coinsAdd(1000); b.innerHTML = '<i class="fa-solid fa-check"></i>Монет: ' + (typeof coinsGet === 'function' ? coinsGet() : ''); }
-        else if (b.dataset.g === 'spin1' || b.dataset.g === 'spin5') {   // попытки вращения рулетки себе
+        if (b.dataset.g === 'lvl') profAdminLevel();
+        else if (b.dataset.g === 'coins') { coinsAdd(1000); pfPlateCoins(); }
+        else if (b.dataset.g === 'spin1' || b.dataset.g === 'spin5') {
             rouletteSpins = Math.min(99, rouletteSpins + (b.dataset.g === 'spin5' ? 5 : 1));
-            try { rwUpdateUI(); StorageManager.save(); } catch (er) {}
-            b.innerHTML = '<i class="fa-solid fa-check"></i>Вращений: ' + rouletteSpins;
-        }
-        else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); }
+            rwUpdateUI();
+            StorageManager.save();
+        } else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); return; }
+        renderStats();
+        admResetSync();
     });
-    // вкладка «Вопросы»: сброс показанных и портал прямо сейчас (для проверки)
+    // Сброс дня и истории вопросов — по второму нажатию.
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-q]'); if (!b || tab !== 'quiz') return;
+        if (!b.dataset.confirm) {
+            const label = b.innerHTML;
+            b.dataset.confirm = '1';
+            b.textContent = 'Точно сбросить?';
+            setTimeout(() => { delete b.dataset.confirm; b.innerHTML = label; }, 3000);
+            return;
+        }
         if (b.dataset.q === 'reset') { quizResetSeen(); renderBody(); }
         else if (b.dataset.q === 'today') { quizResetDay(); renderBody(); }
     });
@@ -334,17 +355,15 @@
     ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => body.addEventListener(ev, stopHold));
     body.addEventListener('click', (e) => { if (e.target.closest('.adm-step button')) e.preventDefault(); });
 
-    // Сброс к стандартным (с подтверждением вторым нажатием)
-    const resetBtn = $('admReset'); let sure = false, sureT = null;
-    resetBtn.addEventListener('click', () => {
-        if (!sure) {
-            sure = true; resetBtn.classList.add('sure'); resetBtn.querySelector('span').textContent = 'Точно?';
-            sureT = setTimeout(() => { sure = false; resetBtn.classList.remove('sure'); resetBtn.querySelector('span').textContent = 'Сбросить'; }, 3000);
-            return;
-        }
-        clearTimeout(sureT); sure = false; resetBtn.classList.remove('sure'); resetBtn.querySelector('span').textContent = 'Сбросить';
-        window.applyAdminConfig(ADMIN_DEFAULTS); renderBody();
-    });
+    function toggleResets(show) {
+        $('admResets').hidden = !show;
+        $('admReset').setAttribute('aria-expanded', String(show));
+        if (!show) modal.querySelectorAll('.adm-resets .sure').forEach(b => {
+            b.classList.remove('sure');
+            b.querySelector('span').textContent = b.dataset.label;
+        });
+    }
+    $('admReset').addEventListener('click', () => toggleResets($('admResets').hidden));
 
     const openReal = () => { try { AudioFX.resume(); } catch (er) {} renderTabs(); renderBody(); modal.classList.remove('hidden'); try { admResetSync(); } catch (er) {} };
     // вход по логину и паролю (запоминается на этом устройстве)

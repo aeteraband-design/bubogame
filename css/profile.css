@@ -156,26 +156,17 @@ html.menu-pc #pfWin { max-width: calc(min(520px, 100vw - 48px) / var(--menu-zoom
 #pfWin .pf-ptschip.hidden { display: none; }
 
 /* вкладки — как в правилах: активная оранжевая */
-/* вкладки — лента, как в правилах: листается пальцем, у краёв мягкое затенение, активная оранжевая */
-@property --pfTL { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --pfTR { syntax: '<length>'; inherits: false; initial-value: 0px; }
-#pfWin .pf-tabs { position: relative; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: -8px -16px; padding: 8px 16px; scroll-padding: 0 16px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--pfTL), #000 calc(100% - var(--pfTR)), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 var(--pfTL), #000 calc(100% - var(--pfTR)), transparent 100%);
-    transition: --pfTL .25s ease, --pfTR .25s ease; }
-#pfWin .pf-tabs::-webkit-scrollbar { display: none; }
-#pfWin .pf-tabs.fl { --pfTL: 26px; }
-#pfWin .pf-tabs.fr { --pfTR: 26px; }
-#pfWin .pf-tab { flex: 0 0 auto; display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 12px; cursor: pointer;
-    border: 1px solid rgba(120, 44, 233, .5); background: rgba(120, 44, 233, .2); color: #d8c4ff; font: 800 12px/1.1 Onest, sans-serif; white-space: nowrap; letter-spacing: .01em;
-    transition: background .2s, color .2s, box-shadow .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
+#pfWin .pf-tabs {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;flex:none}
+#pfWin .pf-tab { position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:8px 0;border-radius:12px;cursor:pointer;
+    border:1px solid rgba(120,44,233,.5);background:rgba(120,44,233,.2);color:#d8c4ff;font:800 10px/1.1 Onest,sans-serif;
+    transition:background .2s,color .2s,box-shadow .2s,border-color .2s;-webkit-tap-highlight-color:transparent }
+@media(max-width:360px){ #pfWin .pf-tab {font-size:9px} }
 #pfWin .pf-tab i { font-size: 12.5px; color: var(--c); transition: color .2s; }
 #pfWin .pf-tab:active { transform: scale(.96); }
 #pfWin .pf-tab.on { background: linear-gradient(180deg, #FF9F1C, #FE7600); border-color: rgba(255, 214, 150, .85); color: #fff;
     box-shadow: 0 0 0 1px rgba(255, 190, 110, .35), 0 0 9px rgba(254, 118, 0, .7); text-shadow: 0 0 6px rgba(255, 200, 120, .6); }
 #pfWin .pf-tab.on i { color: #fff; }
-#pfWin .pf-tab .pf-dot { min-width: 17px; height: 17px; padding: 0 5px; margin-right: -4px; box-sizing: border-box; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
+#pfWin .pf-tab .pf-dot { position:absolute;right:2px;top:-4px;min-width:17px; height: 17px; padding: 0 5px; margin-right: -4px; box-sizing: border-box; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
     font: 900 10px/1 Onest, sans-serif; color: #fff; background: #A855F7; box-shadow: 0 0 8px rgba(168, 85, 247, .8); text-shadow: none; }
 #pfWin .pf-tab.on .pf-dot { background: #fff; color: #FE7600; box-shadow: none; }
 

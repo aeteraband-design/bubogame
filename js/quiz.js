@@ -721,30 +721,27 @@ function quizMenuBadge() {
             + '#adminModal .adq-o b{flex:0 0 18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font:900 10px Onest,sans-serif;color:#fff}'
             + '#adminModal .adq-o.ok{background:rgba(34,197,94,.16);border-color:rgba(34,197,94,.7);color:#fff;font-weight:800}'
             + '#adminModal .adq-o.ok i{margin-left:auto;color:#22C55E}'
-            + '#adminModal .adq-filt{display:flex;flex-direction:column;gap:6px;padding:2px 0;min-width:0;max-width:100%;flex:0 0 auto}'
-            + '#adminModal .adq-row{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;min-width:0;max-width:100%}'
-            + '#adminModal .adq-row::-webkit-scrollbar{display:none}'
-            + '#adminModal .adq-f{flex:0 0 auto;display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;font:800 11px Onest,sans-serif;color:var(--fc);background:rgba(255,255,255,.04);border:1px solid color-mix(in srgb,var(--fc) 45%,transparent);cursor:pointer;white-space:nowrap}'
-            + '#adminModal .adq-f b{font-weight:900;color:rgba(237,229,248,.6)}'
-            + '#adminModal .adq-f.on{background:color-mix(in srgb,var(--fc) 22%,transparent);border-color:var(--fc);box-shadow:0 0 8px color-mix(in srgb,var(--fc) 40%,transparent)}'
             + '#adminModal .adq-cnt{font:700 11px Onest,sans-serif;color:rgba(196,161,255,.75);flex:0 0 auto}'
             + '#adminModal .adq-list{display:flex;flex-direction:column;gap:10px;flex:0 0 auto}'
             + '#adminModal .adq-more{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;font:700 12px Onest,sans-serif;color:rgba(196,161,255,.75);flex:0 0 auto}';
         document.head.appendChild(st);
     } catch (e) {}
 })();
-// админка «Вопросы»: сверху фильтры по темам (листаются вбок) и уровням, список подгружается порциями при прокрутке
+// админка «Вопросы»: сверху фильтры по темам и уровням, список подгружается порциями при прокрутке
 const QZA = { th: 'all', lv: '', shown: 0, list: [] };
 function quizAdminHtml() {
     const seen = quizSeen();
-    const chips = [{ id: 'all', name: 'Все', col: '#C4A1FF', icon: 'fa-list' }].concat(QZ_THEMES.filter(t => t.id !== 'all'), [{ id: 'misc', name: 'Разное', col: '#94A3B8', icon: 'fa-shuffle' }])
-        .map(t => { const n = t.id === 'all' ? QUIZ_QUESTIONS.length : QUIZ_QUESTIONS.filter(q => q.theme === t.id).length;
-            return `<button type="button" class="adq-f${QZA.th === t.id ? ' on' : ''}" data-qf="${t.id}" style="--fc:${t.col}"><i class="fa-solid ${t.icon}"></i>${t.name}<b>${n}</b></button>`; }).join('');
-    const lvls = [{ id: '', name: 'Любой', col: '#C4A1FF' }].concat(QZ_LEVELS).map(l => `<button type="button" class="adq-f${QZA.lv === l.id ? ' on' : ''}" data-ql="${l.id}" style="--fc:${l.col}">${l.name}${l.coins ? ' · ' + l.coins : ''}</button>`).join('');
+    const topics = [{id:'all',name:'Все темы'}, ...QZ_THEMES.filter(t=>t.id!=='all'), {id:'misc',name:'Разное'}];
+    const chips = topics.map(t => {
+        const n = t.id === 'all' ? QUIZ_QUESTIONS.length : QUIZ_QUESTIONS.filter(q => q.theme === t.id).length;
+        return n ? `<option value="${t.id}" ${QZA.th === t.id ? 'selected':''}>${t.name} · ${n}</option>` : '';
+    }).join('');
+    const lvls = [{id:'',name:'Все сложности'}, ...QZ_LEVELS].map(l =>
+        `<option value="${l.id}" ${QZA.lv===l.id ? 'selected':''}>${l.name}</option>`).join('');
     return `<div class="adm-sum"><span>Вопросов в базе / уже показано</span><b>${QUIZ_QUESTIONS.length} / ${seen.filter(id => QUIZ_QUESTIONS.some(q => q.id === id)).length}</b></div>`
         + `<div class="adq-acts"><button type="button" class="adq-btn pri" data-q="today"><i class="fa-solid fa-calendar-day"></i>Сбросить день</button>`
         + `<button type="button" class="adq-btn" data-q="reset"><i class="fa-solid fa-rotate-left"></i>Сбросить показанные</button></div>`
-        + `<div class="adq-filt"><div class="adq-row">${chips}</div><div class="adq-row">${lvls}</div></div>`
+        + `<div class="adq-filt"><select aria-label="Тема" data-filter="th">${chips}</select><select aria-label="Сложность" data-filter="lv">${lvls}</select></div>`
         + `<div id="adqCount" class="adq-cnt"></div><div id="adqList" class="adq-list"></div><div id="adqMore" class="adq-more"><i class="fa-solid fa-spinner fa-spin"></i>Загрузка…</div>`;
 }
 function qzAdminCard(q, n, seen) {
@@ -766,8 +763,6 @@ function qzAdminFilter(body) {
     QZA.shown = 0;
     const list = document.getElementById('adqList'); if (list) list.innerHTML = '';
     const c = document.getElementById('adqCount'); if (c) c.textContent = 'Найдено вопросов: ' + QZA.list.length;
-    body.querySelectorAll('[data-qf]').forEach(e => e.classList.toggle('on', e.dataset.qf === QZA.th));
-    body.querySelectorAll('[data-ql]').forEach(e => e.classList.toggle('on', e.dataset.ql === QZA.lv));
     qzAdminMore(body);
 }
 // вызывается админкой после вставки вкладки
@@ -775,10 +770,12 @@ function quizAdminMount(body) {
     qzAdminFilter(body);
     if (body.__adqBound) return;
     body.__adqBound = true;
-    body.addEventListener('click', (e) => {
-        const f = e.target.closest('[data-qf]'), l = e.target.closest('[data-ql]');
-        if (f) { QZA.th = f.dataset.qf; qzAdminFilter(body); }
-        else if (l) { QZA.lv = l.dataset.ql; qzAdminFilter(body); }
+    body.addEventListener('change', (e) => {
+        const field = e.target.dataset.filter;
+        if (field !== 'th' && field !== 'lv') return;
+        QZA[field] = e.target.value;
+        qzAdminFilter(body);
+        body.scrollTop = 0;
     });
     // подгрузка при прокрутке: когда до конца списка остаётся меньше экрана
     body.addEventListener('scroll', () => {

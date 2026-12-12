@@ -156,7 +156,8 @@ const SHOP_ITEMS = [
 const SHOP_GROUPS = [
     { name: 'Помощь', icon: 'fa-heart', keys: ['a1', 'life', 'refill'] },
     { name: 'В запас', icon: 'fa-box-open', keys: ['shield', 'speed', 'slow', 'shazam'] },
-    { name: 'Бонусы', icon: 'fa-star', keys: ['hearts', 'stamina', 'spin'] }
+    { name: 'Бонусы', icon: 'fa-star', keys: ['hearts', 'stamina', 'spin'] },
+    { name: 'Облик', icon: 'fa-shirt', keys: [] }
 ];
 let shRoot = null, shSure = null, shSureT = 0, shGroup = 0;
 function shopBuild() {
@@ -169,7 +170,7 @@ function shopBuild() {
             <div class="sh-emb"><div class="sh-glow"></div><div class="sh-ring"></div><div class="sh-core"><i class="fa-solid fa-store"></i></div>${tw}</div>
             <div></div></div>
         <button type="button" class="sh-x" data-sh="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-        <div class="sh-title"><b>ЛАВКА</b><span>Обменивай монеты на попытки и бонусы</span></div>
+        <div class="sh-title"><b>ЛАВКА</b><span>Помощь в полёте и образы для совы</span></div>
         <div class="sh-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div>
         <div class="sh-grid" id="shGrid"></div>
         <div class="sh-foot">
@@ -185,9 +186,12 @@ function shopBuild() {
             clearTimeout(shSureT);
             shSure = null;
             shGroup = Number(tab.dataset.group);
+            resetFitting();
             shopRender();
             return;
         }
+        const choice = e.target.closest('[data-fit]');
+        if (choice && shGroup === 3) { fitAction(choice.dataset.fit); return; }
         const b = e.target.closest('[data-sh]'); if (!b) return;
         const a = b.dataset.sh;
         if (a === 'close') closeShop();
@@ -208,6 +212,8 @@ function shopRender() {
     document.getElementById('shCoinsN').textContent = String(c);
     shRoot.querySelectorAll('[data-group]').forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === shGroup)));
     g.classList.toggle('stock', shGroup === 1);
+    shRoot.classList.toggle('fitting', shGroup === 3);
+    if (shGroup === 3) { renderFitting(g); return; }
     g.innerHTML = SHOP_GROUPS[shGroup].keys.map(key => {
         const it = SHOP_ITEMS.find(item => item.key === key);
         const why = it.can ? it.can() : (it.pend && pend[it.key] ? 'own' : '');
@@ -255,10 +261,10 @@ function shopTap(key) {
         setTimeout(() => t.remove(), 1900);
     }
 }
-function openShop(e) {
+function openShop(e, group = 0) {
     if (e) e.stopPropagation();
     try { AudioFX.resume(); } catch (er) {}
-    shopBuild(); clearTimeout(shSureT); shGroup = 0; shSure = null; shopRender();
+    shopBuild(); clearTimeout(shSureT); shGroup = group; shSure = null; resetFitting(); shopRender();
     try { const el = document.getElementById('shEarn'); if (el) el.classList.toggle('gone', BuboStorage.getItem('bubo_shop_earn_hidden') === '1'); } catch (er) {}
     try { const w = document.getElementById('shWin'); if (w) w.scrollTop = 0; } catch (er) {}
     shRoot.classList.remove('hidden');
@@ -267,6 +273,7 @@ function openShop(e) {
 }
 function closeShop(e) {
     if (e) e.stopPropagation();
+    resetFitting();
     if (shRoot) shRoot.classList.add('hidden');
     shSure = null; shopSyncBtn();
     try { if (AudioFX.mode === 'shop' || AudioFX._pendMode === 'shop') AudioFX.setMode('menu', { fade: true }); } catch (er) {}

@@ -99,4 +99,47 @@
 #adminModal .adm-resets button i { font-size: 15px; }
 #adminModal .adm-resets button:active { transform: scale(.96); }
 #adminModal .adm-resets button.sure { color: #fff; background: var(--c); }
-#adminModal #admReset { display: none; }   /* настройки админки сбрасывает кнопка «Админка» в блоке «Сбросить» */
+#adminModal .adm-resets[hidden]{display:none}
+#adminModal .adm-head{flex:none;padding-bottom:10px}
+#adminModal .adm-head #admClose{position:static!important}
+#adminModal .adm-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;overflow:visible}
+#adminModal .adm-tab{flex-direction:column;justify-content:center;gap:4px;padding:7px 0;font:800 10px/1.1 Onest,sans-serif}
+#adminModal .adm-tab i{font-size:13px}
+#adminModal .adm-tab.on{box-shadow:0 0 9px #fe760052}
+#adminModal .adm-txt b,#adminModal .adm-unit{white-space:normal;overflow-wrap:anywhere}
+#adminModal #admBody{gap:7px;padding:0}
+#adminModal .adm-stats,#adminModal .adm-actions{display:grid;gap:7px;flex:none;grid-template-columns:repeat(2,minmax(0,1fr))}
+#adminModal .adm-stats{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 0;border-radius:14px;background:linear-gradient(100deg,#fe760027,#782ce935);border:1px solid #fe9a4255}
+#adminModal .adm-stats div{display:grid;justify-items:center;gap:3px;color:#dabffb;font:700 11px/1.25 Onest,sans-serif}
+#adminModal .adm-stats div+div{border-left:1px solid #f6e1ff33}
+#adminModal .adm-stats b{font:900 17px/1.2 Onest,sans-serif;color:#fff}
+#adminModal .adm-stats div:first-child b,#adminModal [data-g=coins] i{color:#ffd054}
+#adminModal .adm-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;border:1px solid #7443b6;background:#361460;color:white;border-radius:12px;font:800 12px Onest,sans-serif}
+#adminModal .adm-actions button:active,#adminModal #admReset[aria-expanded=true]{background:#67349c}
+#adminModal .adm-actions [data-g=out]{grid-column:1/-1;background:transparent;color:#d6b7ff;border-color:#70449a80}
+#adminModal .adm-resets button{font-size:10px;letter-spacing:0}
+#adminModal .adm-prev,#adminModal .adm-effs,#adminModal .adm-prev-reset{flex-shrink:0}
+#adminModal .adm-effs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#adminModal .adm-chk{padding:9px 6px;gap:5px;font-size:11px;overflow-wrap:anywhere}
+@media(max-width:365px){
+    #adminModal .adm-panel{padding:10px;gap:8px}
+    #adminModal .adm-row{gap:6px;padding:7px}
+    #adminModal .adm-txt b,#adminModal .adm-actions button{font-size:11px}
+    #adminModal .adm-chk .adm-ei{display:none}
+    #adminModal .adm-resets button{font-size:9px}
+}
+@media(max-height:500px){
+    #adminModal .adm-tab{flex-direction:row;font-size:10px}
+    #adminModal .adm-panel{gap:5px}
+    #adminModal .adm-head{padding-bottom:4px}
+}
+
+#adminModal .adq-filt{flex:none;display:grid;grid-template-columns:1.15fr 1fr;gap:7px}
+#adminModal .adq-filt select{min-width:0;width:100%;height:39px;background:#281146;color:#e5cfff;font:800 12px Onest,sans-serif;border:1px solid #7741ab;border-radius:12px;padding:0 6px}
+#adminModal #admBody .adq-head{flex-wrap:wrap}
+#adminModal #admBody .adq-opts{grid-template-columns:repeat(2,minmax(0,1fr))}
+#adminModal #admBody .adq-o span,#adminModal #admBody .adq-q{min-width:0;overflow-wrap:anywhere}
+#adminModal #admBody .adq-btn{font-size:11px;min-height:44px;padding:6px}
+#adminModal #admBody .adq-btn.pri{box-shadow:none;background:#401967;border-color:#9763cd}
+#adminModal #admBody .adq-btn[data-confirm]{background:#962448}
+@media(max-width:365px){#adminModal #admBody .adq-opts{grid-template-columns:1fr}#adminModal .adq-filt select{font-size:10px}}
