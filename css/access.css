@@ -31,7 +31,7 @@
 #pwWin .pw-note{text-align:center;font-weight:700;font-size:11px;line-height:1.35;color:rgba(221,214,254,.75);margin-top:-4px}
 #pwWin .pw-note b{color:#fff}
 #accessModal:not(.hidden){position:absolute;inset:0;z-index:45;padding:12px;display:flex;justify-content:center;align-items:center;background:rgba(20,3,38,.3);backdrop-filter:blur(7px)}
-#accessBtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:32px;margin-inline:auto;padding:6px 13px;border-radius:16px;border:1px solid #ffc53d55;color:#ffe298;background:#1d0936e6;font:800 11px/1.2 Onest,sans-serif}
+#accessBtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:32px;margin-inline:auto;padding:6px 13px;border-radius:16px;border:1px solid #ffc53d55;color:#ffe298;background:#1d0936e6;font:800 var(--menu-text)/1.2 Onest,sans-serif}
 #accessBtn .fa-crown{color:#ffc53d}
 #accessBtn .fa-chevron-right{font-size:9px}
 #pwWin .pw-btn{width:100%;padding:13px 10px;border-radius:16px;font-weight:900;font-size:13px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}

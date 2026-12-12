@@ -9,7 +9,9 @@
 .fit-stage:before{content:'✦';position:absolute;top:24%;left:21%;color:#fffaa4;font-size:10px;text-shadow:37px -8px 0 #e1ccff88,152px 50px 0 #ffd59b,175px 3px 0 #e9dafb99,117px -15px 0 #ffda8099,4px 65px 0 #faf3ff99}
 .fit-stage canvas{width:100%;height:clamp(122px,18dvh,174px);position:relative;z-index:1;object-fit:contain;display:block}
 .fit-stage span{position:absolute;bottom:0;left:0;right:0;height:23%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;text-align:center;z-index:2}
-.fit-tabs,.fit-list,.fit-acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.fit-tabs,.fit-list,.fit-acts{display:grid;gap:6px}
+.fit-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.fit-list{grid-template-columns:repeat(4,minmax(0,1fr))}
 #shGrid [data-fit]{font:800 11px/1.2 Onest,sans-serif;color:#d4beff;border-radius:13px;border:1px solid #7946ae66;background:#15052dc9;min-height:34px}
 #shGrid [data-fit][aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#8045c6aa,#512294aa);border-color:#c38aff}
 .fit-stage span{padding:0 6px;line-height:1.18;text-wrap:balance}

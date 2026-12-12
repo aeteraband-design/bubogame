@@ -71,10 +71,10 @@ function cityVictoryText() {
     const topics=c.topics.filter(id=>cityForTopic(id)===route.current).map(id=>qzTheme(id).name);
     return (topics.length?`В «Вопросах дня» доступны <b>${topics.join(', ')}</b>.<br>`:'')+'Попытка сохранена. Забери приз в рулетке!';
 }
-function closeCities(){
+function closeCities(restoreFocus = false){
     cityModal.classList.add('hidden');
     document.getElementById('startScreen').inert=false;
-    cityButton.focus({preventScroll:true});
+    if (restoreFocus) cityButton.focus({preventScroll:true});
 }
 const CITY_PAGE_SIZE=3;
 let cityChoice=0, cityPage=0;
@@ -148,7 +148,9 @@ cityButton.addEventListener('click',e=>{ e.stopPropagation();openCities(); });
 for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event,e=>e.stopPropagation());
 cityModal.addEventListener('click',e=>{
     e.stopPropagation();
-    if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(); return; }
+    // Только клавиатуре и вспомогательным устройствам нужно вернуть фокус на карту.
+    const restoreFocus = e.detail === 0;
+    if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(restoreFocus); return; }
     const page=e.target.closest('[data-city-page]');
     if (page) {
         if (cityPage===Number(page.dataset.cityPage)) return;
@@ -174,7 +176,7 @@ cityModal.addEventListener('click',e=>{
     if(card && !card.disabled) { cityChoice=Number(card.dataset.city);renderCities();return; }
     if(e.target.closest('#cityContinue')) {
         if(route.pending) {closeCities();openRoulette({});}
-        else chooseCity(cityChoice);
+        else chooseCity(cityChoice, restoreFocus);
     }
 });
 syncCityMenu();

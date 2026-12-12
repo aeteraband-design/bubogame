@@ -343,6 +343,7 @@ function pfPlateSync() {
     if (rulesLabel && rulesLabel.textContent !== rulesAction) rulesLabel.textContent = rulesAction;
     pfPlate.classList.toggle('hidden', !p); if (ss) ss.classList.toggle('has-prof', !!p);
     owlLook = savedLook(p);
+    syncFlapColors(p);
     if (!p) return;
     pfTheme(pfPlate);
     pfPlateCoins();

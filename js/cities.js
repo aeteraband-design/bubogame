@@ -156,7 +156,7 @@ function cityFinish() {
     pfSaveProg();
     StorageManager.saveLocal();
 }
-function chooseCity(i) {
+function chooseCity(i, restoreFocus = false) {
     if (route.pending || gameActive || !CITIES[i] || i>route.unlocked) return;
     if (i !== route.current) {
         saveRoute();
@@ -176,7 +176,7 @@ function chooseCity(i) {
         updateHUDAll();
         StorageManager.save();
     }
-    closeCities();
+    closeCities(restoreFocus);
 }
 function cityClaimed() {
     if (!route.pending) return false;

@@ -518,13 +518,12 @@ updateHUDAll();
 requestAnimationFrame(gameLoop);
 requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__bootDone && window.__bootDone(); } catch (e) {} }));   // игра отрисовала первые кадры — экран загрузки можно убирать
     
-// Подгонка подписей тем: общий размер для всех, чтобы самое длинное слово («Мультики») влезало с отступами
+// Внутри панели все подписи одного размера, в том числе после смены города.
 function fitThemeLabels() { try { fitThemeLabelsInner(); } catch (e) {} }
 function fitThemeLabelsInner() {
     const root = document.documentElement;
     const tb = parseFloat(getComputedStyle(root).getPropertyValue('--tb')) || 1;
-    const LABEL_SIDE_GAP = 3;   // отступ от самого длинного слова («Мультики») до края плитки, в пикселях страницы
-    // Каждая панель тем (внизу в игре, в меню) подгоняется отдельно: размер как можно крупнее, уменьшается только если слово не влезает
+    const LABEL_SIDE_GAP = 3;
     const groups = new Map();
     document.querySelectorAll('.collection-theme-label').forEach(l => {
         if (l.offsetParent === null || !l.parentElement) return;
@@ -534,14 +533,14 @@ function fitThemeLabelsInner() {
     });
     groups.forEach((labels, g) => {
         if (labels.some(l => l.parentElement.clientWidth < 24)) return;   // панель ещё не разложена — подгоним позже
-        const maxSize = 12 * tb, minSize = 7 * tb;
-        let size = maxSize;
-        while (size > minSize) {
+        // Начинаем с обычного размера из CSS. Уменьшаем только для длинных названий.
+        g.style.removeProperty('--label-fs');
+        let size = parseFloat(getComputedStyle(labels[0]).fontSize);
+        const minSize = 7 * tb;
+        while (size > minSize && labels.some(l => l.offsetWidth > l.parentElement.clientWidth - 2 * LABEL_SIDE_GAP)) {
+            size = Math.max(minSize, size - 0.25);
             g.style.setProperty('--label-fs', size + 'px');
-            if (labels.every(l => l.offsetWidth <= l.parentElement.clientWidth - 2 * LABEL_SIDE_GAP)) break;
-            size -= 0.25;
         }
-        if (size <= minSize) g.style.setProperty('--label-fs', minSize + 'px');
     });
 }
 window.addEventListener('resize', fitThemeLabels);

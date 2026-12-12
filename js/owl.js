@@ -1,3 +1,16 @@
+// Уже выбранные цвета взмаха продолжают работать у прежних владельцев.
+const DEFAULT_FLAP_COLORS = ['#A855F7','#C084FC','#E9D5FF','#782CE9'];
+const LEGACY_FLAP_COLORS = new Map([
+    ['mint', ['#36FFCE','#1DE6FF','#E4FDFF','#17B7BC']],
+    ['rose', ['#F95AB9','#FF94C5','#FFF4FB','#E554FF']],
+    ['comet',['#FFFFB2','#FFC442','#FFF7DC','#FF8B25']]
+]);
+let flapColors = DEFAULT_FLAP_COLORS;
+function syncFlapColors(p) {
+    const id = p?.look?.trail;
+    flapColors = (p?.ownedLooks?.includes(id) && LEGACY_FLAP_COLORS.get(id)) || DEFAULT_FLAP_COLORS;
+}
+
 function spawnFlapParticles(x, y, flapKind, list) {
     if (flapKind) {
         // 'both' — замёрзшая и пьяная одновременно: вылетают и снежинки, и пузырьки (по 3 каждого)
@@ -12,7 +25,6 @@ function spawnFlapParticles(x, y, flapKind, list) {
         }
         return;
     }
-    const flapColors = owlLook.trail.colors;
     for (let i = 0; i < 4; i++) {
         const col = flapColors[i % flapColors.length];
         const isMote = (i === 0);

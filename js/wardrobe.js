@@ -17,12 +17,6 @@ const LOOKS = {
         { id:'pilot', name:'Пилот', price:550, level:4 },
         { id:'sunset', name:'Закат', price:900, level:8 },
         { id:'scholar', name:'Знаток', goal:'qzOk', count:100, reward:'Верные ответы в «Вопросах дня»' }
-    ],
-    trail: [
-        { id:'dust', name:'Искры', colors:['#A855F7','#C084FC','#E9D5FF','#782CE9'] },
-        { id:'mint', name:'Мята', price:250, level:2, colors:['#36FFCE','#1DE6FF','#E4FDFF','#17B7BC'] },
-        { id:'rose', name:'Сакура', goal:'qzOk', count:50, reward:'Верные ответы в «Вопросах дня»', colors:['#F95AB9','#FF94C5','#FFF4FB','#E554FF'] },
-        { id:'comet', name:'Комета', price:1500, level:10, colors:['#FFFFB2','#FFC442','#FFF7DC','#FF8B25'] }
     ]
 };
 function savedLook(p) {
@@ -135,7 +129,7 @@ function drawOwlGlasses(g, id) {
     g.restore();
 }
 
-const LOOK_TABS = {plumage:'Оперение',hat:'На голову',glasses:'Очки',trail:'След'};
+const LOOK_TABS = {plumage:'Оперение',hat:'На голову',glasses:'Очки'};
 let fitting, fitSlot, fitConfirm, fitFrame;
 function resetFitting() {
     cancelAnimationFrame(fitFrame);
@@ -175,7 +169,8 @@ function fitAction(value) {
             return;
         }
         p.ownedLooks = [...(p.ownedLooks || []), ...buy.map(it => it.id)];
-        p.look = Object.fromEntries(Object.entries(fitting).map(([k,it]) => [k,it.id]));
+        // Сохраняем прежний цвет искр, если он уже был выбран до обновления.
+        p.look = {...p.look, ...Object.fromEntries(Object.entries(fitting).map(([k,it]) => [k,it.id]))};
         try {
             if (total) BuboStorage.setItem(COINS_KEY,String(balance - total));
             BuboStorage.setItem(PF_KEY, JSON.stringify(p));
@@ -227,8 +222,7 @@ function renderFitting(g) {
         <button data-fit="save" ${!p || lock || !dirty || missing>0 ? 'disabled':''}>${action}</button></div>`;
     g.querySelectorAll('.fit-item canvas').forEach((c,i) => {
         const it = LOOKS[fitSlot][i], ctx = c.getContext('2d');
-        if (fitSlot === 'trail') drawTrailSample(ctx,it,104,53,95,0);
-        else paintFitting(ctx,{...fitting,[fitSlot]:it},56,61,131,0);
+        paintFitting(ctx,{...fitting,[fitSlot]:it},56,61,131,0);
     });
     const stage = g.querySelector('.fit-stage canvas'), ctx = stage.getContext('2d');
     cancelAnimationFrame(fitFrame);
@@ -239,7 +233,6 @@ function renderFitting(g) {
             last=t;
             ctx.clearRect(0,0,640,312);
             const y = 137 + Math.sin(t*.003)*5;
-            drawTrailSample(ctx,fitting.trail,236,y+15,210,t);
             paintFitting(ctx,fitting,320,y,330,t);
         }
         fitFrame = requestAnimationFrame(frame);
@@ -252,16 +245,4 @@ function paintFitting(g,look,x,y,size,t) {
         owlLook = look;
         window.__owlPortrait(g,1,x,y,size,'normal',.5+.45*Math.sin(t*.005),false,t,0,0);
     } finally { owlLook = previous; }
-}
-function drawTrailSample(g,it,x,y,length,t) {
-    g.save();
-    for(let i=0;i<17;i++) {
-        const d=(i/17+t/1600)%1;
-        g.fillStyle=it.colors[i%4];
-        g.globalAlpha=1-.78*d;
-        g.beginPath();
-        g.arc(x-d*length,y+Math.sin(i*12.23)*length*.16*(1.15-d/2), (1-d*.65)*(i%3?5:9),0,Math.PI*2);
-        g.fill();
-    }
-    g.restore();
 }

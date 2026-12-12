@@ -464,7 +464,13 @@ div:has(> .shrink-0 > .fa-gamepad) .tracking-tight > span:nth-child(2) { filter:
 #shWin .sh-coins .mc-tw:nth-of-type(3) { left: 23px !important; top: 21px !important; }
 
 /* ПК: логотип вверху, на уровне кнопок по бокам */
-html.menu-pc #startScreen > .menu-logo-wrap { padding-top: 0 !important; padding-bottom: 0 !important; align-items: center !important; }   /* ПК: по центру между верхом экрана и блоками меню */
+/* На узких окнах держим логотип ниже профиля. Оставляем место даже в низком окне. */
+html.menu-pc #startScreen > .menu-logo-wrap {
+    min-height: calc(54px * var(--ui-zoom, 1) / var(--menu-zoom, 1) + 40px);
+}
+@media (min-width: 960px) and (min-aspect-ratio: 8/5) {
+    html.menu-pc #startScreen > .menu-logo-wrap { padding-block: 0; min-height: 56px; }
+}
 
 /* v0.13.37: лавка листается целиком, как вопросы */
 #shWin { overflow-y: auto !important; overflow-x: hidden !important; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -481,8 +487,7 @@ html.menu-pc #startScreen > .menu-logo-wrap { padding-top: 0 !important; padding
 #menuGoalCard > p:last-of-type i { font-size: 12px !important; }
 #menuGoalX { position: absolute; width: 28px; height: 28px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: rgba(233,213,255,.8); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); font-size: 13px; cursor: pointer; }
 #menuGoalX:active { transform: scale(.92); }
-/* v0.13.37: плитки тем в меню — те же размеры, что в игре */
-#statsCard .collection-badge-slot [class*="text-[8px]"] { font-size: calc(8px * var(--tb, 1)) !important; }
+#statsCard .collection-badge-slot [id^="menu-cnt_"] { font-size: var(--menu-detail); font-variant-numeric: tabular-nums; }
 #statsCard .collection-badge-slot [class*="text-[12px]"] { font-size: calc(12px * var(--tb, 1)) !important; }
 /* v0.13.37: градиентные иконки не обрезаются — запас поля вокруг глифа, градиенты без шва */
 .qz-coin, #qzWin .qz-core i, #shWin .sh-cg, #shWin .sh-core i, #menuCoins .mc-coin, #rlWin .rl-core i, .buff-shazam i {
@@ -652,7 +657,16 @@ html #rouletteModal > .glass-panel { max-width: calc(380px * var(--menu-zoom, 1)
 #topHud { zoom: var(--tophud-zoom, 1.1); }   /* второе значение — готовое число (iPhone не понимает calc в zoom) */
 #buffBar { top: calc(3.5rem + 6px); }
 /* Одинаковая высота профиля и трёх кнопок. Между кнопками 8 px. */
-#startScreen { --menu-top-size: 44px; }
+#startScreen {
+    --menu-top-size: 44px;
+    /* С учётом масштаба меню мелкий текст остаётся не меньше 10 экранных px. */
+    --menu-detail: max(11px, calc(10px / var(--menu-zoom, 1)));
+    --menu-text: calc(var(--menu-detail) + 1px);
+    --menu-value: calc(var(--menu-detail) + 2px);
+}
+#startScreen .menu-detail { font-size: var(--menu-detail); line-height: 1.25; }
+#startScreen .menu-label, #openRulesBtn, #openSettingsBtn, #resumeLesson { font-size: var(--menu-text); line-height: 1.25; }
+#startScreen .menu-value { font-size: var(--menu-value); line-height: 1.25; font-variant-numeric: tabular-nums; }
 #startScreen #openRouletteBtn.rw-menu-btn, #startScreen #openQuizBtn.rw-menu-btn, #startScreen #openShopBtn.rw-menu-btn {
     width: var(--menu-top-size) !important; height: var(--menu-top-size) !important; border-radius: 14px !important;
 }

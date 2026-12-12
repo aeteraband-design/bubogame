@@ -4,6 +4,8 @@
 #cityButton img,.city-scene img{position:absolute;height:100%;width:auto;top:0;pointer-events:none}
 #cityButton img{position:static;width:min(28%,104px);object-fit:cover;object-position:left center;margin-left:-12px;mask-image:linear-gradient(to right,#000 65%,transparent)}
 #cityButton .city-caption{flex:1}
+#cityButton .city-caption small{font-size:var(--menu-detail)}
+#cityButton:focus-visible{outline:2px solid var(--city);outline-offset:2px}
 #cityButton .city-caption b{white-space:nowrap}
 #cityButton{container-type:inline-size}
 @container(max-width:305px){#cityButton .city-score{display:none}}
