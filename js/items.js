@@ -100,7 +100,7 @@ const SHZ_TOKEN = { name: 'ШАЗАМ', color: '#FF7A00', iconCode: '\ue0b7', fa
 const TUTORIAL_FINISH_TOKEN = { color: CATEGORIES.question.color, iconCode: '\uf11e' };
 const TOKEN_OPTICAL = { crystal: [0, 0.3], water: [0, 0.6], music: [0.49, 0.03], logic: [-0.02, 0.16], kino: [-0.01, 0.07], series: [-0.07, 0.46], cartoons: [-0.08, 0.35], fun: [0.13, 0.92], secret: [-0.06, 0.38], shield: [-0.39, -0.2], stamina: [0.46, -0.31], drink: [-0.19, -0.36], mocktail: [0.25, -0.02], icecream: [-0.06, -0.47], heart: [-0.06, -0.15], pizza: [-0.18, 0.18], burger: [-0.06, 0.22], hotdog: [-0.07, 0.07], speedup: [-0.06, 0.07], slowmo: [-0.06, 0.19], question: [-0.02, 0.14] };
 
-const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'cartoons', 'fun', 'secret']);
+const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret']);
 function drawToken(item) {
     ctx.save();
     ctx.translate(item.x, item.y);
@@ -218,7 +218,11 @@ function drawToken(item) {
         ctx.fillText('∞', 8, 4);
         ctx.restore();
     } else {
-        { const oc = TOKEN_OPTICAL[item.type]; if (oc) ctx.translate(-oc[0], -oc[1]); }   // визуально точно по центру круга
+        // В разных городах одна ячейка обозначает разные рисунки.
+        const otherCity = isThematic && cat.count && route.current && !tutorialSession;
+        const oc = otherCity ? null : TOKEN_OPTICAL[item.type];
+        ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));
+        if (cat.faClass === 'fa-basketball') ctx.scale(1.09, 1.09);
         ctx.shadowBlur = 10;   // сама иконка подсвечена чуть сильнее
         ctx.shadowColor = col;
         ctx.fillStyle = col;

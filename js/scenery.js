@@ -367,11 +367,12 @@ function cityBuildingLayer(i,far,tileW,h,S) {
         ['#2F1745','#160F2C','#201037','#150823'],
         ['#13254B','#101439','#161A3D','#0D0B26']
     ];
-    const [ft,fb,nt,nb]=palettes[i];
+    const scene=NIGHT_SCENES[CITIES[i].scene];
+    const [ft,fb,nt,nb]=scene ? scene.buildings : palettes[i];
     const opts=far
         ? {far:true,minW:62,maxW:124,minH:i ? .52 : .68,maxH:1,top:ft,bottom:fb,gapMin:6,stepX:10,stepY:12,winW:3,winH:4,lit:.15,litA:i ? .55 : .42}
         : {minW:82,maxW:156,minH:.32,maxH:1,top:nt,bottom:nb,gapMin:8,stepX:12,stepY:15,winW:4,winH:5,lit:.18,litA:.72};
-    const H=h*(far?[.68,.54,.52][i]:[.44,.35,.37][i]);
+    const H=h*(scene ? (far ? .54 : .335) : far?[.68,.54,.52][i]:[.44,.35,.37][i]);
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
 function drawCity() {
@@ -387,8 +388,9 @@ function drawCity() {
         citySpritesKey = key;
         const tileW = 1400;
         // дома крупнее и реже; цвета к низу теплеют — в тон свечения города у горизонта
-        citySprites = [cityBuildingLayer(i,true,tileW,height,S),cityBuildingLayer(i,false,tileW,height,S)];
-        if (gfxQuality === 'low') citySprites = [citySprites[1]];
+        citySprites = [];
+        if (gfxQuality !== 'low') citySprites.push(cityBuildingLayer(i,true,tileW,height,S));
+        citySprites.push(cityBuildingLayer(i,false,tileW,height,S));
     }
     if (!window.__cityHaze || window.__cityHazeH !== height) {
         const hz = ctx.createLinearGradient(0, height * 0.45, 0, height);
@@ -435,7 +437,7 @@ function drawCity() {
                 const Rl = 240 + 320 * moonLit, base = 0.3 * moonLit, near = 0.07 + 0.1 * moonLit, dk = 1 - 0.35 * rainK;
                 if ((base + near) * dk > 0.01 && gfxQuality !== 'low') {
                     ctx.globalCompositeOperation = 'lighter';
-                    const N = 24, sw = width / N;
+                    const N = gfxQuality === 'high' ? 24 : Math.max(12, Math.min(24, Math.ceil(width / 40))), sw = width / N;
                     for (let i = 0; i < N; i++) {
                         const sx0 = Math.round(i * sw), sx1 = Math.round((i + 1) * sw), cxs = (sx0 + sx1) / 2, dd = (cxs - mxL) / Rl, spot = Math.exp(-dd * dd);
                         const a = dk * (base * (0.5 + 0.5 * spot) + near * spot);
@@ -595,7 +597,7 @@ function drawMoon() {
     const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
     const mss = moonPhaseTarget.__s, moonMenu = window.__booting || (mss && !mss.classList.contains('hidden'));
     const mcv = drawMoon.__cv || (drawMoon.__cv = document.getElementById('gameCanvas'));
-    const rise = height * (route.current === 2 ? .312 : route.current === 1 ? .33 : .455);
+    const rise = height * (route.current === 2 ? .312 : route.current === 1 ? .33 : route.current>=3 ? .268 : .455);
     const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
         : Math.round(rise + (130 - rise) * re + (moonMenu ? 15 * height / ((mcv && mcv.clientHeight) || height) : 0));   // загрузка и меню: полная луна на 15 экранных пикселей ниже
     const half = Math.ceil(moonRadius * 2.8) + 2;

@@ -25,38 +25,13 @@
 #tutorialControls {
     padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-#tutorialProgress {
-    --tutorial-progress-width: calc(var(--tutorial-progress, 0) * 100%);
-    --tutorial-progress-easing: 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-    display: flex;
-    position: relative;
-}
-#tutorialBar.pp-bar > i {
-    position: relative;
-    width: var(--tutorial-progress-width);
-    overflow: hidden;
-    transition: width var(--tutorial-progress-easing);
-}
-#tutorialProgress > .diff-glow {
-    --glow-color: #A855F7;
-    --glow-dur: calc(2.6s - 1.8s * var(--tutorial-glow-strength, 0));
-    top: 0;
-    height: 100%;
-    left: var(--tutorial-progress-width);
-    width: min(46px, var(--tutorial-progress-width));
-    opacity: calc(0.3 + 0.7 * var(--tutorial-glow-strength, 0));
-    box-shadow: 0 0 calc(3px + 15px * var(--tutorial-glow-strength, 0)) calc(0.5px + 3px * var(--tutorial-glow-strength, 0))
-        rgba(168, 85, 247, calc(0.45 + 0.5 * var(--tutorial-glow-strength, 0)));
-    transition: left var(--tutorial-progress-easing), width 0.6s, opacity 0.6s, box-shadow 0.6s;
-}
-#tutorialProgress[aria-valuenow="0"] > .diff-glow { opacity: 0; animation: none; }
-#tutorialBar.progressing > i > .diff-shine { animation: diffShineMove 1s ease-out 0.05s both; }
-@media (prefers-reduced-motion: reduce) {
-    #tutorialBar.pp-bar > i { transition: none; }
-    #tutorialProgress > .diff-glow { transition: none; animation: none; }
-    #tutorialBar.progressing > i > .diff-shine { animation: none; }
-}
-#tutorialLaunch { margin-bottom: 8px; }
+#tutorialControls {display:flex;flex-direction:column;align-items:center}
+#tutorialProgress { grid-column:1/-1;width:100%;height:4px;background:#ffffff24;overflow:hidden;border-radius:4px }
+#tutorialBar { width:100%;height:100%;transform-origin:left;transform:scaleX(0);background:var(--tone);border-radius:4px;transition:transform .35s ease,background .35s ease }
+@media(prefers-reduced-motion:reduce){#tutorialBar{transition:none}}
+#tutorialControls #tutorialLaunch { margin:0 0 12px;animation:none;opacity:1;transform:none }
+#tutorialControls :is(#tutorialContinue,#tutorialStartFlight) { animation:none;box-shadow:0 3px 14px #fe760042 }
+#resumeLesson.hidden{display:none!important}
 :is(#tutorialContinue, #tutorialStartFlight, #tutorialHome) {
     margin-bottom: 10px;
     min-height: 44px;
@@ -80,8 +55,8 @@
 #skipLesson{display:none;align-items:center;justify-content:center;gap:8px;min-height:44px;font:900 12px Onest,sans-serif;color:#EAD9FF;text-transform:uppercase}
 .needs-tutorial #skipLesson{display:flex}
 #skipLesson i{color:#ffa74d}
-#lessonChapter{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:0 0 8px;border:1px solid color-mix(in srgb,var(--tone) 42%,transparent);border-radius:15px;background:#1a0b32e8;color:var(--tone);font:800 13px/1.2 Onest,sans-serif}
+#lessonChapter{display:grid;grid-template-columns:18px 1fr auto;align-items:center;gap:8px;width:100%;padding:11px 13px 10px;border:1px solid color-mix(in srgb,var(--tone) 42%,transparent);border-radius:15px;background:#1a0b32f5;color:var(--tone);font:800 13px/1.2 Onest,sans-serif;text-align:left}
 #lessonChapter strong{color:#fff;font-weight:900}
 #lessonChapter span{margin-left:auto;font-size:12px;letter-spacing:.04em}
 #lessonChapter i{width:18px;text-align:center}
-#tutorialOverlay .lg-say-b>span{line-height:1.32}
+#tutorialOverlay .lg-say-b>span{line-height:1.32;font-size:13px;font-weight:700;color:#3b205f}

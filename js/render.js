@@ -460,6 +460,9 @@ function startOrResumeFlight() {
     updateHUDAll(); StorageManager.save();
     gameActive = false;
     waitingFirstTap = true;
+    if (!tutorialSession && !STORM.cloudSpr) requestAnimationFrame(() => {
+        if (waitingFirstTap) stormBuildClouds();
+    });
     if (typeof prewarmTokenSprites === 'function') prewarmTokenSprites();   // заготовки значков — заранее, пока сова ждёт первого касания
 }
 
@@ -474,11 +477,11 @@ function snapProgressVisuals() {
 
 function startNewQuestKeepScore() {
     // победа: попытка не тратится, все бонусы (вопросы, перья, сила, прокачанные сердца) переходят в новый поход; темы и сложность — с первого уровня
-    const keep = { score, attempts, attemptMilestone, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, lives, heartOverflow, zeroDay };
+    const keep = { score, attempts, attemptMilestone, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, lives, heartOverflow, zeroDay };
     resetEntireGame();
     score = keep.score; attempts = keep.attempts; attemptMilestone = keep.attemptMilestone; coinMilestone = Math.floor(keep.score / 50);
     maxStamina = keep.maxStamina; magicFeathersCaught = keep.magicFeathersCaught; featherMaxBonus = keep.featherMaxBonus; stamina = maxStamina;
-    startLives = keep.startLives; maxLives = keep.maxLives; heartOverflow = keep.heartOverflow; zeroDay = keep.zeroDay;
+    sixHeartRun = keep.sixHeartRun; startLives = keep.startLives; maxLives = keep.maxLives; heartOverflow = keep.heartOverflow; zeroDay = keep.zeroDay;
     lives = Math.min(maxLives, Math.max(startLives, keep.lives));
     hasStartedCampaign = true;
     try { currentDifficultySqueeze = getDifficultyMultipliers().targetSqueeze || 0; } catch (e) {}   // трубы сразу такой ширины, как на текущем уровне (без сжатия на глазах)
@@ -491,7 +494,13 @@ function startNewQuestKeepScore() {
 function resetEntireGame(opts) {
     const o = opts || {};
     attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; maxStamina = 100; magicFeathersCaught = 0; featherMaxBonus = 0; stamina = 100.0; hasStartedCampaign = false;
-    if (!o.keepCity) hasWonGame = false;
+    sixHeartRun = o.hearts > 0;
+    if (sixHeartRun) { maxLives = Math.max(maxLives, 6); lives = o.hearts; }
+    if (!o.keepCity) {
+        hasWonGame = false;
+        route.hazards[route.current] = null;
+    }
+    crystalPending = false;
     isFlightPaused = false;
     owl.visible = true;
     // Новая игра: сложность сбрасывается, и трубы СРАЗУ становятся стандартной ширины
@@ -500,7 +509,7 @@ function resetEntireGame(opts) {
     attemptMilestone = 0; coinMilestone = 0;
     currentDifficultySqueeze = 0;
     pipesSinceTheme = 0; lastThemeKey = '';
-    if (!o.keepCity) collected = { music: 0, logic: 0, kino: 0, series: 0, cartoons: 0, fun: 0 };
+    if (!o.keepCity) collected = cityCounts({});
     if (typeof quizResetProgress === 'function') quizResetProgress();   // новая игра: порталы квиза — снова с 10%
     resetSpecialTimers();
     if (typeof shazamReset === 'function') shazamReset(); shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0; currentCompressionFactor = 0; speedBoostTime = 0; slowMotionTime = 0; AudioFX._lastSpeedState = 'normal'; invulnerableTime = 0;
@@ -522,7 +531,10 @@ function checkDailyReset() {
     if (playDay === t) return false;
     const fresh = !playDay;
     playDay = t;
-    if (!fresh) resetEntireGame({ attempts: MAX_ATTEMPTS, keepCity:true });
+    if (!fresh) {
+        const hearts = sixHeartRun ? lives : 0;
+        resetEntireGame({ attempts: MAX_ATTEMPTS, keepCity:true, hearts });
+    }
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     return !fresh;
 }
@@ -561,12 +573,10 @@ function returnToHome() {
             owlX: owl.x, owlY: owl.y, owlRot: owl.rotation,
             tracker: pipeDistanceTracker, frame: frame
         };
+        clearBuffBar();
     } else {
         clearAllBuffs();
     }
-    const bar = document.getElementById('buffBar');
-    if (bar) bar.innerHTML = '';
-    lastBuffStateKey = '';
 
     gameActive = false; waitingFirstTap = true;
     cutGameSfx();   // длинные звуки эффектов игры (ускорение, замедление, ШАЗАМ, вода…) обрываем мягко, в меню их не слышно

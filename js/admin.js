@@ -45,7 +45,7 @@
             rowDef('questionsPerAttempt', 'За +1 попытку', '', 'fa-circle-question', '#FE7600', (n) => ruPlural(n, ['вопрос', 'вопроса', 'вопросов'])),
             rowDef('maxLives', 'Макс. сердечек', '', 'fa-heart', '#EF4444', (n) => ruPlural(n, ['сердечко', 'сердечка', 'сердечек'])),
             rowDef('stormFreq', 'Частота гроз', '', 'fa-cloud-rain', '#93C5FD', (n) => ['редко', 'по умолчанию', 'часто', 'очень часто'][n] || ''),
-            rowDef('crystalFreq', 'Опасные трубы / Водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1-1-2-2-3-3 по уровням', 'раз за уровень', '2 раза за уровень'][n] || ''),
+            rowDef('crystalFreq', 'Опасные трубы / Водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1 / 2 / 3 за пары уровней', 'раз за уровень', '2 раза за уровень'][n] || ''),
         ]
     };
     let tab = 'game';
@@ -205,7 +205,7 @@
         try { if (typeof wxAdminFreqChanged === 'function') wxAdminFreqChanged(oldStorm, ADMIN_CFG.stormFreq | 0); } catch (e) {}
         try { BuboStorage.setItem(ADMIN_KEY, JSON.stringify(ADMIN_CFG)); } catch (e) {}
         MAX_ATTEMPTS = ADMIN_CFG.attempts;
-        if (!hasStartedCampaign) { maxLives = ADMIN_CFG.maxLives; lives = Math.min(lives, maxLives); }   // новая игра — сразу новый максимум сердечек
+        if (!hasStartedCampaign && !sixHeartRun) { maxLives = ADMIN_CFG.maxLives; lives = Math.min(lives, maxLives); }   // новая игра — сразу новый максимум сердечек
         QUESTIONS_PER_ATTEMPT = ADMIN_CFG.questionsPerAttempt;
         FEATHERS_FOR_MAX_UP = ADMIN_CFG.feathersForMax;
         OVEREAT_TRIGGER = ADMIN_CFG.overeatEvery;

@@ -1,5 +1,8 @@
 // Панорамы для карты и полёта. Рисуем один раз, в игре прокручиваем готовый слой.
 const cityPictures = new Map();
+const PORT_SKY = ['#141040','#6B347D','#FF876F'];
+const PIER_TOP = 192; // самый верхний луч маяка вместе с ореолом начинается с y=199
+let portGradient, portHeight, portColors;
 function cityPicture(index, preview=false, mountains=false) {
     const key = index + ':' + preview + ':' + mountains;
     if (cityPictures.has(key)) return cityPictures.get(key);
@@ -20,7 +23,8 @@ function cityPicture(index, preview=false, mountains=false) {
         const a=g.createRadialGradient(x,y,0,x,y,r);a.addColorStop(0,col);a.addColorStop(1,col.slice(0,7)+'00');dot(x,y,r,a);
     }
     function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
-    const sky = north ? ['#060F34','#125475','#3FC0BC'] : port ? ['#141040','#6B347D','#FF876F'] : ['#170D47','#692AB0','#E87AAE'];
+    const scene=CITIES[index].scene;
+    const sky = scene ? NIGHT_SCENES[scene].sky : north ? ['#060F34','#125475','#3FC0BC'] : port ? PORT_SKY : ['#170D47','#692AB0','#E87AAE'];
     if (!mountains) rect(0,0,1000,540,gradient(0,444,...sky));
     if(north && !mountains) {
         for(let x=0;x<1000;x+=2) {
@@ -67,7 +71,8 @@ function cityPicture(index, preview=false, mountains=false) {
             }
             g.globalAlpha=1;
             for(const b of layer.beacons)dot(b.x,y+b.y,2.4,'#FF6961');
-            if(port && far)g.drawImage(harbourSprite(),0,0,1000,540);
+            if(port && far)g.drawImage(harbourSprite(),0,PIER_TOP,1000,540-PIER_TOP);
+            if(scene && far)g.drawImage(nightPanorama(scene,true),0,NIGHT_TOP,1000,NIGHT_BOTTOM-NIGHT_TOP);
         }
     }
     cityPictures.set(key,c);
@@ -75,21 +80,42 @@ function cityPicture(index, preview=false, mountains=false) {
 }
 // Рисуем непрерывный узор. Полупрозрачные края соседних копий не накладываются.
 const routePatterns = new WeakMap();
-function tileRouteLayer(c,off,w) {
+function tileRouteLayer(c,off,w,top=0) {
+    // Без стыка достаточно одного видимого фрагмента. На стыке оставляем непрерывный узор.
+    const scale=w/c.width;
+    if (off+width <= w) {
+        ctx.drawImage(c,off/scale,0,width/scale,c.height,0,top,width,height-top);
+        return;
+    }
     let pattern=routePatterns.get(c);
     if (!pattern) {
         pattern=ctx.createPattern(c,'repeat-x');
         routePatterns.set(c,pattern);
     }
-    const scale=w/c.width;
-    ctx.translate(-off,0);
-    ctx.scale(scale,height/c.height);
+    ctx.translate(-off,top);
+    ctx.scale(scale,(height-top)/c.height);
     ctx.fillStyle=pattern;
     ctx.fillRect(off/scale,0,width/scale,c.height);
 }
 function drawRouteSky(mountains=false) {
     const i=route.current;
     if (!i || tutorialSession) return;
+    const scene=CITIES[i].scene;
+    if (i===1 || scene) {
+        const colors=scene ? NIGHT_SCENES[scene].sky : PORT_SKY;
+        if (portHeight!==height || portColors!==colors) {
+            portHeight=height;
+            portColors=colors;
+            portGradient=ctx.createLinearGradient(0,0,0,height*(scene?385:444)/540);
+            colors.forEach((v,n)=>portGradient.addColorStop(n/(colors.length-1),v));
+        }
+        ctx.save();
+        ctx.globalAlpha=.8*(1-.82*stormCover);
+        ctx.fillStyle=portGradient;
+        ctx.fillRect(0,0,width,height);
+        ctx.restore();
+        return;
+    }
     const c=cityPicture(i,false,mountains), w=height*1000/540;
     const off=((cityOffset*.045+.58*w)%w+w)%w;
     ctx.save();
@@ -101,7 +127,7 @@ function drawRouteSky(mountains=false) {
 function harbourSprite(){
     if (cityPictures.has('pier')) return cityPictures.get('pier');
     const c=document.createElement('canvas'), g=c.getContext('2d');
-    c.width=2000; c.height=1080;g.scale(2,2);
+    c.width=2000; c.height=(540-PIER_TOP)*2;g.scale(2,2);g.translate(0,-PIER_TOP);
     const ink='#170D2E';
     function line(x,y,ex,ey,w,col){
         g.lineCap='round';g.lineWidth=w;g.strokeStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(ex,ey);g.stroke();
@@ -158,10 +184,23 @@ function harbourSprite(){
     return c;
 }
 function drawRouteLandmark(i) {
+    const scene=CITIES[i].scene;
+    if (scene) {
+        // На широком экране оставляем одну главную достопримечательность в поле зрения.
+        const extent=NIGHT_BOTTOM+60, unit=height/extent;
+        const span=1000*Math.min(4,Math.ceil((width/unit+190)/1000));
+        const w=span*unit;
+        const anchor=scene==='istanbul' && width<height ? .69 : scene==='petersburg' ? .50 : .55;
+        const off=((cityOffset*.15+720*unit-anchor*width)%w+w)%w;
+        ctx.save();ctx.globalAlpha=1-stormCover*.28;
+        tileRouteLayer(nightPanorama(scene,false,span),off,w,height*(NIGHT_TOP+60)/extent);
+        ctx.restore();
+        return;
+    }
     if(i!==1) return;
     const w=height*1000/540;
     const off=((cityOffset*.15+.708*w-.76*width)%w+w)%w;
     ctx.save();ctx.globalAlpha=1-stormCover*.35;
-    tileRouteLayer(harbourSprite(),off,w);
+    tileRouteLayer(harbourSprite(),off,w,height*PIER_TOP/540);
     ctx.restore();
 }

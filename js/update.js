@@ -544,61 +544,41 @@ function buffKeyForLabel(t) {
 }
 function sendTagToTimer(tag, key) {
     tag.__toTimer = true;
-    const existing = document.querySelector(`#buffBar [data-key="${key}"]`);
-    const alreadyShown = existing && existing.style.opacity !== '0' && !buffArrive[key];
-    if (!alreadyShown) buffArrive[key] = performance.now() + 2500;
-    lastBuffStateKey = ''; updateBuffHUD();
-    tag.style.animation = 'buffTagIntro 0.45s linear forwards';   // в начале движется так же, как обычные подсказки — соседние не наезжают
-    const showTimer = () => {
+    const pending = buffArrive[key] = performance.now() + 2500;
+    lastBuffStateKey = '';
+    updateBuffHUD();
+    const timer = document.querySelector(`#buffBar [data-key="${key}"]:not([data-leaving])`);
+    tag.style.animation = 'buffTagIntro 0.45s linear forwards';
+
+    const fly = () => {
+        // При паузе, замене эффекта или повторном подборе не трогаем новый таймер.
+        if (buffArrive[key] !== pending) { tag.remove(); return; }
+        const hold = (tag.__holdUntil || 0) - performance.now();
+        if (hold > 0) { setTimeout(() => requestAnimationFrame(fly), hold); return; }
         delete buffArrive[key];
-        const t = document.querySelector(`#buffBar [data-key="${key}"]`);
-        if (t) { t.style.transition = 'none'; t.style.opacity = '1'; void t.offsetWidth; t.style.transition = ''; }   // появляется мгновенно — на месте прилетевшей подсказки
+        if (!timer?.isConnected || timer.dataset.leaving) { tag.remove(); return; }
+
+        // Продолжает движение сам таймер. Не сдвигаем подсказку ради замера
+        // и не подменяем цифры в конце полёта, когда уже сменилась секунда.
+        const from = tag.getBoundingClientRect();
+        const transition = timer.style.transition;
+        timer.style.transition = 'none';
+        timer.style.opacity = '1';
+        const to = timer.getBoundingClientRect();
+        timer.style.transition = transition;
+        tag.remove();
+        if (!from.width || !to.width) return;
+        const z = uiFx();
+        const dx = (from.left - to.left + (from.width - to.width) / 2) / z;
+        const dy = (from.top - to.top + (from.height - to.height) / 2) / z;
+        // Отдельный translate не конфликтует с transform при перестановке таймеров.
+        timer.animate([
+            { translate: `${dx}px ${dy}px`, scale: `${from.width / to.width} 1` },
+            { translate: '0px 0px', scale: '1 1' }
+        ], { delay: 20, fill: 'backwards', duration: 650, easing: 'cubic-bezier(.42,0,.22,1)' });
     };
-    const startFly = () => {
-        if (tag.__holdUntil && performance.now() < tag.__holdUntil) { setTimeout(startFly, tag.__holdUntil - performance.now()); return; }   // ждём, пока верхняя подсказка начнёт таять
-        if (!tag.__lifted && tag.parentNode) {   // сначала, как обычная подсказка, чуть поднимается вверх — и уже потом летит к таймеру
-            tag.__lifted = true;
-            const zz = uiFx();
-            tag.style.transition = 'top 0.2s ease-out';
-            tag.style.top = (parseFloat(tag.style.top) - 12 * zz) + 'px';
-            setTimeout(startFly, 200); return;
-        }
-        const el = document.querySelector(`#buffBar [data-key="${key}"]`);
-        if (!el || !tag.parentNode) { if (tag.parentNode) tag.parentNode.removeChild(tag); showTimer(); return; }
-        // превращение в надпись таймера: фиксируем ширину, меняем содержимое и плавно растягиваем до новой
-        const w0 = tag.offsetWidth;
-        tag.style.width = w0 + 'px'; tag.style.overflow = 'hidden';
-        tag.innerHTML = el.innerHTML.replace(/<span class="shz-zap[\s\S]*?<\/svg><\/span>/g, '');   // молнии по краям — только у самого таймера
-        tag.style.width = 'auto'; const w1 = tag.offsetWidth; tag.style.width = w0 + 'px';
-        void tag.offsetWidth;
-        const er = el.getBoundingClientRect(), tr = tag.getBoundingClientRect();
-        // сколько экранных пикселей в одном «пикселе» стиля left/top: на iPhone zoom и scale считаются иначе, поэтому меряем, а не угадываем
-        tag.style.transition = 'none';
-        const L0 = parseFloat(tag.style.left) || 0, T0 = parseFloat(tag.style.top) || 0;
-        tag.style.left = (L0 + 100) + 'px'; tag.style.top = (T0 + 100) + 'px';
-        const pr = tag.getBoundingClientRect();
-        const sx = Math.abs(pr.left - tr.left) / 100 || 1, sy = Math.abs(pr.top - tr.top) / 100 || 1;
-        tag.style.left = L0 + 'px'; tag.style.top = T0 + 'px';
-        tag.style.transition = 'left 0.55s cubic-bezier(0.22, 1, 0.36, 1), top 0.55s cubic-bezier(0.22, 1, 0.36, 1), width 0.35s ease';
-        const fx = tr.width / Math.max(1, w0);   // подсказка масштабирована (scale --fx) от центра
-        tag.style.left = (L0 + (er.right - tr.right) / sx - (w1 - w0) * (1 + fx) / 2) + 'px';   // таймеры прижаты вправо: совпадают правые края
-        tag.style.top = (T0 + ((er.top + er.height / 2) - (tr.top + tr.height / 2)) / sy) + 'px';
-        tag.style.width = w1 + 'px';
-        setTimeout(() => {
-            showTimer();
-            tag.style.animation = 'none';   // анимация появления держит opacity:1 и мешала спрятать подсказку — два свечения складывались
-            if (alreadyShown) {   // эффект продлён: подсказка «вливается» в таймер, таймер вздрагивает
-                tag.style.transition = 'opacity 0.18s ease, transform 0.18s ease'; tag.style.transform = 'scale(0.7)'; tag.style.opacity = '0';
-                const t2 = document.querySelector(`#buffBar [data-key="${key}"]`);
-                if (t2) { restartClass(t2, ['buff-pulse'], 'buff-pulse'); setTimeout(() => t2.classList.remove('buff-pulse'), 500); }
-            } else {
-                // подсказка уже выглядит ровно как таймер — убираем её сразу, без плавного угасания поверх таймера (иначе два свечения складываются и «мигают»)
-                tag.style.transition = 'none'; tag.style.opacity = '0'; tag.style.visibility = 'hidden';
-            }
-            setTimeout(() => { if (tag.parentNode) tag.parentNode.removeChild(tag); }, 230);
-        }, 570);
-    };
-    setTimeout(startFly, 450);
+    // Один непрерывный перелёт вместо двух разгонов и смены координат посередине.
+    setTimeout(() => requestAnimationFrame(fly), 510);
 }
 
 let lastBuffSig = -1;
@@ -695,7 +675,12 @@ function updateBuffHUD() {
             if (refreshed && lastBuffKeySet.has(k)) buffRefreshed[k] = performance.now() + 1500;   // продление: подсказку не создаём, таймер пульсирует
             lastBuffLeft[k] = b.left;
         }
-        for (const k in lastBuffLeft) if (!keysNow.includes(k)) delete lastBuffLeft[k];
+        for (const k in lastBuffLeft) if (!keysNow.includes(k)) {
+            delete lastBuffLeft[k];
+            delete buffArrive[k];
+            delete buffRefreshed[k];
+            delete buffRefreshed[k + ':p'];
+        }
         lastBuffKeySet = new Set(keysNow);
     }
     activeBuffs.sort((a, b) => b.left - a.left);   // у кого больше времени — выше
@@ -727,7 +712,7 @@ function renderBuffBar(bar, list) {
                 const el = els.get(b.key);
                 buffTxtSet(el.querySelector('.buff-txt'), b.text);
                 const hidden = !!(buffArrive[b.key] && performance.now() < buffArrive[b.key]);
-                if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0' && !buffArrive[b.key]) el.style.opacity = '1';
+                if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0') el.style.opacity = '1';
             });
             return;
         }
@@ -754,7 +739,7 @@ function renderBuffBar(bar, list) {
         if (!el) el = makeBuffEl(b);
         buffTxtSet(el.querySelector('.buff-txt'), b.text);
         const hidden = !!(buffArrive[b.key] && performance.now() < buffArrive[b.key]);
-        if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0' && !buffArrive[b.key]) el.style.opacity = '1';
+        if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0') el.style.opacity = '1';
         bar.appendChild(el);   // переставляет в нужный порядок
     });
     // плавный сдвиг тех, кто поменял место (FLIP)
@@ -816,6 +801,16 @@ function resetOvereatDrunk() {
     spacingFactor = spacingFrom = spacingTarget = 1; spacingT = 1; prevDistMult = 1;
 }
 
+function clearBuffBar() {
+    lastBuffStateKey = '';
+    lastBuffKeySet.clear();
+    for (const map of [lastBuffLeft, buffRefreshed, buffArrive]) {
+        for (const key of Object.keys(map)) delete map[key];
+    }
+    document.getElementById('buffBar')?.replaceChildren();
+    fxLayer?.querySelectorAll('.fly-label-tag[data-key]').forEach(tag => tag.remove());
+}
+
 function clearAllBuffs() {
     if (typeof shazamReset === 'function') shazamReset();
     resetOvereatDrunk();
@@ -827,9 +822,7 @@ function clearAllBuffs() {
     speedBoostTime = 0;
     slowMotionTime = 0;
     invulnerableTime = 0;
-    lastBuffStateKey = '';
-    const bar = document.getElementById('buffBar');
-    if (bar) bar.innerHTML = '';
+    clearBuffBar();
     if (AudioFX && AudioFX.onSpeedChanged) {
         AudioFX.onSpeedChanged();
     }
@@ -856,7 +849,7 @@ function pickWeighted(options) {
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
     const negativeChance = getDifficultyMultipliers().negChance;
-    const THEME_KEYS = ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'];
+    const THEME_KEYS = THEME_KEYS_ALL;
 
     if (Math.random() < negativeChance) {
         return pickWeightedNoRepeat('neg', [
@@ -965,6 +958,7 @@ function handleSecretRoulette(originX, originY) {
             if (open.length > 0) {
                 const key = open[Math.floor(Math.random() * open.length)];
                 collected[key]++; pfOnFlight('theme');
+                crystalOnTheme();
                 updateCollectionHUD();
                 AudioFX.playThemeCollect();
                 StorageManager.save();
@@ -1067,6 +1061,12 @@ function triggerOwlFeatherExplosion() {
 }
 
 function handleRunFailure(reason, opts) {
+    if (sixHeartRun) {
+        sixHeartRun = false;
+        maxLives = ADMIN_CFG.maxLives;
+        lives = 0;
+        updateLivesHUD();
+    }
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;

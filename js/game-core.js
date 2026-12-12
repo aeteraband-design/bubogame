@@ -18,13 +18,13 @@ function computeRenderScale() {
 const ADMIN_KEY = 'bubo_admin_cfg_v1';
 // Сброс старых тестовых профилей уже выполнен через отдельное пространство сохранений.
 const ADMIN_DEFAULTS = {
-    themes: { music: 10, logic: 10, kino: 10, series: 10, cartoons: 10, fun: 10 },
+    themes: { music: 20, logic: 20, kino: 20, series: 20 },
     quizOn: 0,                           // вопросы и порталы в другой мир: 0 — выключены (по умолчанию), 1 — включены
     overeatEvery: 3, overeatSec: 10,     // порций еды до переедания / его длительность
     drunkEvery: 6, drunkSec: 10,         // напитков до опьянения / его длительность
     freezeEvery: 3, freezeSec: 10,       // порций мороженого до заморозки / её длительность
     shieldSec: 10, slowSec: 10, speedSec: 10, compressSec: 10, infiniteSec: 10,   // длительности бонусов
-    crystalFreq: 0,                      // опасные трубы / водонапор: 0 — по уровням 1, 1, 2, 2, 3, 3, 1 — раз за уровень, 2 — дважды за уровень
+    crystalFreq: 0,                      // опасные трубы / водонапор: 0 — по парам уровней 1, 2, 3, 1 — раз за уровень, 2 — дважды за уровень
     stormFreq: 1,                        // частота гроз: 0 — редко, 1 — обычно, 2 — часто, 3 — очень часто
     stormTest: 0,                        // проверка погоды: 0 — случайные грозы, 10–100 — сила грозы вручную
     shazamEvery: 4,                      // какое по счёту взятое ускорение включает ШАЗАМ
@@ -44,12 +44,11 @@ function normalizeAdminCfg(raw) {
     for (const k in ADMIN_SPEC) if (k !== 'theme' && k in raw) out[k] = cl(raw[k], ADMIN_SPEC[k], out[k]);
     if (raw.qpaV !== 5) out.questionsPerAttempt = ADMIN_DEFAULTS.questionsPerAttempt;   // один раз переходим на «попытка за 300 вопросов» (новая экономика)
     out.qpaV = 5;
-    // Сохраняем индивидуальные настройки и заменяем прежний стандарт 6 × 20.
-    const custom = raw.themesV === 2 && Object.keys(out.themes).some(k => raw.themes?.[k] !== 20);
-    if ((custom || raw.themesV === 3) && raw.themes && typeof raw.themes === 'object') for (const k in out.themes) {
+    // У прежних шести ячеек другие цели и порядок. Новые настройки храним отдельно.
+    if (raw.themesV === 4 && raw.themes && typeof raw.themes === 'object') for (const k in out.themes) {
         if (k in raw.themes) out.themes[k] = cl(raw.themes[k], ADMIN_SPEC.theme, out.themes[k]);
     }
-    out.themesV = 3;
+    out.themesV = 4;
     return out;
 }
 let ADMIN_CFG = (function () { try { return normalizeAdminCfg(JSON.parse(BuboStorage.getItem(ADMIN_KEY))); } catch (e) { return normalizeAdminCfg(null); } })();
@@ -94,7 +93,7 @@ function restartClass(el, removeList, addCls) {
 
 // ===== Отложенное обновление цифр на плашках =====
 // Игра засчитывает подбор сразу, и цифры на плашках тоже меняются сразу (шарик-иконка долетает отдельно).
-const HUD_THEME_KEYS = ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'];
+const HUD_THEME_KEYS = Object.keys(ADMIN_DEFAULTS.themes);
 const hudPending = { score: 0, stamina: 0, heart: 0, theme: 0 };
 const hudDirty = {};
 function hudGroup(t) { return HUD_THEME_KEYS.includes(t) ? 'theme' : t; }
@@ -252,7 +251,14 @@ let attempts = MAX_ATTEMPTS;
 let score = 0;
 let lives = 3.0;
 let maxLives = ADMIN_CFG.maxLives;
-let startLives = 3.0;   // с сколькими сердцами начинается полёт (бонус рулетки: 4 из 6)
+let startLives = 3.0;   // дневной бонус из лавки меняет старт следующей попытки
+let sixHeartRun = false;   // выигрыш в рулетке действует до потери попытки, даже в другом городе
+function loadHeartBonus(data) {
+    if (typeof data.startLives === 'number') startLives = Math.max(3, Math.min(99, data.startLives));
+    if (typeof data.maxLives === 'number') maxLives = Math.max(5, Math.min(99, data.maxLives));
+    sixHeartRun = data.sixHeartRun === true && lives > 0;
+    if (sixHeartRun) maxLives = Math.max(6, maxLives);
+}
 let heartOverflow = 0;   // сердца, пойманные при полном запасе: каждые 2 → «Макс. жизнь +1»
 let zeroDay = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
@@ -288,7 +294,7 @@ let drunkTime = 0;
 let currentOvereatFactor = 0.0;
 let currentDrunkFactor = 0.0;
 // Замерзание: каждое 4-е мороженое (по умолчанию)
-let FREEZE_TRIGGER = ADMIN_CFG.freezeEvery; // каждое N-е мороженое (по умолчанию 4)
+let FREEZE_TRIGGER = ADMIN_CFG.freezeEvery; // каждое N-е мороженое (по умолчанию 3)
 let iceCreamCount = 0;
 let freezeTime = 0;
 let currentFreezeFactor = 0.0;
@@ -298,7 +304,7 @@ function registerIceCream(tutorialDemo = false) {
     const demo = tutorialSession && tutorialDemo;
     if (demo) iceCreamCount = threshold - 1;
     iceCreamCount++;
-    if (iceCreamCount >= threshold) {   // навык «Морозостойкость»: на 5-й ступени +1 мороженое
+    if (iceCreamCount >= threshold) {   // навык «Морозостойкость»: с 3-й ступени +1 мороженое
         iceCreamCount = 0;
         freezeTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1);
         owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;
@@ -403,12 +409,10 @@ function resetSpecialTimers() { lastCompressSpawnTime = frame; lastSpeedSpawnTim
 let lastThemeKey = '';     // какая тема была последней
 
 const CATEGORIES = {
-    music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 10, weight: 1 },
-    logic:        { name: 'Мемы',       color: '#FACC15', iconCode: '\uf59b', faClass: 'fa-face-laugh-squint', count: 10, weight: 1 },
-    kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', count: 10, weight: 1 },
-    series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', count: 10, weight: 1 },
-    cartoons:     { name: 'Мультики',   color: '#38BDF8', iconCode: '\uf1b0', faClass: 'fa-paw', count: 10, weight: 1 },
-    fun:          { name: 'Игры',       color: '#A3E635', iconCode: '\uf11b', faClass: 'fa-gamepad', count: 10, weight: 1 },
+    music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 20, weight: 1 },
+    logic:        { name: 'Мемы',       color: '#FACC15', iconCode: '\uf59b', faClass: 'fa-face-laugh-squint', count: 20, weight: 1 },
+    kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', count: 20, weight: 1 },
+    series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', count: 20, weight: 1 },
     secret:       { name: 'Секрет',     color: '#FFD700', iconCode: '\uf005', faClass: 'fa-star' },
     shield:       { name: 'Щит',        color: '#22C55E', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
     infinite:     { name: 'Макс. силы', color: '#00F0FF', faClass: 'fa-feather-pointed' },
@@ -436,14 +440,14 @@ function renderRulesGoal() {
     // один и тот же текст цели — в правилах и в «Цели полёта» в меню (числа берутся из настроек тем)
     const n = CATEGORIES[THEME_KEYS_ALL[0]].count;
     const goal = THEME_KEYS_ALL.every(k=>CATEGORIES[k].count===n)
-        ? `по <b>${n} ${ruPlural(n,['значку','значка','значков'])}</b> каждой из шести тем`
+        ? `по <b>${n} ${ruPlural(n,['значку','значка','значков'])}</b> каждой из четырёх тем`
         : `<b>${TOTAL_THEMES} ${ruPlural(TOTAL_THEMES,['значок','значка','значков'])}</b>`;
-    const html = `Собери ${goal}. На финише — рулетка и новые темы в «Вопросах дня».`;
+    const html = `Собери ${goal}. После финиша крути рулетку и забирай приз.`;
     ['rulesGoalText', 'menuGoalText'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = html; });
 }
 renderRulesGoal();
 
-let collected = { music: 0, logic: 0, kino: 0, series: 0, cartoons: 0, fun: 0 };
+let collected = cityCounts({});
 
 const StorageManager = {
     LOCAL_KEY: 'bubo_owl_flight_progress_v3',
@@ -465,8 +469,7 @@ const StorageManager = {
                 hasWonGame = !!data.hasWonGame;
                 if (typeof data.maxStamina === 'number') maxStamina = Math.max(100, data.maxStamina);
                 if (typeof data.magicFeathersCaught === 'number') magicFeathersCaught = data.magicFeathersCaught;
-                if (typeof data.startLives === 'number') startLives = Math.max(3, Math.min(99, data.startLives));
-                if (typeof data.maxLives === 'number') maxLives = Math.max(5, Math.min(99, data.maxLives));
+                loadHeartBonus(data);
                 if (typeof data.heartOverflow === 'number') heartOverflow = Math.max(0, Math.min(1, data.heartOverflow));
                 if (typeof data.zeroDay === 'string') zeroDay = data.zeroDay;
                 if (typeof data.playDay === 'string') playDay = data.playDay;
@@ -487,7 +490,7 @@ const StorageManager = {
     saveLocal() {
         try {
             const payload = {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, rouletteSpins, heartOverflow, zeroDay, playDay,
+                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
                 collected: { ...collected }, route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
@@ -536,6 +539,7 @@ const StorageManager = {
                         stamina = typeof data.stamina === 'number' ? data.stamina : stamina;
                         hasStartedCampaign = typeof data.hasStartedCampaign === 'boolean' ? data.hasStartedCampaign : hasStartedCampaign;
                         hasWonGame = typeof data.hasWonGame === 'boolean' ? data.hasWonGame : hasWonGame;
+                        loadHeartBonus(data);
                         if (data.route) {
                             rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins | 0));
                             loadRoute(data);
@@ -582,7 +586,7 @@ const StorageManager = {
             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
             const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state');
             await setDoc(progressRef, {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, rouletteSpins, heartOverflow, zeroDay, playDay,
+                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
                 collected: { ...collected }, route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,

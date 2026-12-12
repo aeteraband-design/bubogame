@@ -58,7 +58,7 @@ window.addEventListener('resize', resize);
 (function () {
     let lw = 0, lh = 0;
     const chk = () => { try { const w = container.clientWidth, h = container.clientHeight; if (w && h && (w !== lw || h !== lh)) { lw = w; lh = h; resize(); } } catch (e) {} };
-    try { if (window.ResizeObserver) new ResizeObserver(chk).observe(container); } catch (e) {}
+    try { if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(chk)).observe(container); } catch (e) {}
     if (window.visualViewport) window.visualViewport.addEventListener('resize', chk);
     window.addEventListener('orientationchange', () => setTimeout(chk, 250));
     window.addEventListener('pageshow', chk);
@@ -68,7 +68,7 @@ window.addEventListener('resize', resize);
 resize();
 
 function getTotalCollectedThemes() {
-    return (collected.music || 0) + (collected.logic || 0) + (collected.kino || 0) + (collected.series || 0) + (collected.cartoons || 0) + (collected.fun || 0);
+    return (collected.music || 0) + (collected.logic || 0) + (collected.kino || 0) + (collected.series || 0);
 }
 
 function getDifficultyIndex() {
@@ -137,12 +137,20 @@ function showGoldBanner(text, icon, color) {
         let top = 56 * uz;
         if (bb && bb.offsetParent) top = bb.getBoundingClientRect().top - fr.top;
         else if (th && th.offsetParent) top = th.getBoundingClientRect().bottom - fr.top + 8 * uz;
-        const prev = [...fxLayer.querySelectorAll('.bonus-tag.' + (right ? 'on-right' : 'on-left'))].length;   // несколько подряд — столбиком
-        el.style.top = (top + prev * 34 * uz) + 'px';
+        const side = right ? 'on-right' : 'on-left';
+        const stack = () => {
+            let y = top;
+            for (const tag of fxLayer.querySelectorAll('.bonus-tag.' + side)) {
+                tag.style.top = y + 'px';
+                y += (tag.offsetHeight + 4) * uz;
+            }
+        };
+        el.style.transition = 'top .18s ease-out';
+        fxLayer.appendChild(el);
+        stack();
+        setTimeout(() => { el.remove(); stack(); }, 2700);
         el.style[right ? 'right' : 'left'] = (14 * uz) + 'px';
-    } catch (e) {}
-    fxLayer.appendChild(el);
-    setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 2700);
+    } catch (e) { el.remove(); }
 }
 function showAttemptBanner(n) {
     AudioFX.playAttemptBonus();
@@ -260,8 +268,8 @@ function layoutHintTag(tag, sx, sy, isBonus, toTimer, targetType) {
     const z = uiFx();
     const cw = container.clientWidth, nowT = performance.now();
     const gap = 4 * z;
-    // в столбик берём и подсказки, которые ещё стоят на месте перед полётом в таймер (первые 0,45 с)
-    window.__tags = (window.__tags || []).filter(q => q.el.parentNode && nowT - q.t < 700 && !(q.timer && nowT - q.t > 420));
+    // Подсказка остаётся в стопке до начала перелёта в таймер.
+    window.__tags = (window.__tags || []).filter(q => q.el.parentNode && nowT - q.t < (q.timer ? 510 : 700));
     const grp = window.__tags.filter(q => Math.abs(q.ax - sx) < 90 && Math.abs(q.ay - sy) < 90);
     const rec = { el: tag, t: nowT, ax: sx, ay: sy, bonus: isBonus, timer: toTimer, tgt: targetType };
     window.__tags.push(rec);
@@ -285,7 +293,7 @@ function layoutHintTag(tag, sx, sy, isBonus, toTimer, targetType) {
     // чья выше — та выше (силы, жизни, вопросы — к верхней панели; таймеры — между ними). При равенстве: подобранное ниже следствия
     const tgtRank = (q) => {
         if (q.timer) return 3;                                                      // улетающая в таймер — всегда сверху столбика
-        if (q.tgt === 'attempts' || ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'].includes(q.tgt)) return 0;   // нижняя панель
+        if (q.tgt === 'attempts' || THEME_KEYS_ALL.includes(q.tgt)) return 0;   // нижняя панель
         if (q.tgt === 'stamina' || q.tgt === 'heart' || q.tgt === 'score') return 2;  // верхняя панель
         return 1;
     };
@@ -371,7 +379,7 @@ function buffTxtSet(el, text) {
     st.textContent = '.buff-txt:has(.bt-t),.fly-label-tag span:has(>.bt-t){display:inline-flex!important;align-items:center;line-height:1;font-weight:900!important}'
         + '.bt-l{margin-right:.32em;font-weight:900}'
         + '.bt-t{display:inline-flex;align-items:center}'
-        + '.bt-c{position:relative;display:inline-block;overflow:hidden;height:1.15em;line-height:1.15em;font-weight:900}'
+        + '.bt-c{position:relative;display:inline-block;overflow:hidden;min-width:.68em;text-align:center;height:1.15em;line-height:1.15em;font-weight:900}'
         + '.bt-c>b{display:block;font-weight:900}'
         + '.bt-s{font-weight:900;margin-left:.05em}'
         + '.bt-c>b.in{animation:btIn .26s cubic-bezier(.2,.8,.3,1)}'
@@ -399,7 +407,7 @@ function findArrivalTarget(targetType) {
         } else targetElem = cont;
     } else if (targetType === 'attempts') {
         targetElem = document.getElementById('attemptsVal');
-    } else if (['music', 'logic', 'kino', 'series', 'cartoons', 'fun'].includes(targetType)) {
+    } else if (THEME_KEYS_ALL.includes(targetType)) {
         targetElem = document.getElementById(`icon_${targetType}`) || document.getElementById(`badge-${targetType}`);
         isThemeBadge = true;
     }
@@ -442,13 +450,13 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         tag.style.color = color;
         tag.style.border = `1.5px solid ${color}`;
         tag.style.boxShadow = `0 0 12px ${color}88`;
-        tag.innerHTML = `<span style="display:inline-flex;min-width:11px;height:14px;justify-content:center;align-items:center;flex-shrink:0">${iconHtml}</span><span style="font-weight:900!important;">${buffTxtHtml(textLabel)}</span>`; // иконки одной ширины — текст подсказок ровно по левому краю
+        tag.innerHTML = `<span style="display:inline-flex;min-width:11px;height:14px;justify-content:center;align-items:center;flex-shrink:0">${iconHtml}</span><span style="font-weight:900!important;">${THEME_KEYS_ALL.includes(targetType) ? textLabel : buffTxtHtml(textLabel)}</span>`; // иконки одной ширины — текст подсказок ровно по левому краю
         fxLayer.appendChild(tag);
         tag.style.justifyContent = 'flex-start';
         tag.style.textAlign = 'left';
         const bKey0 = buffKeyForLabel(textLabel);
         if (bKey0) tag.dataset.key = bKey0;   // улетающая подсказка в том же стиле, что и её таймер (вода, огонь)
-        const timerEl0 = bKey0 && document.querySelector(`#buffBar [data-key="${bKey0}"]`);
+        const timerEl0 = bKey0 && document.querySelector(`#buffBar [data-key="${bKey0}"]:not([data-leaving])`);
         const refreshing = !!(bKey0 && ((buffRefreshed[bKey0] && performance.now() < buffRefreshed[bKey0]) || (timerEl0 && timerEl0.style.opacity !== '0' && !timerEl0.dataset.leaving)));
         layoutHintTag(tag, startX, startY, !!isBonus, !!bKey0 && !refreshing, targetType);
 
@@ -806,7 +814,7 @@ function triggerBadgeAnimation(key, isLoss) {
 }
 
 function renderCollectionHUD() {
-    ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'].forEach(key => {
+    THEME_KEYS_ALL.forEach(key => {
         const count = collected[key] || 0;
         const maxCount = CATEGORIES[key].count;
         const col = CATEGORIES[key].color;
@@ -940,8 +948,9 @@ function updateHUDAll() {
     updateMenuVisibility();
 }
 
-const THEME_P_BY_LEVEL = [0.447, 0.402, 0.38, 0.34, 0.307, 0.291];
-const THEME_FORCE_BY_LEVEL = [7, 7, 8, 8, 8, 9];
+// Три обычных проёма между значками. На 8–10-м подходящем проёме значок гарантирован.
+const THEME_P_BY_LEVEL = [.49, .44, .42, .38, .35, .33];
+const THEME_FORCE_BY_LEVEL = [8, 8, 9, 9, 9, 10];
 // Просвет между верхней и нижней трубой растёт с уровнем сложности: на старте 218, к Хард+ — 226
 function pipeGapForLevel() {
     const k = Math.min(1, Math.max(0, getDifficultyIndex() / (DIFF_LEVELS.length - 1)));
@@ -1023,11 +1032,10 @@ function rollPipeItemType() {
     } else {
         // ТЕМЫ: летят по одной, разные, не слишком часто и не слишком редко.
         // Тема, собранная до конца, больше не встречается — но если секретная звезда заберёт одну, она снова появится.
-        const themeKeysAll = ['music', 'logic', 'kino', 'series', 'cartoons', 'fun'];
-        const openThemes = themeKeysAll.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
+        const openThemes = THEME_KEYS_ALL.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
         let themeKey = null;
-        const tl = Math.min(5, Math.max(0, getDifficultyIndex()));   // с каждым уровнем темы реже: 100% → 96 → 92 → 88 → 84 → 80%
-        if (openThemes.length > 0 && pipesSinceTheme >= 3 && (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl] * CITIES[route.current].rate)) {
+        const tl = getDifficultyIndex();
+        if (openThemes.length > 0 && pipesSinceTheme >= 4 && (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl] * CITIES[route.current].rate)) {
             let pool = openThemes.filter(k => k !== lastThemeKey);
             if (pool.length === 0) pool = openThemes;
             const totalWeight = pool.reduce((acc, k) => acc + CATEGORIES[k].weight, 0);
@@ -1113,8 +1121,13 @@ function rollPipeItemType() {
         try { coinSpawns.lastThemes = getTotalCollectedThemes(); } catch (e) {}
         if (!isThemeItem && itemType !== 'secret' && coinSpawns.st[tier] < 4 && Math.random() < 0.03) { itemType = 'coin'; coinSpawns.st[tier]++; }
     }
-    // редкий значок — «Опасные трубы» или «Водонапор» (что именно, решает случай): выпадает на месте обычного значка (не темы и не секретной звезды), когда набралось достаточно тем
-    if (crystalPending && crystalTime <= 0 && !(typeof waterTime !== 'undefined' && waterTime > 0) && itemType !== 'secret' && !(CATEGORIES[itemType] && CATEGORIES[itemType].count)) { itemType = (typeof registerWater === 'function' && (crystalPending === 'water' || (crystalPending === true && Math.random() < 0.5))) ? 'water' : 'crystal'; crystalPending = false; }   // «Опасные трубы» или «Водонапор» — по плану
+    // Дождаться обычного проёма, не подменять тему, монету или спасительную подпитку.
+    if (crystalPending && crystalTime <= 0 && waterTime <= 0 && stamina >= 30 &&
+        itemType !== 'secret' && itemType !== 'coin' && !CATEGORIES[itemType]?.count &&
+        !shazamBlockedType(crystalPending)) {
+        itemType = crystalPending;
+        crystalPending = false;
+    }
     if (typeof shazamBlockedType === 'function' && shazamBlockedType(itemType)) itemType = 'question';   // в ШАЗАМе щит, заморозка и т.п. на пути не появляются
     return itemType;
 }

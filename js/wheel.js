@@ -6,8 +6,8 @@ const RL_SPIN_T = 15, RL_FAST_T = 2.5;     // вращение ≈15 с: 2,5 с 
 const RL_PRIZES = {
     stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 16000, card: '+20', cardSub: 'к запасу сил',
                title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'До конца дня запас сил увеличится на 20 единиц.' },
-    hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 14000, card: '6 ЖИЗНЕЙ', cardSub: 'макс. запас<br>сердец',
-               title: '6 ЖИЗНЕЙ', sub: 'Максимальный запас сердец', desc: 'До конца дня старт с 4 сердцами. В полёте можно собрать до 6.' },
+    hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 14000, card: '6 ЖИЗНЕЙ', cardSub: 'до конца<br>попытки',
+               title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между городами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 22000, card: '+1', cardSub: 'жизнь',
                title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
     coins:   { icon: 'fa-coins', col: '#FFC53D', w: 5000, card: '300', cardSub: 'монет', coins: 300,
@@ -288,7 +288,7 @@ function rwPresent(record, archived=false) {
         stamina:'Максимальный запас сил увеличится на 20 единиц до конца дня.',
         a1:'Ещё один полёт сегодня. Собранные значки останутся с тобой.',
         coins:'Можно потратить в лавке на помощь в полёте или новый облик.',
-        hearts:'До конца дня начинаешь с четырьмя сердцами. В полёте можно собрать до шести.'
+        hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся во всех городах до конца попытки.'
     };
     const extra = key==='bar' ? '1 000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
@@ -298,7 +298,7 @@ function rwPresent(record, archived=false) {
         <h2 id="prTitle">${rwTitles[key]}</h2>
         ${special ? '<div class="pr-rarity">'+extra+'</div>' : ''}
         <div class="pr-note">${notes}</div>
-        <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITIES[city].icon}"></i> ${city===null?'Рулетка':CITIES[city].name}</span><span>${rwDate(at)}</span></div>
+        <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITIES[city].icon}"></i> ${city===null?'Рулетка':'Награда за «'+CITIES[city].name+'»'}</span><span>${rwDate(at)}</span></div>
         <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':'Забрать приз'}</button>`;
     res.classList.remove('hidden');
     card.scrollTop = 0;
@@ -341,7 +341,12 @@ function claimRoulettePrize() {
     if (p.attempts) { attempts += p.attempts; updateAttemptsHUD(); }
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
-    if (key === 'hearts') { startLives = Math.max(startLives, 4.0); maxLives = Math.max(maxLives, 6.0); updateLivesHUD(); }
+    if (key === 'hearts') {
+        sixHeartRun = true;
+        maxLives = Math.max(6, maxLives);
+        lives = maxLives;
+        updateLivesHUD();
+    }
     if (key === 'life') { const base = lives <= 0.5 ? startLives : lives; lives = Math.min(maxLives, base + 1); updateLivesHUD(); }
     if (key === 'stamina') { maxStamina += 20; stamina = maxStamina; updateStaminaHUD(); }
     try { BuboStorage.setItem('bubo_last_prize', key + ':' + Date.now()); } catch (e) {}   // пригодится для будущего перехода в чат

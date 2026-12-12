@@ -19,7 +19,7 @@ const QZ_THEMES = [
     { id: 'phys', name: 'Физика', icon: 'fa-atom', col: '#60A5FA' },
     { id: 'space', name: 'Космос', icon: 'fa-rocket', col: '#818CF8' },
     { id: 'nature', name: 'Природа', icon: 'fa-hippo', col: '#16A34A' },
-    { id: 'sport', name: 'Спорт', icon: 'fa-futbol', col: '#F87171' },
+    { id: 'sport', name: 'Спорт', icon: 'fa-basketball', col: '#F87171' },
     { id: 'food', name: 'Еда', icon: 'fa-burger', col: '#FDBA74' },
     { id: 'art', name: 'Искусство', icon: 'fa-palette', col: '#F0ABFC' },
     { id: 'humor', name: 'Юмор', icon: 'fa-face-grin-squint-tears', col: '#FB7185' }

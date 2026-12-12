@@ -136,9 +136,9 @@ function quizNextId(day) {
     const d = JSON.parse(BuboStorage.getItem(QUIZ_DAY_KEY) || 'null'); if (d && d.lvl && M[d.lvl]) { d.lvl = M[d.lvl]; BuboStorage.setItem(QUIZ_DAY_KEY, JSON.stringify(d)); }
     BuboStorage.setItem('bubo_quiz_lv5', '1'); } catch (e) {} })();
 function qzToday() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
-function quizDay() {
+function quizDay(date = qzToday()) {
     let d = null; try { d = JSON.parse(BuboStorage.getItem(QUIZ_DAY_KEY)); } catch (e) {}
-    if (!d || d.d !== qzToday()) d = { d: qzToday(), ids: [], res: [], earned: 0, cur: 0, ord: '', shown: false, theme: '', lvl: '' };
+    if (!d || d.d !== date) d = { d: date, ids: [], res: [], earned: 0, cur: 0, ord: '', shown: false, theme: '', lvl: '' };
     if (d.cur && !QUIZ_QUESTIONS.some(q => q.id === d.cur)) { d.cur = 0; d.ord = ''; d.shown = false; }   // вопроса больше нет в базе (база обновилась)
     return d;
 }
@@ -355,6 +355,7 @@ function qzBuild() {
         const b = e.target.closest('[data-qa]'); if (!b) return;
         const a = b.dataset.qa;
         if (a === 'go') qzStartQuestion();
+        else if (a === 'today') qzRenderReady();
         else if (a === 'close') closeQuiz();
         else if (a === 'shop') { closeQuiz(); if (typeof openShop === 'function') openShop(); }
         else if (a === 'pick') { QS.selT = undefined; QS.selL = undefined; qzRenderPick(); }
@@ -463,12 +464,13 @@ function qzGoBtn(d) {
 // карточки тем: сколько вопросов выбранной сложности пройдено из скольких
 function qzThemeCards(lv) {
     const lk = qzLvLocked(lv);
-    const ordered = ['all', ...CITIES.flatMap(c=>c.topics)];
+    const ordered = ['all', ...new Set(CITIES.flatMap(c=>c.topics))];
     return ordered.map(id => {
         const t=qzTheme(id), i=cityForTopic(id), c=CITIES[i], blocked=!topicAvailable(id);
-        const section=c?.topics[0]===id ? `<div class="qz-city" style="color:${c.color}"><i class="fa-solid fa-${c.icon}"></i>${c.name}<span>${blocked?'После города '+(i+1):'Открыто'}</span></div>` : '';
+        const group=c?.topics.filter(topic=>cityForTopic(topic)===i);
+        const section=group?.[0]===id ? `<div class="qz-city" style="color:${c.color}"><i class="fa-solid fa-${c.icon}"></i>${c.name}<span>${group.every(topicAvailable)?'Открыто':'После города '+(i+1)}</span></div>` : '';
         const pool = qzPool(t.id).filter(q => !lv || q.lvl === lv), total = pool.length, left = qzLeft(t.id, lv), done = total - left, on = QS.selT === t.id;
-        return section + `<button type="button" class="qz-th${t.id === 'all' ? ' wide' : ''}${on ? ' on' : ''}${left ? '' : ' empty'}" data-th="${t.id}" style="--tc:${t.col};--tcA:${t.col}55;--tcB:${t.col}22">`
+        return section + `<button type="button" class="qz-th${t.id === 'all' || group?.length === 1 ? ' wide' : group?.length === 2 ? ' pair' : ''}${on ? ' on' : ''}${left ? '' : ' empty'}" data-th="${t.id}" style="--tc:${t.col};--tcA:${t.col}55;--tcB:${t.col}22">`
             + `<span class="qz-thi"><i class="fa-solid ${t.icon}"></i></span><span class="qz-thtx"><span class="qz-thn">${t.name}</span><span class="qz-thc">${blocked ? total + ' ' + ruPlural(total,['вопрос','вопроса','вопросов']) : left ? 'Пройдено ' + done + '/' + total : (total ? 'Всё пройдено!' : 'Пока нет вопросов')}</span><span class="qz-thb"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span></span>${lk || blocked ? '<i class="fa-solid fa-lock qz-thl"></i>' : '<i class="fa-solid fa-check qz-thk"></i>'}</button>`;
     }).join('');
 }
@@ -491,16 +493,18 @@ function qzPickGo() {
     try { BuboStorage.setItem('bubo_quiz_lvl', QS.selL); BuboStorage.setItem('bubo_quiz_theme', QS.selT); } catch (e) {}
     QS.phase = 'ready'; qzStartQuestion();
 }
-function qzRenderDone() {
+function qzRenderDone(d = quizDay()) {
     qzMusicBrowse();
-    const d = quizDay(), body = qzBody(); if (!body) return;
+    const body = qzBody(); if (!body) return;
+    const newDay = d.d !== qzToday();
     { const w = document.getElementById('qzWin'); if (w) w.classList.remove('busy'); }
     QS.phase = 'done';
     const ok = d.res.filter(r => r === 1).length;
     const bonus = (d.streakBonus || 0) + (d.perfectBonus || 0);
     body.innerHTML = qzHead() + qzProg(d, -1) + `<div class="qz-res"><div class="qz-big win"><i class="fa-solid fa-coins"></i></div>`
         + `<div class="qz-rt win">+${d.earned} ${ruPlural(d.earned, ['МОНЕТА', 'МОНЕТЫ', 'МОНЕТ'])}</div><div class="qz-rd">Верных ответов <b>${ok} из ${QUIZ_PER_DAY}</b>${bonus ? `<br>В награду входит бонус <b>+${bonus} монет</b>` : ''}<br>Всего монет: <b style="color:#FFD66B">${qzCoinsTotal()}</b></div>`
-        + `<div class="qz-timer"><i class="fa-regular fa-clock"></i> Новые вопросы через ${qzUntilTomorrow()}</div></div>`
+        + (newDay ? '<button type="button" class="btn-bubo qz-btn" data-qa="today">ВОПРОСЫ НОВОГО ДНЯ</button></div>' :
+            `<div class="qz-timer"><i class="fa-regular fa-clock"></i> Новые вопросы через ${qzUntilTomorrow()}</div></div>`)
         + `<div class="qz-btns"><button type="button" class="qz-btn gold" data-qa="shop"><i class="fa-solid fa-store"></i>В ЛАВКУ</button>`
         + `<button type="button" class="qz-btn sec" data-qa="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>`;
 }
@@ -516,8 +520,8 @@ function qzNavRow(on) {
     return `<div class="qz-nav"><button type="button" class="qz-btn sec" data-qa="pick"${dis}><i class="fa-solid fa-arrow-left"></i>НАЗАД</button>`
         + `<button type="button" class="qz-btn sec" data-qa="close"${dis}><i class="fa-solid fa-house"></i>В МЕНЮ</button></div>`;
 }
-function qzRenderQ(reveal) {
-    const d = quizDay(), body = qzBody(); if (!body) return;
+function qzRenderQ(reveal, d) {
+    const body = qzBody(); if (!body) return;
     const q = QUIZ_QUESTIONS.find(x => x.id === d.cur) || QUIZ_QUESTIONS[0];
     const ord = (d.ord || 'ABCD').split('');   // ord[i] — какой исходный вариант стоит под буквой QZ_LETTERS[i]
     const corL = QZ_LETTERS[ord.indexOf(q.correct)], pickL = QS.pick, di = qzLevel(q.lvl), th = qzTheme(q.theme);
@@ -582,6 +586,10 @@ function qzTrapBack() { try { history.pushState({ qz: 1 }, ''); } catch (e) {} }
 window.addEventListener('popstate', () => { if (QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'pick') qzTrapBack(); });
 function qzStartQuestion() {
     const d = quizDay();
+    if (QS.phase === 'reveal' && QS.round) {
+        if (QS.round.ids.length >= QUIZ_PER_DAY) { qzRenderDone(QS.round); return; }
+        if (QS.round.d !== d.d) { qzRenderReady(); return; }
+    }
     if (QS.phase === 'reveal' || QS.phase === 'ready' || QS.phase === 'idle') {
         if (d.ids.length >= QUIZ_PER_DAY) { qzRenderDone(); return; }
         if (!d.theme || !d.lvl) { qzRenderPick(); return; }
@@ -596,18 +604,27 @@ function qzStartQuestion() {
         if (!d.cur) { d.cur = quizNextId(d); d.ord = qzShuffleOrd(); }
         if (!d.cur) { d.theme = ''; quizSaveDay(d); QS.selT = ''; qzRenderPick('В этой теме вопросы такой сложности закончились — выберите другую тему или сложность'); return; }
         d.shown = true; quizSaveDay(d);
+        QS.round = d;   // Отвечаем на показанный вопрос, даже если за эти секунды наступила полночь.
         QS.phase = 'read'; QS.pick = null; QS.t0 = Date.now(); qzTrapBack();
         try { AudioFX.thinkLv = d.lvl; if (AudioFX.mode !== 'think' && AudioFX._pendMode !== 'think') AudioFX.setMode('think', { fade: true }); } catch (e) {}   // своя музыка «на подумать» по уровню
         clearTimeout(QS.autoT);
-        qzRenderQ(false); qzTick();
+        qzRenderQ(false, d); qzTick();
     }
 }
 // ответ (L) или время вышло (null)
 function qzAnswer(L) {
     if (QS.phase !== 'answer' && !(QS.phase === 'read' && L === null)) return;
     cancelAnimationFrame(QS.raf);
-    const d = quizDay(); if (!d.cur) return;
-    const q = QUIZ_QUESTIONS.find(x => x.id === d.cur); if (!q) return;
+    const d = quizDay(QS.round?.d);
+    const q = QUIZ_QUESTIONS.find(x => x.id === d.cur);
+    // В другой вкладке могли закончить вопрос или начать новый день.
+    // После остановки таймера всегда оставляем доступный экран с навигацией.
+    if (!q || !d.cur || d.ids.includes(d.cur) || d.ids.length >= QUIZ_PER_DAY ||
+        (QS.round && (!d.shown || d.cur !== QS.round.cur || d.ord !== QS.round.ord))) {
+        QS.round = null;
+        qzRenderReady();
+        return;
+    }
     const ord = (d.ord || 'ABCD').split('');
     const ok = !!L && ord[QZ_LETTERS.indexOf(L)] === q.correct;
     const di = qzLevel(q.lvl);
@@ -627,18 +644,17 @@ function qzAnswer(L) {
     }
     QS.answerXp = profOnQuiz(ok, q.lvl);
     quizMarkSeen(q.id);
-    d.shown = false; quizSaveDay(d);
-    QS.phase = 'reveal'; QS.pick = L;
-    qzRenderQ(true);
-    d.cur = 0; d.ord = ''; quizSaveDay(d);
+    d.shown = false;
+    quizSaveDay({ ...d, cur: 0, ord: '' });
+    QS.phase = 'reveal'; QS.pick = L; QS.round = d;
+    qzRenderQ(true, d);
     try {
         if (ok) { AudioFX.playThemeCollect(); Haptics.collectTheme(); }
         else { (AudioFX.playThemeLose || AudioFX.playHit).call(AudioFX); Haptics.hit(); }
     } catch (e) {}
     if (ok) qzGainFx(di.coins + QS.bonus);
     quizMenuBadge();
-    // время вышло — следующий вопрос только по кнопке (сам не запускается)
-    if (false) QS.autoT = setTimeout(() => { if (qzRoot && !qzRoot.classList.contains('hidden') && QS.phase === 'reveal') { if (d.ids.length >= QUIZ_PER_DAY) qzRenderDone(); else qzStartQuestion(); } }, 1800);
+
 }
 // заработали монеты: у счётчика «+N» справа от кружков всплывает прибавка, счётчик вспыхивает золотом, разлетаются искорки
 function qzGainFx(n) {
@@ -683,7 +699,7 @@ function qzPick(L) {
             w.appendChild(s); setTimeout(() => s.remove(), 650);
         }
     }
-    setTimeout(() => { if (QS.phase === 'pick') { QS.phase = 'answer'; qzAnswer(L); } }, 260);
+    QS.autoT = setTimeout(() => { if (QS.phase === 'pick') { QS.phase = 'answer'; qzAnswer(L); } }, 260);
 }
 function openQuiz(e) {
     if (e) e.stopPropagation();
@@ -700,7 +716,7 @@ function openQuiz(e) {
 function closeQuiz(e) {
     if (e) e.stopPropagation();
     cancelAnimationFrame(QS.raf); clearTimeout(QS.autoT);
-    QS.phase = 'idle';
+    QS.phase = 'idle'; QS.round = null;
     if (qzRoot) qzRoot.classList.add('hidden');
     quizMenuBadge();
     try { if (AudioFX.mode === 'quiz' || AudioFX._pendMode === 'quiz' || AudioFX.mode === 'think' || AudioFX._pendMode === 'think') AudioFX.setMode((AudioFX._wantMode && AudioFX._wantMode()) || (qzPrevMusic && qzPrevMusic !== 'quiz' && qzPrevMusic !== 'shop' ? qzPrevMusic : 'menu'), { fade: true }); } catch (er) {}

@@ -64,7 +64,6 @@ html.menu-pc #pfWin { max-width: min(610px, calc((100vw - 48px) / var(--menu-zoo
 html.menu-pc #pfWin .sk-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
 html.menu-pc #pfWin .sk-ring {width:56px;height:56px;margin-bottom:4px}
 html.menu-pc #pfWin .sk-d {min-height:0}
-html.menu-pc #pfWin .sk-top {font-size:10.5px}
 html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 
 /* эмблема регистрации: выбранная сова в светящемся кольце */
@@ -286,12 +285,28 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
     background: #1d0936; border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
 .sk-n { margin-top: 3px; font-weight: 900; font-size: 12.5px; line-height: 1.15; }
 .sk-d { font-weight: 600; font-size: 10.5px; line-height: 1.25; color: rgba(221, 214, 254, .72); min-height: 26px; display: flex; align-items: center; }
-.sk-fx { display: flex; align-items: center; justify-content: center; gap: 5px; font-weight: 900; font-size: 13px; line-height: 1; color: color-mix(in srgb, var(--c) 70%, #fff); }
-.sk-fx .nx { color: rgba(221, 214, 254, .55); font-size: 11px; font-weight: 800; }
-.sk-fx .nx i { font-size: 9px; margin-right: 3px; }
-.sk-top { font-weight: 700; font-size: 9.5px; line-height: 1.2; color: rgba(221, 214, 254, .55); }
-.sk-top i { color: #FFD66B; }
-.sk-top.got { color: #FFD66B; }
+.sk-info {position:absolute;top:0;right:0;width:38px;height:38px;display:grid;place-items:center;z-index:1;font-size:16px;color:#dfcafa}
+.sk-info:hover,.sk-info:focus-visible {color:white}
+.sk-value {color:#c1b2de;font-size:10px;font-weight:650;line-height:1.35}
+.sk-value b {display:block;color:white;font-size:12px;font-weight:900}
+.sk-value.next b {color:var(--c)}
+.sk-details {display:grid;gap:8px;line-height:1.3}
+.sk-back {justify-self:start;display:flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;color:#e8d9ff;border:1px solid #7642a8;border-radius:13px;font-size:12px;font-weight:850}
+.sk-details h3 {display:flex;justify-content:center;align-items:center;gap:9px;font-size:18px;font-weight:900}
+.sk-details h3 i,.sk-now b,.sk-row.learned .sk-price {color:var(--c)}
+.sk-details p {margin:0 auto 4px;max-width:390px;text-align:center;color:#e1d3f6;font-weight:600;font-size:12px;line-height:1.45;text-wrap:pretty}
+.sk-now {font-size:13px;font-weight:700;text-align:center;margin-bottom:4px}
+.sk-now b {font-weight:900;margin-left:4px}
+.sk-row {display:grid;grid-template-columns:30px 1fr auto;align-items:center;gap:9px;padding:10px;background:#17082e;border:1px solid #ab88ea47;border-radius:14px;text-align:left}
+.sk-row.next {background:color-mix(in srgb,var(--c) 9%,#17082e);border-color:var(--c)}
+.sk-row>b {width:30px;height:30px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 15%,transparent);color:var(--c);font-size:14px;font-weight:900}
+.sk-row strong {font-weight:900;font-size:13px;display:block}
+.sk-row small {display:block;color:#ccb8e6;font-size:11px;font-weight:650;margin-top:3px}
+.sk-price,.sk-price span {display:flex;align-items:center;gap:5px;font-weight:850;font-size:12px}
+.sk-price {gap:9px}
+.sk-price .fa-graduation-cap {color:#c4a0ff}
+.sk-price .fa-coins {color:#ffcb54}
+@media(max-width:365px){.sk-row:not(.learned) .sk-price{flex-direction:column;align-items:flex-start;gap:2px}.sk-row{gap:6px;padding:8px}.sk-info{width:34px;height:34px}.sk-value b{font-size:11.5px}}
 .sk-buy { width: 100%; margin-top: auto; }
 .sk-level { margin: 0 0 6px; font-size: 10px; font-weight: 800; line-height: 1.25; color: #D8B4FE; }
 .sk-level i { font-size: 9px; margin-right: 2px; }

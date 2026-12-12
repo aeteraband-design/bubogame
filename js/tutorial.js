@@ -192,6 +192,7 @@
     }
 
     document.getElementById('menuTutorialBtn').addEventListener('click', openLesson);
+    document.getElementById('resumeLesson').addEventListener('click', openLesson);
     document.getElementById('rulesTutorialBtn').addEventListener('click', openLesson);
     document.getElementById('skipLesson').addEventListener('click', e => {
         e.stopPropagation();
@@ -242,14 +243,14 @@ function startLesson() {
     const chapter = document.getElementById('lessonChapter');
     const portions = tutorialSession.portions;
     const pickups = {
-        heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт одну жизнь. Если задеть трубу, потеряешь сердце.', retry:'Попробуй поймать следующее сердце.' },
-        music: { itemType:'music', intro:'Нота — значок музыки. В каждом городе шесть тем. Собери все значки и крути рулетку!', retry:'Поймай следующую ноту.' },
+        heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Попробуй поймать следующее сердце.' },
+        music: { itemType:'music', intro:'Лови ноту! Собери значки всех четырёх тем города, чтобы крутить рулетку.', retry:'Поймай следующую ноту.' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Поймай следующий коктейль.' },
-        drunk: { itemType:'drink', intro:`Опьянение после ${portions.drink} напитков. Для примера хватит этого. Меня начнёт качать — держись ближе к центру.`, retry:'Поймай следующий коктейль.', timer:()=>drunkTime },
+        drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Поймай следующий коктейль.', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Поймай следующий бургер.' },
-        overeat: { itemType:'hotdog', intro:`Переедание после ${portions.food} порций. Попробуем на этом хот-доге. Я стану тяжелее и буду быстрее терять силы.`, retry:'Поймай следующий хот-дог.', timer:()=>overeatTime },
+        overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Поймай следующий хот-дог.', timer:()=>overeatTime },
         icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Поймай следующее мороженое.' },
-        freeze: { itemType:'icecream', intro:`Заморозка после ${portions.ice} порций. Сейчас крылья замёрзнут от одной. Взмахи станут слабее, нажимай чаще!`, retry:'Поймай следующее мороженое.', timer:()=>freezeTime },
+        freeze: { itemType:'icecream', intro:`С ${portions.ice}‑й порции крылья замёрзнут. В уроке хватит этой. Нажимай чаще!`, retry:'Поймай следующее мороженое.', timer:()=>freezeTime },
         feather: { itemType:'stamina', intro:'Каждый взмах расходует силы. Перо вернёт до половины запаса. Лови!', retry:'Поймай следующее перо.' }
     };
     const finishPickup = { itemType: 'tutorialFinish' };
@@ -268,34 +269,23 @@ function startLesson() {
     let braking = null, ramp = 1;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
     const ease = t => t*t*(3-2*t);
-    let previousSize = null, previousPercent = null;
+    let previousSize = null;
 
     function progress() {
         const done = step === 'done';
-        const number = done ? keys.length : keys.indexOf(step) + 1;
-        status.setAttribute('aria-valuenow', String(done ? keys.length : number - 1));
+        const unit = done ? units.length-1 : units.findIndex(u=>u[2].includes(step));
+        const [title, icon, steps] = units[unit];
+        const fraction = done ? 1 : (unit + steps.indexOf(step) / steps.length) / units.length;
+        progressBar.style.transform = 'scaleX(' + fraction + ')';
+        status.setAttribute('aria-valuenow', String(Math.round(fraction * 100)));
         let detail = '';
         if (step === 'gate') detail = `. Чистых ${Math.min(clean, 2)} из 2`;
         if (step === 'skills' || step === 'practice') detail = `. Чистых ${Math.min(clean, practicePasses)} из ${practicePasses}`;
         if (step === 'narrow') detail = finishReady ? '. Пересеки финиш' : `. Чистых ${clean} из 3`;
-        status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Шаг ${number} из ${keys.length}. ${chapters[step]}${detail}`);
-        const percent = done ? 100 : (number - 1) / keys.length * 100;
-        if (percent !== previousPercent) {
-            const fraction = percent / 100;
-            status.style.setProperty('--tutorial-progress', String(fraction));
-            status.style.setProperty('--tutorial-glow-strength', String(Math.pow(fraction, 0.85)));
-            if (previousPercent !== null && percent > previousPercent) {
-                progressBar.classList.remove('progressing');
-                void progressBar.offsetWidth;
-                progressBar.classList.add('progressing');
-            }
-            previousPercent = percent;
-        }
-        const unit = done ? units.length-1 : units.findIndex(u=>u[2].includes(step));
-        const [title, icon] = units[unit];
+        status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Этап ${unit + 1} из ${units.length}. ${chapters[step]}${detail}`);
         chapter.firstElementChild.className='fa-solid fa-'+icon;
         chapter.querySelector('strong').textContent=done ? 'Обучение пройдено' : title;
-        chapter.lastElementChild.textContent=done ? 'Готово!' : (unit+1)+' / '+units.length;
+        chapter.querySelector('span').textContent=done ? 'Готово!' : (unit+1)+' / '+units.length;
         chapter.style.setProperty('--tone',['#FFB36B','#FF839E','#54E6D1','#FFB36B','#82E6FF','#71ECB4','#D5ACFF','#FFD36A'][unit]);
         overlay.dataset.step = step;
     }
@@ -351,7 +341,7 @@ function startLesson() {
             return;
         }
         currentNotice = { acknowledge };
-        next.querySelector('span').textContent = waitingFirstTap ? 'Взлететь' : 'Лететь дальше';
+        next.querySelector('span').textContent = waitingFirstTap ? 'Взлететь' : 'Продолжить полёт';
         mode = 'talk';
         launch.classList.add('hidden');
         overlay.classList.add('speaking');
@@ -468,7 +458,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('За уровень совы ты получаешь очки обучения. В «Навыках» можно научиться дольше летать без опьянения, переедания и заморозки.', () => {
+        speak('За уровни дают очки обучения. В «Навыках» можно сделать заморозку, опьянение и переедание короче.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);
@@ -486,7 +476,7 @@ function startLesson() {
     }
 
     function exhaustionIntro() {
-        speak('Учебный пример. Оставлю чуть сил и покажу, что будет, когда они закончатся.', () => {
+        speak('Покажу, что будет, когда закончатся силы. Следи за пером!', () => {
             stamina = Math.min(stamina, maxStamina * 0.05);
             updateStaminaHUD();
             exhaustionDemo = true;

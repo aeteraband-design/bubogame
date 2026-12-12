@@ -62,12 +62,12 @@ const PF_SK_COST = {
 const PF_SHORTER = [0, 5, 10, 15, 20, 30];
 function pfExtraPortions(k, r) { return r < 3 ? 0 : (k === 'drunk' && r >= 5 ? 2 : 1); }
 const PF_SK = [
-    { k: 'cold', tier: 'minor', name: 'Морозостойкость', icon: 'fa-snowflake', col: '#7DD3FC', short: 'Быстрее оттаивает', step: 'заморозка короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 мороженое.', topS: 'мороженое', fx: r => `заморозка −${PF_SHORTER[r]}%`, v: r => `−${PF_SHORTER[r]}%` },
-    { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Быстрее трезвеет', step: 'опьянение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `опьянение −${PF_SHORTER[r]}%`, v: r => `−${PF_SHORTER[r]}%` },
-    { k: 'food', tier: 'minor', name: 'Крепкий желудок', icon: 'fa-burger', col: '#FB923C', short: 'Переедание проходит быстрее', step: 'переедание короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `переедание −${PF_SHORTER[r]}%`, v: r => `−${PF_SHORTER[r]}%` },
-    { k: 'stam', tier: 'major', name: 'Выносливость', icon: 'fa-feather-pointed', col: '#22D3EE', short: 'Силы тратятся медленнее', step: 'Силы в полёте тратятся на 4% медленнее за ступень.', fx: r => `расход сил −${r * 4}%`, v: r => `−${r * 4}%` },
-    { k: 'shield', tier: 'major', name: 'Крепкий щит', icon: 'fa-shield-halved', col: '#4ADE80', short: 'Щит держится дольше', step: 'Щит держится на 1 секунду дольше за ступень.', fx: r => `щит +${r} с`, v: r => `+${r} с` },
-    { k: 'coins', tier: 'major', name: 'Монетный нюх', icon: 'fa-coins', col: '#FFC53D', short: 'Больше монет в полёте', step: 'Монет в полёте на 4% больше за ступень: значки монет и монеты за каждые 50 вопросов.', fx: r => `монеты +${r * 4}%`, v: r => `+${r * 4}%` }
+    { k: 'cold', tier: 'minor', name: 'Морозостойкость', icon: 'fa-snowflake', col: '#7DD3FC', short: 'Заморозка от мороженого', step: 'заморозка короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 мороженое.', topS: 'мороженое', fx: r => `заморозка −${PF_SHORTER[r]}%` },
+    { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Опьянение от напитков', step: 'опьянение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `опьянение −${PF_SHORTER[r]}%` },
+    { k: 'food', tier: 'minor', name: 'Крепкий желудок', icon: 'fa-burger', col: '#FB923C', short: 'Переедание', step: 'переедание короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `переедание −${PF_SHORTER[r]}%` },
+    { k: 'stam', tier: 'major', name: 'Выносливость', icon: 'fa-feather-pointed', col: '#22D3EE', short: 'Силы тратятся медленнее', step: 'Силы в полёте тратятся на 4% медленнее за ступень.', fx: r => `расход сил −${r * 4}%` },
+    { k: 'shield', tier: 'major', name: 'Крепкий щит', icon: 'fa-shield-halved', col: '#4ADE80', short: 'Щит держится дольше', step: 'Щит держится на 1 секунду дольше за ступень.', fx: r => `щит +${r} с` },
+    { k: 'coins', tier: 'major', name: 'Монетный нюх', icon: 'fa-coins', col: '#FFC53D', short: 'Больше монет в полёте', step: 'Монет в полёте на 4% больше за ступень: значки монет и монеты за каждые 50 вопросов.', fx: r => `монеты +${r * 4}%` }
 ];
 function pfSkCost(s, r) { const c = PF_SK_COST[s.tier]; return { level: c.levels[r], pts: c.pts[r], coins: c.coins[r] }; }
 // v4 сохраняет опыт, покупки и остаток очков. За новые уровни при переносе
@@ -329,6 +329,7 @@ function pfPlateSync() {
     document.documentElement.classList.toggle('needs-tutorial', needsTutorial);
     const menuLesson = document.getElementById('menuTutorialBtn');
     menuLesson.classList.toggle('hidden', !needsTutorial);
+    document.getElementById('resumeLesson').classList.toggle('hidden', needsTutorial || !pfTutorialStep(p));
     const rulesLesson = document.getElementById('rulesTutorialBtn');
     rulesLesson.classList.toggle('sec', !needsTutorial);
     rulesLesson.classList.toggle('btn-bubo', needsTutorial);
@@ -601,6 +602,13 @@ function pfBuild() {
         else if (a.startsWith('tab:')) pfShowTab(a.slice(4));
         else if (a === 'shop') { closeProfile(); try { openShop(); } catch (er) {} }
         else if (a === 'quiz') { closeProfile(); try { openQuiz(); } catch (er) {} }
+        else if (a.startsWith('info:')) pfSkillInfo(a.slice(5));
+        else if (a === 'skills-back') {
+            const pane = document.getElementById('pfPane');
+            pfRenderPane();
+            pane.scrollTop = Number(pane.dataset.skillScroll) || 0;
+            pane.querySelector('[data-pf="info:' + pane.dataset.skill + '"]')?.focus({preventScroll:true});
+        }
         else if (a.startsWith('sk:')) pfSkTap(a.slice(3));
         else if (a === 'wardrobe') { closeProfile(); openShop(null, 3); }
         else if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
@@ -645,6 +653,52 @@ function pfShowTab(id) {
 function pfFmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 function pfCard(icon, c, val, lbl, plus) { return `<div class="pf-card" style="--c:${c}"><i class="fa-solid ${icon}"></i><div class="pf-cv"><b>${val}</b><span>${lbl}</span></div>${plus ? `<button type="button" class="pf-plus" data-pf="${plus}" aria-label="Пополнить"><i class="fa-solid fa-plus"></i></button>` : ''}</div>`; }
 function pfStatTile(icon, c, lbl, val) { return `<div class="pf-st" style="--c:${c}"><span><i class="fa-solid ${icon}"></i>${lbl}</span><b>${val}</b></div>`; }
+function pfSkillValue(s, rank) {
+    if (s.k === 'shield') return (ADMIN_CFG.shieldSec + rank) + ' с защиты';
+    if (s.k === 'coins') return rank ? 'Монеты +' + rank * 4 + '%' : 'Без прибавки';
+    if (s.k === 'stam') return rank ? 'Расход −' + rank * 4 + '%' : 'Обычный расход';
+    const effect = {drunk:'drunk', cold:'freeze', food:'overeat'}[s.k];
+    const trigger = ADMIN_CFG[effect+'Every'] + pfExtraPortions(s.k, rank);
+    const seconds = ADMIN_CFG[effect+'Sec'] * (100 - PF_SHORTER[rank]) / 100;
+    return trigger + (s.k === 'drunk' ? '-й напиток' : '-я порция') + ' · ' + seconds.toLocaleString('ru-RU') + ' с';
+}
+function pfSkillInfo(key) {
+    const s = PF_SK.find(x=>x.k===key);
+    if (!s || pfTab !== 'skills') return;
+    clearTimeout(pfSureT);
+    pfSure = null;
+    const desc = {
+        cold:'Заморозка наступает на указанной порции мороженого. Рядом показано, сколько секунд она длится.',
+        drunk:'Считаются коктейли и пиво. В каждой строке показано, на каком напитке сова опьянеет и как долго это продлится. В дождь сова трезвеет быстрее.',
+        food:'Пицца, бургеры и хот-доги считаются вместе. В каждой строке показано, на какой порции начнётся переедание и сколько оно продлится.',
+        stam:'Сова медленнее теряет силы в полёте. Стоимость одного взмаха остаётся прежней.',
+        coins:'Больше монет за значки и каждые 50 вопросов в полёте. Доли монет копятся до целой.',
+        shield:'Щит действует дольше на одну секунду за ступень. Улучшение работает и для щита из запаса.'
+    };
+    const el = document.getElementById('pfPane'), r = skRank(key);
+    el.dataset.skillScroll = el.scrollTop;
+    el.dataset.skill = key;
+    el.innerHTML = `<div class="sk-details" style="--c:${s.col}">
+        <button type="button" class="sk-back" data-pf="skills-back"><i class="fa-solid fa-arrow-left"></i> К навыкам</button>
+        <h3><i class="fa-solid ${s.icon}"></i>${s.name}</h3>
+        <p>${desc[key]}</p>
+        <div class="sk-now">Сейчас <b>${pfSkillValue(s,r)}</b></div>
+        ${Array.from({length:PF_SK_MAX}, (_, i) => {
+            const cost = pfSkCost(s,i), locked = PG.lvl < cost.level;
+            const state = i + 1 <= r ? 'learned' : i === r ? 'next' : '';
+            return `<div class="sk-row ${state}">
+                <b>${i+1}</b>
+                <div><strong>${pfSkillValue(s,i+1)}</strong>
+                    <small>${locked ? '<i class="fa-solid fa-lock"></i> ' : ''}С ${cost.level}‑го уровня совы</small></div>
+                <div class="sk-price">${state==='learned' ? '<i class="fa-solid fa-check"></i> Изучено' :
+                    `<span aria-label="${cost.pts} очк. обучения"><i class="fa-solid fa-graduation-cap"></i>${cost.pts}</span>
+                     <span aria-label="${cost.coins} мон."><i class="fa-solid fa-coins"></i>${cost.coins}</span>`}</div>
+            </div>`;
+        }).join('')}
+    </div>`;
+    el.scrollTop = 0;
+    el.querySelector('.sk-back').focus({preventScroll:true});
+}
 function pfRenderPane() {
     const el = document.getElementById('pfPane'); if (!el) return;
     const p = pfGet() || {};
@@ -667,11 +721,11 @@ function pfRenderPane() {
         if (inv) h += `<div class="pf-sec" style="--c:#4ADE80"><i class="fa-solid fa-box-open"></i>Запас эффектов</div><div class="pf-inv">${inv}</div>`;
         const bon = PF_SK.filter(s => skRank(s.k) > 0).map(s => `<span style="--c:${s.col}"><i class="fa-solid ${s.icon}"></i>${s.fx(skRank(s.k))}${skTrig(s.k) && s.top ? ' · +' + skTrig(s.k) + ' ' + pfPortionLabel(s, skRank(s.k)) : ''}</span>`).join('');
         h += `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-graduation-cap"></i>Навыки совы</div>`
-            + (bon ? `<div class="pf-bon">${bon}</div>` : `<div class="pf-empty">Пока ничего не изучено. За каждый уровень сова получает очко обучения — трать его во вкладке «Навыки».</div>`);
+            + (bon ? `<div class="pf-bon">${bon}</div>` : `<div class="pf-empty">Пока ничего не изучено. За каждый уровень сова получает одно очко обучения, за каждый пятый — два. Трать их во вкладке «Навыки».</div>`);
     } else if (pfTab === 'skills') {
         const c = coinsGet();
         h += `<div class="sk-head"><div class="sk-badge"><svg viewBox="0 0 54 54"><defs><linearGradient id="skBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C084FC"/><stop offset="1" stop-color="#6D28D9"/></linearGradient></defs><path d="M27 2 49 14.5v25L27 52 5 39.5v-25Z" fill="url(#skBg)" stroke="#E9D5FF" stroke-opacity=".7" stroke-width="1.5"/></svg><b>${PG.pts}</b></div>`
-            + `<div class="sk-ht"><b>${pfPl(PG.pts, ['Очко', 'Очка', 'Очков'])} обучения</b><span>1 за уровень, 2 — за каждый 5-й. Ступень стоит очки и монеты.</span></div>`
+            + `<div class="sk-ht"><b>${pfPl(PG.pts, ['Очко', 'Очка', 'Очков'])} обучения</b><span>За уровень дают 1 очко, за каждый пятый — 2.</span></div>`
             + `<div class="sk-wallet"><i class="fa-solid fa-coins"></i>${pfFmt(c)}</div></div>`;
         h += `<div class="sk-grid">` + PF_SK.map(s => {
             const r = skRank(s.k), max = r >= PF_SK_MAX;
@@ -682,18 +736,18 @@ function pfRenderPane() {
             if (max) btn = `<div class="sk-b done"><i class="fa-solid fa-crown"></i>МАКСИМУМ</div>`;
             else {
                 const k = pfSkCost(s, r);
-                levelHint = PG.lvl < k.level ? `<div class="sk-level"><i class="fa-solid fa-lock"></i> С ${k.level}-го уровня</div>` : '';
+                levelHint = PG.lvl < k.level ? `<div class="sk-level"><i class="fa-solid fa-lock"></i> С ${k.level}‑го уровня совы</div>` : '';
                 const cost = `<span class="c"><i class="fa-solid fa-graduation-cap"></i>${k.pts}</span><span class="c"><i class="fa-solid fa-coins"></i>${k.coins}</span>`;
                 if (PG.lvl < k.level || PG.pts < k.pts || c < k.coins) btn = `<div class="sk-b no">${levelHint ? '' : '<i class="fa-solid fa-lock"></i>'}${cost}</div>`;
                 else if (pfSure === s.k) btn = `<button type="button" class="sk-b sure" data-pf="sk:${s.k}">ИЗУЧИТЬ?</button>`;
                 else btn = `<button type="button" class="sk-b" data-pf="sk:${s.k}"><i class="fa-solid fa-arrow-up"></i>${cost}</button>`;
             }
-            const fx = max ? `<div class="sk-fx">${s.v(r)}</div>` : r ? `<div class="sk-fx">${s.v(r)}<span class="nx"><i class="fa-solid fa-arrow-right"></i>${s.v(r + 1)}</span></div>` : `<div class="sk-fx"><span class="nx">1-я ступень:</span>${s.v(1)}</div>`;
-            const target = s.k === 'drunk' && r >= 3 ? 5 : 3;
-            const top = s.topS ? `<div class="sk-top${r >= target ? ' got' : ''}"><i class="fa-solid fa-star"></i> ${target}-я · +${pfExtraPortions(s.k, target)} ${pfPortionLabel(s, target)}</div>` : '';
-            return `<div class="sk-t${max ? ' max' : ''}${r ? ' has' : ''}" data-sk="${s.k}" style="--c:${s.col}"><div class="sk-ring"><svg viewBox="0 0 66 66">${arcs}</svg><div class="sk-ic"><i class="fa-solid ${s.icon}"></i></div><span class="sk-rk">${r} / ${PF_SK_MAX}</span></div>`
-                + `<div class="sk-n">${s.name}</div><div class="sk-d">${s.short}</div>${fx}${top}<div class="sk-buy">${levelHint}${btn}</div></div>`;
-        }).join('') + `</div><div class="sk-note">Очки можно копить. На 3-й ступени сова выдержит ещё одну порцию, а на 5-й ступени «Крепкой головы» — два дополнительных напитка.</div>`;
+            const fx = `<div class="sk-value">Сейчас<b>${pfSkillValue(s,r)}</b></div>`
+                + (max ? '' : `<div class="sk-value next">После улучшения<b>${pfSkillValue(s,r+1)}</b></div>`);
+            const info = `<button type="button" class="sk-info" data-pf="info:${s.k}" aria-label="Все ступени навыка «${s.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
+            return `<div class="sk-t${max ? ' max' : ''}${r ? ' has' : ''}" data-sk="${s.k}" style="--c:${s.col}">${info}<div class="sk-ring"><svg viewBox="0 0 66 66">${arcs}</svg><div class="sk-ic"><i class="fa-solid ${s.icon}"></i></div><span class="sk-rk">${r} / ${PF_SK_MAX}</span></div>`
+                + `<div class="sk-n">${s.name}</div><div class="sk-d">${s.short}</div>${fx}<div class="sk-buy">${levelHint}${btn}</div></div>`;
+        }).join('') + `</div><div class="sk-note">Очки обучения можно копить. Нажми на значок информации, чтобы посмотреть все пять ступеней.</div>`;
     } else if (pfTab === 'stats') {
         const daily = pfTodayXp();
         const info = pfLvInfo(PG.xp), t = Math.round(PS.time || 0), hh = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60);

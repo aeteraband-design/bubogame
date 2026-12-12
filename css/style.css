@@ -209,6 +209,9 @@
         .restart-big { padding: 16px 12px !important; font-size: 17px !important; border-radius: 18px !important; letter-spacing: .06em; color: #fff !important; }
         .restart-big i, .restart-big span { font-size: 17px !important; color: #fff !important; }
         .collection-theme-label { font-size: var(--label-fs, 8px) !important; line-height: 1 !important; white-space: nowrap; }
+        .theme-collection { grid-template-columns: repeat(4,minmax(0,1fr)); }
+        .collection-badge-slot > i { position:relative; top:-1px; }
+        .collection-badge-slot > i.fa-basketball { scale:1.09; }
         .collection-badge-slot {
             
             
@@ -788,7 +791,7 @@
         /* ===== Таймеры под панелью жизней: отступ как положено на компьютере и на телефоне; знак ∞ крупнее на компьютере ===== */
         #buffBar { top: calc(3.5rem * var(--ui-zoom, 1) + 8px) !important; }
         @media (min-width: 900px) { .inf-sign { font-size: 14px !important; } }
-        @keyframes buffTagIntro { 0% { opacity: 0; transform: translate3d(calc(50% * 0.12), 6px, 0); } 26% { opacity: 1; transform: translate3d(0, 0, 0); } 100% { opacity: 1; transform: translate3d(0, 0, 0); } }   /* появляется так же, как обычные подсказки, и стоит на месте — не наезжает на соседнюю */
+        @keyframes buffTagIntro { 0% { opacity: 0; transform: translate3d(0, 6px, 0); } 26% { opacity: 1; transform: translate3d(0, 0, 0); } 100% { opacity: 1; transform: translate3d(0, 0, 0); } }   /* появляется так же, как обычные подсказки, и стоит на месте — не наезжает на соседнюю */
         #buffBar { position: absolute; display: flex !important; flex-direction: column; gap: 4px; }
         #buffBar > * { margin: 0 !important; }
         #buffBar .buff-tag.buff-pulse { animation: buffPulse 0.45s cubic-bezier(0.34, 1.56, 0.64, 1); }

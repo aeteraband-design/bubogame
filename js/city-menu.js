@@ -6,6 +6,7 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
     <button id="closeCitiesBtn" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
     <div class="city-compass"><i class="fa-solid fa-map-location-dot"></i></div>
     <h2 id="cityTitle">НОЧНЫЕ ГОРОДА</h2><p id="cityHint"></p>
+    <div id="cityPages" aria-label="Города"></div>
     <div id="cityList"></div>
     <button id="cityContinue" class="btn-bubo"></button>
 </section>`;
@@ -49,22 +50,35 @@ function syncCityMenu() {
 }
 function cityVictoryText() {
     const c=CITIES[route.current];
-    return `<b>${c.name}</b> пройден!<br>В «Вопросах дня» доступны все шесть тем города. Попытка сохранена. Крути рулетку и забирай приз!`;
+    const topics=c.topics.filter(id=>cityForTopic(id)===route.current).map(id=>qzTheme(id).name);
+    return `Город <b>«${c.name}»</b> пройден!<br>${topics.length?'В «Вопросах дня» доступны '+topics.join(', ')+'. ':''}Попытка сохранена. Крути рулетку и забирай приз!`;
 }
 function closeCities(){
     cityModal.classList.add('hidden');
     document.getElementById('startScreen').inert=false;
     cityButton.focus({preventScroll:true});
 }
-let cityChoice=0;
+const CITY_PAGE_SIZE=3;
+let cityChoice=0, cityPage=0;
 function openCities(afterPrize=false) {
     if (tutorialSession || gameActive) return;
     cityChoice = afterPrize ? route.unlocked : route.current;
+    cityPage = Math.floor(cityChoice / CITY_PAGE_SIZE);
     renderCities();
     document.getElementById('startScreen').inert=true;
     cityModal.classList.remove('hidden');
-    document.getElementById('cityWindow').scrollTop=0;
+    document.getElementById('cityList').scrollTop=0;
     document.getElementById('closeCitiesBtn').focus({preventScroll:true});
+}
+function cityCollected(i) {
+    return i===route.current ? getTotalCollectedThemes() : Object.values(route.runs[i]).reduce((a,b)=>a+b,0);
+}
+function cityUnlockHint(i) {
+    const next=route.unlocked;
+    if (i>next+1) return '<b>Пройди города с '+(next+1)+'-го по '+i+'-й.</b>После каждого города забери приз в рулетке.';
+    if (route.pending) return route.prize ? '<b>Забери выигрыш в рулетке.</b>После этого город откроется.' : '<b>Город пройден!</b>Крути рулетку и забери приз.';
+    const left=TOTAL_THEMES-cityCollected(next);
+    return '<b>'+CITIES[next].name+' · '+(left ? 'собери ещё '+left+' '+ruPlural(left,['значок','значка','значков']) : 'все значки собраны')+'</b>Затем крути рулетку и забери приз.';
 }
 function renderCities() {
     const list=document.getElementById('cityList');
@@ -72,19 +86,39 @@ function renderCities() {
     hint.textContent=route.pending ? 'Забери приз за пройденный город, чтобы продолжить.' :
         isFlightPaused && cityChoice!==route.current ? 'При смене города полёт начнётся заново. Собранные значки сохранятся.' :
         route.cleared===CITIES.length ? 'Все города пройдены! Открыты все 18 тем. Выбирай любой город для нового полёта.' :
-        'Пройди город, чтобы открыть его темы в «Вопросах дня». После рулетки выбирай, куда лететь дальше.';
-    list.innerHTML=CITIES.map((c,i)=>{
-        const locked=i>route.unlocked, done=i<route.cleared;
-        const n=i===route.current?getTotalCollectedThemes():Object.values(route.runs[i]).reduce((a,b)=>a+b,0);
-        const status=locked?'После города '+i:done&&n===TOTAL_THEMES?'Пройден':n+' / '+TOTAL_THEMES;
-        const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
-        const mark=locked?'lock':done?'circle-check':i===route.current?'location-dot':'circle';
-        return `<button class="city-card" data-city="${i}" aria-pressed="${cityChoice===i}" style="--city:${c.color}" ${locked||route.pending?'disabled':''}>
-            <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
-            <small>ГОРОД ${i+1}</small><b>${c.name}</b><em><i class="fa-solid fa-${mark}"></i>${status}</em></span></span>
-            <span class="city-topics">${topics}</span></button>`;
+        route.unlocked===CITIES.length-1 ? 'Все города открыты. Выбери город для полёта.' :
+        'Собери четыре темы и забери приз в рулетке. Нажми на замок, чтобы узнать, как открыть город.';
+    const start=cityPage*CITY_PAGE_SIZE;
+    document.getElementById('cityPages').innerHTML=Array.from({length:Math.ceil(CITIES.length/CITY_PAGE_SIZE)},(_,n)=>{
+        const a=n*CITY_PAGE_SIZE+1, b=Math.min(a+CITY_PAGE_SIZE-1,CITIES.length);
+        return `<button data-city-page="${n}" aria-pressed="${cityPage===n}">Города ${a}–${b}</button>`;
     }).join('');
-    list.querySelectorAll('.city-card').forEach((el,i)=>cityPreview(el,i));
+    list.innerHTML=CITIES.slice(start,start+CITY_PAGE_SIZE).map((c,j)=>{
+        const i=start+j;
+        const locked=i>route.unlocked, done=i<route.cleared;
+        const n=cityCollected(i);
+        const status=locked ? (route.pending && i===route.unlocked+1 ? 'Забери приз в рулетке' : 'Пройди «'+CITIES[i-1].name+'»') :
+            done&&n===TOTAL_THEMES?'Пройден':n+' / '+TOTAL_THEMES+' '+ruPlural(TOTAL_THEMES,['значок','значка','значков']);
+        const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
+        const mark=done?'circle-check':i===route.current?'location-dot':'circle';
+        return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть город '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
+            <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
+            <small>ГОРОД ${i+1}</small><b>${c.name}</b><em>${locked?'':'<i class="fa-solid fa-'+mark+'"></i>'}${status}</em></span>
+            ${locked?'<span class="city-lock" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>':''}</span>
+            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>`;
+    }).join('');
+    // На новой странице готовим по одной незнакомой миниатюре за кадр.
+    const cards=[...list.querySelectorAll('.city-card')];
+    const paintNext=()=>{
+        while (cards.length) {
+            const el=cards.shift(), i=Number(el.dataset.city);
+            if (!el.isConnected) return;
+            const cached=!!cityThumbnails[i];
+            cityPreview(el,i);
+            if (!cached && cards.length) { requestAnimationFrame(paintNext); break; }
+        }
+    };
+    paintNext();
     const action=document.getElementById('cityContinue');
     action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
         cityChoice===route.current ? '<i class="fa-solid fa-house"></i>В меню' :
@@ -95,7 +129,28 @@ for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event
 cityModal.addEventListener('click',e=>{
     e.stopPropagation();
     if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(); return; }
+    const page=e.target.closest('[data-city-page]');
+    if (page) {
+        if (cityPage===Number(page.dataset.cityPage)) return;
+        cityPage=Number(page.dataset.cityPage);
+        document.getElementById('cityList').scrollTop=0;
+        const first=cityPage*CITY_PAGE_SIZE;
+        cityChoice=route.current>=first && route.current<first+CITY_PAGE_SIZE ? route.current :
+            first<=route.unlocked ? first : route.current;
+        renderCities();
+        cityModal.querySelector('[data-city-page="'+cityPage+'"]').focus({preventScroll:true});
+        return;
+    }
     const card=e.target.closest('[data-city]');
+    if(card && card.hasAttribute('aria-expanded')) {
+        const show=card.getAttribute('aria-expanded')!=='true';
+        for(const other of cityModal.querySelectorAll('[aria-expanded]')) {
+            const expanded=show&&other===card;
+            other.setAttribute('aria-expanded',String(expanded));
+            other.querySelector('.city-lock i').className='fa-solid '+(expanded?'fa-xmark':'fa-lock');
+        }
+        return;
+    }
     if(card && !card.disabled) { cityChoice=Number(card.dataset.city);renderCities();return; }
     if(e.target.closest('#cityContinue')) {
         if(route.pending) {closeCities();openRoulette({});}
@@ -106,6 +161,15 @@ syncCityMenu();
 
 // Объёмная надпись для заставок, собственные векторные буквы с кириллицей.
 const CITY_LETTERS = {
+    П:'M0 0H31V38H21V9H10V38H0Z',
+    Т:'M0 0H32V9H21V38H11V9H0Z',
+    Б:'M0 0H28V8H10V13H16Q31 13 31 25Q31 38 16 38H0ZM10 21V30H15Q21 30 21 25Q21 21 15 21Z',
+    М:'M0 0H12L20 20L28 0H40V38H30V17L24 33H16L10 17V38H0Z',
+    Ж:'M0 0H11L19 14V0H29V14L37 0H48L37 18L49 38H37L29 23V38H19V23L11 38H-1L11 18Z',
+    Ц:'M0 0H10V29H21V0H31V29H35V44H26V38H0Z',
+    К:'M0 0H10V15L20 0H32L19 18L33 38H20L10 23V38H0Z',
+    Ю:'M0 0H10V14H14Q15 -1 30 -1Q46 -1 46 19Q46 39 30 39Q15 39 14 23H10V38H0ZM24 19Q24 30 30 30Q36 30 36 19Q36 8 30 8Q24 8 24 19Z',
+    '-':'M0 15H17V23H0Z',
     Н:'M0 0H10V14H21V0H31V38H21V23H10V38H0Z',
     О:'M16 -1Q32 -1 32 19Q32 39 16 39Q0 39 0 19Q0 -1 16 -1ZM16 8Q10 8 10 19Q10 30 16 30Q22 30 22 19Q22 8 16 8Z',
     Ч:'M0 0H10V12Q10 18 20 15V0H30V38H20V24Q0 29 0 13Z',
@@ -126,7 +190,7 @@ const CITY_LETTERS = {
 };
 function cityLettering(i) {
     const city=CITIES[i], words=city.name.toUpperCase().split(' ');
-    const widths={Ы:39,Г:27,Д:38,Л:34,У:33,А:35,Е:28};
+    const widths={Т:32,М:40,Ж:49,Ц:35,К:33,Ю:46,"-":17,Ы:39,Г:27,Д:38,Л:34,У:33,А:35,Е:28};
     const lines=words.map((word,row)=>{
         let x=0;
         const paths=[...word].map(ch=>{
@@ -135,9 +199,10 @@ function cityLettering(i) {
             return part;
         }).join('');
         const scale=Math.min(row?1.13:1,242/x);
-        return `<g transform="translate(${150-x*scale/2} ${row?62:58-43*scale}) scale(${scale}) skewX(-5)">${paths}</g>`;
+        const rowGap=words[1].includes('Й') ? 6 : 0;
+        return `<g transform="translate(${150-x*scale/2} ${row ? 62+rowGap : 58-43*scale-rowGap}) scale(${scale}) skewX(-5)">${paths}</g>`;
     }).join('');
-    const shade=['#7333D6','#C34414','#1555A4'][i];
+    const shade=city.shade || ['#7333D6','#C34414','#1555A4'][i];
     return `<small>ГОРОД ${i+1} ИЗ ${CITIES.length}</small>
         <svg viewBox="0 0 300 123" role="img" aria-label="${city.name}">
             <defs>

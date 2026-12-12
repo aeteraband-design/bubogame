@@ -411,24 +411,26 @@ function stormCityLayerLight(L, li, off, y0) {
     if (!L.bodies || stormCover < 0.02) return;
     const rain = stormSmooth(0.2, 1, stormCover) * (0.55 + 0.45 * Math.min(1, STORM.wet || 0));
     const fl = STORM.cityF || 0;
-    if (rain < 0.01) return;
+    if (rain < 0.01 || (!window.__stormRims && fl <= 0.01)) return;
     const mp = window.__moonPos;
     const mx = mp ? mp[0] + mp[2] / 2 : width * 0.66, my = mp ? mp[1] + mp[2] / 2 : height * 0.2;
     const ph = typeof moonPhase === 'number' && moonPhase > 0 ? Math.max(0, Math.min(1, (moonPhase - 0.06) / 0.94)) : 0.5;
     const moonK = 0.35 + 0.65 * ph;
     const far = li === 0 && citySprites.length > 1;
     const base = rain * (far ? 0.72 : 0.9) * (1 + 1.8 * fl);
-    const R = stormRimMasks(L), MS = R.MS, reach = Math.max(width, height) * 0.55;
+    // Для обычной молнии достаточно готовой панорамы. Маски нужны только при подсветке кромок.
+    const R = window.__stormRims ? stormRimMasks(L) : null, reach = Math.max(width, height) * 0.55;
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const blit = (img, a, x0, sx, sw, sy, sh) => {
         if (a < 0.006) return;
         ctx.globalAlpha = Math.min(1, a);
+        const MS = R.MS;
         ctx.drawImage(img, sx * MS, sy * MS, sw * MS, sh * MS, x0 + sx, y0 + sy, sw, sh);
     };
     // размытые лунные засветы по силуэтам отключены — луна теперь меняет яркость «родных» светлых граней домов (scenery.js)
     // размытые засветы по силуэтам выключены: молния подсвечивает чёткие «родные» грани домов (scenery.js)
-    if (window.__stormRims) for (let x = -off; x < width; x += L.tileW) {
+    if (R) for (let x = -off; x < width; x += L.tileW) {
         for (let bi = 0; bi < L.bodies.length; bi++) {
             const bd = L.bodies[bi], bx = x + bd.x;
             if (bx + bd.w + 6 < 0 || bx - 6 > width) continue;

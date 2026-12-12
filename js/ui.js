@@ -546,7 +546,7 @@ function fitThemeLabelsInner() {
 }
 window.addEventListener('resize', fitThemeLabels);
 if (window.ResizeObserver) {
-    const labelRO = new ResizeObserver(fitThemeLabels);
+    const labelRO = new ResizeObserver(() => requestAnimationFrame(fitThemeLabels));
     ['startScreen', 'bottomHud'].forEach(id => { const el = document.getElementById(id); if (el) labelRO.observe(el); });
 }
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitThemeLabels);
