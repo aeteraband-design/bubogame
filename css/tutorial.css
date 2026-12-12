@@ -29,22 +29,10 @@
 #tutorialProgress { grid-column:1/-1;width:100%;height:4px;background:#ffffff24;overflow:hidden;border-radius:4px }
 #tutorialBar { width:100%;height:100%;transform-origin:left;transform:scaleX(0);background:var(--tone);border-radius:4px;transition:transform .35s ease,background .35s ease }
 @media(prefers-reduced-motion:reduce){#tutorialBar{transition:none}}
-#tutorialLaunch {
-    margin: 0 0 12px;
-    padding: 10px 14px;
-    font: 900 14px/1.3 Onest,sans-serif;
-    color: #fff;
-    text-wrap: balance;
-    background: rgba(26,11,50,.94);
-    border: 1px solid #ffa74d;
-    border-radius: 15px;
-}
-@media (prefers-reduced-motion:no-preference) {
-    #tutorialLaunch:not(.hidden) { animation: lessonPrompt 1.65s ease-in-out infinite; }
-    @keyframes lessonPrompt {
-        0%,100% { opacity:1;box-shadow:0 0 16px #fe760052 }
-        50% { opacity:.7;box-shadow:0 0 3px #fe760020 }
-    }
+/* Шрифт, свечение и пульсация общие с экраном загрузки в boot.css. */
+#tutorialLaunch { margin: 0 0 12px; text-wrap: balance; }
+@media (prefers-reduced-motion:reduce) {
+    #tutorialLaunch.bl-tap.ready { animation:none; }
 }
 #tutorialControls :is(#tutorialContinue,#tutorialStartFlight) { animation:none;box-shadow:0 3px 14px #fe760042 }
 #resumeLesson.hidden{display:none!important}

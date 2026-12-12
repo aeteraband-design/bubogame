@@ -356,7 +356,7 @@ function startLesson() {
         mode = 'ready';
         overlay.classList.remove('speaking');
         const tap = matchMedia('(pointer: coarse)').matches ? 'Тапни' : 'Нажми';
-        launch.textContent = tap + (waitingFirstTap ? ', чтобы взлететь' : ', чтобы продолжить полёт');
+        launch.textContent = tap + (waitingFirstTap ? ', чтобы взлететь' : ', чтобы продолжить');
         launch.classList.remove('hidden');
         canvas.focus({ preventScroll: true });
     }
