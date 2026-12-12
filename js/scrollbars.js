@@ -7,7 +7,7 @@
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#pwWin', c: '#FFC53D' },
         { s: '#shWin', c: '#FFC53D' },
-        { s: '#ruScroll', f: '#rlWin', c: '#FE7600' },
+        { s: '#ruScroll', f: '#rlWin', c: '#FE7600', fitBorder: true },
         { s: '#rwWindow', c: '#F472B6' },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },
         { s: '#cityWindow', c: '#C799FF' },
@@ -30,7 +30,7 @@
         const set = (p, v) => fr.style.setProperty(p, v, 'important');
         set('background-image', add('linear-gradient(to bottom,transparent,var(--sbC,transparent) 2px,var(--sbC,transparent) calc(100% - 2px),transparent)', has ? img : ''));
         set('background-position', add('right var(--sbX,0px) top var(--sbY,0px)', cs.backgroundPosition));
-        set('background-size', add('2px var(--sbH,0px)', cs.backgroundSize));
+        set('background-size', add('var(--sbW,2px) var(--sbH,0px)', cs.backgroundSize));
         set('background-repeat', add('no-repeat', cs.backgroundRepeat));
         set('background-origin', add('border-box', cs.backgroundOrigin));
         set('background-clip', add('border-box', cs.backgroundClip));
@@ -54,6 +54,8 @@
         if (len < 20) return false;
         const ratio = sc.clientHeight / Math.max(1, sc.scrollHeight), h = Math.max(22, len * ratio);
         const p = sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight);
+        // При дробном zoom браузер округляет рамку до целых физических пикселей.
+        if (it.o.fitBorder) fr.style.setProperty('--sbW', cs.borderRightWidth);
         fr.style.setProperty('--sbX', it.o.edge ? '2px' : '0px');
         fr.style.setProperty('--sbY', (pad + (len - h) * Math.min(1, Math.max(0, p))).toFixed(1) + 'px');
         fr.style.setProperty('--sbH', h.toFixed(1) + 'px');

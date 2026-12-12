@@ -9,14 +9,13 @@ const STORM = {
     LIGHT_MIN: 8, LIGHT_MAX: 18, // пауза между разрядами, секунды (при максимальной грозе чаще, при слабой — реже)
     flashT0: -1, flashX: 0, flashPow: 1, flash: 0, bolt: null, nextAt: 0,
     drops: [],
-    clouds: null, cloudKey: '', offFar: 0, offNear: 0, wet: 0,
+    cl: null, cloudSpr: null, wet: 0,
     sndT: 0, sndRain: -1, sndWind: -1
 };
 const stormClamp = (v) => Math.max(0, Math.min(1, v));
 function stormSmooth(a, b, x) { const t = stormClamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }
 
-// расписание гроз (время идёт только в полёте). Гроза: 15 с тучи собираются (облака темнеют, из-за правого края их наплывает всё больше,
-// под конец начинается дождь) → 30–45 с дождь с молниями → 15 с уходит (дождь слабеет, молнии всё реже, тучи уплывают влево)
+// Время погоды идёт в полёте. Длительности в секундах.
 const WX = {
     RAMP: 20, FADE: 30,          // нарастание (~20 с тучи плавно наплывают сбоку) и уход (тучи медленно тают), с
     DUR_MIN: 54, DUR_MAX: 69,    // сколько гроза «включена» (24 с нарастания + 30–45 с грозы), с
@@ -138,15 +137,15 @@ function stormUpdate() {
         stormCover = Math.min(1, stormCover + dt / 3); STORM.fade = 1;
         stormIntensity += (test / 100 * stormSmooth(0.5, 1, stormCover) - stormIntensity) * Math.min(1, 0.05 * dtMult);
     } else if (WX.on) {
-        // нарастание: 15 с собираются тучи, дождь начинается в последние ~5 с
+        // Дождь начинается после того, как соберётся основная часть туч.
         stormCover = Math.min(1, stormCover + dt / WX.RAMP); STORM.fade = 1;
         stormIntensity = WX.peak * stormSmooth(0.65, 1, stormCover);
     } else {
-        // уход, 15 с: дождь и молнии стихают (за ~10 с), тучи светлеют и уплывают за левый край
+        // На спаде дождь и молнии стихают раньше, чем расходятся тучи.
         STORM.fade = Math.max(0, (STORM.fade || 0) - dt / WX.FADE);
         const fr = stormSmooth(0.3, 1, STORM.fade);
         stormIntensity = Math.min(stormIntensity, WX.peak * fr);
-        stormCover = Math.min(stormCover, stormSmooth(0.25, 1, STORM.fade));   // тучи перестают подходить и уплывают
+        stormCover = Math.min(stormCover, stormSmooth(0.25, 1, STORM.fade));   // постепенно открывается небо
     }
     const si = stormIntensity;
     // намокание: крыши мокнут вслед за дождём и медленно сохнут
@@ -225,86 +224,72 @@ function stormMakeBolt(x0) {
 // ---------- тучи ----------
 // Тучи — те же облака, что плывут по небу в игре (тот же силуэт), только тёмные и крупнее; чем сильнее гроза, тем их больше и гуще
 function stormCloudBottom() { const c = stormSmooth(0.05, 0.9, stormCover); return 90 + c * height * 0.2; }
+// Грозовые облака рисуются один раз с запасом разрешения, затем прямо в игровой холст.
+// У каждого силуэта своя полутень и верхняя кромка в лунном свете.
 function stormBuildClouds() {
-    const S = Math.max(1, viewScale * renderScale), key = S.toFixed(2) + '|' + gfxQuality;
-    if (STORM.cloudSpr && STORM.cloudKey === key) return STORM.cloudSpr;
-    STORM.cloudKey = key;
-    // в том же стиле, что обычные облака игры: мягкие края (размытие), полупрозрачные, без контура
-    const mk = (c0, c1, glow) => makeSprite(CLOUD_W, CLOUD_H, S, (c) => {
-        c.translate(CLOUD_OX, CLOUD_OY);
-        const g = c.createLinearGradient(0, -30, 0, 30);
-        g.addColorStop(0, c0); g.addColorStop(1, c1);
-        c.fillStyle = g;
-        c.shadowColor = glow; c.shadowBlur = gfxQuality === 'low' ? 0 : 12 * S;
-        c.beginPath();
-        c.arc(0, 0, 26, 0, Math.PI * 2); c.arc(26, -10, 32, 0, Math.PI * 2); c.arc(58, -4, 24, 0, Math.PI * 2); c.arc(38, 10, 22, 0, Math.PI * 2);
-        c.fill();
-    });
-    // серо-фиолетовые, в тон миру; «lit» — та же туча, подсвеченная луной (мягко накладывается тем сильнее, чем ближе к луне)
-    STORM.cloudSpr = {
-        far: mk('rgba(118, 96, 156, 0.74)', 'rgba(66, 48, 98, 0.62)', 'rgba(110, 84, 160, 0.5)'),
-        near: mk('rgba(100, 80, 138, 0.86)', 'rgba(52, 38, 82, 0.76)', 'rgba(90, 66, 140, 0.5)'),
-        farLit: mk('rgba(222, 208, 246, 0.6)', 'rgba(150, 130, 192, 0.42)', 'rgba(200, 180, 240, 0.4)'),
-        nearLit: mk('rgba(214, 198, 240, 0.66)', 'rgba(140, 118, 184, 0.48)', 'rgba(200, 180, 240, 0.4)')
-    };
+    if (STORM.cloudSpr) return STORM.cloudSpr;
+    const outlines = [
+        'M12 63 C10 47 23 35 40 36 C47 13 73 10 89 21 C110 1 148 10 154 36 C185 32 201 68 180 83 Q164 96 138 88 C127 105 85 105 74 92 C52 99 40 90 36 83 Q15 84 12 63Z',
+        'M12 65 C9 48 25 40 37 40 C42 27 57 21 72 26 C92 -2 130 10 134 30 C154 21 171 35 172 49 C199 55 189 88 168 85 Q147 106 122 90 C109 103 83 105 66 86 C52 94 40 92 32 82 Q16 83 12 65Z',
+        'M11 68 C8 52 21 41 36 42 C39 19 75 4 95 26 C111 19 134 26 137 42 C154 27 177 43 176 57 C199 64 188 89 167 86 Q149 101 120 91 C95 106 73 100 59 87 Q43 96 28 83 Q15 84 11 68Z'
+    ];
+    STORM.cloudSpr = outlines.map((outline,i) => makeSprite(200,114,3,g=>{
+        const body = new Path2D(outline);
+        const grad = g.createLinearGradient(0,10,0,101);
+        grad.addColorStop(0,'#a59acc'); grad.addColorStop(.38,'#6a598e');
+        grad.addColorStop(.82,'#392b5e'); grad.addColorStop(1,'#291c47');
+        g.fillStyle=grad;
+        g.shadowColor='#44327477'; g.shadowBlur=17;
+        g.fill(body); g.shadowBlur=0;
+        g.clip(body);
+        const light=g.createRadialGradient(76+18*i,8,2,86+14*i,19,78);
+        light.addColorStop(0,'#efeaff66'); light.addColorStop(1,'#cebaff00');
+        g.fillStyle=light; g.fillRect(0,0,200,114);
+        g.fillStyle='#24153944';
+        g.fill(new Path2D('M0 67 Q23 48 45 63 C53 40 91 39 105 62 Q122 48 139 68 Q171 49 200 68 V114 H0Z'));
+    }));
     return STORM.cloudSpr;
 }
-// набор туч: у каждой свой порог stormCover, с которого она выплывает из-за правого края; когда тучи расходятся — уплывает за левый
+
+// Плотность зависит от ширины мира. Все облака одного плана летят с одинаковой
+// скоростью, чтобы при длительном дожде в небе не собирались комки и разрывы.
 function stormCloudSet() {
     if (STORM.cl && STORM.clW === width) return STORM.cl;
-    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const mkL = (n, kMin, kMax, tMin, tMax) => {   // tMin..tMax — за сколько секунд туча пересекает экран
-        const a = [];
-        for (let i = 0; i < n; i++) a.push({ x: (i + r() * 0.8) / n * (width + 360) - 180, yr: r(), k: kMin + r() * (kMax - kMin), tc: tMin + r() * (tMax - tMin), t: 0, on: false, go: false });
-        return a;
-    };
-    // low — дальний слой у горизонта (самые маленькие), far — средний, near — ближние вверху (крупнее, сплошь затягивают верх неба)
-    STORM.cl = { low: mkL(32, 0.7, 1.05, 24, 32), far: mkL(20, 0.75, 1.05, 19, 25), near: mkL(16, 1.35, 1.9, 15, 19), init: false };   // плывут спокойно
-    // порядок появления общий для всех слоёв: сначала одна тучка, потом вторая, третья… — постепенно всё больше
-    const all = [...STORM.cl.far, ...STORM.cl.near, ...STORM.cl.low];
-    for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
-    all.forEach((c, i) => { c.t = 0.03 + (i / all.length) * 0.82; });
-    STORM.clW = width;
-    return STORM.cl;
-}
-function stormCloudsAny(L) { for (const n of ['low', 'far', 'near']) for (const c of L[n]) if (c.on) return true; return false; }
-// подсветка луной: у луны тучи светлее, к краям экрана — темнее
-function stormMoonLit(x, y) {
-    const mp = window.__moonPos; if (!mp) return 0;
-    const d = Math.hypot(x - (mp[0] + mp[2] / 2), (y - (mp[1] + mp[2] / 2)) * 1.4);
-    return Math.exp(-d / Math.max(140, width * 0.45));
-}
-function stormDrawCloudLayer(list, spr, yOf, cv, si, alpha, lag = 0, first = false, lit = null) {
-    // пока тучи собираются — ветер сильный, потом тучи плывут спокойнее; уходят — быстро
-    // тучи плывут ровно справа налево, без рывков; новая туча выплывает из-за правого края и плавно проявляется,
-    // при уходе туча не убегает, а продолжает плыть и медленно тает (цвет при этом возвращается к сиреневому)
-    const wind = 0.6 * (1 + 0.2 * si) * dtMult / 60;
-    alpha *= 0.55 + 0.45 * stormSmooth(0.3, 1, cv);   // сначала тучи полупрозрачные, как обычные облака; потом сгущаются
-    for (const c of list) {
-        const thr = c.t + lag, cw = CLOUD_W * c.k;
-        if (first) c.on = cv >= thr;                       // игра началась уже в грозу — тучи сразу на месте
-        if (!c.on && cv >= thr) { c.on = true; c.go = false; c.a = first ? 1 : 0; c.x = width + CLOUD_OX * c.k + Math.random() * width * 0.25; }   // выплывает из-за правого края
-        if (c.on && (cv < thr - 0.04 || cv < 0.002)) c.go = true;           // тучи расходятся: эта больше не возвращается справа
-        if (!c.on) continue;
-        if (first && c.a == null) c.a = 1;
-        c.a = c.go ? Math.max(0, (c.a == null ? 1 : c.a) - dtMult / 60 / 9) : Math.min(1, (c.a == null ? 0 : c.a) + dtMult / 60 / 4);   // проявляется ~4 с, тает ~9 с
-        if (c.go && c.a <= 0) { c.on = false; continue; }
-        c.x -= (width + cw) / c.tc * wind;
-        if (c.x < -cw) {
-            if (c.go) { c.on = false; continue; }
-            c.x = width + CLOUD_OX * c.k + Math.random() * 60;
-        }
-        const y = yOf(c.yr);
-        const dx = c.x - CLOUD_OX * c.k, dy = y - CLOUD_OY * c.k, dh = CLOUD_H * c.k;
-        const al0 = alpha; alpha = al0 * c.a;
-        ctx.globalAlpha = alpha;
-        // цвет как у обычных облаков: пока тучи собираются — сиреневые облачка постепенно сереют до грозовых, при уходе — обратно
-        const sk = stormSmooth(0, 0.85, cv);
-        if (sk < 0.999 && typeof cloudSprite !== 'undefined' && cloudSprite) { ctx.globalAlpha = alpha * (1 - sk); ctx.drawImage(cloudSprite, dx, dy, cw, dh); }
-        if (sk > 0.001) { ctx.globalAlpha = alpha * sk; ctx.drawImage(spr, dx, dy, cw, dh); }
-        if (lit) { const m = stormMoonLit(c.x + cw * 0.15, y); if (m > 0.02) { ctx.globalAlpha = alpha * m * 0.8; ctx.drawImage(lit, dx, dy, cw, dh); } }
-        alpha = al0;
+    let seed=23;
+    const rand=()=> (seed=seed*16807%2147483647)/2147483647;
+    function band(y, size, spacing, speed, opacity, delay) {
+        const span=width+240*size, n=Math.ceil(span/spacing);
+        const clouds=Array.from({length:n},(_,i)=>({
+            x:(i+.3*rand())*span/n, y:y+(rand()-.5)*.064,
+            w:size*(.89+.2*rand()), h:size*(.88+.24*rand()),
+            threshold:delay+.16*rand(), shape:(i+Math.floor(y*13))%3
+        }));
+        return {span,clouds,speed,opacity,offset:rand()*span};
     }
+    STORM.clW=width;
+    return STORM.cl={
+        low:band(.405,.79,120,6,.47,.23),
+        far:band(.222,1.08,134,10,.81,.11),
+        near:band(.083,1.46,162,15,.94,0)
+    };
+}
+function stormDrawCloudLayer(layer, sprites, cover) {
+    layer.offset=(layer.offset+layer.speed*dtMult/60)%layer.span;
+    const mp=window.__moonPos;
+    const mx=mp ? mp[0]+mp[2]/2 : width*.8;
+    const my=mp ? mp[1]+mp[2]/2 : height*.18;
+    for (const c of layer.clouds) {
+        const density=stormSmooth(c.threshold,c.threshold+.62,cover);
+        if (density<.001) continue;
+        const x=(c.x-layer.offset+layer.span)%layer.span-(layer.span-width)/2;
+        const w=c.w*200;
+        if (x+w/2<0 || x-w/2>width) continue;
+        const y=height*c.y-(1-density)*28;
+        const light=Math.exp(-Math.hypot(x-mx,(y-my)*1.3)/190);
+        ctx.globalAlpha=layer.opacity*density*(1-.34*light);
+        ctx.drawImage(sprites[c.shape],x-w/2,y-c.h*57,w,c.h*114);
+    }
+    ctx.globalAlpha=1;
 }
 
 // Грозовое небо: цвета неба плавно уходят в глубокие сине-серые тона (сам градиент неба пересобирается при заметном изменении — без лишнего слоя поверх)
@@ -321,90 +306,18 @@ function stormSkyGrad() {
 }
 function stormStarK() { return 1 - 0.85 * stormSmooth(0, 0.85, stormCover); }
 
-// Задний план: грозовое небо, тучи, зарницы и разряды (всё позади домов). Вызывается после луны, до города
-// Свет луны на тучах (тень, светлое пятно у луны, темнее книзу) — одна заранее смешанная картинка в 1/4 размера:
-// три градиента подряд дают то же самое, что их готовая смесь, а плавные градиенты от уменьшения не меняются.
-// Пересчитывается, только когда меняются сила грозы, место луны или размер экрана
-function stormLitOverlay(k) {
-    const mp = window.__moonPos;
-    const mx = mp ? mp[0] + mp[2] / 2 : width * 0.8, my = mp ? mp[1] + mp[2] / 2 : height * 0.18;
-    const key = Math.round(k * 200) + '|' + Math.round(mx / 3) + '|' + Math.round(my / 3) + '|' + width + '|' + height;
-    const C = STORM.litOv || (STORM.litOv = []);
-    for (const o of C) if (o.key === key) return o.cv;
-    const o = C.length >= 4 ? C.shift() : { cv: document.createElement('canvas'), key: '' };
-    const S = 0.25, cv = o.cv;
-    cv.width = Math.ceil((width + 100) * S); cv.height = Math.ceil((height + 100) * S);
-    const g = cv.getContext('2d');
-    g.setTransform(S, 0, 0, S, 50 * S, 50 * S);   // координаты — как у сцены, начало в (-50, -50)
-    g.fillStyle = `rgba(22, 12, 42, ${0.45 * k})`; g.fillRect(-50, -50, width + 100, height + 100);   // общая тень
-    const R = Math.max(width, height) * 0.75, rg = g.createRadialGradient(mx, my, 0, mx, my, R);   // лунный свет вокруг луны
-    rg.addColorStop(0, `rgba(236, 226, 255, ${0.82 * k})`); rg.addColorStop(0.18, `rgba(206, 190, 240, ${0.62 * k})`);
-    rg.addColorStop(0.45, `rgba(150, 128, 200, ${0.3 * k})`); rg.addColorStop(1, 'rgba(120, 100, 170, 0)');
-    g.fillStyle = rg; g.fillRect(-50, -50, width + 100, height + 100);
-    const vg = g.createLinearGradient(0, height * 0.12, 0, height * 0.6);   // книзу тучи темнее
-    vg.addColorStop(0, 'rgba(18, 8, 34, 0)'); vg.addColorStop(1, `rgba(18, 8, 34, ${0.55 * k})`);
-    g.fillStyle = vg; g.fillRect(-50, -50, width + 100, height + 100);
-    o.key = key; C.push(o);
-    return cv;
-}
-// Освещение луной: слой туч рисуется на отдельный холст, поверх (только по самим тучам) кладётся свет луны, потом слой — на сцену.
-// Тучи мягкие, поэтому на плотных экранах телефона слой рисуется в ~1,5 пикселя на точку (а не в 2,5–3): в 3–4 раза меньше работы,
-// на вид то же самое. Это главный источник тормозов в дождь (слоёв три за кадр)
-// slot — свой холст (0 или 1); noBlit — не класть на сцену сразу (два слоя туч складываются вместе и кладутся одним разом)
-function stormLitLayer(k, drawFn, slot, noBlit) {
-    const main = ctx, cv = main.canvas;
-    const dpr = cv.width / Math.max(1, width), q = dpr > 1.1 ? 1 / dpr : 1;   // тучи мягкие (размытые края): 1 пиксель на точку хватает, на вид то же
-    const W = Math.max(1, Math.round(cv.width * q)), H = Math.max(1, Math.round(cv.height * q));
-    const LS = STORM.litCvs || (STORM.litCvs = []);
-    let L = LS[slot || 0];
-    if (!L) { L = LS[slot || 0] = document.createElement('canvas'); L._g = L.getContext('2d'); }
-    if (L.width !== W || L.height !== H) { L.width = W; L.height = H; }
-    const g = L._g, T = main.getTransform();
-    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.clearRect(0, 0, W, H);
-    g.setTransform(T.a * q, T.b * q, T.c * q, T.d * q, T.e * q, T.f * q);
-    ctx = g;
-    try { drawFn(); } finally { ctx = main; }
-    g.globalAlpha = 1; g.globalCompositeOperation = 'source-atop';
-    g.drawImage(stormLitOverlay(k), -50, -50, width + 100, height + 100);
-    g.globalCompositeOperation = 'source-over';
-    if (!noBlit) stormLitBlit(L);
-    return L;
-}
-function stormLitBlit(L) { const cv = ctx.canvas; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.drawImage(L, 0, 0, cv.width, cv.height); ctx.restore(); }
+// Сначала дальние планы, затем молния между тучами и ближний план.
 function stormDrawBack() {
-    const si = Math.max(0, stormIntensity), cv = stormCover;
-    if (cv < 0.005 && !(STORM.cl && stormCloudsAny(STORM.cl))) return;
-    const ck = Math.max(0.3, stormSmooth(0.05, 0.9, cv));
-    {
-        const spr = stormBuildClouds(), L = stormCloudSet(), yb = stormCloudBottom(), first = !L.init; L.init = true;
-        // тучи рисуются слоями на отдельный холст и освещаются луной целиком: у луны светлые, к краям и вниз темнеют
-        const lk = stormSmooth(0, 0.85, cv);   // освещение луной и тень нарастают вместе с грозой
-        // без вспышки дальний и ближний слои туч складываются на своём холсте и кладутся на сцену одним разом (меньше работы в дождь)
-        const merge = !(STORM.flash > 0.01);
-        // тучи плывут медленно (меньше пикселя за кадр), поэтому слой туч пересобирается через кадр, а в промежуточном кадре
-        // на сцену кладётся готовый — вдвое меньше работы в дождь (движение не теряется: время копится до следующей пересборки)
-        const LS0 = STORM.litCvs && STORM.litCvs[0];
-        if (merge && !first && STORM.cldMerged && LS0 && (STORM.cldSkip = !STORM.cldSkip)) {
-            STORM.cldAcc = (STORM.cldAcc || 0) + dtMult;
-            stormLitBlit(LS0);
-        } else {
-        const dm0 = dtMult; dtMult = dm0 + (STORM.cldAcc || 0); STORM.cldAcc = 0; STORM.cldMerged = merge;
-        try {
-        const LA = stormLitLayer(0.85 * lk, () => {
-            stormDrawCloudLayer(L.low, spr.far, (r) => height * (0.34 + r * 0.17), cv, si, 0.9, 0, first, null);   // за домами, у горизонта
-            stormDrawCloudLayer(L.far, spr.far, (r) => 20 + r * Math.max(10, yb - 70), cv, si, 0.9, 0, first, null);
-        }, 0, merge);
-        const nearFn = () => stormDrawCloudLayer(L.near, spr.near, (r) => -12 + r * Math.max(10, yb - 40), cv, si, 0.97, 0, first, null);
-        if (merge) {
-            const LB = stormLitLayer(lk, nearFn, 1, true), ga = LA._g;
-            ga.setTransform(1, 0, 0, 1, 0, 0); ga.globalAlpha = 1; ga.globalCompositeOperation = 'source-over'; ga.drawImage(LB, 0, 0);
-            stormLitBlit(LA);
-        } else {
-            stormDrawFlashBack(yb);   // зарница внутри туч и сам разряд — между дальним и ближним слоем туч
-            stormLitLayer(lk, nearFn, 1);
-        }
-        } finally { dtMult = dm0; }
-        }
+    const cv=stormCover;
+    if (cv<.001) return;
+    const sprites=stormBuildClouds(), L=stormCloudSet(), yb=stormCloudBottom();
+    ctx.save();
+    try {
+        ctx.imageSmoothingEnabled=true;
+        stormDrawCloudLayer(L.low,sprites,cv);
+        stormDrawCloudLayer(L.far,sprites,cv);
+        if (STORM.flash>.01) stormDrawFlashBack(yb);
+        stormDrawCloudLayer(L.near,sprites,cv);
         // луна сквозь плотные тучи лишь иногда проглядывает: то чуть видна, то почти скрыта
         const mp = window.__moonPos;
         if (mp && moonSprite && cv > 0.01) {
@@ -419,8 +332,7 @@ function stormDrawBack() {
             ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(STORM.flashX - 300, yb - 340, 600, 600);
             ctx.globalCompositeOperation = 'source-over';
         }
-        ctx.globalAlpha = 1;
-    }
+    } finally { ctx.restore(); }
 }
 function stormDrawFlashBack(yb) {
     const f = STORM.flash, x = STORM.flashX;

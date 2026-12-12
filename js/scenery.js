@@ -724,15 +724,14 @@ function drawClouds() {
             c.fill();
         });
     }
-    const sk = stormSmooth(0, 0.85, stormCover), stormSpr = sk > 0.001 ? stormBuildClouds() : null;
+    const sk = stormSmooth(0, 0.85, stormCover);
     clouds.forEach(cl => {
         cl.x -= cl.speed * dtMult * (gameActive ? 1 : (window.__bgSpeed || 1));
         if (cl.x < -140) cl.x = width + 80;
         const k = cl.scale;
-        // в грозу сиреневые облачка плавно темнеют до цвета туч, после грозы — так же плавно возвращают свой цвет
+        // Обычные облака уходят за грозовой слой и плавно возвращаются при прояснении.
         const dx = cl.x - CLOUD_OX * k, dy = cl.y - CLOUD_OY * k, dw = CLOUD_W * k, dh = CLOUD_H * k;
         if (sk < 0.999) { ctx.globalAlpha = 1 - sk; ctx.drawImage(cloudSprite, dx, dy, dw, dh); }
-        if (sk > 0.001) { ctx.globalAlpha = 0.92 * sk; ctx.drawImage(stormSpr.near, dx, dy, dw, dh); }
     });
     ctx.globalAlpha = 1;
 }

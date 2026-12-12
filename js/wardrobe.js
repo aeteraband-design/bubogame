@@ -12,6 +12,12 @@ const LOOKS = {
         { id:'dj', name:'Диджей', price:1200, level:7 },
         { id:'crown', name:'Корона', annual:true }
     ],
+    glasses: [
+        { id:'clear', name:'Без очков' },
+        { id:'pilot', name:'Пилот', price:550, level:4 },
+        { id:'sunset', name:'Закат', price:900, level:8 },
+        { id:'scholar', name:'Знаток', goal:'qzOk', count:100, reward:'Верные ответы в «Вопросах дня»' }
+    ],
     trail: [
         { id:'dust', name:'Искры', colors:['#A855F7','#C084FC','#E9D5FF','#782CE9'] },
         { id:'mint', name:'Мята', price:250, level:2, colors:['#36FFCE','#1DE6FF','#E4FDFF','#17B7BC'] },
@@ -63,37 +69,73 @@ function drawOwlHat(g, id) {
         grad.addColorStop(0,top);grad.addColorStop(1,bottom);return grad;
     }
     if (id === 'dj') {
-        g.translate(-1,0);
-        const band = 'M-6 -5 V-12.15';
+        // Приближаем чашку к виску, сохраняя вертикаль дужки.
+        g.translate(-3.4,-7.2); g.scale(.9,.95); g.translate(6,3.7);
+        const band = 'M-6 -5 V-11.174';
         path(band,null,ink,3.55);
         path(band,null,'#20C8FF',2.05);
-        path('M-6.5 -9 V-12',null,'#B9FFFF',.58);
+        path('M-6.5 -8.5 V-10.5',null,'#B9FFFF',.58);
         dot(-6,-3.7,5.1,'#291059');
         dot(-6,-3.7,4.1,shade('#22FFFF','#5E58FF',-8,8),null);
         dot(-6,-3.7,3,'#211055',null);
         path('M-7.5 -4.4v1.5 M-6 -5.4v3.4 M-4.5 -4.6v1.9',null,'#56FFFF',.82);
     } else if (id === 'cap') {
-        g.rotate(-.16);
-        g.translate(0,-10); g.scale(.87,.86); g.translate(0,10);
-        path('M-9 -10 Q-10 -22 -1 -21 Q6 -20 7 -11Z',shade('#FF96D8','#C01A70'));
-        for(let i=-6;i<=4;i+=2.5) path('M'+i+' -12 q0 -4 '+(-i*.5)+' -6',null,'#FFB8DB',.65);
-        dot(-2,-22,2.95,'#FFF1EF');
-        dot(-2.6,-22.7,1.4,'#FFFFFF',null);
-        path('M-10 -12 Q-2 -15 7 -13 Q9 -13 8 -9.8 Q0 -11 -10 -8 Q-12 -9 -10 -12',shade('#FFF9F3','#FC96C3',-14,6));
-        path('M-5 -13l3 -.5 .5 3.6 -3 .4Z','#FF4983',ink,.45);
+        // Отворот спускается по затылку. Справа он уходит под оправу.
+        path('M-11 -8 C-14 -14 -12 -19 -7.5 -20 C-3 -21 .1 -18 2 -14 Z',shade('#ffafcf','#bf146c',-20,11));
+        path('M-10 -11 Q-12 -16 -8.3 -19 M-7.5 -12 Q-9.5 -16 -7.5 -19 M-5 -13 Q-6 -17 -7 -19 M-2.5 -14 Q-3 -17 -6 -19',null,'#ffbedd',.58);
+        dot(-8,-20.3,2.52,'#fff0ed');
+        dot(-8.5,-20.9,1.15,'#fff',null);
+        path('M-11.9 -9 Q-7.4 -15 .9 -16.3 Q3.4 -16.6 3.8 -12.1 Q-3.1 -12.5 -10.6 -6.2 Q-12.4 -6.2 -11.9 -9Z',shade('#fffaf6','#fc8cbd',-15,8));
+        path('M-8.5 -12.3 L-6.1 -13.8 L-4.9 -10.45 L-7 -9.1 Z','#fc417b',ink,.42);
     } else if (id === 'crown') {
-        g.rotate(-.18);
-        g.translate(0,-11); g.scale(.85,.85); g.translate(0,11);
-        path('M-8 -19 L-3.5 -16 L0 -22 L3.6 -16 L8 -19 L6 -11 Q0 -13 -6 -10Z',shade('#FFF37A','#FF8C00'));
-        path('M-6 -13 Q0 -15 6 -13 L6 -10 Q1 -12 -6 -10Z',shade('#FFFFC8','#FFAA0F',-14,4));
-        for(const [x,y] of [[-8,-19],[0,-22],[8,-19]]) dot(x,y,1.2,'#FFEF70');
-        path('M0 -17L2 -14L0 -11.8L-2 -14Z','#FE408A',ink,.55);
-        dot(-.35,-14.6,.6,'#FFF',null);
+        g.translate(-1.6,-11.2); g.rotate(-.2);
+        path('M-8.15 -7.1 L-3.6 -4.5 L0 -9.5 L3.1 -4.6 L6.9 -7.1 L5.25 .4 Q-1 -1.6 -6.95 0 Z',shade('#fff981','#ff9e14',-9,8));
+        path('M-7.15 -2.42 Q-1.2 -3.8 5.4 -1.9 L5.25 .75 Q-1.2 -1.12 -6.95 0 Z',shade('#fff9a4','#ff9708',-3,4));
+        for(const [x,y] of [[-8.15,-7.1],[0,-9.5],[6.9,-7.1]]) dot(x,y,.99,'#ffee83');
+        path('M0 -5.5 L1.7 -3 L0 -.85 L-1.7 -3Z','#ff386a',ink,.55);
+        dot(-.35,-3.55,.47,'#fff',null);
     }
     g.restore();
 }
 
-const LOOK_TABS = {plumage:'Оперение',hat:'Аксессуары',trail:'След'};
+// Сова в профиль. Дужка уходит за голову, а линза повторяет масштаб глаза.
+function drawOwlGlasses(g, id) {
+    if (id === 'clear') return;
+    const gold = id==='scholar', blue = id==='pilot';
+    const ink = owlLook.plumage.ink;
+    const rim = gold ? '#ffe095' : blue ? '#55e9fa' : '#ff966e';
+    g.save();
+    g.translate(5.2,-4);
+    g.lineJoin=g.lineCap='round';
+    const lens = new Path2D();
+    if (gold) lens.arc(0,0,7.85,0,Math.PI*2);
+    else if (blue) {
+        lens.moveTo(-8,-4.8); lens.bezierCurveTo(-7,-7,7,-7.8,8,-5.2);
+        lens.bezierCurveTo(9,1,6.1,7.6,1,7.5); lens.bezierCurveTo(-5.4,7,-8.7,1,-8,-4.8);
+    } else {
+        lens.moveTo(-8.9,-4.9); lens.quadraticCurveTo(-1,-6.8,8.5,-5.8);
+        lens.lineTo(7.7,1); lens.quadraticCurveTo(7,7,1.3,6.9);
+        lens.bezierCurveTo(-5,7,-7.5,4,-8.9,-4.9);
+    }
+    lens.closePath();
+    function line(path,color,size) {g.strokeStyle=color;g.lineWidth=size;g.stroke(path);}
+    if (owlLook.hat.id !== 'dj') {
+        const arm=new Path2D('M-7 -2.7 Q-12 -3.4 -17.5 -1.6');
+        line(arm,ink,2.4); line(arm,rim,.92);
+    }
+    const tint=g.createLinearGradient(0,-6,0,7);
+    tint.addColorStop(0,gold?'#ffeb9a3d':blue?'#122366de':'#820e69e8');
+    tint.addColorStop(.63,gold?'#ffffff08':blue?'#017cd79e':'#ff3576b3');
+    tint.addColorStop(1,gold?'#ffbb4929':blue?'#52fff4cc':'#ffb635eb');
+    g.fillStyle=tint;g.fill(lens);
+    line(lens,ink,gold?1.9:2.4); line(lens,rim,gold ? .8:1.04);
+    g.clip(lens);
+    line(new Path2D('M-6 2 L.8 -7'), '#ffffff83',gold ? .54:1.34);
+    if (!gold) line(new Path2D('M-4.8 4 L2.8 -6'),'#ffffff99',.5);
+    g.restore();
+}
+
+const LOOK_TABS = {plumage:'Оперение',hat:'На голову',glasses:'Очки',trail:'След'};
 let fitting, fitSlot, fitConfirm, fitFrame;
 function resetFitting() {
     cancelAnimationFrame(fitFrame);

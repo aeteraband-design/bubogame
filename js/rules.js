@@ -64,9 +64,9 @@
         crystal() { return typeof CRYSTAL !== 'undefined' ? CRYSTAL : { SEC: 10, HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 3, 3] }; },
         water() { return typeof WATERFX !== 'undefined' ? WATERFX : { SEC: 10 }; },
         levelStart(i) { return Math.ceil(i * this.total() / Math.max(1, LV().length)); },
-        coinOnPath(i) { return Math.round(skCoinMul() * (typeof COIN_PATH_VALUES !== 'undefined' ? COIN_PATH_VALUES[Math.max(0, Math.min(5, i))] : 5)); },   // как в spawnPipe (hud.js)
+        coinOnPath(i) { return COIN_PATH_VALUES[Math.max(0, Math.min(5, i))]; },
         // монеты за рубежи вопросов в полёте — как в checkAttemptMilestone (game-core.js)
-        milestoneCoins(k) { return Math.round(skCoinMul() * (typeof coinsForMilestone === 'function' ? coinsForMilestone(k) : 15)); },
+        milestoneCoins(k) { return coinsForMilestone(k); },
         quizLevels() { return has(() => (typeof qzLevelsOn === 'function' ? qzLevelsOn() : QZ_LEVELS)) || []; },
         quizPerDay() { return typeof QUIZ_PER_DAY !== 'undefined' ? QUIZ_PER_DAY : 10; },
         quizRead() { return typeof QZ_READ !== 'undefined' ? QZ_READ : 5; },
@@ -104,7 +104,7 @@
                 + row('fa-skull', '#E11D48', 'Полтора сердца или меньше', 'следующий удар заканчивает полёт.'))
             + sec('fa-rotate-right', '#FFC53D', 'Попытки',
                 row('fa-rotate-right', '#FE7600', `На день — ${A} ${pl(A, ['попытка', 'попытки', 'попыток'])}`, 'полёт закончился — сгорает одна попытка.')
-                + row('fa-floppy-disk', '#22C55E', 'Прогресс сохраняется', 'продолжаешь с того же места и уровня: темы, вопросы, перья и прокачка остаются, сердца снова 3, силы полные.')
+                + row('fa-floppy-disk', '#22C55E', 'Прогресс сохраняется', 'продолжаешь с того же места и уровня: темы, вопросы, перья и прокачка остаются, жизни восстанавливаются до стартового запаса, силы полные.')
                 + row('fa-store', '#FFC53D', 'Ещё попытки', `${aPrice ? `купить в лавке за ${coinsW(aPrice)}; ` : ''}+1 за каждые ${V.qpa()} вопросов в полёте; приз рулетки. Иначе — ждать завтра.`)
                 + row('fa-sun', '#FACC15', 'Новый день', `снова ${A} ${pl(A, ['попытка', 'попытки', 'попыток'])}, счёт полёта и усиления на день сбрасываются. Собранные значки, открытые города и темы, монеты и вращения сохраняются.`)
                 + row('fa-pause', '#C4A1FF', 'Пауза', 'кнопка вверху экрана: выходишь в меню и потом продолжаешь ровно с того же места.'))
@@ -225,9 +225,9 @@
         const costs = (t, col) => PF_SK_COST[t].pts.map((p, i) => `<span class="ru-chip" style="--c:${col}">${i + 1}-я · ур. ${PF_SK_COST[t].levels[i]} <em><i class="fa-solid fa-graduation-cap"></i>${p} · <i class="fa-solid fa-coins"></i>${PF_SK_COST[t].coins[i]}</em></span>`).join('');
         const names = (t) => PF_SK.filter(s => s.tier === t).map(s => s.name).join(', ');
         return sec('fa-star', '#C084FC', 'Уровень совы',
-                row('fa-user', '#C084FC', 'Профиль', 'плашка вверху главного меню: аватар, ник и уровень. Нажми — откроется окно совы.')
+                row('fa-user', '#C084FC', 'Профиль', 'плашка вверху главного меню: сова, ник и уровень. Нажми — откроется окно совы.')
                 + row('fa-graduation-cap', '#C084FC', 'Первое обучение', `+${PF_XP.tutorial} опыта и ${coinsW(PF_XP.tutorialCoins)}. Повторять можно без награды.`)
-                + row('fa-feather-pointed', '#67E8F9', 'В полёте', `+${PF_XP.q} за каждый из первых ${PF_XP.limits.q} значков вопроса, +${PF_XP.theme} за каждую из первых ${PF_XP.limits.theme} тем и +${PF_XP.win} за первую победу за день.`)
+                + row('fa-feather-pointed', '#67E8F9', 'В полёте', `+${PF_XP.q} за каждый из первых ${PF_XP.limits.q} значков вопроса, +${PF_XP.theme} за каждый из первых ${PF_XP.limits.theme} значков тем и +${PF_XP.win} за первую победу за день.`)
                 + row('fa-arrow-trend-up', '#FFB25C', 'Дополнительный опыт', `сверх этих норм можно набрать ещё ${PF_XP.extra} опыта за те же действия. Всего за полёты до ${pfFlightLimit()} в день.`)
                 + row('fa-comments', '#38BDF8', 'Вопросы дня', `до ${pfQuizLimit()} опыта в день за верные ответы. Награды по сложности смотри в разделе «Вопросы дня и монеты».`)
                 + row('fa-infinity', '#5EEAD4', 'Не сгорает', 'уровень копится всегда — новый день его не сбрасывает.')
@@ -257,7 +257,8 @@
             + sec('fa-coins', '#FFC53D', 'Где взять монеты',
                 row('fa-circle-question', '#38BDF8', 'Вопросы дня', 'за верные ответы.')
                 + row('fa-circle-question', '#FE7600', 'В полёте', `каждые 50 вопросов — ${coinsW(V.milestoneCoins(1))}; каждые ${V.qpa()} — попытка вместо монет.`)
-                + row('fa-coins', '#FFD66B', 'Значок монет', `на пути: ${c0}–${c1} монет.`)
+                + row('fa-layer-group', '#C084FC', 'За значки тем', `По ${coinsW(PF_THEME_BONUS.coins)} за каждые ${PF_THEME_BONUS.every} значков. Учитываются первые ${PF_THEME_BONUS.limit} за день во всех городах вместе.`)
+                + row('fa-coins', '#FFD66B', 'Значок монет', `От ${c0} до ${c1} монет. «Монетный нюх» добавляет 4% за ступень к этим находкам и наградам за 50 вопросов. Доли монеты копятся.`)
                 + (big ? row('fa-dice', '#F472B6', 'Рулетка', `приз ${coinsW(big.coins || 300)}.`) : '')
                 + row('fa-piggy-bank', '#22C55E', 'Не сгорают', 'монеты остаются и на следующий день. Тратятся в лавке.'));
     }
@@ -272,8 +273,8 @@
         return sec('fa-store', '#FFC53D', 'Лавка',
                 p('«Помощь» действует сразу. «В запас» хранит эффекты до активации. В «Бонусах» есть улучшения на день и вращение рулетки. Нажми на цену, затем подтверди покупку.') + shopRows)
             + sec('fa-shirt', '#C084FC', 'Облик совы',
-                p('В лавке открой «Облик». Сочетай оперение, аксессуары и след. Примерка бесплатна. Кнопка покупки показывает общую цену новых вещей. После подтверждения они остаются в профиле.')
-                + row('fa-star', '#FFC53D', 'За достижения', '«Заря» доступна за первую победу, «Сакура» за 50 верных ответов в «Вопросах дня». Выбери награду и нажми «Получить и надеть».')
+                p('В лавке открой «Облик». Сочетай оперение, головные уборы, очки и след. Примерка бесплатна. Кнопка покупки показывает общую цену новых вещей. После подтверждения они остаются в профиле.')
+                + row('fa-star', '#FFC53D', 'За достижения', '«Заря» доступна за первую победу, след «Сакура» за 50 верных ответов в «Вопросах дня», очки «Знаток» за 100. Выбери награду и нажми «Получить и надеть».')
                 + row('fa-crown', '#FFC53D', 'Корона', 'пока доступна только для примерки. Внешность не меняет способности совы.'))
             + sec('fa-dice', '#F472B6', 'Рулетка призов',
                 row('fa-rotate', '#F472B6', 'Вращения', `1 — за каждую победу${sp ? `, ещё — в лавке за ${coinsW(sp)}` : ''}. Вращения не сгорают.`)
@@ -297,7 +298,7 @@
     function centerTab(smooth) {
         const b = tabsEl.querySelector('.ru-tab.on'); if (!b) return;
         const left = b.offsetLeft - (tabsEl.clientWidth - b.offsetWidth) / 2;
-        try { tabsEl.scrollTo({ left: Math.max(0, left), behavior: smooth ? 'smooth' : 'auto' }); } catch (e) { tabsEl.scrollLeft = Math.max(0, left); }
+        try { tabsEl.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduced.matches ? 'smooth' : 'auto' }); } catch (e) { tabsEl.scrollLeft = Math.max(0, left); }
     }
     // мягкое затенение краёв: у ленты вкладок — слева/справа, у текста — сверху/снизу; полоска прокрутки на обводке окна
     function syncTabFade() {
@@ -340,6 +341,31 @@
         const b = e.target.closest('.ru-tab'); if (!b) return;
         e.stopPropagation();
         selectTab(b.dataset.ruTab, true);
+    });
+    const nav = tabsEl.parentElement;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    for (const [selector, dir] of [['.ru-prev',-1],['.ru-next',1]]) {
+        nav.querySelector(selector).addEventListener('click', e => {
+            e.stopPropagation();
+            tabsEl.scrollBy({left:dir*tabsEl.clientWidth*.68,behavior:reduced.matches?'auto':'smooth'});
+        });
+    }
+    nav.addEventListener('wheel', e=>{
+        if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX)>=Math.abs(e.deltaY)) return;
+        const max=tabsEl.scrollWidth-tabsEl.clientWidth;
+        if (max<=2) return;
+        e.preventDefault();
+        const unit=e.deltaMode===1 ? 18 : e.deltaMode===2 ? tabsEl.clientWidth : 1;
+        tabsEl.scrollLeft+=e.deltaY*unit;
+    },{passive:false});
+    tabsEl.addEventListener('keydown',e=>{
+        const i=TABS.findIndex(t=>t.id===cur);
+        const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:TABS.length-1}[e.key];
+        if (j==null) return;
+        e.preventDefault();
+        const idx=Math.min(TABS.length-1,Math.max(0,j));
+        tabsEl.children[idx].focus({preventScroll:true});
+        selectTab(TABS[idx].id,!reduced.matches);
     });
     tabsEl.addEventListener('scroll', syncTabFade, { passive: true });
     scrollEl.addEventListener('scroll', syncScroll, { passive: true });

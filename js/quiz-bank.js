@@ -26,8 +26,8 @@ const QZ_THEMES = [
 ];
 // уровни сложности и монеты за верный ответ
 const QZ_LEVELS = [
-    { id: 's', name: 'Суперлайт', level: 1, coins: 2, col: '#4ADE80' },
-    { id: 'l', name: 'Лайт', level: 3, coins: 4, col: '#A3E635' },
+    { id: 's', name: 'Суперлайт', level: 1, coins: 3, col: '#4ADE80' },
+    { id: 'l', name: 'Лайт', level: 3, coins: 5, col: '#A3E635' },
     { id: 'm', name: 'Средне', level: 7, coins: 7, col: '#FACC15' },
     { id: 'x', name: 'Сложно', level: 15, coins: 10, col: '#F87171' }
 ];

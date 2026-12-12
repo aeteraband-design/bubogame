@@ -1123,7 +1123,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     lastSpawnedItemType = itemType;
     const tokenRadius = 26;
-    let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = Math.round(COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))] * (window.skCoinMul ? skCoinMul() : 1)); }   // навык «Монетный нюх»
+    let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))]; }
 
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {

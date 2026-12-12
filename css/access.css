@@ -22,7 +22,6 @@
 #pwWin .pw-pl:active{transform:scale(.96)}
 #pwWin .pw-pl .n{font-weight:800;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#C4B5FD}
 #pwWin .pw-pl .p{font-weight:900;font-size:22px;line-height:1;white-space:nowrap}
-#pwWin .pw-pl .p small{font-size:14px;font-weight:900;margin-left:2px}
 #pwWin .pw-pl .d{font-weight:700;font-size:9.5px;color:rgba(221,214,254,.7);white-space:nowrap}
 #pwWin .pw-pl .k{position:absolute;top:6px;right:7px;font-size:10px;color:#FFC53D;opacity:0;transform:scale(.4);transition:all .2s}
 #pwWin .pw-pl.on{border-color:#FFC53D;background:linear-gradient(180deg,rgba(255,197,61,.2),rgba(20,3,38,.6));box-shadow:0 0 16px rgba(255,197,61,.35),inset 0 0 12px rgba(255,197,61,.15)}

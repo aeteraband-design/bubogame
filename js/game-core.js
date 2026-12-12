@@ -16,16 +16,7 @@ function computeRenderScale() {
 }
 // ===== Настройки игры, которые меняются в админке (хранятся в браузере) =====
 const ADMIN_KEY = 'bubo_admin_cfg_v1';
-// один раз обнуляем игру у всех (новые правила: 2 попытки на сутки, монеты, лавка) — прогресс, монеты, вопросы, настройки
-(function () {
-    try {
-        const W = 'bubo_wipe', V = '2026-10-17b';
-        if (BuboStorage.getItem(W) !== V) {
-            ['bubo_owl_flight_progress_v3', ADMIN_KEY, 'bubo_coins', 'bubo_shop_pending', 'bubo_quiz_day10', 'bubo_quiz_seen', 'bubo_quiz_prog', 'bubo_quiz_day', 'bubo_last_prize'].forEach((k) => BuboStorage.removeItem(k));
-            BuboStorage.setItem(W, V);
-        }
-    } catch (e) {}
-})();
+// Сброс старых тестовых профилей уже выполнен через отдельное пространство сохранений.
 const ADMIN_DEFAULTS = {
     themes: { music: 10, logic: 10, kino: 10, series: 10, cartoons: 10, fun: 10 },
     quizOn: 0,                           // вопросы и порталы в другой мир: 0 — выключены (по умолчанию), 1 — включены
@@ -131,7 +122,7 @@ function scheduleHud(g) {
 }
 function updateLivesHUD() { scheduleHud('heart'); }
 
-// ===== Каждые 100 вопросов — +1 попытка =====
+// ===== Рубеж для дополнительной попытки задаётся в админке =====
 let QUESTIONS_PER_ATTEMPT = ADMIN_CFG.questionsPerAttempt;
 let attemptMilestone = -1, coinMilestone = -1;
 // экономика: монеты за каждые 50 вопросов в полёте (на каждом рубеже попытки — попытка вместо монет)
@@ -148,9 +139,8 @@ function checkAttemptMilestone() {
         let add = 0;
         for (let k = coinMilestone + 1; k <= c; k++) add += coinsForMilestone(k);   // 15 монет за каждые 50 вопросов; на рубеже попытки — попытка вместо монет
         coinMilestone = c;
-        if (add > 0) add = Math.round(add * (window.skCoinMul ? skCoinMul() : 1));   // навык «Монетный нюх»
-        if (add > 0 && typeof coinsAdd === 'function') {
-            coinsAdd(add);
+        if (add > 0 && typeof pfFlightCoins === 'function') {
+            add = pfFlightCoins(add);
             try { const sb = document.getElementById('scoreBadge'); if (sb) { restartClass(sb, ['score-up'], 'score-up'); setTimeout(() => sb.classList.remove('score-up'), 1300); } } catch (e) {}
             try { AudioFX.playStarCollect(); Haptics.powerup(); } catch (e) {}
             try { showGoldBanner(`+${add} монет`, 'fa-coins', '#FFC53D'); } catch (e) {}

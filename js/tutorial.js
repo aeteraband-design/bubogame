@@ -716,6 +716,8 @@ function startLesson() {
     collection.inert = true;
     collection.setAttribute('aria-hidden', 'true');
     startOrResumeFlight();
+    // Реплика висит над совой. Сдвигаем только старт первого урока, до взмаха.
+    if (step === 'flap' || step === 'gate') owl.y = owl.baseY = height * .43;
     document.getElementById('tapToStartMsg').classList.add('hidden');
     overlay.classList.remove('hidden');
     previousSize = { width, height };

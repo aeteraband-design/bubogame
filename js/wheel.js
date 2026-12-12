@@ -275,17 +275,14 @@ function rwDate(at) {
 }
 function rwArtwork(key) {
     const p = RL_PRIZES[key];
-    const art = rwPhysical(key)
-        ? `<div class="pr-ticket"><div><b>BUBO</b><span>GAME</span><em>✦ ✦ ✦</em></div><i class="fa-solid ${p.icon}"></i></div>`
-        : `<div class="pr-medal"><i class="fa-solid ${p.icon}"></i></div>`;
-    return `<div class="pr-art" aria-hidden="true">${art}<span>✦</span><span>✦</span><span>✦</span><span>✦</span></div>`;
+    return `<div class="pr-art" aria-hidden="true"><i class="fa-solid ${p.icon}"></i><span>✦</span><span>✦</span><span>✦</span><span>✦</span></div>`;
 }
 function rwPresent(record, archived=false) {
     const {key,at,city} = record, p = RL_PRIZES[key], special = rwPhysical(key);
     const res = rwEl('rwResult'), card = rwEl('rwResCard');
     rwEl('rwWindow').inert = true;
     rwEl('rwArchive').classList.add('hidden');
-    card.style.setProperty('--tone',special ? '#ffd178' : p.col);
+    card.style.setProperty('--tone',p.col);
     const description = {
         life:'Одно дополнительное сердце для полёта.',
         stamina:'Максимальный запас сил увеличится на 20 единиц до конца дня.',

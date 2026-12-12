@@ -399,8 +399,7 @@ function update() {
                 it.pendingFX = { target: 'stamina', text: '+10% Сил', color: '#F4B942', icon: 'fa-beer-mug-empty' };
                 it.extraFX = registerDrink();
             } else if (it.type === 'coin') {
-                const n = it.coins || 50;
-                if (typeof coinsAdd === 'function') coinsAdd(n);
+                const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
                 showGoldBanner(`+${n} монет`, 'fa-coins', '#FFC53D');   // в углу напротив таймеров
             } else if (it.type === 'water') {
@@ -1116,7 +1115,7 @@ function showGameOverScreen(reason) {
         info.classList.toggle('go-warn', !has);
         info.innerHTML = has
             ? `<div class="go-ii"><i class="fa-solid fa-floppy-disk"></i></div><div><b>Прогресс сохранён</b>Продолжите с того же места${lvlName ? ` — сложность <span class="go-lvl">${lvlName}</span>` : ''}. Темы, вопросы, перья и силы остаются.</div>`
-            : `<div class="go-ii"><i class="fa-solid fa-triangle-exclamation"></i></div><div><b>Попытки на сегодня закончились</b>Прогресс сохранён до конца дня — купите попытку в лавке за монеты. Завтра — ${MAX_ATTEMPTS} новые попытки и игра с начала.</div>`;
+            : `<div class="go-ii"><i class="fa-solid fa-triangle-exclamation"></i></div><div><b>Попытки на сегодня закончились</b>Значки и открытые города сохранятся. Завтра попытки обновятся. Дополнительную попытку можно купить в лавке.</div>`;
     }
     const contBtn = $('continueAttemptBtn'), restartBtn = $('restartFromGameOverBtn'), homeBtn = $('gameOverHomeBtn'), okBtn = $('gameOverOkBtn');
     if (contBtn) contBtn.classList.toggle('hidden', !has);

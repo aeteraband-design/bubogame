@@ -1,6 +1,6 @@
 /* ===== ПРОФИЛЬ: плашка игрока в меню, регистрация, окно совы (уровень, навыки, статистика, профиль) ===== */
 
-/* ---- оформление под аватар: основной цвет, светлый и второй (меняются плавно при выборе аватара) ---- */
+/* ---- оформление под аватар: основной цвет, светлый и второй ---- */
 @property --pfC { syntax: '<color>'; inherits: true; initial-value: #A855F7; }
 @property --pfL { syntax: '<color>'; inherits: true; initial-value: #E9D5FF; }
 @property --pfS { syntax: '<color>'; inherits: true; initial-value: #5EEAD4; }
@@ -60,7 +60,12 @@
     margin: -8px -16px; padding: 10px 16px 12px;
     -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 12px, #000 calc(100% - 14px), transparent 100%); mask-image: linear-gradient(180deg, transparent 0, #000 12px, #000 calc(100% - 14px), transparent 100%); }
 #pfWin > .pf-pane::-webkit-scrollbar { display: none; }
-html.menu-pc #pfWin { max-width: calc(min(520px, 100vw - 48px) / var(--menu-zoom, 1)); }
+html.menu-pc #pfWin { max-width: min(610px, calc((100vw - 48px) / var(--menu-zoom,1))); }
+html.menu-pc #pfWin .sk-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+html.menu-pc #pfWin .sk-ring {width:56px;height:56px;margin-bottom:4px}
+html.menu-pc #pfWin .sk-d {min-height:0}
+html.menu-pc #pfWin .sk-top {font-size:10.5px}
+html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 
 /* эмблема регистрации: выбранная сова в светящемся кольце */
 #authWin .au-emb { position: relative; width: 104px; height: 104px; margin: 0 auto -2px; }
@@ -83,13 +88,6 @@ html.menu-pc #pfWin { max-width: calc(min(520px, 100vw - 48px) / var(--menu-zoom
 .pf-title b { display: block; font-weight: 900; font-size: 27px; letter-spacing: .02em; line-height: 1.2; padding: 2px 0; margin: -4px 0 -2px;
     background: linear-gradient(90deg, var(--pfL), var(--pfC) 45%, var(--pfS)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .pf-title span { display: block; margin-top: 7px; font-weight: 600; font-size: 12px; line-height: 1.35; color: #C4B5FD; color: color-mix(in srgb, var(--pfL) 55%, #C4B5FD); }
-
-/* выбор аватара */
-.pf-lbl { font-weight: 800; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #C4A1FF; color: color-mix(in srgb, var(--pfC) 55%, #E9D5FF); margin: 0 2px -6px; }
-.pf-avs { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
-.pf-avs .pf-av { aspect-ratio: 1; border-radius: 12px; cursor: pointer; transition: transform .15s, box-shadow .15s; -webkit-tap-highlight-color: transparent; }
-.pf-avs .pf-av.on { box-shadow: inset 0 0 0 2px #E9D5FF, 0 0 10px rgba(var(--g), .8); transform: scale(1.06); }
-.pf-avs .pf-av:active { transform: scale(.94); }
 
 /* поля ввода */
 .pf-fields { display: flex; flex-direction: column; gap: 9px; }
@@ -259,14 +257,6 @@ html.menu-pc #pfWin { max-width: calc(min(520px, 100vw - 48px) / var(--menu-zoom
 #pfLvUp b { display: block; font-weight: 900; font-size: 15px; letter-spacing: .03em; background: linear-gradient(90deg, #FFD66B, #E9D5FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #pfLvUp span { display: block; margin-top: 4px; font-weight: 700; font-size: 11.5px; color: #DDD6FE; }
 @keyframes pfLvIn { 0% { opacity: 0; transform: translate(-50%, -20px) scale(.9); } 10% { opacity: 1; transform: translate(-50%, 0) scale(1.04); } 16% { transform: translate(-50%, 0) scale(1); } 85% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -14px); } }
-
-/* ---- выбор аватара в профиле: сохранить, чтобы применить ---- */
-.pf-avsave { display: flex; gap: 8px; }
-.pf-avsave.hidden { display: none; }
-.pf-avsave button { flex: 1 1 0; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 11px 8px; border-radius: 13px; cursor: pointer; font: 900 12px/1 Onest, sans-serif; letter-spacing: .04em; color: #fff; }
-.pf-avsave .ok { background: linear-gradient(180deg, color-mix(in srgb, var(--pfC) 85%, #fff), var(--pfC)); border: 1px solid color-mix(in srgb, var(--pfL) 70%, transparent); box-shadow: 0 0 12px color-mix(in srgb, var(--pfC) 45%, transparent); color: #1b0636; }
-.pf-avsave .no { flex: 0 0 auto; padding: 11px 14px; background: rgba(255, 255, 255, .06); border: 1px solid rgba(255, 255, 255, .15); color: #DDD6FE; }
-.pf-avsave button:active { transform: scale(.97); }
 
 /* статистика: последняя плитка одна в ряду — во всю ширину */
 .pf-stats > .pf-st:last-child:nth-child(odd) { grid-column: 1 / -1; }

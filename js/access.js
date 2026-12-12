@@ -28,7 +28,7 @@ function updateTrial() {
     const status = document.getElementById('accessStatus');
     if (!status) return;
     const format = { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' };
-    status.textContent = !start ? '7 дней бесплатно с первого полёта после обучения'
+    status.textContent = !start ? '7 дней бесплатно с первого обычного полёта'
         : mins > 0 ? 'Бесплатно до ' + new Date(end).toLocaleString('ru-RU', format)
         : 'Пробная неделя закончилась. Тестовый доступ сохранён.';
 }
@@ -40,7 +40,7 @@ if (!tutorialSession) {
     modal.className = 'hidden';
     const plans = ACCESS_PLANS.map((plan, i) => `<button type="button" class="pw-pl" data-plan="${i}" aria-pressed="false">
         <i class="fa-solid fa-circle-check k"></i><span class="n">${plan.name}</span>
-        <span class="p">${pfFmt(plan.price)} <small>₽</small></span><span class="d">${plan.note}</span></button>`).join('');
+        <span class="p">${pfFmt(plan.price)}&nbsp;₽</span><span class="d">${plan.note}</span></button>`).join('');
     modal.innerHTML = `<div id="pwWin" role="dialog" aria-modal="true" aria-labelledby="accessTitle">
         <button type="button" id="closeAccessBtn" class="pw-x" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
         <div class="pw-top"><div class="pw-emb"><div class="pw-glow"></div><div class="pw-ring"></div>

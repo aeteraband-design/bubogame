@@ -171,10 +171,30 @@
 
 /* Лента разделов и кнопка закрытия вне области прокрутки. */
 #rulesModal > #rlWin {height:calc((100dvh - 24px) / var(--menu-zoom,1));max-height:min(840px,calc((100dvh - 24px) / var(--menu-zoom,1)))!important;transition:none}
-#rlWin .ru-tabs {margin-inline:0;padding-inline:0;scroll-padding-inline:0}
+#rlWin .ru-nav {position:relative;min-width:0}
+#rlWin .ru-arrow {display:none}
+#rlWin .ru-tabs.fl {--ruL:42px}
+#rlWin .ru-tabs.fr {--ruR:42px}
+@media (hover:hover) and (pointer:fine) {
+    #rlWin .ru-arrow {position:absolute;top:50%;transform:translateY(-50%);width:29px;height:29px;
+        border-radius:10px;border:1px solid #c299ff94;background:#2e124f;color:#f6eaff;font-size:13px;
+        display:grid;place-items:center;opacity:0;visibility:hidden;transition:opacity .15s}
+    #rlWin .ru-prev {left:-9px}
+    #rlWin .ru-next {right:-9px}
+    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fl ~ .ru-prev,
+    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fr ~ .ru-next {opacity:1;visibility:visible}
+    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fl {--ruL:60px}
+    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fr {--ruR:60px}
+    #rlWin .ru-arrow:hover {color:#ffd081;border-color:#ffc46e}
+}
 #rlWin .ru-body {overflow:hidden}
 @media(max-height:610px){
  #rlWin.ru-compact .ru-emb {display:none}
  #rlWin.ru-compact .ru-head {justify-content:center;min-height:32px}
 }
 #rlWin .ru-pane {padding-top:4px}
+html.menu-pc #rlWin.ru-compact .ru-head {flex-direction:row;justify-content:center;gap:10px}
+html.menu-pc #rlWin.ru-compact .ru-emb {display:flex;width:56px;height:56px}
+html.menu-pc #rlWin.ru-compact .ru-core i {font-size:23px}
+html.menu-pc #rlWin.ru-compact .ru-title {margin:0}
+html.menu-pc #rlWin.ru-compact .ru-tw {display:none}

@@ -707,8 +707,6 @@ html.menu-pc #rouletteModal > .glass-panel { max-width: calc(min(60vw, 100vw - 4
 #stWin .st-scroll { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(265px, 1fr)); align-content: start; }
 /* рулетка: надписи на карточках — жирнее */
 .rw-card .rw-name, .rw-card .rw-sub, .rw-fly .rw-name, .rw-fly .rw-sub { font-weight: 900 !important; }
-/* правила на ПК: все разделы видны — переносятся на 2–3 строки, без прокрутки за край */
-html.menu-pc #rlWin .ru-tabs { flex-wrap: wrap; justify-content: center; overflow: visible; -webkit-mask-image: none; mask-image: none; }
 /* v0.14.6: перелив на иконках окон — бесшовный (градиент повторяется, сдвиг ровно на один период), без «рывка» в конце круга */
 @keyframes seamFlow { from { background-position: 0 0; } to { background-position: -200% 0; } }
 html body #stWin .st-core i::before { background-image: linear-gradient(90deg, #A855F7 0%, #F3E8FF 20%, #C084FC 42%, #782CE9 66%, #C084FC 84%, #A855F7 100%) !important; background-size: 200% 100% !important; background-repeat: repeat-x !important; -webkit-background-clip: text !important; background-clip: text !important; -webkit-text-fill-color: transparent !important; color: transparent !important; animation: seamFlow 4.5s linear infinite !important; }
