@@ -48,10 +48,28 @@ function syncCityMenu() {
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
     else if (!count && !isFlightPaused && attempts>0) label.textContent='НАЧАТЬ ПОЛЁТ';
 }
+function cityStars(n) {
+    return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[1,2,3].map(i=>`<i class="fa-solid fa-star${i<=n?' earned':''}" aria-hidden="true"></i>`).join('')}</span>`;
+}
+function showCityResult() {
+    const i=route.current, c=CITIES[i], {run,best}=route.records[i];
+    const label=['','Все значки собраны','Без потери попытки','Без урона!'][run];
+    const tip=['','Для двух звёзд пройди город за одну попытку.','Для трёх звёзд пройди город без урона.','Все три звезды твои!'][run];
+    const total=route.records.reduce((n,r)=>n+r.best,0);
+    const record=cityNewRecord?'Новый рекорд':'Лучший результат';
+    const result=document.getElementById('cityResult');
+    result.style.setProperty('--city',c.color);
+    result.innerHTML=`<div class="vic-kicker">ГОРОД ${i+1} ИЗ ${CITIES.length} · ПРОЙДЕН</div>
+        <div class="win-title">${c.name}</div>
+        ${cityStars(run)}
+        <strong class="vic-label">${label}</strong>
+        <div class="vic-record">${record} <b>${best} / 3</b><i class="fa-solid fa-star"></i></div>
+        <div class="vic-tip">${total===3*CITIES.length?'Собраны все '+total+' звёзд маршрута!':tip}</div>`;
+}
 function cityVictoryText() {
     const c=CITIES[route.current];
     const topics=c.topics.filter(id=>cityForTopic(id)===route.current).map(id=>qzTheme(id).name);
-    return `Город <b>«${c.name}»</b> пройден!<br>${topics.length?'В «Вопросах дня» доступны '+topics.join(', ')+'. ':''}Попытка сохранена. Крути рулетку и забирай приз!`;
+    return (topics.length?`В «Вопросах дня» доступны <b>${topics.join(', ')}</b>.<br>`:'')+'Попытка сохранена. Забери приз в рулетке!';
 }
 function closeCities(){
     cityModal.classList.add('hidden');
@@ -101,9 +119,11 @@ function renderCities() {
             done&&n===TOTAL_THEMES?'Пройден':n+' / '+TOTAL_THEMES+' '+ruPlural(TOTAL_THEMES,['значок','значка','значков']);
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const mark=done?'circle-check':i===route.current?'location-dot':'circle';
+        const best=route.records[i].best;
+        const badge=best && !locked ? cityStars(best) : locked?'':'<i class="fa-solid fa-'+mark+'"></i>';
         return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть город '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
-            <small>ГОРОД ${i+1}</small><b>${c.name}</b><em>${locked?'':'<i class="fa-solid fa-'+mark+'"></i>'}${status}</em></span>
+            <small>ГОРОД ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
             ${locked?'<span class="city-lock" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>':''}</span>
             <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>`;
     }).join('');

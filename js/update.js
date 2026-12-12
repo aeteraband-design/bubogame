@@ -585,6 +585,9 @@ let lastBuffSig = -1;
 function updateBuffHUD() {
     const bar = document.getElementById('buffBar');
     if (!bar) return;
+    if (!lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
+        compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
+        freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && !shazamBusy()) return;
     const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
                 Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '');
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
@@ -865,6 +868,7 @@ function handleSecretRoulette(originX, originY) {
                     handleRunFailure('Секретная звезда дала штраф «−1 жизнь» — это была последняя жизнь.', { delay: 1500 });
                     return { skip: true, label: '', color: '#EF4444', icon: 'fa-heart-crack', isScoreAdd: false };
                 }
+                cityMarkDamage();
                 lives = Math.round((lives - 1.0) * 10) / 10;
                 AudioFX.playHit();
                 Haptics.hit();
@@ -996,6 +1000,7 @@ function handleHit(cause = 'Сова врезалась в трубу — это
         return;
     }
 
+    cityMarkDamage();
     const previousLives = lives;
     lives = Math.max(tutorialSession ? 1 : 0, Math.round((lives - 1.0) * 10) / 10);
     invulnerableTime = 130;
@@ -1016,6 +1021,7 @@ function handleStaminaDepletion() {
         return;
     }
 
+    cityMarkDamage();
     const previousLives = lives;
     lives = Math.max(tutorialSession ? 1 : 0, Math.round((lives - 1.0) * 10) / 10);
     stamina = maxStamina;
@@ -1061,6 +1067,7 @@ function triggerOwlFeatherExplosion() {
 }
 
 function handleRunFailure(reason, opts) {
+    cityMarkDamage(true);
     if (sixHeartRun) {
         sixHeartRun = false;
         maxLives = ADMIN_CFG.maxLives;

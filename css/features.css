@@ -66,8 +66,9 @@
     background: linear-gradient(110deg, #FE7600 0%, #FF8C1A 35%, #FFB054 50%, #FF8C1A 65%, #FE7600 100%) 0 0 / 220% 100%;
     animation: btnFlow 3.2s ease-in-out infinite, btnBreath 2.4s ease-in-out infinite; }
 #winWindow button[disabled] { opacity: 0.5; }
-/* конфетти на весь экран (слой переносится в body из wheel.js, не мешает нажатиям) */
-#vicConfetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 60; }
+/* Конфетти остаётся за результатом и не перекрывает текст и кнопки. */
+#winModal>#winWindow { z-index:1; }
+#vicConfetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:0; }
 #vicConfetti .wc { position: absolute; top: -24px; display: block; opacity: 0.95; will-change: transform;
     animation: wcFall var(--d) linear var(--delay) infinite; }
 @keyframes wcFall {

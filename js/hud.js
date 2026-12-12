@@ -35,8 +35,9 @@ function resize(soft) {
     width = cw / (viewScale * WORLD_K);
     height = ch / (viewScale * WORLD_K);
     renderScale = computeRenderScale();
-    canvas.width = Math.round(cw * renderScale);
-    canvas.height = Math.round(ch * renderScale);
+    const pixelW=Math.round(cw*renderScale), pixelH=Math.round(ch*renderScale);
+    if(canvas.width!==pixelW)canvas.width=pixelW;
+    if(canvas.height!==pixelH)canvas.height=pixelH;
     __gfxSoft = !!soft;
     if (!soft) { __tokHoldK = 1; try { moonSprite = null; cloudSprite = null; } catch (e) {} } // перерисуются в нужном качестве
     if (soft) {   // мягкое понижение качества: звёзды не перекладываем, лишние просто убираем

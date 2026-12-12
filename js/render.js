@@ -154,7 +154,6 @@ function drawScene(preview) {
         if (cr.height && mr && mr.height) { const base = mr.top + mr.height / 2 - (dsEl.h.__dy || 0), dy = Math.round((cr.top + MENU_PIPE.cy / height * cr.height - base) * 2) / 2; if (dsEl.h.__dy !== dy) { dsEl.h.__dy = dy; dsEl.h.style.transform = 'translateY(' + dy + 'px)'; } }
     }   // свечение совы — только в меню
     drawMoon();
-    if (!tutorialSession && route.current===2) drawRouteSky(true);
     stormDrawBack();      // гроза: тучи, зарницы и разряды — позади домов
     // фон на загрузке может ускоряться (сова в ускорении, рывок ШАЗАМа) — после загрузки плавно возвращается к обычному
     if (!window.__booting && (window.__bgSpeed || 1) > 1.001) window.__bgSpeed += (1 - window.__bgSpeed) * Math.min(1, 0.035 * dtMult);
@@ -162,6 +161,10 @@ function drawScene(preview) {
     if (!gameActive) cityOffset += 0.5 * dtMult * bgK;   // в меню и на паузе город медленно плывёт
     drawCity();
     stormDrawCityLight(); // мокрые крыши и подсветка фасадов вспышкой
+    // На обычной графике тонируем только пейзаж. Не рисуем сову, щит,
+    // воду и огонь повторно в отдельных холстах поверх затемнения.
+    const detailedStorm=gfxQuality==='high' && stormGradeK()>=.02;
+    if(!detailedStorm) stormGrade();
     shazamDrawStreaks();
 
     if (gameActive || waitingFirstTap || isStartMenuOpen || isGameOverOpen) {
@@ -186,7 +189,7 @@ function drawScene(preview) {
     if (!booting) {
     drawCrystals();   // огненные шары «Опасных труб» — за трубами: выныривают из одной и скрываются в другой
     // потоки «Водонапора» — за трубами; в дождь вода рисуется один раз — поверх серой пелены (stormDrawHotFx), а не дважды
-    if (typeof drawWater === 'function' && !(typeof stormGradeK === 'function' && stormGradeK() >= 0.02)) drawWater();
+    if (!detailedStorm && typeof drawWater === 'function') drawWater();
     if (isStartMenuOpen && typeof drawMenuPipes === 'function') drawMenuPipes(); else pipes.forEach(drawPipe);   // в меню — свои декоративные трубы вокруг логотипа
     if (typeof quizDrawPortal2D === 'function') quizDrawPortal2D();   // портал в квиз-мир — в проёме между трубами
     if (typeof crystalDrawHeat === 'function') crystalDrawHeat(0.5);   // «Опасные трубы»: трубы калятся, из устьев — красный туман
@@ -223,8 +226,7 @@ function drawScene(preview) {
         }
     });
 
-    const litK = (typeof stormGradeK === 'function') ? stormGradeK() : 0;
-    if (litK < 0.02) items.forEach(drawToken);   // в дождь значки рисуются позже, поверх серой «пелены»
+    if (!detailedStorm) items.forEach(drawToken);   // в дождь значки рисуются позже, поверх серой «пелены»
     }
 
     drawParticleList(particles);
@@ -237,8 +239,15 @@ function drawScene(preview) {
     shazamDrawFx();
     drawIceShards();
     ctx.restore();   // конец слоя камеры
-    if (typeof stormGrade === 'function') stormGrade();   // в дождь — серее и мрачнее
-    if (!booting && typeof stormGradeK === 'function') { const lk = stormGradeK(); if (lk >= 0.02) { stormDrawHotFx(lk, camZoom); stormDrawLitTokens(lk, camZoom); if (!preview && typeof stormDrawLitOwl === 'function') stormDrawLitOwl(lk, camZoom); } }   // значки — яркие и светятся
+    if(detailedStorm) {
+        stormGrade();
+        if(!booting) {
+            const lk=stormGradeK();
+            stormDrawHotFx(lk,camZoom);
+            stormDrawLitTokens(lk,camZoom);
+            if(!preview) stormDrawLitOwl(lk,camZoom);
+        }
+    }
     stormDrawRain();        // дождь — поверх труб, значков и совы
 }
 
@@ -295,7 +304,9 @@ function drawTutorialPause(timestamp) {
     }
 }
 
-let perfAvgDt = 16.7, perfSlowFrames = 0, perfCooldown = 240;
+// Считаем реальное время: на 25 кадрах/с старый порог в 390 кадров
+// оставлял игру с перегрузкой дольше 15 секунд.
+let perfAvgDt=16.7, perfSlowMs=0, perfCooldownMs=650;
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
 function gameLoop(timestamp) {
     if (container.inert || tutorialSession?.lesson?.paused) {
@@ -326,15 +337,18 @@ function gameLoop(timestamp) {
     // Автоматическое облегчение графики на слабых телефонах: если кадры стабильно долгие, снижаем качество на ступень.
     // Скорость игры от этого не меняется (она считается по реальному времени кадра).
     if (gameActive && !document.hidden && rawDt > 0 && rawDt < 250) {
-        perfAvgDt += (rawDt - perfAvgDt) * 0.04;
-        if (perfCooldown > 0) perfCooldown--;
-        else if (perfAvgDt > 22 && gfxQuality !== 'low') {
-            if (++perfSlowFrames > 150) {
-                gfxQuality = gfxQuality === 'high' ? 'medium' : 'low';
-                applyGfxQuality(true);   // мягко: без пересборки города и заготовок — без рывка
-                perfSlowFrames = 0; perfCooldown = 360; perfAvgDt = 16.7;
+        const sample=Math.min(60,rawDt);
+        perfAvgDt+=(sample-perfAvgDt)*Math.min(.2,sample/360);
+        if(perfCooldownMs>0) perfCooldownMs-=sample;
+        else if(gfxQuality!=='low') {
+            if(perfAvgDt>26 && rawDt>24) perfSlowMs+=sample;
+            else perfSlowMs=Math.max(0,perfSlowMs-1.6*sample);
+            if(perfSlowMs>=1150) {
+                gfxQuality=gfxQuality==='high'?'medium':'low';
+                applyGfxQuality(true);
+                perfSlowMs=0; perfCooldownMs=3000; perfAvgDt=16.7;
             }
-        } else perfSlowFrames = Math.max(0, perfSlowFrames - 2);
+        }
     }
 
     update();
@@ -460,7 +474,7 @@ function startOrResumeFlight() {
     updateHUDAll(); StorageManager.save();
     gameActive = false;
     waitingFirstTap = true;
-    if (!tutorialSession && !STORM.cloudSpr) requestAnimationFrame(() => {
+    if (!tutorialSession && (!STORM.cloudSpr || STORM.palette!==cityCloudPalette())) requestAnimationFrame(() => {
         if (waitingFirstTap) stormBuildClouds();
     });
     if (typeof prewarmTokenSprites === 'function') prewarmTokenSprites();   // заготовки значков — заранее, пока сова ждёт первого касания
@@ -499,6 +513,7 @@ function resetEntireGame(opts) {
     if (!o.keepCity) {
         hasWonGame = false;
         route.hazards[route.current] = null;
+        route.records[route.current].run=3;
     }
     crystalPending = false;
     isFlightPaused = false;

@@ -263,6 +263,7 @@ function crystalHit() {
         handleRunFailure('Огонь из трубы обжёг сову — это была последняя жизнь.');
         return;
     }
+    cityMarkDamage();
     lives = Math.round((lives - CRYSTAL.HIT_DMG) * 10) / 10;
     invulnerableTime = 70;
     updateLivesHUD(); StorageManager.save();

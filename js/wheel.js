@@ -445,17 +445,15 @@ function triggerVictory() {
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
     const n = rouletteSpins, btn = rwEl('vicSpinBtn');
-    if (rwEl('vicSpinsText')) rwEl('vicSpinsText').innerText = String(n);
-    if (rwEl('vicSpinLabel')) rwEl('vicSpinLabel').innerText = 'ВРАЩАТЬ РУЛЕТКУ (ДОСТУПНО: ' + n + ')';
+    if (rwEl('vicSpinLabel')) rwEl('vicSpinLabel').innerText = 'ВРАЩАТЬ РУЛЕТКУ' + (n>1 ? ' · '+n : '');
     if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
 }
 function vicConfetti(on) {
     const layer = rwEl('vicConfetti'); if (!layer) return;
-    if (layer.parentNode !== document.body) document.body.appendChild(layer);   // на весь экран, а не только в колонку игры
     layer.innerHTML = '';
-    if (!on) return;
+    if (!on || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const cols = ['#FE7600', '#FFD35A', '#A855F7', '#38BDF8', '#F43F5E', '#4ADE80', '#FFFFFF'];
-    const N = (typeof gfxQuality !== 'undefined' && gfxQuality === 'low') ? 40 : 80;
+    const N = (typeof gfxQuality !== 'undefined' && gfxQuality === 'low') ? 24 : 46;
     for (let i = 0; i < N; i++) {
         const c = document.createElement('i');
         c.className = 'wc';
@@ -468,6 +466,7 @@ function vicConfetti(on) {
 function openVictoryModal() {
     const m = rwEl('winModal'); if (!m) return;
     vicUpdate(); vicConfetti(true);
+    showCityResult();
     m.querySelector('.win-text').innerHTML = cityVictoryText();
     rwEl('vicNewGameBtn').hidden = true;
     // кнопки срабатывают не сразу: игрок ещё тапает по экрану после полёта и мог случайно нажать «Вращать рулетку»

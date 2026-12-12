@@ -8,7 +8,7 @@ const STORM = {
     LIGHT_FROM: 0.6,           // молнии начинаются выше этой силы
     LIGHT_MIN: 8, LIGHT_MAX: 18, // пауза между разрядами, секунды (при максимальной грозе чаще, при слабой — реже)
     flashT0: -1, flashX: 0, flashPow: 1, flash: 0, bolt: null, nextAt: 0,
-    drops: [],
+    drops: [], snow: [], snowHits: [],
     cl: null, cloudSpr: null, wet: 0,
     sndT: 0, sndRain: -1, sndWind: -1
 };
@@ -116,6 +116,7 @@ function stormInMenu() {
     return !!el && !el.classList.contains('hidden');
 }
 function stormClearNow() {
+    STORM.snow.length=0; STORM.snowHits.length=0;
     stormIntensity = 0; stormCover = 0; STORM.fade = 0; STORM.drops.length = 0; STORM.flashT0 = -1; STORM.flash = 0; STORM.bolt = null; STORM.nextAt = 0; STORM.wet = 0;
     STORM.cl = null; WX.on = false; WX.left = -1;
 }
@@ -156,7 +157,7 @@ function stormUpdate() {
     const now = performance.now();
     const pk = WX.on || STORM.fade >= 1 ? si : WX.peak;   // при затихании молнии зависят от силы грозы, а не от остатка дождя
     const fd = STORM.fade || 0;
-    if (pk > STORM.LIGHT_FROM && fd > 0.4 && stormCover > 0.9) {
+    if (!citySnow() && pk > STORM.LIGHT_FROM && fd > 0.4 && stormCover > 0.9) {
         const k = (pk - STORM.LIGHT_FROM) / (1 - STORM.LIGHT_FROM);
         // при затихании паузы между разрядами растут, удары слабее
         const nextDelay = () => Math.max(STORM.LIGHT_MIN, Math.min(STORM.LIGHT_MAX, STORM.LIGHT_MIN + (1 - k) * 6 + Math.random() * 4)) * 1000 / Math.max(0.2, (fd - 0.3) / 0.7);
@@ -179,8 +180,8 @@ function stormUpdate() {
         STORM.sndT = 12;
         const on = (gameActive || (typeof waitingFirstTap !== 'undefined' && waitingFirstTap)) && !document.hidden;
         // звук затихает вместе с видимым дождём: почти нет капель — звука нет совсем
-        const dropsK = Math.min(1, STORM.drops.length / 40);
-        const r = on ? rainK * dropsK : 0, w = on ? stormSmooth(0.2, 1, si) * Math.min(1, dropsK + (si > 0.5 ? 1 : 0)) : 0;
+        const dropsK = Math.min(1, (citySnow()?STORM.snow:STORM.drops).length / 40);
+        const r = on && !citySnow() ? rainK * dropsK : 0, w = on ? stormSmooth(0.2, 1, si) * Math.min(1, dropsK + (si > 0.5 ? 1 : 0)) : 0;
         if (Math.abs(r - STORM.sndRain) > 0.002 || Math.abs(w - STORM.sndWind) > 0.002 || (r === 0 && STORM.sndRain !== 0)) {
             STORM.sndRain = r; STORM.sndWind = w;
             try { AudioFX.weatherSet(r, w, STORM.sndFast && r > 0); if (r > 0) STORM.sndFast = false; } catch (e) {}
@@ -227,7 +228,9 @@ function stormCloudBottom() { const c = stormSmooth(0.05, 0.9, stormCover); retu
 // Грозовые облака рисуются один раз с запасом разрешения, затем прямо в игровой холст.
 // У каждого силуэта своя полутень и верхняя кромка в лунном свете.
 function stormBuildClouds() {
-    if (STORM.cloudSpr) return STORM.cloudSpr;
+    const palette=cityCloudPalette();
+    if (STORM.cloudSpr && STORM.palette===palette) return STORM.cloudSpr;
+    STORM.palette=palette;
     const outlines = [
         'M12 63 C10 47 23 35 40 36 C47 13 73 10 89 21 C110 1 148 10 154 36 C185 32 201 68 180 83 Q164 96 138 88 C127 105 85 105 74 92 C52 99 40 90 36 83 Q15 84 12 63Z',
         'M12 65 C9 48 25 40 37 40 C42 27 57 21 72 26 C92 -2 130 10 134 30 C154 21 171 35 172 49 C199 55 189 88 168 85 Q147 106 122 90 C109 103 83 105 66 86 C52 94 40 92 32 82 Q16 83 12 65Z',
@@ -236,7 +239,7 @@ function stormBuildClouds() {
     STORM.cloudSpr = outlines.map((outline,i) => makeSprite(200,114,3,g=>{
         const body = new Path2D(outline);
         const grad = g.createLinearGradient(0,10,0,101);
-        grad.addColorStop(0,'#a59acc'); grad.addColorStop(.38,'#6a598e');
+        grad.addColorStop(0,palette[2]); grad.addColorStop(.38,palette[3]);
         grad.addColorStop(.82,'#392b5e'); grad.addColorStop(1,'#291c47');
         g.fillStyle=grad;
         g.shadowColor='#44327477'; g.shadowBlur=17;
@@ -469,6 +472,15 @@ function stormGrade() {
     const k = stormGradeK();
     if (k < 0.02) return;
     ctx.save();
+    // В обычном режиме один холодный полупрозрачный слой вместо двух
+    // полноэкранных операций смешивания, дорогих для мобильного WebKit.
+    if(gfxQuality!=='high') {
+        ctx.globalAlpha=.27*k;
+        ctx.fillStyle='#41435F';
+        ctx.fillRect(0,0,width,height);
+        ctx.restore();
+        return;
+    }
     ctx.globalCompositeOperation = 'saturation';
     ctx.fillStyle = `rgba(128,128,128,${(0.42 * k).toFixed(3)})`;
     ctx.fillRect(0, 0, width, height);
@@ -633,8 +645,81 @@ function stormDrawLitOwl(k, cz) {
         ctx.restore();
     } catch (e) { try { ctx.restore(); } catch (e2) {} }
 }
+// Снег использует тот же таймер и интенсивность непогоды, что дождь.
+// Частицы и их следы существуют только в кадре и не меняют физику полёта.
+function citySnow() { return !tutorialSession && route.current===2; }
+let snowFlake, snowDust;
+function prepareSnow(){
+    if (snowFlake) return;
+    snowDust=makeSprite(12,12,2,g=>{
+        const color=g.createRadialGradient(6,6,.4,6,6,6);
+        color.addColorStop(0,'#FFFFFF');color.addColorStop(.4,'#C9FFFFDF');color.addColorStop(1,'#C9FFFF00');
+        g.fillStyle=color;g.fillRect(0,0,12,12);
+    });
+    snowFlake=makeSprite(20,20,2,g=>{
+        g.drawImage(snowDust,0,0,20,20);
+        g.translate(10,10);g.strokeStyle='#EDFEFF';g.lineCap='round';g.lineWidth=1.65;
+        g.beginPath();
+        for(let i=0;i<6;i++) {
+            g.moveTo(0,0);g.lineTo(0,-8);
+            g.moveTo(-2.2,-6.2);g.lineTo(0,-4.5);g.lineTo(2.2,-6.2);
+            g.rotate(Math.PI/3);
+        }
+        g.stroke();
+    });
+}
+function drawSnow(rk){
+    const flakes=STORM.snow, hits=STORM.snowHits;
+    if(rk<=0 && !hits.length && !flakes.length)return;
+    prepareSnow();
+    const dt=Math.max(0,Math.min(3,dtMult));
+    const density=gfxQuality==='low'?72:128;
+    const target=Math.round(density*Math.min(2.3,Math.max(1,width/430))*Math.sqrt(rk));
+    while(flakes.length<target)flakes.push({x:Math.random()*width,y:Math.random()*height,z:Math.random(),phase:Math.random()*6.28,alpha:0});
+    const cz=camZoom || 1, ox=width/2+(owl.x-width/2)*cz, oy=height/2+(owl.y-height/2)*cz;
+    const shielded=shieldTime>0, radius=(shielded?28:15)*cz;
+    const canLand=(gameActive||waitingFirstTap)&&owl.visible;
+    const wind=.24+.57*rk+.16*Math.sin(frame*.014);
+    ctx.save();
+    for(let i=flakes.length-1;i>=0;i--){
+        const f=flakes[i], z=f.z;
+        f.alpha=Math.min(1,f.alpha+dt*(i>=target?-.04:.04));
+        if(f.alpha<=0 && i>=target){flakes[i]=flakes[flakes.length-1];flakes.pop();continue;}
+        f.phase+=dt*(.014+z*.013);
+        f.x+=dt*((.32+z*.19)*Math.sin(f.phase)-wind*(.5+z));
+        f.y+=dt*(.54+z*1.12+rk*.3);
+        if(f.y>height+7){f.y=-7;f.x=Math.random()*width}
+        if(f.x< -6)f.x=width+6;
+        if(f.x>width+6)f.x=-6;
+        const dx=f.x-ox, dy=f.y-oy;
+        if(canLand && dx*dx+dy*dy<radius*radius){
+            if(dy<=1 && z>.28 && hits.length<8) {
+                const a=Math.atan2(dy,dx);
+                hits.push({x:Math.cos(a)*radius,y:Math.sin(a)*radius,t:0,shielded});
+                if(shielded && typeof shieldTouch==='function')shieldTouch(a,.08);
+            }
+            f.y=-7;f.x=Math.random()*width;continue;
+        }
+        const big=z>.86, size=(big?7+z*3:2.4+z*4.6);
+        ctx.globalAlpha=(.4+z*.56)*f.alpha;
+        ctx.drawImage(big?snowFlake:snowDust,f.x-size/2,f.y-size/2,size,size);
+    }
+    for(let i=hits.length-1;i>=0;i--) {
+        const h=hits[i]; h.t+=dt;
+        const t=h.t/(h.shielded?16:32);
+        if(t>=1 || !canLand || h.shielded!==shielded){hits.splice(i,1);continue;}
+        const x=ox+h.x, y=oy+h.y;
+        ctx.globalAlpha=1-t*t;
+        ctx.drawImage(snowFlake,x-4,y-4,8,8);
+        if(t<.6)for(let k=-1;k<=1;k++){
+            ctx.drawImage(snowDust,x+k*13*t-1.6,y-19*t+20*t*t-1.6,3.2,3.2);
+        }
+    }
+    ctx.restore();
+}
 function stormDrawRain() {
     const si = Math.max(0, stormIntensity), rk = stormRainK(si);
+    if(citySnow()){drawSnow(rk);return;}
     const lowQ = gfxQuality === 'low', N = lowQ ? 110 : 220;
     const n = Math.round(N * rk);
     const D = STORM.drops;
@@ -689,7 +774,7 @@ function stormDrawRain() {
 // ---------- мокрая сова: крошечные капли лежат прямо на контуре совы (как бусинки на трубах), медленно стекают вниз и срываются ----------
 // вызывается из owl.draw в координатах тела совы; контур — тот же, что у тела (OWL_BODY_PTS)
 function stormDrawOwlWet(g, o) {
-    const wet = Math.max(STORM.wet || 0, o._wWet || 0), P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;   // мокнет в дождь или под «Водонапором»
+    const wet = Math.max(citySnow() ? 0 : STORM.wet || 0, o._wWet || 0), P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;   // мокнет в дождь или под «Водонапором»
     const B = o._wb || (o._wb = []);
     if (!P || (wet < 0.03 && !B.length && !(o._wbb && o._wbb.length))) return;
     const n = P.length, dt = (typeof dtMult === 'number' ? dtMult : 1);

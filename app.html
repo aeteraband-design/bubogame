@@ -504,13 +504,11 @@
     <div id="winModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 bg-[#140326]/30 backdrop-blur-[7px] text-center">
         <div id="winWindow" class="glass-panel w-full max-w-sm rounded-3xl flex flex-col shadow-2xl relative">
             <div class="win-deco" aria-hidden="true"><div class="win-blob b1"></div><div class="win-blob b2"></div></div>
-            <div class="win-emblem"><div class="win-rays" aria-hidden="true"></div><div class="win-emblem-glow"></div><div class="win-cup"><i class="fa-solid fa-trophy"></i></div><i class="win-st s1">✦</i><i class="win-st s2">✦</i><i class="win-st s3">✦</i></div>
-            <div class="win-title">ПОБЕДА!</div>
-            <p class="win-text">Поздравляем! Вы прошли игру на <b>100%</b> и собрали <b>все темы</b>! Ваша попытка не потрачена, а весь текущий прогресс и собранные бонусы сохранены. Вы можете испытать удачу в рулетке или сразу начать новую игру с этой же попытки!</p>
-            <div class="rw-spins-pill has"><div class="rw-spins-ring"><i class="fa-solid fa-dice"></i></div><div class="rw-spins-text"><span>Попыток вращения:</span><b id="vicSpinsText">1</b></div></div>
+            <div id="cityResult" role="status"></div>
+            <p class="win-text"></p>
             <div class="win-btns">
                 <button id="vicSpinBtn" class="btn-bubo win-spin w-full py-3.5 rounded-2xl text-[13px] uppercase tracking-wider flex items-center justify-center space-x-2 shadow-2xl font-black">
-                    <i class="fa-solid fa-rocket text-sm text-white font-black"></i><span id="vicSpinLabel" class="font-black text-white">ВРАЩАТЬ РУЛЕТКУ (ДОСТУПНО: 1)</span>
+                    <i class="fa-solid fa-dice text-sm text-white"></i><span id="vicSpinLabel" class="font-black text-white">ВРАЩАТЬ РУЛЕТКУ</span>
                 </button>
                 <button id="vicNewGameBtn" class="btn-secondary w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider font-black flex items-center justify-center space-x-2">
                     <i class="fa-solid fa-play text-xs font-black text-[#FE7600]"></i><span class="font-black text-white">НАЧАТЬ НОВУЮ ИГРУ</span>

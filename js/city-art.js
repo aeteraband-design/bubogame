@@ -44,7 +44,7 @@ function cityPicture(index, preview=false, mountains=false) {
     }
     if(north && (mountains || preview)) {
         rect(0,415,1000,125,'#0F193E');
-        // Горный хребет уходит за дома. Снег обрывается вдоль ребра вершины.
+        // Снег обрывается вдоль ребра вершины.
         for(let layer=0;layer<2;layer++){
             const peaks=Array.from({length:8},()=>191+random()*69+layer*70);
             for(let n=-1;n<=9;n++) {
@@ -58,9 +58,37 @@ function cityPicture(index, preview=false, mountains=false) {
                 poly([[x,peak],[x+34.1,peak+d*.22],[x+15,peak+d*.14],[x+17,peak+d*.22],[x+10,peak+d*.16]],'#5387A8');
             }
         }
+        // Два плана елового леса, тёплые окна у озера. Рисуем только при сборке снимка.
+        const forest=cityRng(7212);
+        for(let band=0;band<2;band++) {
+            const ground=374+band*14;
+            rect(0,ground,1000,30,band?'#0C1934':'#193658');
+            for(let x=0;x<1000;x+=5+forest()*6) {
+                const h=12+forest()*24+10*Math.sin(x*.025), w=h*.25;
+                for(let j=0;j<3;j++){
+                    const y=ground-h+j*h*.23,d=w*(.6+j*.2);
+                    poly([[x-d,y+h*.57],[x,y],[x+d,y+h*.57]],band?'#0C1934':'#193658');
+                }
+            }
+        }
+        rect(0,393,1000,147,gradient(393,147,'#164968','#0D2243','#0A1531'));
+        rect(0,392,1000,1.3,'#9ADCDD');
+        for(let j=0;j<680;j++)rect(forest()*990,394+forest()*135,1+forest()*11,.8,'#75F8DD25');
+        for(const [x,k] of [[45,.78],[115,1],[157,.7],[303,.86],[440,.75],[508,1.12],[559,.7],[646,.9],[822,1.08],[931,.7]]){
+            g.save();g.translate(x,391);g.scale(k,k);
+            rect(-18,-16,35,16,'#412A44');rect(3,-16,14,16,'#201E39');rect(-10,-29,4,11,'#17243C');
+            poly([[-21,-15],[-9,-29],[8,-15]],'#38233C');
+            poly([[-9,-29],[9,-29],[21,-15],[5,-15]],'#6799B6');
+            poly([[-22,-16],[-10,-31],[10,-31],[22,-15],[17,-16],[7,-28],[-9,-28],[-18,-15]],'#C0F4FA');
+            for(const u of [-15,-6,7]){glow(u+2,-8,9,'#FFB76476');rect(u,-11,4,6,'#FFD794')}
+            for(let j=0;j<32;j++){const v=forest()*43;rect((forest()-.5)*(10+v*.45)-3,4+v,1+forest()*8,.8,'#FFCA7566')}
+            g.restore();
+        }
     }
-    if(preview) {
-        // Ровно те же слои, что и в полёте, с зажжёнными окнами и маячками.
+    if(preview && scene) g.drawImage(nightPanorama(scene,true),0,NIGHT_TOP,1000,NIGHT_BOTTOM-NIGHT_TOP);
+    if(preview && port) g.drawImage(harbourSprite(),0,PIER_TOP,1000,540-PIER_TOP);
+    if(preview && !index) {
+        // Только первая карта использует исходные два слоя многоэтажек.
         for(const far of [true,false]){
             const layer=cityBuildingLayer(index,far,c.width,540,1);
             const y=c.height-layer.H;
@@ -71,8 +99,6 @@ function cityPicture(index, preview=false, mountains=false) {
             }
             g.globalAlpha=1;
             for(const b of layer.beacons)dot(b.x,y+b.y,2.4,'#FF6961');
-            if(port && far)g.drawImage(harbourSprite(),0,PIER_TOP,1000,540-PIER_TOP);
-            if(scene && far)g.drawImage(nightPanorama(scene,true),0,NIGHT_TOP,1000,NIGHT_BOTTOM-NIGHT_TOP);
         }
     }
     cityPictures.set(key,c);
@@ -137,6 +163,17 @@ function harbourSprite(){
         const grad=g.createRadialGradient(x,y,0,x,y,r);grad.addColorStop(0,col);grad.addColorStop(1,col.slice(0,7)+'00');
         box(x-r,y-r,2*r,2*r,grad);
     }
+    // Дальний берег с огнями на причале остаётся за мостом.
+    const coast=cityRng(218);
+    for(let n=0;n<2;n++){
+        g.beginPath();g.moveTo(0,390);
+        for(let x=0;x<=1000;x+=4)g.lineTo(x,337+20*n+14*Math.sin(x*Math.PI/125+n)+8*Math.cos(x*Math.PI/50)+coast()*4);
+        g.lineTo(1000,390);g.closePath();g.fillStyle=n?'#281738':'#412349';g.fill();
+    }
+    for(let x=3;x<994;x+=coast()*16+4){
+        const y=373-coast()*8;
+        box(x,y,2,1.5,'#FFD788');glow(x+1,y,5,'#FFB15B7A');
+    }
     // Мост с освещёнными тросами и отражениями огней в воде.
     for(let x=82;x<=832;x+=250){
         for(let i=0;i<250;i+=2){
@@ -160,6 +197,10 @@ function harbourSprite(){
     for(let j=0;j<800;j++){
         const x=rand()*991,y=386+rand()*123;
         box(x,y,2+rand()*7,1,Math.abs(x-711)<23?'#FFBF6966':'#E886D728');
+    }
+    for(const x of [82,295,332,582,708,832])for(let n=0;n<58;n++){
+        const d=coast()*84;
+        box(x+(coast()-.5)*(11+d*.56)-4,390+d,3+coast()*8,.5+coast(),d<35?'#FFBF6977':'#FFAF7044');
     }
     for(const x of [295,708]) {
         g.save();g.translate(x,0);

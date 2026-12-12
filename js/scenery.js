@@ -360,24 +360,27 @@ function winGlowSprite(rgb) {
     g.fillStyle = m; g.fillRect(0, 0, S, S);
     return (winGlowCache[rgb] = c);
 }
-// Для всех городов и карты используем один генератор домов, фасадов и окон.
+// Объёмные многоэтажки и подсветка окон первого города.
 function cityBuildingLayer(i,far,tileW,h,S) {
-    const palettes = [
-        ['#140627','#12051e','#190833','#150627'],
-        ['#2F1745','#160F2C','#201037','#150823'],
-        ['#13254B','#101439','#161A3D','#0D0B26']
-    ];
-    const scene=NIGHT_SCENES[CITIES[i].scene];
-    const [ft,fb,nt,nb]=scene ? scene.buildings : palettes[i];
+    const [ft,fb,nt,nb]=['#140627','#12051e','#190833','#150627'];
     const opts=far
         ? {far:true,minW:62,maxW:124,minH:i ? .52 : .68,maxH:1,top:ft,bottom:fb,gapMin:6,stepX:10,stepY:12,winW:3,winH:4,lit:.15,litA:i ? .55 : .42}
         : {minW:82,maxW:156,minH:.32,maxH:1,top:nt,bottom:nb,gapMin:8,stepX:12,stepY:15,winW:4,winH:5,lit:.18,litA:.72};
-    const H=h*(scene ? (far ? .54 : .335) : far?[.68,.54,.52][i]:[.44,.35,.37][i]);
+    const H=h*(far ? .68 : .44);
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
     const i = tutorialSession ? 0 : route.current;
+    if(i) {
+        // У панорам уже есть своя застройка и вода. Не строим поверх них
+        // старый город и не тратим кадр на подсветку невидимых окон.
+        if (citySprites?.length) { citySprites=[]; citySpritesKey=''; }
+        updateDrawFireworks();
+        if (i===2) drawRouteSky(true);
+        else drawRouteLandmark(i);
+        return;
+    }
     const key = `${Math.round(height)}|${S.toFixed(2)}|${gfxQuality}|${i}`;
     // автоматическое понижение качества: высота та же, а чёткость ниже — уже готовый город просто рисуется как есть (без пересборки и рывка)
     if (citySprites && citySpritesKey !== key && __gfxSoft && citySpritesKey.endsWith('|'+i) && citySpritesKey.split('|')[0] === String(Math.round(height)) && S <= parseFloat(citySpritesKey.split('|')[1])) {
@@ -416,7 +419,6 @@ function drawCity() {
 
     const fwL = fireworks.length ? fwLightsNow() : [];
     citySprites.forEach((L, li) => {
-        if (i && li === citySprites.length-1) drawRouteLandmark(i);
         const off = ((cityOffset * L.speed) % L.tileW + L.tileW) % L.tileW;
         const y0 = height - L.H;
         {
@@ -685,7 +687,20 @@ function moonBuild(f, half, S, MC, reuse) {
         }, reuse);
 }
 
-let cloudSprite = null;
+// Верх и низ освещённого облака, затем блик и полутень грозовой тучи.
+const CITY_CLOUDS = [
+    ['#A855F773','#581C872E','#A59ACC','#6A598E'],
+    ['#FFCA8080','#B75C6733','#D9AC9C','#805A74'],
+    ['#70F7C963','#16667D38','#91D6CF','#416F83'],
+    ['#98C3FF76','#4C54AC39','#9CB2DB','#536797'],
+    ['#FFB48178','#98428136','#DBA497','#935D80'],
+    ['#FFAFC078','#99476738','#D4A9BC','#8B6081'],
+    ['#7FE8EA6B','#4E68AC35','#92C6D9','#496A92'],
+    ['#FF75DB69','#883CE634','#BD94D4','#7C4F99'],
+    ['#8ECFFD70','#24589E36','#94B8D7','#44608D']
+];
+function cityCloudPalette(){ return CITY_CLOUDS[tutorialSession ? 0 : route.current] || CITY_CLOUDS[0]; }
+let cloudSprite = null, cloudPalette = null;
 const CLOUD_OX = 42, CLOUD_OY = 58, CLOUD_W = 140, CLOUD_H = 106;
 // ===== Редкие облачка у горизонта, за домами (в обычную погоду; в грозу там свои тучи) =====
 let backClouds = null;
@@ -709,14 +724,16 @@ function drawBackClouds() {
     ctx.globalAlpha = 1;
 }
 function drawClouds() {
-    if (!cloudSprite) {
+    const palette=cityCloudPalette();
+    if (!cloudSprite || cloudPalette!==palette) {
+        cloudPalette=palette;
         cloudSprite = makeSprite(CLOUD_W, CLOUD_H, Math.max(1, viewScale * renderScale), (c) => {
             c.translate(CLOUD_OX, CLOUD_OY);
             const cloudGrad = c.createLinearGradient(0, -30, 0, 30);
-            cloudGrad.addColorStop(0, 'rgba(168, 85, 247, 0.45)');
-            cloudGrad.addColorStop(1, 'rgba(88, 28, 135, 0.18)');
+            cloudGrad.addColorStop(0, palette[0]);
+            cloudGrad.addColorStop(1, palette[1]);
             c.fillStyle = cloudGrad;
-            c.shadowColor = 'rgba(168, 85, 247, 0.3)';
+            c.shadowColor = palette[0].slice(0,7)+'4D';
             c.shadowBlur = gfxQuality === 'low' ? 0 : 10 * Math.max(1, viewScale * renderScale);
             c.beginPath();
             c.arc(0, 0, 26, 0, Math.PI * 2);
@@ -984,6 +1001,43 @@ function drawPipeSeam(pw, y) {
     ctx.drawImage(spr.c, pw / 2 + spr.x, y + spr.y, spr.w, spr.h);
 }
 const PIPE_GRADS = {};   // градиенты труб по ширине (создаются один раз)
+// Верхний край каждой шляпки находится в системе координат трубы.
+// Сугроб растёт внутрь шляпки и не сужает видимый проём.
+const snowCaps=[];
+function drawPipeSnow(pipe, x, top, bottom, w, hot) {
+    const layer=Math.min(1,STORM.wet*1.35)*(1-Math.min(1,hot*1.3));
+    if(layer<.02)return;
+    const variant=Math.abs(Math.floor(pipe.top/13))%3;
+    ctx.save();
+    ctx.globalAlpha=Math.min(1,layer*3);
+    for(let n=0;n<2;n++){
+        const key=(variant+n)%3;
+        let sprite=snowCaps[key];
+        if(!sprite) {
+            sprite=snowCaps[key]=makeSprite(100,14,3,g=>{
+                const random=cityRng(753+key);
+                const body=new Path2D();
+                body.moveTo(0,7);body.quadraticCurveTo(2,1.5,7,1.5);
+                for(let j=7;j<90;j+=14)body.quadraticCurveTo(j+7,random()*2.5,j+14,1+random()*1.5);
+                body.quadraticCurveTo(98,1,100,6);
+                // Разная ширина и глубина снежных наплывов.
+                for(let j=100;j>0;){
+                    const d=Math.min(j,6+random()*19);
+                    body.bezierCurveTo(j-d*.32,4+random()*5,j-d*.55,6+random()*9,j-d,5+random()*2.5);
+                    j-=d;
+                }
+                body.closePath();
+                const grad=g.createLinearGradient(0,1,0,12);
+                grad.addColorStop(0,'#FFFFFF');grad.addColorStop(.4,'#D6FFFF');
+                grad.addColorStop(.8,'#92CBEF');grad.addColorStop(1,'#667AB6');
+                g.fillStyle=grad;g.fill(body);
+            });
+        }
+        const h=(n?14:10)*(.28+.72*layer);
+        ctx.drawImage(sprite,x,n?bottom:top,w,h);
+    }
+    ctx.restore();
+}
 function drawPipe(pipe) {
     ctx.save();
     ctx.translate(pipe.x, 0);   // рисуем в системе координат трубы: градиенты одинаковы для всех труб и создаются один раз
@@ -1115,8 +1169,9 @@ function drawPipe(pipe) {
         ctx.globalAlpha = 1;
     }
 
+    if(citySnow()) drawPipeSnow(pipe,capX,topCapY,bottomY,capW,redK);
     // капельки дождя на верхней грани обеих шляпок (у верхней трубы шляпка перевёрнута — капли всё равно сверху)
-    if (STORM.wet > 0.03 || pipe._wet > 0.03 || (typeof waterPipeWet === 'function' && waterPipeWet() > 0.03) || (pipe._w && (pipe._w.beads.length || pipe._w.sp.length || pipe._w.drip))) pipeWater(pipe, effectiveTop, topCapY, bottomY, capX, capW);
+    if ((!citySnow() && STORM.wet > 0.03) || pipe._wet > 0.03 || (typeof waterPipeWet === 'function' && waterPipeWet() > 0.03) || (pipe._w && (pipe._w.beads.length || pipe._w.sp.length || pipe._w.drip))) pipeWater(pipe, effectiveTop, topCapY, bottomY, capX, capW);
 
     ctx.restore();
 }
@@ -1127,7 +1182,8 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
     // мокрость: от дождя — всё; от «Водонапора» — только нижняя шляпка (верхняя, откуда льётся, сухая) и капель снизу после струи
     if (pipe._wet > 0) pipe._wet = Math.max(0, pipe._wet - 0.0012 * dtMult);
     const gw = typeof waterPipeWet === 'function' ? waterPipeWet() : 0;   // после «Водонапора» мокрые все трубы, как после дождя
-    const wet = Math.max(STORM.wet, gw, pipe._wFlow ? 0 : (pipe._wet || 0)), wetE = [STORM.wet, Math.max(STORM.wet, gw, pipe._wet || 0)]   /* верх шляпки верхней трубы мокнет только от дождя */, rk = stormRainK(Math.max(0, stormIntensity)), dt = dtMult;
+    const rainWet = citySnow() ? 0 : STORM.wet;
+    const wet = Math.max(rainWet, gw, pipe._wFlow ? 0 : (pipe._wet || 0)), wetE = [rainWet, Math.max(rainWet, gw, pipe._wet || 0)]   /* верх шляпки верхней трубы мокнет только от дождя */, rk = citySnow() ? 0 : stormRainK(Math.max(0, stormIntensity)), dt = dtMult;
     const edges = [topCapY, bottomY];
     const splash = (x, y, n, power) => {
         for (let i = 0; i < n; i++) W.sp.push({ x: x + (Math.random() - 0.5) * 4, y, vx: (Math.random() - 0.5) * 2.4 * power, vy: -(1.2 + Math.random() * 2.2) * power, l: 0, life: 16 + Math.random() * 14, r: 0.6 + Math.random() * 0.6 });

@@ -17,7 +17,7 @@ const CITY_GLYPHS = {
 };
 const CITY_SHORT = {cartoons:'Мультики', hp:'Поттер'};
 function freshRoute() {
-    return { layout:2, previousTopics:[], current:0, unlocked:0, cleared:0, runs:CITIES.map(()=>({})), hazards:CITIES.map(()=>null), pending:false, prize:null, history:[], draw:null };
+    return { layout:2, previousTopics:[], current:0, unlocked:0, cleared:0, runs:CITIES.map(()=>({})), records:CITIES.map(()=>({best:0, run:3})), hazards:CITIES.map(()=>null), pending:false, prize:null, history:[], draw:null };
 }
 let route = freshRoute();
 function cityForTopic(id) { return CITIES.findIndex(c=>c.topics.includes(id)); }
@@ -65,6 +65,13 @@ function loadRoute(data) {
         route.unlocked = Math.max(0,Math.min(CITIES.length-1,prev.unlocked|0));
         route.current = Math.max(0,Math.min(route.unlocked,prev.current|0));
         route.cleared = Math.max(0,Math.min(CITIES.length,prev.cleared|0));
+        route.records = CITIES.map((_,i)=>{
+            const r=prev.records?.[i];
+            // Старые финиши подтверждают только факт прохождения.
+            const best=i<route.cleared ? Math.min(3,Math.max(1,r?.best|0)) : 0;
+            const run=[1,2,3].includes(r?.run) ? r.run : 3;
+            return {best,run};
+        });
         route.pending = !!prev.pending;
         route.prize = route.pending && typeof prev.prize === 'string' ? prev.prize : null;
         // RL_PRIZES загружается позже сценария восстановления профиля.
@@ -125,8 +132,18 @@ function applyCityTopics() {
     renderRulesGoal();
     if (typeof fitThemeLabels === 'function') requestAnimationFrame(fitThemeLabels);
 }
+// Отмечаем урон в момент попадания. Сердце, поднятое позже, не отменяет его.
+function cityMarkDamage(lostAttempt=false) {
+    if(tutorialSession || route.pending || hasWonGame) return;
+    const r=route.records[route.current];
+    r.run=Math.min(r.run,lostAttempt ? 1 : 2);
+}
+let cityNewRecord=false;
 function cityFinish() {
-    if (route.pending) return;
+    if (route.pending || hasWonGame || tutorialSession) return;
+    const r=route.records[route.current];
+    cityNewRecord=r.best>0 && r.run>r.best;
+    r.best=Math.max(r.best,r.run);
     route.cleared = Math.max(route.cleared,route.current+1);
     route.pending = true;
     route.prize = null;
