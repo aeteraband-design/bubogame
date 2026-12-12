@@ -1182,6 +1182,7 @@ function handleTap(e) {
     if (waitingFirstTap) {
         waitingFirstTap = false;
         gameActive = true;
+        if (!tutorialSession) startTrial();
         lastTime = 0; 
         const tapMsg = document.getElementById('tapToStartMsg');
         if (tapMsg) tapMsg.classList.add('hidden');

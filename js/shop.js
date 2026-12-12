@@ -1,6 +1,6 @@
 // ===== МОНЕТЫ И ЛАВКА =====
 // Монеты — редкая валюта, их копят. Доход: в полёте 15 монет за каждые 50 вопросов (на каждом 300-м — попытка вместо монет),
-// мелкие монеты на пути (5–30 по уровню), вопросы дня 2 / 4 / 8 / 15 за верный ответ, в рулетке — 300 монет.
+// мелкие монеты на пути (5–30 по уровню), вопросы дня 2 / 4 / 7 / 10 за верный ответ, в рулетке — 300 монет.
 // Обычно выходит 120–180 монет в день, у активного игрока 250–350. Цены: разовый бонус — на день-два, попытка — на 3–4 дня,
 // вращение рулетки (там настоящие призы) — 2–3 недели активной игры. Монеты не сгорают при смене дня.
 const COINS_KEY = 'bubo_coins', SHOP_PEND_KEY = 'bubo_shop_pending';
@@ -27,26 +27,28 @@ function shopOnFlightStart() {
 
 // товары. can() — можно ли купить сейчас (false → кнопка «нельзя» с пояснением why)
 const SHOP_ITEMS = [
-    { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт', icon: 'fa-rotate-right', col: '#FE7600', price: 600,
+    { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 400,
+      can() { return attempts >= 99 ? 'Максимум' : ''; },
       buy() { attempts = Math.min(99, attempts + 1); zeroDay = ''; } },
-    { key: 'spin', name: 'Вращение рулетки', desc: 'Крути и выигрывай призы', icon: 'fa-dice', col: '#A855F7', price: 5000,
+    { key: 'spin', name: 'Вращение рулетки', desc: 'Можно крутить в любой день', icon: 'fa-dice', col: '#A855F7', price: 5000,
+      can() { return rouletteSpins >= 99 ? 'Максимум' : ''; },
       buy() { rouletteSpins = Math.min(99, rouletteSpins + 1); try { rwUpdateUI(); } catch (e) {} } },
     { key: 'life', name: '+1 жизнь', desc: 'Сердце прямо сейчас', icon: 'fa-heart-circle-plus', col: '#EC4899', price: 120,
       can() { return lives < maxLives ? '' : 'Сердца полные'; },
       buy() { lives = Math.min(maxLives, (lives <= 0.5 ? startLives : lives) + 1); } },
-    { key: 'hearts', name: '6 жизней', desc: 'Максимум 6, старт с 4', icon: 'fa-heart', col: '#F43F5E', price: 500,
+    { key: 'hearts', name: '6 жизней', desc: 'Старт с 4 до конца дня', icon: 'fa-heart', col: '#F43F5E', price: 500,
       can() { return maxLives < 6 ? '' : 'Уже есть'; },
       buy() { startLives = Math.max(startLives, 4); maxLives = Math.max(maxLives, 6); } },
-    { key: 'stamina', name: '+20% к силе', desc: 'Максимум сил больше', icon: 'fa-bolt', col: '#00F0FF', price: 300,
+    { key: 'stamina', name: '+20% к силе', desc: 'Больше сил до конца дня', icon: 'fa-bolt', col: '#00F0FF', price: 300,
       can() { return maxStamina < 200 ? '' : 'Максимум'; },
       buy() { maxStamina = Math.min(200, maxStamina + 20); stamina = maxStamina; } },
-    { key: 'refill', name: 'Полные силы', desc: 'Запас сил до краёв', icon: 'fa-battery-full', col: '#22C55E', price: 60,
+    { key: 'refill', name: 'Полные силы', desc: 'Восстановить прямо сейчас', icon: 'fa-battery-full', col: '#22C55E', price: 50,
       can() { return stamina < maxStamina - 0.5 ? '' : 'Силы полные'; },
       buy() { stamina = maxStamina; } },
     // эффекты в запас (до 3 каждого): в полёте — кнопкой сбоку, когда нужно
     { key: 'shield', name: 'Щит', desc: 'В запас — включишь в полёте', icon: 'fa-shield-halved', col: '#4ADE80', price: 150, inv: true,
       can() { return invCount('shield') >= INV_MAX ? 'Запас полон' : ''; } },
-    { key: 'speed', name: 'Ускорение', desc: 'В запас — включишь в полёте', icon: 'fa-bolt', col: '#FACC15', price: 120, inv: true,
+    { key: 'speed', name: 'Ускорение', desc: 'В запас — включишь в полёте', icon: 'fa-bolt', col: '#FACC15', price: 100, inv: true,
       can() { return invCount('speed') >= INV_MAX ? 'Запас полон' : ''; } },
     { key: 'slow', name: 'Замедление', desc: 'В запас — включишь в полёте', icon: 'fa-hourglass-half', col: '#38BDF8', price: 100, inv: true,
       can() { return invCount('slow') >= INV_MAX ? 'Запас полон' : ''; } },
@@ -97,6 +99,27 @@ const SHOP_ITEMS = [
 #shWin .sh-title span{display:block;margin-top:6px;font-weight:600;font-size:12px;color:#C4B5FD}
 #shWin .sh-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;flex:1 1 auto;min-height:0;overflow-y:auto;padding:4px 3px;margin:-4px -3px;align-content:start;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 #shWin .sh-grid::-webkit-scrollbar{display:none}
+#shWin .sh-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#shWin .sh-tabs button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;border-radius:12px;background:#2d0e52;border:1px solid #783bb3;color:#e9d5ff;font:900 11px/1.1 Onest,sans-serif}
+#shWin .sh-tabs button[aria-pressed=true]{background:linear-gradient(120deg,#ffb338,#fe7600);color:#fff;border-color:#ffd79c;box-shadow:0 0 12px #fe760055}
+#shWin #shGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+#shWin #shGrid.stock{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#shWin #shGrid .sh-buy{min-height:34px;line-height:1.15}
+#shWin #shGrid .sh-it{min-width:0}
+#shWin #shGrid .sh-ds{display:flex;flex-direction:column;justify-content:center;gap:4px}
+#shWin #shGrid .sh-ds b{color:var(--c)}
+#shWin #shGrid{min-height:180px!important;align-content:stretch}
+@media(max-width:819px){
+ #shWin #shGrid.stock .sh-it{display:grid;grid-template-columns:34px minmax(0,1fr);grid-template-rows:1fr 1fr auto;gap:0 4px;padding:5px 7px}
+ #shWin #shGrid.stock .sh-ic{grid-row:1/3;width:32px;height:32px;font-size:14px;justify-self:center}
+ #shWin #shGrid.stock .sh-nm,#shWin #shGrid.stock .sh-ds{min-height:0;justify-content:center}
+ #shWin #shGrid.stock .sh-nm{align-self:end}
+ #shWin #shGrid.stock .sh-ds{align-self:start;margin-top:2px}
+ #shWin #shGrid.stock .sh-ds span{display:none}
+ #shWin #shGrid.stock .sh-buy{grid-column:1/-1;margin-top:4px;min-height:31px;padding-block:4px}
+}
+@media(max-width:360px){#shWin #shGrid{gap:6px}#shWin #shGrid .sh-nm{font-size:10.5px}#shWin #shGrid .sh-buy{padding-inline:1px;font-size:10px}}
+@media(min-width:820px){#shWin #shGrid.stock{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 #shWin>*:not(.sh-grid){flex-shrink:0}
 #shWin .sh-earn.gone{display:none}
 #shWin .sh-earn b{color:#FFD66B}
@@ -130,7 +153,12 @@ const SHOP_ITEMS = [
     } catch (e) {}
 })();
 
-let shRoot = null, shSure = null, shSureT = 0;
+const SHOP_GROUPS = [
+    { name: 'Помощь', icon: 'fa-heart', keys: ['a1', 'life', 'refill'] },
+    { name: 'В запас', icon: 'fa-box-open', keys: ['shield', 'speed', 'slow', 'shazam'] },
+    { name: 'Бонусы', icon: 'fa-star', keys: ['hearts', 'stamina', 'spin'] }
+];
+let shRoot = null, shSure = null, shSureT = 0, shGroup = 0;
 function shopBuild() {
     if (shRoot) return shRoot;
     const host = document.getElementById('gameContainer') || document.body;
@@ -142,6 +170,7 @@ function shopBuild() {
             <div></div></div>
         <button type="button" class="sh-x" data-sh="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
         <div class="sh-title"><b>ЛАВКА</b><span>Обменивай монеты на попытки и бонусы</span></div>
+        <div class="sh-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div>
         <div class="sh-grid" id="shGrid"></div>
         <div class="sh-foot">
         <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Получить монеты можно, отвечая на <b>вопросы</b></span><button type="button" class="sh-go" data-sh="quiz">ЗАРАБОТАТЬ<i class="fa-solid fa-arrow-right"></i></button><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
@@ -151,6 +180,14 @@ function shopBuild() {
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => shRoot.addEventListener(ev, (e) => e.stopPropagation()));
     shRoot.addEventListener('click', (e) => {
         if (e.target === shRoot) { closeShop(); return; }
+        const tab = e.target.closest('[data-group]');
+        if (tab) {
+            clearTimeout(shSureT);
+            shSure = null;
+            shGroup = Number(tab.dataset.group);
+            shopRender();
+            return;
+        }
         const b = e.target.closest('[data-sh]'); if (!b) return;
         const a = b.dataset.sh;
         if (a === 'close') closeShop();
@@ -169,7 +206,10 @@ function shopRender() {
     const g = document.getElementById('shGrid'); if (!g) return;
     const c = coinsGet(), pend = shopPend();
     document.getElementById('shCoinsN').textContent = String(c);
-    g.innerHTML = SHOP_ITEMS.map(it => {
+    shRoot.querySelectorAll('[data-group]').forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === shGroup)));
+    g.classList.toggle('stock', shGroup === 1);
+    g.innerHTML = SHOP_GROUPS[shGroup].keys.map(key => {
+        const it = SHOP_ITEMS.find(item => item.key === key);
         const why = it.can ? it.can() : (it.pend && pend[it.key] ? 'own' : '');
         let btn;
         if (why === 'own') btn = `<div class="sh-buy own"><i class="fa-solid fa-check"></i>Ждёт полёта</div>`;
@@ -177,7 +217,7 @@ function shopRender() {
         else if (c < it.price) btn = `<div class="sh-buy no"><i class="fa-solid fa-coins sh-cg"></i>${it.price}</div>`;
         else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}">КУПИТЬ?</button>`;
         else btn = `<button type="button" class="sh-buy" data-sh="${it.key}"><i class="fa-solid fa-coins sh-cg"></i>${it.price}</button>`;
-        const ds = it.inv ? `${it.desc}<br><b style="color:${it.col}">В запасе: ${invCount(it.key)} из ${INV_MAX}</b>` : it.desc;
+        const ds = it.inv ? `<span>Включи в полёте</span><b>В запасе ${invCount(it.key)} из ${INV_MAX}</b>` : it.desc;
         return `<div class="sh-it" data-it="${it.key}" style="--c:${it.col}"><div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-nm">${it.name}</div><div class="sh-ds">${ds}</div>${btn}</div>`;
     }).join('');
 }
@@ -218,7 +258,7 @@ function shopTap(key) {
 function openShop(e) {
     if (e) e.stopPropagation();
     try { AudioFX.resume(); } catch (er) {}
-    shopBuild(); shSure = null; shopRender();
+    shopBuild(); clearTimeout(shSureT); shGroup = 0; shSure = null; shopRender();
     try { const el = document.getElementById('shEarn'); if (el) el.classList.toggle('gone', BuboStorage.getItem('bubo_shop_earn_hidden') === '1'); } catch (er) {}
     try { const w = document.getElementById('shWin'); if (w) w.scrollTop = 0; } catch (er) {}
     shRoot.classList.remove('hidden');
@@ -250,7 +290,7 @@ function shopSyncBtn() {
     const st = document.createElement('style');
     st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}';
     document.head.appendChild(st);
-    const POPS = ['authModal', 'profModal', 'rouletteModal', 'quizModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
+    const POPS = ['accessModal', 'authModal', 'profModal', 'rouletteModal', 'quizModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
     const sync = () => {
         const ss = document.getElementById('startScreen'); if (!ss) return;
         const any = POPS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden') && e.style.display !== 'none' && !e.classList.contains('closing') && e.offsetParent !== null; });

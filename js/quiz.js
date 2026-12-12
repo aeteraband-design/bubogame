@@ -94,6 +94,7 @@ const QZ_DIFF = {
 const QZ_DIFF_INFO = { e: { name: 'Легко', coins: 30, col: '#4ADE80' }, m: { name: 'Средне', coins: 60, col: '#FACC15' }, h: { name: 'Сложно', coins: 100, col: '#F87171' } };
 QUIZ_QUESTIONS.forEach(q => { if (!q.diff) q.diff = QZ_DIFF.e.includes(q.id) ? 'e' : QZ_DIFF.h.includes(q.id) ? 'h' : 'm'; });
 
+const QZ_STREAK = 5, QZ_STREAK_COINS = 5, QZ_PERFECT_COINS = 15;
 const QUIZ_PER_DAY = 10, QZ_READ = 5, QZ_ANSWER = 10;   // вопросов в день; секунд на чтение и на ответ
 const QUIZ_SEEN_KEY = 'bubo_quiz_seen', QUIZ_DAY_KEY = 'bubo_quiz_day10';
 const QZ_LETTERS = ['A', 'B', 'C', 'D'];
@@ -318,61 +319,15 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-nav .qz-btn[disabled]{opacity:.35;pointer-events:none;filter:saturate(.5)}
 #qzWin .qz-nav .qz-btn i{color:#FE7600}
 #qzWin .qz-chg{flex:0 0 auto;padding:7px 10px;border-radius:10px;font:800 11px Onest,sans-serif;color:#fff;background:color-mix(in srgb,var(--tc,#782CE9) 28%,transparent);border:1px solid color-mix(in srgb,var(--tc,#A878F5) 60%,transparent);cursor:pointer}
-/* платный доступ: замочки на уровнях и темах, статус подписки */
+/* Доступ к сложности зависит от уровня совы. */
 #qzWin .qz-lv{position:relative}
 #qzWin .qz-lv .qz-lk{position:absolute;top:-6px;right:-5px;width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;color:#FFD66B;background:#2a0f4d;border:1px solid rgba(255,214,107,.6);box-shadow:0 0 6px rgba(255,197,61,.35)}
 #qzWin .qz-lv:not(.on) .qz-lk{opacity:1}
 #qzWin .qz-thl{position:absolute;top:6px;right:8px;font-size:9.5px;color:#FFD66B;opacity:.9;filter:drop-shadow(0 0 4px rgba(255,197,61,.5))}
 #qzWin .qz-btn.gold i{color:#7C4A00}
-#qzWin .qz-title2 .qz-subst{display:inline-flex;align-items:center;gap:6px;margin-top:7px;padding:3px 10px;border-radius:999px;font:800 11px/1.2 Onest,sans-serif;color:#86EFAC;background:rgba(34,197,94,.12);border:1px solid rgba(34,197,94,.4)}
-#qzWin .qz-title2 .qz-subst>i{font-size:10px}
-#qzWin .qz-title2 .qz-subst.soon{color:#FDBA74;background:rgba(254,118,0,.15);border-color:rgba(254,118,0,.75);box-shadow:0 0 10px rgba(254,118,0,.3);padding:2px 3px 2px 10px}
-#qzWin .qz-subst button{padding:3px 9px;border-radius:999px;font:900 10px/1.2 Onest,sans-serif;letter-spacing:.03em;color:#fff;background:#FE7600;border:1px solid rgba(255,214,150,.8);cursor:pointer}
-#qzWin.busy .qz-subst button{opacity:.4;pointer-events:none}
-/* окно оплаты — в стиле лавки */
-#quizModal.pay #qzWin{display:none}
-#pwWin{display:none;position:relative;width:100%;max-width:380px;max-height:100%;overflow-y:auto;scrollbar-width:none;box-sizing:border-box;border-radius:28px;padding:16px 16px 18px;flex-direction:column;gap:14px;font-family:Onest,sans-serif;color:#fff;
- background:radial-gradient(110% 45% at 50% -8%,rgba(255,197,61,.2),transparent 62%),radial-gradient(80% 40% at 0% 105%,rgba(168,85,247,.16),transparent 60%),rgba(29,9,54,.97);border:1.5px solid rgba(255,197,61,.35);box-shadow:0 10px 40px rgba(0,0,0,.5)}
-#pwWin::-webkit-scrollbar{display:none}
-#quizModal.pay #pwWin{display:flex}
-#pwWin>*{flex-shrink:0}
-#pwWin .pw-x{position:absolute;top:10px;right:10px;z-index:2;width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:#FFE08A;background:rgba(255,197,61,.1);border:1px solid rgba(255,197,61,.35);font-size:14px;cursor:pointer}
-#pwWin .pw-x:active{transform:scale(.92)}
-#pwWin .pw-top{display:flex;justify-content:center}
-#pwWin .pw-emb{position:relative;width:106px;height:106px;display:flex;align-items:center;justify-content:center}
-#pwWin .pw-glow{position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle,rgba(255,197,61,.24),rgba(168,85,247,.1) 55%,transparent 72%);animation:qzPulse 3.2s ease-in-out infinite}
-@property --pwA{syntax:'<angle>';inherits:false;initial-value:0deg}
-#pwWin .pw-ring{position:absolute;inset:6px;border-radius:50%;padding:1.5px;background:conic-gradient(from var(--pwA),rgba(255,197,61,0) 0deg,#FFE08A 70deg,#C4A1FF 140deg,rgba(168,85,247,0) 200deg,rgba(255,197,61,0) 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:pwRing 3.6s linear infinite}
-@keyframes pwRing{to{--pwA:360deg}}
-#pwWin .pw-core{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
-#pwWin .pw-core i{font-size:42px;background:linear-gradient(110deg,#FFC53D 0%,#FFF3B0 22%,#FFC53D 40%,#C4A1FF 60%,#FFC53D 80%,#FFF3B0 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(255,197,61,.45));animation:qzFlow 4.5s linear infinite}
-#pwWin .pw-tw{position:absolute;font-style:normal;font-size:var(--s);color:#FFF3B0;text-shadow:0 0 8px #FFC53D;animation:qzTw 2.4s ease-in-out infinite;animation-delay:var(--d)}
-#pwWin .pw-title{text-align:center;margin-top:-6px}
-#pwWin .pw-title b{display:block;font-weight:900;font-size:25px;letter-spacing:.02em;line-height:1;background:linear-gradient(90deg,#FFD66B,#FFF3B0 45%,#C4A1FF);-webkit-background-clip:text;background-clip:text;color:transparent}
-#pwWin .pw-title span{display:block;margin-top:6px;font-weight:600;font-size:12px;line-height:1.35;color:#C4B5FD}
-#pwWin .pw-perks{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}
-#pwWin .pw-perk{display:flex;align-items:center;gap:5px;padding:5px 10px;border-radius:999px;font:900 11px/1 Onest,sans-serif;color:var(--lc);background:rgba(20,3,38,.6);border:1px solid color-mix(in srgb,var(--lc) 50%,transparent)}
-#pwWin .pw-perk em{font-style:normal;color:#FFD66B}
-#pwWin .pw-perk .qz-coin{font-size:11px}
-#pwWin .pw-plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding-top:8px}
-#pwWin .pw-pl{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 4px 10px;border-radius:16px;cursor:pointer;color:#fff;font-family:Onest,sans-serif;background:rgba(20,3,38,.65);border:1.5px solid rgba(196,161,255,.3);transition:all .2s}
-#pwWin .pw-pl:active{transform:scale(.96)}
-#pwWin .pw-pl .n{font-weight:800;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#C4B5FD}
-#pwWin .pw-pl .p{font-weight:900;font-size:22px;line-height:1;white-space:nowrap}
-#pwWin .pw-pl .p small{font-size:14px;font-weight:900;margin-left:2px}
-#pwWin .pw-pl .d{font-weight:700;font-size:9.5px;color:rgba(221,214,254,.7);white-space:nowrap}
-#pwWin .pw-pl .t{position:absolute;top:-9px;left:50%;transform:translateX(-50%);padding:2px 7px;border-radius:999px;font:900 9.5px/1.3 Onest,sans-serif;color:#fff;white-space:nowrap;background:linear-gradient(180deg,#FF9F1C,#FE7600);border:1px solid rgba(255,214,150,.85);box-shadow:0 0 8px rgba(254,118,0,.5)}
-#pwWin .pw-pl .k{position:absolute;top:6px;right:7px;font-size:10px;color:#FFC53D;opacity:0;transform:scale(.4);transition:all .2s}
-#pwWin .pw-pl.on{border-color:#FFC53D;background:linear-gradient(180deg,rgba(255,197,61,.2),rgba(20,3,38,.6));box-shadow:0 0 16px rgba(255,197,61,.35),inset 0 0 12px rgba(255,197,61,.15)}
-#pwWin .pw-pl.on .n{color:#FFE08A}
-#pwWin .pw-pl.on .k{opacity:1;transform:scale(1)}
-#pwWin .pw-pl:not(.on)>:not(.t):not(.k){opacity:.7}
-#pwWin .pw-note{text-align:center;font-weight:700;font-size:11px;line-height:1.35;color:rgba(221,214,254,.75);margin-top:-4px}
-#pwWin .pw-note b{color:#fff}
-#pwWin .pw-btns{display:flex;flex-direction:column;gap:10px}
-#pwWin .pw-btn{width:100%;padding:13px 10px;border-radius:16px;font-weight:900;font-size:13px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
-#pwWin .pw-btn.sec{background:rgba(45,14,82,.9);border:1px solid rgba(168,85,247,.5);color:#fff;font-size:11px;padding:11px 10px}
-#pwWin .pw-btn.sec i{color:#FE7600}
+#qzWin .qz-lv small{font:800 10px/1.2 Onest,sans-serif;color:#E9D5FF}
+#qzWin .qz-lv:has(.qz-lk):not(.on){opacity:.82}
+#qzWin .qz-btn.qz-locked:disabled{opacity:1;color:#FFD66B;cursor:default;font-size:12px}
 #qzWin .qz-msg.ok{background:rgba(34,197,94,.12);border-color:rgba(34,197,94,.5);color:#BBF7D0}
 `;
         document.head.appendChild(st);
@@ -387,18 +342,15 @@ function qzBuild() {
     const host = document.getElementById('gameContainer') || document.body;
     qzRoot = document.createElement('div');
     qzRoot.id = 'quizModal'; qzRoot.className = 'hidden';
-    qzRoot.innerHTML = '<div id="qzWin"><button type="button" class="qz-x" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button><div id="qzBody"></div></div><div id="pwWin"></div>';
+    qzRoot.innerHTML = '<div id="qzWin"><button type="button" class="qz-x" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button><div id="qzBody"></div></div>';
     host.appendChild(qzRoot);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => qzRoot.addEventListener(ev, (e) => e.stopPropagation()));
     qzRoot.querySelector('.qz-x').addEventListener('click', closeQuiz);
     qzRoot.addEventListener('click', (e) => {
-        if (e.target === qzRoot && qzRoot.classList.contains('pay')) { qzPayClose(); return; }
         if (e.target === qzRoot) { const w = document.getElementById('qzWin'); if (!(w && w.classList.contains('busy'))) closeQuiz(); return; }
-        const pw = e.target.closest('[data-pw]');
-        if (pw) { const a = pw.dataset.pw; if (a === 'plan') { QS.plan = pw.dataset.pl; qzPayRender(); try { AudioFX.playRouletteTick(); } catch (er) {} } else if (a === 'pay') qzPayDo(); else qzPayClose(); return; }
         const tb = e.target.closest('[data-th]'), lb = e.target.closest('[data-lv]');
         if (tb && !tb.classList.contains('empty')) { QS.selT = tb.dataset.th; qzPickSync(); try { AudioFX.playRouletteTick(); } catch (er) {} return; }
-        if (lb) { QS.selL = lb.dataset.lv; qzPickSync(true); qzSubSync(); try { AudioFX.playRouletteTick(); } catch (er) {} return; }
+        if (lb) { QS.selL = lb.dataset.lv; qzPickSync(true); try { AudioFX.playRouletteTick(); } catch (er) {} return; }
         const b = e.target.closest('[data-qa]'); if (!b) return;
         const a = b.dataset.qa;
         if (a === 'go') qzStartQuestion();
@@ -406,7 +358,6 @@ function qzBuild() {
         else if (a === 'shop') { closeQuiz(); if (typeof openShop === 'function') openShop(); }
         else if (a === 'pick') { QS.selT = undefined; QS.selL = undefined; qzRenderPick(); }
         else if (a === 'pickgo') qzPickGo();
-        else if (a === 'unlock' || a === 'renew') { if (QS.phase !== 'read' && QS.phase !== 'answer') qzPayOpen(a === 'renew' ? QS.renewLv : QS.selL); }
         else if (a.length === 1) qzPick(a);
     });
     return qzRoot;
@@ -414,17 +365,11 @@ function qzBuild() {
 function qzHead() {
     return '<div class="qz-top"><div class="qz-emb2"><div class="qz-glow"></div><div class="qz-ring"></div><div class="qz-core"><i class="fa-solid fa-comments"></i></div>'
         + [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="qz-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('') + '</div>'
-        + '<div class="qz-title2"><b>ВОПРОСЫ ДНЯ</b>' + qzSubBadge() + '</div></div>';
+        + '<div class="qz-title2"><b>ВОПРОСЫ ДНЯ</b>' + '<span>Отвечай и зарабатывай монеты и опыт</span>' + '</div></div>';
 }
 
-// ---------- платный доступ: Суперлайт и Лайт бесплатно, Средне и Сложно — по подписке ----------
-const QZ_SUB_KEY = 'bubo_quiz_sub', QZ_PAID_LV = ['m', 'x'], QZ_DAY_MS = 86400000;
-// каждый платный уровень оплачивается отдельно; «Сложно» чуть дороже
-const QZ_PLANS_LV = {
-    m: [{ id: 'w', name: 'Неделя', days: 7, price: 50, note: '7 дней' }, { id: 'mo', name: 'Месяц', days: 30, price: 100, note: '30 дней' }, { id: 'h', name: 'Полгода', days: 182, price: 450, note: '75 ₽/мес', tag: '−25%' }],
-    x: [{ id: 'w', name: 'Неделя', days: 7, price: 70, note: '7 дней' }, { id: 'mo', name: 'Месяц', days: 30, price: 150, note: '30 дней' }, { id: 'h', name: 'Полгода', days: 182, price: 690, note: '115 ₽/мес', tag: '−23%' }]
-};
-let QZ_PLANS = QZ_PLANS_LV.m;
+// Сохраняем ранее выданный доступ до конца его срока.
+const QZ_SUB_KEY = 'bubo_quiz_sub';
 function qzSubAll() {
     try {
         const s = JSON.parse(BuboStorage.getItem(QZ_SUB_KEY) || 'null') || {};
@@ -432,56 +377,10 @@ function qzSubAll() {
         return { m: +s.m || 0, x: +s.x || 0 };
     } catch (e) { return { m: 0, x: 0 }; }
 }
-function qzSubUntil(lv) { const a = qzSubAll(); return lv ? (a[lv] || 0) : Math.max(a.m, a.x); }
-function qzSubOn(lv) { return qzSubUntil(lv) > Date.now(); }
-function qzLvLocked(id) { return QZ_PAID_LV.indexOf(id) >= 0 && !qzSubOn(id); }
-function qzFmtDate(t, y) { const d = new Date(t); return String(d.getDate()).padStart(2, '0') + '.' + String(d.getMonth() + 1).padStart(2, '0') + (y ? '.' + d.getFullYear() : ''); }
-// продление — от конца текущей подписки, новая — от сегодня
-function qzSubAdd(lv, days) { const a = qzSubAll(); const until = Math.max(Date.now(), a[lv] || 0) + days * QZ_DAY_MS; a[lv] = until; try { BuboStorage.setItem(QZ_SUB_KEY, JSON.stringify(a)); } catch (e) {} return until; }
-// плашка доступа — только у выбранного платного уровня (Средне/Сложно), если он оплачен; иначе обычная подпись
-function qzSubBadge() {
-    const lv = QS.selL; QS.renewLv = '';
-    if (QZ_PAID_LV.indexOf(lv) < 0 || !qzSubOn(lv)) return '<span>Отвечайте и зарабатывайте монеты для лавки</span>';
-    const soon = qzSubUntil(lv) - Date.now() <= 3 * QZ_DAY_MS; if (soon) QS.renewLv = lv;
-    return `<div class="qz-subst${soon ? ' soon' : ''}"><i class="fa-solid ${soon ? 'fa-hourglass-half' : 'fa-crown'}"></i>Доступ до ${qzFmtDate(qzSubUntil(lv))}${soon ? '<button type="button" data-qa="renew">Продлить</button>' : ''}</div>`;
-}
-function qzSubSync() { const st = document.querySelector('#qzWin .qz-title2'); if (st) { const o = st.querySelector('.qz-subst, span'); if (o) o.outerHTML = qzSubBadge(); } }
-function qzPayOpen(lv) {
-    if (!qzRoot) return;
-    QS.payLv = QZ_PAID_LV.indexOf(lv) >= 0 ? lv : (QZ_PAID_LV.find(l => qzLvLocked(l)) || 'm');
-    QZ_PLANS = QZ_PLANS_LV[QS.payLv];
-    if (!QS.plan) QS.plan = 'mo';
-    qzPayRender();
-    qzRoot.classList.add('pay');
-    const w = document.getElementById('pwWin'); if (w) w.scrollTop = 0;
-    try { AudioFX.playRouletteTick(); } catch (e) {}
-}
-function qzPayClose() { if (qzRoot) qzRoot.classList.remove('pay'); }
-function qzPayRender() {
-    const w = document.getElementById('pwWin'); if (!w) return;
-    const pl = QZ_PLANS.find(p => p.id === QS.plan) || QZ_PLANS[1];
-    const lv = QS.payLv || 'm', until = Math.max(Date.now(), qzSubUntil(lv)) + pl.days * QZ_DAY_MS;
-    const tw = [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="pw-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
-    const perks = QZ_LEVELS.filter(l => l.id === lv).map(l => `<span class="pw-perk" style="--lc:${l.col}">${l.name}<em>${QZ_COIN} +${l.coins}</em></span>`).join('');
-    const plans = QZ_PLANS.map(p => `<button type="button" class="pw-pl${p.id === pl.id ? ' on' : ''}" data-pw="plan" data-pl="${p.id}">${p.tag ? `<span class="t">${p.tag}</span>` : ''}<i class="fa-solid fa-circle-check k"></i><span class="n">${p.name}</span><span class="p">${p.price}<small>₽</small></span><span class="d">${p.note}</span></button>`).join('');
-    w.innerHTML = `<button type="button" class="pw-x" data-pw="back" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>`
-        + `<div class="pw-top"><div class="pw-emb"><div class="pw-glow"></div><div class="pw-ring"></div><div class="pw-core"><i class="fa-solid fa-crown"></i></div>${tw}</div></div>`
-        + `<div class="pw-title"><b>ДОСТУП: ${((QZ_LEVELS.find(l => l.id === lv) || {}).name || '').toUpperCase()}</b><span>Уровень открывается отдельно — больше монет за каждый ответ</span></div>`
-        + `<div class="pw-perks">${perks}</div><div class="pw-plans">${plans}</div>`
-        + `<div class="pw-note">${qzSubOn(lv) ? 'Продление: доступ' : 'Доступ'} до <b>${qzFmtDate(until, true)}</b>. Без автопродления</div>`
-        + `<div class="pw-btns"><button type="button" class="btn-bubo pw-btn" data-pw="pay"><i class="fa-solid fa-lock-open"></i>ОПЛАТИТЬ ${pl.price} ₽</button>`
-        + `<button type="button" class="pw-btn sec" data-pw="back"><i class="fa-solid fa-arrow-left"></i>ВЕРНУТЬСЯ</button></div>`;
-}
-// платёжки пока нет: «Оплатить» сразу включает доступ на выбранный срок
-function qzPayDo() {
-    const pl = QZ_PLANS.find(p => p.id === QS.plan) || QZ_PLANS[1];
-    const until = qzSubAdd(QS.payLv || 'm', pl.days);
-    qzPayClose();
-    try { AudioFX.playThemeCollect(); Haptics.collectTheme(); } catch (e) {}
-    if (QS.phase === 'pick') qzRenderPick();
-    else if (QS.phase === 'ready' || QS.phase === 'intro') qzRenderReady();
-    else if (QS.phase === 'done') qzRenderDone();
-    else qzSubSync();
+function qzLvLocked(id) {
+    const level = QZ_LEVELS.find(l => l.id === id);
+    if (!level) return true;
+    return PG.lvl < level.level && !(qzSubAll()[id] > Date.now());
 }
 function qzProg(d, curIdx) {
     let dots = '';
@@ -504,7 +403,7 @@ function qzRenderReady() {
     { const w = document.getElementById('qzWin'); if (w) w.classList.remove('busy'); }
     QS.phase = 'ready';
     if (d.ids.length >= QUIZ_PER_DAY) { qzRenderDone(); return; }
-    if (d.lvl && qzLvLocked(d.lvl)) { d.lvl = ''; if (!d.shown) { d.cur = 0; d.ord = ''; } quizSaveDay(d); }   // доступа нет — платный уровень снимаем
+    if (d.lvl && qzLvLocked(d.lvl)) { d.lvl = ''; if (!d.shown) { d.cur = 0; d.ord = ''; } quizSaveDay(d); }
     if (!d.theme || !d.lvl) { if (d.ids.length) { qzRenderPick(); return; } qzRenderIntro(d, body); return; }
     const n = d.ids.length + 1, th = qzTheme(d.theme), lv = qzLevel(d.lvl);
     const rules = d.ids.length ? '' : qzRulesHtml();
@@ -517,9 +416,9 @@ function qzRenderReady() {
 function qzRulesHtml() {
     return `<div class="qz-rules">`
         + `<div class="qz-rule"><i class="fa-solid fa-list-ol"></i><span>В день — ${QUIZ_PER_DAY} вопросов. ${QZ_READ} с на чтение, потом ${QZ_ANSWER} с на ответ</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>Выберите тему и сложность — вопросы не повторяются</span></div>`
+        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>Повышай уровень совы, чтобы открывать новые сложности. Вопросы не повторяются</span></div>`
         + `<div class="qz-rule"><i class="fa-solid fa-coins"></i><span>За верный ответ: ${qzLevelsOn().map(l => `<b style="color:${l.col}">${l.name.toLowerCase()}</b> — ${l.coins}`).join(', ')} ${ruPlural(qzLevelsOn().slice(-1)[0].coins, ['монета', 'монеты', 'монет'])}</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-store"></i><span>Монеты тратятся в лавке на попытки, жизни и бонусы</span></div></div>`;
+        + `<div class="qz-rule"><i class="fa-solid fa-fire"></i><span>Первые ${QZ_STREAK} верных подряд — ещё ${QZ_STREAK_COINS} монет. Все ${QUIZ_PER_DAY} без ошибок — ещё ${QZ_PERFECT_COINS}</span></div></div>`;
 }
 function qzRenderIntro(d, body) {
     QS.phase = 'intro';
@@ -538,20 +437,19 @@ function qzRenderPick(msg, ok) {
     let sT = '', sL = '';
     try { sT = BuboStorage.getItem('bubo_quiz_theme') || ''; sL = BuboStorage.getItem('bubo_quiz_lvl') || ''; } catch (e) {}
     if (QS.selT === undefined) QS.selT = d.theme || (qzTheme(sT).id === sT ? sT : '') || 'all';   // новичку — «Обо всём», иначе последняя выбранная
-    if (QS.selL === undefined) { const c = d.lvl || (QZ_LEVELS.some(l => l.id === sL) ? sL : ''); QS.selL = (c && !qzLvLocked(c) ? c : '') || 's'; }   // без доступа по умолчанию — бесплатный уровень
+    if (QS.selL === undefined) { const c = d.lvl || (QZ_LEVELS.some(l => l.id === sL) ? sL : ''); QS.selL = (c && !qzLvLocked(c) ? c : '') || 's'; }
     const lvOn = qzLevelsOn(); if (!lvOn.some(l => l.id === QS.selL)) QS.selL = lvOn[0].id;   // уровень без вопросов — берём первый доступный
     if (QS.selT && !qzLeft(QS.selT, QS.selL)) QS.selT = '';   // по умолчанию — Суперлайт
     const themes = qzThemeCards(QS.selL);
-    const lvls = lvOn.map(l => `<button type="button" class="qz-lv${QS.selL === l.id ? ' on' : ''}" data-lv="${l.id}" style="--lc:${l.col};--lcA:${l.col}55"><b>${l.name}</b><span>${QZ_COIN}${l.coins}</span>${qzLvLocked(l.id) ? '<i class="fa-solid fa-lock qz-lk"></i>' : ''}</button>`).join('');
+    const lvls = lvOn.map(l => `<button type="button" class="qz-lv${QS.selL === l.id ? ' on' : ''}" data-lv="${l.id}" style="--lc:${l.col};--lcA:${l.col}55"><b>${l.name}</b><span>${QZ_COIN}${l.coins}</span><small>${qzLvLocked(l.id) ? 'С ' + l.level + ' ур.' : 'Открыто'}</small>${qzLvLocked(l.id) ? '<i class="fa-solid fa-lock qz-lk"></i>' : ''}</button>`).join('');
     body.innerHTML = qzHead() + qzProg(d, d.ids.length)
         + (msg ? `<div class="qz-msg${ok ? ' ok' : ''}">${msg}</div>` : '')
         + `<div class="qz-sec"><i class="fa-solid fa-coins"></i>Выберите сложность</div><div class="qz-lvls n${lvOn.length}" style="grid-template-columns:repeat(${lvOn.length},minmax(0,1fr))">${lvls}</div>`
         + `<div class="qz-sec"><i class="fa-solid fa-layer-group"></i>Выберите тему</div><div class="qz-themes">${themes}</div>`
         + `<div class="qz-btns qz-stick">${qzGoBtn(d)}</div>`;
 }
-// нижняя кнопка выбора: «Начать» или, если уровень закрыт, «Разблокировать»
 function qzGoBtn(d) {
-    if (qzLvLocked(QS.selL)) return '<button type="button" class="qz-btn gold" data-qa="unlock"><i class="fa-solid fa-key"></i>РАЗБЛОКИРОВАТЬ</button>';
+    if (qzLvLocked(QS.selL)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>С ${qzLevel(QS.selL).level}-ГО УРОВНЯ СОВЫ</button>`;
     return `<button type="button" class="btn-bubo qz-btn" data-qa="pickgo"${QS.selT && QS.selL ? '' : ' disabled'}><i class="fa-solid fa-play"></i>${d.ids.length ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ'}</button>`;
 }
 // карточки тем: сколько вопросов выбранной сложности пройдено из скольких
@@ -575,7 +473,7 @@ function qzPickSync(lvChanged) {
 }
 function qzPickGo() {
     if (!QS.selT || !QS.selL) return;
-    if (qzLvLocked(QS.selL)) { qzPayOpen(QS.selL); return; }
+    if (qzLvLocked(QS.selL)) { qzRenderPick(); return; }
     const d = quizDay();
     if (d.theme !== QS.selT || d.lvl !== QS.selL) { if (!d.shown) { d.cur = 0; d.ord = ''; } }
     d.theme = QS.selT; d.lvl = QS.selL; quizSaveDay(d);
@@ -588,8 +486,9 @@ function qzRenderDone() {
     { const w = document.getElementById('qzWin'); if (w) w.classList.remove('busy'); }
     QS.phase = 'done';
     const ok = d.res.filter(r => r === 1).length;
+    const bonus = (d.streakBonus || 0) + (d.perfectBonus || 0);
     body.innerHTML = qzHead() + qzProg(d, -1) + `<div class="qz-res"><div class="qz-big win"><i class="fa-solid fa-coins"></i></div>`
-        + `<div class="qz-rt win">+${d.earned} ${ruPlural(d.earned, ['МОНЕТА', 'МОНЕТЫ', 'МОНЕТ'])}</div><div class="qz-rd">На сегодня всё! Верных ответов: <b>${ok} из ${QUIZ_PER_DAY}</b>.<br>Всего монет: <b style="color:#FFD66B">${qzCoinsTotal()}</b></div>`
+        + `<div class="qz-rt win">+${d.earned} ${ruPlural(d.earned, ['МОНЕТА', 'МОНЕТЫ', 'МОНЕТ'])}</div><div class="qz-rd">Верных ответов <b>${ok} из ${QUIZ_PER_DAY}</b>${bonus ? `<br>В награду входит бонус <b>+${bonus} монет</b>` : ''}<br>Всего монет: <b style="color:#FFD66B">${qzCoinsTotal()}</b></div>`
         + `<div class="qz-timer"><i class="fa-regular fa-clock"></i> Новые вопросы через ${qzUntilTomorrow()}</div></div>`
         + `<div class="qz-btns"><button type="button" class="qz-btn gold" data-qa="shop"><i class="fa-solid fa-store"></i>В ЛАВКУ</button>`
         + `<button type="button" class="qz-btn sec" data-qa="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>`;
@@ -622,7 +521,8 @@ function qzRenderQ(reveal) {
     let note = '', btns = '';
     if (reveal) {
         const okA = pickL === corL;
-        note = okA ? `<div class="qz-note ok">Верно! +${di.coins} ${ruPlural(di.coins, ['монета', 'монеты', 'монет'])}${QS.answerXp ? ' · +' + QS.answerXp + ' опыта' : ''}</div>` : (pickL ? '<div class="qz-note bad">Неверно</div>' : '<div class="qz-note bad">Время вышло</div>');
+        const gain = di.coins + QS.bonus;
+        note = okA ? `<div class="qz-note ok">${QS.bonus ? (d.perfectBonus && d.res.length === QUIZ_PER_DAY ? 'Без ошибок!' : 'Серия из ' + QZ_STREAK + '!') : 'Верно!'} +${gain} ${ruPlural(gain, ['монета', 'монеты', 'монет'])}${QS.answerXp ? ' · +' + QS.answerXp + ' опыта' : ''}</div>` : (pickL ? '<div class="qz-note bad">Неверно</div>' : '<div class="qz-note bad">Время вышло</div>');
         const last = d.ids.length >= QUIZ_PER_DAY;
         btns = `<div class="qz-btns">${true ? `<button type="button" class="btn-bubo qz-btn" data-qa="go"><i class="fa-solid ${last ? 'fa-flag-checkered' : 'fa-forward'}"></i>${last ? 'ИТОГИ ДНЯ' : 'СЛЕДУЮЩИЙ ВОПРОС'}</button>` : ''}`
             + qzNavRow(true) + `</div>`;
@@ -674,9 +574,9 @@ function qzStartQuestion() {
     if (QS.phase === 'reveal' || QS.phase === 'ready' || QS.phase === 'idle') {
         if (d.ids.length >= QUIZ_PER_DAY) { qzRenderDone(); return; }
         if (!d.theme || !d.lvl) { qzRenderPick(); return; }
-        if (qzLvLocked(d.lvl)) {   // доступ закончился — вопросы Средне/Сложно не начинаются
+        if (qzLvLocked(d.lvl)) {
             d.lvl = ''; d.cur = 0; d.ord = ''; d.shown = false; quizSaveDay(d); QS.selL = undefined;
-            qzRenderPick('Доступ к уровням Средне и Сложно закончился — продлите его или выберите бесплатный уровень'); return;
+            qzRenderPick('Выбери доступную сложность. Новые откроются с ростом уровня совы.'); return;
         }
         if (!d.cur) { d.cur = quizNextId(d); d.ord = qzShuffleOrd(); }
         if (!d.cur) { d.theme = ''; quizSaveDay(d); QS.selT = ''; qzRenderPick('В этой теме вопросы такой сложности закончились — выберите другую тему или сложность'); return; }
@@ -697,7 +597,19 @@ function qzAnswer(L) {
     const ok = !!L && ord[QZ_LETTERS.indexOf(L)] === q.correct;
     const di = qzLevel(q.lvl);
     d.ids.push(q.id); d.res.push(ok ? 1 : 0);
-    if (ok) { d.earned += di.coins; if (typeof coinsAdd === 'function') coinsAdd(di.coins); }
+    QS.bonus = 0;
+    if (ok) {
+        if (!d.streakBonus && d.res.length >= QZ_STREAK && d.res.slice(-QZ_STREAK).every(Boolean)) {
+            d.streakBonus = QZ_STREAK_COINS;
+            QS.bonus += d.streakBonus;
+        }
+        if (!d.perfectBonus && d.res.length === QUIZ_PER_DAY && d.res.every(Boolean)) {
+            d.perfectBonus = QZ_PERFECT_COINS;
+            QS.bonus += d.perfectBonus;
+        }
+        d.earned += di.coins + QS.bonus;
+        coinsAdd(di.coins + QS.bonus);
+    }
     QS.answerXp = profOnQuiz(ok, q.lvl);
     quizMarkSeen(q.id);
     d.shown = false; quizSaveDay(d);
@@ -708,7 +620,7 @@ function qzAnswer(L) {
         if (ok) { AudioFX.playThemeCollect(); Haptics.collectTheme(); }
         else { (AudioFX.playThemeLose || AudioFX.playHit).call(AudioFX); Haptics.hit(); }
     } catch (e) {}
-    if (ok) qzGainFx(di.coins);
+    if (ok) qzGainFx(di.coins + QS.bonus);
     quizMenuBadge();
     // время вышло — следующий вопрос только по кнопке (сам не запускается)
     if (false) QS.autoT = setTimeout(() => { if (qzRoot && !qzRoot.classList.contains('hidden') && QS.phase === 'reveal') { if (d.ids.length >= QUIZ_PER_DAY) qzRenderDone(); else qzStartQuestion(); } }, 1800);
@@ -774,7 +686,7 @@ function closeQuiz(e) {
     if (e) e.stopPropagation();
     cancelAnimationFrame(QS.raf); clearTimeout(QS.autoT);
     QS.phase = 'idle';
-    if (qzRoot) { qzRoot.classList.add('hidden'); qzRoot.classList.remove('pay'); }
+    if (qzRoot) qzRoot.classList.add('hidden');
     quizMenuBadge();
     try { if (AudioFX.mode === 'quiz' || AudioFX._pendMode === 'quiz' || AudioFX.mode === 'think' || AudioFX._pendMode === 'think') AudioFX.setMode((AudioFX._wantMode && AudioFX._wantMode()) || (qzPrevMusic && qzPrevMusic !== 'quiz' && qzPrevMusic !== 'shop' ? qzPrevMusic : 'menu'), { fade: true }); } catch (er) {}
     try { updateHUDAll(); if (typeof shopSyncBtn === 'function') shopSyncBtn(); } catch (er) {}

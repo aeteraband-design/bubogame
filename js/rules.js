@@ -266,15 +266,16 @@
 
     function buildQuiz() {
         const L = V.quizLevels(), N = V.quizPerDay();
-        const lchips = `<div class="ru-chips">${L.map(l => `<span class="ru-chip" style="--c:${l.col}">${l.name} <em><i class="fa-solid fa-coins"></i>${l.coins} · ${PF_XP.quiz[l.id]} опыта</em></span>`).join('')}</div>`;
+        const lchips = `<div class="ru-chips">${L.map(l => `<span class="ru-chip" style="--c:${l.col}">${l.name} · ур. ${l.level} <em><i class="fa-solid fa-coins"></i>${l.coins} · ${PF_XP.quiz[l.id]} опыта</em></span>`).join('')}</div>`;
         const ms = [1, 2, 3].map(k => V.milestoneCoins(k)).join(', ');
         const lv = LV(), c0 = V.coinOnPath(0), c1 = V.coinOnPath(Math.max(0, lv.length - 1));
         const big = V.prizes().coins;
         return sec('fa-calendar-day', '#38BDF8', 'Вопросы дня',
                 row('fa-list-ol', '#38BDF8', `${N} ${pl(N, ['вопрос', 'вопроса', 'вопросов'])} в день`, 'кнопка — в главном меню, вверху. Новый день — новые вопросы.')
                 + row('fa-clock', '#FACC15', 'Время', `${secN(V.quizRead())} на чтение, потом ${secN(V.quizAnswer())} на ответ.`)
-                + row('fa-layer-group', '#A855F7', 'Тема и сложность', 'выбираешь сам. Вопросы не повторяются, пока не пройдена вся база.')
+                + row('fa-layer-group', '#A855F7', 'Тема и сложность', '«Суперлайт» доступен сразу. С ростом уровня совы открываются остальные сложности. Вопросы не повторяются.')
                 + row('fa-coins', '#FFC53D', 'За верный ответ', 'монеты и опыт по сложности:') + lchips
+                + row('fa-fire', '#FE7600', 'Бонусы за день', `+${QZ_STREAK_COINS} монет за первую серию из ${QZ_STREAK} верных ответов подряд и ещё +${QZ_PERFECT_COINS} за все ${QUIZ_PER_DAY} без ошибок.`)
                 + row('fa-door-open', '#C4A1FF', 'Выйти', 'можно между вопросами. Закрыл окно посреди вопроса — он засчитан как неотвеченный.'))
             + sec('fa-coins', '#FFC53D', 'Где взять монеты',
                 row('fa-circle-question', '#38BDF8', 'Вопросы дня', 'за верные ответы.')
@@ -286,13 +287,13 @@
 
     function buildShop() {
         const items = typeof SHOP_ITEMS !== 'undefined' ? SHOP_ITEMS : [];
-        const NOTE = { life: 'Только если сердца не полные.', hearts: 'До конца дня.', stamina: 'До конца дня, максимум — 200%.', refill: 'Только если силы не полные.' };
+        const NOTE = { life: 'Только если сердца не полные.', stamina: 'Максимум — 200%.', refill: 'Только если силы не полные.' };
         const shopRows = items.map(it => row(it.icon, it.col, it.name, `${it.inv ? 'Эффект в запас: до 3 штук, включается кнопкой сбоку экрана, когда нужно (сторону выбираешь в настройках).' : it.desc + '.'}${NOTE[it.key] ? ' ' + NOTE[it.key] : ''}`, coin(it.price))).join('');
         const P = V.prizes(), keys = Object.keys(P), tw = keys.reduce((a, k) => a + (P[k].w || 0), 0) || 1;
         const prizeRows = keys.slice().sort((a, b) => P[b].w - P[a].w).map(k => row(P[k].icon, P[k].col, capFirst(P[k].title), '', `<span class="ru-pct">${pct(P[k].w / tw * 100)}</span>`)).join('');
         const sp = V.price('spin');
         return sec('fa-store', '#FFC53D', 'Лавка',
-                p('Кнопка — в главном меню, вверху. Покупка в два нажатия: первое — «Купить?», второе — подтверждение.') + shopRows)
+                p('«Помощь» действует сразу. «В запас» хранит эффекты до активации. В «Бонусах» есть улучшения на день и вращение рулетки. Нажми на цену, затем подтверди покупку.') + shopRows)
             + sec('fa-dice', '#F472B6', 'Рулетка призов',
                 row('fa-rotate', '#F472B6', 'Вращения', `1 — за каждую победу${sp ? `, ещё — в лавке за ${coinsW(sp)}` : ''}. Вращения не сгорают.`)
                 + p('Призы и шанс выпадения:') + prizeRows

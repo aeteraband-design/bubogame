@@ -5,6 +5,7 @@
 (function () {
     const L = [   // что листается, по чьей обводке едет полоска, цвет
         { s: '#qzWin', c: '#38BDF8' },
+        { s: '#pwWin', c: '#FFC53D' },
         { s: '#shWin', c: '#FFC53D' },
         { s: '#ruScroll', f: '#rlWin', c: '#FE7600' },
         { s: '#rwWindow', c: '#F472B6' },
