@@ -359,7 +359,7 @@ function update() {
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
             } else if (it.type === 'question') {
                 AudioFX.playCollect(false);
-                score++; scheduleHud('score');
+                score++; pfOnFlight('q'); scheduleHud('score');
                 StorageManager.save();
                 it.pendingFX = { target: 'score', text: '+1 Вопрос', color: '#FE7600', icon: 'fa-circle-question' };
                 if (attemptMilestone >= 0 && Math.floor(score / QUESTIONS_PER_ATTEMPT) > attemptMilestone) {   // этот вопрос даёт попытку: подсказки появятся и исчезнут вместе
@@ -481,7 +481,7 @@ function update() {
                 const cat = CATEGORIES[it.type];
                 const maxLimit = cat.count;
                 if (collected[it.type] < maxLimit) {
-                    collected[it.type]++;
+                    collected[it.type]++; pfOnFlight('theme');
                     if (typeof quizOnTheme === 'function') quizOnTheme();   // каждые 10% тем — портал в квиз-мир
                     crystalOnTheme();   // редкий значок «Опасные трубы»/«Водонапор»: считаем собранные темы
                     const labelText = collected[it.type] === maxLimit ? `+1 ${cat.name} (${maxLimit}/${maxLimit})` : `+1 ${cat.name}`;
@@ -964,7 +964,7 @@ function handleSecretRoulette(originX, originY) {
             const open = THEME_KEYS.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
             if (open.length > 0) {
                 const key = open[Math.floor(Math.random() * open.length)];
-                collected[key]++;
+                collected[key]++; pfOnFlight('theme');
                 updateCollectionHUD();
                 AudioFX.playThemeCollect();
                 StorageManager.save();
@@ -974,7 +974,7 @@ function handleSecretRoulette(originX, originY) {
             return null;
         } },
         { w: 20, run() {
-            score += 3;
+            score += 3; pfOnFlight('q', 3);
             scheduleHud('score');
             triggerTopHUDPop('score');
             AudioFX.playCollect(false);
@@ -982,7 +982,7 @@ function handleSecretRoulette(originX, originY) {
             return { label: 'Бонус: +3 Вопроса', color: '#FE7600', icon: 'fa-circle-question', isScoreAdd: true };
         } }
     ]).run() || (() => {
-        score += 3;
+        score += 3; pfOnFlight('q', 3);
         scheduleHud('score');
         triggerTopHUDPop('score');
         AudioFX.playCollect(false);

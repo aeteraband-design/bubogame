@@ -134,6 +134,7 @@
             resumeMusic() {
                 if (flightFrame === frame && !document.hidden) AudioFX.resume();
             },
+            rewardText: '',
             complete() {
                 if (flightFrame !== frame || completed || step !== 'narrow') return;
                 completed = true;
@@ -145,6 +146,11 @@
                     delete profile.tutorialExhaustionExplained;
                     return true;
                 })) {
+                    if (initial) {
+                        coinsAdd(PF_XP.tutorialCoins);
+                        pfXpAdd(PF_XP.tutorial);
+                        this.rewardText = `+${PF_XP.tutorial} опыта и +${PF_XP.tutorialCoins} монет`;
+                    }
                     window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Собирай темы и копи опыт.' };
                 }
             },
@@ -357,7 +363,7 @@ function startLesson() {
     function finishLesson() {
         startFlight.hidden = !tutorialSession.canStartFlight;
         change('done');
-        speak('Обучение пройдено! Отличный полёт. Дальше собирай темы и береги силы.');
+        speak(tutorialSession.rewardText ? 'Обучение пройдено!\n' + tutorialSession.rewardText : 'Обучение пройдено! Отличный полёт. Дальше собирай темы и береги силы.');
         mode = 'done';
         if (!matchMedia('(prefers-reduced-motion: reduce)').matches) vicConfetti(true);
         tutorialSession.playFinishSound();

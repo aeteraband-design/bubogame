@@ -622,7 +622,7 @@ function qzRenderQ(reveal) {
     let note = '', btns = '';
     if (reveal) {
         const okA = pickL === corL;
-        note = okA ? `<div class="qz-note ok">Верно! +${di.coins} ${ruPlural(di.coins, ['монета', 'монеты', 'монет'])}</div>` : (pickL ? '<div class="qz-note bad">Неверно</div>' : '<div class="qz-note bad">Время вышло</div>');
+        note = okA ? `<div class="qz-note ok">Верно! +${di.coins} ${ruPlural(di.coins, ['монета', 'монеты', 'монет'])}${QS.answerXp ? ' · +' + QS.answerXp + ' опыта' : ''}</div>` : (pickL ? '<div class="qz-note bad">Неверно</div>' : '<div class="qz-note bad">Время вышло</div>');
         const last = d.ids.length >= QUIZ_PER_DAY;
         btns = `<div class="qz-btns">${true ? `<button type="button" class="btn-bubo qz-btn" data-qa="go"><i class="fa-solid ${last ? 'fa-flag-checkered' : 'fa-forward'}"></i>${last ? 'ИТОГИ ДНЯ' : 'СЛЕДУЮЩИЙ ВОПРОС'}</button>` : ''}`
             + qzNavRow(true) + `</div>`;
@@ -698,7 +698,7 @@ function qzAnswer(L) {
     const di = qzLevel(q.lvl);
     d.ids.push(q.id); d.res.push(ok ? 1 : 0);
     if (ok) { d.earned += di.coins; if (typeof coinsAdd === 'function') coinsAdd(di.coins); }
-    if (typeof profOnQuiz === 'function') profOnQuiz(ok, di.coins);   // опыт совы за ответ
+    QS.answerXp = profOnQuiz(ok, q.lvl);
     quizMarkSeen(q.id);
     d.shown = false; quizSaveDay(d);
     QS.phase = 'reveal'; QS.pick = L;

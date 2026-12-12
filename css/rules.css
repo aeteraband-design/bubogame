@@ -27,7 +27,7 @@
 #rlWin .ru-core i { font-size: 40px; line-height: 1; padding: .18em .14em; margin: -.18em -.14em; box-sizing: content-box;
     background: linear-gradient(110deg, #FE7600 0%, #FFE0B2 20%, #FE7600 40%, #C4A1FF 60%, #FE7600 80%, #FFE0B2 90%, #FE7600 100%); background-size: 250% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 6px rgba(254, 118, 0, 0.45)); animation: ruFlow 4.5s linear infinite; }
-#rlWin .ru-tw { position: absolute; font-style: normal; font-size: var(--s); line-height: 1; color: #FFE0B2; text-shadow: 0 0 8px #FE7600; animation: ruTw 2.2s ease-in-out infinite; animation-delay: var(--d); }
+#rlWin .ru-tw { position: absolute; translate: -50% -50%; font-style: normal; font-size: var(--s); line-height: 1; color: #FFE0B2; text-shadow: 0 0 8px #FE7600; animation: ruTw 2.2s ease-in-out infinite; animation-delay: var(--d); }
 @keyframes ruRing { to { --ruA: 360deg; } }
 @keyframes ruFlow { to { background-position: -250% 0; } }
 @keyframes ruPulse { 0%, 100% { opacity: .6; transform: scale(.95); } 50% { opacity: 1; transform: scale(1.05); } }
@@ -71,10 +71,6 @@
 #rlWin .ru-scroll::-webkit-scrollbar { display: none; }
 #rlWin .ru-body.ft .ru-scroll { --ruT: 30px; }
 #rlWin .ru-body.fb .ru-scroll { --ruB: 34px; }
-#rlWin .ru-sb { position: absolute; top: 0; bottom: 0; right: -15.75px; width: 2px; pointer-events: none; opacity: 0; transition: opacity .3s; }
-#rlWin .ru-sb::before { content: ''; position: absolute; left: 0; right: 0; border-radius: 2px; background: #FE7600; height: var(--sh, 30%); top: calc((100% - var(--sh, 30%)) * var(--sp, 0)); }
-#rlWin .ru-sb.show { opacity: .45; }
-#rlWin .ru-sb.show.act { opacity: 1; }
 #rlWin .ru-pane { display: flex; flex-direction: column; gap: 10px; padding: 1px 0; }
 #rlWin .ru-pane.ru-in { animation: ruIn .32s ease both; }
 @keyframes ruIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -140,7 +136,9 @@
 #rlWin .ru-tbl td:last-child { border-radius: 0 9px 9px 0; }
 
 /* ---- кнопки внизу — всегда видны ---- */
-#rlWin .ru-btns { display: flex; flex-direction: column; gap: 8px; }
+#rlWin .ru-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#rlWin #understoodRulesBtn, .needs-tutorial #rlWin .ru-btn { grid-column: 1 / -1; }
+#rlWin .ru-btns .ru-btn { min-width: 0; }
 #rlWin .ru-btn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 10px; border-radius: 16px; font-weight: 900; font-size: 13px; letter-spacing: .05em; cursor: pointer; }
 #rlWin .ru-btn.sec { padding: 11px 10px; font-size: 11.5px; color: #fff; background: rgba(45, 14, 82, 0.9); border: 1px solid rgba(168, 85, 247, 0.5); }
 #rlWin .ru-btn.sec i { color: #FE7600; }

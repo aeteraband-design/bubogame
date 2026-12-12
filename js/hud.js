@@ -868,6 +868,7 @@ function checkVictoryCondition() {
     const isAllCollected = THEME_KEYS_ALL.every(k => (collected[k] || 0) >= CATEGORIES[k].count);
     if (isAllCollected && !hasWonGame) {
         hasWonGame = true;
+        pfOnFlight('win');
         StorageManager.save();
         setTimeout(() => {
             triggerVictory();

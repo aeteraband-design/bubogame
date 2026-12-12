@@ -6,7 +6,7 @@
     const L = [   // что листается, по чьей обводке едет полоска, цвет
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#shWin', c: '#FFC53D' },
-        { s: '#rlWin', c: '#FE7600' },
+        { s: '#ruScroll', f: '#rlWin', c: '#FE7600' },
         { s: '#rwWindow', c: '#F472B6' },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },
         { s: '#adminModal #admBody', f: '#adminModal .adm-panel', c: '#FE7600' },

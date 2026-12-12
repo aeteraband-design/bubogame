@@ -316,7 +316,10 @@ html.menu-pc #pfWin { max-width: calc(min(520px, 100vw - 48px) / var(--menu-zoom
 .sk-top { font-weight: 700; font-size: 9.5px; line-height: 1.2; color: rgba(221, 214, 254, .55); }
 .sk-top i { color: #FFD66B; }
 .sk-top.got { color: #FFD66B; }
-.sk-b { margin-top: auto; width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 11px; cursor: pointer;
+.sk-buy { width: 100%; margin-top: auto; }
+.sk-level { margin: 0 0 6px; font-size: 10px; font-weight: 800; line-height: 1.25; color: #D8B4FE; }
+.sk-level i { font-size: 9px; margin-right: 2px; }
+.sk-b { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 11px; cursor: pointer;
     font: 900 11.5px/1 Onest, sans-serif; color: #fff; background: color-mix(in srgb, var(--c) 30%, rgba(20, 3, 38, .7)); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); transition: transform .12s; }
 .sk-b:active { transform: scale(.96); }
 .sk-b .c { display: inline-flex; align-items: center; gap: 3px; }

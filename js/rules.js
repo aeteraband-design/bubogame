@@ -7,7 +7,7 @@
     const win = document.getElementById('rlWin');
     if (!modal || !win) return;
     const tabsEl = document.getElementById('ruTabs'), scrollEl = document.getElementById('ruScroll'), paneEl = document.getElementById('ruPane');
-    const bodyEl = win.querySelector('.ru-body'), sbEl = win.querySelector('.ru-sb');
+    const bodyEl = win.querySelector('.ru-body');
     if (!tabsEl || !scrollEl || !paneEl) return;
     // шапка (крестик, эмблема, заголовок) листается вместе с текстом и уходит вверх, а вкладки прилипают к верху окна
     const headEl = win.querySelector('.ru-head'), xEl = document.getElementById('closeRulesBtn');
@@ -88,9 +88,9 @@
         crystal() { return typeof CRYSTAL !== 'undefined' ? CRYSTAL : { SEC: 10, HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 3, 3] }; },
         water() { return typeof WATERFX !== 'undefined' ? WATERFX : { SEC: 10 }; },
         levelStart(i) { return Math.ceil(i * this.total() / Math.max(1, LV().length)); },
-        coinOnPath(i) { return typeof COIN_PATH_VALUES !== 'undefined' ? COIN_PATH_VALUES[Math.max(0, Math.min(5, i))] : 5; },   // как в spawnPipe (hud.js)
+        coinOnPath(i) { return Math.round(skCoinMul() * (typeof COIN_PATH_VALUES !== 'undefined' ? COIN_PATH_VALUES[Math.max(0, Math.min(5, i))] : 5)); },   // как в spawnPipe (hud.js)
         // монеты за рубежи вопросов в полёте — как в checkAttemptMilestone (game-core.js)
-        milestoneCoins(k) { return typeof coinsForMilestone === 'function' ? coinsForMilestone(k) : 15; },
+        milestoneCoins(k) { return Math.round(skCoinMul() * (typeof coinsForMilestone === 'function' ? coinsForMilestone(k) : 15)); },
         quizLevels() { return has(() => (typeof qzLevelsOn === 'function' ? qzLevelsOn() : QZ_LEVELS)) || []; },
         quizPerDay() { return typeof QUIZ_PER_DAY !== 'undefined' ? QUIZ_PER_DAY : 10; },
         quizRead() { return typeof QZ_READ !== 'undefined' ? QZ_READ : 5; },
@@ -173,7 +173,7 @@
                 row('fa-heart', '#EF4444', 'Сердце', '+1 сердце.')
                 + row('fa-pizza-slice', '#F97316', 'Пицца, бургер, хот-дог', '+½ сердца каждый.'))
             + sec('fa-wand-magic-sparkles', '#22C55E', 'Эффекты',
-                row('fa-shield-halved', '#22C55E', `Щит · ${c.shieldSec} с`, 'сердца не теряются: от труб, земли и верхнего края сова отскакивает, огненные шары отбиваются, вода сносит слабее.')
+                row('fa-shield-halved', '#22C55E', `Щит · ${shieldSecs()} с`, 'сердца не теряются: от труб, земли и верхнего края сова отскакивает, огненные шары отбиваются, вода сносит слабее.')
                 + row('fa-hourglass-half', '#38BDF8', `Замедление · ${c.slowSec} с`, 'игра идёт на 30% медленнее, трубы ближе друг к другу. Отменяет ускорение.')
                 + row('fa-bolt', '#FACC15', `Ускорение · ${c.speedSec} с`, 'игра в 1,3 раза быстрее, трубы дальше друг от друга. Отменяет замедление.')
                 + row('fa-arrows-rotate', '#C4A1FF', 'Взял ещё раз', 'таймер эффекта снова полный. Таймеры видны под верхней панелью.'))
@@ -184,9 +184,9 @@
                 + row('fa-clock', '#F43F5E', `Последние ${S.fade} с`, 'скорость плавно спадает и звучит отсчёт. Успей вылететь из трубы — после ШАЗАМа защиты нет.')
                 + row('fa-ban', '#C4A1FF', 'Пока идёт ШАЗАМ', 'все другие эффекты снимаются (кроме «Опасных труб» и «Водонапора»); щит, замедление, сжатие, ускорение и мороженое не появляются; еда и напитки не считаются для переедания и опьянения; волшебное перо только наполняет силы. Силы тратятся как обычно.'))
             + sec('fa-face-dizzy', '#FB923C', 'Состояния',
-                row('fa-burger', '#FB923C', `Переедание · ${c.overeatSec} с`, `${capFirst(every(c.overeatEvery, 'f', 'порция'))} еды (пицца, бургер, хот-дог): сова толстеет — она крупнее, тяжелее падает и тратит на взмах больше сил.`)
-                + row('fa-martini-glass-citrus', '#2DD4BF', `Опьянение · ${c.drunkSec} с`, `${capFirst(every(c.drunkEvery, 'm', 'напиток'))} (коктейль или пиво): сову водит вверх-вниз.`)
-                + row('fa-snowflake', '#B5E4FF', `Замерзание · ${c.freezeSec} с`, `${capFirst(every(c.freezeEvery, 'n', 'мороженое'))}: сова кувыркается, взмахи слабее и непредсказуемее, падает быстрее, взмах дороже.`));
+                row('fa-burger', '#FB923C', `Переедание · ${num(c.overeatSec * skDur('food'))} с`, `${capFirst(every(c.overeatEvery + skTrig('food'), 'f', 'порция'))} еды (пицца, бургер, хот-дог): сова толстеет — она крупнее, тяжелее падает и тратит на взмах больше сил.`)
+                + row('fa-martini-glass-citrus', '#2DD4BF', `Опьянение · ${num(c.drunkSec * skDur('drunk'))} с`, `${capFirst(every(c.drunkEvery + skTrig('drunk'), 'm', 'напиток'))} (коктейль или пиво): сову водит вверх-вниз.`)
+                + row('fa-snowflake', '#B5E4FF', `Замерзание · ${num(c.freezeSec * skDur('cold'))} с`, `${capFirst(every(c.freezeEvery + skTrig('cold'), 'n', 'мороженое'))}: сова кувыркается, взмахи слабее и непредсказуемее, падает быстрее, взмах дороже.`));
     }
 
     function buildDanger() {
@@ -245,16 +245,19 @@
     function buildProf() {
         if (typeof PF_SK === 'undefined') return '';
         const need = [1, 2, 3, 4, 9].map(l => `<span class="ru-chip" style="--c:#C084FC">${l} → ${l + 1} <em>${pfNeed(l)}</em></span>`).join('');
-        const costs = (t, col) => PF_SK_COST[t].pts.map((p, i) => `<span class="ru-chip" style="--c:${col}">${i + 1}-я <em><i class="fa-solid fa-graduation-cap"></i>${p} · <i class="fa-solid fa-coins"></i>${PF_SK_COST[t].coins[i]}</em></span>`).join('');
+        const costs = (t, col) => PF_SK_COST[t].pts.map((p, i) => `<span class="ru-chip" style="--c:${col}">${i + 1}-я · ур. ${PF_SK_COST[t].levels[i]} <em><i class="fa-solid fa-graduation-cap"></i>${p} · <i class="fa-solid fa-coins"></i>${PF_SK_COST[t].coins[i]}</em></span>`).join('');
         const names = (t) => PF_SK.filter(s => s.tier === t).map(s => s.name).join(', ');
         return sec('fa-star', '#C084FC', 'Уровень совы',
                 row('fa-user', '#C084FC', 'Профиль', 'плашка вверху главного меню: аватар, ник и уровень. Нажми — откроется окно совы.')
-                + row('fa-arrow-trend-up', '#FFB25C', 'Опыт', `${PF_XP.q} за вопрос в полёте, ${PF_XP.theme} за тему, ${PF_XP.win} за победу; верный ответ в вопросах дня — столько же опыта, сколько монет.`)
+                + row('fa-graduation-cap', '#C084FC', 'Первое обучение', `+${PF_XP.tutorial} опыта и ${coinsW(PF_XP.tutorialCoins)}. Повторять можно без награды.`)
+                + row('fa-feather-pointed', '#67E8F9', 'В полёте', `+${PF_XP.q} за каждый из первых ${PF_XP.limits.q} значков вопроса, +${PF_XP.theme} за каждую из первых ${PF_XP.limits.theme} тем и +${PF_XP.win} за первую победу за день.`)
+                + row('fa-arrow-trend-up', '#FFB25C', 'Дополнительный опыт', `сверх этих норм можно набрать ещё ${PF_XP.extra} опыта за те же действия. Всего за полёты до ${pfFlightLimit()} в день.`)
+                + row('fa-comments', '#38BDF8', 'Вопросы дня', `до ${pfQuizLimit()} опыта в день за верные ответы. Награды по сложности смотри в разделе «Вопросы дня и монеты».`)
                 + row('fa-infinity', '#5EEAD4', 'Не сгорает', 'уровень копится всегда — новый день его не сбрасывает.')
-                + row('fa-stairs', '#C084FC', 'Уровни копятся долго', 'каждый следующий требует больше опыта:') + `<div class="ru-chips">${need}</div>`
-                + row('fa-gift', '#FFC53D', 'Награда за уровень', `очко обучения и ${coinsW(pfCoinsFor(2))} на 2-м (+5 с каждым уровнем); на каждом 5-м — 2 очка и попытка.`))
+                + row('fa-stairs', '#C084FC', 'До нового уровня', 'каждый следующий требует больше опыта:') + `<div class="ru-chips">${need}</div>`
+                + row('fa-gift', '#FFC53D', 'Награда за уровень', `очко обучения и ${coinsW(pfCoinsFor(2))} на 2-м (+5 за уровень до ${pfCoinsFor(PF_LV_MAX)} монет). На каждом 5-м — 2 очка и попытка.`))
             + sec('fa-graduation-cap', '#4ADE80', 'Навыки',
-                row('fa-graduation-cap', '#C084FC', 'Очки обучения', 'тратятся во вкладке «Навыки» вместе с монетами. У навыка 5 ступеней, каждая следующая дороже.')
+                row('fa-graduation-cap', '#C084FC', 'Очки обучения', 'тратятся во вкладке «Навыки» вместе с монетами. У навыка 5 ступеней, для каждой нужен определённый уровень совы.')
                 + row('fa-seedling', '#7DD3FC', 'Простые навыки', `${names('minor')}:`) + `<div class="ru-chips">${costs('minor', '#7DD3FC')}</div>`
                 + row('fa-gem', '#FFC53D', 'Сильные навыки', `${names('major')} — на них надо копить:`) + `<div class="ru-chips">${costs('major', '#FFC53D')}</div>`
                 + PF_SK.map(s => row(s.icon, s.col, s.name, (s.step + (s.top ? ' ' + s.top : '')).replace(/\.$/, '').replace(/^./, c => c.toLowerCase()) + '.')).join('')
@@ -263,7 +266,7 @@
 
     function buildQuiz() {
         const L = V.quizLevels(), N = V.quizPerDay();
-        const lchips = `<div class="ru-chips">${L.map(l => `<span class="ru-chip" style="--c:${l.col}">${l.name} <em><i class="fa-solid fa-coins"></i>${l.coins}</em></span>`).join('')}</div>`;
+        const lchips = `<div class="ru-chips">${L.map(l => `<span class="ru-chip" style="--c:${l.col}">${l.name} <em><i class="fa-solid fa-coins"></i>${l.coins} · ${PF_XP.quiz[l.id]} опыта</em></span>`).join('')}</div>`;
         const ms = [1, 2, 3].map(k => V.milestoneCoins(k)).join(', ');
         const lv = LV(), c0 = V.coinOnPath(0), c1 = V.coinOnPath(Math.max(0, lv.length - 1));
         const big = V.prizes().coins;
@@ -271,7 +274,7 @@
                 row('fa-list-ol', '#38BDF8', `${N} ${pl(N, ['вопрос', 'вопроса', 'вопросов'])} в день`, 'кнопка — в главном меню, вверху. Новый день — новые вопросы.')
                 + row('fa-clock', '#FACC15', 'Время', `${secN(V.quizRead())} на чтение, потом ${secN(V.quizAnswer())} на ответ.`)
                 + row('fa-layer-group', '#A855F7', 'Тема и сложность', 'выбираешь сам. Вопросы не повторяются, пока не пройдена вся база.')
-                + row('fa-coins', '#FFC53D', 'За верный ответ', 'монеты по сложности:') + lchips
+                + row('fa-coins', '#FFC53D', 'За верный ответ', 'монеты и опыт по сложности:') + lchips
                 + row('fa-door-open', '#C4A1FF', 'Выйти', 'можно между вопросами. Закрыл окно посреди вопроса — он засчитан как неотвеченный.'))
             + sec('fa-coins', '#FFC53D', 'Где взять монеты',
                 row('fa-circle-question', '#38BDF8', 'Вопросы дня', 'за верные ответы.')
@@ -320,19 +323,11 @@
         tabsEl.classList.toggle('fl', tabsEl.scrollLeft > 2);
         tabsEl.classList.toggle('fr', tabsEl.scrollLeft < max - 2);
     }
-    let sbT = 0;
-    function syncScroll(active) {
+    function syncScroll() {
         syncTabsPos();   // вкладки: под шапкой или у верхнего края
         const max = scrollEl.scrollHeight - scrollEl.clientHeight, can = max > 3;
         bodyEl.classList.toggle('ft', can && scrollEl.scrollTop > 2);
         bodyEl.classList.toggle('fb', can && scrollEl.scrollTop < max - 2);
-        if (!sbEl) return;
-        sbEl.classList.toggle('show', can);
-        if (can) {
-            sbEl.style.setProperty('--sh', (Math.max(0.12, scrollEl.clientHeight / scrollEl.scrollHeight) * 100).toFixed(2) + '%');
-            sbEl.style.setProperty('--sp', Math.min(1, Math.max(0, scrollEl.scrollTop / max)).toFixed(4));
-        }
-        if (active) { sbEl.classList.add('act'); clearTimeout(sbT); sbT = setTimeout(() => sbEl.classList.remove('act'), 700); }
     }
     // высота окна: плавно от прежней к новой (меряем через computed height — в тех же единицах, что и style.height, при любом zoom)
     let hEnd = null;
@@ -342,7 +337,7 @@
         win.style.transition = 'none'; win.style.height = '';
         fn();
         const h1 = parseFloat(getComputedStyle(win).height);
-        if (!isFinite(h0) || !isFinite(h1) || Math.abs(h1 - h0) < 1) { win.style.transition = ''; syncScroll(false); return; }
+        if (!isFinite(h0) || !isFinite(h1) || Math.abs(h1 - h0) < 1) { win.style.transition = ''; syncScroll(); return; }
         win.style.height = h0 + 'px';
         void win.offsetHeight;
         win.style.transition = '';
@@ -351,11 +346,11 @@
         hEnd = (e) => {
             if (e && (e.target !== win || e.propertyName !== 'height')) return;
             win.removeEventListener('transitionend', hEnd); hEnd = null;
-            win.style.height = ''; win.classList.remove('ru-anim'); syncScroll(false);
+            win.style.height = ''; win.classList.remove('ru-anim'); syncScroll();
         };
         win.addEventListener('transitionend', hEnd);
         setTimeout(() => { if (hEnd) hEnd(); }, 600);   // страховка, если transitionend не придёт
-        syncScroll(false);
+        syncScroll();
     }
     function selectTab(id, smooth) {
         if (!TABS.some(t => t.id === id)) id = 'main';
@@ -367,7 +362,7 @@
         if (same) { scrollEl.scrollTo({ top: Math.min(scrollEl.scrollTop, headBottom()), behavior: 'smooth' }); return; }
         const keepTop = Math.min(scrollEl.scrollTop, headBottom());
         const run = () => { renderPane(); scrollEl.scrollTop = keepTop; };
-        if (smooth) animateHeight(run); else { win.style.height = ''; run(); syncScroll(false); }
+        if (smooth) animateHeight(run); else { win.style.height = ''; run(); syncScroll(); }
         try { Haptics.flap(); } catch (e) {}
     }
     // низкое окно (с учётом масштаба интерфейса) — шапка компактнее, чтобы тексту оставалось место
@@ -381,7 +376,7 @@
         win.style.transition = 'none'; win.style.height = '';
         renderPane(); scrollEl.scrollTop = 0;
         void win.offsetHeight; win.style.transition = '';
-        requestAnimationFrame(() => { centerTab(false); syncTabFade(); syncScroll(false); });
+        requestAnimationFrame(() => { centerTab(false); syncTabFade(); syncScroll(); });
     }
 
     tabsEl.addEventListener('click', (e) => {
@@ -390,8 +385,8 @@
         selectTab(b.dataset.ruTab, true);
     });
     tabsEl.addEventListener('scroll', syncTabFade, { passive: true });
-    scrollEl.addEventListener('scroll', () => syncScroll(true), { passive: true });
-    window.addEventListener('resize', () => { if (!modal.classList.contains('hidden')) { syncCompact(); syncTabFade(); syncScroll(false); } });
+    scrollEl.addEventListener('scroll', syncScroll, { passive: true });
+    window.addEventListener('resize', () => { if (!modal.classList.contains('hidden')) { syncCompact(); syncTabFade(); syncScroll(); } });
     // окно открыли (ui.js снимает класс hidden) — собираем текст заново из текущих значений
     let wasOpen = !modal.classList.contains('hidden');
     new MutationObserver(() => {
