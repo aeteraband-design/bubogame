@@ -260,7 +260,7 @@ function crystalHit() {
     try { AudioFX.playHit(); Haptics.hit(); } catch (e) {}
     if (lives <= 1.0 + 1e-6) {
         lives = 0; updateLivesHUD();
-        handleRunFailure('Огонь из трубы обжёг сову — это была последняя жизнь.');
+        handleRunFailure('Сову обжёг огонь из трубы');
         return;
     }
     cityMarkDamage();

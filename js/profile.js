@@ -217,20 +217,25 @@ function profOnQuiz(ok, level) {
     } catch (e) {}
 })();
 
-// ---- слежение за полётом: вопросы, темы, попытки, победы, время ----
+// Списания считаем в момент гибели. Смена даты и ручная настройка попыток не являются поражением.
+function pfRecordAttemptLoss() {
+    pfStat('att', 1);
+    PS.best = Math.max(PS.best || 0, score);
+    pfStore(PS_KEY, PS);
+}
+
+// ---- рекорд и время в полёте ----
 (function () {
-    let lastA = null, t0 = performance.now(), saveT = 0;
+    let t0 = performance.now(), saveT = 0;
     setInterval(() => {
-        let s, a, act;
-        try { s = score; a = attempts; act = gameActive && !waitingFirstTap; } catch (e) { return; }
+        let s, act;
+        try { s = score; act = gameActive && !waitingFirstTap; } catch (e) { return; }
         const now = performance.now(), dt = Math.min(2, (now - t0) / 1000); t0 = now;
         if (s > (PS.best || 0)) { PS.best = s; pfStatsDirty = true; }
-        if (lastA !== null && a < lastA) pfStat('att', lastA - a);
         if (act && !document.hidden) {
             pfStat('time', dt);
             try { const d = todayKey(); if (PS.lastDay !== d) { PS.lastDay = d; pfStat('days', 1); } } catch (e) {}
         }
-        lastA = a;
         if (pfStatsDirty && now - saveT > 4000) { saveT = now; pfStatsDirty = false; pfStore(PS_KEY, PS); }
     }, 250);
     window.addEventListener('pagehide', () => { if (pfStatsDirty) pfStore(PS_KEY, PS); });

@@ -251,26 +251,47 @@ let attempts = MAX_ATTEMPTS;
 let score = 0;
 let lives = 3.0;
 let maxLives = ADMIN_CFG.maxLives;
-let startLives = 3.0;   // дневной бонус из лавки меняет старт следующей попытки
-let sixHeartRun = false;   // выигрыш в рулетке действует до потери попытки, даже в другом городе
-function loadHeartBonus(data) {
+let startLives = 3.0;   // старые покупки со стартом в 4 сердца действуют до смены дня
+let sixHeartRun = false;   // бонус лавки или рулетки переходит между городами до гибели
+function loadFlightBonuses(data) {
+    if (typeof data.maxStamina === 'number') maxStamina = Math.max(100, data.maxStamina);
+    if (typeof data.magicFeathersCaught === 'number') magicFeathersCaught = Math.max(0, data.magicFeathersCaught);
+    if (typeof data.featherMaxBonus === 'number') featherMaxBonus = Math.max(0, data.featherMaxBonus);
     if (typeof data.startLives === 'number') startLives = Math.max(3, Math.min(99, data.startLives));
     if (typeof data.maxLives === 'number') maxLives = Math.max(5, Math.min(99, data.maxLives));
     sixHeartRun = data.sixHeartRun === true && lives > 0;
     if (sixHeartRun) maxLives = Math.max(6, maxLives);
 }
+function canGrantSixHearts() { return !sixHeartRun && maxLives < 6; }
+function grantHeartBonus(key) {
+    // Между попытками сначала восстановить стартовый запас, как при обычном взлёте.
+    if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
+    if (key === 'hearts') {
+        sixHeartRun = true;
+        maxLives = Math.max(6, maxLives);
+        lives = maxLives;
+    } else {
+        lives = Math.min(maxLives, lives + 1);
+    }
+}
 let heartOverflow = 0;   // сердца, пойманные при полном запасе: каждые 2 → «Макс. жизнь +1»
 let zeroDay = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 let stamina = 100.0;
-// Запас сил: после FEATHERS_FOR_MAX_UP волшебных перьев за игру максимум растёт со 100 до 130%
+// Прибавки из лавки, рулетки и за перья действуют до потери попытки.
 let FEATHERS_FOR_MAX_UP = ADMIN_CFG.feathersForMax;
-let featherMaxBonus = 0;   // прибавка к максимуму сил от волшебных перьев — действует только до конца текущей попытки // каждое 4-е волшебное перо — +20% к максимуму сил (120, 140, 160...)
+let featherMaxBonus = 0;
 let maxStamina = 100;
+let magicFeathersCaught = 0;
+function resetRunStamina() {
+    magicFeathersCaught = 0;
+    featherMaxBonus = 0;
+    maxStamina = 100;
+    stamina = maxStamina;
+}
 // Чем выше сложность, тем быстрее тратятся силы (на Харде — в 2 раза быстрее)
 const STAMINA_DRAIN_BY_LEVEL = [1.0, 1.25, 1.5, 1.75, 2.15, 2.4];   // чем выше сложность, тем быстрее уходят силы (чуть сильнее, чем было)
 function staminaDrainMult() { try { return STAMINA_DRAIN_BY_LEVEL[getDifficultyIndex()] || 1; } catch (e) { return 1; } }
-let magicFeathersCaught = 0;
 let invulnerableTime = 0;
 let shieldTime = 0;
 let shieldAppearAnim = 0;
@@ -467,14 +488,11 @@ const StorageManager = {
                 if (typeof data.stamina === 'number') stamina = data.stamina;
                 hasStartedCampaign = !!data.hasStartedCampaign;
                 hasWonGame = !!data.hasWonGame;
-                if (typeof data.maxStamina === 'number') maxStamina = Math.max(100, data.maxStamina);
-                if (typeof data.magicFeathersCaught === 'number') magicFeathersCaught = data.magicFeathersCaught;
-                loadHeartBonus(data);
+                loadFlightBonuses(data);
                 if (typeof data.heartOverflow === 'number') heartOverflow = Math.max(0, Math.min(1, data.heartOverflow));
                 if (typeof data.zeroDay === 'string') zeroDay = data.zeroDay;
                 if (typeof data.playDay === 'string') playDay = data.playDay;
                 if (typeof data.rouletteSpins === 'number') rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins));
-                if (typeof data.featherMaxBonus === 'number') featherMaxBonus = Math.max(0, data.featherMaxBonus);
                 loadRoute(data);
                 if (data.settings) {
                     if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
@@ -539,7 +557,7 @@ const StorageManager = {
                         stamina = typeof data.stamina === 'number' ? data.stamina : stamina;
                         hasStartedCampaign = typeof data.hasStartedCampaign === 'boolean' ? data.hasStartedCampaign : hasStartedCampaign;
                         hasWonGame = typeof data.hasWonGame === 'boolean' ? data.hasWonGame : hasWonGame;
-                        loadHeartBonus(data);
+                        loadFlightBonuses(data);
                         if (data.route) {
                             rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins | 0));
                             loadRoute(data);

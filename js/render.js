@@ -385,7 +385,7 @@ function startOrResumeFlight() {
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры
-    // попытки закончились — стартуем новую игру с полным набором попыток
+    // Перед вылетом проверяем, сменился ли день.
     try { checkDailyReset(); } catch (e) {}
     // Если после изменения цели коллекция уже полна, финиш доступен даже без попыток.
     if (!tutorialSession && !hasWonGame && getTotalCollectedThemes() === TOTAL_THEMES) {
@@ -423,7 +423,7 @@ function startOrResumeFlight() {
 
     hasStartedCampaign = true;
     try { currentDifficultySqueeze = getDifficultyMultipliers().targetSqueeze || 0; } catch (e) {}   // трубы сразу такой ширины, как на текущем уровне (без сжатия на глазах)
-    // после потери попытки полёт продолжается с того же уровня: вопросы, темы, перья, силы и прокачанные сердца сохраняются
+    // После гибели остаются вопросы и значки. Купленные между попытками сердца уже учтены.
     if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
@@ -507,9 +507,12 @@ function startNewQuestKeepScore() {
 // Полный сброс. keepAttempts — сохранить текущее число попыток (ручной «Начать заново»); attempts — сколько попыток дать (ежедневный сброс: 1)
 function resetEntireGame(opts) {
     const o = opts || {};
-    attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; maxStamina = 100; magicFeathersCaught = 0; featherMaxBonus = 0; stamina = 100.0; hasStartedCampaign = false;
+    attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
+    if (o.keepCity) stamina = maxStamina;
+    else resetRunStamina();
     sixHeartRun = o.hearts > 0;
     if (sixHeartRun) { maxLives = Math.max(maxLives, 6); lives = o.hearts; }
+    else if (o.extraLives > 0) lives = Math.min(maxLives, startLives + o.extraLives);
     if (!o.keepCity) {
         hasWonGame = false;
         route.hazards[route.current] = null;
@@ -538,9 +541,7 @@ function resetEntireGame(opts) {
     updateHUDAll(); StorageManager.save();
 }
 
-// Попытки закончились — новая игра: прогресс сбрасывается, снова MAX_ATTEMPTS попыток (без ожидания до завтра)
-// Сутки: каждый новый день — 2 попытки и прогресс с нуля. В течение дня прогресс сохраняется; кончились попытки —
-// их можно купить в лавке (монеты — за вопросы дня), иначе ждать завтра.
+// Новый день обновляет попытки и счёт. Запас сил и бонус шести сердец не зависят от даты.
 function checkDailyReset() {
     const t = todayKey();
     if (playDay === t) return false;
@@ -548,7 +549,9 @@ function checkDailyReset() {
     playDay = t;
     if (!fresh) {
         const hearts = sixHeartRun ? lives : 0;
-        resetEntireGame({ attempts: MAX_ATTEMPTS, keepCity:true, hearts });
+        // Купленное после поражения сердце не должно пропасть, пока игрок ждёт завтрашних попыток.
+        const extraLives = Math.max(0, lives - startLives);
+        resetEntireGame({ attempts: MAX_ATTEMPTS, keepCity: true, hearts, extraLives });
     }
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     return !fresh;

@@ -5,7 +5,7 @@ const RL_SPIN_T = 15, RL_FAST_T = 2.5;     // вращение ≈15 с: 2,5 с 
 // w — вес выпадения (на 100 000 условных шансов): командные призы выпадают совсем редко
 const RL_PRIZES = {
     stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 16000, card: '+20', cardSub: 'к запасу сил',
-               title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'До конца дня запас сил увеличится на 20 единиц.' },
+               title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20 до конца попытки.' },
     hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 14000, card: '6 ЖИЗНЕЙ', cardSub: 'до конца<br>попытки',
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между городами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 22000, card: '+1', cardSub: 'жизнь',
@@ -43,7 +43,7 @@ function rwUpdateUI() {
 }
 function rwPickPrize() {
     // сердечные призы не выпадают, когда уже всё полно: +1 жизнь — при полных сердцах, «6 жизней» — если максимум уже 6
-    const keys = Object.keys(RL_PRIZES).filter(k => !((k === 'life' && lives >= maxLives) || (k === 'hearts' && maxLives >= 6))), total = keys.reduce((a, k) => a + RL_PRIZES[k].w, 0);
+    const keys = Object.keys(RL_PRIZES).filter(k => !((k === 'life' && lives >= maxLives) || (k === 'hearts' && !canGrantSixHearts()))), total = keys.reduce((a, k) => a + RL_PRIZES[k].w, 0);
     let r = Math.random() * total;
     for (const k of keys) { if (r < RL_PRIZES[k].w) return k; r -= RL_PRIZES[k].w; }
     return keys[0];
@@ -285,7 +285,7 @@ function rwPresent(record, archived=false) {
     card.style.setProperty('--tone',p.col);
     const description = {
         life:'Одно дополнительное сердце для полёта.',
-        stamina:'Максимальный запас сил увеличится на 20 единиц до конца дня.',
+        stamina:'Запас сил вырастет на 20 и сразу заполнится. Бонус останется во всех городах до конца попытки.',
         a1:'Ещё один полёт сегодня. Собранные значки останутся с тобой.',
         coins:'Можно потратить в лавке на помощь в полёте или новый облик.',
         hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся во всех городах до конца попытки.'
@@ -341,13 +341,11 @@ function claimRoulettePrize() {
     if (p.attempts) { attempts += p.attempts; updateAttemptsHUD(); }
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
-    if (key === 'hearts') {
-        sixHeartRun = true;
-        maxLives = Math.max(6, maxLives);
-        lives = maxLives;
+    if (key === 'hearts' || key === 'life') {
+        grantHeartBonus(key);
         updateLivesHUD();
+        updateStaminaHUD();
     }
-    if (key === 'life') { const base = lives <= 0.5 ? startLives : lives; lives = Math.min(maxLives, base + 1); updateLivesHUD(); }
     if (key === 'stamina') { maxStamina += 20; stamina = maxStamina; updateStaminaHUD(); }
     try { BuboStorage.setItem('bubo_last_prize', key + ':' + Date.now()); } catch (e) {}   // пригодится для будущего перехода в чат
     const win = route.draw;

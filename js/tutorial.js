@@ -341,7 +341,6 @@ function startLesson() {
             return;
         }
         currentNotice = { acknowledge };
-        next.querySelector('span').textContent = waitingFirstTap ? 'Взлететь' : 'Продолжить полёт';
         mode = 'talk';
         launch.classList.add('hidden');
         overlay.classList.add('speaking');
@@ -356,7 +355,8 @@ function startLesson() {
     function awaitFlight() {
         mode = 'ready';
         overlay.classList.remove('speaking');
-        launch.textContent = waitingFirstTap ? 'Тапни, чтобы взлететь' : 'Тапни, чтобы лететь';
+        const tap = matchMedia('(pointer: coarse)').matches ? 'Тапни' : 'Нажми';
+        launch.textContent = tap + (waitingFirstTap ? ', чтобы взлететь' : ', чтобы продолжить полёт');
         launch.classList.remove('hidden');
         canvas.focus({ preventScroll: true });
     }
@@ -372,10 +372,8 @@ function startLesson() {
         acknowledge?.();
         if (currentNotice) return;
         AudioFX.resume();
-        // Одна кнопка вместо второго обязательного тапа после каждой подсказки.
+        // Закрытие подсказки не делает взмах. Ждём отдельного касания или пробела.
         awaitFlight();
-        if (waitingFirstTap) handleTap();
-        else tutorialSession.lesson.interceptTap();
     }
 
     function freeze() {

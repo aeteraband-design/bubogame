@@ -147,7 +147,7 @@ function update() {
     if (owl.y + owl.radius > height) {
         owl.y = height - owl.radius;
         if (shieldTime <= 0 && invulnerableTime <= 0 && !shazamBusy()) {
-            handleHit('Сова упала на землю — это была последняя жизнь.');
+            handleHit('Сова упала на землю');
         } else {
             if (shieldTime > 0 && owl.vy > 0.5) shieldBump(Math.PI / 2, owl.vy / 8);
             owl.vy = -3.8; // Пружиним вверх
@@ -155,13 +155,15 @@ function update() {
     } else if (owl.y - owl.radius < 0) {
         owl.y = owl.radius;
         if (shieldTime <= 0 && invulnerableTime <= 0 && !shazamBusy()) {
-            handleHit('Сова вылетела за верхний край экрана — это была последняя жизнь.');
+            handleHit('Сова вылетела за верхний край экрана');
             owl.vy = 2.0; // Отталкиваем вниз
         } else {
             if (shieldTime > 0 && owl.vy < -0.5) shieldBump(-Math.PI / 2, -owl.vy / 8);
             owl.vy = 2.0; // Пружиним вниз
         }
     }
+
+    if (!gameActive) return;
 
     let baseSpeed = 2.24;
     baseSpeed *= diffInfo.speedMult;
@@ -232,7 +234,8 @@ function update() {
             const effectiveBottom = p.bottom + activeSqueeze;
             if (owl.x + owl.radius > p.x && owl.x - owl.radius < p.x + p.width && (owl.y - owl.radius < effectiveTop || owl.y + owl.radius > height - effectiveBottom)) {
                 if (tutorialSession) p.tutorialTouched = true;
-                handleHit('Сова врезалась в трубу — это была последняя жизнь.', 'pipe');
+                handleHit('Сова врезалась в трубу', 'pipe');
+                if (!gameActive) return;
             }
         } else if (shieldTime > 0 && invulnerableTime <= 0 && !p.shieldPass) {
             // Щит: сердца не теряются, но сквозь трубу не пролететь — сова отскакивает, щит прогибается
@@ -276,6 +279,7 @@ function update() {
     }
 
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
+    if (!gameActive) return;
     if (typeof waterUpdate === 'function') waterUpdate(currentSpeed, activeSqueeze);
     if (typeof quizUpdate2D === 'function') quizUpdate2D(currentSpeed, activeSqueeze);   // портал в квиз-мир   // эффект «Вода из труб»
     for (let i = items.length - 1; i >= 0; i--) {
@@ -383,6 +387,7 @@ function update() {
                 }
                 stamina = maxStamina;
                 updateStaminaHUD();
+                StorageManager.save();
                 Haptics.powerup();
                 it.pendingFX = { target: 'stamina', text: `Макс. силы ${ADMIN_CFG.infiniteSec}с`, color: '#00F0FF', icon: 'svg-infinite-feather' };
                 if (maxUp) setTimeout(() => showGoldBanner('Макс. сила +20%', 'fa-feather-pointed', '#38BDF8'), 900);   // уведомление внизу, над панелью тем
@@ -865,7 +870,7 @@ function handleSecretRoulette(originX, originY) {
                     AudioFX.playHit();
                     Haptics.hit();
                     try { spawnFlyingArrivalFX(originX, originY, 'other', 'Штраф: -1 Жизнь', '#EF4444', 'fa-heart-crack'); } catch (e) {}
-                    handleRunFailure('Секретная звезда дала штраф «−1 жизнь» — это была последняя жизнь.', { delay: 1500 });
+                    handleRunFailure('Секретная звезда забрала последнее сердце', { delay: 1500 });
                     return { skip: true, label: '', color: '#EF4444', icon: 'fa-heart-crack', isScoreAdd: false };
                 }
                 cityMarkDamage();
@@ -989,7 +994,7 @@ function handleSecretRoulette(originX, originY) {
     })();
 }
 
-function handleHit(cause = 'Сова врезалась в трубу — это была последняя жизнь.', source) {
+function handleHit(cause = 'Сова врезалась в трубу', source) {
     AudioFX.playHit();
     Haptics.hit();
 
@@ -1017,7 +1022,7 @@ function handleStaminaDepletion() {
     if (lives <= 1.5 && !tutorialSession) {
         lives = 0;
         updateLivesHUD();
-        handleRunFailure('У совы закончились силы — это была последняя жизнь.');
+        handleRunFailure('У совы закончились силы');
         return;
     }
 
@@ -1067,16 +1072,26 @@ function triggerOwlFeatherExplosion() {
 }
 
 function handleRunFailure(reason, opts) {
-    cityMarkDamage(true);
-    if (sixHeartRun) {
-        sixHeartRun = false;
-        maxLives = ADMIN_CFG.maxLives;
-        lives = 0;
-        updateLivesHUD();
-    }
+    if (!gameActive || tutorialSession) return;
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;
+    cityMarkDamage(true);
+    lives = 0;
+    if (sixHeartRun) {
+        sixHeartRun = false;
+        maxLives = ADMIN_CFG.maxLives;
+    }
+    resetRunStamina();
+    if (attempts > 0) {
+        attempts--;
+        pfRecordAttemptLoss();
+    }
+    if (attempts === 0 && !zeroDay) zeroDay = todayKey();
+    // Вне полёта save() сразу записывает результат, даже если закрыть игру во время анимации.
+    StorageManager.save();
+    updateLivesHUD();
+    updateStaminaHUD();
     clearAllBuffs();
     triggerOwlFeatherExplosion();
     Haptics.death();
@@ -1085,10 +1100,7 @@ function handleRunFailure(reason, opts) {
     AudioFX.stopMusic();
 
     setTimeout(() => {
-        attempts = Math.max(0, attempts - 1);
-        if (attempts <= 0 && !zeroDay) zeroDay = todayKey();
-        StorageManager.save();
-
+        if (gameActive || waitingFirstTap) return;
         // Если за это время игрок уже вышел в главное меню — экран поражения не показываем
         const startScreenEl = document.getElementById('startScreen');
         if (startScreenEl && !startScreenEl.classList.contains('hidden')) {
@@ -1108,26 +1120,21 @@ function showGameOverScreen(reason) {
     if ($('finalScore')) $('finalScore').innerText = score;
     if ($('finalTokens')) $('finalTokens').innerText = `${totalItems}/${TOTAL_THEMES}`;   // без пробелов — влезает и 120/120
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
-    if ($('gameOverReason')) $('gameOverReason').innerText = reason;
-    let lvlName = '';
-    try { lvlName = getDifficultyMultipliers().level; } catch (e) {}
+    $('finalAttemptsLabel').textContent = ruPlural(attempts, ['попытка', 'попытки', 'попыток']);
+    $('finalTokensLabel').textContent = ruPlural(TOTAL_THEMES, ['значок', 'значка', 'значков']);
+    $('finalScoreLabel').textContent = ruPlural(score, ['вопрос', 'вопроса', 'вопросов']);
+    $('gameOverReason').textContent = reason;
+    const lvlName = getDifficultyMultipliers().level;
     const has = attempts > 0;
     if ($('gameOverTitle')) $('gameOverTitle').innerText = has ? 'ПОПЫТКА ПОТЕРЯНА' : 'ПОПЫТКИ ЗАКОНЧИЛИСЬ';
-    if ($('gameOverSubtext')) $('gameOverSubtext').innerText = has ? 'Списана 1 попытка' : 'Списана последняя попытка';
     const modalEl = $('gameOverModal');
     if (modalEl) modalEl.classList.toggle('go-none', !has);
     if ($('goIcon')) $('goIcon').className = 'fa-solid ' + (has ? 'fa-heart-crack' : 'fa-hourglass-end');
-    const info = $('gameOverInfo');
-    if (info) {
-        info.classList.toggle('go-warn', !has);
-        info.innerHTML = has
-            ? `<div class="go-ii"><i class="fa-solid fa-floppy-disk"></i></div><div><b>Прогресс сохранён</b>Продолжите с того же места${lvlName ? ` — сложность <span class="go-lvl">${lvlName}</span>` : ''}. Темы, вопросы, перья и силы остаются.</div>`
-            : `<div class="go-ii"><i class="fa-solid fa-triangle-exclamation"></i></div><div><b>Попытки на сегодня закончились</b>Значки и открытые города сохранятся. Завтра попытки обновятся. Дополнительную попытку можно купить в лавке.</div>`;
-    }
+    $('gameOverNext').textContent = has
+        ? `Сложность «${lvlName}» · Силы 100%`
+        : 'Новые попытки появятся завтра';
     const contBtn = $('continueAttemptBtn'), restartBtn = $('restartFromGameOverBtn'), homeBtn = $('gameOverHomeBtn'), okBtn = $('gameOverOkBtn');
     if (contBtn) contBtn.classList.toggle('hidden', !has);
-    if ($('continueAttemptTitle')) $('continueAttemptTitle').innerText = 'ПРОДОЛЖИТЬ';
-    if ($('continueAttemptSub')) $('continueAttemptSub').innerText = `ОСТАЛОСЬ ПОПЫТОК: ${attempts}`;
     if (restartBtn) restartBtn.classList.add('hidden');
     if (homeBtn) homeBtn.classList.toggle('hidden', !has);
     if (okBtn) okBtn.classList.toggle('hidden', has);
