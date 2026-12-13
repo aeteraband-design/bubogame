@@ -485,19 +485,6 @@ const StorageManager = {
                 }
             }
         } catch(e) {}
-        if (mapPreview.active) {
-            route = freshRoute();
-            route.unlocked = CITIES.length - 1;
-            collected = topicFlight();
-            attempts = 99;
-            lives = startLives = 3;
-            stamina = maxStamina;
-            hasWonGame = false;
-            rouletteSpins = 0;
-            zeroDay = '';
-            playDay = todayKey();
-            if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
-        }
         try { snapProgressVisuals(); } catch (e) {}   // луна и музыка сразу в положении сохранённого прогресса
     },
 

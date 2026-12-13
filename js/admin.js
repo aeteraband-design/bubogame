@@ -150,9 +150,12 @@
         const rows = ROWS[tab];
         let h = '';
         if (tab === 'game') {
-            h += `<div class="adm-actions"><button style="grid-column:1/-1" data-g="maps" aria-pressed="${mapPreview.active}">
-                <i class="fa-solid fa-map"></i>${mapPreview.active ? 'Вернуть обычный маршрут' : 'Открыть все карты'}</button></div>
-                <p style="font-size:12px;text-align:center">${mapPreview.active ? 'Проверка карт включена. При перезагрузке вернётся обычный маршрут.' : 'Обычный маршрут. Проверка откроется без сохранения результатов.'}</p>
+            h += `<div class="adm-actions">
+                <button type="button" data-g="maps" aria-live="polite">
+                    <i class="fa-solid fa-map"></i><span></span><b></b>
+                </button>
+                <p class="adm-map-error" role="alert" hidden>Не удалось сохранить доступ к картам. Попробуй ещё раз.</p>
+            </div>
                 <div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
                 <button data-g="coins"><i class="fa-solid fa-coins"></i>+1 000 монет</button>
                 <button data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень</button>
@@ -167,6 +170,14 @@
         tabsEl.closest('.adm-panel').scrollTop = 0;
     }
     function renderStats() {
+        const maps = body.querySelector('[data-g="maps"]');
+        if (maps) {
+            const allOpen = route.unlocked >= CITIES.length - 1;
+            maps.disabled = allOpen;
+            maps.querySelector('i').className = 'fa-solid ' + (allOpen ? 'fa-check' : 'fa-map');
+            maps.querySelector('span').textContent = allOpen ? 'Все карты открыты' : 'Открыть все карты';
+            maps.querySelector('b').textContent = (route.unlocked + 1) + ' из ' + CITIES.length;
+        }
         const stats = body.querySelector('.adm-stats');
         if (stats) stats.innerHTML = [['Монеты', pfFmt(coinsGet())],['Уровень', PG.lvl],['Вращения',rouletteSpins]]
             .map(([label,n]) => `<div><span>${label}</span><b>${n}</b></div>`).join('');
@@ -271,7 +282,7 @@
         let fresh = false;
         try {
             const d = typeof quizDay === 'function' ? quizDay() : { ids: [] };
-            fresh = attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !d.ids.length && !d.cur && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
+            fresh = !route.unlocked && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !d.ids.length && !d.cur && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
         } catch (er) {}
         ab.disabled = fresh;
         ab.style.opacity = fresh ? '.4' : ''; ab.style.pointerEvents = fresh ? 'none' : ''; ab.style.filter = fresh ? 'saturate(.4)' : '';
@@ -281,14 +292,21 @@
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-g]'); if (!b || tab !== 'game') return;
         if (BuboStorage.getItem(AUTH) !== '1') return;
-        if (b.dataset.g === 'maps') return mapPreview.toggle();
-        if (b.dataset.g === 'lvl') profAdminLevel();
+        if (b.dataset.g === 'maps') {
+            if (gameActive || tutorialSession || route.unlocked >= CITIES.length - 1) return;
+            const previous = route.unlocked;
+            route.unlocked = CITIES.length - 1;
+            const saved = StorageManager.saveLocal();
+            if (!saved) route.unlocked = previous;
+            else StorageManager.saveRemote();
+            body.querySelector('.adm-map-error').hidden = saved;
+        } else if (b.dataset.g === 'lvl') profAdminLevel();
         else if (b.dataset.g === 'coins') { coinsAdd(1000); pfPlateCoins(); }
         else if (b.dataset.g === 'spin1' || b.dataset.g === 'spin5') {
             rouletteSpins = Math.min(99, rouletteSpins + (b.dataset.g === 'spin5' ? 5 : 1));
             rwUpdateUI();
             StorageManager.save();
-        } else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); if (mapPreview.active) location.reload(); return; }
+        } else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); return; }
         renderStats();
         admResetSync();
     });

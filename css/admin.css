@@ -107,6 +107,13 @@
 #adminModal .adm-stats div:first-child b,#adminModal [data-g=coins] i{color:#ffd054}
 #adminModal .adm-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;border:1px solid #7443b6;background:#361460;color:white;border-radius:12px;font:800 12px Onest,sans-serif}
 #adminModal .adm-actions button:active,#adminModal #admReset[aria-expanded=true]{background:#67349c}
+#adminModal .adm-actions [data-g=maps]{grid-column:1/-1;padding:0 10px;gap:8px}
+#adminModal [data-g=maps] span{flex:1;text-align:left;font-weight:800}
+#adminModal [data-g=maps] i{color:#d8baff}
+#adminModal [data-g=maps] b{color:#eadcff;font:800 12px/1 Onest,sans-serif}
+#adminModal [data-g=maps]:disabled{opacity:1;background:#15343d;border-color:#38897e;color:#a6f9dc}
+#adminModal [data-g=maps]:disabled :is(i,b){color:inherit}
+#adminModal .adm-map-error{grid-column:1/-1;color:#ffbecf;text-align:center;font:700 12px/1.35 Onest,sans-serif}
 #adminModal .adm-actions [data-g=out]{grid-column:1/-1;background:transparent;color:#d6b7ff;border-color:#70449a80}
 #adminModal .adm-resets button{font-size:10px;letter-spacing:0}
 #adminModal .adm-prev,#adminModal .adm-effs,#adminModal .adm-prev-reset{flex-shrink:0}

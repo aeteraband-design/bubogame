@@ -63,7 +63,7 @@ function syncCityMenu() {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);
         cityButton.innerHTML=`<img alt="" width="300" height="162">
-            <span class="city-caption"><small>${mapPreview.active?'ТЕСТ · ':''}КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
+            <span class="city-caption"><small>КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
             <span class="city-score">${status}</span><i class="fa-solid fa-chevron-right"></i>`;
         cityPreview(cityButton,route.current);
     }
