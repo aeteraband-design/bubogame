@@ -61,7 +61,7 @@ button.qp-shot{cursor:zoom-in}
 #qzWin:has(.qd-path) .qz-top{gap:6px}
 .qd-wallet,.qd-total,.qd-prize b{display:flex;align-items:center;gap:5px;color:#ffda79;font-size:15px;font-weight:850}
 .qd-wallet{position:absolute;top:20px;left:19px}
-.qd-sub{text-align:center;color:#d6c6ef;font-size:13px;font-weight:650;margin-top:-8px}
+.qd-sub{text-align:center;color:#d6c6ef;font-size:13px;font-weight:650;margin-top:7px}
 .qd-path{display:grid;grid-template-columns:1fr 27% 1fr;align-items:start;padding:5px 0;text-align:center;color:#d9caee;font-size:12px;font-weight:600}
 .qd-ring{position:relative;width:80px;height:80px;display:grid;place-items:center;margin:auto;color:#80659f}
 .qd-ring svg{position:absolute;inset:0;width:100%}

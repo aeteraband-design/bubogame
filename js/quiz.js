@@ -500,10 +500,12 @@ function qzBuild() {
     });
     return qzRoot;
 }
-function qzHead() {
+function qzHead(subtitle = '') {
     return '<div class="qz-top"><div class="qz-emb2"><div class="qz-glow"></div><div class="qz-ring"></div><div class="qz-core"><i class="fa-solid fa-comments"></i></div>'
         + [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="qz-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('') + '</div>'
-        + '<div class="qz-title2"><b>ВОПРОСЫ ДНЯ</b>' + (['intro','ready','pick','done'].includes(QS.phase) ? qzPhotoLink() : '<span>Отвечай и зарабатывай монеты и опыт</span>') + '</div></div>';
+        + '<div class="qz-title2"><b>ВОПРОСЫ ДНЯ</b>'
+        + (subtitle ? `<div class="qd-sub">${subtitle}</div>` : '')
+        + (['intro','ready','pick','done'].includes(QS.phase) ? qzPhotoLink() : '<span>Отвечай и зарабатывай монеты и опыт</span>') + '</div></div>';
 }
 
 // Сохраняем ранее выданный доступ до конца его срока.
@@ -606,8 +608,8 @@ function qzRenderReady() {
         buttons = `<button class="btn-bubo qz-btn" data-qa="${resume?'go':'pick'}"><i class="fa-solid fa-play"></i>${resume?'ПРОДОЛЖИТЬ':'ВЫБРАТЬ ТЕМУ'}</button>`;
     }
     const firstSize = d.start || d.limit;
-    body.innerHTML = qzHead() + `<div class="qd-wallet">${QZ_COIN} ${qzCoinsTotal()}</div>
-        <div class="qd-sub">${subtitle}</div><div class="qd-path">
+    body.innerHTML = qzHead(subtitle) + `<div class="qd-wallet">${QZ_COIN} ${qzCoinsTotal()}</div>
+        <div class="qd-path">
         ${qzApproach(1,d.res.slice(0,firstSize),firstSize,false,false)}
         ${middle}
         ${qzApproach(2,d.res.slice(firstSize),second?d.limit:qzSizeForLevel(),!second,late)}
