@@ -36,6 +36,8 @@ topicChoices.addEventListener('click',e=>{
     if (!e.detail) topicChoices.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
 function renderTopicChoices(c) {
+    const month=goldMonth();
+    document.querySelector('#monthBtn b').textContent=month.topics.length+'/24';
     const key=[route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].best)].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
@@ -72,7 +74,7 @@ function syncCityMenu() {
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
-        sub.textContent='ТЕМА ПРОЙДЕНА';
+        sub.textContent=route.gold.pending?'ЗОЛОТОЕ ВРАЩЕНИЕ':'ТЕМА ПРОЙДЕНА';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
     else if (!count && !isFlightPaused && attempts>0) label.textContent='НАЧАТЬ ПОЛЁТ';
@@ -140,14 +142,14 @@ function openCities(afterPrize=false) {
     document.getElementById('closeCitiesBtn').focus({preventScroll:true});
 }
 function cityUnlockHint(i) {
-    if (route.pending) return '<b>Забери приз в рулетке.</b>После этого можно продолжить маршрут.';
-    return '<b>Пройди одну тему на карте «'+CITIES[i-1].name+'».</b>Затем забери приз в рулетке.';
+    if (route.pending) return '<b>Заверши получение награды.</b>После этого можно продолжить маршрут.';
+    return '<b>Пройди одну тему на карте «'+CITIES[i-1].name+'».</b>Забери приз или сохрани золотое вращение.';
 }
 function renderCities() {
     cityList.innerHTML=CITIES.map((c,i)=>{
         const locked=i>route.unlocked, done=route.records[i].best>0;
         const n=c.topics.filter(topicAvailable).length;
-        const status=locked ? (route.pending && i===route.unlocked+1 ? 'Забери приз в рулетке' : 'Пройди «'+CITIES[i-1].name+'»') :
+        const status=locked ? (route.pending && i===route.unlocked+1 ? 'Заверши получение награды' : 'Пройди «'+CITIES[i-1].name+'»') :
             'Открыто тем '+n+' из '+c.topics.length;
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const mark=done?'circle-check':i===route.current?'location-dot':'circle';
@@ -175,10 +177,10 @@ function renderCities() {
 }
 function syncCityChoice(){
     const hint=document.getElementById('cityHint');
-    hint.textContent=route.pending ? 'Забери приз за пройденную тему, чтобы продолжить.' :
+    hint.textContent=route.pending ? 'Заверши получение награды, чтобы продолжить.' :
         isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы сохранятся.' :
         route.unlocked===CITIES.length-1 ? 'Все карты открыты. Выбери карту, а затем тему в меню.' :
-        'Пройди одну тему и забери приз в рулетке, чтобы открыть следующую карту.';
+        'Пройди одну тему и забери приз или сохрани золотое вращение.';
     for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){
         card.setAttribute('aria-pressed',String(Number(card.dataset.city)===cityChoice));
     }

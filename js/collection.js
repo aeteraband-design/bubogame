@@ -1,4 +1,4 @@
-// Коллекция не участвует в подборе вопросов. В «Обо всём» по-прежнему играет вся база.
+// Стартовые карточки и награды за полёты образуют единый банк викторины.
 function qzCollectionLink() {
     return '<button type="button" class="qc-link" data-qa="collection"><i class="fa-solid fa-book-open"></i>Моя коллекция<i class="fa-solid fa-chevron-right"></i></button>';
 }
@@ -29,6 +29,7 @@ function qzCollectionData() {
         if (seen.has(q.id)) t.played.push(q);
     }
     const keep = [];
+    const starter={s:4,l:3,m:2,x:1};
     for (const [id, t] of topics) {
         if (!t.total) { topics.delete(id); continue; }
         // В старом маршруте у уже открытой темы не было отдельного счётчика побед.
@@ -38,12 +39,18 @@ function qzCollectionData() {
         t.played.sort((a, b) => seen.get(b.id) - seen.get(a.id));
         t.next = 0;
         for (const lv of t.levels) {
-            const n = Math.min(lv.pool.length, wins * 6);
-            const cards = lv.pool.filter(q => awarded.has(q.id))
-                .concat(lv.pool.filter(q => !awarded.has(q.id))).slice(0, n);
+            const n = Math.min(lv.pool.length, starter[lv.id]+wins*6);
+            const cards=lv.pool.filter(q=>awarded.has(q.id));
+            const free=lv.pool.filter(q=>!awarded.has(q.id));
+            // Перемешиваем типы заданий, чтобы иллюстрации попадались с самого начала.
+            const photos=free.filter(q=>q.photo), texts=free.filter(q=>!q.photo);
+            while(cards.length<n){
+                const photo=photos.length && (!texts.length || cards.length%6===2);
+                cards.push((photo?photos:texts).shift());
+            }
             t.cards.push(...cards);
             keep.push(...cards.map(q => q.id));
-            t.next += Math.min(6, lv.pool.length - n);
+            t.next += Math.min(6, lv.pool.length - cards.length);
         }
     }
     const next = JSON.stringify(keep);
@@ -81,7 +88,7 @@ function qzOpenCollection() {
                 <div><b>${played}</b>Сыграно</div>
                 <div><b>${QUIZ_QUESTIONS.length}</b>В базе</div>
             </div>
-            <p class="qc-info">Каждый финиш даёт до <b>24 карточек</b>, по 6 на уровень. В «Обо всём» доступны все темы.</p>
+            <p class="qc-info">На старте по 10 карточек в каждой теме. Каждый финиш добавляет до <b>24 карточек</b>. Вопросы общие для всех режимов.</p>
             <div class="qc-cols"><span>Темы</span><span>Собрано</span><span>Сыграно</span></div>
             <div class="qc-list">${[...topics.values()].map(t =>
                 `<button type="button" class="qc-row" style="--qc:${t.col}" data-qc="topic" data-qc-topic="${t.id}">

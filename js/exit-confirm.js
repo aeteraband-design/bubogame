@@ -106,6 +106,8 @@
     const quizTrap = () => { try { return typeof QS !== 'undefined' && (QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'pick'); } catch (e) { return false; } };
 
     function onBack() {
+        const dialog=document.querySelector('dialog.gold-dialog[open]');
+        if(dialog){dialog.close();arm();return;}
         if (window.BuboTutorial?.back()) { arm(); return; }
         // идёт вопрос — назад не работает (js/quiz.js сам возвращает запись)
         if (quizTrap() && vis('quizModal')) return;

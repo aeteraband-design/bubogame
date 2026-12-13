@@ -29,7 +29,7 @@ function freshRoute() {
         layout:3, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
         flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0]}])),
-        pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
+        gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
 let route = freshRoute();
@@ -110,14 +110,16 @@ function loadRoute(data) {
             next.run=[1,2,3].includes(f.run)?f.run:3;
             next.points=FlightScore.restore(f.points,next.question);
             next.bestScore=next.wins ? Math.min(FlightScore.max,Math.max(0,f.bestScore|0)) : 0;
-            next.best=Math.max(FlightScore.stars(next.bestScore),Math.min(3,f.best|0));
+            next.best=Math.max(FlightScore.stars(next.bestScore,false),Math.min(3,f.best|0));
             next.newOutfit=!!(prev.pending && f.newOutfit);
             const h=f.hazard;
             if (Array.isArray(h?.plan) && h.plan.length<=12 && h.plan.every(p=>
                 Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
         }
     } else migrateOldRoute(prev,data);
+    route.gold=goldRestore(prev?.gold);
     route.pending=!!prev?.pending;
+    route.gold.pending=route.pending && !!prev?.gold?.pending;
     if (route.pending) {
         route.pendingId=modern ? prev.pendingId : LEGACY_CITIES[prev.current]?.id;
         if (!Object.hasOwn(CITY_CATALOG,route.pendingId)) route.pendingId=CITIES[route.current].id;
@@ -126,13 +128,13 @@ function loadRoute(data) {
     const parseWin = win => {
         if (typeof win?.key!=='string' || !Number.isFinite(win.at) || !Number.isFinite(new Date(win.at).getTime())) return null;
         const city=Number.isInteger(win.city)?LEGACY_CITIES[win.city]?.id:win.city;
-        return city===null || Object.hasOwn(CITY_CATALOG,city) ? {key:win.key,at:win.at,city} : null;
+        return city===null || Object.hasOwn(CITY_CATALOG,city) ? {key:win.key,at:win.at,city,gold:!!win.gold} : null;
     };
     route.history=Array.isArray(prev?.history)?prev.history.map(parseWin).filter(Boolean):[];
     route.draw=parseWin(prev?.draw);
     collected=topicFlight();
     hasWonGame=collected.question===FLIGHT_GOAL && collected.wins>0;
-    if (route.pending && !route.prize && !route.draw) rouletteSpins=Math.max(1,rouletteSpins);
+    if (route.pending && !route.gold.pending && !route.prize && !route.draw) rouletteSpins=Math.max(1,rouletteSpins);
     if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
 }
 function applyCityTopics() {
@@ -166,7 +168,10 @@ function cityFinish() {
     route.pendingId=CITIES[route.current].id;
     route.pending = true;
     route.prize = null;
-    rouletteSpins++;
+    const g=goldMonth();
+    g.pending=!g.topics.includes(selectedTopic());
+    if (g.pending) g.topics.push(selectedTopic());
+    else rouletteSpins++;
     hasWonGame = true;
     stamina = maxStamina;
     lives = Math.max(startLives, lives);
@@ -200,6 +205,7 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
 function cityClaimed() {
     if (!route.pending) return false;
     route.pending = false;
+    route.gold.pending=false;
     topicFlight().newOutfit=false;
     route.prize = null;
     const completed=route.ids.indexOf(route.pendingId);

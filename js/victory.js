@@ -67,6 +67,7 @@ function showCityResult() {
             sheet=buildFlightDetails(data,c,topic,f);
             win.append(sheet);
         }
+        document.getElementById('pfLvUp')?.remove();
         sheet.hidden=false;
         win.classList.add('show-details');
         win.scrollTop=sheet.querySelector('.sheet-scroll').scrollTop=0;
@@ -88,12 +89,14 @@ function showCityResult() {
     requestAnimationFrame(animate);
 }
 
-function buildFlightDetails({base,earned,extra,bonus,total,stars},c,topic,f) {
+function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic,f) {
     const {thresholds,max,baseMax,bonusMax}=FlightScore;
     const city=FlightScore.city(c), fmt=pfFmt;
-    const percent=total*100/max, next=thresholds[stars]-total;
-    const hint=stars===3?'Все три звезды твои!':
-        `До ${stars===1?'второй':'третьей'} звезды ещё <strong>${fmt(next)}</strong> очков`;
+    const percent=total*100/max;
+    const hint=stars===3?'Все три звезды твои!':stars===1?
+        `До второй звезды ещё <strong>${fmt(thresholds[1]-total)}</strong> очков`:'Для третьей звезды';
+    const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
+        role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
      ['circle-question','Знаки вопроса','За каждый из 24 собранных знаков. Прогресс сохраняется между попытками.'],
      ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
@@ -132,6 +135,11 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars},c,topic,f) {
                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15.4 8.5 22.5 9.6 17.4 14.7 18.5 22 12 18.5 5.5 22 6.6 14.7 1.5 9.6 8.6 8.5Z"/></svg><span>${fmt(t)}</span></div>`).join('')}
             </div>
             <div class="hint">${hint}</div>
+            ${stars===1?'<div class="hint third-goal">Для третьей звезды</div>':''}
+            <div class="star-conditions">
+                ${condition(total>=thresholds[2],stars===2 && total<thresholds[2] ? 'Ещё '+fmt(thresholds[2]-total)+' очков' : fmt(thresholds[2])+' очков')}
+                ${condition(noLoss,'Без потери попытки')}
+            </div>
         </div>
         <div class="sheet-scroll">
             ${group('За полёт',earned,baseMax)}

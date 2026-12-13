@@ -62,6 +62,10 @@ function drawParticleList(list) {
             ctx.globalAlpha = 1;
             return;
         }
+        if(pt.sprite){
+            drawFlapGlyph(ctx,pt.sprite,pt.x,pt.y,pt.size,pt.angle+(.65-pt.alpha)*.42,pt.alpha);
+            return;
+        }
         if (pt.isRing) {
             ctx.save();
             ctx.globalAlpha = Math.max(0, pt.alpha);
@@ -406,9 +410,9 @@ function initMenuScenery() {
     gameActive = false;
 }
 
-function startOrResumeFlight() {
+function startOrResumeFlight(confirmed=false) {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
-    if (!tutorialSession && route.pending) { openRoulette({}); return; }
+    if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры
@@ -419,6 +423,7 @@ function startOrResumeFlight() {
         cityFinish(); triggerVictory(); return;
     }
     if (attempts <= 0) { returnToHome(); openAttemptNext(); return; }
+    if (!tutorialSession && !confirmed && !isFlightPaused && goldWarn()) return;
     if (hasWonGame) startNewQuestKeepScore();
     snapProgressVisuals();
     AudioFX.resume();

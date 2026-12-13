@@ -38,23 +38,53 @@ const RL_PRIZES = {
     discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 2, card: '−50%', cardSub: 'для всей команды',
                title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% для команды. Пока только карточка в истории.' }
 };
-const RL_PATTERN = ['coins100','shield','hearts','bar','coins150','speed','life','pass',
-    'stamina','coins','shazam','a1','pass4','slow','coins100','discTeam','shield',
-    'coins150','stamina','passTeam','coins','a1'];
+for(const [id,[title,card,icon,col]] of Object.entries(GOLD_ITEMS)){
+    RL_PRIZES[id]={title,card,icon,col,cardSub:'в гардероб',sub:'Эксклюзив',desc:'Предмет останется в гардеробе. Его можно надеть в профиле.',look:true,w:0};
+}
+const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p])=>p.w&&!Object.hasOwn(GOLD_FUND,id)).map(([id,p])=>[id,p.w]));
+// В обычной рулетке освободившиеся 0,1% уходят в монеты.
+NORMAL_WEIGHTS.coins150+=100;
+let RL_PATTERN=Object.keys(NORMAL_WEIGHTS);
+function rwBalance(){return rw.gold?goldCount():rouletteSpins;}
+function rwMode(gold){
+    rwUnflip();
+    rw.gold=gold;
+    rw.vel=0;rw.drag=null;
+    const profile=pfGet();
+    rw.month=goldStamp();
+    RL_PATTERN=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).filter(key=>
+        !profile?.ownedLooks?.includes(key) && (!rwPhysical(key)||goldRemaining(key)>0));
+    rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
+    rwEl('rwWindow').classList.toggle('is-gold',gold);
+    rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
+        (route.gold.pending && !goldCanSave() && !route.draw?'Запас полон. Крути новое вращение. Призы на квиз и в бар — тестовые карточки.':'За первый финиш в теме за месяц. Проходки и сертификаты — тестовые карточки.'):
+        'За повторные финиши и покупки в лавке. Здесь только игровые бонусы.';
+    rwBuildWheel();
+    rwUpdateUI();
+}
 const RW_GAP = 14;     // промежуток между карточками
 const rw = { spinning: false, prize: null, pos: 0, pitch: 130, cw: 120, pool: [], N: 0, vw: 300, drag: null, vel: 0, resumeAt: 0, idleRAF: 0, lastT: 0 };
 const rwEl = (id) => document.getElementById(id);
 
 function rwUpdateUI() {
-    const n = rouletteSpins;
+    const n = rwBalance(), all=rouletteSpins+goldCount();
     const badge = rwEl('rwMenuBadge'), btn = rwEl('openRouletteBtn');
-    if (badge) { badge.innerText = String(n); badge.classList.toggle('hidden', n <= 0); }
-    if (btn) btn.classList.toggle('has-spins', n > 0);
+    if (badge) { badge.innerText = String(all); badge.classList.toggle('hidden', all <= 0); }
+    if (btn) {
+        btn.classList.toggle('has-spins', all > 0);
+        btn.classList.toggle('has-gold', goldCount()>0);
+    }
+    for(const mode of document.querySelectorAll('[data-wheel]')){
+        const gold=mode.dataset.wheel==='gold';
+        mode.setAttribute('aria-pressed',String(gold===!!rw.gold));
+        mode.disabled=!!(route.pending||rw.spinning||route.draw);
+        mode.textContent=(gold?'Золотая · '+goldCount():'Обычная · '+rouletteSpins);
+    }
     const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(n);
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', n > 0);
     const spin = rwEl('rwSpinBtn'), lbl = rwEl('rwSpinLabel'), sub = rwEl('rwSpinSub');
-    if (spin && lbl && !rw.spinning) { spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ПОПЫТОК ВРАЩЕНИЯ'; }
-    const later = rwEl('rwLaterLabel'); if (later) later.innerText = 'В ГЛАВНОЕ МЕНЮ';
+    if (spin && lbl && !rw.spinning) { spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ВРАЩЕНИЙ'; }
+    const later = rwEl('rwLaterLabel'); if (later) later.innerText = goldCanSave()?'СОХРАНИТЬ НА ПОТОМ':'В ГЛАВНОЕ МЕНЮ';
 }
 // Недоступный приз меняется на монеты до вращения. История и анимация показывают итог.
 function rwAvailablePrize(key) {
@@ -69,13 +99,15 @@ function rwAvailablePrize(key) {
     return key;
 }
 function rwPickPrize() {
-    const keys = Object.keys(RL_PRIZES);
-    let r = Math.random() * keys.reduce((a,k)=>a+RL_PRIZES[k].w,0);
-    for (const k of keys) {
-        r -= RL_PRIZES[k].w;
-        if (r<0) return rwAvailablePrize(k);
+    const weights=rw.gold?GOLD_WEIGHTS:NORMAL_WEIGHTS;
+    let r=Math.random()*100000;
+    for(const [key,weight] of Object.entries(weights)){
+        r-=weight;
+        if(r>=0)continue;
+        if(rw.gold && ((rwPhysical(key)&&!goldRemaining(key)) || (RL_PRIZES[key].look&&pfGet()?.ownedLooks?.includes(key))))return 'coins';
+        return rwAvailablePrize(key);
     }
-    return 'coins100';
+    return rw.gold?'coins':'coins100';
 }
 const rwDetails = {
     shield:'Удар о трубу отбросит сову, но сердца останутся целы.',
@@ -92,7 +124,7 @@ const rwDetails = {
 };
 function rwCardInner(k) {
     const p = RL_PRIZES[k];
-    const info = rwPhysical(k) ? (k==='bar'?'1 000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Пока доступна только карточка в истории.' : rwDetails[k];
+    const info = rwPhysical(k) ? (k==='bar'?'1 000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Тестовая карточка. Осталось: '+goldRemaining(k)+'.' : rwDetails[k] || p.desc;
     return `<div class="rw-flip">
         <div class="rw-front" data-prize="${k}"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
         <div class="rw-back-face">
@@ -127,7 +159,7 @@ function rwLayout() {
     rw.ch = ch;
     const old = rw.pitch;
     rw.cw = cwd; rw.pitch = cwd + RW_GAP;
-    if (!rw.spinning && old > 0) rw.pos = (rw.pos + oldW/2) * rw.pitch / old - W/2;
+    if (old > 0) rw.pos = (rw.pos + oldW/2) * rw.pitch / old - W/2;
     win.style.height = 'auto';
     win.style.justifyContent = 'flex-start';
     const headPad = parseFloat(getComputedStyle(win.querySelector('.rwp-head') || win).paddingTop) || 0;
@@ -148,7 +180,7 @@ function rwLayout() {
     } catch (e) {}
 }
 {
-    const relayout = () => { const m = rwEl('rouletteModal'); if (m && !m.classList.contains('hidden') && !rw.spinning) rwLayout(); };
+    const relayout = () => { const m = rwEl('rouletteModal'); if (m && !m.classList.contains('hidden')) rwLayout(); };
     window.addEventListener('resize', relayout);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
     try { new ResizeObserver(relayout).observe(document.getElementById('gameContainer') || document.body); } catch (e) {}
@@ -246,7 +278,7 @@ function openRoulette(opts) {
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     m.classList.remove('hidden');
     if (AudioFX.mode !== 'victory') AudioFX.setMode('victory', { fade: true });   // в рулетке — её музыка (и когда зашли из меню)
-    rwUpdateUI();
+    rwMode(route.draw ? !!route.draw.gold : route.pending ? route.gold.pending : opts?.gold ?? (goldCount()>0||!rouletteSpins));
     rw.wave = null; rw.nextWave = performance.now() + 2500;
     if (!rw.pos) rw.pos = Math.random() * RL_PATTERN.length * rw.pitch;
     rwEl('rwWindow').inert=false;
@@ -264,13 +296,18 @@ function closeRoulette() {
     if (AudioFX.mode === 'victory' || AudioFX._pendMode === 'victory') AudioFX.setMode('menu', { fade: true });
 }
 function spinRoulette() {
-    if (rw.spinning || rw.prize || route.draw || rouletteSpins <= 0) return;
+    if (rw.spinning || rw.prize || route.draw || rwBalance() <= 0) return;
     const viewport = rwEl('rwReel'); if (!viewport) return;
     AudioFX.resume();
+    if(rw.gold && rw.month!==goldStamp())rwMode(true);
     const prizeKey = rwPickPrize();
-    rouletteSpins--;
+    if(rw.gold){
+        if(!route.gold.pending)route.gold.stock--;
+        goldMonth().spent++;
+    }else rouletteSpins--;
     if (route.pending) route.prize = prizeKey;
-    route.draw = {key:prizeKey,at:Date.now(),city:route.pendingId};
+    route.draw = {key:prizeKey,at:Date.now(),city:route.pendingId,gold:rw.gold};
+    StorageManager.saveLocal();
     StorageManager.save();
     rwUnflip();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
@@ -279,9 +316,7 @@ function spinRoulette() {
     if (spin) spin.disabled = true;
     if (lbl) lbl.innerText = 'КРУТИТСЯ...';
     if (sub2) sub2.innerText = 'УДАЧИ!';
-    const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(rouletteSpins);
-    const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', rouletteSpins > 0);
-    const badge = rwEl('rwMenuBadge'); if (badge) { badge.innerText = String(rouletteSpins); badge.classList.toggle('hidden', rouletteSpins <= 0); }
+    rwUpdateUI();
     rwLayout();
     const idxs = RL_PATTERN.map((k, i) => k === prizeKey ? i : -1).filter(i => i >= 0);
     const target = idxs[Math.floor(Math.random() * idxs.length)];
@@ -305,10 +340,12 @@ function spinRoulette() {
         let dist;
         if (t <= t1) dist = v0 * t;
         else { const u = Math.min(1, (t - t1) / (T - t1)); dist = v0 * t1 + v0 * (T - t1) / 3 * (1 - Math.pow(1 - u, 3)); }
-        const pos = pos0 + dist;
+        // Расстояние считаем в исходных карточках, а центр — в текущих размерах ленты.
+        const center = (pos0 + dist + vw / 2) / pitch;
+        const pos = center * rw.pitch - rw.vw / 2;
         rw.pos = pos;
         rwRender(pos);
-        const idx = Math.floor((pos + vw / 2) / pitch);
+        const idx = Math.floor(center);
         if (idx !== lastIdx) {
             lastIdx = idx;
             if (t > RL_FAST_T + 1.2) setFocus(pos);
@@ -329,6 +366,7 @@ function spinRoulette() {
 // Результат выбирается один раз до начала анимации. История не выдаёт приз повторно.
 const rwPhysical = key => ['pass','pass4','passTeam','bar','discTeam'].includes(key);
 const rwTitles = {
+    ...Object.fromEntries(Object.entries(GOLD_ITEMS).map(([id,[title]])=>[id,title])),
     pass:'Проходка на одного', pass4:'Проходка на четверых', passTeam:'Проходка на всю команду',
     bar:'Сертификат в бар', discTeam:'Скидка для команды', life:'+1 жизнь', hearts:'6 жизней',
     shield:'Щит', speed:'Ускорение', slow:'Замедление', shazam:'ШАЗАМ',
@@ -401,7 +439,14 @@ function claimRoulettePrize() {
     if (!key) return;
     const p = RL_PRIZES[key];
     if (!route.draw || route.draw.key!==key) return;
-    if (p.attempts) { attempts += p.attempts; zeroDay=''; updateAttemptsHUD(); }
+    if(p.look){
+        const profile=pfGet();
+        if(!profile)return;
+        receiveClothes(profile,[key]);
+        pfStore(PF_KEY,profile);
+        pfPlateSync();
+    }
+    if (p.attempts) { attempts = Math.min(99,attempts+p.attempts); zeroDay=''; updateAttemptsHUD(); }
     if (p.inv) invAdd(p.inv);
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
@@ -422,7 +467,8 @@ function claimRoulettePrize() {
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     rw.pool.forEach(el => el.classList.remove('rw-win', 'rw-focus'));
     rw.prize = null; rw.resumeAt = performance.now() + 800;
-    rwUpdateUI();
+    rwMode(rw.gold);
+    StorageManager.saveLocal();
     if (completedCity) { closeRoulette(); openCities(true); }
     else rwStartIdle();
 }
@@ -431,7 +477,13 @@ function initRouletteUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
     on('openRouletteBtn', () => openRoulette({}));
     on('closeRouletteBtn', closeRoulette);
-    on('rwLaterBtn', closeRoulette);
+    on('rwLaterBtn', ()=>goldCanSave()?goldSave():closeRoulette());
+    rwEl('wheelModes').onclick=e=>{
+        const b=e.target.closest('button');
+        if(!b||rw.spinning||rw.prize||route.pending||route.draw)return;
+        rwMode(b.dataset.wheel==='gold');
+        rwLayout();
+    };
     on('rwSpinBtn', spinRoulette);
     on('rwHistoryBtn',rwShowHistory);
     on('rwHistoryClose',rwHideHistory);
@@ -517,8 +569,11 @@ function triggerVictory() {
 }
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
-    const n = rouletteSpins, btn = rwEl('vicSpinBtn');
-    if (rwEl('vicSpinLabel')) rwEl('vicSpinLabel').innerText = 'ВРАЩАТЬ РУЛЕТКУ' + (n>1 ? ' · '+n : '');
+    const n = route.gold.pending?goldCount():rouletteSpins, btn = rwEl('vicSpinBtn');
+    if (rwEl('vicSpinLabel')) rwEl('vicSpinLabel').innerText = route.gold.pending?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
+    const home=rwEl('vicHomeBtn');
+    home.querySelector('span').textContent=goldCanSave()?'СОХРАНИТЬ НА ПОТОМ':'В ГЛАВНОЕ МЕНЮ';
+    home.querySelector('i').className='fa-solid '+(goldCanSave()?'fa-bookmark':'fa-house');
     if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
 }
 function vicConfetti(on) {
@@ -552,9 +607,9 @@ function closeVictoryModal() {
 }
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };
-    on('vicSpinBtn', () => { if (rouletteSpins <= 0) return; closeVictoryModal(); openRoulette({}); });
+    on('vicSpinBtn', () => { if (!route.gold.pending && rouletteSpins <= 0) return; closeVictoryModal(); openRoulette({}); });
     on('vicNewGameBtn', () => { closeVictoryModal(); openCities(); });
-    on('vicHomeBtn', () => { closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); });
+    on('vicHomeBtn', () => { if(goldCanSave())return goldSave(); closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); });
 })();
 
 // Браузеры разрешают звук только после действия пользователя (касание, клик, клавиша).

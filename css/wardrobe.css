@@ -42,7 +42,7 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-stage:has(img[hidden]):after{left:auto;right:18%;top:42%;transform:rotate(180deg);color:#e1ccff}
 .closet-stage canvas{display:block;width:100%;height:clamp(112px,20dvh,185px);object-fit:contain;position:relative;z-index:1}
 .closet-stage strong{z-index:1;text-shadow:0 2px 6px #160927;font:850 14px/1.26 Onest,sans-serif;text-wrap:balance}
-.closet nav{display:grid;grid-template-columns:1fr 1.12fr 1.2fr .76fr;gap:5px}
+.closet nav{display:grid;grid-template-columns:1.15fr 1.35fr 1fr .8fr 1fr;gap:3px}
 .closet nav button,.closet footer button,.closet-grid button{color:#d8bfef;background:#321354;border:1px solid #7541a9;border-radius:12px;min-height:37px;font:750 11px/1.25 Onest,sans-serif}
 .closet nav button[aria-pressed=true]{color:white;background:#8237ce;border-color:#c083ff}
 .closet-grid{grid-auto-rows:max-content;min-height:0;flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#9567c8 transparent;padding:1px}

@@ -833,6 +833,11 @@ function pfRenderPane() {
         const info = pfLvInfo(PG.xp), t = Math.round(PS.time || 0), hh = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60);
         const since = p.created ? new Date(p.created).toLocaleDateString('ru-RU') : '—';
         h += pfFlightRecords() + `<div class="pf-stats">`
+            + pfStatTile('fa-dice','#FFC53D','Золотых вращений в запасе',goldMonth().stock+' / '+goldLimit())
+            + pfStatTile('fa-calendar','#FFC53D','Получено за месяц',route.gold.topics.length+' / 24')
+            + pfStatTile('fa-dice','#FFC53D','Использовано за месяц',route.gold.spent)
+            + pfStatTile('fa-layer-group','#C084FC','Моя подборка',PG.lvl>=10?'Доступна':'С 10-го уровня')
+            + pfStatTile('fa-clock','#38BDF8','Перерыв в викторине',PG.lvl>=20?'2 часа':'3 часа<small class="pf-break-note">С 20-го уровня — 2 ч</small>')
             + pfStatTile('fa-bolt', '#C084FC', 'Опыта всего', pfFmt(PG.xp))
             + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp) + ' / ' + PF_XP.flightLimit)
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz) + ' / ' + pfQuizLimit())

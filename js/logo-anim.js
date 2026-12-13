@@ -456,7 +456,7 @@
         const next = attemptNext();
         if (next.afford) return {id:'na-shop', text:`${next.sale ? 'В лавке скидка! Попытка стоит' : 'В лавке попытка стоит'} ${next.price} ${plN(next.price,['монету','монеты','монет'])}.`};
         if (next.quiz) return {id:'na-quiz', text:'Загляни в «Вопросы дня»! Верные ответы помогут накопить на попытку.'};
-        if (rouletteSpins > 0) return {id:'na-spin', text:'У тебя есть вращение! В рулетке можно выиграть попытку.'};
+        if (rouletteSpins > 0 || goldCount()>0) return {id:'na-spin', text:'У тебя есть вращение! В рулетке можно выиграть попытку.'};
         return {id:'na-midnight', text:'В полночь попытки обновятся. Собранные знаки сохранятся!'};
     }
     const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0; } catch (e) { return false; } };

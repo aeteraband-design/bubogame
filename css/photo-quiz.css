@@ -1,6 +1,6 @@
 /* Фотографии. Целый кадр для портретов, карт и деталей у края. */
 #qzWin .qp-links{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
-#qzWin .qp-links .qc-link{padding:8px 10px;font-size:12px;gap:6px}
+#qzWin .qp-links .qc-link{padding:8px 21px;font-size:12px;gap:8px}
 #qzWin .qp-links .qc-link i:last-child:not(:first-child){display:none}
 #qzWin .qp-links .qp-link{color:#ffe1a3;background:#ffa92b18;border-color:#ffa92b77}
 .qp-shot{display:grid;place-items:center;position:relative;width:100%;height:clamp(132px,24dvh,230px);
@@ -59,7 +59,7 @@ button.qp-shot{cursor:zoom-in}
     #qzWin .qp .qp-question,#qzWin:has(.qp-daily) .qz-q{font-size:14px}
     #qzWin:has(.qp-daily) .qz-card{padding:10px}
     #qzWin .qp button.qz-o,#qzWin:has(.qp-daily) .qz-o{font-size:12px;line-height:1.2;padding:6px;gap:5px}
-    #qzWin .qp-links .qc-link{font-size:11px;padding:7px 8px;gap:4px}
+    #qzWin .qp-links .qc-link{font-size:11px;padding:7px 18px;gap:7px}
     #quizModal #qzWin:has(.qp) .qz-x{top:12px;right:12px}
     #qzWin .qp header{font-size:16px}
     #qzWin .qp header small{font-size:10px}

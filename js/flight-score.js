@@ -4,8 +4,10 @@ const FlightScore = (() => {
     const prices = [75, 50, 75], stageSize = 4, limit = 12, unit = 100;
     const baseMax = FLIGHT_GOAL * prices.reduce((a,b)=>a+b), bonusMax = limit * unit;
     const max = baseMax + bonusMax;
-    const thresholds = [0.3, 0.6, 0.9].map(n=>Math.round(max*n));
-    const stars = points => thresholds.filter(t=>points>=t).length;
+    const thresholds = [1800, 4200, 5800];
+    // Рекорд очков сам по себе не подтверждает прохождение без поражений.
+    const stars = (points, noLoss) => points >= thresholds[2] && noLoss ? 3 :
+        points >= thresholds[1] ? 2 : points >= thresholds[0] ? 1 : 0;
     const keys = ['pipes','cool','narrow','energy','shazam','series','finish'];
     const clamp = (v,cap) => Number.isSafeInteger(v) ? Math.min(cap, Math.max(0,v)) : 0;
     function restore(raw, q=0) {
@@ -37,7 +39,8 @@ const FlightScore = (() => {
         const earned=base.reduce((sum,[n,v])=>sum+n*v,0);
         const extra=keys.map(k=>[s.bonuses[k].toString(2).split('1').length-1,unit]);
         const bonus=s.count*unit, total=earned+bonus;
-        return {base,earned,extra,bonus,total,stars:stars(total)};
+        const noLoss = f.run === 3 || f.run === 2;
+        return {base,earned,extra,bonus,total,noLoss,stars:stars(total,noLoss)};
     }
     function city(c) {
         return c.topics.reduce((a,id)=>{

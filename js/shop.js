@@ -27,7 +27,7 @@ const SHOP_ITEMS = [
     { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
       can() { return attempts >= 99 ? 'Максимум' : ''; },
       buy() { attempts = Math.min(99, attempts + 1); zeroDay = ''; } },
-    { key: 'spin', name: 'Вращение рулетки', desc: 'Можно крутить в любой день', icon: 'fa-dice', col: '#A855F7', price: 1500,
+    { key: 'spin', name: 'Обычное вращение', desc: 'Только игровые бонусы', icon: 'fa-dice', col: '#A855F7', price: 1500,
       can() { return rouletteSpins >= 99 ? 'Максимум' : ''; },
       buy() { rouletteSpins = Math.min(99, rouletteSpins + 1); try { rwUpdateUI(); } catch (e) {} } },
     { key: 'life', name: '+1 жизнь', desc: 'Ещё одно сердце', icon: 'fa-heart-circle-plus', col: '#EC4899', price: 80,

@@ -19,8 +19,7 @@ function qzWhy(q) {
         (f.terms?link(f.terms,f.license):qzEscape(f.license))+'</small>':'')+'</div>';
 }
 function qzPhotoLink(){
-    return '<div class="qp-links">'+qzCollectionLink()+
-        '<button type="button" class="qc-link qp-link" data-photo="open"><i class="fa-solid fa-camera"></i>Обо всём · Фото</button></div>';
+    return '<div class="qp-links">'+qzCollectionLink()+'</div>';
 }
 function qzPhotoClose(){
     document.getElementById('qpZoom')?.close();

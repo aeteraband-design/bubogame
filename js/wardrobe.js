@@ -34,9 +34,10 @@ const MAP_LOOKS = [
     hat:{id:'hat-'+id, name:hat, map:id}
 }));
 const WARDROBE = {
-    plumage:LOOKS.plumage.concat(MAP_LOOKS.map(set=>set.plumage)),
-    hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat)),
-    glasses:LOOKS.glasses
+    plumage:LOOKS.plumage.concat(MAP_LOOKS.map(set=>set.plumage),{id:'diamond',name:'Алмазное',exclusive:true,ink:'#061b4c',spot:'#267bc0',colors:['#efffff','#62ddfc','#3848ca','#bdfbff']}),
+    hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat),{id:'royal',name:'Золотая корона',exclusive:true}),
+    glasses:LOOKS.glasses.concat({id:'bullion',name:'Золотые',exclusive:true}),
+    trail:[{id:'plain',name:'Классика'},...['Искры','Звёзды','Мята','Роза','Комета'].map((name,i)=>({name,id:['sparks','starsGold','mint','rose','comet'][i],exclusive:true}))]
 };
 // Цвет остаётся частью образа. Отсутствие цвета у наушников означает подбор под оправу.
 const ACCESSORY_COLORS={
@@ -47,7 +48,7 @@ const ACCESSORY_COLORS={
     coral: ['Коралл','#ff966e','#fff4ba','#e03e57','#360e2a','#843039','#501835'],
     gold:  ['Золото','#ffe095','#fffbc5','#fe9727','#270f2c','#753c3e','#422038']
 };
-const defaultRim = {pilot:'ice',sunset:'coral',scholar:'gold'};
+const defaultRim = {pilot:'ice',sunset:'coral',scholar:'gold',bullion:'gold'};
 function rimTone(item) { return item.tone || defaultRim[item.id] || 'ice'; }
 function tintItem(it,tone) {
     const base=it.id==='dj'?LOOKS.hat.find(h=>h.id==='dj'):LOOKS.glasses.find(g=>g.id===it.id);
@@ -55,7 +56,7 @@ function tintItem(it,tone) {
     return Object.hasOwn(ACCESSORY_COLORS,tone) && tone!==defaultRim[it.id] ? {...base,tone}:base;
 }
 function lookIds(look) {
-    return {hat:look.hat.id,glasses:look.glasses.id,plumage:look.plumage.id,
+    return {trail:look.trail?.id||'plain',hat:look.hat.id,glasses:look.glasses.id,plumage:look.plumage.id,
         rim:look.glasses.tone, cup:look.hat.tone};
 }
 const samePiece=(a,b)=>a.id===b.id && a.tone===b.tone;
@@ -248,6 +249,13 @@ function drawOwlHat(g, id, standalone=false, previewTone) {
         dot(-8.5,-20.9,1.15,'#fff',null);
         path('M-11.9 -9 Q-7.4 -15 .9 -16.3 Q3.4 -16.6 3.8 -12.1 Q-3.1 -12.5 -10.6 -6.2 Q-12.4 -6.2 -11.9 -9Z',shade('#fffaf6','#fc8cbd',-15,8));
         path('M-8.5 -12.3 L-6.1 -13.8 L-4.9 -10.45 L-7 -9.1 Z','#fc417b',ink,.42);
+    } else if (id==='royal') {
+        g.translate(-2,-11.5);g.rotate(-.16);
+        path('M-10 -8 L-5 -5 L-4 -10 L0 -6 L4 -11 L5 -5 L10 -9 L7 1 Q0 -1 -7 1 Z',shade('#fff392','#fa8417',-9,10));
+        path('M-8 -2 Q0 -4 8 -2 L7 1 Q0 -1 -7 1 Z',shade('#fffac3','#ffad25',-3,4));
+        for(const [x,y] of [[-10,-8],[-4,-10],[4,-11],[10,-9]])dot(x,y,1,'#ffec86');
+        path('M0 -7L2.3 -4L0 -.8L-2.3 -4Z','#62f8ff',ink,.65);
+        dot(-.4,-4.55,.65,'white',null);
     } else if (id === 'crown') {
         g.translate(-1.6,-11.2); g.rotate(-.2);
         path('M-8.15 -7.1 L-3.6 -4.5 L0 -9.5 L3.1 -4.6 L6.9 -7.1 L5.25 .4 Q-1 -1.6 -6.95 0 Z',shade('#fff981','#ff9e14',-9,8));
@@ -264,7 +272,10 @@ const owlLenses = new Map();
 function owlLens(id) {
     if (owlLenses.has(id)) return owlLenses.get(id);
     const lens = new Path2D();
-    if (id==='scholar') lens.arc(0,0,7.85,0,Math.PI*2);
+    if(id==='bullion'){
+        lens.moveTo(-8,-4);lens.lineTo(-4,-7);lens.lineTo(5,-7);lens.lineTo(8,-3.5);
+        lens.lineTo(7,3);lens.lineTo(3,7);lens.lineTo(-4,7);lens.lineTo(-8,3);
+    } else if (id==='scholar') lens.arc(0,0,7.85,0,Math.PI*2);
     else if (id==='pilot') {
         lens.moveTo(-8,-4.8); lens.bezierCurveTo(-7,-7.6,7,-8.1,8,-5.2);
         lens.bezierCurveTo(9,1,6.1,7.6,1,7.5); lens.bezierCurveTo(-5.4,7,-8.7,1,-8,-4.8);
@@ -327,7 +338,7 @@ function drawProfessorGlasses(g) {
 function drawOwlGlasses(g, id, standalone=false, previewTone) {
     if (id === 'clear') return;
     if (id==='professor') return drawProfessorGlasses(g);
-    const gold = id==='scholar', blue = id==='pilot';
+    const gold = id==='scholar'||id==='bullion', blue = id==='pilot';
     const ink = standalone ? '#15062f' : owlLook.plumage.ink;
     const rim=ACCESSORY_COLORS[standalone?(previewTone || defaultRim[id]):rimTone(owlLook.glasses)][1];
     g.save();
@@ -350,7 +361,7 @@ function drawOwlGlasses(g, id, standalone=false, previewTone) {
         tint.addColorStop(1,gold?'#ffbb4929':blue?'#52fff4cc':'#ffb635eb');
     }
     g.fillStyle=tint;g.fill(lens);
-    line(lens,ink,standalone?2.8:gold?1.9:2.4); line(lens,rim,standalone?1.42:gold ? .8:1.04);
+    line(lens,ink,standalone?2.8:gold?1.9:2.4); line(lens,rim,id==='bullion'?1.55:standalone?1.42:gold ? .8:1.04);
     g.clip(lens);
     line(new Path2D('M-6 2 L.8 -7'), '#ffffff83',gold ? .54:1.34);
     if (!gold) line(new Path2D('M-4.8 4 L2.8 -6'),'#ffffff99',.5);
@@ -408,7 +419,9 @@ function paintWardrobeItem(canvas,slot,item,look) {
         colors.forEach((v,i)=>t.addColorStop(i/(colors.length-1),v));
         return t;
     };
-    if (item.id==='bare'||item.id==='clear') {
+    if(slot==='trail'){
+        paintFlapSample(g,item,0,0,1,.6,look.plumage);
+    } else if (item.id==='bare'||item.id==='clear') {
         const line='#c7a6eb';
         const k=item.id==='bare' ? .94 : .99;
         g.scale(k,k);
@@ -430,7 +443,7 @@ function paintWardrobeItem(canvas,slot,item,look) {
         shape('M-1 13 Q1 4 .3 -8',null,'#fffae8',1.22);
     } else if (slot==='hat') {
         const pos={
-            cap:[4.35,14.45,1.57],crown:[2,16.1,1.53],dj:[5.25,8.22,1.67],
+            royal:[1.9,17,1.3],cap:[4.35,14.45,1.57],crown:[2,16.1,1.53],dj:[5.25,8.22,1.67],
             'hat-city':[.65,14,1.03],'hat-harbour':[-.35,14.3,1.09],
             'hat-north':[1.95,15,1.29],'hat-forest':[5.5,14.6,1.18],
             'hat-jungle':[2.7,15.2,1.35],'hat-desert':[1.9,11.7,1.14]
@@ -457,9 +470,10 @@ function resetFitting() {
 function ownsLook(p,it) {
     if (p?.ownedLooks?.includes(it.id)) return true;
     if (it.map) return !!p && hasMapLook(MAP_LOOKS.find(set=>set.city.id===it.map));
-    return !(it.price || it.goal || it.annual);
+    return !(it.price || it.goal || it.annual || it.exclusive);
 }
 function lookLock(it) {
+    if (it.exclusive) return 'Приз золотой рулетки';
     if (it.annual) return 'Корона за годовую подписку · Пока только примерка';
     if (it.goal && PS[it.goal] < it.count) return it.reward + ' · ' + PS[it.goal] + ' из ' + it.count;
     if (it.level > PG.lvl) return it.name + ' откроется на ' + it.level + '-м уровне совы';
@@ -549,7 +563,7 @@ function renderFitting(g) {
             <b>${it.name}</b><span>${status}</span></button>`;
     }).join('');
     g.innerHTML = `<div class="fit-stage" style="--glow:${fitting.plumage.colors[0]}55"><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="312" aria-label="Примерка"></canvas>
-        <span>${Object.keys(fitting).filter(k=>k==='plumage'||fitting[k]!==LOOKS[k][0]).map(k=>fitting[k].name).join(' · ')}</span></div>
+        <span>${Object.keys(fitting).filter(k=>k==='plumage'||fitting[k]!==WARDROBE[k][0]).map(k=>fitting[k].name).join(' · ')}</span></div>
         <div class="fit-tabs">${tabs}</div><div class="fit-list">${cards}</div>
         <div id="fitNote" role="status">${note}</div>
         <div class="fit-acts"><button data-fit="undo" aria-label="Снять примеренные вещи" ${dirty?'':'disabled'}><i class="fa-solid fa-rotate-left"></i></button>
@@ -579,16 +593,16 @@ const personalWardrobe = (() => {
         grid.classList.toggle('more-above',grid.scrollTop>1);
         grid.classList.toggle('more-below',grid.scrollHeight-grid.clientHeight-grid.scrollTop>1);
     }
-    const tabs = {sets:'Образы',plumage:'Оперение',hat:'На голову',glasses:'Очки'};
+    const tabs = {sets:'Образы',plumage:'Оперение',hat:'Шапки',glasses:'Очки',trail:'Взмах'};
     const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
     const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
-    const matches = (a,b)=>same(a,b) && samePiece(a.glasses,b.glasses);
+    const matches = (a,b)=>same(a,b) && samePiece(a.glasses,b.glasses) && a.trail.id===b.trail.id;
     function outfits(p) {
         if (!Array.isArray(p.outfits)) return [];
         return p.outfits.flatMap((entry,index)=>{
             if (!entry?.look || typeof entry.name!=='string') return [];
             const look=savedLook({...p,look:entry.look});
-            if (!Object.keys(look).every(k=>look[k].id===entry.look[k])) return [];
+            if (!Object.keys(look).every(k=>look[k].id===(entry.look[k]??(k==='trail'?'plain':undefined)))) return [];
             return [{id:'custom-'+index,index,name:entry.name,look}];
         });
     }
@@ -599,7 +613,7 @@ const personalWardrobe = (() => {
         draft=savedLook(profile);
         newAtOpen=newClothes(profile);
         const first=newAtOpen[0];
-        slot=Object.keys(LOOK_TABS).find(k=>LOOKS[k].some(it=>it.id===first)) || 'sets';
+        slot=Object.keys(WARDROBE).find(k=>WARDROBE[k].some(it=>it.id===first)) || 'sets';
         editing=outfits(profile).find(o=>matches(draft,o.look));
         const win=document.getElementById('pfWin');
         root=document.createElement('section');
@@ -646,6 +660,7 @@ const personalWardrobe = (() => {
                 last=t;
                 g.clearRect(0,0,640,360);
                 paintFitting(g,draft,320,182+Math.sin(t*.003)*4,473,t);
+                if(slot==='trail')paintFlapSample(g,draft.trail,203,231,4.6,(t%1000)/1000,draft.plumage);
             }
             frameId=requestAnimationFrame(paint);
         }
@@ -676,7 +691,7 @@ const personalWardrobe = (() => {
                 {name:'Классика',id:'classic',look:classic},
                 ...earned.map(set=>({
                     name:set.name,id:set.city.id,set,
-                    look:{plumage:set.plumage,hat:set.hat,glasses:draft.glasses}
+                    look:{plumage:set.plumage,hat:set.hat,glasses:draft.glasses,trail:draft.trail}
                 }))
             ];
         }
@@ -795,7 +810,7 @@ const personalWardrobe = (() => {
     function renderPalette(look) {
         const panel=root.querySelector('.closet-palette');
         const dj=slot==='hat' && look.hat.id==='dj';
-        panel.hidden=!dj && !(slot==='glasses' && look.glasses.id!=='clear');
+        panel.hidden=!dj && !(slot==='glasses' && look.glasses.id!=='clear' && look.glasses.id!=='bullion');
         if (panel.hidden) {panel.replaceChildren();return;}
         const active=dj?look.hat.tone||'auto':rimTone(look.glasses);
         const swatch=(key,name,color)=>`<button type="button" data-tone="${key}" aria-label="${name}"
@@ -866,7 +881,7 @@ const personalWardrobe = (() => {
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
              selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :
              'Собери свой образ или получи новый за 12 звёзд на одной карте.') :
-            'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
+            slot==='trail'?'Эффекты взмаха можно выиграть в золотой рулетке.':'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
     }
     return {open,close,back};
 })();
@@ -877,4 +892,23 @@ function paintFitting(g,look,x,y,size,t) {
         owlLook = look;
         window.__owlPortrait(g,1,x,y,size,'normal',.5+.45*Math.sin(t*.005),false,t,0,0);
     } finally { owlLook = previous; }
+}
+
+function paintFlapSample(g,item,x,y,scale,t,plumage){
+    const preview=scale>1,spread=preview?1-(1-t)**3:1;
+    g.save();g.translate(x-(preview?t*67:0),y+(preview?t*43:0));g.scale(scale,scale);
+    if(preview)g.globalAlpha*=Math.min(1,t*8,(1-t)*3);
+    if(item.id==='starsGold'||item.id==='sparks'){
+        const sprite=flapSprite(item.id,plumage);
+        for(const [dx,dy,r,a] of flapLayout(item.id)){
+            drawFlapGlyph(g,sprite,dx*spread,dy*spread,r,a+(t-.6)*.5,1);
+        }
+    }else{
+        const colors=LEGACY_FLAP_COLORS.get(item.id)||DEFAULT_FLAP_COLORS;
+        [[-10,1],[0,-8],[10,-4],[4,8]].forEach(([dx,dy],i)=>{
+            g.beginPath();g.arc(dx*spread,dy*spread,i===0?2.4:3.1,0,2*Math.PI);
+            g.fillStyle=colors[i];g.fill();
+        });
+    }
+    g.restore();
 }
