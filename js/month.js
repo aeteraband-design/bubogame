@@ -3,11 +3,11 @@
 const GOLD_LEVELS=[1,3,5,8,11,14,17,20,25,30];
 const GOLD_FUND={pass:3,bar:1,pass4:1,discTeam:1,passTeam:1};
 const GOLD_ITEMS={
-    royal:['Золотая корона','Корона','fa-crown','#ffca45'],
-    diamond:['Алмазное оперение','Алмаз','fa-feather','#68ebff'],
-    bullion:['Золотые очки','Очки','fa-glasses','#ffe78a'],
-    sparks:['Взмах «Искры»','Искры','fa-wand-magic-sparkles','#ff9d59'],
-    starsGold:['Взмах «Звёзды»','Звёзды','fa-star','#ffe965']
+    royal:['Золотая корона','Корона','fa-crown','#ffca45','золотой<br>головной убор'],
+    diamond:['Алмазное оперение','Алмаз','fa-feather','#68ebff','градиент<br>оперения'],
+    bullion:['Золотые очки','Очки','fa-glasses','#ffe78a','золотая оправа'],
+    sparks:['Взмах «Искры»','Искры','fa-wand-magic-sparkles','#ff9d59','эффект взмаха<br>крыльев'],
+    starsGold:['Взмах «Звёзды»','Звёзды','fa-star','#ffe965','эффект взмаха<br>крыльев']
 };
 const GOLD_WEIGHTS={coins150:30000,shield:14000,pass:300,hearts:4000,royal:1000,stamina:9500,
     bar:120,diamond:1000,coins:15000,pass4:50,sparks:1000,shazam:12000,discTeam:20,

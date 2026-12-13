@@ -3,6 +3,20 @@ function qzCollectionLink() {
     return '<button type="button" class="qc-link" data-qa="collection"><i class="fa-solid fa-book-open"></i>Моя коллекция<i class="fa-solid fa-chevron-right"></i></button>';
 }
 
+// Индекс содержит только неизменяемые карточки. История и награды всегда из текущего профиля.
+let qzBankIndex;
+function qzIndexedPool(theme, level) {
+    if (!qzBankIndex || qzBankIndex.size !== QUIZ_QUESTIONS.length) {
+        const pools = new Map();
+        for (const q of QUIZ_QUESTIONS) {
+            const key = q.theme + '/' + q.lvl;
+            if (!pools.has(key)) pools.set(key, []);
+            pools.get(key).push(q);
+        }
+        qzBankIndex = {size:QUIZ_QUESTIONS.length, pools};
+    }
+    return qzBankIndex.pools.get(theme + '/' + level) || [];
+}
 function qzCollectionData() {
     const key = 'bubo_quiz_collection';
     let saved = '';
@@ -20,13 +34,12 @@ function qzCollectionData() {
         if (id === 'all') continue;
         topics.set(id, { ...qzTheme(id), cards: [], played: [], total: 0, levels: QZ_LEVELS.map(l => ({ ...l, pool: [] })) });
     }
-    for (const q of QUIZ_QUESTIONS) {
-        const t = topics.get(q.theme);
-        const lv = t?.levels.find(l => l.id === q.lvl);
-        if (!lv) continue;
-        t.total++;
-        lv.pool.push(q);
-        if (seen.has(q.id)) t.played.push(q);
+    for (const [id,t] of topics) {
+        for (const lv of t.levels) {
+            lv.pool = qzIndexedPool(id, lv.id);
+            t.total += lv.pool.length;
+            for (const q of lv.pool) if (seen.has(q.id)) t.played.push(q);
+        }
     }
     const keep = [];
     const starter={s:4,l:3,m:2,x:1};

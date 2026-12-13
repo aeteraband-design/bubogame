@@ -8,11 +8,11 @@ function rwCoins(n,w) {
         title:n+' МОНЕТ',sub:'Монеты',desc:'Можно потратить в лавке на помощь в полёте или новый облик.'};
 }
 function rwStock(key,name,icon,col,w) {
-    return {icon,col,w,inv:key,card:name,cardSub:'в запас',title:name.toUpperCase(),sub:'В запас',
+    return {icon,col,w,inv:key,card:name,cardSub:'1 заряд в запас',title:name.toUpperCase(),sub:'В запас',
         desc:'Один заряд в запас. Включи его кнопкой сбоку во время полёта.'};
 }
 const RL_PRIZES = {
-    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 9500, card: '+20', cardSub: 'к запасу сил',
+    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 9500, card: '+20 к силам', cardSub: 'до конца<br>попытки',
                title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20 до конца попытки.' },
     hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 4000, card: '6 жизней', cardSub: 'до конца попытки',
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
@@ -27,19 +27,19 @@ const RL_PRIZES = {
     shazam:rwStock('shazam','ШАЗАМ','fa-bolt-lightning','#FF7A00',7000),
     a1:      { icon: 'fa-rotate-right', col: '#FE7600', w: 10000, card: '+1', cardSub: 'попытка', attempts: 1,
                title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Ещё одна попытка на сегодня.' },
-    bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 70, card: '1 000 ₽', cardSub: 'сертификат в бар',
-               title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1 000 ₽', desc: 'Сертификат в бар на 1 000 ₽. Пока только карточка в истории.' },
-    pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 22, card: 'Проходка', cardSub: 'на одного',
+    bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 70, card: '1000 ₽', cardSub: 'сертификат<br>в бар',
+               title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1000 ₽', desc: 'Сертификат в бар на 1000 ₽. Пока только карточка в истории.' },
+    pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 22, card: 'Проходка', cardSub: 'на квиз<br>для 1 человека',
                title: 'ПРОХОДКА НА 1 ЧЕЛОВЕКА', sub: 'Очень редкий приз', desc: 'Проходка на одного. Пока только карточка в истории.' },
-    pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 5, card: 'Проходка', cardSub: 'на четверых',
+    pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 5, card: 'Проходка', cardSub: 'на квиз<br>для 4 человек',
                title: 'ПРОХОДКА НА 4 ЧЕЛОВЕКА', sub: 'Сверхредкий приз · 4 человека в команде', desc: 'Проходка на четверых. Пока только карточка в истории.' },
-    passTeam:{ icon: 'fa-ticket', col: '#A3E635', w: 1, card: 'Проходка', cardSub: 'на всю команду',
+    passTeam:{ icon: 'fa-ticket', col: '#A3E635', w: 1, card: 'Проходка', cardSub: 'на квиз для<br>всей команды',
                title: 'ПРОХОДКА НА ВСЮ КОМАНДУ', sub: 'Легендарный приз', desc: 'Проходка на всю команду. Пока только карточка в истории.' },
-    discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 2, card: '−50%', cardSub: 'для всей команды',
+    discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 2, card: 'Скидка 50%', cardSub: 'на квиз для<br>всей команды',
                title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% для команды. Пока только карточка в истории.' }
 };
-for(const [id,[title,card,icon,col]] of Object.entries(GOLD_ITEMS)){
-    RL_PRIZES[id]={title,card,icon,col,cardSub:'в гардероб',sub:'Эксклюзив',desc:'Предмет останется в гардеробе. Его можно надеть в профиле.',look:true,w:0};
+for(const [id,[title,card,icon,col,cardSub]] of Object.entries(GOLD_ITEMS)){
+    RL_PRIZES[id]={title,card,icon,col,cardSub,sub:'Эксклюзив',desc:'Предмет останется в гардеробе. Его можно надеть в профиле.',look:true,w:0};
 }
 const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p])=>p.w&&!Object.hasOwn(GOLD_FUND,id)).map(([id,p])=>[id,p.w]));
 // В обычной рулетке освободившиеся 0,1% уходят в монеты.
@@ -57,8 +57,8 @@ function rwMode(gold){
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
-        (route.gold.pending && !goldCanSave() && !route.draw?'Запас полон. Крути новое вращение. Призы на квиз и в бар — тестовые карточки.':'За первый финиш в теме за месяц. Проходки и сертификаты — тестовые карточки.'):
-        'За повторные финиши и покупки в лавке. Здесь только игровые бонусы.';
+        (route.gold.pending && !goldCanSave() && !route.draw?'Запас полон. Крути новое вращение. Призы на квиз и в бар — тестовые карточки.':'За первый финиш в теме за месяц или из лавки. Проходки и сертификаты тестовые.'):
+        'За повторные финиши в этом месяце. Здесь только игровые бонусы.';
     rwBuildWheel();
     rwUpdateUI();
 }
@@ -124,7 +124,7 @@ const rwDetails = {
 };
 function rwCardInner(k) {
     const p = RL_PRIZES[k];
-    const info = rwPhysical(k) ? (k==='bar'?'1 000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Тестовая карточка. Осталось: '+goldRemaining(k)+'.' : rwDetails[k] || p.desc;
+    const info = rwPhysical(k) ? (k==='bar'?'1000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Тестовая карточка. Осталось: '+goldRemaining(k)+'.' : rwDetails[k] || p.desc;
     return `<div class="rw-flip">
         <div class="rw-front" data-prize="${k}"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
         <div class="rw-back-face">
@@ -367,7 +367,7 @@ function spinRoulette() {
 const rwPhysical = key => ['pass','pass4','passTeam','bar','discTeam'].includes(key);
 const rwTitles = {
     ...Object.fromEntries(Object.entries(GOLD_ITEMS).map(([id,[title]])=>[id,title])),
-    pass:'Проходка на одного', pass4:'Проходка на четверых', passTeam:'Проходка на всю команду',
+    pass:'Проходка на квиз для 1 человека', pass4:'Проходка на квиз для 4 человек', passTeam:'Проходка на всю команду',
     bar:'Сертификат в бар', discTeam:'Скидка для команды', life:'+1 жизнь', hearts:'6 жизней',
     shield:'Щит', speed:'Ускорение', slow:'Замедление', shazam:'ШАЗАМ',
     coins100:'100 монет', coins150:'150 монет', coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
@@ -391,7 +391,7 @@ function rwPresent(record, archived=false) {
         a1:'Ещё один полёт сегодня. Собранные вопросы останутся с тобой.',
         hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся на всех картах до конца попытки.'
     };
-    const extra = key==='bar' ? '1 000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
+    const extra = key==='bar' ? '1000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
         archived ? 'Бонус начислен в момент получения.' : description[key] || p.desc;
     card.innerHTML = `<div class="pr-kicker">${archived?'Из истории выигрышей':'Твой выигрыш'}</div>

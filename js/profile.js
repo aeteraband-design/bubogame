@@ -31,14 +31,14 @@ if (!PG.sk || typeof PG.sk !== 'object') PG.sk = {};
 // ---- уровень: каждый следующий требует больше опыта ----
 const PF_LV_MAX = 99;
 const PF_XP = {
-    question: 2, firstWin: 60, win: 30, flightLimit: 300,
+    question: 2, firstWin: 60, win: 30, flightLimit: 342,
     tutorial: 50, tutorialCoins: 50,
     quiz: { s: 3, l: 4, m: 6, x: 8 }
 };
 function pfQuizLimit() { return qzDayLimit() * Math.max(...Object.values(PF_XP.quiz)); }
 // Первые четыре перехода +60, дальше +20. Поздние уровни остаются достижимыми.
 function pfNeed(L) { return Math.min(900, 100 + 60 * Math.min(L - 1, 4) + 20 * Math.max(0, L - 5)); }
-const PF_THEME_BONUS = { every: 4, coins: 5, dailyLimit: 60 };
+const PF_THEME_BONUS = { every: 4, coins: 5, dailyLimit: 120 };
 function pfLvInfo(xp) {
     let L = 1, r = Math.max(0, Math.floor(xp || 0));
     while (L < PF_LV_MAX && r >= pfNeed(L)) { r -= pfNeed(L); L++; }
@@ -215,7 +215,15 @@ function pfOnFlightQuestion(progress) {
     const id = selectedTopic();
     counts[id] = (counts[id] || 0) + 1;
     if (progress % 4 === 0) daily.steps = (daily.steps || 0) + 1;
-    if (topicFlight().run === 3) daily.clean = (daily.clean || 0) + 1;
+    // Лучший чистый отрезок за сегодня в пределах одного прохождения темы.
+    // При смене темы сохраняем её собственный счётчик, при повторном старте обнуляем.
+    if (topicFlight().run === 3) {
+        const streaks = daily.cleanTopics ||= {};
+        const prev = streaks[id];
+        const count = prev?.progress === progress - 1 ? prev.count + 1 : 1;
+        streaks[id] = { progress, count };
+        daily.bestClean = Math.max(daily.bestClean || 0, count);
+    }
     if (daily.flightXp >= PF_XP.flightLimit) pfProgDirty = true;
     pfGrantFlightXp(daily, PF_XP.question);
     // Ступень относится к выбранной теме, лимит монет общий для всех карт.

@@ -1,5 +1,5 @@
 // ===== ВОПРОСЫ ДНЯ =====
-// Кнопка в главном меню (под рулеткой). Два подхода в день. Перед каждым вопросом — кнопка «К вопросу», 5 с на чтение, 10–25 с на ответ
+// Кнопка в главном меню (под рулеткой). Два подхода в день. Перед ответом 5 с на чтение, 10–25 с на ответ
 // (таймер — кольцо справа). За верный ответ — монеты по сложности (QZ_LEVELS в quiz-bank.js). Монеты тратятся в лавке (shop.js).
 // Выйти можно в любой момент между вопросами; закрыли окно посреди вопроса — он засчитывается как неотвеченный.
 // Вопросы не повторяются, пока не пройдена вся база; порядок вариантов перемешивается. Админка, «Вопросы»: список, сброс показанных и дня.
@@ -112,6 +112,44 @@ function quizActive() { return false; }
 function quizUpdate() {} function quizUpdate2D() {} function quizDraw() {} function quizDrawPortal2D() {}
 function quizOnTheme() {} function quizResetProgress() {} function quizAbort() {} function quizUI() {} function quizForcePortal() {}
 
+// Список источников хранится в app.html вместе с версиями файлов.
+// Темы независимы. Сборка и иллюстрации требуют строгого порядка.
+let qzBankReady = false, qzBankRequest = null;
+const qzSources = new Map();
+function qzLoadSource(src) {
+    if (!qzSources.has(src)) {
+        const job = new Promise((resolve,reject) => {
+            const script = document.createElement('script');
+            script.async = false;
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = () => {
+                script.remove();
+                qzSources.delete(src);
+                reject(new Error('Не загружен '+src));
+            };
+            document.head.appendChild(script);
+        });
+        qzSources.set(src,job);
+    }
+    return qzSources.get(src);
+}
+function qzLoadBank() {
+    if (!qzBankRequest) {
+        const sources = [...document.querySelector('#qzSources').content.querySelectorAll('script')].map(s=>s.getAttribute('src'));
+        const themes = sources.filter(src=>src.startsWith('quiz-new/'));
+        qzBankRequest = Promise.all(themes.map(qzLoadSource)).then(async () => {
+            for (const src of sources) if (!themes.includes(src)) await qzLoadSource(src);
+            qzBankReady = true;
+            quizMenuBadge();
+        }).catch(error => {
+            qzBankRequest = null;
+            throw error;
+        });
+    }
+    return qzBankRequest;
+}
+
 // ---------- какие вопросы игрок уже видел ----------
 function quizSeen() { try { return JSON.parse(BuboStorage.getItem(QUIZ_SEEN_KEY)) || []; } catch (e) { return []; } }
 function quizMarkSeen(id) { try { const s = quizSeen(); if (s.indexOf(id) < 0) { s.push(id); BuboStorage.setItem(QUIZ_SEEN_KEY, JSON.stringify(s)); } } catch (e) {} }
@@ -119,7 +157,7 @@ function quizResetSeen() { try { BuboStorage.removeItem(QUIZ_SEEN_KEY); } catch 
 // ---------- темы и уровни (QZ_THEMES, QZ_LEVELS — в quiz-bank.js) ----------
 function qzTheme(id) { if(id==='mix')return {id,name:'Моя подборка',icon:'fa-layer-group',col:'#f7b957'}; return (typeof QZ_THEMES !== 'undefined' && QZ_THEMES.find(t => t.id === id)) || { id: 'misc', name: 'Обо всём', icon: 'fa-brain', col: '#4ADE80' }; }
 function qzLevel(id) { return (typeof QZ_LEVELS !== 'undefined' && QZ_LEVELS.find(l => l.id === id)) || { id: 'm', name: 'Средне', coins: 100, col: '#FACC15' }; }
-function qzLevelsOn() { const on = QZ_LEVELS.filter(l => QUIZ_QUESTIONS.some(q => q.lvl === l.id)); return on.length ? on : QZ_LEVELS.slice(0, 1); }   // уровень без вопросов не показываем
+function qzLevelsOn() { if (!qzBankReady) return QZ_LEVELS; const on = QZ_LEVELS.filter(l => QUIZ_QUESTIONS.some(q => q.lvl === l.id)); return on.length ? on : QZ_LEVELS.slice(0, 1); }   // уровень без вопросов не показываем
 function qzMixIds(){
     const ids=pfLoad('bubo_quiz_mix',[]);
     return PG.lvl>=10 && Array.isArray(ids)?FLIGHT_TOPICS.filter(id=>ids.includes(id)&&topicAvailable(id)):[];
@@ -130,8 +168,7 @@ function qzPool(theme,bank=qzCollectionData()) {
     if(theme==='mix')return qzMixIds().flatMap(id=>bank.topics.get(id)?.cards||[]);
     return bank.topics.get(theme)?.cards||[];
 }
-function qzLeft(theme,lvl){
-    const bank=qzCollectionData();
+function qzLeft(theme,lvl,bank=qzCollectionData()){
     return qzPool(theme,bank).filter(q=>!bank.seen.has(q.id)&&(!lvl||q.lvl===lvl)).length;
 }
 function qzEditMix(){
@@ -192,15 +229,10 @@ function qzBatchDone(d) { return d.ids.length >= d.start + d.limit; }
 function qzDayLimit(d = quizDay()) {
     return d.start ? d.start + d.limit : d.limit + qzSizeForLevel();
 }
-function qzNextSizeText() {
-    const size = qzSizeForLevel(), next = QZ_BATCH_LEVELS[(size - 10) / 2 + 1];
-    return next ? `С ${next}-го уровня совы — по <b>${size + 2}</b> вопросов за подход.` :
-        'Достигнут максимум — по <b>20</b> вопросов за подход.';
-}
 function quizDay(date = qzToday()) {
     let d = null; try { d = JSON.parse(BuboStorage.getItem(QUIZ_DAY_KEY)); } catch (e) {}
     if (!d || d.d !== date) d = { d: date, ids: [], res: [], earned: 0, cur: 0, ord: '', shown: false, theme: '', lvl: '' };
-    if (d.cur && !QUIZ_QUESTIONS.some(q => q.id === d.cur)) { d.cur = 0; d.ord = ''; d.shown = false; }
+    if (d.cur && qzBankReady && !QUIZ_QUESTIONS.some(q => q.id === d.cur)) { d.cur = 0; d.ord = ''; d.shown = false; }
     d.start = d.start || 0;
     // Начатую в старой версии десятку сохраняем, в том числе начисленные бонусы.
     if (!d.limit) d.limit = 10;
@@ -228,7 +260,7 @@ function quizResetDay() { try { BuboStorage.removeItem(QUIZ_DAY_KEY); } catch (e
 function quizDayLeft() {
     const d=quizDay();
     if(qzBatchDone(d))return false;
-    if(d.cur || typeof PG==='undefined' || !quizSeen().length)return true;
+    if(!qzBankReady || d.cur || typeof PG==='undefined' || !quizSeen().length)return true;
     const bank=qzCollectionData();
     return qzPool('all',bank).some(q=>!bank.seen.has(q.id) && !qzLvLocked(q.lvl));
 }
@@ -273,8 +305,6 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-dots.long{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,14px));row-gap:4px}
 #qzWin .qz-dots .qz-dot{flex:1 1 14px;min-width:0;height:auto;aspect-ratio:1}
 #qzWin .qz-dots.long .qz-dot{width:100%}
-#qzWin #qzCountdown{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px;width:100%;border-radius:14px;background:#10082988;border:1px solid #65caff42;font-size:13px}
-#qzWin #qzCountdown b{display:inline-flex;align-items:center;justify-content:space-between;min-width:5.8em;font-size:20px;color:#e3f7ff}
 #qzWin #qzCountdown i{font-size:15px;color:#7dd3fc}
 #qzWin .qz-dot{width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:7px;background:rgba(255,255,255,.06);border:1.5px solid rgba(196,161,255,.3);color:transparent;transition:all .25s}
 #qzWin .qz-dot.cur{border-color:#FE7600;box-shadow:0 0 7px rgba(254,118,0,.6)}
@@ -300,7 +330,7 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-q{font-weight:900;font-size:16px;line-height:1.33;padding:2px 44px 0 2px}
 #qzWin .qz-rew{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:#C4B5FD}
 #qzWin .qz-rew b{color:#FFD66B;font-weight:900}
-#qzWin {--answer-pulse:1.4s ease-in-out infinite}
+#qzWin {--answer-pulse:1.4s ease-in-out 1}
 #qzWin .qz-opts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #qzWin .qz-o{display:flex;align-items:center;gap:7px;min-height:0;box-sizing:border-box;padding:7px;border-radius:12px;background:rgba(20,3,38,.6);border:1px solid rgba(120,44,233,.32);font-weight:700;font-size:11.5px;line-height:1.22;transition:all .25s;min-width:0}
 #qzWin button.qz-o[data-qa]{color:inherit;text-align:left;appearance:none;touch-action:manipulation}
@@ -348,10 +378,7 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-rt.win{color:#FFC53D}
 #qzWin .qz-rd{font-weight:600;font-size:12.5px;line-height:1.45;color:#DDD6FE}
 #qzWin .qz-rd b{color:#fff;font-weight:900}
-#qzWin .qz-rules{display:flex;flex-direction:column;gap:9px;width:100%;margin:2px 0}
-#qzWin .qz-rule{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;background:rgba(20,3,38,.6);border:1px solid rgba(120,44,233,.3);font-weight:700;font-size:12px;text-align:left;line-height:1.35}
-#qzWin .qz-rule>span,#qzWin .qz-ready .t,#qzWin .qz-msg,#qzWin .qp-why{text-wrap:balance}
-#qzWin .qz-rule>i{flex:0 0 28px;text-align:center;color:#38BDF8;font-size:18px}
+#qzWin .qz-msg,#qzWin .qp-why{text-wrap:balance}
 #qzWin .qz-btns{display:flex;flex-direction:column;gap:10px}
 #qzWin .qz-btn{width:100%;padding:13px 10px;border-radius:16px;font-weight:900;font-size:13px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
 #qzWin .qz-btn.sec{background:rgba(45,14,82,.9);border:1px solid rgba(168,85,247,.5);color:#fff;font-size:11px;padding:10px}
@@ -459,7 +486,9 @@ function qzBuild() {
         if (lb) { QS.selL = lb.dataset.lv; qzPickSync(true); try { AudioFX.playRouletteTick(); } catch (er) {} return; }
         const b = e.target.closest('[data-qa]'); if (!b) return;
         const a = b.dataset.qa;
-        if (a === 'mix') qzEditMix();
+        if (QS.phase === 'loading' && a !== 'reload-bank') return;
+        if (a === 'reload-bank') openQuiz();
+        else if (a === 'mix') qzEditMix();
         else if (a === 'go') qzStartQuestion();
         else if (a === 'collection') qzOpenCollection();
         else if (a === 'today') qzRenderReady();
@@ -501,59 +530,114 @@ function qzProg(d, curIdx) {
 }
 function qzBody() { return document.getElementById('qzBody'); }
 
-// экран «готов?» перед каждым вопросом (и первый экран с правилами)
-function qzRenderReady() {
-    qzMusicBrowse();
-    const d = quizDay(), body = qzBody(); if (!body) return;
-    { const w = document.getElementById('qzWin'); if (w) w.classList.remove('busy'); }
-    QS.phase = 'ready';
-    if (qzBatchDone(d)) { qzRenderDone(d); return; }
-    if (d.theme && !qzAvailable(d.theme)) {
-        d.theme='all';
-        if (!d.shown) { d.cur=0; d.ord=''; }
-        quizSaveDay(d);
+// Одна и та же сводка при входе, возврате к подходу и после финиша.
+function qzApproach(number, results, size, locked, late) {
+    const complete = results.length === size;
+    const correct = results.filter(Boolean).length;
+    const state = locked ? 'locked' : complete ? 'finished' : 'active';
+    const center = locked ? '<i class="fa-solid fa-lock"></i>' : complete
+        ? '<i class="fa-solid fa-check"></i>' : `<b>${results.length}/${size}</b>`;
+    const label = late ? 'Недоступен' : locked ? size+' вопросов' : !results.length
+        ? 'Можно начать' : `${correct} из ${results.length} верно`;
+    const marks = Array.from({length:size}, (_,i) => {
+        const color = i >= results.length ? 'currentColor' : results[i] ? '#45e7b5' : '#ff648b';
+        return `<circle cx="40" cy="40" r="36" transform="rotate(${(i*360+60)/size-90} 40 40)"
+            stroke="${color}" stroke-dasharray="${48*Math.PI/size} 230"/>`;
+    }).join('');
+    return `<div class="qd-stage ${state}"><div class="qd-ring">
+        <svg viewBox="0 0 80 80" fill="none" stroke-width="${Math.min(4,60/size)}" stroke-linecap="round" aria-hidden="true">${marks}</svg>
+        ${center}</div><strong>${number}-й подход</strong>${label}</div>`;
+}
+
+function qzDailyRewards(d) {
+    function row(icon, label, amount, paid) {
+        return `<div class="qd-prize${paid?' paid':''}"><i class="fa-solid fa-${icon}"></i>
+            <span>${label}</span><b aria-label="${paid?'Получено':'Награда'} ${amount} монет">+${amount}${QZ_COIN}</b></div>`;
     }
-    if (d.lvl && qzLvLocked(d.lvl)) { d.lvl = ''; if (!d.shown) { d.cur = 0; d.ord = ''; } quizSaveDay(d); }
-    if (!d.theme || !d.lvl) { if (d.ids.length) { qzRenderPick(); return; } qzRenderIntro(d, body); return; }
-    const n = d.ids.length - d.start + 1;
-    const rules = d.ids.length ? '' : qzRulesHtml(d);
-    body.innerHTML = qzHead() + qzCurPlate(d, true) + qzProg(d, d.ids.length) + rules
-        + `<div class="qz-ready"><div class="n">Подход ${d.start ? 2 : 1} из 2 · Вопрос ${n} из ${d.limit}</div><div class="t">Как будете готовы — нажмите кнопку.<br>Можно выйти и вернуться позже: продолжите с этого места.</div></div>`
-        + `<div class="qz-btns"><button type="button" class="btn-bubo qz-btn" data-qa="go"><i class="fa-solid fa-play"></i>${n === 1 ? 'НАЧАТЬ' : 'К ВОПРОСУ'}</button>`
-        + `<div class="qz-rd" style="text-align:center">Монет сейчас: <b style="color:#FFD66B">${qzCoinsTotal()}</b></div></div>`;
+    const count = Number(!!d.streakBonus) + Number(!!d.perfectBonus);
+    return `<div class="qd-prizes"><header>Ежедневные бонусы<small>Получено ${count} из 2</small></header>
+        ${row('fire', QZ_STREAK+' верных ответов подряд', QZ_STREAK_COINS, d.streakBonus)}
+        ${row('crown', 'Подход без ошибок', QZ_PERFECT_COINS, d.perfectBonus)}
+        ${d.ids.length ? `<div class="qd-total">За ответы и бонусы <b>+${d.earned}${QZ_COIN}</b></div>` : ''}
+        </div>`;
 }
-// первый экран: описание и правила, кнопка ИГРАТЬ ведёт к выбору темы
-function qzRulesHtml(d) {
-    return `<div class="qz-rules">`
-        + `<div class="qz-rule"><i class="fa-solid fa-list-ol"></i><span>По ${d.limit}&nbsp;вопросов дважды в день.<br>Между подходами — ${qzBreakHours()}&nbsp;часа.<br>${QZ_READ}&nbsp;с на чтение, затем от&nbsp;${qzSeconds("s")} до&nbsp;${qzSeconds("x")}&nbsp;с на ответ в&nbsp;зависимости от&nbsp;сложности.</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>В «Обо всём» на старте по&nbsp;10&nbsp;вопросов из каждой темы.<br>Пройди тему, чтобы выбирать её отдельно и&nbsp;добавить до&nbsp;24&nbsp;вопросов.</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-coins"></i><span>За верный ответ: ${qzLevelsOn().map(l => `<b style="color:${l.col}">${l.name.toLowerCase()}</b>&nbsp;—&nbsp;${l.coins}`).join(', ')} ${ruPlural(qzLevelsOn().slice(-1)[0].coins, ['монета', 'монеты', 'монет'])}</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-fire"></i><span>${QZ_STREAK} верных подряд — +${QZ_STREAK_COINS}&nbsp;монет.<br>Подход без ошибок — +${QZ_PERFECT_COINS}.<br>Каждый бонус один раз в день.</span></div></div>`;
+
+function qzDayInfo() {
+    return `<div class="qd-info"><div class="qd-times">
+        <div><i class="fa-solid fa-book-open"></i><span>На чтение<b>${QZ_READ} секунд</b></span></div>
+        <div><i class="fa-solid fa-stopwatch"></i><span>На ответ<b>${qzSeconds('s')}–${qzSeconds('x')} секунд</b></span></div>
+        </div>В «Обо всём» на старте по 10 вопросов из каждой темы. Пройди тему в полёте, чтобы выбирать её отдельно и открыть <b>до 24 новых вопросов</b>.</div>`;
 }
-function qzRenderIntro(d, body) {
-    QS.phase = 'intro';
-    body.innerHTML = qzHead() + qzProg(d, 0) + qzRulesHtml(d)
-        + `<div class="qz-btns"><button type="button" class="btn-bubo qz-btn" data-qa="pick"><i class="fa-solid fa-play"></i>ИГРАТЬ</button>`
-        + `<div class="qz-rd" style="text-align:center">Монет сейчас: <b style="color:#FFD66B">${qzCoinsTotal()}</b></div></div>`;
+
+function qzRenderReady() {
+    clearTimeout(qzCountdown);
+    clearTimeout(attemptClock);
+    qzMusicBrowse();
+    const d = quizDay(), body = qzBody();
+    if (!body) return;
+    const win = document.getElementById('qzWin');
+    win.classList.remove('busy');
+    const done = qzBatchDone(d), second = !!d.start;
+    const late = done && !second && d.nextAt >= new Date().setHours(24,0,0,0);
+    const resume = !done && d.ids.length > d.start && d.theme && d.lvl &&
+        qzAvailable(d.theme) && !qzLvLocked(d.lvl);
+    QS.phase = done ? 'done' : 'ready';
+    const subtitle = done ? (second?'На сегодня всё!':'Первый подход завершён')
+        : second ? (resume?'Второй подход':'Второй подход доступен') : 'Два подхода в день';
+    const dots = '<span class="qd-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>';
+    const middle = done ? '<div class="qd-clock" id="qzCountdown"></div>'
+        : second ? '<i class="fa-solid fa-arrow-right"></i>'
+        : `<div class="qd-delay">${dots}<i class="fa-regular fa-clock"></i><b>${qzBreakHours()} часа</b>перерыв${dots}</div>`;
+    let extra = '', buttons;
+    const offer = done && attemptPrice() < attemptItem().price && coinsGet() >= attemptPrice();
+    if (done) {
+        const msg = second ? `За день верно <b>${d.res.filter(Boolean).length} из ${d.ids.length}</b>. Новые вопросы в полночь.`
+            : late ? 'Сегодня второй подход уже не откроется. Новые вопросы в полночь.' : 'Можно закрыть окно. Отсчёт продолжится.';
+        extra = `<div class="qd-info">${msg}</div>` + (offer ? attemptDeal(attemptPrice()) : '');
+        buttons = '<button class="btn-bubo qz-btn" data-qa="shop"><i class="fa-solid fa-store"></i>В ЛАВКУ</button>'
+            + '<button class="qz-btn sec" data-qa="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button>';
+    } else {
+        if (!d.ids.length) extra = qzDayInfo();
+        if (resume) {
+            const lv = qzLevel(d.lvl);
+            extra = `<button type="button" class="qd-change" data-qa="pick">${qzTheme(d.theme).name}
+                <span style="color:${lv.col}">${lv.name}</span><b>Изменить <i class="fa-solid fa-chevron-right"></i></b></button>`;
+        }
+        buttons = `<button class="btn-bubo qz-btn" data-qa="${resume?'go':'pick'}"><i class="fa-solid fa-play"></i>${resume?'ПРОДОЛЖИТЬ':'ВЫБРАТЬ ТЕМУ'}</button>`;
+    }
+    const firstSize = d.start || d.limit;
+    body.innerHTML = qzHead() + `<div class="qd-wallet">${QZ_COIN} ${qzCoinsTotal()}</div>
+        <div class="qd-sub">${subtitle}</div><div class="qd-path">
+        ${qzApproach(1,d.res.slice(0,firstSize),firstSize,false,false)}
+        ${middle}
+        ${qzApproach(2,d.res.slice(firstSize),second?d.limit:qzSizeForLevel(),!second,late)}
+        </div>` + qzDailyRewards(d) + extra + `<div class="qz-btns">${buttons}</div>`;
+    win.scrollTop = 0;
+    if (done) qzUpdateCountdown(d);
+    if (offer) showAttemptClock(qzRoot);
 }
+
 // выбор темы и сложности: карточки тем своего цвета, ниже — уровни и сколько монет за вопрос
 // вне вопроса (выбор темы, итоги) — обычная музыка окна вопросов
 function qzMusicBrowse() { try { if (AudioFX.mode === 'think' || AudioFX._pendMode === 'think') AudioFX.setMode('quiz', { fade: true }); } catch (e) {} }
 function qzRenderPick(msg, ok) {
+    clearTimeout(qzCountdown);
+    qzPrepared = null;
     qzMusicBrowse();
     const d = quizDay(), body = qzBody(); if (!body) return;
     { const w = document.getElementById('qzWin'); if (w) w.classList.remove('busy'); }
-    if (qzBatchDone(d)) { qzRenderDone(d); return; }
+    if (qzBatchDone(d)) { qzRenderReady(); return; }
     QS.phase = 'pick';
     let sT = '', sL = '';
     try { sT = BuboStorage.getItem('bubo_quiz_theme') || ''; sL = BuboStorage.getItem('bubo_quiz_lvl') || ''; } catch (e) {}
     if (QS.selT === undefined) QS.selT = d.theme || (qzTheme(sT).id === sT ? sT : '') || 'all';   // новичку — «Обо всём», иначе последняя выбранная
     if (QS.selL === undefined) { const c = d.lvl || (QZ_LEVELS.some(l => l.id === sL) ? sL : ''); QS.selL = (c && !qzLvLocked(c) ? c : '') || 's'; }
     if (!qzAvailable(QS.selT)) QS.selT='all';
+    const bank = qzCollectionData();
     const lvOn = qzLevelsOn(); if (!lvOn.some(l => l.id === QS.selL)) QS.selL = lvOn[0].id;   // уровень без вопросов — берём первый доступный
-    if (QS.selT && !qzLeft(QS.selT, QS.selL)) QS.selT = '';   // по умолчанию — Суперлайт
-    if(!msg && !qzLeft('all',QS.selL))msg='Нет новых вопросов этой сложности. Выбери другую или пополни запас в полёте.';
-    const themes = qzThemeCards(QS.selL);
+    if (QS.selT && !qzLeft(QS.selT, QS.selL, bank)) QS.selT = '';   // по умолчанию — Суперлайт
+    if(!msg && !qzLeft('all',QS.selL,bank))msg='Нет новых вопросов этой сложности. Выбери другую или пополни запас в полёте.';
+    const themes = qzThemeCards(QS.selL,bank);
     const lvls = lvOn.map(l => `<button type="button" class="qz-lv${QS.selL === l.id ? ' on' : ''}" data-lv="${l.id}" style="--lc:${l.col};--lcA:${l.col}55"><b>${l.name}</b><span>${QZ_COIN}${l.coins}</span><small>${qzLvLocked(l.id) ? 'С ' + l.level + ' ур.' : qzSeconds(l.id) + ' с'}</small>${qzLvLocked(l.id) ? '<i class="fa-solid fa-lock qz-lk"></i>' : ''}</button>`).join('');
     body.innerHTML = qzHead() + qzProg(d, d.ids.length)
         + (msg ? `<div class="qz-msg${ok ? ' ok' : ''}">${msg}</div>` : '')
@@ -569,9 +653,8 @@ function qzGoBtn(d) {
     return `<button type="button" class="btn-bubo qz-btn" data-qa="pickgo"${QS.selT && QS.selL ? '' : ' disabled'}><i class="fa-solid fa-play"></i>${d.ids.length ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ'}</button>`;
 }
 // карточки тем: сколько вопросов выбранной сложности пройдено из скольких
-function qzThemeCards(lv) {
+function qzThemeCards(lv,bank=qzCollectionData()) {
     const lk = qzLvLocked(lv);
-    const bank=qzCollectionData();
     const ordered = ['all', ...(qzAvailable('mix')?['mix']:[]), ...new Set(CITIES.flatMap(c=>c.topics))];
     return ordered.map(id => {
         const t=qzTheme(id), i=cityForTopic(id), c=CITIES[i], blocked=!qzAvailable(id);
@@ -584,9 +667,10 @@ function qzThemeCards(lv) {
 }
 function qzPickSync(lvChanged) {
     const b = qzBody(); if (!b) return;
-    if (lvChanged) {   // сменили сложность — пересчитываем карточки тем; выбранная тема без вопросов этой сложности снимается
-        const box = b.querySelector('.qz-themes'); if (box) box.innerHTML = qzThemeCards(QS.selL);
-        if (QS.selT && !qzLeft(QS.selT, QS.selL)) QS.selT = '';
+    if (lvChanged) {
+        const bank = qzCollectionData();   // сменили сложность — пересчитываем карточки тем; выбранная тема без вопросов этой сложности снимается
+        const box = b.querySelector('.qz-themes'); if (box) box.innerHTML = qzThemeCards(QS.selL,bank);
+        if (QS.selT && !qzLeft(QS.selT, QS.selL, bank)) QS.selT = '';
     }
     b.querySelectorAll('.qz-th').forEach(e => e.classList.toggle('on', e.dataset.th === QS.selT));
     b.querySelectorAll('.qz-lv').forEach(e => e.classList.toggle('on', e.dataset.lv === QS.selL));
@@ -612,40 +696,18 @@ function qzUpdateCountdown(d) {
     const seconds = Math.ceil(((another ? d.nextAt : midnight) - now.getTime()) / 1000);
     if (d.d !== qzToday() || seconds <= 0) {
         quizMenuBadge();
-        el.innerHTML = '<button type="button" class="btn-bubo qz-btn" data-qa="today">К НОВЫМ ВОПРОСАМ</button>';
+        qzRenderReady();
         return;
     }
     const time = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
         .map(n => String(n).padStart(2, '0')).join(':');
-    el.innerHTML = `<span>${another ? 'Ещё ' + qzSizeForLevel() + ' вопросов через' : 'Новый день через'}</span><b><i class="fa-regular fa-clock"></i> ${time}</b>`;
+    el.innerHTML = `<i class="fa-solid ${another?'fa-clock':'fa-moon'}"></i><b>${time}</b>${another?'до второго':'до нового дня'}`;
     qzCountdown = setTimeout(() => qzUpdateCountdown(d), 1000);
 }
-function qzRenderDone(d = quizDay()) {
-    qzMusicBrowse();
-    const body = qzBody(); if (!body) return;
-    document.getElementById('qzWin')?.classList.remove('busy');
-    QS.phase = 'done';
-    const ok = d.res.filter(Boolean).length;
-    const bonus = (d.streakBonus || 0) + (d.perfectBonus || 0);
-    const price = attemptPrice();
-    const offer = price < attemptItem().price && coinsGet() >= price;
-    body.innerHTML = qzHead() + qzProg(d, -1) + `<div class="qz-res">
-        <div class="qz-big win"><i class="fa-solid fa-coins"></i></div>
-        <div class="qz-rt win">+${d.earned} ${ruPlural(d.earned, ['МОНЕТА','МОНЕТЫ','МОНЕТ'])}</div>
-        <div class="qz-rd">Верно за день <b>${ok} из ${d.ids.length}</b>${bonus ? ' · Бонус <b>+' + bonus + '</b>' : ''}
-        <br>Всего монет <b style="color:#FFD66B">${qzCoinsTotal()}</b></div>
-        <div id="qzCountdown" class="qz-timer"></div>
-        ${offer ? attemptDeal(price) : `<div class="qz-rd">${qzNextSizeText()}</div>`}</div>
-        <div class="qz-btns"><button type="button" class="qz-btn gold" data-qa="shop"><i class="fa-solid fa-store"></i>В ЛАВКУ</button>
-        <button type="button" class="qz-btn sec" data-qa="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>`;
-    qzUpdateCountdown(d);
-    if (offer) showAttemptClock(qzRoot);
-}
-// вопрос: pickL — что выбрали (после ответа), reveal — показать правильный
-// плашка выбранной темы и сложности (над кружками вопросов); во время вопроса сменить нельзя
-function qzCurPlate(d, canChange) {
+function qzCurPlate(d) {
     const th = qzTheme(d.theme), lv = qzLevel(d.lvl);
-    return `<div class="qz-cur" style="--tc:${th.col}"><span class="qz-thi"><i class="fa-solid ${th.icon}"></i></span><span class="qz-curt"><b>${th.name}</b><span><em style="color:${lv.col}">${lv.name}</em> · ${QZ_COIN} +${lv.coins}</span></span><button type="button" class="qz-chg" data-qa="pick"${canChange ? '' : ' disabled'}>Сменить</button></div>`;
+    return `<div class="qz-cur" style="--tc:${th.col}"><span class="qz-thi"><i class="fa-solid ${th.icon}"></i></span>
+        <span class="qz-curt"><b>${th.name}</b><em style="color:${lv.col}">${lv.name}</em></span></div>`;
 }
 // две кнопки в ряд: назад к выбору темы и в главное меню
 function qzNavRow(on) {
@@ -657,7 +719,7 @@ function qzRenderQ(reveal, d) {
     const body = qzBody(); if (!body) return;
     const q = QUIZ_QUESTIONS.find(x => x.id === d.cur) || QUIZ_QUESTIONS[0];
     const ord = (d.ord || 'ABCD').split('');   // ord[i] — какой исходный вариант стоит под буквой QZ_LETTERS[i]
-    const corL = QZ_LETTERS[ord.indexOf(q.correct)], pickL = QS.pick, di = qzLevel(q.lvl), th = qzTheme(q.theme);
+    const corL = QZ_LETTERS[ord.indexOf(q.correct)], pickL = QS.pick, di = qzLevel(q.lvl);
     const idx = reveal ? d.ids.length - 1 : d.ids.length;
     const disabled = reveal || QS.phase !== 'answer' ? ' disabled' : '';
     const opts = QZ_LETTERS.map((L, i) => {
@@ -667,26 +729,60 @@ function qzRenderQ(reveal, d) {
     const balls = QZ_LETTERS.map(L => `<button type="button" class="qz-ball${reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : '') + (L === pickL ? ' picked' : '') : ''}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</button>`).join('');
     const C = 2 * Math.PI * 15;
     const ring = `<div class="qz-tm" id="qzTm"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="qzTmFg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg><i class="fa-solid fa-eye" id="qzTmI"></i><b id="qzTmN"></b></div>`;
-    let note = '', btns = '';
+    const ok = pickL === corL;
+    const accent = ok ? '#58eab8' : '#ff728c';
+    const mark = ok ? 'fa-check' : 'fa-xmark';
+    const title = ok ? 'Верно!' : pickL ? 'Неверно' : 'Время вышло';
+    const last = qzBatchDone(d);
+    const bonus = !reveal || !QS.bonus ? '' :
+        `<div class="qd-extra">${last && d.perfectBonus && d.res.slice(d.start).every(Boolean) ? 'Без ошибок' : QZ_STREAK+' верных подряд'} +${QS.bonus} ${QZ_COIN}</div>`;
+    const feedback = reveal ? `<div class="qd-verdict"><div><i class="fa-solid fa-circle-${ok?'check':'xmark'}"></i>${title}
+        ${QS.answerXp?`<span>+${QS.answerXp} опыта</span>`:''}</div>${bonus}${qzWhy(q)}</div>
+        <button type="button" class="btn-bubo qz-btn" data-qa="go"><i class="fa-solid ${last?'fa-flag-checkered':'fa-forward'}"></i>
+        ${last ? (d.start?'ИТОГИ ДНЯ':'ИТОГИ ПОДХОДА') : 'СЛЕДУЮЩИЙ ВОПРОС'}</button>` : '';
+    const hint = `<div class="qd-hint" id="qzNote">${reveal ? title : 'Прочитай вопрос'}</div>`;
+    const win = document.getElementById('qzWin');
+    const oldScroll = win.scrollTop;
+    const photoHeight = reveal && body.querySelector('.qp-shot')?.style.height;
     if (reveal) {
-        const okA = pickL === corL;
-        const gain = di.coins + QS.bonus;
-        note = okA ? `<div class="qz-note ok">${QS.bonus ? (d.perfectBonus && qzBatchDone(d) ? 'Без ошибок!' : 'Серия из ' + QZ_STREAK + '!') : 'Верно!'} +${gain} ${ruPlural(gain, ['монета', 'монеты', 'монет'])}${QS.answerXp ? ' · +' + QS.answerXp + ' опыта' : ''}</div>` : (pickL ? '<div class="qz-note bad">Неверно</div>' : '<div class="qz-note bad">Время вышло</div>');
-        const last = qzBatchDone(d);
-        btns = `<div class="qz-btns">${true ? `<button type="button" class="btn-bubo qz-btn" data-qa="go"><i class="fa-solid ${last ? 'fa-flag-checkered' : 'fa-forward'}"></i>${last ? (d.start ? 'ИТОГИ ДНЯ' : 'ИТОГИ ПОДХОДА') : 'СЛЕДУЮЩИЙ ВОПРОС'}</button>` : ''}`
-            + qzNavRow(true) + `</div>`;
-    } else {
-        note = `<div class="qz-note read" id="qzNote">${QS.phase === 'read' ? 'Читайте вопрос…' : 'Выбирайте ответ!'}</div>`;
-        // пока идёт вопрос — выйти в меню нельзя: кнопка неактивна, включится, когда покажется ответ
-        btns = `<div class="qz-btns">${qzNavRow(false)}</div>`;
+        const top = win.getBoundingClientRect().top - qzRoot.getBoundingClientRect().top;
+        qzRoot.style.setProperty('--qd-top', Math.max(12,top)+'px');
     }
-    { const w = document.getElementById('qzWin'); if (w) w.classList.toggle('busy', !reveal); }
-    const tcc = di.col || qzTheme(d.theme || q.theme).col;   // окно вопроса — в цвет выбранной сложности (Суперлайт зелёный … Сложно красный)
-    body.innerHTML = qzHead() + (d.theme ? qzCurPlate(d, reveal) : '') + qzProg(d, idx)
-        + `<div class="qz-card" style="--tc:${tcc}">${reveal ? '' : ring}`
-        + `<div class="qz-q">${q.question}</div>${q.photo?'<div class="qp-daily">'+qzPhoto(q)+'</div>':''}<div class="qz-rew">${QZ_COIN}<span>За верный ответ: <b>+${di.coins}</b></span></div><div class="qz-opts">${opts}</div></div>`
-        + `<div class="qz-abcd${reveal ? ' lock' : (QS.phase === 'read' ? ' wait' : '')}" id="qzAbcd">${balls}</div>` + note + (reveal?qzWhy(q):'') + btns;
-    document.getElementById('qzWin').scrollTop=0;
+    win.classList.toggle('busy', !reveal);
+    body.innerHTML = qzHead() + qzCurPlate(d) + qzProg(d, idx)
+        + `<div class="qz-card" style="--tc:${di.col}">
+        ${reveal ? `<i class="qd-mark fa-solid ${mark}" style="--ac:${accent}"></i>` : ring}
+        <div class="qz-q">${q.question}</div>${q.photo?'<div class="qp-daily">'+qzPhoto(q)+'</div>':''}
+        <div class="qz-rew">${QZ_COIN}<span>За верный ответ <b>+${di.coins}</b></span></div>
+        <div class="qz-opts">${opts}</div></div>
+        <div class="qd-bottom${reveal ? ' pulsing' : ''}" style="--ac:${accent}">${hint}
+        <div class="qz-abcd${reveal?' lock':' wait'}" id="qzAbcd">${balls}</div>
+        ${feedback}${qzNavRow(reveal)}</div>`;
+    if (!reveal) {
+        // На длинных фотовопросах оставляем место для источника и навигации.
+        const shot = body.querySelector('.qp-shot');
+        if (shot) {
+            const available = parseFloat(getComputedStyle(win).maxHeight);
+            const excess = win.scrollHeight + 92 - available;
+            if (excess > 0) shot.style.setProperty('height', Math.max(105, shot.offsetHeight-excess)+'px', 'important');
+        }
+        win.style.removeProperty('--qd-lift');
+        // Оставляем место под пояснение, не меняя размеры вопроса и кнопок.
+        const space = win.getBoundingClientRect().top - qzRoot.getBoundingClientRect().top - 12;
+        win.style.setProperty('--qd-lift', Math.max(0, Math.min(space, 40)) / (parseFloat(getComputedStyle(win).zoom) || 1) + 'px');
+    }
+    if (photoHeight) body.querySelector('.qp-shot')?.style.setProperty('height',photoHeight,'important');
+    win.scrollTop = reveal ? oldScroll : 0;
+    if (reveal) {
+        const panel = body.querySelector('.qd-bottom');
+        setTimeout(() => {
+            if (!panel.isConnected) return;
+            // Сохраняем верх вопроса. Пояснение занимает место кнопок и растёт вниз.
+            panel.querySelector('.qz-abcd').remove();
+            panel.querySelector('.qd-hint').remove();
+            panel.classList.remove('pulsing');
+        }, 1400);
+    }
 }
 // таймер на обводке: при чтении кольцо заполняется голубым (5 с), потом убывает оранжевым — 10–25 с на ответ
 function qzTick(timestamp) {
@@ -707,7 +803,7 @@ function qzTick(timestamp) {
             QS.phase = 'answer'; QS.t0 += QZ_READ * 1000;   // время идёт от начала вопроса, даже если игру сворачивали
             const ab = document.getElementById('qzAbcd'); if (ab) ab.classList.remove('wait');
             qzBody()?.querySelectorAll('button.qz-o, button.qz-ball').forEach(b => b.disabled = false);
-            const nt = document.getElementById('qzNote'); if (nt) { nt.textContent = 'Выбирайте ответ!'; nt.className = 'qz-note'; }
+            const nt = document.getElementById('qzNote'); if (nt) { nt.textContent = 'Выбирай ответ'; }
             if (tm) tm.classList.add('ans'); if (ic) ic.style.display = 'none';
             try { AudioFX.playShazamArm && AudioFX.playShazamArm(); } catch (e) {}
         }
@@ -730,6 +826,29 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && (Q
 // во время вопроса кнопка/жест «назад» не уводит из игры
 function qzTrapBack() { try { history.pushState({ qz: 1 }, ''); } catch (e) {} }
 window.addEventListener('popstate', () => { if (QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'pick') qzTrapBack(); });
+// Резерв существует только в памяти. Не меняет историю, счётчик или таймер.
+let qzPrepared = null;
+function qzChoiceKey(d) {
+    return JSON.stringify([BuboStorage.activeVkId, pfLoad('bubo_profile', {})?.created, d.d, d.start, d.limit,
+        d.ids, d.theme, d.lvl, d.theme === 'mix' ? qzMixIds() : null]);
+}
+function qzPrepareNext(d) {
+    qzPrepared = null;
+    if (d.ids.length + 1 >= d.start + d.limit) return;
+    const next = {...d, ids:[...d.ids, d.cur]};
+    const id = quizNextId(next);
+    if (!id) return;
+    const photo = QUIZ_QUESTIONS.find(q => q.id === id)?.photo;
+    const entry = {key:qzChoiceKey(next), id};
+    qzPrepared = entry;
+    if (!photo) return;
+    entry.image = new Image();
+    entry.image.src = photo.src;
+    entry.image.decode().catch(() => {
+        if (qzPrepared === entry) entry.image = null;
+    });
+}
+
 async function qzStartQuestion() {
     const d = quizDay();
     if (QS.phase === 'reveal' && QS.round) {
@@ -737,7 +856,7 @@ async function qzStartQuestion() {
         if (QS.round.d !== d.d) { qzRenderReady(); return; }
     }
     if (QS.phase === 'reveal' || QS.phase === 'ready' || QS.phase === 'idle') {
-        if (qzBatchDone(d)) { qzRenderDone(d); return; }
+        if (qzBatchDone(d)) { qzRenderReady(); return; }
         if (!d.theme || !d.lvl) { qzRenderPick(); return; }
         if (!qzAvailable(d.theme)) {
             d.theme=''; d.cur=0; d.ord=''; d.shown=false; quizSaveDay(d); QS.selT='all';
@@ -747,27 +866,35 @@ async function qzStartQuestion() {
             d.lvl = ''; d.cur = 0; d.ord = ''; d.shown = false; quizSaveDay(d); QS.selL = undefined;
             qzRenderPick('Выбери доступную сложность. Новые откроются с ростом уровня совы.'); return;
         }
-        if (!d.cur) { d.cur = quizNextId(d); d.ord = qzShuffleOrd(); }
+        const key = qzChoiceKey(d);
+        const prepared = !d.cur && qzPrepared?.key === key && !quizSeen().includes(qzPrepared.id) ? qzPrepared : null;
+        qzPrepared = null;
+        if (!d.cur) { d.cur = prepared?.id || quizNextId(d); d.ord = qzShuffleOrd(); }
         if (!d.cur) { d.theme = ''; quizSaveDay(d); QS.selT = ''; qzRenderPick('Новых вопросов этой сложности нет. Смени тему или сложность. Пополнить запас можно в полёте.'); return; }
         const photo=QUIZ_QUESTIONS.find(q=>q.id===d.cur)?.photo;
+        let decoded;
         if(photo){
             const ticket={};
             QS.phase='loading';QS.round=ticket;
-            const body=qzBody(), img=new Image();
-            body.innerHTML='<div class="qz-ready" role="status">Загружаем фото…</div>';
-            img.src=photo.src;
+            const body=qzBody(), img=prepared?.image || new Image();
+            const loading = setTimeout(() => {
+                if (QS.round === ticket) body.innerHTML='<div class="qz-ready" role="status">Загружаем фото…</div>';
+            }, 120);
+            if (!prepared?.image) img.src=photo.src;
             let timeout;
             try{
                 await Promise.race([img.decode(),new Promise((_,reject)=>{timeout=setTimeout(reject,12000)})]);
             }catch(e){
                 if(QS.round!==ticket || QS.phase!=='loading')return;
+                if (qzChoiceKey(quizDay()) === key) qzPrepared = {key, id:d.cur};
                 QS.round=null;QS.phase='ready';
                 body.innerHTML='<div class="qz-ready">Фото не загрузилось. Вопрос не засчитан.</div><button data-qa="go" class="btn-bubo qz-btn">Повторить</button><button data-qa="today" class="qz-btn sec">Назад</button>';
                 return;
-            }finally{clearTimeout(timeout)}
+            }finally{clearTimeout(timeout);clearTimeout(loading)}
             if(QS.round!==ticket || QS.phase!=='loading')return;
+            decoded = img;
             const now=quizDay();
-            if(now.d!==d.d || now.ids.length!==d.ids.length || now.shown || now.theme!==d.theme || now.lvl!==d.lvl){
+            if(qzChoiceKey(now)!==key || now.shown || quizSeen().includes(d.cur)){
                 QS.round=null;qzRenderReady();return;
             }
         }
@@ -776,7 +903,15 @@ async function qzStartQuestion() {
         QS.phase = 'read'; QS.pick = null; QS.t0 = Date.now(); qzTrapBack();
         try { AudioFX.thinkLv = d.lvl; if (AudioFX.mode !== 'think' && AudioFX._pendMode !== 'think') AudioFX.setMode('think', { fade: true }); } catch (e) {}   // своя музыка «на подумать» по уровню
         clearTimeout(QS.autoT);
-        qzRenderQ(false, d); qzTick();
+        qzRenderQ(false, d);
+        if (decoded) {
+            const image = qzBody().querySelector('.qp-daily img');
+            decoded.alt = image.alt;
+            image.replaceWith(decoded);
+        }
+        QS.t0 = Date.now();
+        qzTick();
+        qzPrepareNext(d);
     }
 }
 // ответ (L) или время вышло (null)
@@ -874,6 +1009,20 @@ function openQuiz(e) {
     QS.selT = undefined; QS.selL = undefined;
     try { AudioFX.resume(); } catch (er) {}
     qzBuild();
+    if (!qzBankReady) {
+        const ticket = {};
+        QS.phase = 'loading';
+        QS.round = ticket;
+        qzRoot.classList.remove('hidden');
+        qzBody().innerHTML = '<div class="qz-ready" role="status">Загружаем вопросы…</div>';
+        qzLoadBank().then(() => {
+            if (QS.round === ticket) openQuiz();
+        }).catch(() => {
+            if (QS.round !== ticket) return;
+            qzBody().innerHTML = '<div class="qz-ready">Не удалось загрузить вопросы.</div><button class="btn-bubo qz-btn" data-qa="reload-bank">Повторить</button>';
+        });
+        return;
+    }
     // вопрос был показан и окно закрыли, не ответив, — он засчитывается как неотвеченный
     const d = quizDay();
     if (d.cur && d.shown) { d.ids.push(d.cur); d.res.push(0); quizMarkSeen(d.cur); d.cur = 0; d.ord = ''; d.shown = false; quizSaveDay(d); }
@@ -882,6 +1031,7 @@ function openQuiz(e) {
     try { if (AudioFX.mode !== 'quiz') { qzPrevMusic = AudioFX.mode; AudioFX.setMode('quiz', { fade: true }); } } catch (er) {}
 }
 function closeQuiz(e) {
+    qzPrepared = null;
     clearTimeout(attemptClock);
     if (e) e.stopPropagation();
     cancelAnimationFrame(QS.raf); clearTimeout(QS.autoT);
@@ -901,6 +1051,10 @@ function quizMenuBadge() {
 (function () {
     const b = document.getElementById('openQuizBtn'); if (b) b.addEventListener('click', openQuiz);
     quizMenuBadge();
+    // Если есть история, уточнить наличие новых вопросов после запуска меню.
+    window.addEventListener('load', () => {
+        if (quizSeen().length) qzLoadBank().catch(() => {});
+    }, {once:true});
     setInterval(() => {
         if (tutorialSession || gameActive) return;
         quizMenuBadge();
@@ -948,6 +1102,7 @@ function quizMenuBadge() {
 // админка «Вопросы»: сверху фильтры по темам и уровням, список подгружается порциями при прокрутке
 const QZA = { th: 'all', lv: '', shown: 0, list: [] };
 function quizAdminHtml() {
+    if (!qzBankReady) return '<div id="adqWait">Загружаем вопросы…</div>';
     const seen = quizSeen();
     const topics = [{id:'all',name:'Все темы'}, ...QZ_THEMES.filter(t=>t.id!=='all'), {id:'misc',name:'Разное'}];
     const chips = topics.map(t => {
@@ -985,6 +1140,18 @@ function qzAdminFilter(body) {
 }
 // вызывается админкой после вставки вкладки
 function quizAdminMount(body) {
+    const wait = body.querySelector('#adqWait');
+    if (wait) {
+        qzLoadBank().then(() => {
+            if (!wait.isConnected) return;
+            wait.outerHTML = quizAdminHtml();
+            quizAdminMount(body);
+        }).catch(() => {
+            wait.innerHTML = '<button class="adq-btn" type="button">Загрузить вопросы повторно</button>';
+            wait.querySelector('button').onclick = () => quizAdminMount(body);
+        });
+        return;
+    }
     qzAdminFilter(body);
     if (body.__adqBound) return;
     body.__adqBound = true;

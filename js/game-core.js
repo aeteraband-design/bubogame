@@ -516,7 +516,8 @@ const StorageManager = {
                 updatedAt: Date.now()
             };
             BuboStorage.setItem(this.LOCAL_KEY, JSON.stringify(payload));
-        } catch(e) {}
+            return true;
+        } catch(e) { return false; }
     },
 
     async init() {

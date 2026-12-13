@@ -27,9 +27,9 @@ const SHOP_ITEMS = [
     { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
       can() { return attempts >= 99 ? 'Максимум' : ''; },
       buy() { attempts = Math.min(99, attempts + 1); zeroDay = ''; } },
-    { key: 'spin', name: 'Обычное вращение', desc: 'Только игровые бонусы', icon: 'fa-dice', col: '#A855F7', price: 1500,
-      can() { return rouletteSpins >= 99 ? 'Максимум' : ''; },
-      buy() { rouletteSpins = Math.min(99, rouletteSpins + 1); try { rwUpdateUI(); } catch (e) {} } },
+    { key: 'spin', name: 'Золотое вращение', desc: 'В запас золотой рулетки', icon: 'fa-dice', col: '#FFBE35', price: 1500,
+      can() { return goldCount() >= goldLimit() ? 'Запас полон' : ''; },
+      buy() { goldMonth().stock++; } },
     { key: 'life', name: '+1 жизнь', desc: 'Ещё одно сердце', icon: 'fa-heart-circle-plus', col: '#EC4899', price: 80,
       can() { return lives < maxLives ? '' : 'Сердца полные'; },
       buy() { grantHeartBonus('life'); } },
@@ -386,10 +386,25 @@ function shopTap(key, button) {
             return;
         }
         shopSyncBtn();
+    } else if (key === 'spin') {
+        // Кошелёк и запас хранятся отдельно. При ошибке записи отменяем покупку.
+        const stock = goldMonth().stock;
+        try {
+            BuboStorage.setItem(COINS_KEY, String(c - price));
+            it.buy();
+            if (!StorageManager.saveLocal()) throw new Error('Не удалось сохранить вращение');
+        } catch {
+            route.gold.stock = stock;
+            coinsSet(c);
+            shopRender();
+            return;
+        }
+        shopSyncBtn();
+        rwUpdateUI();
     } else coinsSet(c - price);
     if (it.inv) invAdd(it.key);
     else if (it.pend) { const p = shopPend(); p[it.key] = 1; shopSetPend(p); }
-    else try { it.buy(); } catch (e) {}
+    else if (key !== 'spin') { try { it.buy(); } catch (e) {} }
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     shopRender();

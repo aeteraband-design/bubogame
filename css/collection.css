@@ -105,3 +105,8 @@
     .qc-stats,.qc-levels button {padding-block:4px}
     .qc-info {font-size:11px}
 }
+
+#quizModal #qzWin .qc header{min-height:38px;display:grid;place-items:center}
+#quizModal #qzWin .qc header h2{padding:0 40px;line-height:1.15;text-align:center}
+#quizModal #qzWin .qc .qc-back{position:absolute;top:0;left:-4px;width:38px;height:38px;padding:0;display:grid;place-items:center;font-size:17px}
+#quizModal #qzWin :is(.qc .qc-back,button.qz-x){background:#38bdf81f;color:#82d8ff;border:1px solid #53c5ff77;border-radius:13px}
