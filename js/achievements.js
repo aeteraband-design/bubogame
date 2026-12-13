@@ -86,10 +86,11 @@ const pfAwards = (() => {
         const rewards = available();
         const fresh = rewards.filter(g => !seen[g.tag]);
         if (!fresh.length) return null;
-        const name = fresh.length === 1 ? '«' + fresh[0].title + '»' : 'Новые награды';
+        const title = fresh.length === 1 ? fresh[0].title : '';
         return {
             id:'awards',
-            text:name + '! Нажми на аватар и забери ' + (fresh.length === 1 ? 'награду' : 'их') + ' в «Целях».',
+            text:title ? `${title}! Открой «Цели» в профиле и забери награду.`
+                : 'Есть новые награды! Нажми на аватар и открой «Цели».',
             shown() { pfStore(noticeKey, Object.fromEntries(rewards.map(g => [g.tag,true]))); }
         };
     }

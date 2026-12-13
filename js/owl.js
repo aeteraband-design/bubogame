@@ -460,8 +460,9 @@ const owl = {
 
         if (hat !== 'dj') drawOwlHat(ctx, hat);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
-        // Головной убор не влияет на положение и размер глаза.
-        const lensScale = owlLook.glasses.id === 'clear' ? 1 : .9;
+        // У профессора в логотипе своя оправа. Выбор игрока остаётся прежним.
+        const glasses = hat === 'academic' ? 'professor' : owlLook.glasses.id;
+        const lensScale = glasses === 'clear' ? 1 : .9;
         ctx.save();
         const eyeS = lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
         ctx.translate(5.2, -4.0); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4.0);
@@ -497,11 +498,11 @@ const owl = {
         ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.
-        if (hat === 'dj') drawHeadphones(ctx, owlLook.glasses.id, eyeS);
-        if (owlLook.glasses.id !== 'clear') {
+        if (hat === 'dj') drawHeadphones(ctx, glasses, eyeS);
+        if (glasses !== 'clear') {
             ctx.save();
             ctx.translate(5.2, -4); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4);
-            drawOwlGlasses(ctx, owlLook.glasses.id);
+            drawOwlGlasses(ctx, glasses);
             ctx.restore();
         }
 

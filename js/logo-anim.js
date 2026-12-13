@@ -95,17 +95,19 @@
         if (typeof owl === 'undefined' || !owl.draw || typeof ctx === 'undefined') return;
         const keys = ['x', 'y', 'rotation', 'visible', 'wing', 'lean', 'boostK', 'spinAngle'];
         const save = {}; keys.forEach(k => save[k] = owl[k]);
+        const previousLook = owlLook;
         const main = ctx, ga = gameActive, wft = waitingFirstTap, dm = dtMult, fr = frame,
             d = currentDrunkFactor, fz = currentFreezeFactor, ov = currentOvereatFactor, vs = viewScale, rs = renderScale;
         const hasShz = typeof SHZ !== 'undefined', shk = hasShz ? SHZ.k : 0, inv0 = invulnerableTime;
         const stW = typeof STORM !== 'undefined' ? [STORM.wet, STORM.ice] : null, wfT = typeof WATERFX !== 'undefined' ? WATERFX.wetT : 0, owW = owl._wWet, wb0 = owl._wb, wbb0 = owl._wbb;
-        // игровые эффекты (щит, перо, ускорение, смещения ШАЗАМа) в логотипе не рисуем — после полёта они могут остаться ненулевыми
+        // Эффекты оставленного на паузе полёта не должны попадать в подсказки.
         const fx0 = [shieldTime, shieldAppearAnim, infiniteStaminaTime, speedBoostTime, slowMotionTime];
         const SZ = ['dx', 'depthBack', 'depthFront', 'shieldK'], sz0 = {};
         try {
+            if (state.look) owlLook = state.look;
             const k = size / 96 * px;
             const sc = Math.cos(spin || 0), sn = Math.sin(spin || 0);
-            shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; speedBoostTime = 0; slowMotionTime = 0;
+            shieldTime = state.id === 'shield' ? ADMIN_CFG.shieldSec * 60 : 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; speedBoostTime = 0; slowMotionTime = 0;
             if (hasShz) SZ.forEach(n => { sz0[n] = SHZ[n]; if (typeof SHZ[n] === 'number') SHZ[n] = 0; });
             gc.setTransform(k * sc, k * sn, -k * sn, k * sc, x * px, y * px);   // spin — вращение всей совы (замёрзшая кувыркается, как в игре)
             gameActive = false; waitingFirstTap = false; dtMult = 1; frame = now / 16.67;
@@ -131,6 +133,7 @@
             else owl.draw(state.id === 'teacher' ? 'academic' : undefined);
         } catch (e) {}
         finally {
+            if (state.look) owlLook = previousLook;
             ctx = main; window.__noBlink = false; invulnerableTime = inv0; gameActive = ga; waitingFirstTap = wft; dtMult = dm; frame = fr;
             currentDrunkFactor = d; currentFreezeFactor = fz; currentOvereatFactor = ov; viewScale = vs; renderScale = rs;
             if (hasShz) SHZ.k = shk;
@@ -146,7 +149,7 @@
     function owlCenter(state) {
         // Во время примерки высота шляп меняется. Не используем границы
         // предыдущего головного убора для нового портрета.
-        const key=state.id+'|'+(state.id==='teacher'?'academic':owlLook.hat.id);
+        const key=state.id+'|'+(state.id==='teacher'?'academic':(state.look || owlLook).hat.id);
         if (CENTER[key]) return CENTER[key];
         let r = { dx: 0, dy: 0, w: 1, h: 1 };
         try {
@@ -175,7 +178,8 @@
     };
     function owlSize(state, size) {
         // Общий масштаб обычной совы при смене головного убора.
-        if (state.id === 'normal') return size * .56 / .575;
+        // Край щита может выходить за плитку, масштаб самой совы сохраняем.
+        if (state.id === 'normal' || state.id === 'shield') return size * .56 / .575;
         const c = owlCenter(state.id === 'shazam' ? STATES.find(t => t.id === 'speed') : ((state.id === 'dizzy' || state.id === 'wet') ? STATES.find(t => t.id === 'normal') : state));
         return state.id === 'fat' ? size : size * 0.56 / Math.max(0.3, c.w, c.h);   // одинаково крупно во всех состояниях; «полная» — по своему размеру
     }
@@ -265,6 +269,17 @@
 
     // главный логотип — крупная сова в плитке (картинка, нарисованная той же функцией, что и в игре); джойстик появляется только в анимации
     const TEACHER = {id:'teacher', glow:'255,190,75', line:'#FFD375'};
+    // Примеры только для реплик. В обычной анимации и в профиле остаётся выбор игрока.
+    const speakers = new Map(STATES.map(s => [s.id,s]));
+    speakers.set('shield', {id:'shield', glow:'66,228,171', line:'#73F4BD'});
+    for (const {city,hat,plumage} of MAP_LOOKS) {
+        const id='reward-'+city.id;
+        speakers.set(id, {id, glow:'255,190,75', line:city.color,
+            look:{hat,plumage,glasses:LOOKS.glasses.find(g=>g.id==='clear')}});
+    }
+    speakers.set('dressed', {id:'dressed', glow:'91,244,218', line:'#74F4DC',
+        look:{hat:LOOKS.hat.find(h=>h.id==='dj'), plumage:LOOKS.plumage.find(p=>p.id==='lagoon'),
+            glasses:LOOKS.glasses.find(g=>g.id==='sunset')}});
     const NORMAL = STATES.find(t => t.id === 'normal');
     let home = null;
     function makeHomeOwl() {
@@ -296,9 +311,9 @@
             const hint = pickSay();
             // Когда сова говорит, её вид определяет реплика. Без реплики
             // продолжается обычная смена состояний, включая все эффекты.
-            state = hint ? STATES.find(s => s.id === hint.state) || TEACHER : nextState();
+            state = hint ? speakers.get(hint.state) || TEACHER : nextState();
             t0 = now; flags = {say:hint}; sparks = [];
-            if (state.id === 'freeze') state._ice = Math.random() < 0.3 ? 0 : 0.25 + Math.random() * 0.75;   // льдинок то больше, то меньше, а то и нет
+            if (state.id === 'freeze') state._ice = hint?.ice ?? (Math.random() < 0.3 ? 0 : 0.25 + Math.random() * 0.75);   // льдинок то больше, то меньше, а то и нет
             if (state.id === 'wet') {   // мокрая сова сразу в капельках на голове и спине; дальше капли сами стекают и появляются новые
                 LS.wb = []; LS.wbb = [];
                 const P = typeof OWL_BODY_PTS !== 'undefined' ? OWL_BODY_PTS.p : null;
@@ -367,46 +382,68 @@
     // Вернулся из полёта в меню — при первом появлении совы сразу подсказка. Новичок долго не начинает полёт — подскажем кнопку.
     // Список можно пополнять откуда угодно: window.LOGO_HINTS.push({ id: 'x', text: '…' или () => '…' }).
     const plN = (n, f) => f[(n % 10 === 1 && n % 100 !== 11) ? 0 : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 1 : 2];
-    const cfg = (k, d) => { try { return (typeof ADMIN_CFG !== 'undefined' && ADMIN_CFG[k]) || d; } catch (e) { return d; } };
+    // Выбираем награду при показе, а не при создании очереди подсказок.
+    function mapRewardHint() {
+        const city = CITIES[route.current];
+        const set = MAP_LOOKS.find(item => item.city.id === city.id);
+        const text = hasMapLook(set)
+            ? `Образ «${set.name}» за 12 звёзд уже в гардеробе. Примерь его!`
+            : `За 12 звёзд на карте «${city.name}» получишь образ «${set.name}»!`;
+        return {id:'outfit', state:'reward-'+city.id, text};
+    }
     const HINTS = window.LOGO_HINTS = window.LOGO_HINTS || [
-        { id: 'shop', text: 'Купи в лавке щит или ШАЗАМ про запас — включишь кнопкой в полёте.' },
-        { id: 'shz1', state:'shazam', text: () => { const n = cfg('shazamEvery', 4); return `Собери ${n} ${plN(n, ['ускорение', 'ускорения', 'ускорений'])} — включится ШАЗАМ!`; } },
-        { id: 'shz2', state:'shazam', text: 'В ШАЗАМе сова летит сквозь трубы и сама притягивает значки.' },
-        { id: 'shz3', state:'shazam', text: 'Конец ШАЗАМа — успей вылететь из трубы, пока идёт отсчёт!' },
-        { id: 'feat', text: () => { const n = cfg('feathersForMax', 6); return `Собери ${n} ${plN(n, ['волшебное перо', 'волшебных пера', 'волшебных перьев'])} — получишь +20 к запасу сил до конца попытки!`; } },
-        { id: 'shld', text: () => `Щит на ${shieldSecs()} с защитит от ударов и заморозки в снежной струе.` },
-        { id: 'star', text: 'Секретная звезда — сюрприз: может дать бонус, а может штраф.' },
-        { id: 'food', state:'fat', text: 'Пицца, бургер и хот-дог возвращают по ½ сердца.' },
-        { id: 'coin', text: () => `За ${PF_THEME_BONUS.every} знака вопроса в теме — ${PF_THEME_BONUS.coins} монет. До ${PF_THEME_BONUS.dailyLimit} в день!` },
-        { id: 'qatt', text: 'Дополнительную попытку можно купить в лавке или выиграть в рулетке.' },
-        { id: 'quiz', text: 'Отвечай на «Вопросы дня» и получай монеты.' },
-        { id: 'closet', text: 'За 12 звёзд на карте получишь новый образ. Примерь его в гардеробе профиля!' },
-        { id: 'flightStats', text: 'После победы нажми на счёт. Там видно, как заработать больше звёзд!' },
-        { id: 'roul', text: 'Собери 24 знака вопроса в одной теме и крути рулетку!' },
-        { id: 'paus', text: 'После паузы не меняй тему и не закрывай вкладку, чтобы продолжить полёт.' },
-        { id: 'rule', text: 'Не знаешь, что делает значок? Загляни в «Правила».' },
-        { id: 'sett', text: 'В «Настройках» можно сделать музыку тише или графику проще.' },
-        { id: 'rain', state:'wet', text: 'В дождь сова мокнет, а мокрая на морозе обрастает льдом.' },
-        { id: 'watr', state:'wet', text: 'Водонапор сносит сову. На ускорении она прорезает воду.' },
-        { id: 'fire', text: 'Опасные трубы стреляют огнём. Щит отбивает шары.' },
-        { id: 'lowh', state:'dizzy', text: 'Осталось полтора сердца или меньше — следующий удар закончит полёт.' },
-        { id: 'stam', text: 'Силы на исходе? Лови перья, мороженое и напитки!' },
-        { id: 'them', text: 'Каждые четыре знака вопроса приближают тебя к финишу. Цель — 24!' },
-        { id: 'hit', state:'dizzy', text: 'После удара о трубу есть около двух секунд, чтобы выровнять полёт.' },
-        { id: 'save', text: 'Собранные знаки останутся в теме, даже если попытки закончатся.' },
-        { id:'snow', state:'freeze', text:() => `На «Северном сиянии» снежная струя добавит ${SNOWJET.FREEZE_SEC} с заморозки. Предел — ${SNOWJET.MAX_FREEZE_SEC} с.` },
-        { id:'cold', state:'freeze', text:'Много мороженого — и я замёрзну. Тогда взмахи станут слабее.' },
-        { id:'drinks', state:'drunk', text:'После нескольких напитков меня качает. Оставь место для манёвра!' },
-        { id:'heavy', state:'fat', text:'От переедания я падаю быстрее и трачу больше сил на взмах.' },
-        { id:'boost', state:'speed', text:'Замедление отменяет ускорение. Держи его в запасе для сложных участков.' },
-        { id:'goals', text:'В профиле открой «Цели». Там каждый день три испытания!' },
-        { id:'medals', text:'За первую победу тебя ждёт оперение «Заря». Загляни в «Цели» в профиле!' },
-        { id:'skills', text:'В профиле за очки обучения и монеты можно улучшить навыки.' },
-        { id:'collection', text:'Все собранные карточки ищи в «Вопросах дня» в разделе «Моя коллекция».' },
-        { id:'unlock', text:'Пройди тему в полёте, чтобы выбирать её в «Вопросах дня».' }
+        // Полёт и запас
+        { id:'shop', text:'Купи щит в лавке и включи его в полёте кнопкой сбоку.' },
+        { id:'shz1', state:'shazam', text:() => `Каждое ${shzEvery()}-е ускорение включает ШАЗАМ!` },
+        { id:'shz2', state:'shazam', text:'В ШАЗАМе я лечу сквозь трубы и притягиваю значки.' },
+        { id:'shz3', state:'shazam', text:'Слышишь отсчёт? Вылетай из трубы, пока ШАЗАМ не кончился!' },
+        { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е волшебное перо даёт +20 к запасу сил до конца попытки.` },
+        { id:'shld', state:'shield', text:'Со щитом я отскакиваю от труб и не теряю сердца.' },
+        { id:'star', text:'Секретная звезда может дать бонус, а может и отнять сердце!' },
+        { id:'food', state:'fat', text:'Пицца, бургер и хот-дог дают по полсердца. Но я могу переесть!' },
+        { id:'coin', text:() => `За каждые ${PF_THEME_BONUS.every} знака вопроса — ${PF_THEME_BONUS.coins} монет. До ${PF_THEME_BONUS.dailyLimit} монет в день!` },
+        { id:'qatt', text:'Ещё одну попытку можно купить в лавке или выиграть в рулетке.' },
+        { id:'paus', text:'Чтобы продолжить с места паузы, оставь вкладку открытой и не меняй тему.' },
+        { id:'rule', text:'Что делают значки в полёте? Загляни в «Правила» в главном меню.' },
+        { id:'sett', text:'Игра подтормаживает? Снизь качество графики в настройках.' },
+        { id:'lowh', state:'dizzy', text:'Полтора сердца или меньше? Без защиты удар о трубу закончит полёт.' },
+        { id:'stam', text:'Одно обычное перо даёт больше сил, чем два мороженых!' },
+        { id:'them', text:'Лови знаки вопроса подряд. За серию без пропусков дают больше очков!' },
+        { id:'hit', state:'dizzy', text:'После удара о трубу я неуязвима около двух секунд.' },
+        { id:'save', text:'Попытки кончились? Собранные знаки вопроса останутся в теме.' },
+
+        // Погода, препятствия и состояния
+        { id:'rain', state:'wet', text:'Под дождём я быстрее трезвею!' },
+        { id:'iceRain', state:'freeze', ice:1, text:'Если я уже замёрзла, под дождём на мне нарастает лёд. Я падаю быстрее!' },
+        { id:'watr', state:'wet', text:'Струя воды сбивает меня вниз. На ускорении сносит слабее.' },
+        { id:'fire', state:'shield', text:'Щит отбивает огненные шары. Включи его, когда трубы покраснеют!' },
+        { id:'snow', state:'freeze', text:() => `Снежная струя добавляет ${SNOWJET.FREEZE_SEC} с заморозки. Предел — ${SNOWJET.MAX_FREEZE_SEC} с.` },
+        { id:'snowShield', state:'shield', text:'Со щитом снежная струя толкает слабее и не замораживает меня.' },
+        { id:'cold', state:'freeze', text:() => `Каждое ${FREEZE_TRIGGER+skTrig('cold')}-е мороженое меня замораживает. Взмахи слабеют!` },
+        { id:'drinks', state:'drunk', text:() => `После каждого ${DRUNK_TRIGGER+skTrig('drunk')}-го напитка меня качает вверх и вниз.` },
+        { id:'heavy', state:'fat', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции я переедаю и трачу больше сил на взмах.` },
+        { id:'boost', state:'speed', text:'Слишком быстро? Поймай песочные часы, чтобы отменить ускорение.' },
+
+        // Меню, награды и вопросы
+        { id:'closet', state:'dressed', text:'Хочешь меня переодеть? Нажми на аватар → «Профиль» → «Гардероб».' },
+        { id:'outfit', resolve:mapRewardHint },
+        { id:'tint', state:'dressed', text:'В гардеробе можно менять цвет очков и наушников. Попробуй!' },
+        { id:'outfitSave', state:'dressed', text:'В гардеробе можно сохранить свой образ и дать ему имя.' },
+        { id:'badge', text:'Точка на аватаре? В профиле ждёт награда или обновка.' },
+        { id:'flightStats', text:'После победы нажми на счёт. Там видно, за что начислены очки.' },
+        { id:'roul', text:() => `Собери ${FLIGHT_GOAL} знака вопроса в одной теме — получишь вращение рулетки.` },
+        { id:'prizes', text:'В рулетке можно выиграть ШАЗАМ, шесть сердец или 300 монет!' },
+        { id:'quiz', text:'Два облачка открывают «Вопросы дня». За верные ответы дают монеты!' },
+        { id:'streak', text:() => `${QZ_STREAK} верных ответов подряд — ещё ${QZ_STREAK_COINS} монет! Бонус дают раз в день.` },
+        { id:'perfect', text:() => `За подход без ошибок в «Вопросах дня» дают ещё ${QZ_PERFECT_COINS} монет раз в день.` },
+        { id:'goals', text:'В профиле открой «Цели». Забери награды за испытания до полуночи!' },
+        { id:'medals', text:'После первой победы забери оперение «Заря» в разделе «Цели».' },
+        { id:'skills', state:'shield', text:'В профиле улучши «Крепкий щит». Каждая ступень даёт ещё секунду защиты.' },
+        { id:'collection', text:'Хочешь повторить ответы? Открой «Мою коллекцию» в «Вопросах дня».' },
+        { id:'unlock', text:'Пройди тему в полёте и сможешь выбрать её в «Вопросах дня».' }
     ];
     const GREET = { id: 'hello', state:'normal', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
-    const TUTORIAL_START = { id: 'tutorial-start', text: 'Научимся летать или сразу в город?' };
+    const TUTORIAL_START = { id: 'tutorial-start', text: 'Пройдём обучение или сразу в полёт?' };
     const needsTutorial = () => document.documentElement.classList.contains('needs-tutorial');
     // подсказка про кнопку внизу — с тем же названием, что сейчас на кнопке
     const btnName = () => {
@@ -417,10 +454,10 @@
     const START = { id: 'start', text: () => needsTutorial() ? TUTORIAL_START.text : `Жми «${btnName()}» внизу экрана!` };
     function noAttemptHint() {
         const next = attemptNext();
-        if (next.afford) return {id:'na-shop', text:`В лавке есть попытка ${next.sale ? 'со скидкой ' : ''}за ${next.price} ${plN(next.price,['монету','монеты','монет'])}.`};
-        if (next.quiz) return {id:'na-quiz', text:'Полёты пока на паузе. Ответь на «Вопросы дня» и заработай монеты!'};
+        if (next.afford) return {id:'na-shop', text:`${next.sale ? 'В лавке скидка! Попытка стоит' : 'В лавке попытка стоит'} ${next.price} ${plN(next.price,['монету','монеты','монет'])}.`};
+        if (next.quiz) return {id:'na-quiz', text:'Загляни в «Вопросы дня»! Верные ответы помогут накопить на попытку.'};
         if (rouletteSpins > 0) return {id:'na-spin', text:'У тебя есть вращение! В рулетке можно выиграть попытку.'};
-        return {id:'na-midnight', text:'Попытки обновятся в 00:00. Собранные знаки сохранятся!'};
+        return {id:'na-midnight', text:'В полночь попытки обновятся. Собранные знаки сохранятся!'};
     }
     const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0; } catch (e) { return false; } };
     const LS_GET = (k) => { try { return BuboStorage.getItem(k); } catch (e) { return null; } };
@@ -428,16 +465,28 @@
     const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
     let greetPending = LS_GET('bubo_hello_day') !== dayKey(), lastShown = true, sayNow = null, sayHideT = 0, seenN = 0, startTg = false;
     let tutorialPromptShown = false;
+    const shownMaps = new Set();
     function nextHint() {   // по кругу без повторов
-        const ids = HINTS.filter(h => h && h.text).map(h => h.id);
+        const ids = HINTS.filter(h => h && (h.text || h.resolve)).map(h => h.id);
         if (!ids.length) return null;
         let q = []; try { q = JSON.parse(LS_GET('bubo_hint_q') || '[]').filter(id => ids.indexOf(id) >= 0); } catch (e) {}
         if (!q.length) {
             q = ids.slice(); for (let i = q.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [q[i], q[j]] = [q[j], q[i]]; }
             const last = LS_GET('bubo_hint_last'); if (q.length > 1 && q[0] === last) q.push(q.shift());
         }
+        // При первом знакомстве с картой покажем её награду в ближайшей
+        // обычной подсказке. Служебные сообщения по-прежнему идут первыми.
+        const cityId = CITIES[route.current].id;
+        if (!shownMaps.has(cityId) && !route.pending && !needsTutorial() && LS_GET('bubo_hint_map') !== cityId && LS_GET('bubo_hint_last') !== 'outfit') {
+            q = ['outfit', ...q.filter(id => id !== 'outfit')];
+        }
         const id = q.shift(); LS_SET('bubo_hint_q', JSON.stringify(q)); LS_SET('bubo_hint_last', id);
-        return HINTS.find(h => h.id === id) || null;
+        if (id === 'outfit') {
+            shownMaps.add(cityId);
+            LS_SET('bubo_hint_map', cityId);
+        }
+        const hint = HINTS.find(h => h.id === id);
+        return hint?.resolve ? hint.resolve() : hint || null;
     }
     const sst = document.createElement('style');
     const Q = ':is(#startScreen > .menu-logo-wrap, #tutorialOverlay) ';
@@ -490,9 +539,10 @@
         const back = window.__saySoon; window.__saySoon = false;
         if (!back) { lastShown = !lastShown; if (!lastShown) return null; }   // через раз — без реплики (после полёта — сразу)
         lastShown = true;
+        if (route.pending) return START;
         if (noAttempts()) return seenN % 3 === 0 && !back ? nextHint() : noAttemptHint();   // попытки кончились — подсказываем, где взять
         const fresh = LS_GET('bubo_first_game_done') !== '1';
-        if ((fresh && seenN >= 3 && (startTg = !startTg)) || (back && Math.random() < 0.5)) return START;   // какую кнопку нажать
+        if (fresh && seenN >= 3 && (startTg = !startTg)) return START;   // какую кнопку нажать
         return nextHint();
     }
     // ставим облачко: хвостик из кружочков ведёт к голове совы, плашка — выше и правее плитки, в пределах экрана и ниже кнопок верхней панели

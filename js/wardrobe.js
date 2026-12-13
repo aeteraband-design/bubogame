@@ -147,23 +147,31 @@ function drawOwlHat(g, id, standalone=false, previewTone) {
         path('M-.56 -6.1 V-8.32',null,shine,.63);
         drawDjCup(g,colors);
     } else if (id === 'academic') {
-        // Нижний край повторяет затылок и уходит за оправу. Верх остаётся
-        // горизонтальным относительно головы. Качается только кисточка.
-        path('M-10.7 -16 L6.3 -16 L5.3 -10.7 Q-3 -13.1 -10.3 -7.3 Z',
-            shade('#7352C7','#341962',-16,9));
-        path('M-9.9 -8.7 Q-6 -11.42 -2.3 -11.68',null,'#FFCE56',.82);
-        path('M-15.3 -16 L-1.6 -21.2 L12.1 -16 L12.1 -14.9 L-1.6 -10.9 L-15.3 -14.9Z','#392060');
-        path('M-15.3 -16 L-1.6 -21.2 L12.1 -16 L-1.6 -12 Z',
-            shade('#AB8AFF','#6343C9',-21,9),ink,.94);
-        path('M-13.2 -16 L-1.6 -20.35 L10.1 -16',null,'#D6C1FF',.6);
-        path('M-1.6 -16.3 L-12.5 -14.8 V-11.3',null,ink,1.56);
-        path('M-1.6 -16.3 L-12.5 -14.8 V-11.3',null,'#FFDB67',.95);
-        dot(-1.6,-16.3,1.12,'#FFE482');
-        g.translate(-12.5,-11.3);
-        g.rotate(.09*Math.sin(frame/10));
-        path('M0 0 Q-1.4 1.8 -1.6 5.5 Q0 6.4 1.6 5.5 Q1.4 1.8 0 0',
-            shade('#FFF082','#FF9306',0,6));
-        dot(0,0,1.15,'#FFE358');
+        // Профессор в логотипе. Плоский верх и шнур от центральной пуговицы.
+        const capInk='#1D0B3C';
+        path('M-12.1 -13.6 L5.55 -17.5 L6.9 -10.6 Q7.05 -10.1 6.3 -10.26 C1 -11.54 -4 -10.35 -10.12 -6.31 Q-10.91 -5.86 -11.05 -6.85 Z',
+            shade('#372063','#7653CC',-15,9),capInk,.93);
+        path('M-10.21 -8.13 Q-2.16 -13.51 5.55 -12.09',null,'#FED468',.86);
+        path('M-17.15 -14.4 L11.6 -19.16 Q12.3 -19.28 12.35 -18.58 L12.55 -17.22 Q12.62 -16.7 12.08 -16.6 L-16.76 -11.87 Q-17.46 -11.74 -17.53 -12.37 L-17.76 -13.6 Q-17.86 -14.27 -17.15 -14.4Z',
+            shade('#9C79F9','#5332AB',-18,6),capInk,.92);
+        path('M-16.29 -13.64 L11.19 -18.19',null,'#E5D9FF',.66);
+        const cx=-2.72,cy=-17.32;
+        const cord=`M${cx} ${cy} Q-8.5 -15.85 -14.62 -14.93 Q-15.31 -14.82 -15.31 -13.74`;
+        // Шнур идёт от пуговицы через ближний край. Качается свободная часть.
+        path(cord,null,capInk,1.95);
+        path(cord,null,'#FFD04B',1.06);
+        dot(cx,cy,1.27,'#FFE070',capInk);
+        dot(cx-.31,cy-.29,.46,'#FFF8CD',null);
+        g.translate(-15.31,-13.74);
+        g.rotate(.02+.075*Math.sin(frame/10));
+        path('M0 -.05 V3.35',null,capInk,1.86);
+        path('M0 -.94 V3.35',null,'#FFD04B',1.06);
+        path('M0 3 Q-1.6 4.77 -1.66 8.16 Q0 8.92 1.66 8.16 Q1.6 4.77 0 3Z',
+            shade('#FFED7E','#FF931C',4,4.7),capInk,.82);
+        dot(0,3.54,1.16,'#FFCF49',capInk);
+        const glint=Math.max(0,Math.cos(frame*.05));
+        g.globalAlpha*=glint*glint*glint*.86;
+        path('M-.42 1.56 Q-.2 3.08 1 3.2 Q-.2 3.41 -.42 4.89 Q-.62 3.41 -1.79 3.2 Q-.62 3.08 -.42 1.56Z','#FFFBE0',null);
     } else if (id.startsWith('hat-')) {
         const gold=shade('#fffbc1','#ffa01b',-18,10);
         if (id==='hat-city') {
@@ -285,9 +293,40 @@ function drawHeadphones(g, glasses, eyeS) {
     g.restore();
 }
 
+// Только для совы с подсказками. Цвет и посадка не зависят от экипировки игрока.
+const professorArm = new Path2D('M-7.9 -1.32 Q-12.4 -1.96 -19.5 .35');
+function drawProfessorGlasses(g) {
+    const ink='#1B103A';
+    const brass=g.createLinearGradient(0,-8,0,8);
+    brass.addColorStop(0,'#FFF1A4');
+    brass.addColorStop(.38,'#FFB237');
+    brass.addColorStop(.72,'#FFEA87');
+    brass.addColorStop(1,'#E8841F');
+    const {lens}=owlLens('scholar');
+    g.save();
+    g.translate(5.2,-4);
+    g.lineJoin=g.lineCap='round';
+    function line(path,color,size) {g.strokeStyle=color;g.lineWidth=size;g.stroke(path);}
+    line(professorArm,ink,2.14);
+    line(professorArm,brass,.89);
+    const glass=g.createLinearGradient(0,-7,0,7);
+    glass.addColorStop(0,'#4BC3F855');
+    glass.addColorStop(.5,'#DAFAFF0B');
+    glass.addColorStop(1,'#5BB8EF52');
+    g.fillStyle=glass;g.fill(lens);
+    line(lens,ink,2.34);
+    line(lens,brass,1.01);
+    g.beginPath();g.arc(-8.28,-1.23,.91,0,2*Math.PI);
+    g.fillStyle='#FFE495';g.fill();g.strokeStyle=ink;g.lineWidth=.46;g.stroke();
+    g.beginPath();g.arc(0,0,5.75,3.39,4.14);
+    g.lineWidth=.86;g.strokeStyle='#FFFFFF';g.stroke();
+    g.restore();
+}
+
 // Сова в профиль. Дужка уходит за голову, а линза повторяет масштаб глаза.
 function drawOwlGlasses(g, id, standalone=false, previewTone) {
     if (id === 'clear') return;
+    if (id==='professor') return drawProfessorGlasses(g);
     const gold = id==='scholar', blue = id==='pilot';
     const ink = standalone ? '#15062f' : owlLook.plumage.ink;
     const rim=ACCESSORY_COLORS[standalone?(previewTone || defaultRim[id]):rimTone(owlLook.glasses)][1];
