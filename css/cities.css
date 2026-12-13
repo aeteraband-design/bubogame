@@ -178,7 +178,15 @@
 #topicChoices {
     display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-block:10px;
 }
+@property --topic-highlight {
+    syntax:"<percentage>";
+    inherits:false;
+    initial-value:0%;
+}
 #topicChoices button {
+    /* У всех тем цветная рамка, даже при нулевом прогрессе. */
+    --edge:color-mix(in srgb,var(--topic) var(--topic-highlight,0%),var(--topic-edge));
+    --edge-end:color-mix(in srgb,var(--edge) 78%,#190e30);
     --flight-ring-size:40px; --corner:7px;
     --light-x:50%; --light-y:28px; --light-width:72px; --light-height:72px;
     position:relative; display:grid; justify-items:center; align-content:center; gap:5px;
@@ -188,7 +196,14 @@
 #topicChoices button[aria-pressed=true] {
     --panel-start:color-mix(in srgb,var(--topic) 13%,#21143b);
     --panel-end:color-mix(in srgb,var(--topic) 7%,#1e0933);
-    --edge:var(--topic); --edge-end:color-mix(in srgb,var(--topic) 64%,#6529ae);
+    --topic-highlight:100%;
+}
+#topicChoices button:focus-visible {--topic-highlight:100%;outline:2px solid white;outline-offset:1px}
+@media (hover:hover) {
+    #topicChoices button:enabled:hover {--topic-highlight:100%}
+}
+@media (prefers-reduced-motion:no-preference) {
+    #topicChoices button {transition:--topic-highlight .16s ease-out}
 }
 #topicChoices .topic-checked,.topic-best {
     position:absolute; top:var(--corner); height:12px;
@@ -196,13 +211,12 @@
 }
 #topicChoices .topic-checked {right:var(--corner); width:12px; font-size:11px; color:var(--topic)}
 #topicChoices [aria-pressed=false] .topic-checked {display:none}
-#topicChoices button:focus-visible {outline:2px solid white;outline-offset:1px}
 #topicChoices .topic-name {font-size:clamp(10px,3.55cqw,14px); font-weight:900;max-width:100%}
 #topicChoices .topic-ring i {font-size:18px}
-#topicChoices .flight-count {gap:4px}
+#topicChoices .flight-count {gap:4px;min-height:15px}
 #topicChoices .flight-count > i {font-size:11px}
-#topicChoices .topic-value {font-size:12px;gap:2px}
-#topicChoices .topic-value strong {font-size:15px}
+#topicChoices .topic-value {font-size:12px;gap:2px;align-items:center}
+#topicChoices .topic-value strong {font-size:13px}
 .topic-best {
     left:var(--corner); gap:2px;
     color:#ffce55; font-size:11px; letter-spacing:0;
