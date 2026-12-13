@@ -458,12 +458,11 @@ const owl = {
         ctx.stroke();
         ctx.restore();
 
-        drawOwlHat(ctx, hat);
+        if (hat !== 'dj') drawOwlHat(ctx, hat);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
-        const dj = hat === 'dj';
-        const lensScale = (owlLook.glasses.id === 'clear' ? 1 : .9) * (dj ? .9 : 1);
+        // Головной убор не влияет на положение и размер глаза.
+        const lensScale = owlLook.glasses.id === 'clear' ? 1 : .9;
         ctx.save();
-        if (dj) ctx.translate(.9,0);
         const eyeS = lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
         ctx.translate(5.2, -4.0); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4.0);
         ctx.fillStyle = ink;
@@ -496,8 +495,15 @@ const owl = {
         ctx.beginPath(); ctx.arc(5.6 + eyeDx, -5.6 + eyeDy, 1.3, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(8.0 + eyeDx, -3.2 + eyeDy, 0.75, 0, Math.PI * 2); ctx.fill();
         ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
-        drawOwlGlasses(ctx, owlLook.glasses.id);
-        ctx.restore(); // конец масштаба глаза и оправы
+        ctx.restore();
+        // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.
+        if (hat === 'dj') drawHeadphones(ctx, owlLook.glasses.id, eyeS);
+        if (owlLook.glasses.id !== 'clear') {
+            ctx.save();
+            ctx.translate(5.2, -4); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4);
+            drawOwlGlasses(ctx, owlLook.glasses.id);
+            ctx.restore();
+        }
 
         // Замерзание: сова в ледяной корочке и с сосулькой на клюве
         if (currentFreezeFactor > 0.01) {

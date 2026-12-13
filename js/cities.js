@@ -23,13 +23,12 @@ const CITIES = [
     {...CITY_CATALOG.jungle, topics:['nature','geo','sport','myth']},
     {...CITY_CATALOG.desert, topics:['cartoons','games','memes','geometry']}
 ];
-const FLIGHT_GOAL = 24;
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
 function freshRoute() {
     return {
         layout:3, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
-        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,run:3,best:0,wins:0,hazard:null,coins:[0,0,0]}])),
+        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0]}])),
         pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
@@ -75,6 +74,7 @@ function migrateOldRoute(prev, data) {
             const count=Math.max(0,Math.min(FLIGHT_GOAL-1,counts?.[slots[j]]|0));
             if (count>f.question) {
                 f.question=count;
+                f.points=FlightScore.restore(null,count);
                 f.run=[1,2].includes(record?.run)?record.run:3;
             }
         });
@@ -108,7 +108,10 @@ function loadRoute(data) {
             next.wins=Math.max(0,f.wins|0);
             next.question=Math.max(0,Math.min(FLIGHT_GOAL,f.question|0));
             next.run=[1,2,3].includes(f.run)?f.run:3;
-            next.best=Math.max(0,Math.min(3,f.best|0));
+            next.points=FlightScore.restore(f.points,next.question);
+            next.bestScore=next.wins ? Math.min(FlightScore.max,Math.max(0,f.bestScore|0)) : 0;
+            next.best=Math.max(FlightScore.stars(next.bestScore),Math.min(3,f.best|0));
+            next.newOutfit=!!(prev.pending && f.newOutfit);
             const h=f.hazard;
             if (Array.isArray(h?.plan) && h.plan.length<=12 && h.plan.every(p=>
                 Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
@@ -146,16 +149,20 @@ function applyCityTopics() {
 function cityMarkDamage(lostAttempt=false) {
     if (tutorialSession || route.pending || hasWonGame) return;
     const f=topicFlight();
+    FlightScore.hit();
     f.run=Math.min(f.run,lostAttempt?1:2);
 }
-let cityNewRecord=false;
 function cityFinish() {
     if (route.pending || hasWonGame || tutorialSession || collected.question!==FLIGHT_GOAL) return;
     const f=topicFlight(), city=route.records[route.current];
-    cityNewRecord=f.best>0 && f.run>f.best;
-    f.best=Math.max(f.best,f.run);
+    const {total,stars}=FlightScore.result(f);
+    f.bestScore=Math.max(f.bestScore,total);
+    const set=MAP_LOOKS.find(entry=>entry.city===CITIES[route.current]);
+    const completed=hasMapLook(set);
+    f.best=Math.max(f.best,stars);
+    f.newOutfit=!!(!completed && hasMapLook(set) && grantMapLook(set));
     f.wins++;
-    city.best=Math.max(city.best,f.run);
+    city.best=Math.max(city.best,stars);
     route.pendingId=CITIES[route.current].id;
     route.pending = true;
     route.prize = null;
@@ -193,6 +200,7 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
 function cityClaimed() {
     if (!route.pending) return false;
     route.pending = false;
+    topicFlight().newOutfit=false;
     route.prize = null;
     const completed=route.ids.indexOf(route.pendingId);
     // Сохраняем переход со старой четвёртой карты и из Венеции в Токио.

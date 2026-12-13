@@ -130,6 +130,7 @@ function updateLivesHUD() { scheduleHud('heart'); }
 function collectFlightQuestion() {
     if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
     collected.question++;
+    FlightScore.question();
     score++;
     pfOnFlightQuestion(collected.question);
     quizOnTheme();
@@ -314,6 +315,7 @@ function applyFreeze(frames) {
     const starting = freezeTime <= 0;
     freezeTime = Math.max(freezeTime, frames);
     if (!starting) return;
+    if (gameActive && !tutorialSession) topicFlight().points.freezeHit=false;
     owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;
     AudioFX.playFreeze();
     spawnIceBurst('freeze');

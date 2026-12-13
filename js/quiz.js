@@ -631,9 +631,15 @@ function qzRenderQ(reveal, d) {
     document.getElementById('qzWin').scrollTop=0;
 }
 // таймер на обводке: при чтении кольцо заполняется голубым (5 с), потом убывает оранжевым — 10–25 с на ответ
-function qzTick() {
+function qzTick(timestamp) {
     cancelAnimationFrame(QS.raf);
     if (QS.phase !== 'read' && QS.phase !== 'answer') return;
+    // Кольцо маленькое. Обновляем его до 30 раз/с, срок ответа сверяем с часами.
+    if (timestamp && timestamp-QS.lastPaint<30) {
+        QS.raf=requestAnimationFrame(qzTick);
+        return;
+    }
+    QS.lastPaint=timestamp || 0;
     const t = (Date.now() - QS.t0) / 1000, C = 2 * Math.PI * 15;   // по настоящим часам: свернул игру — время всё равно шло
     const fg = document.getElementById('qzTmFg'), tm = document.getElementById('qzTm'), nb = document.getElementById('qzTmN'), ic = document.getElementById('qzTmI');
     if (QS.phase === 'read') {
@@ -652,8 +658,9 @@ function qzTick() {
         const duration = qzSeconds(QS.round?.lvl);
         const left = Math.max(0, duration - (Date.now() - QS.t0) / 1000);
         if (fg) fg.setAttribute('stroke-dashoffset', (C * (1 - left / duration)).toFixed(2));
-        if (nb) nb.textContent = String(Math.ceil(left));
-        if (tm) tm.classList.toggle('low', left <= 3);
+        const seconds=String(Math.ceil(left));
+        if (nb && nb.textContent!==seconds) nb.textContent=seconds;
+        if (tm && tm.classList.contains('low')!==(left<=3)) tm.classList.toggle('low',left<=3);
         if (left <= 0) { qzAnswer(null); return; }
     }
     QS.raf = requestAnimationFrame(qzTick);

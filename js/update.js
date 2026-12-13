@@ -101,11 +101,15 @@ function update() {
             window.__soberLv = lv;
             try { const el = document.querySelector('#buffBar .buff-tag[data-key="drunk"]'); if (el) { el.classList.toggle('sober1', lv === 1); el.classList.toggle('sober2', lv === 2); } } catch (e) {}
         }
-        if (drunkTime <= 0) { drunkTime = 0; window.__soberLv = -1; AudioFX.playDrunkEnd(); }
+        if (drunkTime <= 0) {
+            if (!tutorialSession && !topicFlight().points.drunkHit) FlightScore.event('cool');
+            drunkTime = 0; window.__soberLv = -1; AudioFX.playDrunkEnd(); }
     }
     if (freezeTime > 0) {
         freezeTime -= dtMult;
-        if (freezeTime <= 0) { freezeTime = 0; AudioFX.playFreezeEnd(); spawnIceBurst('thaw'); Haptics.hit(); }
+        if (freezeTime <= 0) {
+            if (!tutorialSession && !topicFlight().points.freezeHit) FlightScore.event('cool');
+            freezeTime = 0; AudioFX.playFreezeEnd(); spawnIceBurst('thaw'); Haptics.hit(); }
     }
     // заморозка в дождь: капли на сове тоже замерзают — лёд налипает со временем (за 10 с — до максимума), сова тяжелеет
     if (typeof STORM !== 'undefined') {
@@ -145,6 +149,7 @@ function update() {
 
     // Ограничение полёта (потолок и пол)
     if (owl.y + owl.radius > height) {
+        if (!shazamBusy() && shieldTime>0) FlightScore.hit();
         owl.y = height - owl.radius;
         if (shieldTime <= 0 && invulnerableTime <= 0 && !shazamBusy()) {
             handleHit('Сова упала на землю');
@@ -153,6 +158,7 @@ function update() {
             owl.vy = -3.8; // Пружиним вверх
         }
     } else if (owl.y - owl.radius < 0) {
+        if (!shazamBusy() && shieldTime>0) FlightScore.hit();
         owl.y = owl.radius;
         if (shieldTime <= 0 && invulnerableTime <= 0 && !shazamBusy()) {
             handleHit('Сова вылетела за верхний край экрана');
@@ -232,6 +238,7 @@ function update() {
             const effectiveTop = p.top + activeSqueeze;
             const effectiveBottom = p.bottom + activeSqueeze;
             if (owl.x + owl.radius > p.x && owl.x - owl.radius < p.x + p.width && (owl.y - owl.radius < effectiveTop || owl.y + owl.radius > height - effectiveBottom)) {
+                p.touched=true;
                 if (tutorialSession) p.tutorialTouched = true;
                 handleHit('Сова врезалась в трубу', 'pipe');
                 if (!gameActive) return;
@@ -242,6 +249,8 @@ function update() {
             const effBot = height - (p.bottom + activeSqueeze);
             const r = owl.radius;
             if (owl.x + r > p.x && owl.x - r < p.x + p.width && (owl.y - r < effTop || owl.y + r > effBot)) {
+                p.touched=true;
+                FlightScore.hit();
                 const hitTop = owl.y - r < effTop;
                 const penSide = (owl.x + r) - p.x;
                 const penV = hitTop ? effTop - (owl.y - r) : (owl.y + r) - effBot;
@@ -264,6 +273,7 @@ function update() {
                 if (owl.x - r < 4) p.shieldPass = true;
             }
         }
+        FlightScore.gate(p);
         if (p.x + p.width < -40 - width * 0.03) pipes.splice(i, 1);
     }
 
@@ -486,6 +496,10 @@ function update() {
             }
 
             continue;
+        }
+        if (it.type==='question' && !it.collected && !it.missed && it.x+it.radius<owl.x-owl.radius) {
+            it.missed=true;
+            FlightScore.miss();
         }
         if (it.x < -40) items.splice(i, 1);
     }
@@ -789,6 +803,7 @@ function registerDrink(tutorialDemo = false) {
     drinkCount++;
     if (drinkCount >= threshold) {   // навык «Крепкая голова»
         drinkCount = 0;
+        if (!tutorialSession && drunkTime<=0) topicFlight().points.drunkHit=false;
         drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
         AudioFX.playDrunk();
         Haptics.powerup();
@@ -974,6 +989,7 @@ function handleHit(cause = 'Сова врезалась в трубу', source) 
 }
 
 function handleStaminaDepletion() {
+    if (!tutorialSession) topicFlight().points.exhausted=true;
     AudioFX.playHit();
     Haptics.hit();
 

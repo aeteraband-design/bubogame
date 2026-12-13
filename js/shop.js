@@ -440,7 +440,7 @@ function shopSyncBtn() {
 // остаётся только фон, кнопки не светятся сквозь окно. Закрыли окно — меню плавно возвращается.
 (function () {
     const st = document.createElement('style');
-    st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}';
+    st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}#startScreen.menu-under-pop *{animation-play-state:paused!important}';
     document.head.appendChild(st);
     const POPS = ['cityModal', 'accessModal', 'authModal', 'profModal', 'rouletteModal', 'quizModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
     const sync = () => {
@@ -448,9 +448,20 @@ function shopSyncBtn() {
         const any = POPS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden') && e.style.display !== 'none' && !e.classList.contains('closing') && e.offsetParent !== null; });
         ss.classList.toggle('menu-under-pop', any);
     };
-    // следим за всей страницей (окна лежат в разных местах), плюс страховка раз в полсекунды
+    // Реагируем только на открытие, закрытие или создание самих окон.
     let q = 0; const kick = () => { if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); };
-    try { new MutationObserver(kick).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'style'], childList: true }); } catch (e) {}
+    try {
+        const ids=new Set(POPS);
+        new MutationObserver(records=>{
+            for (const r of records) {
+                if (r.type==='attributes' ? ids.has(r.target.id) :
+                    [...r.addedNodes,...r.removedNodes].some(n=>ids.has(n.id))) {
+                    kick();
+                    break;
+                }
+            }
+        }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','style'],childList:true});
+    } catch (e) {}
     setInterval(sync, 500);
     sync();
 })();

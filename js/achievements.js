@@ -35,7 +35,7 @@ const pfAwards = (() => {
         const daily = [
             pick('sky','fa-feather','#5DD9FF',5,[
                 ['Пересадка','Поймай по знаку в двух разных темах',topics.length,2],
-                ['Без царапин','Поймай 3 знака, пока у темы 3 звезды за полёт',today.clean,3],
+                ['Без царапин','Поймай 3 знака до первого урона в теме',today.clean,3],
                 ['Золотой след','Подбери 3 монетных значка в полёте',today.pickups,3],
                 ['Вверх по лестнице','Заверши 2 ступени в любых темах',today.steps,2]
             ]),
@@ -51,7 +51,7 @@ const pfAwards = (() => {
                 ['Сова в деле','Заверши подход и собери 20 монет в полёте',Number(rounds>0)+Number(today.found>=20),2],
                 ['Марафон','Пройди 4 ступени и дай 4 верных ответа за день',Math.min(4,today.steps||0)+Math.min(4,right),8],
                 ['Три маршрута','Собери по 3 знака в трёх разных темах',topics.filter(x=>x>=3).length,3],
-                ['Высший пилотаж','Поймай 8 знаков при трёх звёздах за полёт',today.clean,8],
+                ['Высший пилотаж','Поймай 8 знаков до первого урона в теме',today.clean,8],
                 ['На одном дыхании','Поймай 12 знаков в одной теме за день',Math.max(0,...topics),12],
                 ['Сокровища','Подбери 6 монетных значков и заверши подход',Math.min(6,today.pickups||0)+Number(rounds>0),7]
             ])
@@ -62,7 +62,7 @@ const pfAwards = (() => {
         }
         const career = [
             {...look(LOOKS.plumage.find(it => it.id === 'dawn')), icon:'fa-feather', color:'#FF9775', title:'Оперение «Заря»', text:'Впервые пройди тему'},
-            {id:'perfect', icon:'fa-star', color:'#FFC359', title:'Чистый полёт', text:'Получи 3 звезды за одну тему', count:best, target:3, coins:20},
+            {id:'perfect', icon:'fa-star', color:'#FFC359', title:'Звёздный полёт', text:'Получи 3 звезды за одну тему', count:best, target:3, coins:20},
             {id:'city', icon:'fa-layer-group', color:'#C69AFF', title:'Знаток карты', text:'Открой все темы на одной карте', ...bestCity, coins:30},
             {...look(LOOKS.glasses.find(it => it.id === 'scholar')), icon:'fa-glasses', color:'#77E7D7', title:'Очки «Знаток»', text:'Ответь верно на 100 вопросов'},
             {id:'route', icon:'fa-route', color:'#5DD9FF', title:'Ночной маршрут', text:'Пройди все карты', count:maps, target:CITIES.length, coins:50},
@@ -100,7 +100,7 @@ const pfAwards = (() => {
         const profile = pfGet();
         if (!profile || !goal || !ready(goal) || tutorialSession || section === 'daily' && state.day !== day) return;
         if (goal.item) {
-            profile.ownedLooks = [...(profile.ownedLooks || []), goal.id];
+            receiveClothes(profile,[goal.id]);
             BuboStorage.setItem(PF_KEY, JSON.stringify(profile));
             return '«' + goal.item.name + '» в гардеробе';
         }

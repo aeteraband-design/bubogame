@@ -80,24 +80,6 @@ function syncCityMenu() {
 function cityStars(n) {
     return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[1,2,3].map(i=>`<i class="fa-solid fa-star${i<=n?' earned':''}" aria-hidden="true"></i>`).join('')}</span>`;
 }
-function showCityResult() {
-    const i=route.current, c=CITIES[i], {run,best}=topicFlight();
-    const label=['','Собраны все 24 вопроса','Без потери попытки','Без урона!'][run];
-    const tip=['','Для двух звёзд пройди тему за одну попытку.','Для трёх звёзд пройди тему без урона.','Все три звезды твои!'][run];
-
-    const record=cityNewRecord?'Новый рекорд':'Лучший результат';
-    const result=document.getElementById('cityResult');
-    result.style.setProperty('--city',c.color);
-    result.innerHTML=`<div class="vic-kicker">КАРТА ${i+1} ИЗ ${CITIES.length} · ${c.name.toUpperCase()}</div>
-        <div class="win-title">${qzTheme(selectedTopic()).name}</div>
-        ${cityStars(run)}
-        <strong class="vic-label">${label}</strong>
-        <div class="vic-record">${record} <b>${best} / 3</b><i class="fa-solid fa-star"></i></div>
-        <div class="vic-tip">${tip}</div>`;
-}
-function cityVictoryText() {
-    return `Тема «<b>${qzTheme(selectedTopic()).name}</b>» доступна в «Вопросах дня».<br>Попытка сохранена. Забери приз в рулетке!`;
-}
 function closeCities(restoreFocus = false){
     stopCityScroll();
     cityModal.classList.add('hidden');
@@ -169,8 +151,8 @@ function renderCities() {
             'Открыто тем '+n+' из '+c.topics.length;
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const mark=done?'circle-check':i===route.current?'location-dot':'circle';
-        const best=route.records[i].best;
-        const badge=best && !locked ? cityStars(best) : locked?'':'<i class="fa-solid fa-'+mark+'"></i>';
+        const stars=FlightScore.city(c).stars;
+        const badge=stars && !locked ? '<span class="city-star-count"><i class="fa-solid fa-star"></i>'+stars+' / 12</span>' : locked?'':'<i class="fa-solid fa-'+mark+'"></i>';
         return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
             <small>КАРТА ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>

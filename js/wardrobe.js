@@ -7,7 +7,7 @@ const LOOKS = {
         { id:'dawn', name:'Заря', ink:'#47142C', spot:'#983930', goal:'wins', count:1, reward:'Победи в городе', colors:['#FFF48C','#FF8A1C','#AE2250','#FFE672'] }
     ],
     hat: [
-        { id:'bare', name:'Без всего' },
+        { id:'bare', name:'Без шапки' },
         { id:'cap', name:'Зефир', price:350, level:2 },
         { id:'dj', name:'Диджей', price:1200, level:7 },
         { id:'crown', name:'Корона', annual:true }
@@ -19,10 +19,81 @@ const LOOKS = {
         { id:'scholar', name:'Знаток', goal:'qzOk', count:100, reward:'Верные ответы в «Вопросах дня»' }
     ]
 };
+// Комплекты карт не продаются. Для сохранения используем постоянные id карты,
+// а не её место в маршруте. Оперение и головной убор можно сочетать отдельно.
+const MAP_LOOKS = [
+    ['city','Неон','Федора','#ba9dff','#5135c5','#130943','#43edff','#271263','#05c2ff'],
+    ['harbour','Капитан','Фуражка','#84daff','#256ab5','#0b2346','#54ffff','#0d2044','#017ab1'],
+    ['north','Аврора','Льдинки','#dbfffd','#04bab7','#343691','#b9ffff','#162960','#7852e8'],
+    ['forest','Лесной страж','Лесник','#e4fd94','#5fa537','#123c44','#deff87','#1e331f','#597225'],
+    ['jungle','Солнечное перо','Перья','#ffdd68','#ff605a','#912057','#ffbe65','#4f0e2b','#ffa326'],
+    ['desert','Фараон','Немес','#ffd883','#db833f','#612649','#fff79e','#381435','#efb22d']
+].map(([id,name,hat,a,b,c,d,ink,spot])=>({
+    city:CITIES.find(city=>city.id===id), name,
+    plumage:{id:'coat-'+id, name, ink, spot, colors:[a,b,c,d], map:id},
+    hat:{id:'hat-'+id, name:hat, map:id}
+}));
+const WARDROBE = {
+    plumage:LOOKS.plumage.concat(MAP_LOOKS.map(set=>set.plumage)),
+    hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat)),
+    glasses:LOOKS.glasses
+};
+// Цвет остаётся частью образа. Отсутствие цвета у наушников означает подбор под оправу.
+const ACCESSORY_COLORS={
+    ice:   ['Лёд','#55e9fa','#d3ffff','#3661ee','#100f38','#234170','#14274f'],
+    mint:  ['Мята','#57f2b9','#d5fff3','#00a6a6','#081536','#145758','#133044'],
+    lilac: ['Сирень','#c099ff','#f2dfff','#7731ec','#210e40','#532774','#321653'],
+    rose:  ['Роза','#ff79b5','#ffe1ec','#c92a79','#3c0c30','#77204c','#531336'],
+    coral: ['Коралл','#ff966e','#fff4ba','#e03e57','#360e2a','#843039','#501835'],
+    gold:  ['Золото','#ffe095','#fffbc5','#fe9727','#270f2c','#753c3e','#422038']
+};
+const defaultRim = {pilot:'ice',sunset:'coral',scholar:'gold'};
+function rimTone(item) { return item.tone || defaultRim[item.id] || 'ice'; }
+function tintItem(it,tone) {
+    const base=it.id==='dj'?LOOKS.hat.find(h=>h.id==='dj'):LOOKS.glasses.find(g=>g.id===it.id);
+    if (!base || it.id==='clear') return it;
+    return Object.hasOwn(ACCESSORY_COLORS,tone) && tone!==defaultRim[it.id] ? {...base,tone}:base;
+}
+function lookIds(look) {
+    return {hat:look.hat.id,glasses:look.glasses.id,plumage:look.plumage.id,
+        rim:look.glasses.tone, cup:look.hat.tone};
+}
+const samePiece=(a,b)=>a.id===b.id && a.tone===b.tone;
+
+function newClothes(p) {
+    const fresh=Array.isArray(p?.newClothes)?p.newClothes:[];
+    return fresh.filter(id=>p.ownedLooks?.includes(id) && Object.values(WARDROBE).some(items=>items.some(it=>it.id===id)));
+}
+function receiveClothes(p,ids) {
+    const owned=new Set(p.ownedLooks||[]);
+    const fresh=ids.filter(id=>!owned.has(id));
+    p.newClothes=[...fresh,...newClothes(p)];
+    p.ownedLooks=[...owned,...fresh];
+    return fresh.length>0;
+}
+function markLookSeen(p,ids) {
+    const fresh=newClothes(p);
+    if (!fresh.some(id=>ids.includes(id))) return;
+    p.newClothes=fresh.filter(id=>!ids.includes(id));
+    pfStore(PF_KEY,p);
+    pfRenderTabs();
+}
+function hasMapLook(set) {
+    return set.city.topics.every(id=>route.flights[id].best===3);
+}
+function grantMapLook(set) {
+    const p=pfGet();
+    if (!p || !hasMapLook(set) || tutorialSession) return;
+    if (!receiveClothes(p,[set.plumage.id,set.hat.id])) return false;
+    pfStore(PF_KEY,p);
+    return true;
+}
 function savedLook(p) {
     const look = {};
-    for (const [slot, items] of Object.entries(LOOKS))
+    for (const [slot, items] of Object.entries(WARDROBE))
         look[slot] = items.find(it => it.id === p?.look?.[slot] && ownsLook(p,it)) || items[0];
+    look.hat=tintItem(look.hat,p?.look?.cup);
+    look.glasses=tintItem(look.glasses,p?.look?.rim);
     return look;
 }
 let owlLook = savedLook(null);
@@ -43,14 +114,16 @@ function owlFeathers() {
     return featherGradients.get(id);
 }
 
+const hatPaths = new Map();
 // Рисуем в координатах головы, чтобы украшения повторяли наклон совы.
-function drawOwlHat(g, id) {
+function drawOwlHat(g, id, standalone=false, previewTone) {
     if (id === 'bare') return;
     g.save();
     g.lineJoin = g.lineCap = 'round';
-    const ink = owlLook.plumage.ink;
+    const ink = standalone ? '#15062f' : owlLook.plumage.ink;
     function path(d,fill,stroke=ink,width=.85) {
-        const p = new Path2D(d);
+        if (!hatPaths.has(d)) hatPaths.set(d,new Path2D(d));
+        const p=hatPaths.get(d);
         if (fill) {g.fillStyle=fill;g.fill(p);}
         if (stroke) {g.strokeStyle=stroke;g.lineWidth=width;g.stroke(p);}
     }
@@ -63,30 +136,102 @@ function drawOwlHat(g, id) {
         grad.addColorStop(0,top);grad.addColorStop(1,bottom);return grad;
     }
     if (id === 'dj') {
-        // Приближаем чашку к виску, сохраняя вертикаль дужки.
-        g.translate(-3.4,-7.2); g.scale(.9,.95); g.translate(6,3.7);
-        const band = 'M-6 -5 V-11.174';
-        path(band,null,ink,3.55);
-        path(band,null,'#20C8FF',2.05);
-        path('M-6.5 -8.5 V-10.5',null,'#B9FFFF',.58);
-        dot(-6,-3.7,5.1,'#291059');
-        dot(-6,-3.7,4.1,shade('#22FFFF','#5E58FF',-8,8),null);
-        dot(-6,-3.7,3,'#211055',null);
-        path('M-7.5 -4.4v1.5 M-6 -5.4v3.4 M-4.5 -4.6v1.9',null,'#56FFFF',.82);
+        // Вид в профиль. Видимая часть дужки поднимается строго над чашкой.
+        const tone=standalone?(previewTone || 'ice'):owlLook.hat.tone || rimTone(owlLook.glasses);
+        const colors=ACCESSORY_COLORS[tone];
+        const [,accent,shine,,outline]=colors;
+        g.translate(-5.25,-6.05);
+        const band='M0 -3 V-8.65';
+        path(band,null,outline,3.9);
+        path(band,null,accent,2.35);
+        path('M-.56 -6.1 V-8.32',null,shine,.63);
+        drawDjCup(g,colors);
     } else if (id === 'academic') {
-        // Только для подсказок в логотипе. Кисточка слегка качается при взмахах.
-        g.translate(-2.7,-13.7);
-        g.rotate(-.16);
-        path('M-7 -2 H7 L6 2 Q0 -.5 -7 3 Z',shade('#50418F','#201543',-2,5));
-        path('M-6.8 2 Q-.5 -1 5.9 1',null,'#FFCF58',.92);
-        path('M-12 -3 L0 -8 L12 -3 L0 2 Z',shade('#8465DB','#332064',-8,9),'#281344',1.25);
-        path('M-11 -3 L0 -7.5 L11 -3',null,'#DFCAFF',.83);
-        path('M0 -3 L-9 -1 V2',null,'#FFCD44',1.12);
-        dot(0,-3,1.22,'#FFE482');
-        g.translate(-9,2);
-        g.rotate(.22 + .13 * Math.sin(frame / 10));
-        path('M0 0 Q-1.6 2 -1.65 5.8 Q0 6.7 1.65 5.8 Q1.6 2 0 0',shade('#FFF082','#FF9306',0,6));
-        dot(0,0,1.35,'#FFE358');
+        // Нижний край повторяет затылок и уходит за оправу. Верх остаётся
+        // горизонтальным относительно головы. Качается только кисточка.
+        path('M-10.7 -16 L6.3 -16 L5.3 -10.7 Q-3 -13.1 -10.3 -7.3 Z',
+            shade('#7352C7','#341962',-16,9));
+        path('M-9.9 -8.7 Q-6 -11.42 -2.3 -11.68',null,'#FFCE56',.82);
+        path('M-15.3 -16 L-1.6 -21.2 L12.1 -16 L12.1 -14.9 L-1.6 -10.9 L-15.3 -14.9Z','#392060');
+        path('M-15.3 -16 L-1.6 -21.2 L12.1 -16 L-1.6 -12 Z',
+            shade('#AB8AFF','#6343C9',-21,9),ink,.94);
+        path('M-13.2 -16 L-1.6 -20.35 L10.1 -16',null,'#D6C1FF',.6);
+        path('M-1.6 -16.3 L-12.5 -14.8 V-11.3',null,ink,1.56);
+        path('M-1.6 -16.3 L-12.5 -14.8 V-11.3',null,'#FFDB67',.95);
+        dot(-1.6,-16.3,1.12,'#FFE482');
+        g.translate(-12.5,-11.3);
+        g.rotate(.09*Math.sin(frame/10));
+        path('M0 0 Q-1.4 1.8 -1.6 5.5 Q0 6.4 1.6 5.5 Q1.4 1.8 0 0',
+            shade('#FFF082','#FF9306',0,6));
+        dot(0,0,1.15,'#FFE358');
+    } else if (id.startsWith('hat-')) {
+        const gold=shade('#fffbc1','#ffa01b',-18,10);
+        if (id==='hat-city') {
+            // Фетровая шляпа с более длинным передним полем
+            path('M-11 -10 L-10.3 -18 Q-10 -21 -7 -21 Q-4 -21 -2.6 -20.3 Q-.9 -19.7 2 -20.5 Q6 -21.8 6.3 -18 L7.7 -11 Z',shade('#8360ed','#321f77',-21,10));
+            path('M-9.2 -16 Q-9 -19.8 -7.1 -19.6 L-4.9 -19.1',null,'#cebaff',.78);
+            path('M-10.8 -14 Q-3 -16.3 7 -15 L7.4 -11.9 Q-3 -13 -10.8 -10 Z',shade('#59ffff','#00a1f2',-15,4));
+            path('M-16 -9 Q-16.5 -10 -15 -10 Q-10.2 -9.9 -6 -11.6 Q3 -14.6 13 -13 Q16 -12 12.5 -11.6 Q-2.6 -11.5 -10 -7 Q-14 -7 -16 -9Z',shade('#a487ff','#5232b0',-14,6));
+            path('M-13 -8.7 Q-11 -8.6 -7 -10 M3 -12.4 L11 -12.4',null,'#dfadff',.6);
+            path('M1 -17 L2.1 -15 4.5 -14.6 2.8 -13 3.2 -10.8 1 -11.9 -1.2 -10.8 -.8 -13 -2.5 -14.6 -.1 -15Z',gold,ink,.55);
+        } else if (id==='hat-harbour') {
+            // Козырёк выступает над клювом, его задний край скрыт под околышем.
+            if (!standalone) path('M-1 -12.7 L6.3 -13.1 Q6.6 -11.2 9.1 -8.75 L2 -7 Z',owlFeathers().body,null);
+            path('M-10.7 -10.8 Q-16 -16 -10.4 -18.3 Q-5 -20.8 5 -21.2 Q11.2 -21.9 10.1 -18.1 L7.5 -14.4 Q-3 -14.7 -10.7 -10.8Z',shade('#ffffff','#91c5f9',-19,9));
+            path('M-10.2 -16.2 Q-6.2 -18.6 .1 -18.8',null,'#ffffff',1);
+            path('M-10.7 -11.7 Q-4 -16.3 7.6 -15.5 L8.3 -12.9 Q-2 -13.1 -10.6 -7.3Z','#223e76');
+            path('M-9.7 -9.1 Q-3.8 -12.9 5 -13.6',null,'#ffd44e',.76);
+            path('M6 -13.4 Q8.7 -14 11.6 -13.15 Q13.7 -12.55 13.7 -11.55 Q13.55 -10.9 11.55 -11.72 Q9 -12.8 6 -12.9Z',shade('#4564a0','#0d2044',-13.4,2.9));
+            path('M9.55 -13.26 Q11.15 -13.09 12.34 -12.35',null,'#92c4ff',.46);
+            dot(-6.3,-11.8,.89,gold);
+            g.save();g.translate(5.9,-16.85);
+            dot(0,0,3.55,'#142d5b');dot(0,0,3.02,'#152c56','#ffda67');
+            dot(0,-1.35,.53,'#ffec9d',null);
+            path('M0 -1 V1.8 M-1.75 .6 Q0 2.8 1.75 .6 M-1.3 -.2 H1.3',null,'#ffda57',.62);
+            g.restore();
+        } else if (id==='hat-north') {
+            // Три кристалла растут из общей дуги.
+            path('M-10.7 -9 L-12.5 -19 L-6.4 -15.9 L-2 -23 L2.8 -16.7 L8.1 -20 L6.1 -11.7 Z',shade('#eaffff','#63dbea',-20,10));
+            path('M-12 -18.3 L-7 -15.6 L-8 -12 Z M7.6 -19.2 L6 -13 L3.6 -15.9Z','#8295ff',null);
+            path('M-6.4 -15.9 L-2 -23 L2.8 -16.7 L-1 -11 Z',shade('#f4ffff','#67e4ff',-22,9),ink,.64);
+            path('M-2 -21.6 L2.25 -16.6 L-1 -12.5Z','#9688ff',null);
+            path('M-11.3 -11.9 Q-3 -16.5 6.7 -14.7 L6 -10.5 Q-3 -11.7 -10.9 -7.1Z',shade('#f0ffff','#409de4',-15,7));
+            path('M-10.2 -11.2 Q-4 -14.6 4.8 -14',null,'#fff',.58);
+            path('M-1 -16.5 L2.5 -13 L-1 -9.6 L-4.5 -13Z','#ffffff',ink,.65);
+            path('M-1 -15 L.9 -13 L-1 -11.1 L-2.9 -13Z','#7265ed',null);
+        } else if (id==='hat-forest') {
+            // Лесной колпак
+            path('M-11 -7 Q-13 -13 -18 -11 Q-15 -15.5 -9 -17.7 C-1 -21 3 -18 6 -12 L-4 -10Z',shade('#ceef63','#357955',-19,10));
+            path('M-14 -12 Q-8 -15 -3 -15 L-11 -9Z','#6eae35',ink,.58);
+            path('M-10.8 -10.4 Q-4 -14.6 6 -14 L7 -10.7 Q-3 -12 -10.8 -6.8Z','#ae582e');
+            path('M-10 -9.7 Q-2 -14 5.2 -13.1',null,'#fdb458',.53);
+            path('M-5.8 -11 Q-5.8 -20 -14 -22 Q-14 -13 -5.8 -11Z',gold);
+            path('M-6.1 -11 L-11.4 -18.3',null,'#b14b24',.54);
+            dot(-5.9,-11.2,2,gold);dot(-6.3,-11.7,.67,'#fffebe',null);
+        } else if (id==='hat-jungle') {
+            // У перьев одна точка схождения за камнем. Крайние направлены наружу.
+            path('M-10 -10 Q-4 -16 5 -13 L4 -11Z','#ffd459',null);
+            for (const [r,color,h] of [[-.99,'#40e2bd',10.7],[.99,'#40e2bd',10.7],[-.50,'#ff5178',11.5],[.50,'#ff5178',11.5],[0,'#ffad38',12.15]]) {
+                g.save();
+                g.translate(-2.2,-11.5);
+                g.rotate(r-.07);
+                path('M0 1 Q-5.3 -4.5 0 -'+h+' Q5.3 -4.5 0 1Z',color,ink,.68);
+                path('M0 -1 V'+(2.4-h),null,'#fffab8cc',.63);
+                g.restore();
+            }
+            path('M-11 -11.1 Q-3.6 -15.6 6.2 -14.1 L6.8 -10.6 Q-2 -12 -11 -6.8Z',gold);
+            path('M-10 -9.7 Q-3.3 -13.3 5.1 -12.6',null,'#c83f50',.7);
+            dot(-2.7,-12.1,2.67,gold);dot(-2.7,-12.1,1.58,'#e02d67',ink);dot(-3.1,-12.6,.57,'#ffe9a1',null);
+        } else {
+            // Немес. Кобра закрывает передний шов повязки.
+            path('M-13.7 -2 Q-13 -6 -12.4 -13 C-12 -20 -4 -21.4 3 -20 Q6 -19.2 6 -14 L4.9 -10 Q-6 -12 -9 -2Z',gold);
+            path('M-11.6 -14 Q-9 -18.5 4.5 -18 L5.3 -16 Q-6.5 -16.6 -11.6 -11Z M-12 -9.3 L-7 -13.2 L-6 -11 L-12.3 -6.5Z M-12.4 -5.2 L-8 -8 L-8 -5.6 L-12.8 -3.2Z','#0363ad',null);
+            path('M-10 -11 L-6.3 -12.9 L-7 -3.5 L-10.3 -2.1Z',gold,ink,.58);
+            path('M-11.9 -10.6 Q-5 -14.6 5.6 -14.4 L6.5 -10.3 Q-3.8 -11.5 -11.8 -6.5Z',gold);
+            path('M3.3 -12.4 C4.8 -15 1.5 -17.5 3.8 -20 Q6.2 -22.5 10 -19.6 Q10.8 -17.9 7.6 -18 Q6.4 -17.9 7.2 -15.5 Q7.8 -13 7 -11.3Z',gold);
+            dot(7.7,-19.5,.61,'#a31e37',null);
+            path('M4 -16.2 L6.3 -13.6 L4 -10.8 L1.7 -13.6Z','#2bcce3',ink,.62);
+        }
     } else if (id === 'cap') {
         // Отворот спускается по затылку. Справа он уходит под оправу.
         path('M-11 -8 C-14 -14 -12 -19 -7.5 -20 C-3 -21 .1 -18 2 -14 Z',shade('#ffafcf','#bf146c',-20,11));
@@ -106,40 +251,159 @@ function drawOwlHat(g, id) {
     g.restore();
 }
 
+// У оправы и маски наушников общий контур, включая несимметричные линзы.
+const owlLenses = new Map();
+function owlLens(id) {
+    if (owlLenses.has(id)) return owlLenses.get(id);
+    const lens = new Path2D();
+    if (id==='scholar') lens.arc(0,0,7.85,0,Math.PI*2);
+    else if (id==='pilot') {
+        lens.moveTo(-8,-4.8); lens.bezierCurveTo(-7,-7.6,7,-8.1,8,-5.2);
+        lens.bezierCurveTo(9,1,6.1,7.6,1,7.5); lens.bezierCurveTo(-5.4,7,-8.7,1,-8,-4.8);
+    } else {
+        lens.moveTo(-8.7,-5.45); lens.quadraticCurveTo(-1,-7.95,8.5,-6.1);
+        lens.lineTo(7.7,1); lens.quadraticCurveTo(7,7,1.3,6.9);
+        lens.bezierCurveTo(-5,7,-7.5,4,-8.7,-5.45);
+    }
+    lens.closePath();
+    const outside=new Path2D(lens);
+    outside.rect(-36,-32,64,64);
+    const paths={lens,outside};
+    owlLenses.set(id,paths);
+    return paths;
+}
+function drawHeadphones(g, glasses, eyeS) {
+    if (glasses==='clear') return drawOwlHat(g,'dj');
+    // Вырезаем линзу в масштабе глаза, а саму чашку рисуем в координатах головы.
+    g.save();
+    g.translate(5.2,-4);
+    g.scale(eyeS,eyeS);
+    g.clip(owlLens(glasses).outside,'evenodd');
+    g.scale(1/eyeS,1/eyeS);
+    g.translate(-5.2,4);
+    drawOwlHat(g,'dj');
+    g.restore();
+}
+
 // Сова в профиль. Дужка уходит за голову, а линза повторяет масштаб глаза.
-function drawOwlGlasses(g, id) {
+function drawOwlGlasses(g, id, standalone=false, previewTone) {
     if (id === 'clear') return;
     const gold = id==='scholar', blue = id==='pilot';
-    const ink = owlLook.plumage.ink;
-    const rim = gold ? '#ffe095' : blue ? '#55e9fa' : '#ff966e';
+    const ink = standalone ? '#15062f' : owlLook.plumage.ink;
+    const rim=ACCESSORY_COLORS[standalone?(previewTone || defaultRim[id]):rimTone(owlLook.glasses)][1];
     g.save();
     g.translate(5.2,-4);
     g.lineJoin=g.lineCap='round';
-    const lens = new Path2D();
-    if (gold) lens.arc(0,0,7.85,0,Math.PI*2);
-    else if (blue) {
-        lens.moveTo(-8,-4.8); lens.bezierCurveTo(-7,-7,7,-7.8,8,-5.2);
-        lens.bezierCurveTo(9,1,6.1,7.6,1,7.5); lens.bezierCurveTo(-5.4,7,-8.7,1,-8,-4.8);
-    } else {
-        lens.moveTo(-8.9,-4.9); lens.quadraticCurveTo(-1,-6.8,8.5,-5.8);
-        lens.lineTo(7.7,1); lens.quadraticCurveTo(7,7,1.3,6.9);
-        lens.bezierCurveTo(-5,7,-7.5,4,-8.9,-4.9);
-    }
-    lens.closePath();
+    const {lens}=owlLens(id);
     function line(path,color,size) {g.strokeStyle=color;g.lineWidth=size;g.stroke(path);}
-    if (owlLook.hat.id !== 'dj') {
-        const arm=new Path2D('M-7 -2.7 Q-12 -3.4 -17.5 -1.6');
-        line(arm,ink,2.4); line(arm,rim,.92);
+    if (standalone || owlLook.hat.id !== 'dj') {
+        const arm=new Path2D(!standalone && owlLook.hat.id==='hat-desert' ?
+            'M-7 -2.7 Q-10.5 -3.2 -13.8 -2.45' : 'M-7 -2.7 Q-12 -3.4 -17.5 -1.6');
+        line(arm,ink,standalone?3:2.4); line(arm,rim,standalone?1.5:.92);
     }
     const tint=g.createLinearGradient(0,-6,0,7);
-    tint.addColorStop(0,gold?'#ffeb9a3d':blue?'#122366de':'#820e69e8');
-    tint.addColorStop(.63,gold?'#ffffff08':blue?'#017cd79e':'#ff3576b3');
-    tint.addColorStop(1,gold?'#ffbb4929':blue?'#52fff4cc':'#ffb635eb');
+    if (standalone) {
+        const colors=gold?['#fff6bc','#b98954','#ffe398']:blue?['#132e75','#0469ca','#54f6ff']:['#7e115f','#f63577','#ffbd42'];
+        colors.forEach((c,i)=>tint.addColorStop(i/2,c));
+    } else {
+        tint.addColorStop(0,gold?'#ffeb9a3d':blue?'#122366de':'#820e69e8');
+        tint.addColorStop(.63,gold?'#ffffff08':blue?'#017cd79e':'#ff3576b3');
+        tint.addColorStop(1,gold?'#ffbb4929':blue?'#52fff4cc':'#ffb635eb');
+    }
     g.fillStyle=tint;g.fill(lens);
-    line(lens,ink,gold?1.9:2.4); line(lens,rim,gold ? .8:1.04);
+    line(lens,ink,standalone?2.8:gold?1.9:2.4); line(lens,rim,standalone?1.42:gold ? .8:1.04);
     g.clip(lens);
     line(new Path2D('M-6 2 L.8 -7'), '#ffffff83',gold ? .54:1.34);
     if (!gold) line(new Path2D('M-4.8 4 L2.8 -6'),'#ffffff99',.5);
+    g.restore();
+}
+
+function drawDjCup(g,[,accent,shine,shade,ink,band,pad]) {
+    g.save();
+    function disc(radius,fill) {
+        g.beginPath();
+        g.arc(0,0,radius,0,Math.PI*2);
+        g.fillStyle=fill;
+        g.fill();
+    }
+    const rim=g.createLinearGradient(-1,-5,1,5);
+    rim.addColorStop(0,shine);
+    rim.addColorStop(.48,accent);
+    rim.addColorStop(1,shade);
+    disc(6.26,ink);
+    disc(5.42,band);
+    disc(4.95,rim);
+    const cup=g.createLinearGradient(-2,-4,1,4);
+    cup.addColorStop(0,band);
+    cup.addColorStop(.58,pad);
+    cup.addColorStop(1,ink);
+    disc(3.84,cup);
+    g.strokeStyle=shine;
+    g.lineWidth=.96;
+    g.lineCap='round';
+    g.beginPath();
+    for(const [x,h] of [[-1.83,.63],[0,2],[1.83,1.08]]) {
+        g.moveTo(x,-h);
+        g.lineTo(x,h);
+    }
+    g.stroke();
+    g.restore();
+}
+
+// Все миниатюры рисуются в одном масштабе для лавки и гардероба.
+// Головные уборы и наушники рисуются по тому же контуру, что и на сове.
+function paintWardrobeItem(canvas,slot,item,look) {
+    const g=canvas.getContext('2d'), ink='#15062f';
+    const scale=Math.min(canvas.width/38,canvas.height/31);
+    g.save();
+    g.translate(canvas.width/2,canvas.height/2);
+    g.scale(scale,scale);
+    g.lineCap=g.lineJoin='round';
+    const shape=(d,fill,edge=ink,weight=1)=>{
+        const p=new Path2D(d);
+        if(fill){g.fillStyle=fill;g.fill(p);}
+        if(edge){g.lineWidth=weight;g.strokeStyle=edge;g.stroke(p);}
+    };
+    const gradient=(colors,y,h)=>{
+        const t=g.createLinearGradient(0,y,0,y+h);
+        colors.forEach((v,i)=>t.addColorStop(i/(colors.length-1),v));
+        return t;
+    };
+    if (item.id==='bare'||item.id==='clear') {
+        const line='#c7a6eb';
+        const k=item.id==='bare' ? .94 : .99;
+        g.scale(k,k);
+        if (item.id==='bare') {
+            shape('M-10 2 L-8 -7 Q-7 -9 -4 -8 Q0 -6 4 -8 Q7 -9 8 -7 L10 2 M-9 -1 H9 M-13 3 Q0 .2 13 3 Q15 7 0 7 Q-15 7 -13 3Z',null,line,1.48);
+        } else {
+            shape('M-14 -1 Q-10 -4 -3 -3 M-3 -5 Q4 -7.5 12 -5 Q13 7 6 7 Q-2 7 -3 -5Z',null,line,1.55);
+        }
+        const slash=item.id==='bare'?'M-10 -10 L10 10':'M-9 -9 L9 9';
+        shape(slash,null,'#271340',4);
+        shape(slash,null,line,1.65);
+    } else if (slot==='plumage') {
+        const [light,mid]=item.colors;
+        g.translate(-.7,.45);
+        g.rotate(.79);
+        g.scale(1.15,1.12);
+        shape('M0 10 Q-6.6 8 -7 3 L-4 3.8 L-7.4 1 C-8.3 -6.8 -3 -13.1 0 -14.1 Q6 -11.2 7 -4 L4 -1 L7.2 -2 Q7.4 8 0 10Z',gradient([light,mid],-14,17),item.ink,.78);
+        shape('M0 -13 Q-5.8 -9 -6 -2 Q-4 4 0 8Z','#ffffff30',null);
+        shape('M-1 13 Q1 4 .3 -8',null,'#fffae8',1.22);
+    } else if (slot==='hat') {
+        const pos={
+            cap:[4.35,14.45,1.57],crown:[2,16.1,1.53],dj:[5.25,8.22,1.67],
+            'hat-city':[.65,14,1.03],'hat-harbour':[-.35,14.3,1.09],
+            'hat-north':[1.95,15,1.29],'hat-forest':[5.5,14.6,1.18],
+            'hat-jungle':[2.7,15.2,1.35],'hat-desert':[1.9,11.7,1.14]
+        };
+        const [x,y,k]=pos[item.id]||[0,13,1];
+        g.scale(k,k);
+        g.translate(x,y);
+        drawOwlHat(g,item.id,true,look?.hat.id===item.id ? look.hat.tone || rimTone(look.glasses):null);
+    } else {
+        g.translate(-1.75,4);
+        drawOwlGlasses(g,item.id,true,look?.glasses.id===item.id ? rimTone(look.glasses):null);
+    }
     g.restore();
 }
 
@@ -151,7 +415,11 @@ function resetFitting() {
     fitConfirm = '';
     fitting = {...owlLook};
 }
-function ownsLook(p,it) { return !(it.price || it.goal || it.annual) || !!p?.ownedLooks?.includes(it.id); }
+function ownsLook(p,it) {
+    if (p?.ownedLooks?.includes(it.id)) return true;
+    if (it.map) return !!p && hasMapLook(MAP_LOOKS.find(set=>set.city.id===it.map));
+    return !(it.price || it.goal || it.annual);
+}
 function lookLock(it) {
     if (it.annual) return 'Корона за годовую подписку · Пока только примерка';
     if (it.goal && PS[it.goal] < it.count) return it.reward + ' · ' + PS[it.goal] + ' из ' + it.count;
@@ -164,12 +432,18 @@ function fitTotal(p) {
     const current = fitting[fitSlot];
     const lock = (buy.includes(current) && lookLock(current)) || buy.map(lookLock).find(Boolean);
     const saved = savedLook(p);
-    const dirty = Object.keys(fitting).some(slot => fitting[slot] !== saved[slot]);
+    const dirty = Object.keys(fitting).some(slot => !samePiece(fitting[slot],saved[slot]));
     return {buy,total,lock,dirty};
 }
 function fitAction(value) {
     const p = pfGet();
-    let message = '';
+    let message = '', received=false;
+    if (value==='wardrobe') {
+        closeShop();
+        openProfile('prof');
+        personalWardrobe.open();
+        return;
+    }
     if (value === 'undo') fitting = {...owlLook};
     else if (value in LOOK_TABS) fitSlot = value;
     else if (value === 'save') {
@@ -182,13 +456,16 @@ function fitAction(value) {
             shopRender();
             return;
         }
-        p.ownedLooks = [...(p.ownedLooks || []), ...buy.map(it => it.id)];
+        receiveClothes(p,buy.map(it=>it.id));
         // Сохраняем прежний цвет искр, если он уже был выбран до обновления.
-        p.look = {...p.look, ...Object.fromEntries(Object.entries(fitting).map(([k,it]) => [k,it.id]))};
+        p.look = {...p.look, ...lookIds(fitting)};
         try {
             if (total) BuboStorage.setItem(COINS_KEY,String(balance - total));
             BuboStorage.setItem(PF_KEY, JSON.stringify(p));
-            message = 'Облик сохранён';
+            received=buy.length>0;
+            message = !received?'Образ надет':buy.length>1?'Новые вещи надеты и добавлены в гардероб':
+                buy[0].id==='dj'?'Наушники надеты и добавлены в гардероб':
+                '«'+buy[0].name+'» уже на сове и в гардеробе';
         } catch (e) {
             if (total) coinsSet(balance);
             message = 'Не удалось сохранить облик';
@@ -199,11 +476,15 @@ function fitAction(value) {
     } else {
         const item = LOOKS[fitSlot].find(it => it.id === value);
         if (!item) return;
-        fitting[fitSlot] = item;
+        if (fitting[fitSlot].id!==item.id) fitting[fitSlot] = item;
     }
     fitConfirm = '';
     shopRender();
     if (message) document.getElementById('fitNote').textContent = message;
+    if (received) {
+        shRoot.querySelector('.fit-acts').innerHTML='<button data-fit="wardrobe"><i class="fa-solid fa-shirt"></i> В гардероб</button>';
+        shopFit();
+    }
 }
 
 function renderFitting(g) {
@@ -222,21 +503,20 @@ function renderFitting(g) {
         `<button data-fit="${k}" aria-pressed="${fitSlot===k}">${name}</button>`).join('');
     const cards = LOOKS[fitSlot].map(it => {
         const owned = ownsLook(p,it);
-        const status = owned ? (it === owlLook[fitSlot] ? 'Надето' : 'Моё')
+        const status = owned ? (it.id===owlLook[fitSlot].id ? 'Надето' : 'Моё')
             : it.annual ? 'За год' : it.goal ? 'Награда' : coin + ' ' + pfFmt(it.price);
-        return `<button class="fit-item" data-fit="${it.id}" aria-pressed="${it===fitting[fitSlot]}">
-            ${!owned && lookLock(it) ? '<i class="fa-solid fa-lock"></i>' : ''}<canvas width="112" height="112"></canvas>
+        return `<button class="fit-item" data-fit="${it.id}" aria-pressed="${it.id===fitting[fitSlot].id}">
+            ${!owned && lookLock(it) ? '<i class="fa-solid fa-lock"></i>' : ''}<canvas width="160" height="132"></canvas>
             <b>${it.name}</b><span>${status}</span></button>`;
     }).join('');
-    g.innerHTML = `<div class="fit-stage" style="--glow:${fitting.plumage.colors[0]}55"><canvas width="640" height="312" aria-label="Примерка"></canvas>
+    g.innerHTML = `<div class="fit-stage" style="--glow:${fitting.plumage.colors[0]}55"><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="312" aria-label="Примерка"></canvas>
         <span>${Object.keys(fitting).filter(k=>k==='plumage'||fitting[k]!==LOOKS[k][0]).map(k=>fitting[k].name).join(' · ')}</span></div>
         <div class="fit-tabs">${tabs}</div><div class="fit-list">${cards}</div>
         <div id="fitNote" role="status">${note}</div>
         <div class="fit-acts"><button data-fit="undo" aria-label="Снять примеренные вещи" ${dirty?'':'disabled'}><i class="fa-solid fa-rotate-left"></i></button>
         <button data-fit="save" ${!p || lock || !dirty || missing>0 ? 'disabled':''}>${action}</button></div>`;
     g.querySelectorAll('.fit-item canvas').forEach((c,i) => {
-        const it = LOOKS[fitSlot][i], ctx = c.getContext('2d');
-        paintFitting(ctx,{...fitting,[fitSlot]:it},56,61,131,0);
+        paintWardrobeItem(c,fitSlot,LOOKS[fitSlot][i],fitting);
     });
     const stage = g.querySelector('.fit-stage canvas'), ctx = stage.getContext('2d');
     cancelAnimationFrame(fitFrame);
@@ -246,13 +526,312 @@ function renderFitting(g) {
         if (t-last > 45) {
             last=t;
             ctx.clearRect(0,0,640,312);
-            const y = 137 + Math.sin(t*.003)*5;
-            paintFitting(ctx,fitting,320,y,330,t);
+            const y = 127 + Math.sin(t*.003)*4;
+            paintFitting(ctx,fitting,320,y,385,t);
         }
         fitFrame = requestAnimationFrame(frame);
     }
     fitFrame = requestAnimationFrame(frame);
 }
+// Личная коллекция. До нажатия «Надеть» примерка меняет только локальный черновик.
+const personalWardrobe = (() => {
+    let root, draft, slot, frameId, owner, editing, observer, newAtOpen;
+    function fadeEdges(grid) {
+        grid.classList.toggle('more-above',grid.scrollTop>1);
+        grid.classList.toggle('more-below',grid.scrollHeight-grid.clientHeight-grid.scrollTop>1);
+    }
+    const tabs = {sets:'Образы',plumage:'Оперение',hat:'На голову',glasses:'Очки'};
+    const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
+    const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
+    const matches = (a,b)=>same(a,b) && samePiece(a.glasses,b.glasses);
+    function outfits(p) {
+        if (!Array.isArray(p.outfits)) return [];
+        return p.outfits.flatMap((entry,index)=>{
+            if (!entry?.look || typeof entry.name!=='string') return [];
+            const look=savedLook({...p,look:entry.look});
+            if (!Object.keys(look).every(k=>look[k].id===entry.look[k])) return [];
+            return [{id:'custom-'+index,index,name:entry.name,look}];
+        });
+    }
+    function open() {
+        const profile=pfGet();
+        if (!profile || root) return;
+        owner=identity(profile);
+        draft=savedLook(profile);
+        newAtOpen=newClothes(profile);
+        const first=newAtOpen[0];
+        slot=Object.keys(LOOK_TABS).find(k=>LOOKS[k].some(it=>it.id===first)) || 'sets';
+        editing=outfits(profile).find(o=>matches(draft,o.look));
+        const win=document.getElementById('pfWin');
+        root=document.createElement('section');
+        root.className='closet';
+        root.setAttribute('aria-label','Гардероб');
+        root.innerHTML=`
+            <header><button type="button" class="closet-back" aria-label="Назад в профиль"><i class="fa-solid fa-arrow-left"></i></button>Гардероб</header>
+            <div class="closet-stage"><img alt="" hidden><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="360" aria-label="Примерка"></canvas>
+                <strong></strong></div>
+            <nav aria-label="Категории гардероба">${Object.entries(tabs).map(([id,name])=>`<button data-slot="${id}">${name}</button>`).join('')}</nav>
+            <div class="closet-grid"></div>
+            <div class="closet-tools"><div class="closet-palette" hidden></div><div class="closet-note" role="status"></div></div>
+            <footer><button data-dress="reset" aria-label="Отменить примерку"><i class="fa-solid fa-rotate-left"></i></button>
+                <button data-dress="save"></button><button data-dress="wear"></button></footer>
+            <dialog class="outfit-dialog" aria-labelledby="outfitTitle">
+                <form>
+                    <h3 id="outfitTitle"></h3>
+                    <canvas width="360" height="210" aria-hidden="true"></canvas>
+                    <input type="text" aria-label="Название образа" placeholder="Название образа" maxlength="24" autocomplete="off">
+                    <p role="status"></p>
+                    <button type="submit"></button>
+                    <button type="button" data-copy>Сохранить как новый</button>
+                    <button type="button" data-delete>Удалить образ</button>
+                    <button type="button" data-cancel>Отмена</button>
+                </form>
+            </dialog>`;
+        win.classList.add('in-closet');
+        root.classList.toggle('short-list',Math.max(...Object.values(WARDROBE).map(items=>items.filter(it=>ownsLook(profile,it)).length),1+outfits(profile).length+MAP_LOOKS.filter(set=>ownsLook(profile,set.hat)).length)<=4);
+        win.append(root);
+        const grid=root.querySelector('.closet-grid');
+        grid.addEventListener('scroll',()=>fadeEdges(grid),{passive:true});
+        observer=new ResizeObserver(()=>fadeEdges(grid));
+        observer.observe(grid);
+        root.addEventListener('click',action);
+        root.querySelector('dialog').addEventListener('keydown',e=>e.stopPropagation());
+        root.addEventListener('keydown',e=>{ if (e.key==='Escape') close(); });
+        render();
+        root.querySelector('.closet-back').focus({preventScroll:true});
+        const g=root.querySelector('canvas').getContext('2d');
+        let last=-Infinity;
+        function paint(t) {
+            if (!root || !g.canvas.isConnected) return;
+            if (t-last>45) {
+                last=t;
+                g.clearRect(0,0,640,360);
+                paintFitting(g,draft,320,182+Math.sin(t*.003)*4,473,t);
+            }
+            frameId=requestAnimationFrame(paint);
+        }
+        paint(performance.now());
+    }
+    function close() {
+        if (!root) return false;
+        cancelAnimationFrame(frameId);
+        observer.disconnect();
+        root.remove();
+        root=editing=draft=newAtOpen=null;
+        document.getElementById('pfWin').classList.remove('in-closet');
+        document.querySelector('#pfPane [data-pf="wardrobe"]')?.focus({preventScroll:true});
+        return true;
+    }
+    function back() {
+        const dialog=root?.querySelector('dialog[open]');
+        if (!dialog) return close();
+        dialog.close();
+        return true;
+    }
+    function options(p) {
+        if (slot==='sets') {
+            const classic=savedLook(null);
+            const earned=MAP_LOOKS.filter(set=>ownsLook(p,set.hat) && ownsLook(p,set.plumage));
+            return [
+                ...outfits(p),
+                {name:'Классика',id:'classic',look:classic},
+                ...earned.map(set=>({
+                    name:set.name,id:set.city.id,set,
+                    look:{plumage:set.plumage,hat:set.hat,glasses:draft.glasses}
+                }))
+            ];
+        }
+        return WARDROBE[slot].filter(it=>ownsLook(p,it)).map(it=>({
+            name:it.name,id:it.id,look:{...draft,[slot]:it.id===draft[slot].id?draft[slot]:it}
+        }));
+    }
+    function editOutfit(p) {
+        const dialog=root.querySelector('dialog'), form=dialog.querySelector('form');
+        const input=form.querySelector('input'), note=form.querySelector('p');
+        const save=form.querySelector('[type=submit]'), copy=form.querySelector('[data-copy]');
+        const remove=form.querySelector('[data-delete]'), cancel=form.querySelector('[data-cancel]');
+        const original=JSON.stringify(p.outfits);
+        let source=outfits(p).find(o=>matches(draft,o.look)) || editing;
+        const changed=source && !matches(source.look,draft);
+        let deleting=false;
+        function layout() {
+            form.querySelector('h3').textContent=deleting?'Удалить образ?':!source?'Новый образ':changed?'Обновить образ':'Изменить название';
+            input.hidden=deleting;
+            note.textContent=deleting?'«'+source.name+'» исчезнет из списка. Все вещи останутся у тебя.':'';
+            save.textContent=deleting?'Удалить':changed && source?'Обновить':'Сохранить';
+            save.classList.toggle('danger',deleting);
+            copy.hidden=deleting || !changed || !source;
+            remove.hidden=deleting || !source || changed;
+            const g=form.querySelector('canvas').getContext('2d');
+            g.clearRect(0,0,360,210);
+            paintFitting(g,draft,180,105,300,0);
+        }
+        input.value=source?.name||'';
+        layout();
+        dialog.showModal();
+        input.select();
+        cancel.onclick=()=>dialog.close();
+        copy.onclick=()=>{
+            source=null;
+            input.value='';
+            layout();
+            input.focus();
+        };
+        remove.onclick=()=>{ deleting=true; layout(); cancel.focus(); };
+        form.onsubmit=e=>{
+            e.preventDefault();
+            const profile=pfGet();
+            if (!profile || identity(profile)!==owner) {close();return;}
+            if (JSON.stringify(profile.outfits)!==original || !Object.values(draft).every(it=>ownsLook(profile,it))) {
+                note.textContent='Гардероб изменился. Открой его заново.';
+                return;
+            }
+            const list=Array.isArray(profile.outfits)?profile.outfits:[];
+            if (deleting) list.splice(source.index,1);
+            else {
+                const name=input.value.trim().replace(/\s+/g,' ');
+                if (!name) {note.textContent='Придумай название образа';input.focus();return;}
+                if (list.some((item,i)=>i!==source?.index && item?.name?.toLowerCase()===name.toLowerCase())) {
+                    note.textContent='Такое название уже есть';
+                    input.select();
+                    return;
+                }
+                const record={name,look:lookIds(draft)};
+                if (source) list[source.index]=record;
+                else list.unshift(record);
+            }
+            profile.outfits=list;
+            try { BuboStorage.setItem(PF_KEY, JSON.stringify(profile)); }
+            catch { note.textContent='Не удалось сохранить изменения';return; }
+            dialog.close();
+            slot='sets';
+            editing=outfits(profile).find(o=>matches(draft,o.look));
+            render(deleting?'Образ удалён. Вещи остались в гардеробе.':'Образ «'+editing.name+'» сохранён');
+            const grid=root.querySelector('.closet-grid');
+            grid.scrollTop=0;
+            grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+        };
+    }
+    function action(e) {
+        const button=e.target.closest('button');
+        if (!button || button.disabled || button.closest('dialog')) return;
+        const p=pfGet();
+        if (!p || identity(p)!==owner || button.classList.contains('closet-back')) { close(); return; }
+        const {slot:tab,pick,dress,tone}=button.dataset;
+        let msg='';
+        if (tone) {
+            draft={...draft,[slot]:tintItem(draft[slot],tone)};
+            markLookSeen(p,[draft[slot].id]);
+        } else if (tab) {
+            if (slot===tab) return;
+            slot=tab;
+            root.querySelector('.closet-grid').scrollTop=0;
+        } else if (pick) {
+            const item=options(p).find(o=>o.id===pick);
+            if (!item) return;
+            draft=item.look;
+            markLookSeen(p,item.set?[item.set.plumage.id,item.set.hat.id]:slot==='sets'?[]:[pick]);
+            if (slot==='sets') editing=item.index!=null?item:null;
+        } else if (dress==='reset') {
+            draft=savedLook(p);
+            editing=outfits(p).find(o=>matches(draft,o.look));
+        } else if (dress==='save') {
+            editOutfit(p);
+            return;
+        } else if (dress==='wear') {
+            if (!Object.values(draft).every(it=>ownsLook(p,it))) return;
+            markLookSeen(p,Object.values(draft).map(it=>it.id));
+            p.look={...p.look,...lookIds(draft)};
+            try {
+                BuboStorage.setItem(PF_KEY, JSON.stringify(p));
+                pfPlateSync();
+                pfRenderHero();
+                msg='Образ надет';
+            } catch { msg='Не удалось надеть образ'; }
+        }
+        render(msg);
+        if (tone && !e.detail) root.querySelector('[data-tone="'+tone+'"]')?.focus({preventScroll:true});
+        if (pick && !e.detail) root.querySelector('[data-pick="'+pick+'"]')?.focus({preventScroll:true});
+    }
+    function renderPalette(look) {
+        const panel=root.querySelector('.closet-palette');
+        const dj=slot==='hat' && look.hat.id==='dj';
+        panel.hidden=!dj && !(slot==='glasses' && look.glasses.id!=='clear');
+        if (panel.hidden) {panel.replaceChildren();return;}
+        const active=dj?look.hat.tone||'auto':rimTone(look.glasses);
+        const swatch=(key,name,color)=>`<button type="button" data-tone="${key}" aria-label="${name}"
+            aria-pressed="${active===key}" title="${name}" style="--dye:${color}">
+            ${key==='auto'?'<i class="fa-solid fa-link"></i>':active===key?'✓':''}</button>`;
+        panel.innerHTML=`<div><b>Цвет ${dj?'наушников':'оправы'}</b>
+            <span>${active==='auto'?'В тон очкам':ACCESSORY_COLORS[active][0]}</span></div>
+            <div class="dyes">${dj?swatch('auto','В тон очкам','#592698'):''}
+            ${Object.entries(ACCESSORY_COLORS).map(([key,[name,color]])=>swatch(key,name,color)).join('')}</div>`;
+    }
+    function render(msg) {
+        const p=pfGet(), current=savedLook(p), look=draft;
+        const dirty=!matches(current,look);
+        const custom=outfits(p).find(o=>matches(look,o.look));
+        const selected=MAP_LOOKS.find(set=>same(set,look));
+        const title=selected ? [selected.name] : [look.plumage.name,look.hat!==LOOKS.hat[0] && look.hat.name];
+        if (look.glasses!==LOOKS.glasses[0]) title.push(look.glasses.name);
+        const stage=root.querySelector('.closet-stage');
+        stage.querySelector('strong').textContent=custom?.name || title.filter(Boolean).join(' · ');
+        stage.style.setProperty('--glow',look.plumage.colors[0]+'55');
+        const image=stage.querySelector('img');
+        image.hidden=!selected;
+        if (selected) cityPreview(stage,CITIES.indexOf(selected.city));
+        const fresh=newClothes(p);
+        const isNew=set=>fresh.includes(set.plumage.id)||fresh.includes(set.hat.id);
+        root.querySelectorAll('[data-slot]').forEach(b=>{
+            const key=b.dataset.slot;
+            b.setAttribute('aria-pressed',String(key===slot));
+            b.classList.toggle('has-new',key==='sets'?MAP_LOOKS.some(isNew):WARDROBE[key].some(it=>fresh.includes(it.id)));
+        });
+        renderPalette(look);
+        const grid=root.querySelector('.closet-grid'), list=options(p);
+        grid.classList.toggle('sets',slot==='sets');
+        grid.classList.toggle('compact',list.length>6);
+        grid.classList.toggle('few',list.length<=2);
+        const freshCard=o=>o.set?isNew(o.set):slot!=='sets' && fresh.includes(o.id);
+        if (slot==='sets') {
+            const priority=o=>o.set && (newAtOpen.includes(o.set.hat.id)||newAtOpen.includes(o.set.plumage.id))?1:0;
+            list.sort((a,b)=>priority(b)-priority(a));
+        }
+        const top=grid.scrollTop;
+        const worn=slot==='sets' && list.find(o=>matches(current,o.look));
+        const picked=slot==='sets' && list.find(o=>matches(look,o.look));
+        grid.innerHTML=list.map(o=>{
+            const active=slot==='sets'?o===picked:look[slot].id===o.look[slot].id;
+            const on=slot==='sets'?o===worn:current[slot].id===o.look[slot].id;
+            const status=on?'Надето':o.index!=null?'Мой образ':o.set?'За 12 <i class="fa-solid fa-star" aria-label="звёзд"></i>':'Базовый';
+            return `<button data-pick="${o.id}" aria-pressed="${active}">
+                ${freshCard(o)?'<span class="look-new">Новое</span>':''}
+                <canvas width="180" height="150"></canvas><b>${pfEsc(o.name)}</b>
+                ${slot!=='sets'&&!on?'':`<small class="${on?'wearing':'owned'}">${status}</small>`}
+            </button>`;
+        }).join('');
+        grid.querySelectorAll('canvas').forEach((canvas,i)=>{
+            if (slot==='sets') paintFitting(canvas.getContext('2d'),list[i].look,90,81,209,10);
+            else paintWardrobeItem(canvas,slot,list[i].look[slot],look);
+        });
+        grid.scrollTop=top;
+        fadeEdges(grid);
+        const btn=root.querySelector('[data-dress="wear"]');
+        btn.disabled=!dirty;
+        btn.textContent=dirty?'Надеть':'Надето';
+        root.querySelector('[data-dress="reset"]').disabled=!dirty;
+        root.querySelector('[data-dress="save"]').textContent=custom?'Изменить':'Сохранить';
+        const note=root.querySelector('.closet-note');
+        note.hidden=!msg && !root.querySelector('.closet-palette').hidden;
+        note.textContent=msg || (slot==='sets' ?
+            (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
+             selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :
+             'Собери свой образ или получи новый за 12 звёзд на одной карте.') :
+            'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
+    }
+    return {open,close,back};
+})();
+
 function paintFitting(g,look,x,y,size,t) {
     const previous = owlLook;
     try {

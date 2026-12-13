@@ -40,6 +40,7 @@ function resize(soft) {
     }
     renderScale = computeRenderScale();
     const pixelW=Math.round(cw*renderScale), pixelH=Math.round(ch*renderScale);
+    canvas.__resized=true;
     if(canvas.width!==pixelW)canvas.width=pixelW;
     if(canvas.height!==pixelH)canvas.height=pixelH;
     __gfxSoft = !!soft;

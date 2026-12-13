@@ -2,7 +2,7 @@
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#settingsModal>.glass-panel,#adminModal .adm-panel){
     border-radius:24px!important;
 }
-:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#settingsModal,#adminModal)
+:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#winWindow,#settingsModal,#adminModal)
 :is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose){
     top:10px!important;right:10px!important;box-sizing:border-box!important;
     width:32px!important;height:32px!important;min-width:32px;min-height:32px;
@@ -10,7 +10,7 @@
     align-items:center!important;justify-content:center!important;line-height:1!important;
     font-size:14px!important;
 }
-:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#settingsModal,#adminModal)
+:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#winWindow,#settingsModal,#adminModal)
 :is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose)>i{
     line-height:1!important;font-size:14px!important;display:grid;place-items:center;
 }
@@ -104,3 +104,42 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 .pr-meta::before{content:'';position:absolute;inset:0 0 auto;height:2px;
     background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='17' height='2'%3E%3Cpath d='M4 1h9' stroke='%23d1b3ff' stroke-opacity='.36' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") center/17px 2px repeat-x;
     mask-image:linear-gradient(90deg,transparent,#000 6% 94%,transparent)}
+
+/* Лицевая сторона приза. Размеры следуют реальной ширине карточки. */
+#rwReel .rw-front{
+    --title-scale:.10;--caption-scale:.074;
+    background:radial-gradient(ellipse at 50% 27%,var(--ct3),transparent 65%),linear-gradient(145deg,var(--tt),#1a0c32 87%),#1d1034;
+    box-shadow:inset 0 0 0 1.4px var(--ct2);
+}
+#rwReel .rw-front .rw-top{
+    position:relative;flex:0 0 57%;box-sizing:border-box;padding-top:7px;background:none!important;
+}
+#rwReel .rw-front .rw-top:before{
+    content:'';position:absolute;width:40%;aspect-ratio:1;border-radius:50%;
+    background:linear-gradient(145deg,var(--ct4),#180a2e66);box-shadow:inset 0 0 0 1px var(--ct2),0 0 calc(var(--cwd)*.12) var(--ct4);
+}
+#rwReel .rw-front .rw-top:after{
+    content:'✦';position:absolute;left:15%;top:24%;font-size:calc(var(--cwd)*.059);line-height:1;
+    color:color-mix(in srgb,var(--c) 55%,white);text-shadow:calc(var(--cwd)*.63) calc(var(--cwd)*.32) 0 var(--c);
+}
+#rwReel .rw-front .rw-ico{
+    position:relative;font-size:calc(var(--cwd)*.19)!important;line-height:1;
+    text-shadow:0 2px 3px #10042699,0 0 calc(var(--cwd)*.08) var(--ct2)!important;
+}
+#rwReel [data-prize=shazam] .rw-ico,#rwReel [data-prize=speed] .rw-ico{font-size:calc(var(--cwd)*.206)!important}
+#rwReel .rw-front .rw-bot{
+    position:relative;gap:calc(var(--cwd)*.03);padding:0 5px 9px!important;
+    background:linear-gradient(to bottom,#11062526,#10051e4a)!important;
+}
+#rwReel .rw-front .rw-bot:before{
+    content:'';position:absolute;inset:0 12% auto;height:1px;
+    background:linear-gradient(90deg,transparent,var(--ct2),transparent);
+}
+#rwReel .rw-front .rw-name{
+    color:#fff!important;font-size:clamp(12.5px,calc(var(--cwd)*var(--title-scale)),16px)!important;font-weight:800!important;letter-spacing:-.015em!important;line-height:1.04;
+}
+#rwReel .rw-front .rw-sub{
+    min-height:0;margin:0!important;font-weight:650!important;line-height:1.16;text-wrap:balance;
+    font-size:clamp(10.5px,calc(var(--cwd)*var(--caption-scale)),11.75px)!important;color:color-mix(in srgb,var(--c) 43%,white)!important;
+}
+#rwReel .rw-front:is([data-prize=speed],[data-prize=slow],[data-prize^=pass],[data-prize=hearts]){--title-scale:.094}

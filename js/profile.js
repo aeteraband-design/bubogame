@@ -112,6 +112,7 @@ function pfFlightCoins(base) {
         const d = pfTodayXp();
         d.pickups = (d.pickups || 0) + 1;
         d.found = (d.found || 0) + earned;
+        topicFlight().points.coins += earned;
     }
     coinsAdd(earned);
     pfSaveProg();
@@ -201,6 +202,7 @@ function pfGrantFlightXp(daily, amount) {
     const xp = Math.min(amount, PF_XP.flightLimit - daily.flightXp);
     if (xp <= 0) return;
     daily.flightXp += xp;
+    topicFlight().points.xp += xp;
     pfXpAdd(xp);
 }
 function pfOnFlightQuestion(progress) {
@@ -221,6 +223,7 @@ function pfOnFlightQuestion(progress) {
     if (progress % every !== 0 || daily.bonusCoins >= dailyLimit) return;
     const reward = Math.min(coins, dailyLimit - daily.bonusCoins);
     daily.bonusCoins += reward;
+    topicFlight().points.coins += reward;
     coinsAdd(reward);
     pfSaveProg();
     showFlightBanner('+' + reward + ' монет за вопросы', 'fa-coins', '#FFC53D');
@@ -286,12 +289,13 @@ const PF_FPS = 24;
 const PF_FR = new Map();   // кадры: ключ «сова|ширина|высота|масштаб» → { n, L, f: [холсты], next }
 const PF_Q = [];           // очередь дорисовки
 function pfFrames(W, H, k, px) {
-    const key = owlLook.plumage.id + '|' + owlLook.hat.id + '|' + owlLook.glasses.id + '|' + W + '|' + H + '|' + k;
+    const key = [owlLook.plumage.id,owlLook.hat.id,owlLook.hat.tone,owlLook.glasses.id,owlLook.glasses.tone,W,H,k].join('|');
     let e = PF_FR.get(key);
     if (!e) {
-        if (PF_FR.size >= 20) { const old = PF_FR.keys().next().value; PF_FR.delete(old); }
+        // После примерок не держим десятки анимаций прежней расцветки.
+        if (PF_FR.size >= 6) PF_FR.delete(PF_FR.keys().next().value);
         const L = 1200;
-        e = { W, H, k, px, L, n: Math.max(8, Math.round(L / 1000 * PF_FPS)), f: [], next: 0, key };
+        e = { W, H, k, px, L, look:owlLook, n: Math.max(8, Math.round(L / 1000 * PF_FPS)), f: [], next: 0, key };
         PF_FR.set(key, e);
         pfFrameMake(e);   // первый кадр — сразу
         PF_Q.push(e);
@@ -302,7 +306,10 @@ function pfFrameMake(e) {
     if (e.next >= e.n || typeof window.__owlPortrait !== 'function') return false;
     const i = e.next++, c = document.createElement('canvas'); c.width = e.W; c.height = e.H;
     const g = c.getContext('2d'), w = e.W / e.px, h = e.H / e.px, ph = i / e.n, wing = 0.5 + 0.5 * Math.sin(Math.PI * 2 * ph);
+    const previous=owlLook;
+    owlLook=e.look;
     try { window.__owlPortrait(g, e.px, w / 2, h / 2, Math.min(w, h) * e.k, 'normal', wing, false, ph * e.L, 0, 0); } catch (er) {}
+    finally { owlLook=previous; }
     e.f[i] = c;
     return true;
 }
@@ -310,7 +317,7 @@ function pfFrameWork() {   // дорисовка кадров с огранич�
     const t0 = performance.now();
     while (PF_Q.length && performance.now() - t0 < 4) {
         const e = PF_Q[0];
-        if (!PF_FR.has(e.key) || !pfFrameMake(e)) PF_Q.shift();
+        if (PF_FR.get(e.key)!==e || !pfFrameMake(e)) PF_Q.shift();
     }
 }
 function pfPaintAv(el, t) {
@@ -359,14 +366,15 @@ function pfPlateBuild() {
     const ss = document.getElementById('startScreen'); if (!ss || pfPlate) return;
     pfPlate = document.createElement('button'); pfPlate.type = 'button'; pfPlate.id = 'profPlate'; pfPlate.className = 'hidden'; pfPlate.title = 'Профиль';
     pfPlate.innerHTML = `<span class="pp-av"></span><span class="pp-mid"><span class="pp-top"><span class="pp-nick"></span><span class="pp-coins"><i class="fa-solid fa-coins"></i><b>0</b></span></span><span class="pp-row"><span class="pp-lv"></span><span class="pp-bar"><i></i></span><span class="pp-pct"></span></span></span>`;
-    pfPlate.addEventListener('click', (e) => { e.stopPropagation(); openProfile(pfAwards.pending() ? 'awards' : PG.pts > 0 ? 'skills' : 'owl'); });
+    pfPlate.addEventListener('click', (e) => { e.stopPropagation(); openProfile(newClothes(pfGet()).length ? 'prof' : pfAwards.pending() ? 'awards' : PG.pts > 0 ? 'skills' : 'owl'); });
     ss.insertBefore(pfPlate, ss.firstChild);
 }
 function pfAwardBadge(count) {
     if (!pfPlate || pfPlate.classList.contains('hidden') || tutorialSession) return;
     count ??= pfAwards.pending();
-    pfPlate.classList.toggle('has-awards', count > 0);
-    pfPlate.title = count ? 'Цели · Наград к получению — ' + count : 'Профиль';
+    const fresh=newClothes(pfGet()).length>0;
+    pfPlate.classList.toggle('has-awards', count>0 || fresh);
+    pfPlate.title = [fresh && 'Новинки в гардеробе',count && ('Цели · Наград к получению — '+count)].filter(Boolean).join(' · ') || 'Профиль';
     pfPlate.querySelector('.pp-av').setAttribute('aria-label', pfPlate.title);
 }
 function pfPlateSync() {
@@ -664,7 +672,7 @@ function pfBuild() {
             pane.querySelector('[data-pf="info:' + pane.dataset.skill + '"]')?.focus({preventScroll:true});
         }
         else if (a.startsWith('sk:')) pfSkTap(a.slice(3));
-        else if (a === 'wardrobe') { closeProfile(); openShop(null, 3); }
+        else if (a === 'wardrobe') personalWardrobe.open();
         else if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
         else if (a === 'nick') pfSaveNick();
         else if (a === 'mail') pfSaveMail();
@@ -697,9 +705,11 @@ function pfRenderHero() {
 }
 function pfRenderTabs() {
     const t = document.getElementById('pfTabs'); if (!t) return;
+    const fresh=newClothes(pfGet()).length>0;
     const dots = {skills: PG.pts, awards: pfAwards.pending()};
+    document.querySelector('#pfPane .look-link')?.classList.toggle('has-new',fresh);
     pfAwardBadge(dots.awards);
-    t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
+    t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='prof' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
 }
 function pfShowTab(id) {
     if (!PF_TABS.some(x => x.id === id)) id = 'owl';
@@ -708,6 +718,19 @@ function pfShowTab(id) {
 }
 function pfFmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 function pfCard(icon, c, val, lbl, plus) { return `<div class="pf-card" style="--c:${c}"><i class="fa-solid ${icon}"></i><div class="pf-cv"><b>${val}</b><span>${lbl}</span></div>${plus ? `<button type="button" class="pf-plus" data-pf="${plus}" aria-label="Пополнить"><i class="fa-solid fa-plus"></i></button>` : ''}</div>`; }
+function pfFlightRecords() {
+    const maps=CITIES.map(c=>{
+        const {total,stars}=FlightScore.city(c);
+        const row=(name,n,points)=>`<span>${name}</span><b><i class="fa-solid fa-star"></i> ${n}</b><strong>${points ? pfFmt(points) : '—'}</strong>`;
+        return `<details><summary>${row(c.name,stars+' / 12',total)}<i class="fa-solid fa-chevron-down"></i></summary>
+            ${c.topics.map(id=>{
+                const f=route.flights[id];
+                return `<div>${row(qzTheme(id).name,f.best+' / 3',f.bestScore)}</div>`;
+            }).join('')}</details>`;
+    }).join('');
+    return `<div class="pf-sec" style="--c:#FFD164"><i class="fa-solid fa-star"></i>Рекорды по картам</div>
+        <div class="pf-records">${maps}<p>До 6 000 очков за тему и 24 000 за карту. Нажми на карту, чтобы увидеть темы.${FLIGHT_TOPICS.some(id=>route.flights[id].best && !route.flights[id].bestScore)?' Звёзды за старые победы сохранены. Очки считаются с обновления.':''}</p></div>`;
+}
 function pfStatTile(icon, c, lbl, val) { return `<div class="pf-st" style="--c:${c}"><span><i class="fa-solid ${icon}"></i>${lbl}</span><b>${val}</b></div>`; }
 function pfSkillValue(s, rank) {
     if (s.k === 'shield') return (ADMIN_CFG.shieldSec + rank) + ' с защиты';
@@ -809,13 +832,13 @@ function pfRenderPane() {
         const daily = pfTodayXp();
         const info = pfLvInfo(PG.xp), t = Math.round(PS.time || 0), hh = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60);
         const since = p.created ? new Date(p.created).toLocaleDateString('ru-RU') : '—';
-        h += `<div class="pf-stats">`
+        h += pfFlightRecords() + `<div class="pf-stats">`
             + pfStatTile('fa-bolt', '#C084FC', 'Опыта всего', pfFmt(PG.xp))
             + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp) + ' / ' + PF_XP.flightLimit)
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz) + ' / ' + pfQuizLimit())
             + pfStatTile('fa-coins', '#FFC53D', 'Монеты за знаки вопроса сегодня', daily.bonusCoins + ' / ' + PF_THEME_BONUS.dailyLimit)
             + pfStatTile('fa-circle-question', '#FE7600', 'Вопросов собрано', pfFmt(PS.q))
-            + pfStatTile('fa-trophy', '#FACC15', 'Рекорд за день', pfFmt(PS.best))
+            + pfStatTile('fa-trophy', '#FACC15', 'Рекорд знаков за день', pfFmt(PS.best))
             + pfStatTile('fa-layer-group', '#A855F7', 'Открыто тем', FLIGHT_TOPICS.filter(topicAvailable).length+' / '+FLIGHT_TOPICS.length)
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
             + pfStatTile('fa-rotate-right', '#FB923C', 'Попыток сыграно', pfFmt(PS.att))
@@ -827,7 +850,7 @@ function pfRenderPane() {
             + `</div>`;
     } else {
         const vk = !!BuboStorage.activeVkId;
-        h += `<button type="button" class="look-link" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Одеть сову<i class="fa-solid fa-chevron-right"></i></button>`
+        h += `<button type="button" class="look-link${newClothes(p).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button>`
             + `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-user"></i>Никнейм</div>`
             + `<div class="pf-row"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="pfNick" type="text" maxlength="16" value="${pfEsc(p.nick)}" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label><button type="button" class="pf-save" data-pf="nick" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div>`
             + (vk ? '' : `<div class="pf-sec" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i>Почта</div>`
@@ -947,6 +970,7 @@ function openProfile(tab) {
 }
 function closeProfile() {
     if (!pfRoot || pfRoot.classList.contains('hidden') || pfClosing) return;
+    personalWardrobe.close();
     pfClosing = true; pfSure = null;
     pfRoot.classList.add('closing');   // меню проявляется сразу, пока окно сворачивается в плашку
     pfPlateSync();

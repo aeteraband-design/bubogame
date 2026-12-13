@@ -8,7 +8,6 @@ function draw(preview) {
     const ssEl = draw.__ss || (draw.__ss = document.getElementById('startScreen'));
     const df = (ssEl && !ssEl.classList.contains('hidden')) ? 0 : (preview?.cameraDrunk ?? tutorialCameraDrunk ?? currentDrunkFactor);   // в меню — без «пьяного» качания экрана: меню сразу ровное
     if (df > 0.001) {
-        ctx.clearRect(0, 0, width, height);
         ctx.fillStyle = '#090117';
         ctx.fillRect(0, 0, width, height);
         ctx.save();
@@ -113,8 +112,7 @@ function drawParticleList(list) {
 }
 
 function drawScene(preview) {
-    ctx.clearRect(0, 0, width, height);
-    
+    // Непрозрачный градиент неба сам заполняет холст целиком.
     if (!preview) stormUpdate();
     ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
 
@@ -148,7 +146,7 @@ function drawScene(preview) {
     }
     drawScene.__wasMenu = isStartMenuOpen;
     { const mh = dsEl.h || (dsEl.h = document.getElementById('menuHalo')); const hOn = isStartMenuOpen && performance.now() < (window.__haloUntil || 0); if (mh && mh.__on !== hOn) { mh.__on = hOn; mh.classList.toggle('off', !hOn); } }   // свечение совы — только при переходе с загрузки, потом плавно гаснет: в меню логотип без свечения
-    if (isStartMenuOpen && dsEl.h && typeof MENU_PIPE !== 'undefined' && MENU_PIPE.cy != null) {   // свечение всегда за логотипом (на загрузке — за совой) и едет вместе с проёмом труб
+    if (isStartMenuOpen && dsEl.h?.__on && typeof MENU_PIPE !== 'undefined' && MENU_PIPE.cy != null) {   // свечение всегда за логотипом (на загрузке — за совой) и едет вместе с проёмом труб
         const cr = (dsEl.c || (dsEl.c = document.getElementById('gameCanvas'))).getBoundingClientRect();
         const mr = dsEl.h.firstElementChild && dsEl.h.firstElementChild.getBoundingClientRect();   // base — центр свечения без сдвига (с учётом зума)
         if (cr.height && mr && mr.height) { const base = mr.top + mr.height / 2 - (dsEl.h.__dy || 0), dy = Math.round((cr.top + MENU_PIPE.cy / height * cr.height - base) * 2) / 2; if (dsEl.h.__dy !== dy) { dsEl.h.__dy = dy; dsEl.h.style.transform = 'translateY(' + dy + 'px)'; } }
@@ -309,7 +307,29 @@ function drawTutorialPause(timestamp) {
 // оставлял игру с перегрузкой дольше 15 секунд.
 let perfAvgDt=16.7, perfSlowMs=0, perfCooldownMs=650;
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
+const touchDisplay=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
+const sceneMenu=document.getElementById('startScreen');
+let backdropHeld=false;
 function gameLoop(timestamp) {
+    // За окнами меню оставляем последний кадр. После поворота экрана
+    // или смены качества один раз заполняем новый холст.
+    const menu=!gameActive && !tutorialSession && !window.__booting && !sceneMenu.classList.contains('hidden');
+    const covered=menu && sceneMenu.classList.contains('menu-under-pop');
+    if (document.hidden || (covered && backdropHeld && !canvas.__resized)) {
+        lastTime=0;
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+    // Не привязываем расход энергии к максимальной герцовке телефона.
+    // Движение и таймеры по-прежнему используют весь интервал между кадрами.
+    const minStep=menu ? 29 : touchDisplay ? 14.5 : 0;
+    if (lastTime && !covered && !backdropHeld && !canvas.__resized &&
+        !tutorialSession && !window.__booting && timestamp-lastTime<minStep) {
+        requestAnimationFrame(gameLoop);
+        return;
+    }
+    backdropHeld=covered;
+    canvas.__resized=false;
     if (container.inert || tutorialSession?.lesson?.paused) {
         if (!container.inert && tutorialSession) drawTutorialPause(timestamp);
         lastTime = 0;
@@ -500,7 +520,7 @@ function snapProgressVisuals() {
 function startNewQuestKeepScore() {
     // Перезапускаем только выбранную тему. Бонусы за попытку и дневной счёт остаются.
     hasWonGame=false;
-    Object.assign(topicFlight(),{question:0,run:3,hazard:null,coins:[0,0,0]});
+    Object.assign(topicFlight(),{question:0,run:3,points:FlightScore.restore(),hazard:null,coins:[0,0,0]});
     pipesSinceTheme=0;
     crystalPending=false;
     lastKnownDiffIdx=0;
@@ -523,7 +543,7 @@ function resetEntireGame(opts) {
     else if (o.extraLives > 0) lives = Math.min(maxLives, startLives + o.extraLives);
     if (!o.keepCity) {
         hasWonGame = false;
-        Object.assign(topicFlight(),{question:0,run:3,hazard:null,coins:[0,0,0]});
+        Object.assign(topicFlight(),{question:0,run:3,points:FlightScore.restore(),hazard:null,coins:[0,0,0]});
     }
     crystalPending = false;
     isFlightPaused = false;

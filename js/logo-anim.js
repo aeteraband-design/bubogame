@@ -144,7 +144,10 @@
     // визуальный центр совы в каждом состоянии (по видимым пикселям) — чтобы сова стояла ровно по центру плитки
     const CENTER = {};
     function owlCenter(state) {
-        if (CENTER[state.id]) return CENTER[state.id];
+        // Во время примерки высота шляп меняется. Не используем границы
+        // предыдущего головного убора для нового портрета.
+        const key=state.id+'|'+(state.id==='teacher'?'academic':owlLook.hat.id);
+        if (CENTER[key]) return CENTER[key];
         let r = { dx: 0, dy: 0, w: 1, h: 1 };
         try {
             // большой холст (сова не обрезается), только плотные пиксели (без мягких свечений), крылья в разных положениях
@@ -158,7 +161,7 @@
             });
             if (x1 > x0) r = { dx: ((x0 + x1) / 2 - N / 2) / S, dy: ((y0 + y1) / 2 - N / 2) / S, w: (x1 - x0) / S, h: (y1 - y0) / S };
         } catch (e) {}
-        return (CENTER[state.id] = r);
+        return (CENTER[key] = r);
     }
     window.__owlCenter = (id) => owlCenter(STATES.find(x => x.id === id));
     // портрет совы для аватара профиля (js/profile.js): сова в нужном состоянии, по центру и одного размера
@@ -171,6 +174,8 @@
         drawOwlState(x, y, size, Object.assign({}, s, { _ice: 0.5 }), rot || 0, wing, now || 0, spin || 0, gc, px, !!fx);
     };
     function owlSize(state, size) {
+        // Общий масштаб обычной совы при смене головного убора.
+        if (state.id === 'normal') return size * .56 / .575;
         const c = owlCenter(state.id === 'shazam' ? STATES.find(t => t.id === 'speed') : ((state.id === 'dizzy' || state.id === 'wet') ? STATES.find(t => t.id === 'normal') : state));
         return state.id === 'fat' ? size : size * 0.56 / Math.max(0.3, c.w, c.h);   // одинаково крупно во всех состояниях; «полная» — по своему размеру
     }
@@ -283,6 +288,7 @@
     const DUR2 = T_A + T_B + T_C + T_D + T_E;
     function tick(now) {
         raf = 0;
+        if (state && now-lastT<29) { schedule(); return; }
         const dt = Math.min(0.05, (now - (lastT || now)) / 1000); lastT = now;
         if (!state) {
             if (now < nextAt) return;
@@ -374,6 +380,8 @@
         { id: 'coin', text: () => `За ${PF_THEME_BONUS.every} знака вопроса в теме — ${PF_THEME_BONUS.coins} монет. До ${PF_THEME_BONUS.dailyLimit} в день!` },
         { id: 'qatt', text: 'Дополнительную попытку можно купить в лавке или выиграть в рулетке.' },
         { id: 'quiz', text: 'Отвечай на «Вопросы дня» и получай монеты.' },
+        { id: 'closet', text: 'За 12 звёзд на карте получишь новый образ. Примерь его в гардеробе профиля!' },
+        { id: 'flightStats', text: 'После победы нажми на счёт. Там видно, как заработать больше звёзд!' },
         { id: 'roul', text: 'Собери 24 знака вопроса в одной теме и крути рулетку!' },
         { id: 'paus', text: 'После паузы не меняй тему и не закрывай вкладку, чтобы продолжить полёт.' },
         { id: 'rule', text: 'Не знаешь, что делает значок? Загляни в «Правила».' },

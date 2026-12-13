@@ -14,7 +14,7 @@ function rwStock(key,name,icon,col,w) {
 const RL_PRIZES = {
     stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 9500, card: '+20', cardSub: 'к запасу сил',
                title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20 до конца попытки.' },
-    hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 4000, card: '6 ЖИЗНЕЙ', cardSub: 'до конца<br>попытки',
+    hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 4000, card: '6 жизней', cardSub: 'до конца попытки',
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 4400, card: '+1', cardSub: 'жизнь',
                title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
@@ -27,15 +27,15 @@ const RL_PRIZES = {
     shazam:rwStock('shazam','ШАЗАМ','fa-bolt-lightning','#FF7A00',7000),
     a1:      { icon: 'fa-rotate-right', col: '#FE7600', w: 10000, card: '+1', cardSub: 'попытка', attempts: 1,
                title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Ещё одна попытка на сегодня.' },
-    bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 70, card: '1 000 ₽', cardSub: 'сертификат<br>в бар',
+    bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 70, card: '1 000 ₽', cardSub: 'сертификат в бар',
                title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1 000 ₽', desc: 'Сертификат в бар на 1 000 ₽. Пока только карточка в истории.' },
-    pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 22, card: 'ПРОХОДКА', cardSub: 'на 1<br>человека',
+    pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 22, card: 'Проходка', cardSub: 'на одного',
                title: 'ПРОХОДКА НА 1 ЧЕЛОВЕКА', sub: 'Очень редкий приз', desc: 'Проходка на одного. Пока только карточка в истории.' },
-    pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 5, card: 'ПРОХОДКА', cardSub: 'на 4 человека<br>в команде',
+    pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 5, card: 'Проходка', cardSub: 'на четверых',
                title: 'ПРОХОДКА НА 4 ЧЕЛОВЕКА', sub: 'Сверхредкий приз · 4 человека в команде', desc: 'Проходка на четверых. Пока только карточка в истории.' },
-    passTeam:{ icon: 'fa-ticket', col: '#A3E635', w: 1, card: 'ПРОХОДКА', cardSub: 'на всю<br>команду',
+    passTeam:{ icon: 'fa-ticket', col: '#A3E635', w: 1, card: 'Проходка', cardSub: 'на всю команду',
                title: 'ПРОХОДКА НА ВСЮ КОМАНДУ', sub: 'Легендарный приз', desc: 'Проходка на всю команду. Пока только карточка в истории.' },
-    discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 2, card: '−50%', cardSub: 'скидка на<br>всю команду',
+    discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 2, card: '−50%', cardSub: 'для всей команды',
                title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% для команды. Пока только карточка в истории.' }
 };
 const RL_PATTERN = ['coins100','shield','hearts','bar','coins150','speed','life','pass',
@@ -94,7 +94,7 @@ function rwCardInner(k) {
     const p = RL_PRIZES[k];
     const info = rwPhysical(k) ? (k==='bar'?'1 000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Пока доступна только карточка в истории.' : rwDetails[k];
     return `<div class="rw-flip">
-        <div class="rw-front"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
+        <div class="rw-front" data-prize="${k}"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
         <div class="rw-back-face">
             <div class="rw-seal"><i class="fa-solid ${p.icon}"></i></div>
             <strong>${rwTitles[k]}</strong>
@@ -105,19 +105,20 @@ function rwCardStyle(k) { const c = RL_PRIZES[k].col; return `--c:${c};--ct1:${c
 function rwLayout() {
     const reel = rwEl('rwReel'), win = rwEl('rwWindow'); if (!reel || !win) return;
     const zoom = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);
-    const total = ((container.clientHeight || window.innerHeight) - 24) / zoom;
-    win.classList.toggle('rw-short', total < 610);
+    const viewport = container.clientHeight || window.innerHeight;
+    const total = Math.min(viewport - 24, viewport * .88) / zoom;
+    win.classList.toggle('rw-short', total < 605);
     const gapPx = total < 640 ? 14 : 18;
     win.style.setProperty('--rw-gap', gapPx + 'px');
     win.style.height = 'auto'; reel.style.height = '0px';
     const others = win.offsetHeight;
     const oldW = rw.vw, W = reel.clientWidth || 280; rw.vw = W;
     const pad = RW_GAP * 1.2;
-    // Добавляем до 20% высоты окна за счёт ленты. Пропорции приза постоянны.
+    // Высота карточки зависит от ширины ленты. Оставляем поля вокруг окна.
     const baseWidth = Math.min(W / 2.1, 190, 132 + Math.max(0, W - 360) * .25);
     const fixed = others + pad * 2;
-    const target = 1.2 * (fixed + baseWidth * 1.3) - fixed;
-    const ch = Math.max(160, Math.min(target, total - fixed - 6, W * .91));
+    const target = baseWidth * 1.3 + 62;
+    const ch = Math.max(169, Math.min(target, total - fixed, W * .78));
     const cw = ch / 1.3;
     const reelH = ch + pad * 2;
     reel.style.height = reelH.toFixed(1) + 'px';
@@ -539,7 +540,6 @@ function openVictoryModal() {
     const m = rwEl('winModal'); if (!m) return;
     vicUpdate(); vicConfetti(true);
     showCityResult();
-    m.querySelector('.win-text').innerHTML = cityVictoryText();
     rwEl('vicNewGameBtn').hidden = true;
     // кнопки срабатывают не сразу: игрок ещё тапает по экрану после полёта и мог случайно нажать «Вращать рулетку»
     m.__lockUntil = performance.now() + 1000;   // кнопки выглядят как обычно, но первую 1 с не нажимаются

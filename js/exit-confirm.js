@@ -89,11 +89,11 @@
     const hide = (id) => () => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); };
     const WINDOWS = [
         ['authModal', () => {}],   // регистрация обязательна — «назад» её не закрывает
-        ['profModal', call('closeProfile', hide('profModal'))],
+        ['profModal', () => { if (!personalWardrobe.back()) closeProfile(); }],
         ['resetConfirmModal', click('resetNoBtn')],
         ['admLogin', hide('admLogin')],
         ['adminModal', click('admClose')],
-        ['winModal', () => { try { closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); } catch (e) { hide('winModal')(); } }],
+        ['winModal', () => { try { if (closeFlightDetails()) return; closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); } catch (e) { hide('winModal')(); } }],
         ['rouletteModal', call('closeRoulette', click('closeRouletteBtn'))],
         ['cityModal', click('closeCitiesBtn')],
         ['accessModal', click('closeAccessBtn')],
