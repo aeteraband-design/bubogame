@@ -63,18 +63,28 @@ function compressionMaxForLevel() { return 32 - 1.6 * getDifficultyIndex(); }   
 // Цвет шкалы по мере заполнения: зелёный → салатовый → жёлтый → красный
 function dId(prefix, name) { return (prefix ? 'menuDiff' : 'diff') + name; }
 function buildDiffBars() {
-    document.querySelectorAll('.diff-bar').forEach(bar => {
-        const prefix = bar.dataset.prefix || '';
-        if (prefix==='menu') {
-            bar.classList.add('flight-steps');
-            bar.innerHTML=DIFF_LEVELS.map(l=>'<span style="--step:'+l.color+'">'+'<i></i>'.repeat(4)+'</span>').join('');
-            return;
-        }
+    document.querySelectorAll('.diff-card[data-prefix]').forEach(card => {
+        const prefix = card.dataset.prefix;
         let ticks = '';
         for (let k = 1; k < DIFF_LEVELS.length; k++) {
             ticks += `<div class="diff-tick" data-k="${k}" style="left:${(k / DIFF_LEVELS.length) * 100}%"></div>`;
         }
-        bar.innerHTML = `<div class="diff-track"><div class="diff-mask" id="${dId(prefix, 'Mask')}"></div><div class="diff-shine"></div></div>${ticks}<div class="diff-glow" id="${dId(prefix, 'Glow')}"></div>`;
+        card.innerHTML = `
+            <div class="flex justify-between items-center font-black">
+                <div class="flex items-center space-x-1 text-cyan-400 uppercase tracking-tight">
+                    <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
+                    <span>СЛОЖНОСТЬ: <strong id="${dId(prefix, 'Label')}" class="diff-label font-black"></strong></span>
+                </div>
+                <div id="${dId(prefix, 'Percent')}" class="text-purple-300 font-black"></div>
+            </div>
+            <div class="diff-bar">
+                <div class="diff-track">
+                    <div class="diff-mask" id="${dId(prefix, 'Mask')}"></div>
+                    <div class="diff-shine"></div>
+                </div>
+                ${ticks}
+                <div class="diff-glow" id="${dId(prefix, 'Glow')}"></div>
+            </div>`;
     });
 }
 buildDiffBars();

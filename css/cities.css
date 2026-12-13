@@ -18,10 +18,40 @@
 #cityWindow{position:relative;zoom:var(--city-zoom,var(--menu-zoom,1));width:100%;max-width:390px;max-height:calc((100dvh - 24px) / var(--city-zoom,var(--menu-zoom,1)));padding:16px;border:1px solid #ae82f87a;border-radius:24px;overflow-y:auto;scrollbar-width:none;background:radial-gradient(ellipse 75% 180px at 50% 0,#482777,#220d40 90%,#190731);font-family:Onest,sans-serif;color:white;text-align:center}
 @media(min-width:521px){#cityWindow{--city-zoom:min(var(--menu-zoom,1),1.2)}}
 #closeCitiesBtn{position:absolute;right:11px;top:11px;width:32px;height:32px;border-radius:11px;color:#dab9ff;background:#b473ff18;border:1px solid #c582ff66;font-size:14px}
-.city-compass{width:64px;height:64px;border-radius:50%;border:1px solid #bf99ff70;box-shadow:0 0 25px #c289fa44,inset 0 0 12px #884bdd55;display:grid;place-items:center;margin:0 auto 10px;color:#ffe098;font-size:29px}
+/* Та же анимация эмблемы, что в «Правилах», в цветах ночного маршрута. */
+.city-compass {
+    position:relative; width:92px; height:92px; display:grid; place-items:center;
+    margin:0 auto 4px; font-size:37px; pointer-events:none;
+}
+.city-compass::before,.city-compass::after {content:'';position:absolute;border-radius:50%}
+.city-compass::before {
+    inset:13%; background:radial-gradient(circle,#82d9ff4d,#a855f720 55%,transparent 72%);
+    animation:ruPulse 3.2s ease-in-out infinite;
+}
+.city-compass::after {
+    inset:5%; padding:1.5px;
+    background:conic-gradient(from var(--ruA),transparent,#91e8ff 70deg,#d2acff 140deg,transparent 200deg);
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude;
+    animation:ruRing 3.6s linear infinite;
+}
+.city-compass i {
+    font-size:inherit; line-height:1; padding:.18em .14em; margin:-.18em -.14em;
+    background:linear-gradient(110deg,#91e8ff,#effaff 20%,#91e8ff 40%,#d1a2ff 60%,#91e8ff 80%,#effaff 90%,#91e8ff);
+    background-size:250% 100%; background-clip:text; -webkit-background-clip:text;
+    color:transparent; filter:drop-shadow(0 0 6px #87dfff77); animation:ruFlow 4.5s linear infinite;
+}
+.city-compass span {
+    position:absolute; translate:-50% -50%; font-size:var(--s); line-height:1;
+    color:#e4f6ff; text-shadow:0 0 8px #82d9ff; animation:ruTw 2.2s ease-in-out var(--d) infinite;
+}
+.gfx-low .city-compass :is(i,span),.gfx-low .city-compass::before,.gfx-low .city-compass::after {animation:none}
+@media(prefers-reduced-motion:reduce) {
+    .city-compass :is(i,span),.city-compass::before,.city-compass::after {animation:none}
+}
 #cityTitle{font:900 24px/1.1 Onest,sans-serif;background:linear-gradient(100deg,#91e8ff,#efeaff,#dfa3ff);background-clip:text;color:transparent}
 #cityHint{font:600 12px/1.4 Onest,sans-serif;margin:7px auto 14px;max-width:316px;color:#d9c8f7}
-#cityList{position:relative;display:grid;grid-auto-rows:max-content;gap:10px;touch-action:pan-y;scroll-padding-block:6px}
+#cityList{position:relative;display:grid;grid-auto-rows:max-content;gap:10px;touch-action:pan-y;scroll-padding-block:var(--halo-space)}
 #cityList{
     --fade-top:0px;
     --fade-bottom:0px;
@@ -33,14 +63,25 @@
 }
 #cityWindow{display:flex;flex-direction:column;overflow:hidden}
 #cityWindow>*{flex-shrink:0}
-#cityWindow #cityList{flex:1 1 auto;min-height:0;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#9567c8 transparent;margin:-6px;padding:6px;overscroll-behavior:contain;overflow-anchor:none}
+/* Место для свечения внутри прокручиваемой области, включая обе крайние карты. */
+#cityWindow #cityList {
+    --halo-space:14px;
+    flex:1 1 auto; min-height:0; overflow-y:auto; scrollbar-width:thin; scrollbar-color:#9567c8 transparent;
+    margin:-9px calc(-1 * var(--halo-space)); padding:var(--halo-space);
+    overscroll-behavior:contain; overflow-anchor:none;
+}
+@media(max-width:365px){#cityWindow #cityList{--halo-space:12px}}
 @media(min-width:521px) and (max-height:900px){#cityWindow{--city-zoom:1}}
-@media(max-height:790px){#cityWindow .city-compass{height:40px;width:40px;font-size:19px;margin-bottom:5px}#cityHint{margin:5px auto 9px}#cityWindow #cityContinue{margin-top:10px}}
-@media(max-height:630px){#cityWindow .city-compass{display:none}}
+@media(max-height:790px){#cityWindow .city-compass{height:68px;width:68px;font-size:27px}#cityHint{margin:5px auto 9px}#cityWindow #cityContinue{margin-top:10px}}
+@media(max-height:630px){
+    #cityWindow .city-compass{height:50px;width:50px;font-size:20px}
+    #cityTitle{font-size:21px}
+}
+@media(max-height:495px){#cityWindow .city-compass{display:none}}
 
-.city-card{display:block;color:white;opacity:1;background:#130727}
-.city-card[aria-pressed=true]{border-color:var(--city);box-shadow:0 0 14px color-mix(in srgb,var(--city) 26%,transparent)}
-.city-scene{position:relative;display:flex;align-items:center;min-height:84px;padding:11px 13px;background:linear-gradient(105deg,#200d3b 15%,#1a0835 55%,#140625)}
+.city-card{--card-inset:14px;display:block;color:white;opacity:1;background:#130727}
+.city-card[aria-pressed=true]{border-color:var(--city);box-shadow:0 0 10px color-mix(in srgb,var(--city) 29%,transparent)}
+.city-scene{position:relative;display:flex;align-items:center;min-height:84px;padding:11px var(--card-inset);background:linear-gradient(105deg,#200d3b 15%,#1a0835 55%,#140625)}
 .city-scene img{right:0;width:60%;object-fit:cover;mask-image:linear-gradient(90deg,transparent 17%,#0003 35%,#000 65%)}
 .city-caption b{text-shadow:0 1px 5px #140528}
 .city-scene .city-caption b{font-size:18px}
@@ -70,7 +111,7 @@
 .vic-tip{color:#dac9ef;margin-top:12px;font:700 12px/1.35 Onest,sans-serif}
 #winWindow .win-text{padding:13px 0 0;border-top:1px solid #d093ff29}
 @media(max-height:650px){#winModal>#winWindow{padding:17px 14px 14px;gap:12px}#cityResult .city-stars{height:88px;scale:.88}}
-.city-lock{display:grid;place-items:center;position:absolute;right:10px;bottom:9px;width:36px;height:36px;border-radius:13px;border:1px solid color-mix(in srgb,var(--city) 65%,transparent);background:#17092bf2;color:var(--city);font-size:16px}
+.city-lock{display:grid;place-items:center;position:absolute;right:var(--card-inset);bottom:10px;width:36px;height:36px;border-radius:13px;border:1px solid color-mix(in srgb,var(--city) 65%,transparent);background:#17092bf2;color:var(--city);font-size:16px}
 .city-card[aria-expanded=true]{border-color:var(--city)}
 .city-card[aria-expanded=true] .city-lock{background:var(--city);color:#1a0835}
 .city-card[aria-expanded] .city-scene img{opacity:.56;filter:saturate(.6)}
@@ -82,14 +123,25 @@
 .city-info>*{grid-area:1/1}
 .city-instruction{display:none}
 .city-card[aria-expanded=true] .city-topics{visibility:hidden}
-.city-card[aria-expanded=true] .city-instruction{display:grid;align-content:center;justify-items:center;gap:3px;padding:5px 8px;text-align:center;color:#e6dcfc;font:650 11px/1.26 Onest,sans-serif}
+.city-card[aria-expanded=true] .city-instruction{display:grid;align-content:center;justify-items:center;gap:3px;padding:5px var(--card-inset);text-align:center;color:#e6dcfc;font:650 11px/1.26 Onest,sans-serif}
 .city-instruction b{font-weight:900;color:var(--city)}
-.city-topics{display:flex;justify-content:space-between;align-items:center;gap:4px;padding:12px 9px;min-height:48px}
-.city-topics span{font:750 11px/1.2 Onest,sans-serif;display:flex;gap:5px;align-items:center;color:#e2d7f6}
-.city-topics i{width:14px;text-align:center;font-size:11px}
+/* Одинаковый отступ с заголовком. Средняя тема остаётся на оси карточки. */
+.city-topics {
+    display:grid; grid-template-columns:1fr max-content 1fr; align-items:center;
+    column-gap:6px; padding:12px var(--card-inset); min-height:48px;
+}
+.city-topics span {
+    display:flex; align-items:center; gap:5px; justify-self:start;
+    font:750 11px/1.2 Onest,sans-serif; white-space:nowrap; color:#e2d7f6;
+}
+.city-topics span:last-child {justify-self:end}
+.city-topics i {
+    display:grid; place-items:center; flex:0 0 15px; height:15px;
+    font-size:12px; line-height:1;
+}
 #cityContinue{width:100%;min-height:44px;margin-top:14px;display:flex;align-items:center;justify-content:center;gap:8px;font:900 13px Onest,sans-serif;text-transform:uppercase;border-radius:15px}
-@media(max-width:365px){#cityWindow{padding:12px}.city-topics{padding-inline:7px}.city-topics span{font-size:10px;gap:3px}.city-scene .city-caption b{font-size:16px}#cityButton .city-caption b{font-size:14px}}
-@media(max-height:700px){.city-scene{min-height:70px;padding-block:7px}.city-compass{width:46px;height:46px;font-size:22px}.city-topics{padding-block:7px}#cityWindow{padding-block:12px}#cityButton{height:51px}}
+@media(max-width:365px){#cityWindow{padding:12px}.city-card{--card-inset:12px}.city-topics span{font-size:10.5px;gap:4px}.city-topics i{font-size:11px;flex-basis:14px}.city-scene .city-caption b{font-size:16px}#cityButton .city-caption b{font-size:14px}}
+@media(max-height:700px){.city-scene{min-height:70px;padding-block:7px}.city-topics{padding-block:7px}#cityWindow{padding-block:12px}#cityButton{height:51px}}
 
 #flightCity{position:absolute;top:11.5%;width:min(82%,39dvh,350px);text-align:center;display:grid;place-items:center;gap:3px;pointer-events:none}
 #flightCity small{display:flex;align-items:center;gap:10px;font:900 clamp(9px,1.35dvh,13px)/1.3 Onest,sans-serif;letter-spacing:.14em;color:var(--city);text-shadow:0 2px 6px #100521,0 1px 14px #120326}
@@ -110,40 +162,68 @@
 @media(max-width:365px){#quizModal #qzWin .qz-th{padding:7px;gap:5px}#quizModal #qzWin .qz-thi{flex-basis:23px;width:23px;height:23px;font-size:12px}#quizModal #qzWin .qz-thn{font-size:10px}#quizModal #qzWin .qz-thl{top:4px;right:4px;font-size:8px}}
 
 .needs-tutorial #statsCard{display:none!important}
-#statsCard{font-family:Onest,sans-serif;font-variant-numeric:tabular-nums;padding:12px;border:1px solid #995ee275;color:#faf6ff;background:linear-gradient(115deg,#291049ed,#16072af7)}
-#statsCard{container-type:inline-size}
-.topic-heading,.topic-level,.topic-heading>span{display:flex;align-items:center;justify-content:space-between;gap:6px}
-.topic-heading{font-size:13px;font-weight:900;line-height:1.15}
-#statsCard .topic-heading{text-transform:uppercase;letter-spacing:.04em;font-size:12px}
+#statsCard {
+    container-type:inline-size; padding:12px;
+    font-family:Onest,sans-serif; font-variant-numeric:tabular-nums;
+    border:1px solid #995ee275; color:#faf6ff; background:linear-gradient(115deg,#291049ed,#16072af7);
+}
+.topic-heading,.topic-heading>span {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.topic-heading {
+    font-size:12px; font-weight:900; line-height:1.15;
+    text-transform:uppercase; letter-spacing:.04em;
+}
 #menuAttempts{color:#dacaef;white-space:nowrap;font-weight:800}
 #menuAttempts i{color:#ff993c}
 #menuAttempts strong{color:white;font-weight:900;font-size:14px}
-#topicChoices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}
-#topicChoices button{position:relative;display:grid;justify-items:center;align-content:center;gap:5px;min-height:78px;border:1px solid #9671bc42;border-radius:12px;background:#120724;color:#d4c7ed;font:800 12px/1.12 Onest,sans-serif}
-#topicChoices button>i{color:var(--topic);font-size:17px}
-#topicChoices button b{font-weight:850;font-size:clamp(10px,3.55cqw,13px)}
-#topicChoices button span{font-size:12px;color:#c0afd9}
-#topicChoices button span i{color:#ffce55;font-size:10px}
-#topicChoices button[aria-pressed=true]{color:white;border-color:var(--topic);background:color-mix(in srgb,var(--topic) 16%,#180a31);box-shadow:0 0 12px color-mix(in srgb,var(--topic) 20%,transparent)}
-#topicChoices button[aria-pressed=true] span{color:white}
-#topicChoices button[aria-pressed=true]:after{content:'';position:absolute;right:9px;top:8px;width:5px;height:9px;border:solid var(--topic);border-width:0 2px 2px 0;transform:rotate(45deg)}
-#topicChoices button:focus-visible{outline:2px solid white;outline-offset:1px}
-.topic-level{margin:10px 0 6px;font-size:11px;color:#d7c6f4;font-weight:800;line-height:1.2}
-.topic-level strong{letter-spacing:.04em;font-weight:900}
-.diff-card .flight-steps{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;height:9px;margin:0}
-.flight-steps span{display:flex;gap:2px;overflow:hidden;border-radius:3px}
-.flight-steps i{flex:1;background:color-mix(in srgb,var(--step) 20%,#291744)}
-.flight-steps i.filled{background:var(--step)}
+#topicChoices {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-block:10px;
+}
+#topicChoices button {
+    --flight-ring-size:40px; --corner:7px;
+    --light-x:50%; --light-y:28px; --light-width:72px; --light-height:72px;
+    position:relative; display:grid; justify-items:center; align-content:center; gap:5px;
+    min-width:0; padding:8px 0 9px; border-radius:13px;
+    font:900 12px/1 Onest,sans-serif; cursor:pointer;
+}
+#topicChoices button[aria-pressed=true] {
+    --panel-start:color-mix(in srgb,var(--topic) 13%,#21143b);
+    --panel-end:color-mix(in srgb,var(--topic) 7%,#1e0933);
+    --edge:var(--topic); --edge-end:color-mix(in srgb,var(--topic) 64%,#6529ae);
+}
+#topicChoices .topic-checked,.topic-best {
+    position:absolute; top:var(--corner); height:12px;
+    display:flex; align-items:center; justify-content:center;
+}
+#topicChoices .topic-checked {right:var(--corner); width:12px; font-size:11px; color:var(--topic)}
+#topicChoices [aria-pressed=false] .topic-checked {display:none}
+#topicChoices button:focus-visible {outline:2px solid white;outline-offset:1px}
+#topicChoices .topic-name {font-size:clamp(10px,3.55cqw,14px); font-weight:900;max-width:100%}
+#topicChoices .topic-ring i {font-size:18px}
+#topicChoices .flight-count {gap:4px}
+#topicChoices .flight-count > i {font-size:11px}
+#topicChoices .topic-value {font-size:12px;gap:2px}
+#topicChoices .topic-value strong {font-size:15px}
+.topic-best {
+    left:var(--corner); gap:2px;
+    color:#ffce55; font-size:11px; letter-spacing:0;
+}
+.topic-best i {font-size:9px}
+#menuDiffCard,#diffCard {font-size:11px;line-height:1.3}
+#diffCard {grid-column:1/-1}
+#flightTopic.levelup {animation:diffCardFlash 1.4s ease-out}
 html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn,#staminaBadge,#livesContainer){height:calc(42px * var(--hk,1))!important}
 html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn){width:calc(42px * var(--hk,1))!important}
 @media(max-width:365px){
     #statsCard{padding:10px}
-    #topicChoices{gap:4px}
+    #topicChoices{gap:5px;margin-block:8px}
     #statsCard .topic-heading{font-size:11px}
-    #topicChoices button{min-height:70px}
+    #topicChoices button{--flight-ring-size:34px;--corner:5px;--light-y:24px;gap:4px;padding-block:7px}
+    #topicChoices .topic-ring i{font-size:15px}
+    .topic-best{gap:1px;font-size:10px}
+    #topicChoices .topic-checked{font-size:10px}
 }
 
-/* В полёте показываем прогресс выбранной темы. */
+/* Общий индикатор темы в меню и в полёте. */
 @property --flight-progress {
     syntax: "<percentage>";
     inherits: true;
@@ -151,52 +231,54 @@ html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn){width:calc(42px
 }
 #flightTopic {
     --flight-ring-size:44px;
+    --light-x:34px; --light-y:34px;
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center;
+    gap:10px 12px; padding:12px;
+}
+.topic-panel {
     --flight-progress:0%;
     --topic-edge:color-mix(in srgb,var(--topic) 54%,#190e30);
     --edge:color-mix(in srgb,var(--topic-edge) var(--flight-progress),#6529ae);
     --glow:color-mix(in srgb,var(--topic) calc(var(--flight-progress) * .22),transparent);
-    display:flex; align-items:center; gap:12px; padding:9px 13px;
     /* Единая граница в один CSS-пиксель без наложения рамок при масштабировании. */
     border:1px solid transparent;
     background:
-        radial-gradient(ellipse 120px 92px at 30px 50%,color-mix(in srgb,var(--topic) calc(var(--flight-progress) * .13),transparent),transparent) padding-box,
-        linear-gradient(110deg,#21143b,#1e0933 75%) padding-box,
-        linear-gradient(90deg,var(--edge) 12%,#6529ae 84%) border-box;
+        radial-gradient(ellipse var(--light-width,120px) var(--light-height,92px) at var(--light-x,30px) var(--light-y,50%),color-mix(in srgb,var(--topic) calc(var(--flight-progress) * .13),transparent),transparent) padding-box,
+        linear-gradient(110deg,var(--panel-start,#21143b),var(--panel-end,#1e0933) 75%) padding-box,
+        linear-gradient(90deg,var(--edge) 12%,var(--edge-end,#6529ae) 84%) border-box;
     color:white; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.25px;
     transition:--flight-progress .42s ease-out;
 }
-#badge-question {
+.topic-ring {
     flex:none; width:var(--flight-ring-size); height:var(--flight-ring-size); display:grid; place-items:center;
     border-radius:50%; color:var(--topic);
     box-shadow:0 0 12px var(--glow);
     background:conic-gradient(currentColor var(--flight-progress),color-mix(in srgb,currentColor 22%,#141421) 0);
 }
-#flightTopicIcon {
+.topic-ring > i {
     display:grid; place-items:center; width:calc(var(--flight-ring-size) - 6px); height:calc(var(--flight-ring-size) - 6px);
     border-radius:50%; font-size:20px;
     background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--topic) calc(var(--flight-progress) * .18),#241239),#190a2e 80%);
 }
-#flightTopic .flight-details {display:grid; gap:4px; min-width:0}
-#flightTopicName {
-    color:color-mix(in srgb,var(--topic) 85%,white);
-    font-size:15px; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+#flightTopic .flight-details,#attemptsBadge {display:grid; align-content:center; gap:5px; min-width:0}
+.topic-name,#attemptsBadge > span {
+    font-size:15px; font-weight:900; line-height:1.15; white-space:nowrap;
 }
-#flightTopic .flight-count {display:flex; align-items:center; gap:6px}
-#icon_question {color:var(--topic); font-size:16px}
-#cnt_question {
+.topic-name {color:color-mix(in srgb,var(--topic) 85%,white); overflow:hidden; text-overflow:ellipsis}
+.topic-panel .flight-count,#attemptsBadge > div {display:flex; align-items:center; gap:5px}
+.topic-panel .flight-count > i {color:var(--topic); font-size:14px}
+.topic-value {
     display:flex; align-items:baseline; gap:3px; font-size:15px;
     color:#cdb6e1; font-weight:700;
 }
-#flightGoal {font-weight:800}
-#flightCollected {font-size:21px; color:white}
+.topic-value > span {font-weight:800}
+/* У единицы в табличном начертании слишком широкие боковые поля. */
+.topic-value > strong,#attemptsVal {font-size:19px; color:white; font-variant-numeric:proportional-nums}
 #attemptsBadge {
-    flex:none; margin-left:auto; padding:0 5px 0 17px; border-left:1px solid #624177;
-    height:var(--flight-ring-size); align-content:center;
-    display:grid; justify-items:center; gap:5px; color:#d9c2f0;
+    justify-items:center; padding:0 4px 0 16px; border-left:1px solid #624177;
+    height:var(--flight-ring-size); color:#ffb552;
 }
-#attemptsBadge > div {display:flex; gap:6px; align-items:center; color:#ffab38; font-size:19px}
-#attemptsBadge i {font-size:14px}
-#attemptsBadge > span {font-weight:900; font-size:10px; letter-spacing:.2px}
+#attemptsBadge i {font-size:14px; color:#ffab38}
 @media (prefers-reduced-motion:reduce) {
-    #flightTopic {transition:none}
+    .topic-panel {transition:none}
 }

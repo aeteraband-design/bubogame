@@ -153,9 +153,12 @@ function triggerDiffLevelUp(info) {
     ['', 'menu'].forEach(prefix => {
         const card = document.getElementById(dId(prefix, 'Card'));
         if (!card || card.offsetParent === null) return;
-        card.style.setProperty('--lvl', info.color);
-        restartClass(card, ['levelup'], 'levelup');
-        setTimeout(() => card.classList.remove('levelup'), 1500);
+        const panel = card.closest('.topic-panel') || card;
+        panel.style.setProperty('--lvl', info.color);
+        if (panel !== card) {
+            restartClass(panel, ['levelup'], 'levelup');
+            setTimeout(() => panel.classList.remove('levelup'), 1500);
+        }
         const label = document.getElementById(dId(prefix, 'Label'));
         if (label) restartClass(label, ['diff-label-pop'], 'diff-label-pop');
         const bar = card.querySelector('.diff-bar');
@@ -189,10 +192,7 @@ function updateDifficultyHUD() {
         const glow = document.getElementById(dId(prefix, 'Glow'));
         const card = document.getElementById(dId(prefix, 'Card'));
         if (label) { label.innerText = info.level; label.style.color = info.color; }
-        if (prefix==='menu') {
-            pct.textContent='Ступень '+(info.idx+1)+' из '+DIFF_LEVELS.length;
-            card.querySelectorAll('.flight-steps i').forEach((el,i)=>el.classList.toggle('filled',i<total));
-        } else pct.textContent=percent+'%';
+        if (pct) pct.textContent=percent+'%';
         if (mask) mask.style.width = `${p}%`;
         if (card) {
             card.style.setProperty('--lvl', info.color);

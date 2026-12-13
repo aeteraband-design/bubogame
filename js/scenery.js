@@ -970,8 +970,18 @@ function pipeColors(){
     return tutorialSession ? PIPE_PALETTES.tutorial : PIPE_PALETTES[CITIES[route.current].id] || PIPE_PALETTES.city;
 }
 function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
+    // Во время загрузки края оранжевые. При появлении меню все трубы плавно меняют цвет вместе.
+    const orange = !red && (window.__booting ? 1 : window.__logoDrop ? 1 - window.__logoDrop.kp : 0);
+    if (orange < 1) drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, pipeColors());
+    if (orange > 0) {
+        const alpha = ctx.globalAlpha;
+        ctx.globalAlpha = alpha * orange;
+        drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, false, PIPE_PALETTES.tutorial);
+        ctx.globalAlpha = alpha;
+    }
+}
+function drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, palette) {
     const devR = tokDevScale(ctx), hw = capW / 2 + 1, hh = capH / 2 + 1;
-    const palette=pipeColors();
     const spr = tokSprite(`cap8|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
         g.translate(-(capX + capW / 2), -capH / 2);
         const path = () => {
@@ -997,7 +1007,7 @@ function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
         rg.addColorStop(0.90, 'rgba(255, 255, 255, 0.24)');
         rg.addColorStop(1.0, 'rgba(255, 255, 255, 0.10)');
         g.fillStyle = cg; path(); g.fill();
-        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : tutorialSession ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = 0.8; g.stroke();
+        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : palette === PIPE_PALETTES.tutorial ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = 0.8; g.stroke();
         g.save(); path(); g.clip();
         // лёгкий объём: верх чуть светлее, низ чуть в тени, торцы скруглены, мягкий блик со стороны луны
         // освещение как у самой трубы, только по горизонтали: слева лёгкий фиолетовый засвет и тень, справа блик от луны и засвет у края

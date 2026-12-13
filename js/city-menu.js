@@ -4,7 +4,12 @@ cityModal.id = 'cityModal';
 cityModal.className = 'hidden';
 cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" aria-labelledby="cityTitle">
     <button id="closeCitiesBtn" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-    <div class="city-compass"><i class="fa-solid fa-map-location-dot"></i></div>
+    <div class="city-compass" aria-hidden="true">
+        <i class="fa-solid fa-map-location-dot"></i>
+        <span style="left:2%;top:33%;--s:8px;--d:0s">✦</span>
+        <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
+        <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
+    </div>
     <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><p id="cityHint"></p>
     <div id="cityList" aria-label="Карты" role="group"></div>
     <button id="cityContinue" class="btn-bubo"></button>
@@ -36,9 +41,14 @@ function renderTopicChoices(c) {
     topicChoices.dataset.state=key;
     topicChoices.innerHTML=c.topics.map(id=>{
         const t=qzTheme(id), f=route.flights[id];
-        return `<button type="button" data-topic="${id}" style="--topic:${t.col}" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
-            <i class="fa-solid ${t.icon}"></i><b>${t.name}</b>
-            <span>${f.best?'<i class="fa-solid fa-star"></i>'+f.best+' · ':''}${f.question} / ${FLIGHT_GOAL}</span></button>`;
+        return `<button type="button" data-topic="${id}" style="--topic:${t.col};--flight-progress:${100*f.question/FLIGHT_GOAL}%" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
+            <i class="fa-solid fa-check topic-checked" aria-hidden="true"></i>
+            <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
+            <b class="topic-name">${t.name}</b>
+            <span class="flight-count"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+                <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
+            </span>
+            ${f.best?`<span class="topic-best" aria-label="Звёзд за тему: ${f.best}"><i class="fa-solid fa-star" aria-hidden="true"></i>${f.best}</span>`:''}</button>`;
     }).join('');
 }
 function syncCityMenu() {
