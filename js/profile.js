@@ -398,7 +398,7 @@ function pfPlateSync() {
     pfPaintAv(box.querySelector('.pf-av'));
     pfNickFade();
 }
-// ширина плашки — до кнопок справа (лавка, вопросы, рулетка), на ПК не шире 250
+// ширина плашки — до кнопок справа (лавка, вопросы, рулетка), в широком меню её дополнительно ограничивает CSS
 function pfPlateFit() {
     if (!pfPlate || pfPlate.classList.contains('hidden')) return;
     const sh = document.getElementById('openShopBtn'); if (!sh || !sh.offsetParent) return;
@@ -423,7 +423,7 @@ function pfPlateCoins() {
     pfCoinsShown = c;
 }
 setInterval(pfPlateCoins, 400);
-window.addEventListener('resize', () => { pfPlateFit(); setTimeout(() => { pfPlateFit(); if (pfPlate) pfPaintAll(pfPlate); }, 120); });
+window.addEventListener('resize', () => { pfPlateFit(); setTimeout(() => { pfPlateFit(); if (pfPlate) { pfNickFade(); pfPaintAll(pfPlate); } }, 120); });
 
 // ---- окно регистрации ----
 let auRoot = null, auMode = 'reg';

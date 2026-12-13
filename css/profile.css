@@ -12,6 +12,11 @@
     background: rgba(29, 9, 54, .78); border: 1px solid rgba(192, 132, 252, .45); box-shadow: 0 6px 14px rgba(0, 0, 0, .3);
     border-color: color-mix(in srgb, var(--pfC) 42%, rgba(120, 44, 233, .35)); box-shadow: 0 0 10px color-mix(in srgb, var(--pfC) 16%, transparent), 0 6px 14px rgba(0, 0, 0, .3);
     -webkit-tap-highlight-color: transparent; transition: transform .12s; }
+/* В широком меню оставляем воздух до логотипа, занимающего до 36% экрана.
+   При уменьшении ширины сжимаются шкала опыта и область ника. */
+html.menu-pc #profPlate {
+    max-width: clamp(170px, calc(27vw / var(--ui-zoom, 1) - 14px), 196px);
+}
 #profPlate.hidden { display: none; }
 #profPlate:active { transform: scale(.97); }
 /* В шапке показываем саму сову без отдельной плитки. */
