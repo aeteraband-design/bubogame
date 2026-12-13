@@ -147,7 +147,7 @@
 .needs-tutorial #statsCard{display:none!important}
 #statsCard {
     container-type:inline-size; padding:12px;
-    font-family:Onest,sans-serif; font-variant-numeric:tabular-nums;
+    font-family:Onest,sans-serif;
     border:1px solid #995ee275; color:#faf6ff; background:linear-gradient(115deg,#291049ed,#16072af7);
 }
 .topic-heading,.topic-heading>span {display:flex;align-items:center;justify-content:space-between;gap:6px}
@@ -269,7 +269,7 @@ html:not(.tutorial-flight) #topHud #homeBtn i {font-size:calc(17px * var(--tb,1)
         radial-gradient(ellipse var(--light-width,120px) var(--light-height,92px) at var(--light-x,30px) var(--light-y,50%),color-mix(in srgb,var(--topic) calc(var(--flight-progress) * .13),transparent),transparent) padding-box,
         linear-gradient(110deg,var(--panel-start,#21143b),var(--panel-end,#1e0933) 75%) padding-box,
         linear-gradient(90deg,var(--edge) 12%,var(--edge-end,#6529ae) 84%) border-box;
-    color:white; line-height:1; font-variant-numeric:tabular-nums; letter-spacing:-.25px;
+    color:white; line-height:1; letter-spacing:-.25px;
     transition:--flight-progress .42s ease-out;
 }
 .topic-ring {
@@ -295,8 +295,7 @@ html:not(.tutorial-flight) #topHud #homeBtn i {font-size:calc(17px * var(--tb,1)
     color:#cdb6e1; font-weight:700;
 }
 .topic-value > span {font-weight:800}
-/* У единицы в табличном начертании слишком широкие боковые поля. */
-.topic-value > strong,#attemptsVal {font-size:19px; color:white; font-variant-numeric:proportional-nums}
+.topic-value > strong,#attemptsVal {font-size:19px; color:white}
 #attemptsBadge {
     justify-items:center; padding:0 4px 0 16px; border-left:1px solid #624177;
     height:var(--flight-ring-size); color:#ffb552;
@@ -338,5 +337,5 @@ html:not(.tutorial-flight) #topHud #homeBtn i {font-size:calc(17px * var(--tb,1)
 .topic-ring .fa-face-laugh-squint,.topic-ring .fa-face-grin-squint-tears {--dy:.045em}
 .topic-ring .fa-hippo {--dx:.02em}
 #flightTopic .topic-value strong {font-size:inherit}
-.topic-panel .topic-value,.topic-panel .topic-value > * {line-height:1;font-variant-numeric:tabular-nums}
+.topic-panel .topic-value,.topic-panel .topic-value > * {line-height:1}
 .topic-panel .flight-count > i {transform:translateY(-.04em)}

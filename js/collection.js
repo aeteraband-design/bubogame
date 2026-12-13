@@ -80,6 +80,22 @@ function qzOpenCollection() {
     function meter(n, total) {
         return `<span class="qc-meter"><i style="width:${n * 100 / total}%"></i></span>`;
     }
+    function setupList(position = 0) {
+        const list = root.querySelector('.qc-list');
+        list.scrollTop = position;
+        function fade() {
+            const edge = Math.min(36, list.clientHeight * .14);
+            const depth = n => Math.min(edge, Math.max(0, n - 1)).toFixed(1) + 'px';
+            list.style.setProperty('--fade-top', depth(list.scrollTop));
+            list.style.setProperty('--fade-bottom', depth(list.scrollHeight - list.clientHeight - list.scrollTop));
+        }
+        list.addEventListener('scroll', fade, {passive:true});
+        list.addEventListener('toggle', fade, true);
+        list.addEventListener('load', fade, true);
+        if (window.ResizeObserver) new ResizeObserver(fade).observe(list);
+        fade();
+    }
+
     function overview() {
         topic = null;
         root.innerHTML = header('Моя коллекция', 'К вопросам дня')
@@ -88,7 +104,7 @@ function qzOpenCollection() {
                 <div><b>${played}</b>Сыграно</div>
                 <div><b>${QUIZ_QUESTIONS.length}</b>В базе</div>
             </div>
-            <p class="qc-info">На старте по 10 карточек в каждой теме. Каждый финиш добавляет до <b>24 карточек</b>. Вопросы общие для всех режимов.</p>
+            <p class="qc-info">На старте в каждой теме по 10&nbsp;вопросов.<br>Каждый финиш добавляет до&nbsp;<b>24&nbsp;новых вопросов</b>.<br>Вопросы общие для всех режимов.</p>
             <div class="qc-cols"><span>Темы</span><span>Собрано</span><span>Сыграно</span></div>
             <div class="qc-list">${[...topics.values()].map(t =>
                 `<button type="button" class="qc-row" style="--qc:${t.col}" data-qc="topic" data-qc-topic="${t.id}">
@@ -99,7 +115,7 @@ function qzOpenCollection() {
                     <span>${t.played.length}<small> / ${t.total}</small>${meter(t.played.length, t.total)}</span>
                     ${icon('fa-chevron-right')}
                 </button>`).join('')}</div>`;
-        root.querySelector('.qc-list').scrollTop = origin;
+        setupList(origin);
     }
 
     function question(q) {
@@ -116,8 +132,8 @@ function qzOpenCollection() {
         const t = topic;
         const rows = t[mode];
         const shown = filter ? rows.filter(q => q.lvl === filter) : rows;
-        const reward = t.next ? `За следующий финиш <b>+${t.next}</b>` : 'Все карточки собраны';
-        let empty = 'Пройди тему в полёте, чтобы получить карточки.';
+        const reward = t.next ? `За следующий финиш <b>+${t.next}</b>` : 'Все вопросы собраны';
+        let empty = 'Пройди тему в полёте, чтобы открыть вопросы.';
         if (mode === 'played') {
             empty = 'Здесь появятся вопросы и ответы после игры в викторине.';
             if (filter && qzLvLocked(filter)) {
@@ -137,6 +153,7 @@ function qzOpenCollection() {
                     ${lv.name}<b>${count}<small> / ${lv.pool.length}</small></b></button>`;
             }).join('')}</div>
             <div class="qc-list">${shown.length ? shown.map(question).join('') : `<p class="qc-empty">${icon(mode === 'played' ? 'fa-book-open' : 'fa-feather')}${empty}</p>`}</div>`;
+        setupList();
     }
 
     root.addEventListener('click', e => {

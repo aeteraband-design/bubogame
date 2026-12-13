@@ -193,6 +193,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 .gold-dialog::backdrop{background:#100720b8;backdrop-filter:blur(6px)}
 .gold-dialog h2{font-weight:900;font-size:21px;letter-spacing:-.03em;margin:4px 16px 10px}
 .gold-dialog p{color:#dbc9ed;margin:10px 0}
+.gold-dialog p,.gd-note,.gd-up,#rwWindow .rwp-sub {text-wrap:balance}
 .gold-dialog small{font-size:11px;color:#ffda7c;font-weight:850;text-transform:uppercase;letter-spacing:.08em}
 .gold-dialog .gd-close{position:absolute;top:11px;right:11px;border-radius:11px;width:30px;height:30px;background:#ffffff14}
 .gd-main,.gd-alt{display:block;width:100%;margin-top:12px;padding:12px;border-radius:14px;background:linear-gradient(#ffab25,#f46c08);font-weight:900;text-transform:uppercase;color:white}

@@ -421,6 +421,7 @@
         { id:'snowShield', state:'shield', text:'Со щитом снежная струя толкает слабее и не замораживает меня.' },
         { id:'cold', state:'freeze', text:() => `Каждое ${FREEZE_TRIGGER+skTrig('cold')}-е мороженое меня замораживает. Взмахи слабеют!` },
         { id:'drinks', state:'drunk', text:() => `После каждого ${DRUNK_TRIGGER+skTrig('drunk')}-го напитка меня качает вверх и вниз.` },
+        { id:'apple', state:'normal', text:'Яблоко вернёт полсердца и немного сил. Два яблока — одна порция еды.' },
         { id:'heavy', state:'fat', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции я переедаю и трачу больше сил на взмах.` },
         { id:'boost', state:'speed', text:'Слишком быстро? Поймай песочные часы, чтобы отменить ускорение.' },
 

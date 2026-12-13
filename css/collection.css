@@ -9,7 +9,7 @@
 #qzWin #qzBody:has(.qc) {height:100%}
 #qzWin .qc {
     --blue:#79d5ff;--muted:#c9b9e6;--line:#ac82fb40;
-    color:white;font:650 13px/1.35 Onest,sans-serif;font-variant-numeric:tabular-nums;
+    color:white;font:650 13px/1.35 Onest,sans-serif;
     height:100%;display:flex;flex-direction:column;gap:10px;min-height:0;
 }
 .qc>* {flex:none}
@@ -31,11 +31,17 @@
 .qc-stats b {font-weight:900;font-size:20px;line-height:1.15;display:block;color:white;margin-bottom:3px}
 .qc-stats div:first-child b {color:#ffd56f}
 .qc-stats div:nth-child(2) b {color:var(--blue)}
+.qc-info,.qc-empty {text-wrap:balance}
 .qc-info {font-size:12px;line-height:1.4;text-align:center;color:#e3daf8}
 .qc-info b {color:#ffd56f;font-weight:800}
 .qc-list {
     flex:auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
-    touch-action:pan-y;scrollbar-width:none;overflow-wrap:anywhere;border-radius:14px;
+    touch-action:pan-y;scrollbar-width:none;overflow-wrap:anywhere;
+    --fade-top:0px;--fade-bottom:0px;
+    --edge-mask:linear-gradient(to bottom,transparent 0,#0002 calc(var(--fade-top)*.22),
+        #000c calc(var(--fade-top)*.72),#000 var(--fade-top),#000 calc(100% - var(--fade-bottom)),
+        #000c calc(100% - var(--fade-bottom)*.72),#0002 calc(100% - var(--fade-bottom)*.22),transparent 100%);
+    -webkit-mask-image:var(--edge-mask);mask-image:var(--edge-mask);
 }
 .qc-list::-webkit-scrollbar {display:none}
 .qc-list>*+* {margin-top:7px}
@@ -54,7 +60,7 @@
 .qc-name b {display:block;font-weight:800;color:color-mix(in srgb,var(--qc) 70%,white)}
 .qc-row small {font-size:10.5px;font-weight:650;color:var(--muted)}
 .qc-name small {display:block;font-size:10px;margin-top:1px}
-.qc-name small i {font-size:9px}
+.qc-name small i {font-size:9px;margin-right:4px}
 .qc-row>i {font-size:10px;color:var(--muted)}
 .qc-meter {display:block;background:#d3d0ff20;height:4px;margin-top:4px;border-radius:4px}
 .qc-meter i {display:block;height:100%;border-radius:4px;background:#ffd56f}

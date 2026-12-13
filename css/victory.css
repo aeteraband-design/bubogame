@@ -51,7 +51,7 @@ background:linear-gradient(90deg,transparent,#ffac3910 25%,#cc8aff0d 50%,#a571ff
 #winWindow.returned *{animation:none!important}
 #winWindow.returned .glint{visibility:hidden}
 #resultsSheet[hidden]{display:none}
-#resultsSheet{display:flex;flex-direction:column;min-height:0;position:relative;text-align:left;color:#fff;font:650 13px/1.3 Onest,sans-serif;--pad:20px;--lav:#c8a4fc;--sun:#ffda75;--mute:#c1aedb;font-variant-numeric:tabular-nums}
+#resultsSheet{display:flex;flex-direction:column;min-height:0;position:relative;text-align:left;color:#fff;font:650 13px/1.3 Onest,sans-serif;--pad:20px;--lav:#c8a4fc;--sun:#ffda75;--mute:#c1aedb}
 .sheet-head{padding:11px var(--pad) 14px;position:relative;border-bottom:1px solid #d5acff24}
 .sheet-top{display:flex;align-items:center;justify-content:space-between}
 .sheet-top h2{color:var(--lav);font:850 11.5px/1.3 Onest,sans-serif;text-transform:uppercase;letter-spacing:.085em}

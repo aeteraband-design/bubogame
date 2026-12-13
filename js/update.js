@@ -431,24 +431,23 @@ function update() {
                 updateLivesHUD(); StorageManager.save();
                 // при прокачке максимума маленькой подсказки нет — только крупное уведомление внизу
                 it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : '+1.0 Жизнь', color: '#EF4444', icon: 'fa-heart' };
-            } else if (it.type === 'pizza') {
+            } else if (CATEGORIES[it.type]?.portion) {
+                const food = CATEGORIES[it.type];
                 AudioFX.playCollect(true);
+                const healed = lives < maxLives;
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
-                updateLivesHUD(); StorageManager.save();
-                it.pendingFX = { target: 'heart', text: '+0.5 Жизни', color: '#F97316', icon: 'fa-pizza-slice' };
-                it.extraFX = registerJunkFood();
-            } else if (it.type === 'burger') {
-                AudioFX.playCollect(true);
-                lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
-                updateLivesHUD(); StorageManager.save();
-                it.pendingFX = { target: 'heart', text: '+0.5 Жизни', color: '#F59E0B', icon: 'fa-burger' };
-                if (!tutorialSession) it.extraFX = registerJunkFood();
-            } else if (it.type === 'hotdog') {
-                AudioFX.playCollect(true);
-                lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
-                updateLivesHUD(); StorageManager.save();
-                it.pendingFX = { target: 'heart', text: '+0.5 Жизни', color: '#FB923C', icon: 'fa-hotdog' };
-                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerJunkFood(it.tutorialDemo);
+                updateLivesHUD();
+                let text = healed ? '+½ сердца' : '';
+                if (food.energy) {
+                    const before = stamina;
+                    stamina = Math.min(maxStamina, stamina + food.energy);
+                    updateStaminaHUD();
+                    const gain = Math.round(stamina - before);
+                    if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
+                }
+                StorageManager.save();
+                it.pendingFX = { target: healed ? 'heart' : text ? 'stamina' : 'other', text, color: food.color, icon: food.faClass };
+                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
             } else if (it.type === 'shield') {
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
@@ -779,14 +778,14 @@ function renderBuffBar(bar, list) {
     }
 }
 
-function registerJunkFood(tutorialDemo = false) {
+function registerFood(portion, tutorialDemo = false) {
     if (shazamBusy()) return null;   // в ШАЗАМе не считается
     const threshold = OVEREAT_TRIGGER + (window.skTrig ? skTrig('food') : 0);
     const demo = tutorialSession && tutorialDemo;
-    if (demo) junkFoodCount = threshold - 1;
-    junkFoodCount++;
-    if (junkFoodCount >= threshold) {   // навык «Крепкий желудок»
-        junkFoodCount = 0;
+    if (demo) foodPortions = threshold - portion;
+    foodPortions += portion;
+    if (foodPortions >= threshold) {
+        foodPortions -= threshold;   // лишняя половинка идёт в следующий счёт
         overeatTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.overeatSec * 60 * (window.skDur ? skDur('food') : 1);
         AudioFX.playOverEat();
         Haptics.powerup();
@@ -813,7 +812,7 @@ function registerDrink(tutorialDemo = false) {
 }
 
 function resetOvereatDrunk() {
-    junkFoodCount = 0; drinkCount = 0;
+    foodPortions = 0; drinkCount = 0;
     overeatTime = 0; drunkTime = 0;
     currentOvereatFactor = 0; currentDrunkFactor = 0;
     iceCreamCount = 0; freezeTime = 0; currentFreezeFactor = 0;

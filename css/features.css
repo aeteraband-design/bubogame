@@ -613,7 +613,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 .attempt-deal .deal-deadline {
     padding-top:9px;border-top:1px solid #ffffff21;color:#f4dff8;font-size:12px;font-weight:650;
 }
-.attempt-deal .deal-deadline span {color:#ffcb7a;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums;gap:6px}
+.attempt-deal .deal-deadline span {color:#ffcb7a;font-size:14px;font-weight:900;gap:6px}
 .attempt-deal .deal-deadline time {min-width:4.7em;text-align:right}
 #shWin #shGrid.help:has(.attempt-deal) {grid-template-columns:1fr!important}
 #shWin #shGrid.help:has(.attempt-deal) .sh-it {

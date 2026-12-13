@@ -284,9 +284,9 @@ let lastBuffStateKey = '';
 
 // --- Новые состояния: Переедание и Опьянение ---
 const TUTORIAL_EFFECT_FRAMES = 300;
-let OVEREAT_TRIGGER = ADMIN_CFG.overeatEvery;      // каждая N-я порция вредной еды вызывает переедание
+let OVEREAT_TRIGGER = ADMIN_CFG.overeatEvery;      // порог в порциях с учётом половинок
 let DRUNK_TRIGGER = ADMIN_CFG.drunkEvery;        // каждый N-й коктейль (любого вида) вызывает опьянение
-let junkFoodCount = 0;
+let foodPortions = 0;
 let drinkCount = 0;
 let overeatTime = 0;
 let drunkTime = 0;
@@ -407,11 +407,13 @@ function shieldBump(ang, power) {
     }
 }
 let pipesSinceIceCream = 0;
+const APPLE_GAP = 8;   // минимум восемь других проёмов между яблоками
+let appleCooldown = 0;
 let pipesSinceTheme = 0;   // сколько труб прошло с последней темы
 // момент (в кадрах игры, 60 = 1 с) последнего выпадения сжатия / ускорения / замедления / щита — чтобы между ними проходило время
 let lastSpeedSpawnTime = -99999, lastSlowSpawnTime = -99999, lastShieldSpawnTime = -99999;
 // при новой игре отсчёт времени между эффектами начинается заново (первое сжатие — не сразу)
-function resetSpecialTimers() { lastCompressSpawnTime = frame; lastSpeedSpawnTime = frame; lastSlowSpawnTime = frame; lastShieldSpawnTime = frame; }
+function resetSpecialTimers() { appleCooldown = 0; lastCompressSpawnTime = frame; lastSpeedSpawnTime = frame; lastSlowSpawnTime = frame; lastShieldSpawnTime = frame; }
 
 const CATEGORIES = {
     music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 20, weight: 1 },
@@ -431,9 +433,10 @@ const CATEGORIES = {
     icecream:     { name: 'Мороженое',  color: '#B5E4FF', iconCode: '\uf810', faClass: 'fa-ice-cream' },
     heart:        { name: 'Жизнь',      color: '#EF4444', iconCode: '\uf004', faClass: 'fa-heart' },
     coin:         { name: 'Монеты',     color: '#FFC53D', iconCode: '\uf51e', faClass: 'fa-coins' },
-    pizza:        { name: 'Пицца',      color: '#F97316', iconCode: '\uf818', faClass: 'fa-pizza-slice' },
-    burger:       { name: 'Бургер',     color: '#F59E0B', iconCode: '\uf805', faClass: 'fa-burger' },
-    hotdog:       { name: 'Хот-дог',    color: '#FB923C', iconCode: '\uf80f', faClass: 'fa-hotdog' },
+    apple:        { portion: 0.5, energy: 10, name: 'Яблоко', color: '#FB4661', iconCode: '\uf5d1', faClass: 'fa-apple-whole' },
+    pizza:        { portion: 1, name: 'Пицца',      color: '#F97316', iconCode: '\uf818', faClass: 'fa-pizza-slice' },
+    burger:       { portion: 1, name: 'Бургер',     color: '#F59E0B', iconCode: '\uf805', faClass: 'fa-burger' },
+    hotdog:       { portion: 1, name: 'Хот-дог',    color: '#FB923C', iconCode: '\uf80f', faClass: 'fa-hotdog' },
     speedup:      { name: 'Ускорение',  color: '#FACC15', iconCode: '\uf0e7', faClass: 'fa-bolt' },
     slowmo:       { name: 'Замедление', color: '#38BDF8', iconCode: '\uf252', faClass: 'fa-hourglass-half' },
     question:     { name: 'Вопрос',     color: '#FE7600', iconCode: '\uf128', faClass: 'fa-circle-question' }

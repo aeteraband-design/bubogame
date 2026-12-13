@@ -965,6 +965,8 @@ function spawnPipe(startX) {
 function rollPipeItemType() {
     let itemType = null;
     const canSpawnFood = lives < maxLives;
+    const canSpawnApple = canSpawnFood && appleCooldown === 0;
+    if (appleCooldown > 0) appleCooldown--;
     pipesSinceTheme++;
 
     if (stamina < 30) {
@@ -972,6 +974,7 @@ function rollPipeItemType() {
         if (sRoll < 0.22) itemType = 'stamina';
         else if (sRoll < 0.32) itemType = 'infinite';
         else if (sRoll < 0.52) itemType = 'icecream';
+        else if (canSpawnApple && sRoll >= 0.74 && sRoll < 0.78) itemType = 'apple';
         else if (sRoll < 0.76) itemType = 'drink';
         else itemType = 'mocktail';
     } else {
@@ -1012,6 +1015,8 @@ function rollPipeItemType() {
                     // сердца и еда (лечат жизнь) — только пока жизней меньше максимума; при полном запасе на пути их нет совсем
                     const hRoll = Math.random();
                     if (hRoll < 0.25) itemType = 'heart';
+                    // Четверть еды заменяем яблоками, сохраняя шансы сердца и еды в целом.
+                    else if (canSpawnApple && Math.random() < 0.25) itemType = 'apple';
                     else if (hRoll < 0.50) itemType = 'pizza';
                     else if (hRoll < 0.75) itemType = 'burger';
                     else itemType = 'hotdog';
@@ -1057,6 +1062,7 @@ function rollPipeItemType() {
 function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     lastSpawnedItemType = itemType;
+    if (itemType === 'apple') appleCooldown = APPLE_GAP;
     const tokenRadius = 26;
     let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))]; }
 

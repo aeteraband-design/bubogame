@@ -274,7 +274,7 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-dots .qz-dot{flex:1 1 14px;min-width:0;height:auto;aspect-ratio:1}
 #qzWin .qz-dots.long .qz-dot{width:100%}
 #qzWin #qzCountdown{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px;width:100%;border-radius:14px;background:#10082988;border:1px solid #65caff42;font-size:13px}
-#qzWin #qzCountdown b{font-size:20px;font-variant-numeric:tabular-nums;color:#e3f7ff}
+#qzWin #qzCountdown b{display:inline-flex;align-items:center;justify-content:space-between;min-width:5.8em;font-size:20px;color:#e3f7ff}
 #qzWin #qzCountdown i{font-size:15px;color:#7dd3fc}
 #qzWin .qz-dot{width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:7px;background:rgba(255,255,255,.06);border:1.5px solid rgba(196,161,255,.3);color:transparent;transition:all .25s}
 #qzWin .qz-dot.cur{border-color:#FE7600;box-shadow:0 0 7px rgba(254,118,0,.6)}
@@ -300,8 +300,13 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-q{font-weight:900;font-size:16px;line-height:1.33;padding:2px 44px 0 2px}
 #qzWin .qz-rew{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:#C4B5FD}
 #qzWin .qz-rew b{color:#FFD66B;font-weight:900}
+#qzWin {--answer-pulse:1.4s ease-in-out infinite}
 #qzWin .qz-opts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
 #qzWin .qz-o{display:flex;align-items:center;gap:7px;min-height:0;box-sizing:border-box;padding:7px;border-radius:12px;background:rgba(20,3,38,.6);border:1px solid rgba(120,44,233,.32);font-weight:700;font-size:11.5px;line-height:1.22;transition:all .25s;min-width:0}
+#qzWin button.qz-o[data-qa]{color:inherit;text-align:left;appearance:none;touch-action:manipulation}
+#qzWin .qz-o[data-qa]:enabled{cursor:pointer}
+#qzWin .qz-o[data-qa]:disabled{cursor:default}
+#qzWin .qz-o[data-qa]:enabled:active{transform:scale(.97)}
 #qzWin .qz-o span{display:block;min-width:0;overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto}
 #qzWin .qz-o b{flex:0 0 auto;width:19px;height:19px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:10.5px;color:#fff;box-shadow:inset 0 -2px 0 rgba(0,0,0,.25)}
 #qzWin .qz-o:not(.ok):not(.bad){border:1px solid color-mix(in srgb,var(--c,#A878F5) 38%,transparent);padding:7px;background:rgba(20,3,38,.6);box-shadow:none}
@@ -314,12 +319,12 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-ball:active{transform:scale(.92)}
 #qzWin .qz-ball.press{animation:qzPress .26s ease-out forwards}
 @keyframes qzPress{0%{transform:scale(1) translateY(0)}45%{transform:scale(.84) translateY(3px);box-shadow:0 0 6px var(--c),inset 0 4px 8px rgba(0,0,0,.4)}100%{transform:scale(1.04) translateY(0);box-shadow:0 0 22px var(--c),inset 0 -5px 0 rgba(0,0,0,.22)}}
-#qzWin .qz-abcd.lock .qz-ball.ok{animation:qzBallOk 1.4s ease-in-out infinite}
+#qzWin .qz-abcd.lock .qz-ball.ok{animation:qzBallOk var(--answer-pulse)}
 @keyframes qzBallOk{0%,100%{box-shadow:0 0 12px #22C55E,inset 0 -5px 0 rgba(0,0,0,.22)}50%{box-shadow:0 0 26px #4ADE80,0 0 0 4px rgba(74,222,128,.25),inset 0 -5px 0 rgba(0,0,0,.22)}}
 #qzWin .qz-abcd.lock .qz-ball.picked{animation:qzBack .35s cubic-bezier(.2,1.6,.4,1)}
-#qzWin .qz-abcd.lock .qz-ball.ok.picked{animation:qzBack .35s cubic-bezier(.2,1.6,.4,1),qzBallOk 1.4s ease-in-out .35s infinite}
+#qzWin .qz-abcd.lock .qz-ball.ok.picked{animation:qzBack .35s cubic-bezier(.2,1.6,.4,1),qzBallOk var(--answer-pulse)}
 @keyframes qzBack{0%{transform:scale(.86)}100%{transform:scale(1.08)}}
-#qzWin .qz-o.ok{animation:qzOkGlow 1.4s ease-in-out infinite;border-width:2px;padding:6px}
+#qzWin .qz-o.ok{animation:qzOkGlow var(--answer-pulse);border-width:2px;padding:6px}
 #qzWin .qz-o.bad{border-width:2px;padding:6px;box-shadow:0 0 12px rgba(239,68,68,.55)}
 #qzWin .qz-o.bad b{background:#EF4444!important}
 #qzWin .qz-o.ok b{background:#22C55E!important}
@@ -345,6 +350,7 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 #qzWin .qz-rd b{color:#fff;font-weight:900}
 #qzWin .qz-rules{display:flex;flex-direction:column;gap:9px;width:100%;margin:2px 0}
 #qzWin .qz-rule{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:13px;background:rgba(20,3,38,.6);border:1px solid rgba(120,44,233,.3);font-weight:700;font-size:12px;text-align:left;line-height:1.35}
+#qzWin .qz-rule>span,#qzWin .qz-ready .t,#qzWin .qz-msg,#qzWin .qp-why{text-wrap:balance}
 #qzWin .qz-rule>i{flex:0 0 28px;text-align:center;color:#38BDF8;font-size:18px}
 #qzWin .qz-btns{display:flex;flex-direction:column;gap:10px}
 #qzWin .qz-btn{width:100%;padding:13px 10px;border-radius:16px;font-weight:900;font-size:13px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
@@ -519,10 +525,10 @@ function qzRenderReady() {
 // первый экран: описание и правила, кнопка ИГРАТЬ ведёт к выбору темы
 function qzRulesHtml(d) {
     return `<div class="qz-rules">`
-        + `<div class="qz-rule"><i class="fa-solid fa-list-ol"></i><span>По ${d.limit} вопросов дважды в день. Второй подход через ${qzBreakHours()} часа после первого. ${QZ_READ} с на чтение, затем от ${qzSeconds("s")} до ${qzSeconds("x")} с на ответ в зависимости от сложности.</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>«Обо всём» — по 10 вопросов на тему на старте. Пройди тему, чтобы выбирать её отдельно и добавить до 24 вопросов.</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-coins"></i><span>За верный ответ: ${qzLevelsOn().map(l => `<b style="color:${l.col}">${l.name.toLowerCase()}</b> — ${l.coins}`).join(', ')} ${ruPlural(qzLevelsOn().slice(-1)[0].coins, ['монета', 'монеты', 'монет'])}</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-fire"></i><span>${QZ_STREAK} верных подряд — +${QZ_STREAK_COINS} монет. Подход без ошибок — +${QZ_PERFECT_COINS}. Каждый бонус один раз в день.</span></div></div>`;
+        + `<div class="qz-rule"><i class="fa-solid fa-list-ol"></i><span>По ${d.limit}&nbsp;вопросов дважды в день.<br>Между подходами — ${qzBreakHours()}&nbsp;часа.<br>${QZ_READ}&nbsp;с на чтение, затем от&nbsp;${qzSeconds("s")} до&nbsp;${qzSeconds("x")}&nbsp;с на ответ в&nbsp;зависимости от&nbsp;сложности.</span></div>`
+        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>В «Обо всём» на старте по&nbsp;10&nbsp;вопросов из каждой темы.<br>Пройди тему, чтобы выбирать её отдельно и&nbsp;добавить до&nbsp;24&nbsp;вопросов.</span></div>`
+        + `<div class="qz-rule"><i class="fa-solid fa-coins"></i><span>За верный ответ: ${qzLevelsOn().map(l => `<b style="color:${l.col}">${l.name.toLowerCase()}</b>&nbsp;—&nbsp;${l.coins}`).join(', ')} ${ruPlural(qzLevelsOn().slice(-1)[0].coins, ['монета', 'монеты', 'монет'])}</span></div>`
+        + `<div class="qz-rule"><i class="fa-solid fa-fire"></i><span>${QZ_STREAK} верных подряд — +${QZ_STREAK_COINS}&nbsp;монет.<br>Подход без ошибок — +${QZ_PERFECT_COINS}.<br>Каждый бонус один раз в день.</span></div></div>`;
 }
 function qzRenderIntro(d, body) {
     QS.phase = 'intro';
@@ -653,11 +659,12 @@ function qzRenderQ(reveal, d) {
     const ord = (d.ord || 'ABCD').split('');   // ord[i] — какой исходный вариант стоит под буквой QZ_LETTERS[i]
     const corL = QZ_LETTERS[ord.indexOf(q.correct)], pickL = QS.pick, di = qzLevel(q.lvl), th = qzTheme(q.theme);
     const idx = reveal ? d.ids.length - 1 : d.ids.length;
+    const disabled = reveal || QS.phase !== 'answer' ? ' disabled' : '';
     const opts = QZ_LETTERS.map((L, i) => {
         const cls = reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : ' dim') : '';
-        return `<div class="qz-o${cls}" style="--c:${QZ_BALL_COL[L]}"><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</b><span>${q.options[ord[i]]}</span></div>`;
+        return `<button type="button" class="qz-o${cls}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}"><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</b><span>${q.options[ord[i]]}</span></button>`;
     }).join('');
-    const balls = QZ_LETTERS.map(L => `<button type="button" class="qz-ball${reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : '') + (L === pickL ? ' picked' : '') : ''}" data-qa="${L}" style="--c:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</button>`).join('');
+    const balls = QZ_LETTERS.map(L => `<button type="button" class="qz-ball${reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : '') + (L === pickL ? ' picked' : '') : ''}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</button>`).join('');
     const C = 2 * Math.PI * 15;
     const ring = `<div class="qz-tm" id="qzTm"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="qzTmFg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg><i class="fa-solid fa-eye" id="qzTmI"></i><b id="qzTmN"></b></div>`;
     let note = '', btns = '';
@@ -699,6 +706,7 @@ function qzTick(timestamp) {
         if (t >= QZ_READ) {
             QS.phase = 'answer'; QS.t0 += QZ_READ * 1000;   // время идёт от начала вопроса, даже если игру сворачивали
             const ab = document.getElementById('qzAbcd'); if (ab) ab.classList.remove('wait');
+            qzBody()?.querySelectorAll('button.qz-o, button.qz-ball').forEach(b => b.disabled = false);
             const nt = document.getElementById('qzNote'); if (nt) { nt.textContent = 'Выбирайте ответ!'; nt.className = 'qz-note'; }
             if (tm) tm.classList.add('ans'); if (ic) ic.style.display = 'none';
             try { AudioFX.playShazamArm && AudioFX.playShazamArm(); } catch (e) {}
@@ -841,7 +849,7 @@ function qzPick(L) {
     // кнопка проминается, от неё разлетаются звёздочки, и только потом показываем ответ
     QS.phase = 'pick'; cancelAnimationFrame(QS.raf);
     const w = document.getElementById('qzWin'), ab = document.getElementById('qzAbcd'), b = ab && ab.querySelector(`[data-qa="${L}"]`);
-    if (ab) ab.style.pointerEvents = 'none';
+    w?.querySelectorAll('button.qz-o, button.qz-ball').forEach(el => el.disabled = true);
     try { AudioFX.playRouletteTick(); Haptics.vibrate(18); } catch (e) {}
     if (w && b) {
         b.classList.add('press');

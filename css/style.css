@@ -6,6 +6,9 @@
             -webkit-touch-callout: none;
             touch-action: manipulation;
             font-family: 'Onest', sans-serif;
+            /* У Onest табличные цифры оставляют заметные пробелы вокруг 1.
+               У счётчиков фиксируем ширину блока, сохраняя естественные интервалы. */
+            font-variant-numeric: proportional-nums !important;
             font-weight: 500;
         }
         h1, h2, h3, h4, .font-black, strong, button, .btn-bubo, .btn-secondary, span.font-black, .fly-label-tag, .collection-theme-label {
