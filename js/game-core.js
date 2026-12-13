@@ -29,26 +29,19 @@ const ADMIN_DEFAULTS = {
     stormTest: 0,                        // проверка погоды: 0 — случайные грозы, 10–100 — сила грозы вручную
     shazamEvery: 4,                      // какое по счёту взятое ускорение включает ШАЗАМ
     feathersForMax: 6,                   // волшебных перьев до роста максимума сил
-    attempts: 2, questionsPerAttempt: 300,   // попытки на сутки; +1 попытка за каждые 300 вопросов, между ними — по 15 монет за каждые 50
+    attempts: 2,
     maxLives: 5                          // максимум сердечек: 5 или 6
 };
 const ADMIN_SPEC = {   // [минимум, максимум, шаг]
     overeatEvery: [1, 20, 1], overeatSec: [3, 60, 1], drunkEvery: [1, 30, 1], drunkSec: [3, 60, 1], freezeEvery: [1, 20, 1], freezeSec: [3, 60, 1],
     shieldSec: [3, 60, 1], slowSec: [3, 60, 1], speedSec: [3, 60, 1], compressSec: [3, 60, 1], infiniteSec: [3, 60, 1],
-    crystalFreq: [0, 2, 1], quizOn: [0, 1, 1], stormFreq: [0, 3, 1], shazamEvery: [1, 20, 1], feathersForMax: [1, 30, 1], attempts: [1, 9, 1], questionsPerAttempt: [10, 500, 10], maxLives: [5, 6, 1], theme: [1, 99, 1]
+    crystalFreq: [0, 2, 1], quizOn: [0, 1, 1], stormFreq: [0, 3, 1], shazamEvery: [1, 20, 1], feathersForMax: [1, 30, 1], attempts: [1, 9, 1], maxLives: [5, 6, 1]
 };
 function normalizeAdminCfg(raw) {
     const out = JSON.parse(JSON.stringify(ADMIN_DEFAULTS));
     raw = (raw && typeof raw === 'object') ? raw : {};
     const cl = (v, sp, d) => { v = Math.round(Number(v)); return isFinite(v) ? Math.max(sp[0], Math.min(sp[1], v)) : d; };
-    for (const k in ADMIN_SPEC) if (k !== 'theme' && k in raw) out[k] = cl(raw[k], ADMIN_SPEC[k], out[k]);
-    if (raw.qpaV !== 5) out.questionsPerAttempt = ADMIN_DEFAULTS.questionsPerAttempt;   // один раз переходим на «попытка за 300 вопросов» (новая экономика)
-    out.qpaV = 5;
-    // У прежних шести ячеек другие цели и порядок. Новые настройки храним отдельно.
-    if (raw.themesV === 4 && raw.themes && typeof raw.themes === 'object') for (const k in out.themes) {
-        if (k in raw.themes) out.themes[k] = cl(raw.themes[k], ADMIN_SPEC.theme, out.themes[k]);
-    }
-    out.themesV = 4;
+    for (const k in ADMIN_SPEC) if (k in raw) out[k] = cl(raw[k], ADMIN_SPEC[k], out[k]);
     return out;
 }
 let ADMIN_CFG = (function () { try { return normalizeAdminCfg(JSON.parse(BuboStorage.getItem(ADMIN_KEY))); } catch (e) { return normalizeAdminCfg(null); } })();
@@ -68,11 +61,15 @@ const DIFF_LEVELS = [
 // чтобы проём при максимальном сжатии оставался проходимым для совы (радиус 25)
 function compressionMaxForLevel() { return 32 - 1.6 * getDifficultyIndex(); }   // 32 → 24 плавно, по уровням
 // Цвет шкалы по мере заполнения: зелёный → салатовый → жёлтый → красный
-const DIFF_STOPS = [[0, [34, 197, 94]], [0.22, [34, 197, 94]], [0.52, [163, 230, 53]], [0.76, [251, 191, 36]], [1, [244, 63, 94]]];
 function dId(prefix, name) { return (prefix ? 'menuDiff' : 'diff') + name; }
 function buildDiffBars() {
     document.querySelectorAll('.diff-bar').forEach(bar => {
         const prefix = bar.dataset.prefix || '';
+        if (prefix==='menu') {
+            bar.classList.add('flight-steps');
+            bar.innerHTML=DIFF_LEVELS.map(l=>'<span style="--step:'+l.color+'">'+'<i></i>'.repeat(4)+'</span>').join('');
+            return;
+        }
         let ticks = '';
         for (let k = 1; k < DIFF_LEVELS.length; k++) {
             ticks += `<div class="diff-tick" data-k="${k}" style="left:${(k / DIFF_LEVELS.length) * 100}%"></div>`;
@@ -93,7 +90,7 @@ function restartClass(el, removeList, addCls) {
 
 // ===== Отложенное обновление цифр на плашках =====
 // Игра засчитывает подбор сразу, и цифры на плашках тоже меняются сразу (шарик-иконка долетает отдельно).
-const HUD_THEME_KEYS = Object.keys(ADMIN_DEFAULTS.themes);
+const HUD_THEME_KEYS = ['question'];
 const hudPending = { score: 0, stamina: 0, heart: 0, theme: 0 };
 const hudDirty = {};
 function hudGroup(t) { return HUD_THEME_KEYS.includes(t) ? 'theme' : t; }
@@ -110,7 +107,6 @@ function flushHud() {
         if (g === 'heart') renderLivesHUD();
         else if (g === 'stamina') renderStaminaHUD();
         else if (g === 'theme') renderCollectionHUD();
-        else if (g === 'score') { const el = document.getElementById('scoreVal'); if (el) el.innerText = `${score}`; const sb = document.getElementById('scoreBadge'); if (sb) sb.classList.toggle('score-wide', String(score).length >= 3); }
     }
 }
 function scheduleHud(g) {
@@ -121,45 +117,15 @@ function scheduleHud(g) {
 }
 function updateLivesHUD() { scheduleHud('heart'); }
 
-// ===== Рубеж для дополнительной попытки задаётся в админке =====
-let QUESTIONS_PER_ATTEMPT = ADMIN_CFG.questionsPerAttempt;
-let attemptMilestone = -1, coinMilestone = -1;
-// экономика: монеты за каждые 50 вопросов в полёте (на каждом рубеже попытки — попытка вместо монет)
-const COINS_PER_50 = 15;
-function coinsForMilestone(k) { return (k * 50) % QUESTIONS_PER_ATTEMPT === 0 ? 0 : COINS_PER_50; }
-function checkAttemptMilestone() {
-    let active = false;
-    try { active = gameActive; } catch (e) {}
-    const m = Math.floor(score / QUESTIONS_PER_ATTEMPT);
-    // монеты за каждые 50 вопросов (рубеж попытки монет не даёт — там попытка)
-    const c = Math.floor(score / 50);
-    if (coinMilestone < 0 || !active) coinMilestone = Math.max(coinMilestone, c);
-    else if (c > coinMilestone) {
-        let add = 0;
-        for (let k = coinMilestone + 1; k <= c; k++) add += coinsForMilestone(k);   // 15 монет за каждые 50 вопросов; на рубеже попытки — попытка вместо монет
-        coinMilestone = c;
-        if (add > 0 && typeof pfFlightCoins === 'function') {
-            add = pfFlightCoins(add);
-            try { const sb = document.getElementById('scoreBadge'); if (sb) { restartClass(sb, ['score-up'], 'score-up'); setTimeout(() => sb.classList.remove('score-up'), 1300); } } catch (e) {}
-            try { AudioFX.playStarCollect(); Haptics.powerup(); } catch (e) {}
-            try { showGoldBanner(`+${add} монет`, 'fa-coins', '#FFC53D'); } catch (e) {}
-        }
-    }
-    if (attemptMilestone < 0 || !active) { attemptMilestone = Math.max(attemptMilestone, m); return; }
-    if (m > attemptMilestone) {
-        const gained = m - attemptMilestone;
-        attemptMilestone = m;
-        attempts += gained;
-        AudioFX.playStarCollect();
-        Haptics.powerup();
-        try { AudioFX.playAttemptBonus(); } catch (e) {}
-        // подсказку «+1 попытка» покажет сам подобранный вопрос (вместе с «+1 вопрос»); иначе — показываем здесь
-        if (window.__attemptHintPending) { window.__attemptHintPending = false; StorageManager.save(); return; }
-        spawnFlyingArrivalFX(owl.x, owl.y, 'attempts', '', '#FFC53D', 'fa-rotate-right', true);
-        showGoldBanner(gained > 1 ? `+${gained} попытки` : '+1 попытка', 'fa-rotate-right', '#FFC53D');
-        flashAttemptsBadge();
-        StorageManager.save();
-    }
+function collectFlightQuestion() {
+    if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
+    collected.question++;
+    score++;
+    pfOnFlightQuestion(collected.question);
+    quizOnTheme();
+    crystalOnTheme();
+    updateCollectionHUD();
+    StorageManager.save();
 }
 // Шарик долетел до «ПОПЫТКИ»: плашка вспыхивает золотом (отдельным слоем — не обрезается), стрелка делает оборот, число переливается
 function flashAttemptsBadge() {
@@ -427,7 +393,6 @@ let pipesSinceTheme = 0;   // сколько труб прошло с после
 let lastSpeedSpawnTime = -99999, lastSlowSpawnTime = -99999, lastShieldSpawnTime = -99999;
 // при новой игре отсчёт времени между эффектами начинается заново (первое сжатие — не сразу)
 function resetSpecialTimers() { lastCompressSpawnTime = frame; lastSpeedSpawnTime = frame; lastSlowSpawnTime = frame; lastShieldSpawnTime = frame; }
-let lastThemeKey = '';     // какая тема была последней
 
 const CATEGORIES = {
     music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 20, weight: 1 },
@@ -453,22 +418,19 @@ const CATEGORIES = {
     slowmo:       { name: 'Замедление', color: '#38BDF8', iconCode: '\uf252', faClass: 'fa-hourglass-half' },
     question:     { name: 'Вопрос',     color: '#FE7600', iconCode: '\uf128', faClass: 'fa-circle-question' }
 };
-// Цели по ячейкам коллекции общие для всех городов.
-for (const k in ADMIN_CFG.themes) if (CATEGORIES[k]) CATEGORIES[k].count = ADMIN_CFG.themes[k];   // сколько тем нужно собрать — из админки
-let TOTAL_THEMES = Object.keys(CATEGORIES).reduce((a, k) => a + (CATEGORIES[k].count || 0), 0);
-const THEME_KEYS_ALL = Object.keys(CATEGORIES).filter(k => CATEGORIES[k].count);
+for (const k of Object.keys(ADMIN_DEFAULTS.themes)) delete CATEGORIES[k].count;
+CATEGORIES.question.count = FLIGHT_GOAL;
+const THEME_KEYS_ALL = HUD_THEME_KEYS;
+const TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    // один и тот же текст цели — в правилах и в «Цели полёта» в меню (числа берутся из настроек тем)
-    const n = CATEGORIES[THEME_KEYS_ALL[0]].count;
-    const goal = THEME_KEYS_ALL.every(k=>CATEGORIES[k].count===n)
-        ? `по <b>${n} ${ruPlural(n,['значку','значка','значков'])}</b> каждой из четырёх тем`
-        : `<b>${TOTAL_THEMES} ${ruPlural(TOTAL_THEMES,['значок','значка','значков'])}</b>`;
-    const html = `Собери ${goal}. После финиша крути рулетку и забирай приз.`;
-    ['rulesGoalText', 'menuGoalText'].forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = html; });
+    const html = 'Выбери одну из трёх тем. Собери <b>24 знака вопроса</b> и забери приз в рулетке, чтобы открыть следующую карту.';
+    for (const id of ['rulesGoalText','menuGoalText']) {
+        const el=document.getElementById(id);
+        if (el) el.innerHTML=html;
+    }
 }
 renderRulesGoal();
-
-let collected = cityCounts({});
+let collected = tutorialSession ? {question:0} : topicFlight();
 
 const StorageManager = {
     LOCAL_KEY: 'bubo_owl_flight_progress_v3',
@@ -509,7 +471,7 @@ const StorageManager = {
         try {
             const payload = {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
-                collected: { ...collected }, route: saveRoute(),
+                route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
                     sfxVolume: AudioFX.sfxVolume,
@@ -605,7 +567,7 @@ const StorageManager = {
             const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state');
             await setDoc(progressRef, {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
-                collected: { ...collected }, route: saveRoute(),
+                route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
                     sfxVolume: AudioFX.sfxVolume,

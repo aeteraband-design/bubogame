@@ -5,9 +5,8 @@ cityModal.className = 'hidden';
 cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" aria-labelledby="cityTitle">
     <button id="closeCitiesBtn" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
     <div class="city-compass"><i class="fa-solid fa-map-location-dot"></i></div>
-    <h2 id="cityTitle">НОЧНЫЕ ГОРОДА</h2><p id="cityHint"></p>
-    <div id="cityPages" aria-label="Города"></div>
-    <div id="cityList"></div>
+    <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><p id="cityHint"></p>
+    <div id="cityList" aria-label="Карты" role="group"></div>
     <button id="cityContinue" class="btn-bubo"></button>
 </section>`;
 document.getElementById('gameContainer').appendChild(cityModal);
@@ -23,27 +22,47 @@ function cityPreview(el,i) {
     }
     el.querySelector('img').src=cityThumbnails[i];
 }
+const topicChoices=document.getElementById('topicChoices');
+topicChoices.addEventListener('click',e=>{
+    e.stopPropagation();
+    const btn=e.target.closest('[data-topic]');
+    if (!btn || route.pending) return;
+    chooseCity(route.current,false,btn.dataset.topic);
+    if (!e.detail) topicChoices.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+});
+function renderTopicChoices(c) {
+    const key=[route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].best)].join('|');
+    if (topicChoices.dataset.state===key) return;
+    topicChoices.dataset.state=key;
+    topicChoices.innerHTML=c.topics.map(id=>{
+        const t=qzTheme(id), f=route.flights[id];
+        return `<button type="button" data-topic="${id}" style="--topic:${t.col}" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
+            <i class="fa-solid ${t.icon}"></i><b>${t.name}</b>
+            <span>${f.best?'<i class="fa-solid fa-star"></i>'+f.best+' · ':''}${f.question} / ${FLIGHT_GOAL}</span></button>`;
+    }).join('');
+}
 function syncCityMenu() {
     if (tutorialSession) return;
     const c=CITIES[route.current], count=getTotalCollectedThemes();
-    const status=route.pending ? (route.prize?'К призу':'Рулетка') : hasWonGame ? 'Пройден' : 'Карта';
+    renderTopicChoices(c);
+    const status=route.pending ? (route.prize?'К призу':'Рулетка') : route.records[route.current].best ? 'Пройдена' : 'Карты';
     const key=[route.current,status].join('|');
     if(cityButton.dataset.route!==key) {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);
         cityButton.innerHTML=`<img alt="" width="300" height="162">
-            <span class="city-caption"><small>ГОРОД ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
+            <span class="city-caption"><small>КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
             <span class="city-score">${status}</span><i class="fa-solid fa-chevron-right"></i>`;
         cityPreview(cityButton,route.current);
     }
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
     if(!hasWonGame && count===TOTAL_THEMES) {
-        label.textContent='ЗАВЕРШИТЬ ГОРОД';
-        sub.textContent='ВСЕ ЗНАЧКИ СОБРАНЫ';
+        label.textContent='ЗАВЕРШИТЬ ТЕМУ';
+        sub.textContent='24 ИЗ 24';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
-        sub.textContent='ГОРОД ПРОЙДЕН';
+        sub.textContent='ТЕМА ПРОЙДЕНА';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
     else if (!count && !isFlightPaused && attempts>0) label.textContent='НАЧАТЬ ПОЛЁТ';
@@ -52,83 +71,104 @@ function cityStars(n) {
     return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[1,2,3].map(i=>`<i class="fa-solid fa-star${i<=n?' earned':''}" aria-hidden="true"></i>`).join('')}</span>`;
 }
 function showCityResult() {
-    const i=route.current, c=CITIES[i], {run,best}=route.records[i];
-    const label=['','Все значки собраны','Без потери попытки','Без урона!'][run];
-    const tip=['','Для двух звёзд пройди город за одну попытку.','Для трёх звёзд пройди город без урона.','Все три звезды твои!'][run];
-    const total=route.records.reduce((n,r)=>n+r.best,0);
+    const i=route.current, c=CITIES[i], {run,best}=topicFlight();
+    const label=['','Собраны все 24 вопроса','Без потери попытки','Без урона!'][run];
+    const tip=['','Для двух звёзд пройди тему за одну попытку.','Для трёх звёзд пройди тему без урона.','Все три звезды твои!'][run];
+
     const record=cityNewRecord?'Новый рекорд':'Лучший результат';
     const result=document.getElementById('cityResult');
     result.style.setProperty('--city',c.color);
-    result.innerHTML=`<div class="vic-kicker">ГОРОД ${i+1} ИЗ ${CITIES.length} · ПРОЙДЕН</div>
-        <div class="win-title">${c.name}</div>
+    result.innerHTML=`<div class="vic-kicker">КАРТА ${i+1} ИЗ ${CITIES.length} · ${c.name.toUpperCase()}</div>
+        <div class="win-title">${qzTheme(selectedTopic()).name}</div>
         ${cityStars(run)}
         <strong class="vic-label">${label}</strong>
         <div class="vic-record">${record} <b>${best} / 3</b><i class="fa-solid fa-star"></i></div>
-        <div class="vic-tip">${total===3*CITIES.length?'Собраны все '+total+' звёзд маршрута!':tip}</div>`;
+        <div class="vic-tip">${tip}</div>`;
 }
 function cityVictoryText() {
-    const c=CITIES[route.current];
-    const topics=c.topics.filter(id=>cityForTopic(id)===route.current).map(id=>qzTheme(id).name);
-    return (topics.length?`В «Вопросах дня» доступны <b>${topics.join(', ')}</b>.<br>`:'')+'Попытка сохранена. Забери приз в рулетке!';
+    return `Тема «<b>${qzTheme(selectedTopic()).name}</b>» доступна в «Вопросах дня».<br>Попытка сохранена. Забери приз в рулетке!`;
 }
 function closeCities(restoreFocus = false){
+    stopCityScroll();
     cityModal.classList.add('hidden');
     document.getElementById('startScreen').inert=false;
     if (restoreFocus) cityButton.focus({preventScroll:true});
 }
-const CITY_PAGE_SIZE=3;
-let cityChoice=0, cityPage=0;
+let cityChoice=0;
+const cityList=document.getElementById('cityList');
+let cityScrollFrame=0, cityScrollTarget=0;
+// Маска зависит от оставшегося расстояния. Крайние карты видны целиком на упорах.
+function cityFades(){
+    const remaining=cityList.scrollHeight-cityList.clientHeight-cityList.scrollTop;
+    const edge=Math.min(58,cityList.clientHeight*.14);
+    const depth=n=>Math.min(edge,Math.max(0,n-1)).toFixed(1)+'px';
+    cityList.style.setProperty('--fade-top',depth(cityList.scrollTop));
+    cityList.style.setProperty('--fade-bottom',depth(remaining));
+}
+cityList.addEventListener('scroll',cityFades,{passive:true});
+new ResizeObserver(cityFades).observe(cityList);
+function stopCityScroll(){
+    cancelAnimationFrame(cityScrollFrame);
+    cityScrollFrame=0;
+}
+cityList.addEventListener('pointerdown',stopCityScroll,{passive:true});
+cityList.addEventListener('keydown',stopCityScroll);
+// Свайп и трекпад сохраняют нативную инерцию. Крупные шаги колеса смягчаем.
+cityList.addEventListener('wheel',e=>{
+    if (e.ctrlKey || !e.cancelable || !e.deltaY || (!e.deltaMode && Math.abs(e.deltaY)<48) ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        stopCityScroll();
+        return;
+    }
+    const limit=cityList.scrollHeight-cityList.clientHeight;
+    if (limit<=0) return;
+    e.preventDefault();
+    const step=e.deltaY*(e.deltaMode===1?22:e.deltaMode===2?cityList.clientHeight:1);
+    const from=cityList.scrollTop;
+    const base=cityScrollFrame && step*(cityScrollTarget-from)>0 ? cityScrollTarget : from;
+    cityScrollTarget=Math.max(0,Math.min(limit,base+step));
+    stopCityScroll();
+    const start=performance.now();
+    function glide(now){
+        const t=Math.max(0,Math.min(1,(now-start)/230));
+        cityList.scrollTop=from+(cityScrollTarget-from)*(1-(1-t)**3);
+        cityScrollFrame=t<1 ? requestAnimationFrame(glide) : 0;
+    }
+    cityScrollFrame=requestAnimationFrame(glide);
+},{passive:false});
 function openCities(afterPrize=false) {
     if (tutorialSession || gameActive) return;
     cityChoice = afterPrize ? route.unlocked : route.current;
-    cityPage = Math.floor(cityChoice / CITY_PAGE_SIZE);
     renderCities();
     document.getElementById('startScreen').inert=true;
     cityModal.classList.remove('hidden');
-    document.getElementById('cityList').scrollTop=0;
+    const card=cityList.children[cityChoice];
+    cityList.scrollTop=card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2;
+    cityFades();
     document.getElementById('closeCitiesBtn').focus({preventScroll:true});
 }
-function cityCollected(i) {
-    return i===route.current ? getTotalCollectedThemes() : Object.values(route.runs[i]).reduce((a,b)=>a+b,0);
-}
 function cityUnlockHint(i) {
-    const next=route.unlocked;
-    if (i>next+1) return '<b>Пройди города с '+(next+1)+'-го по '+i+'-й.</b>После каждого города забери приз в рулетке.';
-    if (route.pending) return route.prize ? '<b>Забери выигрыш в рулетке.</b>После этого город откроется.' : '<b>Город пройден!</b>Крути рулетку и забери приз.';
-    const left=TOTAL_THEMES-cityCollected(next);
-    return '<b>'+CITIES[next].name+' · '+(left ? 'собери ещё '+left+' '+ruPlural(left,['значок','значка','значков']) : 'все значки собраны')+'</b>Затем крути рулетку и забери приз.';
+    if (route.pending) return '<b>Забери приз в рулетке.</b>После этого можно продолжить маршрут.';
+    return '<b>Пройди одну тему на карте «'+CITIES[i-1].name+'».</b>Затем забери приз в рулетке.';
 }
 function renderCities() {
-    const list=document.getElementById('cityList');
-    const hint=document.getElementById('cityHint');
-    hint.textContent=route.pending ? 'Забери приз за пройденный город, чтобы продолжить.' :
-        isFlightPaused && cityChoice!==route.current ? 'При смене города полёт начнётся заново. Собранные значки сохранятся.' :
-        route.cleared===CITIES.length ? 'Все города пройдены! Открыты все 18 тем. Выбирай любой город для нового полёта.' :
-        route.unlocked===CITIES.length-1 ? 'Все города открыты. Выбери город для полёта.' :
-        'Собери четыре темы и забери приз в рулетке. Нажми на замок, чтобы узнать, как открыть город.';
-    const start=cityPage*CITY_PAGE_SIZE;
-    document.getElementById('cityPages').innerHTML=Array.from({length:Math.ceil(CITIES.length/CITY_PAGE_SIZE)},(_,n)=>{
-        const a=n*CITY_PAGE_SIZE+1, b=Math.min(a+CITY_PAGE_SIZE-1,CITIES.length);
-        return `<button data-city-page="${n}" aria-pressed="${cityPage===n}">Города ${a}–${b}</button>`;
-    }).join('');
-    list.innerHTML=CITIES.slice(start,start+CITY_PAGE_SIZE).map((c,j)=>{
-        const i=start+j;
-        const locked=i>route.unlocked, done=i<route.cleared;
-        const n=cityCollected(i);
+    cityList.innerHTML=CITIES.map((c,i)=>{
+        const locked=i>route.unlocked, done=route.records[i].best>0;
+        const n=c.topics.filter(topicAvailable).length;
         const status=locked ? (route.pending && i===route.unlocked+1 ? 'Забери приз в рулетке' : 'Пройди «'+CITIES[i-1].name+'»') :
-            done&&n===TOTAL_THEMES?'Пройден':n+' / '+TOTAL_THEMES+' '+ruPlural(TOTAL_THEMES,['значок','значка','значков']);
+            'Открыто тем '+n+' из 3';
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const mark=done?'circle-check':i===route.current?'location-dot':'circle';
         const best=route.records[i].best;
         const badge=best && !locked ? cityStars(best) : locked?'':'<i class="fa-solid fa-'+mark+'"></i>';
-        return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть город '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
+        return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
-            <small>ГОРОД ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
+            <small>КАРТА ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
             ${locked?'<span class="city-lock" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>':''}</span>
             <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>`;
     }).join('');
-    // На новой странице готовим по одной незнакомой миниатюре за кадр.
-    const cards=[...list.querySelectorAll('.city-card')];
+    // Сначала видимые карты, не больше одной новой миниатюры за кадр.
+    const cards=[...cityList.children].sort((a,b)=>Math.abs(a.dataset.city-cityChoice)-Math.abs(b.dataset.city-cityChoice));
     const paintNext=()=>{
         while (cards.length) {
             const el=cards.shift(), i=Number(el.dataset.city);
@@ -139,10 +179,21 @@ function renderCities() {
         }
     };
     paintNext();
+    syncCityChoice();
+}
+function syncCityChoice(){
+    const hint=document.getElementById('cityHint');
+    hint.textContent=route.pending ? 'Забери приз за пройденную тему, чтобы продолжить.' :
+        isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы сохранятся.' :
+        route.unlocked===CITIES.length-1 ? 'Все карты открыты. Выбери карту, а затем тему в меню.' :
+        'Пройди одну тему и забери приз в рулетке, чтобы открыть следующую карту.';
+    for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){
+        card.setAttribute('aria-pressed',String(Number(card.dataset.city)===cityChoice));
+    }
     const action=document.getElementById('cityContinue');
     action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
         cityChoice===route.current ? '<i class="fa-solid fa-house"></i>В меню' :
-        '<i class="fa-solid fa-location-dot"></i>Выбрать город';
+        '<i class="fa-solid fa-location-dot"></i>Выбрать карту';
 }
 cityButton.addEventListener('click',e=>{ e.stopPropagation();openCities(); });
 for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event,e=>e.stopPropagation());
@@ -151,18 +202,6 @@ cityModal.addEventListener('click',e=>{
     // Только клавиатуре и вспомогательным устройствам нужно вернуть фокус на карту.
     const restoreFocus = e.detail === 0;
     if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(restoreFocus); return; }
-    const page=e.target.closest('[data-city-page]');
-    if (page) {
-        if (cityPage===Number(page.dataset.cityPage)) return;
-        cityPage=Number(page.dataset.cityPage);
-        document.getElementById('cityList').scrollTop=0;
-        const first=cityPage*CITY_PAGE_SIZE;
-        cityChoice=route.current>=first && route.current<first+CITY_PAGE_SIZE ? route.current :
-            first<=route.unlocked ? first : route.current;
-        renderCities();
-        cityModal.querySelector('[data-city-page="'+cityPage+'"]').focus({preventScroll:true});
-        return;
-    }
     const card=e.target.closest('[data-city]');
     if(card && card.hasAttribute('aria-expanded')) {
         const show=card.getAttribute('aria-expanded')!=='true';
@@ -173,7 +212,7 @@ cityModal.addEventListener('click',e=>{
         }
         return;
     }
-    if(card && !card.disabled) { cityChoice=Number(card.dataset.city);renderCities();return; }
+    if(card && !card.disabled) { cityChoice=Number(card.dataset.city);syncCityChoice();return; }
     if(e.target.closest('#cityContinue')) {
         if(route.pending) {closeCities();openRoulette({});}
         else chooseCity(cityChoice, restoreFocus);
@@ -225,7 +264,7 @@ function cityLettering(i) {
         return `<g transform="translate(${150-x*scale/2} ${row ? 62+rowGap : 58-43*scale-rowGap}) scale(${scale}) skewX(-5)">${paths}</g>`;
     }).join('');
     const shade=city.shade || ['#7333D6','#C34414','#1555A4'][i];
-    return `<small>ГОРОД ${i+1} ИЗ ${CITIES.length}</small>
+    return `<small>КАРТА ${i+1} ИЗ ${CITIES.length}</small>
         <svg viewBox="0 0 300 123" role="img" aria-label="${city.name}">
             <defs>
                 <linearGradient id="cityFace" x2="0%" y2="100%"><stop stop-color="#fff"/><stop offset=".44" stop-color="#fff"/><stop offset="1" stop-color="${city.color}"/></linearGradient>

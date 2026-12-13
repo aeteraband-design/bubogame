@@ -1,8 +1,8 @@
 // ===== ПРОФИЛЬ ИГРОКА =====
 // Локальная регистрация и вход через VK ID с отдельным сохранением в браузере,
 // плашка игрока в главном меню и окно совы: уровень, очки обучения и навыки, характеристики, статистика, профиль.
-// Уровень копится всегда (не сбрасывается с новым днём): опыт за вопросы в полёте, темы, победы и вопросы дня.
-// За каждый уровень — очко обучения (на каждом 5-м — два) и монеты, на каждом 5-м ещё и попытка.
+// Уровень копится всегда (не сбрасывается с новым днём): опыт за знаки вопроса, победы и ответы в викторине.
+// За каждый уровень — очко обучения (на каждом 5-м — два) и монеты.
 // Очки тратятся на навыки (как у учителей в «Готике» — ещё и монеты): у каждого навыка 5 ступеней, каждая дороже.
 const PF_KEY = 'bubo_profile', PG_KEY = 'bubo_prog', PS_KEY = 'bubo_stats';
 const PF_TUTORIAL_STEPS = ['flap', 'gate', 'heart', 'music', 'drink', 'drunk', 'food', 'overeat', 'icecream', 'freeze', 'feather', 'exhaust', 'skills', 'practice', 'narrow'];
@@ -31,18 +31,14 @@ if (!PG.sk || typeof PG.sk !== 'object') PG.sk = {};
 // ---- уровень: каждый следующий требует больше опыта ----
 const PF_LV_MAX = 99;
 const PF_XP = {
-    q: 1, theme: 3, win: 100, tutorial: 50, tutorialCoins: 50,
-    quiz: { s: 3, l: 4, m: 6, x: 8 },
-    limits: { q: 100, theme: 120, win: 1 }, extra: 100
+    question: 2, firstWin: 60, win: 30, flightLimit: 300,
+    tutorial: 50, tutorialCoins: 50,
+    quiz: { s: 3, l: 4, m: 6, x: 8 }
 };
 function pfQuizLimit() { return QUIZ_PER_DAY * Math.max(...Object.values(PF_XP.quiz)); }
-function pfFlightLimit() {
-    return PF_XP.extra + Object.entries(PF_XP.limits).reduce((total, [k, n]) => total + PF_XP[k] * n, 0);
-}
 // Первые четыре перехода +60, дальше +20. Поздние уровни остаются достижимыми.
 function pfNeed(L) { return Math.min(900, 100 + 60 * Math.min(L - 1, 4) + 20 * Math.max(0, L - 5)); }
-const PF_THEME_BONUS = { every:10, coins:15, limit:60 };
-function pfThemePacks(count) { return Math.floor(Math.min(count,PF_THEME_BONUS.limit) / PF_THEME_BONUS.every); }
+const PF_THEME_BONUS = { every: 4, coins: 5, dailyLimit: 60 };
 function pfLvInfo(xp) {
     let L = 1, r = Math.max(0, Math.floor(xp || 0));
     while (L < PF_LV_MAX && r >= pfNeed(L)) { r -= pfNeed(L); L++; }
@@ -67,7 +63,7 @@ const PF_SK = [
     { k: 'food', tier: 'minor', name: 'Крепкий желудок', icon: 'fa-burger', col: '#FB923C', short: 'Переедание', step: 'переедание короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `переедание −${PF_SHORTER[r]}%` },
     { k: 'stam', tier: 'major', name: 'Выносливость', icon: 'fa-feather-pointed', col: '#22D3EE', short: 'Силы тратятся медленнее', step: 'Силы в полёте тратятся на 4% медленнее за ступень.', fx: r => `расход сил −${r * 4}%` },
     { k: 'shield', tier: 'major', name: 'Крепкий щит', icon: 'fa-shield-halved', col: '#4ADE80', short: 'Щит держится дольше', step: 'Щит держится на 1 секунду дольше за ступень.', fx: r => `щит +${r} с` },
-    { k: 'coins', tier: 'major', name: 'Монетный нюх', icon: 'fa-coins', col: '#FFC53D', short: 'Больше монет в полёте', step: 'Монет в полёте на 4% больше за ступень: значки монет и монеты за каждые 50 вопросов.', fx: r => `монеты +${r * 4}%` }
+    { k: 'coins', tier: 'major', name: 'Монетный нюх', icon: 'fa-coins', col: '#FFC53D', short: 'Больше монет в полёте', step: 'Каждая ступень даёт на 4% больше монет при подборе значка монет.', fx: r => `монеты +${r * 4}%` }
 ];
 function pfSkCost(s, r) { const c = PF_SK_COST[s.tier]; return { level: c.levels[r], pts: c.pts[r], coins: c.coins[r] }; }
 // v4 сохраняет опыт, покупки и остаток очков. За новые уровни при переносе
@@ -143,10 +139,9 @@ setInterval(() => {
 window.addEventListener('pagehide', () => { if (pfProgDirty) pfSaveProg(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && pfProgDirty) { pfProgDirty = false; pfSaveProg(); } });
 function pfLevelUp(L, i) {
-    const pts = pfPtsFor(L), c = pfCoinsFor(L), att = L % 5 === 0;
+    const pts = pfPtsFor(L), c = pfCoinsFor(L);
     PG.pts += pts; pfSaveProg();
     try { coinsAdd(c); } catch (e) {}
-    if (att) { try { attempts = Math.min(99, attempts + 1); zeroDay = ''; } catch (e) {} }
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     const flying = (() => { try { return gameActive; } catch (e) { return false; } })();
     setTimeout(() => {
@@ -155,16 +150,15 @@ function pfLevelUp(L, i) {
             try {
                 showGoldBanner(`Уровень ${L}!`, 'fa-star', '#C084FC');
                 setTimeout(() => showGoldBanner(`+${c} монет`, 'fa-coins', '#FFC53D'), 300);
-                if (att) setTimeout(() => showGoldBanner('+1 попытка', 'fa-rotate-right', '#FE7600'), 600);
             } catch (e) {}
-        } else pfLvToast(L, pts, c, att);
+        } else pfLvToast(L, pts, c);
     }, i * 1400);
 }
-function pfLvToast(L, pts, c, att) {
+function pfLvToast(L, pts, c) {
     const host = document.getElementById('gameContainer') || document.body;
     const old = document.getElementById('pfLvUp'); if (old) old.remove();
     const el = document.createElement('div'); el.id = 'pfLvUp';
-    el.innerHTML = `<div class="lv-n">${L}</div><div><b>НОВЫЙ УРОВЕНЬ!</b><span>+${pts} ${pfPl(pts, ['очко', 'очка', 'очков'])} обучения · +${c} монет${att ? ' · +1 попытка' : ''}</span></div>`;
+    el.innerHTML = `<div class="lv-n">${L}</div><div><b>НОВЫЙ УРОВЕНЬ!</b><span>+${pts} ${pfPl(pts, ['очко', 'очка', 'очков'])} обучения · +${c} монет</span></div>`;
     el.addEventListener('click', (e) => { e.stopPropagation(); el.remove(); openProfile('skills'); });
     ['pointerdown', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     host.appendChild(el);
@@ -175,27 +169,50 @@ function pfEsc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
 
 // Счётчики хранятся вместе с опытом, отдельно от сбрасываемого маршрута.
 function pfTodayXp() {
-    const day = todayKey();
-    if (PG.daily?.day !== day) PG.daily = { day, q: 0, theme: 0, win: 0, extra: 0, quiz: 0 };
+    const day = todayKey(), old = PG.daily;
+    if (old?.day !== day) {
+        PG.daily = { day, flightXp: 0, wins: 0, bonusCoins: 0, quiz: 0 };
+    } else if (old.flightXp === undefined) {
+        // В день обновления засчитываем уже полученные награды по прежним ставкам.
+        // Суммарный опыт, кошелёк и отдельный лимит викторины не меняем.
+        const { q = 0, theme = 0, win = 0, extra = 0, previousThemes = 0, quiz = 0 } = old;
+        const earned = q + 3 * theme - previousThemes + 100 * win + extra;
+        const bonuses = 15 * (Math.floor(theme / 10) + Math.floor(q / 50));
+        PG.daily = {
+            day, wins: win, quiz,
+            flightXp: Math.min(earned, PF_XP.flightLimit),
+            bonusCoins: Math.min(bonuses, PF_THEME_BONUS.dailyLimit)
+        };
+    }
     return PG.daily;
 }
-function pfOnFlight(kind, count = 1) {
+function pfGrantFlightXp(daily, amount) {
+    const xp = Math.min(amount, PF_XP.flightLimit - daily.flightXp);
+    if (xp <= 0) return;
+    daily.flightXp += xp;
+    pfXpAdd(xp);
+}
+function pfOnFlightQuestion(progress) {
     if (tutorialSession) return;
-    pfStat({ q: 'q', theme: 'themes', win: 'wins' }[kind], count);
-    const d = pfTodayXp();
-    const packsBefore = pfThemePacks(d.theme);
-    const base = Math.min(count, PF_XP.limits[kind] - d[kind]);
-    const extra = Math.min((count - base) * PF_XP[kind], PF_XP.extra - d.extra);
-    d[kind] += base;
-    d.extra += extra;
-    pfXpAdd(base * PF_XP[kind] + extra);
-    const packs = pfThemePacks(d.theme) - packsBefore;
-    if (packs > 0) {
-        const reward = packs * PF_THEME_BONUS.coins;
-        coinsAdd(reward);
-        pfSaveProg();
-        showGoldBanner('+' + reward + ' монет за значки', 'fa-coins', '#FFC53D');
-    }
+    pfStat('q', 1);
+    pfStat('themes', 1);
+    const daily = pfTodayXp();
+    pfGrantFlightXp(daily, PF_XP.question);
+    // Ступень относится к выбранной теме, лимит монет общий для всех карт.
+    const { every, coins, dailyLimit } = PF_THEME_BONUS;
+    if (progress % every !== 0 || daily.bonusCoins >= dailyLimit) return;
+    const reward = Math.min(coins, dailyLimit - daily.bonusCoins);
+    daily.bonusCoins += reward;
+    coinsAdd(reward);
+    pfSaveProg();
+    showGoldBanner('+' + reward + ' монет за вопросы', 'fa-coins', '#FFC53D');
+}
+function pfOnFlightWin() {
+    if (tutorialSession) return;
+    pfStat('wins', 1);
+    const daily = pfTodayXp();
+    daily.wins++;
+    pfGrantFlightXp(daily, daily.wins === 1 ? PF_XP.firstWin : PF_XP.win);
 }
 function profOnQuiz(ok, level) {
     if (tutorialSession) return 0;
@@ -549,7 +566,11 @@ async function auSubmit() {
     auBusy = true;
     const ph = await pfHash(pass);
     auBusy = false;
-    pfSet({ nick, mail, ph, av: 'normal', created: Date.now(), vk: false, tutorialPending: true });
+    const created = Date.now();
+    pfSet({ nick, mail, ph, av: 'normal', created, vk: false, tutorialPending: true });
+    if (pfGet()?.created !== created) {
+        return auBad('nick', 'Не удалось сохранить профиль. Разреши хранение данных сайта в браузере и попробуй снова.');
+    }
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     closeAuth();
     pfWelcome(nick);
@@ -678,7 +699,7 @@ function pfSkillInfo(key) {
         drunk:'Считаются коктейли и пиво. В каждой строке показано, на каком напитке сова опьянеет и как долго это продлится. В дождь и снег сова трезвеет быстрее.',
         food:'Пицца, бургеры и хот-доги считаются вместе. В каждой строке показано, на какой порции начнётся переедание и сколько оно продлится.',
         stam:'Сова медленнее теряет силы в полёте. Стоимость одного взмаха остаётся прежней.',
-        coins:'Больше монет за значки и каждые 50 вопросов в полёте. Доли монет копятся до целой.',
+        coins:'Больше монет за находки в полёте. Доли монеты копятся до целой.',
         shield:'Щит действует дольше на одну секунду за ступень. Улучшение работает и для щита из запаса.'
     };
     const el = document.getElementById('pfPane'), r = skRank(key);
@@ -719,7 +740,7 @@ function pfRenderPane() {
             + pfCard('fa-rotate-right', '#FE7600', at, 'Попытки', 'shop')
             + pfCard('fa-coins', '#FFC53D', pfFmt(coinsGet()), 'Монеты', 'quiz')
             + pfCard('fa-circle-question', '#FE7600', pfFmt(sc), 'Вопросов сегодня')
-            + pfCard('fa-layer-group', '#A855F7', `${th} / ${tt}`, 'Значки в городе')
+            + pfCard('fa-layer-group', '#A855F7', `${th} / ${tt}`, 'Вопросы в теме')
             + `</div>`;
         if (dn) h += `<div class="pf-cards" style="grid-template-columns:1fr">${pfCard('fa-gauge-high', dc, dn, 'Сложность сейчас')}</div>`;
         let inv = '';
@@ -760,12 +781,12 @@ function pfRenderPane() {
         const since = p.created ? new Date(p.created).toLocaleDateString('ru-RU') : '—';
         h += `<div class="pf-stats">`
             + pfStatTile('fa-bolt', '#C084FC', 'Опыта всего', pfFmt(PG.xp))
-            + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.q * PF_XP.q + daily.theme * PF_XP.theme + daily.win * PF_XP.win + daily.extra - (daily.previousThemes || 0)) + ' / ' + pfFlightLimit())
+            + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp) + ' / ' + PF_XP.flightLimit)
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz) + ' / ' + pfQuizLimit())
-            + pfStatTile('fa-coins', '#FFC53D', 'Значки за день · +' + PF_THEME_BONUS.coins + ' монет за ' + PF_THEME_BONUS.every, Math.min(daily.theme,PF_THEME_BONUS.limit) + ' / ' + PF_THEME_BONUS.limit)
+            + pfStatTile('fa-coins', '#FFC53D', 'Монеты за знаки вопроса сегодня', daily.bonusCoins + ' / ' + PF_THEME_BONUS.dailyLimit)
             + pfStatTile('fa-circle-question', '#FE7600', 'Вопросов собрано', pfFmt(PS.q))
             + pfStatTile('fa-trophy', '#FACC15', 'Рекорд за день', pfFmt(PS.best))
-            + pfStatTile('fa-layer-group', '#A855F7', 'Значков собрано', pfFmt(PS.themes))
+            + pfStatTile('fa-layer-group', '#A855F7', 'Открыто тем', FLIGHT_TOPICS.filter(topicAvailable).length+' / '+FLIGHT_TOPICS.length)
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
             + pfStatTile('fa-rotate-right', '#FB923C', 'Попыток сыграно', pfFmt(PS.att))
             + pfStatTile('fa-coins', '#FFC53D', 'Монет заработано', pfFmt(PS.coins))

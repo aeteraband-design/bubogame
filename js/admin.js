@@ -9,7 +9,6 @@
 
     const TABS = [
         { id: 'game', name: 'Игра', icon: 'fa-gamepad' },
-        { id: 'themes', name: 'Темы', icon: 'fa-layer-group' },
         { id: 'quiz', name: 'Вопросы', icon: 'fa-circle-question' },
         { id: 'test', name: 'Тест', icon: 'fa-flask' },
         { id: 'food', name: 'Еда', icon: 'fa-burger' },
@@ -42,7 +41,6 @@
         ],
         game: [
             rowDef('attempts', 'Попыток в начале', '', 'fa-rotate-right', '#FE7600', (n) => ruPlural(n, ['попытка', 'попытки', 'попыток'])),
-            rowDef('questionsPerAttempt', 'За +1 попытку', '', 'fa-circle-question', '#FE7600', (n) => ruPlural(n, ['вопрос', 'вопроса', 'вопросов'])),
             rowDef('maxLives', 'Макс. сердечек', '', 'fa-heart', '#EF4444', (n) => ruPlural(n, ['сердечко', 'сердечка', 'сердечек'])),
             rowDef('stormFreq', 'Частота гроз', '', 'fa-cloud-rain', '#93C5FD', (n) => ['редко', 'по умолчанию', 'часто', 'очень часто'][n] || ''),
             rowDef('crystalFreq', 'Опасные трубы / Водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1 / 2 / 3 за пары уровней', 'раз за уровень', '2 раза за уровень'][n] || ''),
@@ -50,14 +48,8 @@
     };
     let tab = 'game';
 
-    function themeRows() {
-        return Object.keys(ADMIN_DEFAULTS.themes).map((k) => {
-            const c = CATEGORIES[k] || {};
-            return rowDef('themes.' + k, c.name || k, '', c.faClass || 'fa-star', c.color || '#fff', (n) => ruPlural(n, ['значок', 'значка', 'значков']));
-        });
-    }
-    const getVal = (k) => k.indexOf('themes.') === 0 ? ADMIN_CFG.themes[k.slice(7)] : ADMIN_CFG[k];
-    const specOf = (k) => k.indexOf('themes.') === 0 ? ADMIN_SPEC.theme : ADMIN_SPEC[k];
+    const getVal=k=>ADMIN_CFG[k];
+    const specOf=k=>ADMIN_SPEC[k];
 
     function rowHtml(r) {
         const v = getVal(r.k);
@@ -72,7 +64,6 @@
     function renderTabs() {
         tabsEl.innerHTML = TABS.map((t) => `<button type="button" class="adm-tab${t.id === tab ? ' on' : ''}" aria-pressed="${t.id === tab}" data-tab="${t.id}"><i class="fa-solid ${t.icon}"></i><span>${t.name}</span></button>`).join('');
     }
-    function themesTotal() { return Object.keys(ADMIN_CFG.themes).reduce((a, k) => a + ADMIN_CFG.themes[k], 0); }
     // ===== Вкладка «Тест»: сова на звёздном небе — накидываем эффекты (можно несколько сразу) и смотрим, как она выглядит в игре =====
     // Рисуется настоящими функциями игры (owl.draw, drawFrozenOwl, звёздочки ускорения, щит, свечение пера). Игровое состояние на время
     // отрисовки подменяется и сразу возвращается обратно, так что на саму игру предпросмотр не влияет.
@@ -155,9 +146,8 @@
         if (tab === 'test') { renderTest(); return; }
         if (tab === 'quiz') { prevStop(); body.innerHTML = ROWS.quiz.map(rowHtml).join('') + (typeof quizAdminHtml === 'function' ? quizAdminHtml() : ''); body.scrollTop = 0; if (typeof quizAdminMount === 'function') quizAdminMount(body); return; }
         prevStop();
-        const rows = tab === 'themes' ? themeRows() : ROWS[tab];
+        const rows = ROWS[tab];
         let h = '';
-        if (tab === 'themes') h += `<div class="adm-sum"><span>Значков для победы</span><b id="admTotal">${themesTotal()}</b></div>`;
         if (tab === 'game') {
             h += `<div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
                 <button data-g="coins"><i class="fa-solid fa-coins"></i>+1 000 монет</button>
@@ -178,13 +168,12 @@
             .map(([label,n]) => `<div><span>${label}</span><b>${n}</b></div>`).join('');
     }
     function refreshRow(k) {
-        const rows = tab === 'themes' ? themeRows() : ROWS[tab];
+        const rows = ROWS[tab];
         const r = rows.find((x) => x.k === k); if (!r) return;
         const el = body.querySelector(`.adm-row[data-k="${k}"]`); if (!el) return;
         const v = getVal(k);
         el.querySelector('.adm-num').textContent = v;
         el.querySelector('.adm-unit').textContent = r.unit(v);
-        const tot = $('admTotal'); if (tot) tot.textContent = themesTotal();
     }
     function change(k, d) {
         const sp = specOf(k); if (!sp) return;
@@ -193,7 +182,7 @@
         let nv = Math.round((cur + d * sp[2]) / sp[2]) * sp[2];
         nv = Math.max(sp[0], Math.min(sp[1], nv));
         if (nv === cur) return;
-        if (k.indexOf('themes.') === 0) cfg.themes[k.slice(7)] = nv; else cfg[k] = nv;
+        cfg[k] = nv;
         window.applyAdminConfig(cfg);
         refreshRow(k);
     }
@@ -206,19 +195,11 @@
         try { BuboStorage.setItem(ADMIN_KEY, JSON.stringify(ADMIN_CFG)); } catch (e) {}
         MAX_ATTEMPTS = ADMIN_CFG.attempts;
         if (!hasStartedCampaign && !sixHeartRun) { maxLives = ADMIN_CFG.maxLives; lives = Math.min(lives, maxLives); }   // новая игра — сразу новый максимум сердечек
-        QUESTIONS_PER_ATTEMPT = ADMIN_CFG.questionsPerAttempt;
         FEATHERS_FOR_MAX_UP = ADMIN_CFG.feathersForMax;
         OVEREAT_TRIGGER = ADMIN_CFG.overeatEvery;
         DRUNK_TRIGGER = ADMIN_CFG.drunkEvery;
         FREEZE_TRIGGER = ADMIN_CFG.freezeEvery;
-        for (const k in ADMIN_CFG.themes) {
-            if (!CATEGORIES[k]) continue;
-            CATEGORIES[k].count = ADMIN_CFG.themes[k];
-            if (collected && collected[k] > CATEGORIES[k].count) collected[k] = CATEGORIES[k].count;
-        }
-        TOTAL_THEMES = Object.keys(CATEGORIES).reduce((a, k) => a + (CATEGORIES[k].count || 0), 0);
         if (attempts === oldMax) attempts = MAX_ATTEMPTS;                        // игра ещё не начата — берём новое число попыток
-        try { attemptMilestone = Math.floor(score / QUESTIONS_PER_ATTEMPT); coinMilestone = Math.floor(score / 50); } catch (e) {}   // не выдаём попытки задним числом
         syncAll();
     };
     function syncAll() {
@@ -228,7 +209,6 @@
         try { updateCollectionHUD(); } catch (e) {}
         try { updateMenuVisibility(); } catch (e) {}
         try { StorageManager.save(); } catch (e) {}
-        try { fitThemeLabels(); } catch (e) {}
     }
     // Числа и склонения в тексте правил берутся из настроек
     window.syncRulesCfg = function () {
@@ -245,7 +225,7 @@
     //  АДМИНКА  — только настройки админки к стандартным;
     //  ВСЁ      — и то и другое, и выход из профиля: снова регистрация, как при первом запуске.
     function admResetProgress() {
-        route = freshRoute(); applyCityTopics();
+        route = freshRoute(); collected = topicFlight(); applyCityTopics();
         try { resetEntireGame({ attempts: MAX_ATTEMPTS }); playDay = todayKey(); zeroDay = ''; } catch (er) {}
         try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку

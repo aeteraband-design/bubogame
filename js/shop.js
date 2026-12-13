@@ -24,7 +24,7 @@ function shopOnFlightStart() {
 
 // товары. can() — можно ли купить сейчас (false → кнопка «нельзя» с пояснением why)
 const SHOP_ITEMS = [
-    { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 200,
+    { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
       can() { return attempts >= 99 ? 'Максимум' : ''; },
       buy() { attempts = Math.min(99, attempts + 1); zeroDay = ''; } },
     { key: 'spin', name: 'Вращение рулетки', desc: 'Можно крутить в любой день', icon: 'fa-dice', col: '#A855F7', price: 1500,

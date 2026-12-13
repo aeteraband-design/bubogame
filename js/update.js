@@ -362,15 +362,10 @@ function update() {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
             } else if (it.type === 'question') {
-                AudioFX.playCollect(false);
-                score++; pfOnFlight('q'); scheduleHud('score');
-                StorageManager.save();
-                it.pendingFX = { target: 'score', text: '+1 Вопрос', color: '#FE7600', icon: 'fa-circle-question' };
-                if (attemptMilestone >= 0 && Math.floor(score / QUESTIONS_PER_ATTEMPT) > attemptMilestone) {   // этот вопрос даёт попытку: подсказки появятся и исчезнут вместе
-                    hudPending.attempts = (hudPending.attempts || 0) + 1;   // число попыток сменится, когда долетит шарик
-                    it.extraFX = { target: 'attempts', text: '', color: '#FFC53D', icon: 'fa-rotate-right', onShow: () => { hudPending.attempts = Math.max(0, (hudPending.attempts || 0) - 1); flashAttemptsBadge(); showGoldBanner('+1 попытка', 'fa-rotate-right', '#FFC53D'); } };   // крупное уведомление внизу, над панелью
-                    window.__attemptHintPending = true;
-                }
+                AudioFX.playThemeCollect();
+                collectFlightQuestion();
+                it.pendingFX = {target:'question', text:'+1 Вопрос', color:CATEGORIES.question.color, icon:CATEGORIES.question.faClass};
+                if (checkVictoryCondition()) return;
             } else if (it.type === 'stamina') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 50.0);
@@ -473,7 +468,7 @@ function update() {
                 const rouletteResult = handleSecretRoulette(collectX, collectY);
                 if (!gameActive) return;
                 if (!rouletteResult.skip) {
-                    it.pendingFX = { target: rouletteResult.target || (rouletteResult.isScoreAdd ? 'score' : 'other'), text: rouletteResult.label, color: rouletteResult.color, icon: rouletteResult.icon };
+                    it.pendingFX = { target: rouletteResult.target || 'other', text: rouletteResult.label, color: rouletteResult.color, icon: rouletteResult.icon };
                     if (rouletteResult.target === 'heart' || rouletteResult.target === 'stamina') {   // жизнь/силы засчитаются в плашке, когда долетит шарик
                         const hg = hudGroup(rouletteResult.target);
                         hudPending[hg] = (hudPending[hg] || 0) + 1;
@@ -481,22 +476,6 @@ function update() {
                     }
                 }
                 StorageManager.save();
-            } else {
-                AudioFX.playThemeCollect();
-                const cat = CATEGORIES[it.type];
-                const maxLimit = cat.count;
-                if (collected[it.type] < maxLimit) {
-                    collected[it.type]++; pfOnFlight('theme');
-                    if (typeof quizOnTheme === 'function') quizOnTheme();   // каждые 10% тем — портал в квиз-мир
-                    crystalOnTheme();   // редкий значок «Опасные трубы»/«Водонапор»: считаем собранные темы
-                    const labelText = collected[it.type] === maxLimit ? `+1 ${cat.name} (${maxLimit}/${maxLimit})` : `+1 ${cat.name}`;
-                    it.pendingFX = { target: it.type, text: labelText, color: cat.color, icon: cat.faClass };
-                    updateCollectionHUD();
-                    StorageManager.save();
-                    if (checkVictoryCondition()) return;
-                } else {
-                    it.pendingFX = { target: it.type, text: `${maxLimit}/${maxLimit} ${cat.name}`, color: cat.color, icon: cat.faClass };
-                }
             }
 
             const newDiffLevel = getDifficultyMultipliers().level;
@@ -857,7 +836,6 @@ function pickWeighted(options) {
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
     const negativeChance = getDifficultyMultipliers().negChance;
-    const THEME_KEYS = THEME_KEYS_ALL;
 
     if (Math.random() < negativeChance) {
         return pickWeightedNoRepeat('neg', [
@@ -871,7 +849,7 @@ function handleSecretRoulette(originX, originY) {
                     Haptics.hit();
                     try { spawnFlyingArrivalFX(originX, originY, 'other', 'Штраф: -1 Жизнь', '#EF4444', 'fa-heart-crack'); } catch (e) {}
                     handleRunFailure('Секретная звезда забрала последнее сердце', { delay: 1500 });
-                    return { skip: true, label: '', color: '#EF4444', icon: 'fa-heart-crack', isScoreAdd: false };
+                    return { skip: true, label: '', color: '#EF4444', icon: 'fa-heart-crack' };
                 }
                 cityMarkDamage();
                 lives = Math.round((lives - 1.0) * 10) / 10;
@@ -879,44 +857,29 @@ function handleSecretRoulette(originX, originY) {
                 Haptics.hit();
                 updateLivesHUD();
                 triggerTopHUDPop('heart');
-                return { label: 'Штраф: -1 Жизнь', color: '#EF4444', icon: 'fa-heart-crack', isScoreAdd: false };
+                return { label: 'Штраф: -1 Жизнь', color: '#EF4444', icon: 'fa-heart-crack' };
             } },
             { w: 22, kind: 'stamina', run() {
                 stamina = Math.max(5.0, stamina - 35.0);
                 updateStaminaHUD();
                 AudioFX.playHit();
                 triggerTopHUDPop('stamina');
-                return { label: 'Штраф: -35% Сил', color: '#F43F5E', icon: 'fa-feather-pointed', isScoreAdd: false };
-            } },
-            { w: 22, kind: () => (THEME_KEYS.some((k) => (collected[k] || 0) > 0) ? 'theme' : 'stamina'), run() {
-                const existing = THEME_KEYS.filter(k => (collected[k] || 0) > 0);
-                if (existing.length === 0) {
-                    stamina = Math.max(5.0, stamina - 25.0);
-                    updateStaminaHUD();
-                    AudioFX.playHit();
-                    return { label: 'Штраф: -25% Сил', color: '#F43F5E', icon: 'fa-feather-pointed', isScoreAdd: false };
-                }
-                const lostKey = existing[Math.floor(Math.random() * existing.length)];
-                collected[lostKey]--;
-                updateCollectionHUD();
-                AudioFX.playThemeLose();   // потеря темы — свой звук «вычитания», не удар
-                triggerBadgeAnimation(lostKey, true);
-                return { label: `Штраф: -1 ${CATEGORIES[lostKey].name}`, color: '#F43F5E', icon: 'fa-triangle-exclamation', isScoreAdd: false };
+                return { label: 'Штраф: -35% Сил', color: '#F43F5E', icon: 'fa-feather-pointed' };
             } },
             { w: 13, kind: 'compress', run() {
                 AudioFX.playCompressStart((1 - currentCompressionFactor) / COMPRESS_STEP / 60);
                 compressionTime = ADMIN_CFG.compressSec * 60;
                 Haptics.powerup();
-                return { label: `Сжатие ${ADMIN_CFG.compressSec}с`, color: '#D946EF', icon: 'svg-compress', isScoreAdd: false };
+                return { label: `Сжатие ${ADMIN_CFG.compressSec}с`, color: '#D946EF', icon: 'svg-compress' };
             } },
             { w: 14, kind: 'speed', run() {
                 AudioFX.playStarCollect();
                 slowMotionTime = 0;
                 speedBoostTime = ADMIN_CFG.speedSec * 60;
-                if (shazamOnSpeedup()) { AudioFX.onSpeedChanged(); Haptics.powerup(); return { label: `ШАЗАМ ${Math.round((SHZ.DUR + SHZ.FADE) / 60)}с`, color: '#FF7A00', icon: 'fa-bolt-lightning', isScoreAdd: false }; }
+                if (shazamOnSpeedup()) { AudioFX.onSpeedChanged(); Haptics.powerup(); return { label: `ШАЗАМ ${Math.round((SHZ.DUR + SHZ.FADE) / 60)}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' }; }
                 AudioFX.onSpeedChanged();
                 Haptics.powerup();
-                return { label: `Ускорение ${ADMIN_CFG.speedSec}с`, color: '#FACC15', icon: 'fa-bolt', isScoreAdd: false };
+                return { label: `Ускорение ${ADMIN_CFG.speedSec}с`, color: '#FACC15', icon: 'fa-bolt' };
             } }
         ]).run();
     }
@@ -928,7 +891,7 @@ function handleSecretRoulette(originX, originY) {
             updateStaminaHUD();
             Haptics.powerup();
             AudioFX.playCollect(true);
-            return { label: `Бонус: Силы ${maxStamina}%`, color: '#67E8F9', icon: 'fa-feather-pointed', isScoreAdd: false, target: 'stamina' };
+            return { label: `Бонус: Силы ${maxStamina}%`, color: '#67E8F9', icon: 'fa-feather-pointed', target: 'stamina' };
         } },
         { w: 5, run() {
             if (lives < maxLives) {
@@ -937,7 +900,7 @@ function handleSecretRoulette(originX, originY) {
                 triggerTopHUDPop('heart');
             }
             AudioFX.playStarCollect();
-            return { label: 'Бонус: +1 Жизнь', color: '#EF4444', icon: 'fa-heart', isScoreAdd: false, target: 'heart' };
+            return { label: 'Бонус: +1 Жизнь', color: '#EF4444', icon: 'fa-heart', target: 'heart' };
         } },
         { w: 6, run() {
             if (lives < maxLives) {
@@ -945,14 +908,14 @@ function handleSecretRoulette(originX, originY) {
                 updateLivesHUD();
             }
             AudioFX.playCollect(true);
-            return { label: 'Бонус: +0.5 Жизни', color: '#F97316', icon: 'fa-pizza-slice', isScoreAdd: false, target: 'heart' };
+            return { label: 'Бонус: +0.5 Жизни', color: '#F97316', icon: 'fa-pizza-slice', target: 'heart' };
         } },
         { w: 18, run() {
             shieldTime = Math.max(shieldTime, shieldSecs() * 60);
             shieldAppearAnim = 12;
             AudioFX.playShieldCollect();
             Haptics.powerup();
-            return { label: `Щит ${shieldSecs()}с`, color: '#22C55E', icon: 'fa-shield-halved', isScoreAdd: false };
+            return { label: `Щит ${shieldSecs()}с`, color: '#22C55E', icon: 'fa-shield-halved' };
         } },
         { w: 17, run() {
             speedBoostTime = 0;
@@ -960,38 +923,9 @@ function handleSecretRoulette(originX, originY) {
             AudioFX.playStarCollect();
             AudioFX.onSpeedChanged();
             Haptics.powerup();
-            return { label: `Замедление ${ADMIN_CFG.slowSec}с`, color: '#38BDF8', icon: 'fa-hourglass-half', isScoreAdd: false };
+            return { label: `Замедление ${ADMIN_CFG.slowSec}с`, color: '#38BDF8', icon: 'fa-hourglass-half' };
         } },
-        { w: 20, run() {
-            const open = THEME_KEYS.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
-            if (open.length > 0) {
-                const key = open[Math.floor(Math.random() * open.length)];
-                collected[key]++; pfOnFlight('theme');
-                crystalOnTheme();
-                updateCollectionHUD();
-                AudioFX.playThemeCollect();
-                StorageManager.save();
-                checkVictoryCondition();
-                return { label: `+1 ${CATEGORIES[key].name}`, color: CATEGORIES[key].color, icon: CATEGORIES[key].faClass, isScoreAdd: false, target: key };   // иконка темы летит вниз в свою плашку, как при обычном сборе
-            }
-            return null;
-        } },
-        { w: 20, run() {
-            score += 3; pfOnFlight('q', 3);
-            scheduleHud('score');
-            triggerTopHUDPop('score');
-            AudioFX.playCollect(false);
-            StorageManager.save();
-            return { label: 'Бонус: +3 Вопроса', color: '#FE7600', icon: 'fa-circle-question', isScoreAdd: true };
-        } }
-    ]).run() || (() => {
-        score += 3; pfOnFlight('q', 3);
-        scheduleHud('score');
-        triggerTopHUDPop('score');
-        AudioFX.playCollect(false);
-        StorageManager.save();
-        return { label: 'Бонус: +3 Вопроса', color: '#FE7600', icon: 'fa-circle-question', isScoreAdd: true };
-    })();
+    ]).run();
 }
 
 function handleHit(cause = 'Сова врезалась в трубу', source) {
@@ -1121,8 +1055,8 @@ function showGameOverScreen(reason) {
     if ($('finalTokens')) $('finalTokens').innerText = `${totalItems}/${TOTAL_THEMES}`;   // без пробелов — влезает и 120/120
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
     $('finalAttemptsLabel').textContent = ruPlural(attempts, ['попытка', 'попытки', 'попыток']);
-    $('finalTokensLabel').textContent = ruPlural(TOTAL_THEMES, ['значок', 'значка', 'значков']);
-    $('finalScoreLabel').textContent = ruPlural(score, ['вопрос', 'вопроса', 'вопросов']);
+    $('finalTokensLabel').textContent = 'в теме';
+    $('finalScoreLabel').textContent = 'за день';
     $('gameOverReason').textContent = reason;
     const lvlName = getDifficultyMultipliers().level;
     const has = attempts > 0;

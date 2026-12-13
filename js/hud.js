@@ -1,5 +1,5 @@
 // монеты на пути по уровням сложности — мелкие, но попадаются чаще (экономика: монеты копят)
-const COIN_PATH_VALUES = [5, 8, 12, 18, 24, 30];
+const COIN_PATH_VALUES = [3, 5, 8, 10, 12, 15];
 let pipes = [];
 let items = [];
 let particles = [];
@@ -32,8 +32,12 @@ function resize(soft) {
     __uiFx = parseFloat(fxStr) || 1;   // запоминаем — чтобы не спрашивать у браузера стили на каждом подборе
     // нижняя плашка с темами на ПК растёт меньше, чтобы не занимать много места
     document.documentElement.style.setProperty('--hud-zoom', String(phone ? pz.toFixed(3) : Math.max(1, Math.min(1.3, viewScale)).toFixed(3)));
+    const oldWidth=width, oldHeight=height;
     width = cw / (viewScale * WORLD_K);
     height = ch / (viewScale * WORLD_K);
+    if (oldHeight && height && !tutorialSession && !document.getElementById('bottomHud').classList.contains('hidden')) {
+        fitFlightToScreen(oldWidth,oldHeight);
+    }
     renderScale = computeRenderScale();
     const pixelW=Math.round(cw*renderScale), pixelH=Math.round(ch*renderScale);
     if(canvas.width!==pixelW)canvas.width=pixelW;
@@ -69,7 +73,7 @@ window.addEventListener('resize', resize);
 resize();
 
 function getTotalCollectedThemes() {
-    return (collected.music || 0) + (collected.logic || 0) + (collected.kino || 0) + (collected.series || 0);
+    return collected.question;
 }
 
 function getDifficultyIndex() {
@@ -185,7 +189,10 @@ function updateDifficultyHUD() {
         const glow = document.getElementById(dId(prefix, 'Glow'));
         const card = document.getElementById(dId(prefix, 'Card'));
         if (label) { label.innerText = info.level; label.style.color = info.color; }
-        if (pct) pct.innerText = `${percent}%`;
+        if (prefix==='menu') {
+            pct.textContent='Ступень '+(info.idx+1)+' из '+DIFF_LEVELS.length;
+            card.querySelectorAll('.flight-steps i').forEach((el,i)=>el.classList.toggle('filled',i<total));
+        } else pct.textContent=percent+'%';
         if (mask) mask.style.width = `${p}%`;
         if (card) {
             card.style.setProperty('--lvl', info.color);
@@ -273,7 +280,7 @@ function layoutHintTag(tag, sx, sy, isBonus, toTimer, targetType) {
     const tgtRank = (q) => {
         if (q.timer) return 3;                                                      // улетающая в таймер — всегда сверху столбика
         if (q.tgt === 'attempts' || THEME_KEYS_ALL.includes(q.tgt)) return 0;   // нижняя панель
-        if (q.tgt === 'stamina' || q.tgt === 'heart' || q.tgt === 'score') return 2;  // верхняя панель
+        if (q.tgt === 'stamina' || q.tgt === 'heart') return 2;  // верхняя панель
         return 1;
     };
     let order = grp.slice().sort((a2, c2) => (tgtRank(a2) - tgtRank(c2)) || ((a2.bonus ? 1 : 0) - (c2.bonus ? 1 : 0)));
@@ -373,9 +380,7 @@ function findArrivalTarget(targetType) {
 
     // Шарик летит ровно в иконку: вопрос — в значок вопроса, силы/перо — в значок пера, жизнь — в то сердечко, которое наполняется,
     // тема — в значок этой темы в нижней панели
-    if (targetType === 'score') {
-        targetElem = document.getElementById('scoreIcon') || document.getElementById('scoreBadge');
-    } else if (targetType === 'stamina') {
+    if (targetType === 'stamina') {
         targetElem = document.getElementById('staminaIcon') || document.getElementById('staminaBadge');
     } else if (targetType === 'heart') {
         const cont = document.getElementById('livesContainer');
@@ -395,7 +400,7 @@ function findArrivalTarget(targetType) {
 }
 function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, isBonus) {
     if (!fxLayer) return;
-    if (tutorialSession && targetType === 'music') targetType = 'other';
+    if (tutorialSession && targetType === 'question') targetType = 'other';
     // координаты мира → экран: учитываем увеличение мира и приближение камеры, иначе подсказка и шарик появляются левее и выше нужного места
     {
         const SK = viewScale * (typeof WORLD_K === 'number' ? WORLD_K : 1), cz = (typeof camZoom === 'number') ? camZoom : 1;
@@ -543,11 +548,7 @@ function triggerTopHUDPop(type) {
     let animClass = '';
     let iconElem = null;
 
-    if (type === 'score') {
-        elem = document.getElementById('scoreBadge');
-        animClass = 'hud-pop-score';
-        iconElem = document.getElementById('scoreIcon');
-    } else if (type === 'stamina') {
+    if (type === 'stamina') {
         elem = document.getElementById('staminaBadge');
         animClass = 'hud-pop-stamina';
         iconElem = document.getElementById('staminaIcon');
@@ -557,7 +558,7 @@ function triggerTopHUDPop(type) {
     }
 
     if (elem) {
-        restartClass(elem, ['hud-pop-score', 'hud-pop-stamina', 'hud-pop-heart'], animClass);
+        restartClass(elem, ['hud-pop-stamina', 'hud-pop-heart'], animClass);
         setTimeout(() => { elem.classList.remove(animClass); }, 480);
     }
 
@@ -648,10 +649,7 @@ function fitTopHud() {
     const hud = document.getElementById('topHud'); if (!hud) return;
     const left = hud.firstElementChild, right = hud.lastElementChild; if (!left || !right || left === right) return;
     if (!left.offsetWidth) return;
-    // размер зависит только от ширины панели, числа сердец и разрядности счёта 
-    // пересчёт только когда меняется один из этих параметров — внутри одного разряда ничего не прыгает
-    const digits = String(document.getElementById('scoreVal')?.textContent || '').length;
-    const key = hud.offsetWidth + '|' + Math.ceil(maxLives) + '|' + digits + '|' + hud.classList.contains('hud-swap');
+    const key = hud.offsetWidth + '|' + Math.ceil(maxLives) + '|' + hud.classList.contains('hud-swap');
     if (key === _hudFitKey) return;
     let k = 1; hud.style.setProperty('--hk', '1');
     // меряем в координатах самой панели (offset*): у панели свой zoom, getBoundingClientRect тут врёт
@@ -666,7 +664,7 @@ function fitTopHud() {
 (function () {
     const hud = document.getElementById('topHud'); if (!hud || typeof ResizeObserver === 'undefined') return;
     let raf = 0; const run = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fitTopHud(); }); };
-    const ro = new ResizeObserver(run); ro.observe(hud); [...hud.querySelectorAll('#livesContainer, #scoreBadge, #scoreVal')].forEach(e => ro.observe(e));
+    const ro = new ResizeObserver(run); ro.observe(hud); [...hud.querySelectorAll('#livesContainer')].forEach(e => ro.observe(e));
 })();
 
 function renderLivesHUD() {
@@ -793,67 +791,16 @@ function triggerBadgeAnimation(key, isLoss) {
 }
 
 function renderCollectionHUD() {
-    THEME_KEYS_ALL.forEach(key => {
-        const count = collected[key] || 0;
-        const maxCount = CATEGORIES[key].count;
-        const col = CATEGORIES[key].color;
-
-        const badge = document.getElementById(`badge-${key}`);
-        const icon = document.getElementById(`icon_${key}`);
-        const label = document.getElementById(`label_${key}`);
-        const cntEl = document.getElementById(`cnt_${key}`);
-
-        if (cntEl) cntEl.innerText = `${count}/${maxCount}`;
-
-        if (badge && icon && label) {
-            if (count === 0) {
-                badge.style.backgroundColor = 'rgba(20, 3, 38, 0.9)';
-                badge.style.borderColor = 'rgba(255, 255, 255, 0.08)';
-                badge.style.boxShadow = 'none';
-                icon.style.color = '#6b7280';
-                label.style.color = '#6b7280';
-                cntEl.style.color = '#9ca3af';
-            } else {
-                badge.style.backgroundColor = 'rgba(29, 9, 54, 0.95)';
-                badge.style.borderColor = col;
-                badge.style.boxShadow = (count >= maxCount) ? `0 0 14px ${col}` : 'none';
-                icon.style.color = col;
-                label.style.color = col;
-                cntEl.style.color = '#ffffff';
-            }
-        }
-
-        const menuBadge = document.getElementById(`menu-badge-${key}`);
-        const menuIcon = document.getElementById(`menu-icon_${key}`);
-        const menuCnt = document.getElementById(`menu-cnt_${key}`);
-        if (menuCnt) menuCnt.innerText = `${count}/${maxCount}`;
-        if (menuBadge && menuIcon) {
-            const menuLabel = menuBadge.querySelector('.collection-theme-label');
-            // те же цвета и подсветка, что у плиток в игре: оба набора выглядят одинаково
-            if (count === 0) {
-                menuBadge.style.backgroundColor = 'rgba(20, 3, 38, 0.9)';
-                menuBadge.style.borderColor = 'rgba(255, 255, 255, 0.08)';
-                menuBadge.style.boxShadow = 'none';
-                menuIcon.style.color = '#6b7280';
-                if (menuLabel) menuLabel.style.color = '#6b7280';
-                if (menuCnt) menuCnt.style.color = '#9ca3af';
-            } else {
-                menuBadge.style.backgroundColor = 'rgba(29, 9, 54, 0.95)';
-                menuBadge.style.borderColor = col;
-                menuBadge.style.boxShadow = (count >= maxCount) ? `0 0 14px ${col}` : 'none';
-                menuIcon.style.color = col;
-                if (menuLabel) menuLabel.style.color = col;
-                if (menuCnt) menuCnt.style.color = '#ffffff';
-            }
-        }
-    });
+    if (tutorialSession) return;
+    const n=collected.question;
+    document.getElementById('flightCollected').textContent=n;
+    document.getElementById('flightTopic').style.setProperty('--flight-progress', (100*n/FLIGHT_GOAL)+'%');
     updateDifficultyHUD();
 }
 
 function checkVictoryCondition() {
     if (!gameActive) return;
-    const isAllCollected = THEME_KEYS_ALL.every(k => (collected[k] || 0) >= CATEGORIES[k].count);
-    if (isAllCollected && !hasWonGame) {
+    if (!tutorialSession && !route.pending && collected.question===FLIGHT_GOAL && !hasWonGame) {
         cityFinish();
         gameActive = false;
         waitingFirstTap = false;
@@ -867,35 +814,14 @@ function updateMenuVisibility() {
     try { rwUpdateUI(); } catch (e) {}
     try { const sb = document.getElementById('startBtnSub'); if (sb) sb.innerText = attempts > 0 ? 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts : 'КУПИТЕ В ЛАВКЕ ИЛИ ЖДИТЕ ЗАВТРА'; } catch (e) {}
     try { const sbt = document.getElementById('startBtn'); if (sbt) sbt.classList.toggle('no-attempts', attempts <= 0); } catch (e) {}
-    const statsCard = document.getElementById('statsCard');
-    const menuDiffCard = document.getElementById('menuDiffCard');
     const resetProgressBtn = document.getElementById('resetProgressBtn');
     const startBtnLabel = document.getElementById('startBtnLabel');
-    const menuAttempts = document.getElementById('menuAttempts');
-    const menuScore = document.getElementById('menuScore');
-    const menuTokens = document.getElementById('menuTokens');
 
     const total = getTotalCollectedThemes();
     const hasProgress = hasStartedCampaign || score > 0 || total > 0 || attempts < MAX_ATTEMPTS || isFlightPaused;
 
     if (startBtnLabel) {
         startBtnLabel.innerText = (attempts <= 0) ? 'ПОПЫТКИ КОНЧИЛИСЬ' : (hasWonGame ? 'НАЧАТЬ НОВЫЙ ПОЛЕТ' : (hasProgress ? 'ПРОДОЛЖИТЬ ПОЛЁТ' : 'НАЧАТЬ ПОЛЕТ'));
-    }
-
-    if (statsCard) {
-        if (hasProgress) {
-            statsCard.classList.remove('hidden');
-        } else {
-            statsCard.classList.add('hidden');
-        }
-    }
-
-    if (menuDiffCard) {
-        if (hasProgress) {
-            menuDiffCard.classList.remove('hidden');
-        } else {
-            menuDiffCard.classList.add('hidden');
-        }
     }
 
     // «Цель полёта» — только до первой игры (и пока не закрыли крестиком)
@@ -910,8 +836,6 @@ function updateMenuVisibility() {
 
     const menuAttemptsVal = document.getElementById('menuAttemptsVal');
     if (menuAttemptsVal) menuAttemptsVal.textContent = `${attempts}`;
-    if (menuScore) menuScore.innerText = score;
-    if (menuTokens) menuTokens.innerText = `${total} / ${TOTAL_THEMES}`;
     if (typeof syncCityMenu === 'function') syncCityMenu();
 
     updateCollectionHUD();
@@ -923,7 +847,6 @@ function updateHUDAll() {
     updateStaminaHUD();
     updateCollectionHUD();
     updateAttemptsHUD();
-    scheduleHud('score');
     updateMenuVisibility();
 }
 
@@ -935,7 +858,7 @@ function pipeGapForLevel() {
     const k = Math.min(1, Math.max(0, getDifficultyIndex() / (DIFF_LEVELS.length - 1)));
     return Math.round(218 + (226 - 218) * k);
 }
-// Где может стоять проём: оранжевые шапки труб не заходят под верхнюю панель (жизни, силы, вопросы) и нижнюю (сложность, темы).
+// Края труб не должны заходить под индикаторы сверху и под сложность и тему снизу.
 // Отступ от шапки до панели такой же, как отступ самой панели от края экрана (сверху — до верхнего края, снизу — до нижнего).
 // Считается по настоящему положению панелей, поэтому одинаково работает и на телефоне, и на ПК.
 let hudBoundsCache = null;
@@ -958,6 +881,33 @@ function pipeVerticalBounds(gap) {
     else { lo = 60; hi = height - gap - 140; }                    // панели ещё не измерены — прежние отступы
     if (hi < lo) { const mid = (lo + hi) / 2; lo = hi = mid; }    // очень низкий экран — проём ровно посередине между панелями
     return { min: Math.round(lo), max: Math.round(hi) };
+}
+// После смены размера окна сохраняем просвет труб, включая продолжение с паузы.
+// Нижняя труба отсчитывается от низа экрана, поэтому её высоту нужно вычислить заново.
+function fitFlightToScreen(oldWidth,oldHeight) {
+    if (tutorialSession || !oldHeight || (width===oldWidth && height===oldHeight)) return;
+    const dx=width===oldWidth ? 0 : getOwlStartX()-owl.x;
+    const k=height/oldHeight;
+    let owlShift=owl.y*(k-1);
+    const shifts=new Map();
+    for (const pipe of pipes) {
+        const half=pipe.gap/2, center=pipe.top+half;
+        const {min,max}=pipeVerticalBounds(pipe.gap);
+        const top=Math.max(min,Math.min(max,center*k-half));
+        const dy=top-pipe.top;
+        if (pipe.pickup) shifts.set(pipe.pickup,dy);
+        if (owl.x+owl.radius>pipe.x && owl.x-owl.radius<pipe.x+pipe.width) owlShift=dy;
+        pipe.x+=dx;
+        pipe.top=top;
+        pipe.bottom=height-top-pipe.gap;
+    }
+    owl.x+=dx; owl.y+=owlShift; owl.baseY+=owlShift;
+    for (const item of items) {
+        const dy=shifts.get(item) ?? item.baseY*(k-1);
+        item.x+=dx; item.y+=dy; item.baseY+=dy;
+        if (item.centerX!==undefined) { item.centerX+=dx; item.centerY+=dy; }
+        for (const point of item.trail || []) { point.x+=dx; point.y+=dy; }
+    }
 }
 function spawnPipe(startX) {
     const px = (startX !== undefined) ? startX : width + 25 + Math.ceil(width * 0.03);
@@ -991,13 +941,13 @@ function spawnPipe(startX) {
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
     pipes.push(pipe);
     const itemType = options ? options.itemType : rollPipeItemType();
-    if (options ? ['heart', 'music', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
+    if (options ? ['heart', 'question', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
 }
 
 function rollPipeItemType() {
-    let itemType = 'question';
+    let itemType = null;
     const canSpawnFood = lives < maxLives;
     pipesSinceTheme++;
 
@@ -1009,27 +959,12 @@ function rollPipeItemType() {
         else if (sRoll < 0.76) itemType = 'drink';
         else itemType = 'mocktail';
     } else {
-        // ТЕМЫ: летят по одной, разные, не слишком часто и не слишком редко.
-        // Тема, собранная до конца, больше не встречается — но если секретная звезда заберёт одну, она снова появится.
-        const openThemes = THEME_KEYS_ALL.filter(k => (collected[k] || 0) < CATEGORIES[k].count);
-        let themeKey = null;
+        // Знак вопроса появляется только на отведённых для него проёмах.
         const tl = getDifficultyIndex();
-        if (openThemes.length > 0 && pipesSinceTheme >= 4 && (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl] * CITIES[route.current].rate)) {
-            let pool = openThemes.filter(k => k !== lastThemeKey);
-            if (pool.length === 0) pool = openThemes;
-            const totalWeight = pool.reduce((acc, k) => acc + CATEGORIES[k].weight, 0);
-            let randW = Math.random() * totalWeight;
-            themeKey = pool[pool.length - 1];
-            for (const k of pool) {
-                if (randW < CATEGORIES[k].weight) { themeKey = k; break; }
-                randW -= CATEGORIES[k].weight;
-            }
-        }
-
-        if (themeKey) {
-            itemType = themeKey;
+        if (collected.question < FLIGHT_GOAL && pipesSinceTheme >= 4 &&
+            (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl] * CITIES[route.current].rate)) {
+            itemType = 'question';
             pipesSinceTheme = 0;
-            lastThemeKey = themeKey;
         } else {
             // Обычные предметы (без тем). Сжатие, ускорение, замедление и щит идут по своим счётчикам труб:
             // между двумя одинаковыми проходит минимум несколько труб, а шанс на каждую трубу плавно падает от Суперлайта к Хард+ (но не до нуля)
@@ -1058,9 +993,8 @@ function rollPipeItemType() {
                 const r = Math.random();
                 if (r < 0.044) itemType = 'infinite';
                 else if (r < 0.126) itemType = 'stamina';
-                else if (r < 0.62) itemType = 'question';
-                else if (r < 0.71) itemType = 'secret';
-                else if (r < 0.87 && canSpawnFood) {
+                else if (r < 0.216) itemType = 'secret';
+                else if (r < 0.376 && canSpawnFood) {
                     // сердца и еда (лечат жизнь) — только пока жизней меньше максимума; при полном запасе на пути их нет совсем
                     const hRoll = Math.random();
                     if (hRoll < 0.25) itemType = 'heart';
@@ -1068,8 +1002,7 @@ function rollPipeItemType() {
                     else if (hRoll < 0.75) itemType = 'burger';
                     else itemType = 'hotdog';
                 }
-                else if (r < 0.87) itemType = 'question';
-                else {
+                else if (r >= 0.87) {
                     const bRoll = Math.random();
                     if (bRoll < 0.40) itemType = 'drink';
                     else if (bRoll < 0.70) itemType = 'mocktail';
@@ -1090,15 +1023,11 @@ function rollPipeItemType() {
         }
         if (itemType === 'icecream') pipesSinceIceCream = 0;
     }
-    // монеты на пути: редко и случайно — за пару уровней сложности (Суперлайт+Лайт, Медиум+Медиум+, Хард+Хард+) от 0 до 2 раз.
-    // Номинал растёт с уровнем: 5, 8, 12, 18, 24, 30 (COIN_PATH_VALUES); до 4 раз за каждые два уровня
-    {
-        const isThemeItem = !!(CATEGORIES[itemType] && CATEGORIES[itemType].count);
-        let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {}
-        const tier = Math.min(2, Math.floor(lv / 2));
-        if (!coinSpawns.st || (typeof getTotalCollectedThemes === 'function' && getTotalCollectedThemes() === 0 && coinSpawns.lastThemes > 0)) coinSpawns.st = [0, 0, 0];
-        try { coinSpawns.lastThemes = getTotalCollectedThemes(); } catch (e) {}
-        if (!isThemeItem && itemType !== 'secret' && coinSpawns.st[tier] < 4 && Math.random() < 0.03) { itemType = 'coin'; coinSpawns.st[tier]++; }
+    // До четырёх монет на пару ступеней каждой темы, включая смену карты.
+    const tier=Math.floor(getDifficultyIndex()/2);
+    if (stamina>=30 && !itemType && collected.coins[tier]<4 && Math.random()<.085) {
+        itemType='coin';
+        collected.coins[tier]++;
     }
     // Дождаться обычного проёма, не подменять тему, монету или спасительную подпитку.
     if (crystalPending && crystalTime <= 0 && waterTime <= 0 && stamina >= 30 &&
@@ -1107,7 +1036,7 @@ function rollPipeItemType() {
         itemType = crystalPending;
         crystalPending = false;
     }
-    if (typeof shazamBlockedType === 'function' && shazamBlockedType(itemType)) itemType = 'question';   // в ШАЗАМе щит, заморозка и т.п. на пути не появляются
+    if (typeof shazamBlockedType === 'function' && shazamBlockedType(itemType)) itemType = null;   // в ШАЗАМе щит, заморозка и т.п. на пути не появляются
     return itemType;
 }
 
@@ -1130,7 +1059,8 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
             radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
         });
     }
-    if (tutorialSession) {
+    if (!tutorialSession) pipe.pickup=items[items.length-1];
+    else {
         pipe.tutorialItem = items[items.length - 1];
         pipe.tutorialItem.tutorialDemo = demo && ['drink', 'hotdog', 'icecream'].includes(itemType);
         if (fixedFeather) pipe.tutorialItem.tutorialStationary = true;
@@ -1138,7 +1068,6 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
 }
 
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом
-const coinSpawns = { st: null, lastThemes: 0 };   // сколько раз монеты уже выпадали на каждой паре уровней
 function spawnInitialPipes() {
     const spawnLine = width + 25 + Math.ceil(width * 0.03);
     const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);

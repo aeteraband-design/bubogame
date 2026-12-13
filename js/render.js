@@ -354,7 +354,6 @@ function gameLoop(timestamp) {
     update();
     if (tutorialDrunkEyePhase && currentDrunkFactor <= 0) tutorialDrunkEyePhase = 0;
     if (typeof updateShieldBubbles === 'function') updateShieldBubbles(dtMult);
-    checkAttemptMilestone();
     flushHud();
     if (tutorialCameraDrunk !== null) {
         const delta = currentDrunkFactor - tutorialCameraDrunk;
@@ -423,7 +422,7 @@ function startOrResumeFlight() {
 
     hasStartedCampaign = true;
     try { currentDifficultySqueeze = getDifficultyMultipliers().targetSqueeze || 0; } catch (e) {}   // трубы сразу такой ширины, как на текущем уровне (без сжатия на глазах)
-    // После гибели остаются вопросы и значки. Купленные между попытками сердца уже учтены.
+    // После гибели остаются вопросы. Купленные между попытками сердца уже учтены.
     if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
@@ -436,7 +435,7 @@ function startOrResumeFlight() {
         lastKnownDiffIdx = getDifficultyIndex();
         pausedSnapshot = null;
         speedStars = [];
-        pipesSinceTheme = 0; lastThemeKey = ''; resetSpecialTimers();
+        pipesSinceTheme = 0; resetSpecialTimers();
         frame = 0; 
         pipeDistanceTracker = 0;
         owl.visible = true;
@@ -464,6 +463,7 @@ function startOrResumeFlight() {
             owl.rotation = pausedSnapshot.owlRot;
             pipeDistanceTracker = pausedSnapshot.tracker;
             frame = pausedSnapshot.frame;
+            fitFlightToScreen(pausedSnapshot.width,pausedSnapshot.height);
             hoverAngle = 0;
             pausedSnapshot = null;
         }
@@ -480,7 +480,7 @@ function startOrResumeFlight() {
     if (typeof prewarmTokenSprites === 'function') prewarmTokenSprites();   // заготовки значков — заранее, пока сова ждёт первого касания
 }
 
-// Новый поход после победы: все темы собираются заново, а вопросы и оставшиеся попытки сохраняются
+// При смене темы сразу выставляем нужную сложность и фазу луны.
 // Луна, музыка и скорость сразу встают в положение текущего прогресса: ничего не «откатывается» и не разгоняется на глазах
 function snapProgressVisuals() {
     try { moonPhase = moonPhaseTarget(); moonRendered = -1; moonSprite = null; } catch (e) {}
@@ -490,14 +490,14 @@ function snapProgressVisuals() {
 }
 
 function startNewQuestKeepScore() {
-    // победа: попытка не тратится, все бонусы (вопросы, перья, сила, прокачанные сердца) переходят в новый поход; темы и сложность — с первого уровня
-    const keep = { score, attempts, attemptMilestone, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, lives, heartOverflow, zeroDay };
-    resetEntireGame();
-    score = keep.score; attempts = keep.attempts; attemptMilestone = keep.attemptMilestone; coinMilestone = Math.floor(keep.score / 50);
-    maxStamina = keep.maxStamina; magicFeathersCaught = keep.magicFeathersCaught; featherMaxBonus = keep.featherMaxBonus; stamina = maxStamina;
-    sixHeartRun = keep.sixHeartRun; startLives = keep.startLives; maxLives = keep.maxLives; heartOverflow = keep.heartOverflow; zeroDay = keep.zeroDay;
-    lives = Math.min(maxLives, Math.max(startLives, keep.lives));
-    hasStartedCampaign = true;
+    // Перезапускаем только выбранную тему. Бонусы за попытку и дневной счёт остаются.
+    hasWonGame=false;
+    Object.assign(topicFlight(),{question:0,run:3,hazard:null,coins:[0,0,0]});
+    pipesSinceTheme=0;
+    crystalPending=false;
+    lastKnownDiffIdx=0;
+    stamina=maxStamina;
+    resetSpecialTimers();
     try { currentDifficultySqueeze = getDifficultyMultipliers().targetSqueeze || 0; } catch (e) {}   // трубы сразу такой ширины, как на текущем уровне (без сжатия на глазах)
     snapProgressVisuals();
     StorageManager.save();
@@ -515,8 +515,7 @@ function resetEntireGame(opts) {
     else if (o.extraLives > 0) lives = Math.min(maxLives, startLives + o.extraLives);
     if (!o.keepCity) {
         hasWonGame = false;
-        route.hazards[route.current] = null;
-        route.records[route.current].run=3;
+        Object.assign(topicFlight(),{question:0,run:3,hazard:null,coins:[0,0,0]});
     }
     crystalPending = false;
     isFlightPaused = false;
@@ -524,10 +523,8 @@ function resetEntireGame(opts) {
     // Новая игра: сложность сбрасывается, и трубы СРАЗУ становятся стандартной ширины
     // (а не расширяются на глазах у игрока из сжатого состояния прошлой игры)
     lastKnownDiffIdx = 0;
-    attemptMilestone = 0; coinMilestone = 0;
     currentDifficultySqueeze = 0;
-    pipesSinceTheme = 0; lastThemeKey = '';
-    if (!o.keepCity) collected = cityCounts({});
+    pipesSinceTheme = 0;
     if (typeof quizResetProgress === 'function') quizResetProgress();   // новая игра: порталы квиза — снова с 10%
     resetSpecialTimers();
     if (typeof shazamReset === 'function') shazamReset(); shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0; currentCompressionFactor = 0; speedBoostTime = 0; slowMotionTime = 0; AudioFX._lastSpeedState = 'normal'; invulnerableTime = 0;
@@ -587,7 +584,7 @@ function returnToHome() {
     if (gameActive) {
         isFlightPaused = true;
         pausedSnapshot = {
-            pipes: pipes, items: items,
+            pipes: pipes, items: items, width, height,
             owlX: owl.x, owlY: owl.y, owlRot: owl.rotation,
             tracker: pipeDistanceTracker, frame: frame
         };

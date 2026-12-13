@@ -10,10 +10,22 @@ const BuboStorage = (() => {
             removeItem(key) { values.delete(key); }
         });
     }
-    // На Pages версия с девятью городами начинает новую игру для каждого
-    // профиля. Старая открытая вкладка продолжает писать в отдельный слот.
+    // На Pages с 0.15.0 регистрация и прогресс начинаются заново. Новый профиль
+    // хранится отдельно, поэтому старая вкладка не может его перезаписать.
     const hosted = location.hostname === 'aeteraband-design.github.io' && location.pathname.startsWith('/bubogame/');
-    const prefix = hosted ? 'bubo-clean-vk-v3:' : 'bubo-clean-vk-v1:';
+    const prefix = hosted ? 'bubo-clean-vk-v4:' : 'bubo-clean-vk-v1:';
+    if (hosted) {
+        // Удаляем только прежние слоты BUBO GAME. Повторный запуск также убирает
+        // записи, которые успела вернуть открытая вкладка старой версии.
+        const oldSlot = /^bubo-clean-vk-v[123]:(?:active$|guest:|account:[a-f0-9]{64}:)/;
+        function removeOldSlots(storage) {
+            for (const key of Object.keys(storage)) {
+                if (oldSlot.test(key)) storage.removeItem(key);
+            }
+        }
+        try { removeOldSlots(localStorage); } catch (e) {}
+        try { removeOldSlots(sessionStorage); } catch (e) {}
+    }
     const sessionKey = prefix + 'active';
     const isVkId = (id) => typeof id === 'string' && id.length === 64 && /^[a-f0-9]+$/.test(id);
     const vkPrefix = (id) => {
@@ -21,33 +33,8 @@ const BuboStorage = (() => {
         return prefix + 'account:' + id + ':';
     };
 
-    function importAccounts() {
-        const previous = 'bubo-clean-vk-v2:';
-        // Пустая строка означает явный выход из VK. Она тоже завершает перенос.
-        if (!hosted || localStorage.getItem(sessionKey) !== null) return;
-        const oldSession = previous + 'active';
-        const selected = localStorage.getItem(oldSession) ?? sessionStorage.getItem(oldSession);
-        for (const key of Object.keys(localStorage)) {
-            if (!key.startsWith(previous)) continue;
-            const tail = key.slice(previous.length);
-            if (!/^(guest|account:[a-f0-9]{64}):bubo_profile$/.test(tail)) continue;
-            const next = prefix + tail;
-            if (localStorage.getItem(next) !== null) continue;
-            let p;
-            try { p = JSON.parse(localStorage.getItem(key)); } catch (e) { continue; }
-            if (!p?.nick) continue;
-            const { nick, mail, ph, created, vk } = p;
-            localStorage.setItem(next, JSON.stringify({nick, mail, ph, created, vk, av:'normal', tutorialPending:true}));
-        }
-        // Ставим отметку только после записи профилей. Не копируем старый
-        // маршрут, награды, пробный срок и признаки пройденного обучения.
-        const signedIn = isVkId(selected) && localStorage.getItem(vkPrefix(selected) + 'bubo_profile');
-        localStorage.setItem(sessionKey, signedIn ? selected : '');
-    }
-
     let activeVkId = '';
     try {
-        importAccounts();
         // Запоминаем только выбор локального профиля, без токенов VK.
         const saved = localStorage.getItem(sessionKey);
         const selected = saved ?? sessionStorage.getItem(sessionKey);

@@ -423,7 +423,7 @@ function qzRenderReady() {
 function qzRulesHtml() {
     return `<div class="qz-rules">`
         + `<div class="qz-rule"><i class="fa-solid fa-list-ol"></i><span>В день — ${QUIZ_PER_DAY} вопросов. ${QZ_READ} с на чтение, потом ${QZ_ANSWER} с на ответ</span></div>`
-        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>«Обо всём» включает все темы. Пройди город, чтобы выбирать его темы отдельно. Сложности открываются по уровню совы.</span></div>`
+        + `<div class="qz-rule"><i class="fa-solid fa-layer-group"></i><span>«Обо всём» включает все темы. Пройди тему в полёте, чтобы выбирать её отдельно. Сложности открываются по уровню совы.</span></div>`
         + `<div class="qz-rule"><i class="fa-solid fa-coins"></i><span>За верный ответ: ${qzLevelsOn().map(l => `<b style="color:${l.col}">${l.name.toLowerCase()}</b> — ${l.coins}`).join(', ')} ${ruPlural(qzLevelsOn().slice(-1)[0].coins, ['монета', 'монеты', 'монет'])}</span></div>`
         + `<div class="qz-rule"><i class="fa-solid fa-fire"></i><span>Первые ${QZ_STREAK} верных подряд — ещё ${QZ_STREAK_COINS} монет. Все ${QUIZ_PER_DAY} без ошибок — ещё ${QZ_PERFECT_COINS}</span></div></div>`;
 }
@@ -458,7 +458,7 @@ function qzRenderPick(msg, ok) {
 }
 function qzGoBtn(d) {
     if (qzLvLocked(QS.selL)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>С ${qzLevel(QS.selL).level}-ГО УРОВНЯ СОВЫ</button>`;
-    if (QS.selT && !topicAvailable(QS.selT)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>Пройди город ${cityForTopic(QS.selT)+1}</button>`;
+    if (QS.selT && !topicAvailable(QS.selT)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>Пройди тему на карте ${cityForTopic(QS.selT)+1}</button>`;
     return `<button type="button" class="btn-bubo qz-btn" data-qa="pickgo"${QS.selT && QS.selL ? '' : ' disabled'}><i class="fa-solid fa-play"></i>${d.ids.length ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ'}</button>`;
 }
 // карточки тем: сколько вопросов выбранной сложности пройдено из скольких
@@ -468,7 +468,7 @@ function qzThemeCards(lv) {
     return ordered.map(id => {
         const t=qzTheme(id), i=cityForTopic(id), c=CITIES[i], blocked=!topicAvailable(id);
         const group=c?.topics.filter(topic=>cityForTopic(topic)===i);
-        const section=group?.[0]===id ? `<div class="qz-city" style="color:${c.color}"><i class="fa-solid fa-${c.icon}"></i>${c.name}<span>${group.every(topicAvailable)?'Открыто':'После города '+(i+1)}</span></div>` : '';
+        const section=group?.[0]===id ? `<div class="qz-city" style="color:${c.color}"><i class="fa-solid fa-${c.icon}"></i>${c.name}<span>${'Открыто '+group.filter(topicAvailable).length+' из 3'}</span></div>` : '';
         const pool = qzPool(t.id).filter(q => !lv || q.lvl === lv), total = pool.length, left = qzLeft(t.id, lv), done = total - left, on = QS.selT === t.id;
         return section + `<button type="button" class="qz-th${t.id === 'all' || group?.length === 1 ? ' wide' : group?.length === 2 ? ' pair' : ''}${on ? ' on' : ''}${left ? '' : ' empty'}" data-th="${t.id}" style="--tc:${t.col};--tcA:${t.col}55;--tcB:${t.col}22">`
             + `<span class="qz-thi"><i class="fa-solid ${t.icon}"></i></span><span class="qz-thtx"><span class="qz-thn">${t.name}</span><span class="qz-thc">${blocked ? total + ' ' + ruPlural(total,['вопрос','вопроса','вопросов']) : left ? 'Пройдено ' + done + '/' + total : (total ? 'Всё пройдено!' : 'Пока нет вопросов')}</span><span class="qz-thb"><i style="width:${total ? Math.round(done / total * 100) : 0}%"></i></span></span>${lk || blocked ? '<i class="fa-solid fa-lock qz-thl"></i>' : '<i class="fa-solid fa-check qz-thk"></i>'}</button>`;

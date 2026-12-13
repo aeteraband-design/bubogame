@@ -307,8 +307,8 @@ function openResetConfirm() {
         const total = getTotalCollectedThemes();
         const rows = [];
         if (maxStamina > 100) rows.push(['fa-feather-pointed', '#67E8F9', `Сила: +${Math.round(maxStamina - 100)}% к стартовым 100%`]);
-        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Собранные темы: ${total} / ${TOTAL_THEMES}`]);
-        if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Собранные вопросы: ${score} шт.`]);
+        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Вопросы в теме: ${total} / ${TOTAL_THEMES}`]);
+        if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Вопросы за день: ${score} шт.`]);
         list.innerHTML = rows.map(r => `<li><i class="fa-solid ${r[0]}" style="color:${r[1]}"></i><span>${r[2]}</span></li>`).join('');
         list.classList.toggle('hidden', rows.length === 0);
         const intro = document.getElementById('resetLossIntro');
@@ -518,39 +518,6 @@ updateHUDAll();
 requestAnimationFrame(gameLoop);
 requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__bootDone && window.__bootDone(); } catch (e) {} }));   // игра отрисовала первые кадры — экран загрузки можно убирать
     
-// Внутри панели все подписи одного размера, в том числе после смены города.
-function fitThemeLabels() { try { fitThemeLabelsInner(); } catch (e) {} }
-function fitThemeLabelsInner() {
-    const root = document.documentElement;
-    const tb = parseFloat(getComputedStyle(root).getPropertyValue('--tb')) || 1;
-    const LABEL_SIDE_GAP = 3;
-    const groups = new Map();
-    document.querySelectorAll('.collection-theme-label').forEach(l => {
-        if (l.offsetParent === null || !l.parentElement) return;
-        const g = l.parentElement.parentElement || l.parentElement;
-        if (!groups.has(g)) groups.set(g, []);
-        groups.get(g).push(l);
-    });
-    groups.forEach((labels, g) => {
-        if (labels.some(l => l.parentElement.clientWidth < 24)) return;   // панель ещё не разложена — подгоним позже
-        // Начинаем с обычного размера из CSS. Уменьшаем только для длинных названий.
-        g.style.removeProperty('--label-fs');
-        let size = parseFloat(getComputedStyle(labels[0]).fontSize);
-        const minSize = 7 * tb;
-        while (size > minSize && labels.some(l => l.offsetWidth > l.parentElement.clientWidth - 2 * LABEL_SIDE_GAP)) {
-            size = Math.max(minSize, size - 0.25);
-            g.style.setProperty('--label-fs', size + 'px');
-        }
-    });
-}
-window.addEventListener('resize', fitThemeLabels);
-if (window.ResizeObserver) {
-    const labelRO = new ResizeObserver(() => requestAnimationFrame(fitThemeLabels));
-    ['startScreen', 'bottomHud'].forEach(id => { const el = document.getElementById(id); if (el) labelRO.observe(el); });
-}
-if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitThemeLabels);
-fitThemeLabels();
-
 // Тестовый бонус по ссылке: ?test=10 → 10 вращений рулетки и минимум 10 попыток (один раз, параметр сразу убирается из адреса)
 (function () {
     try {

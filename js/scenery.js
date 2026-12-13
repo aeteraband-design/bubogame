@@ -699,7 +699,15 @@ const CITY_CLOUDS = [
     ['#FF75DB69','#883CE634','#BD94D4','#7C4F99'],
     ['#8ECFFD70','#24589E36','#94B8D7','#44608D']
 ];
-function cityCloudPalette(){ return CITY_CLOUDS[tutorialSession ? 0 : route.current] || CITY_CLOUDS[0]; }
+const DESERT_CLOUDS=['#9B95D540','#3E559522','#8589BD','#414066'];
+const FOREST_CLOUDS=['#AFBFFF76','#473EAC39','#9B9BDB','#505497'];
+const JUNGLE_CLOUDS=['#76FDE66B','#1E738A35','#82C9CF','#466B84'];
+function cityCloudPalette(){
+    const id=CITIES[tutorialSession?0:route.current].id;
+    if (id==='desert') return DESERT_CLOUDS;
+    if (id==='forest') return FOREST_CLOUDS;
+    return id==='jungle'?JUNGLE_CLOUDS:CITY_CLOUDS[LEGACY_CITIES.findIndex(c=>c.id===id)] || CITY_CLOUDS[0];
+}
 let cloudSprite = null, cloudPalette = null;
 const CLOUD_OX = 42, CLOUD_OY = 58, CLOUD_W = 140, CLOUD_H = 106;
 // ===== Редкие облачка у горизонта, за домами (в обычную погоду; в грозу там свои тучи) =====
@@ -922,11 +930,49 @@ function drawRoundedRect(x, y, w, h, r) {
     ctx.fill();
 }
 
-// Шляпка трубы одинакова у всех труб: рисуем её один раз в заготовку (градиент, контур и блик по краю) и дальше копируем.
-// Раньше блик обрезался по форме шляпки (clip) у каждой трубы каждый кадр — на телефоне это заметная нагрузка.
+// Один градиент на корпус и его швы. Цветовая схема входит в ключи заготовок:
+// при переходе между картами трубы той же ширины меняют и корпус, и ободок.
+const PIPE_STOPS = [0,.18,.5,.72,.8,.9,1];
+function pipePalette(id,stem,cap){
+    const stops=stem.map((hex,i)=>{
+        const rgb=parseInt(hex.slice(1),16);
+        return [PIPE_STOPS[i],rgb>>16,(rgb>>8)&255,rgb&255];
+    });
+    return {id,stem,stops,cap,gradients:new Map()};
+}
+const PIPE_PALETTES = {
+    tutorial:pipePalette('tutorial',
+        ['#120224','#260647','#4a0d8a','#7a22d6','#9534ed','#5a1399','#1c0333'],
+        ['#8c2400','#bc3a00','#f36500','#ff8e24','#d64d00','#8c2400']),
+    city:pipePalette('city',
+        ['#130529','#2b0b51','#52109b','#832ee5','#aa50ff','#6520b6','#200639'],
+        ['#802050','#bc336a','#fc6384','#ff9c9b','#e94976','#802050']),
+    harbour:pipePalette('harbour',
+        ['#210921','#471141','#85285b','#bf4871','#df668c','#93315f','#320a32'],
+        ['#853716','#c16022','#ff9d42','#ffdc87','#e48132','#853716']),
+    north:pipePalette('north',
+        ['#061333','#0c2e69','#135d9c','#2288c8','#5bb6ef','#1b649f','#081f49'],
+        ['#16787f','#21b0b0','#63efe4','#c0ffff','#36c6c6','#16787f']),
+    forest:pipePalette('forest',
+        ['#0c1026','#191d45','#333977','#545ca0','#7987ce','#3c4389','#161b42'],
+        ['#534685','#8167b2','#b89beb','#e5d5ff','#9b7acc','#534685']),
+    jungle:pipePalette('jungle',
+        ['#031d24','#053e40','#087367','#10a884','#39d6a5','#0b7965','#033136'],
+        ['#4a681c','#749c25','#afcf3d','#ecff94','#8db72b','#4a681c']),
+    desert:pipePalette('desert',
+        ['#26101f','#421B35','#76343D','#A9513C','#D37E49','#873B36','#411731'],
+        ['#773E19','#A66428','#E7A449','#FFD390','#C27631','#773E19']),
+    tokyo:pipePalette('tokyo',
+        ['#15082f','#370c58','#761994','#b72bc0','#ed59e1','#8e1c98','#2e0848'],
+        ['#075384','#048ab4','#12d7ec','#96faff','#0eb2d8','#075384'])
+};
+function pipeColors(){
+    return tutorialSession ? PIPE_PALETTES.tutorial : PIPE_PALETTES[CITIES[route.current].id] || PIPE_PALETTES.city;
+}
 function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
     const devR = tokDevScale(ctx), hw = capW / 2 + 1, hh = capH / 2 + 1;
-    const spr = tokSprite(`cap7|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
+    const palette=pipeColors();
+    const spr = tokSprite(`cap8|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
         g.translate(-(capX + capW / 2), -capH / 2);
         const path = () => {
             g.beginPath();
@@ -942,7 +988,7 @@ function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
             g.closePath();
         };
         const cg = g.createLinearGradient(capX, 0, capX + capW, 0);
-        const C = red === 'w' ? ['#5a2a00', '#8a4500', '#e07a10', '#ffb347', '#c46a0a', '#5a2a00'] : red ? ['#5e0010', '#8e0a1c', '#dc1f32', '#ff5262', '#b3122a', '#5e0010'] : ['#8c2400', '#bc3a00', '#f36500', '#ff8e24', '#d64d00', '#8c2400'];
+        const C = red === 'w' ? ['#5a2a00', '#8a4500', '#e07a10', '#ffb347', '#c46a0a', '#5a2a00'] : red ? ['#5e0010', '#8e0a1c', '#dc1f32', '#ff5262', '#b3122a', '#5e0010'] : palette.cap;
         [0, 0.25, 0.58, 0.78, 0.92, 1].forEach((p, i) => cg.addColorStop(p, C[i]));
         const rg = g.createLinearGradient(capX, 0, capX + capW, 0);
         rg.addColorStop(0.0, 'rgba(255, 255, 255, 0.10)');
@@ -951,7 +997,7 @@ function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
         rg.addColorStop(0.90, 'rgba(255, 255, 255, 0.24)');
         rg.addColorStop(1.0, 'rgba(255, 255, 255, 0.10)');
         g.fillStyle = cg; path(); g.fill();
-        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : 'rgba(255, 185, 110, 0.28)'; g.lineWidth = 0.8; g.stroke();
+        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : tutorialSession ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = 0.8; g.stroke();
         g.save(); path(); g.clip();
         // лёгкий объём: верх чуть светлее, низ чуть в тени, торцы скруглены, мягкий блик со стороны луны
         // освещение как у самой трубы, только по горизонтали: слева лёгкий фиолетовый засвет и тень, справа блик от луны и засвет у края
@@ -969,16 +1015,15 @@ function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
 // поперечный шов трубы — выпуклый обод, окрашенный в тот же градиент, что и труба (повторяет её изгиб: слева в тени, справа блик от луны),
 // посередине щель, сверху и снизу от неё — по ряду болтов. Рисуется один раз в заготовку.
 const PIPE_SEAM_STEP = 70;   // шаг между швами (на 20% чаще, чем было)
-const PIPE_STEM_STOPS = [[0, 0x12, 0x02, 0x24], [0.18, 0x26, 0x06, 0x47], [0.5, 0x4a, 0x0d, 0x8a], [0.72, 0x7a, 0x22, 0xd6], [0.8, 0x95, 0x34, 0xed], [0.9, 0x5a, 0x13, 0x99], [1, 0x1c, 0x03, 0x33]];
 function pipeStemCol(f, k, a) {   // цвет трубы в точке f (0..1 по ширине), k>1 — светлее, k<1 — темнее
-    const S = PIPE_STEM_STOPS; let i = 0; while (i < S.length - 2 && f > S[i + 1][0]) i++;
+    const S = pipeColors().stops; let i = 0; while (i < S.length - 2 && f > S[i + 1][0]) i++;
     const A = S[i], B = S[i + 1], t = Math.max(0, Math.min(1, (f - A[0]) / (B[0] - A[0])));
     const c = (j) => { const v = (A[j] + (B[j] - A[j]) * t) * k; return Math.round(Math.min(255, k > 1 ? v + (k - 1) * 40 : v)); };
     return `rgba(${c(1)}, ${c(2)}, ${c(3)}, ${a === undefined ? 1 : a})`;
 }
 function drawPipeSeam(pw, y) {
     const devR = tokDevScale(ctx);
-    const spr = tokSprite(`seam5|${pw}|${devR}`, devR, pw / 2 + 0.5, 7, (g) => {
+    const spr = tokSprite(`seam6|${pipeColors().id}|${pw}|${devR}`, devR, pw / 2 + 0.5, 7, (g) => {
         g.translate(-pw / 2, 0);
         const lin = (k, a) => { const gr = g.createLinearGradient(0, 0, pw, 0); for (let f = 0; f <= 1.0001; f += 0.05) gr.addColorStop(Math.min(1, f), pipeStemCol(f, k, a)); return gr; };
         const lit = (f) => Math.max(0, 1 - Math.abs(f - 0.77) / 0.22);   // где на трубе блик от луны
@@ -1000,7 +1045,6 @@ function drawPipeSeam(pw, y) {
     });
     ctx.drawImage(spr.c, pw / 2 + spr.x, y + spr.y, spr.w, spr.h);
 }
-const PIPE_GRADS = {};   // градиенты труб по ширине (создаются один раз)
 // Верхний край каждой шляпки находится в системе координат трубы.
 // Сугроб растёт внутрь шляпки и не сужает видимый проём.
 const snowCaps=[];
@@ -1053,29 +1097,11 @@ function drawPipe(pipe) {
     const capW = pipe.width + overhang * 2;
     const capRadius = 6.0;
 
-    let pgc = PIPE_GRADS[pipe.width];
+    const palette=pipeColors();
+    let pgc=palette.gradients.get(pipe.width);
     if (!pgc) {
-        const sg = ctx.createLinearGradient(0, 0, pipe.width, 0);
-        sg.addColorStop(0.0, '#120224');
-        sg.addColorStop(0.18, '#260647');
-        sg.addColorStop(0.50, '#4a0d8a');
-        sg.addColorStop(0.72, '#7a22d6');
-        sg.addColorStop(0.80, '#9534ed');
-        sg.addColorStop(0.90, '#5a1399');
-        sg.addColorStop(1.0, '#1c0333');
-        const cg = ctx.createLinearGradient(capX, 0, capX + capW, 0);
-        cg.addColorStop(0.0, '#8c2400');
-        cg.addColorStop(0.25, '#bc3a00');
-        cg.addColorStop(0.58, '#f36500');
-        cg.addColorStop(0.78, '#ff8e24');
-        cg.addColorStop(0.92, '#d64d00');
-        cg.addColorStop(1.0, '#8c2400');
-        const rg = ctx.createLinearGradient(capX, 0, capX + capW, 0);
-        rg.addColorStop(0.0, 'rgba(255, 255, 255, 0.10)');
-        rg.addColorStop(0.35, 'rgba(255, 255, 255, 0.22)');
-        rg.addColorStop(0.76, 'rgba(255, 255, 255, 0.50)');
-        rg.addColorStop(0.90, 'rgba(255, 255, 255, 0.24)');
-        rg.addColorStop(1.0, 'rgba(255, 255, 255, 0.10)');
+        const sg=ctx.createLinearGradient(0,0,pipe.width,0);
+        palette.stem.forEach((color,i)=>sg.addColorStop(PIPE_STOPS[i],color));
         const ts = ctx.createLinearGradient(0, 0, 0, -5);   // тень над верхней шляпкой (рисуется с переносом по Y)
         ts.addColorStop(0, 'rgba(10, 1, 20, 0.35)');
         ts.addColorStop(1, 'transparent');
@@ -1087,9 +1113,12 @@ function drawPipe(pipe) {
         vol.addColorStop(0, 'rgba(190, 130, 255, 0.09)'); vol.addColorStop(0.028, 'rgba(180, 120, 255, 0.04)'); vol.addColorStop(0.06, 'rgba(8, 0, 20, 0.1)'); vol.addColorStop(0.15, 'rgba(8, 0, 20, 0)');   // слева — совсем лёгкий фиолетовый засвет у края
         vol.addColorStop(0.64, 'rgba(255, 240, 255, 0)'); vol.addColorStop(0.75, 'rgba(255, 240, 255, 0.2)'); vol.addColorStop(0.83, 'rgba(255, 240, 255, 0)');
         vol.addColorStop(0.925, 'rgba(8, 0, 20, 0)'); vol.addColorStop(0.94, 'rgba(8, 0, 20, 0.12)'); vol.addColorStop(0.965, 'rgba(180, 120, 255, 0.07)'); vol.addColorStop(1, 'rgba(190, 130, 255, 0.15)');   // справа — засвет, как был слева (со стороны луны)
-        pgc = PIPE_GRADS[pipe.width] = { stem: sg, cap: cg, rim: rg, top: ts, bot: bs, vol };
+        pgc={stem:sg,top:ts,bot:bs,vol,
+            left:tutorialSession?'rgba(147, 51, 234, 0.22)':palette.stem[4]+'50',
+            right:tutorialSession?'rgba(192, 132, 252, 0.26)':palette.cap[3]+'59'};
+        palette.gradients.set(pipe.width,pgc);
     }
-    const stemGrad = pgc.stem, capGrad = pgc.cap, rimShineGrad = pgc.rim;
+    const stemGrad = pgc.stem;
 
     const topStemH = Math.max(0, effectiveTop - capH + 2);
     ctx.fillStyle = stemGrad;
@@ -1099,13 +1128,13 @@ function drawPipe(pipe) {
     for (let sy = topStemH - PIPE_SEAM_STEP; sy > -pOv - 6; sy -= PIPE_SEAM_STEP) drawPipeSeam(pipe.width, sy);   // поперечные швы на болтах
 
     ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgba(147, 51, 234, 0.22)';   // слева приглушён, в тон трубе
+    ctx.strokeStyle = pgc.left;   // слева приглушён, в тон трубе
     ctx.beginPath();
     ctx.moveTo(0 + 0.4, -pOv);
     ctx.lineTo(0 + 0.4, topStemH);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.26)';   // справа приглушён сильнее, но всё равно светлее левого и ближе к цвету трубы
+    ctx.strokeStyle = pgc.right;   // справа приглушён сильнее, но всё равно светлее левого и ближе к цвету трубы
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(0 + pipe.width - 0.4, -pOv);
@@ -1132,13 +1161,13 @@ function drawPipe(pipe) {
     for (let sy = bottomStemY + PIPE_SEAM_STEP; sy < height + pOv + 6; sy += PIPE_SEAM_STEP) drawPipeSeam(pipe.width, sy);
 
     ctx.lineWidth = 0.8;
-    ctx.strokeStyle = 'rgba(147, 51, 234, 0.22)';   // слева приглушён, в тон трубе
+    ctx.strokeStyle = pgc.left;   // слева приглушён, в тон трубе
     ctx.beginPath();
     ctx.moveTo(0 + 0.4, bottomStemY);
     ctx.lineTo(0 + 0.4, height + pOv);
     ctx.stroke();
 
-    ctx.strokeStyle = 'rgba(192, 132, 252, 0.26)';   // справа приглушён сильнее, но всё равно светлее левого и ближе к цвету трубы
+    ctx.strokeStyle = pgc.right;   // справа приглушён сильнее, но всё равно светлее левого и ближе к цвету трубы
     ctx.lineWidth = 0.8;
     ctx.beginPath();
     ctx.moveTo(0 + pipe.width - 0.4, bottomStemY);

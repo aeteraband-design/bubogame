@@ -84,6 +84,7 @@
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
             preferences,
+            questionColor: CATEGORIES.question.color,
             portions: {
                 drink: DRUNK_TRIGGER + skTrig('drunk'),
                 food: OVEREAT_TRIGGER + skTrig('food'),
@@ -157,7 +158,7 @@
                         pfXpAdd(PF_XP.tutorial);
                         this.reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins };
                     }
-                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Собирай темы и копи опыт.' };
+                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Выбери тему и лови знаки вопроса.' };
                 }
             },
             playFinishSound() {
@@ -214,6 +215,7 @@
 })();
 
 function startLesson() {
+    CATEGORIES.question.color = tutorialSession.questionColor;
     const overlay = document.getElementById('tutorialOverlay');
     const controls = document.getElementById('tutorialControls');
     const bubble = overlay.querySelector('.lg-say'), bubbleBody = bubble.firstElementChild;
@@ -228,7 +230,7 @@ function startLesson() {
     const startFlight = document.getElementById('tutorialStartFlight');
     const bubbleText = bubbleBody.querySelector('span');
     const chapters = {
-        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Музыка', drink: 'Коктейль', drunk: 'Опьянение',
+        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Знак вопроса', drink: 'Коктейль', drunk: 'Опьянение',
         food: 'Еда', overeat: 'Переедание', icecream: 'Мороженое', freeze: 'Замерзание', feather: 'Перо сил',
         exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы'
     };
@@ -247,7 +249,8 @@ function startLesson() {
     const portions = tutorialSession.portions;
     const pickups = {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
-        music: { itemType:'music', intro:'Лови ноту! Собери значки всех четырёх тем города, чтобы крутить рулетку.', retry:'Лови следующую ноту!' },
+        // Сохраняем ключ шага для продолжения начатого урока.
+        music: { itemType:'question', intro:'Лови знак вопроса! В игре собери 24 таких знака в одной теме, чтобы крутить рулетку.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Лови следующий бургер!' },

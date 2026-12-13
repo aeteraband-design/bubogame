@@ -7,7 +7,7 @@ const RL_PRIZES = {
     stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 16000, card: '+20', cardSub: 'к запасу сил',
                title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20 до конца попытки.' },
     hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 14000, card: '6 ЖИЗНЕЙ', cardSub: 'до конца<br>попытки',
-               title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между городами до потери попытки.' },
+               title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 22000, card: '+1', cardSub: 'жизнь',
                title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
     coins:   { icon: 'fa-coins', col: '#FFC53D', w: 5000, card: '300', cardSub: 'монет', coins: 300,
@@ -208,7 +208,7 @@ function spinRoulette() {
     const prizeKey = rwPickPrize();
     rouletteSpins--;
     if (route.pending) route.prize = prizeKey;
-    route.draw = {key:prizeKey,at:Date.now(),city:route.pending?route.current:null};
+    route.draw = {key:prizeKey,at:Date.now(),city:route.pendingId};
     StorageManager.save();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
     { const w = rwEl('rwWindow'); if (w) w.classList.add('rw-is-spinning'); }
@@ -285,10 +285,10 @@ function rwPresent(record, archived=false) {
     card.style.setProperty('--tone',p.col);
     const description = {
         life:'Одно дополнительное сердце для полёта.',
-        stamina:'Запас сил вырастет на 20 и сразу заполнится. Бонус останется во всех городах до конца попытки.',
-        a1:'Ещё один полёт сегодня. Собранные значки останутся с тобой.',
+        stamina:'Запас сил вырастет на 20 и сразу заполнится. Бонус останется на всех картах до конца попытки.',
+        a1:'Ещё один полёт сегодня. Собранные вопросы останутся с тобой.',
         coins:'Можно потратить в лавке на помощь в полёте или новый облик.',
-        hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся во всех городах до конца попытки.'
+        hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся на всех картах до конца попытки.'
     };
     const extra = key==='bar' ? '1 000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
@@ -298,7 +298,7 @@ function rwPresent(record, archived=false) {
         <h2 id="prTitle">${rwTitles[key]}</h2>
         ${special ? '<div class="pr-rarity">'+extra+'</div>' : ''}
         <div class="pr-note">${notes}</div>
-        <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITIES[city].icon}"></i> ${city===null?'Рулетка':'Награда за «'+CITIES[city].name+'»'}</span><span>${rwDate(at)}</span></div>
+        <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITY_CATALOG[city].icon}"></i> ${city===null?'Рулетка':'Награда за «'+CITY_CATALOG[city].name+'»'}</span><span>${rwDate(at)}</span></div>
         <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':'Забрать приз'}</button>`;
     res.classList.remove('hidden');
     card.scrollTop = 0;
@@ -308,7 +308,7 @@ function rwPresent(record, archived=false) {
 }
 function rwShowResult(key) {
     if (!key || rw.prize!==key) return;
-    if (!route.draw) route.draw={key,at:Date.now(),city:route.pending?route.current:null};
+    if (!route.draw) route.draw={key,at:Date.now(),city:route.pendingId};
     rwPresent(route.draw);
     AudioFX.playLevelUp();
     Haptics.powerup();
