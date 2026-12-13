@@ -114,11 +114,11 @@ function rwLayout() {
     const others = win.offsetHeight;
     const oldW = rw.vw, W = reel.clientWidth || 280; rw.vw = W;
     const pad = RW_GAP * 1.2;
-    // Высота карточки зависит от ширины ленты. Оставляем поля вокруг окна.
-    const baseWidth = Math.min(W / 2.1, 190, 132 + Math.max(0, W - 360) * .25);
-    const fixed = others + pad * 2;
-    const target = baseWidth * 1.3 + 62;
-    const ch = Math.max(169, Math.min(target, total - fixed, W * .78));
+    // На телефоне лента шириной 344px вмещает две карточки 117×169 и края соседних.
+    // Высота экрана может ограничить размер, но свободное место не растягивает ленту.
+    const minHeight = 169;
+    const target = minHeight * Math.min(W / 344, 1.3);
+    const ch = Math.max(minHeight, Math.min(target, total - others - pad * 2));
     const cw = ch / 1.3;
     const reelH = ch + pad * 2;
     reel.style.height = reelH.toFixed(1) + 'px';
