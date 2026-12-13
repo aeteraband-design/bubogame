@@ -45,12 +45,11 @@ button.qp-shot{cursor:zoom-in}
 #qzWin .qp .qp-review{text-align:left;padding:14px;line-height:1.45}
 .qc .qp-shot,.adq-card .qp-shot{height:135px;margin:9px auto}
 @media(max-height:700px),(max-width:350px){
-    #quizModal #qzWin:has(.qp,.qp-daily){padding:12px}
-    #qzWin .qp,#qzWin .qp .qz-card,#qzWin #qzBody:has(.qp-daily){gap:7px}
+    #quizModal #qzWin:has(.qp){padding:12px}
+    #qzWin .qp,#qzWin .qp .qz-card{gap:7px}
     #qzWin .qp .qz-card{padding:9px}
-    #qzWin .qp .qp-question,#qzWin:has(.qp-daily) .qz-q{font-size:14px}
-    #qzWin:has(.qp-daily) .qz-card{padding:10px}
-    #qzWin .qp button.qz-o,#qzWin:has(.qp-daily) .qz-o{font-size:12px;line-height:1.2;padding:6px;gap:5px}
+    #qzWin .qp .qp-question{font-size:14px}
+    #qzWin .qp button.qz-o{font-size:12px;line-height:1.2;padding:6px;gap:5px}
     #qzWin .qp-links .qc-link{font-size:11px;padding:7px 18px;gap:7px}
     #quizModal #qzWin:has(.qp) .qz-x{top:12px;right:12px}
     #qzWin .qp header{font-size:16px}
@@ -106,118 +105,103 @@ button.qp-shot{cursor:zoom-in}
 #qzWin:has(.qd-path) .qz-btns button{gap:9px;color:white;font-size:13px;letter-spacing:.025em;line-height:20px}
 #qzWin:has(.qd-path) .qz-btns button.sec{background:transparent;border:0;color:#d7c8f2;padding:6px 0;font-size:11px}
 #qzWin:has(.qd-path) .qz-btns button i{color:inherit;line-height:1}
-@media(max-width:365px),(max-height:680px){
-    #quizModal #qzBody:has(.qd-path){gap:7px}
-    .qd-sub{margin-top:-3px}
-    .qd-path{padding:0;font-size:11px}
-    .qd-ring,.qd-clock,.qd-delay,.qd-path>.fa-arrow-right{height:64px}
-    .qd-ring{width:64px}
-    .qd-path .qd-ring b{font-size:14px}
-    .qd-dots{width:26px}
-    .qd-dots:first-child{right:calc(50% + 27px)}
-    .qd-dots:last-child{left:calc(50% + 27px)}
-    .qd-clock b,.qd-stage strong{font-size:12px}
-    .qd-prizes{padding:7px 8px 3px}
-    .qd-prizes header{font-size:12px;margin:0}
-    .qd-prizes small,.qd-clock{font-size:10px}
-    .qd-prize{min-height:37px;font-size:11px;gap:6px}
-    .qd-times{padding:8px;margin-bottom:11px}
-    .qd-times>div{font-size:11px;gap:6px}
-    .qd-times>div+div{padding-left:8px}
-    .qd-times b{font-size:11.5px}
-    .qd-info{font-size:11px;padding:1px 0 2px}
+/* Короткое окно прокручивается. Размеры по вертикали сохраняем. */
+#quizModal #qzWin:has(.qd-path) .qz-stick{
+    margin-top:-25px;padding-top:25px;padding-bottom:22px;
+    background:linear-gradient(180deg,transparent,#1d0936 21px,#1d0936 100%);
+}
+#quizModal #qzWin:has(.qd-path,.qd-bottom){--section-emblem:106px;scroll-padding-bottom:90px}
+#quizModal #qzWin:has(.qd-path){max-width:440px!important}
+.qd-path{width:100%;max-width:336px;align-self:center;container-type:inline-size}
+.qd-dots{width:clamp(20px,calc(36.5cqw - 89px),30px)}
+@container(max-width:300px){
+    .qd-clock b{font-size:13px}
+}
+@media(max-width:365px){
+    .qd-prizes,.qd-times{padding-inline:10px}
+    .qd-times{grid-template-columns:45% 55%}
+    .qd-times:after{left:45%}
+    .qd-times>div,.qd-prize{gap:6px}
+    .qd-times>div+div{padding-left:9px}
+    .qd-times b{font-size:12px}
+    .qd-prizes header{gap:4px}
+    .qd-prizes header small span{display:none}
+    .qd-path{grid-template-columns:1fr 34% 1fr}
+    .qd-dots{width:clamp(16px,calc(34cqw - 70px),28px)}
+    .qd-dots:first-child{right:calc(50% + 28px)}
+    .qd-dots:last-child{left:calc(50% + 28px)}
+    .qd-prize span{min-width:0}
+    .qd-change{padding-inline:8px;flex-wrap:wrap}
+}
+
+@media(max-width:335px){
+    .qd-dots i:last-child{display:none}
+    .qd-dots{width:16px}
 }
 
 /* Общая разметка для текста и фотографий */
-#quizModal #qzWin:has(.qd-bottom){width:100%!important;max-width:380px!important;padding:14px!important}
-#quizModal #qzWin:has(.qd-bottom) #qzBody{gap:11px!important}
-#quizModal #qzWin:has(.qd-bottom) .qz-top{display:flex!important;gap:4px;margin:0 0 2px}
-#quizModal #qzWin:has(.qd-bottom) .qz-title2 b{font-size:20px!important}
+#quizModal #qzWin:has(.qd-bottom){width:100%!important;max-width:380px!important;padding:20px 16px!important}
+#quizModal #qzWin:has(.qd-bottom) #qzBody{gap:14px!important}
+#quizModal #qzWin:has(.qd-bottom) .qz-top{display:flex!important;gap:8px;margin:0 0 2px;margin-bottom:3px}
+#quizModal #qzWin:has(.qd-bottom) .qz-title2 b{font-size:22px!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-title2 span{display:none!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-prog{padding:9px 10px!important;margin:0!important;border-radius:12px}
-#quizModal #qzWin:has(.qd-bottom) .qz-cur{margin:0!important;padding:8px 11px!important;display:flex;align-items:center;gap:8px;background:#74e9ba0b}
+#quizModal #qzWin:has(.qd-bottom) .qz-cur{margin:0!important;padding:10px 12px!important;display:flex;align-items:center;gap:8px;background:#74e9ba0b}
 #quizModal #qzWin:has(.qd-bottom) .qz-curt{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:13px;width:100%;flex-direction:row}
 #quizModal #qzWin:has(.qd-bottom) .qz-thi{width:24px!important;height:24px!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-thi i{font-size:12px!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-curt b{font-size:14px}
-#quizModal #qzWin:has(.qd-bottom) .qz-curt em{font-size:11px;font-weight:850;font-style:normal;text-transform:uppercase;letter-spacing:.04em}
-#quizModal #qzWin:has(.qd-bottom) .qz-card{padding:12px;gap:10px}
-#quizModal #qzWin:has(.qd-bottom) .qz-q{font-size:15px!important;line-height:1.28;min-height:36px;padding:1px 38px 0 0!important;text-wrap:pretty;text-align:left}
+#quizModal #qzWin:has(.qd-bottom) .qz-curt em{font-size:11px;font-weight:850;font-style:normal;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+#quizModal #qzWin:has(.qd-bottom) .qz-card{padding:13px;gap:13px}
+#quizModal #qzWin:has(.qd-bottom) .qz-q{font-size:16px!important;line-height:1.35;min-height:36px;padding:1px 38px 0 0!important;text-wrap:pretty;text-align:left}
 #quizModal #qzWin:has(.qd-bottom) .qz-rew{display:flex!important;color:color-mix(in srgb,var(--tc) 48%,white);font-size:11.5px}
 #quizModal #qzWin:has(.qd-bottom) .qz-rew span{font-weight:700}
-#quizModal #qzWin:has(.qd-bottom) .qp-shot{margin:0!important;height:clamp(105px,16.5dvh,154px)!important}
-#quizModal #qzWin:has(.qd-bottom) .qz-o{min-height:37px;font-size:12px!important}
+#quizModal #qzWin:has(.qd-bottom) .qp-shot{margin:0!important;height:154px!important}
+#quizModal #qzWin:has(.qd-bottom) .qz-o{min-height:0;font-size:13px!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-tm{top:9px;right:9px}
 #quizModal #qzWin:has(.qd-bottom) .qz-tm b{color:#fff;font-size:13px}
 #quizModal #qzWin:has(.qd-bottom) .qz-abcd{padding:0 6px;margin:0;gap:clamp(8px,4vw,20px);align-items:center}
-#quizModal #qzWin:has(.qd-bottom) .qz-ball{width:53px;height:53px;font-size:21px}
+#quizModal #qzWin:has(.qd-bottom) .qz-ball{width:clamp(48px,14vw,53px);height:clamp(48px,14vw,53px);font-size:21px}
 #quizModal #qzWin:has(.qd-bottom) .qz-nav{display:grid!important;grid-template-columns:1fr 1fr;gap:9px;margin:0}
-#quizModal #qzWin:has(.qd-bottom) .qz-nav button{padding:10px!important;font-size:11px!important;line-height:1.2}
+#quizModal #qzWin:has(.qd-bottom) .qz-nav button{padding:13px 10px!important;font-size:11px!important;line-height:1.2}
 #quizModal #qzWin:has(.qd-bottom) .qz-btns{margin:0;gap:9px}
 #quizModal #qzWin:has(.qd-bottom) .qz-btns>.qz-btn{padding:13px 10px}
-
 #quizModal #qzWin:has(.qd-bottom) .qz-emb2{margin-bottom:5px}
-#quizModal #qzWin:has(.qp-daily) #qzBody{gap:8px!important}
-#quizModal #qzWin:has(.qd-bottom) .qz-curt em{white-space:nowrap}
 #qzWin .qd-mark{position:absolute;right:12px;top:11px;background:color-mix(in srgb,var(--ac) 14%,#130927);border:1px solid var(--ac);color:var(--ac);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:15px}
 .qd-bottom{display:flex;flex-direction:column;gap:11px;flex:none}
 #quizModal:has(.qd-verdict){align-items:flex-start;padding-top:min(var(--qd-top,12px),24dvh)}
 #quizModal #qzWin:has(.qd-verdict){max-height:calc((100dvh - min(var(--qd-top,12px),24dvh) - 12px) / var(--menu-zoom,1))!important}
 .qd-bottom.pulsing .qd-hint{color:var(--ac)}
 #quizModal #qzWin .qd-bottom.pulsing :is(.qd-verdict,.btn-bubo){display:none!important}
-
 .qd-hint{text-align:center;font-size:13px;font-weight:800;line-height:1.25;color:#faf5ff}
-
 .qd-verdict{border-radius:16px;padding:12px;border:1px solid color-mix(in srgb,var(--ac) 40%,transparent);background:linear-gradient(115deg,color-mix(in srgb,var(--ac) 10%,#140927),#180a2c);display:grid;gap:6px}
 .qd-verdict>div:first-child{display:flex;align-items:center;color:var(--ac);font-weight:900;font-size:15px;gap:7px;line-height:1.15}
 .qd-verdict span{font-size:12px;margin-left:auto;font-weight:750;color:#a6f2d5}
 .qd-extra{font-size:12px;color:#ffda79;font-weight:750}
 #qzWin .qd-verdict .qp-why{font-size:12.5px;line-height:1.42;text-align:left;text-wrap:pretty;font-weight:550}
 #qzWin .qd-verdict small{text-align:left;margin:5px 0 0}
-@media(max-height:740px),(max-width:355px){
-    #quizModal #qzWin:has(.qd-bottom){padding:10px!important}
-    #quizModal #qzWin:has(.qd-bottom) #qzBody{gap:6px!important}
-    #quizModal #qzWin:has(.qd-bottom) .qz-emb2{margin-bottom:0}
-    #quizModal #qzWin:has(.qd-bottom) .qz-top{min-height:37px;justify-content:center}
-    #quizModal #qzWin:has(.qd-bottom) .qz-title2 b{font-size:16px!important}
-    #quizModal #qzWin:has(.qd-bottom) .qz-card{padding:9px;gap:6px}
-    #quizModal #qzWin:has(.qd-bottom) .qz-q{font-size:13px!important}
-    #quizModal #qzWin:has(.qd-bottom) .qz-o{font-size:11px!important;min-height:34px}
-    #quizModal #qzWin:has(.qd-bottom) .qz-ball{width:44px;height:44px}
-    #quizModal #qzWin .qd-bottom{gap:7px}
-    #quizModal #qzWin .qd-hint{padding:0;font-size:11px}
-    #quizModal #qzWin .qd-verdict{padding:9px}
-}
-
-#quizModal #qzWin:has(.qd-path){max-width:440px!important}
-.qd-path{width:100%;max-width:336px;align-self:center}
-@media(min-width:700px) and (max-height:910px){
-    #quizModal #qzWin:has(.qd-path,.qd-bottom){zoom:1;max-height:calc(100dvh - 24px)!important}
-    #quizModal #qzWin:has(.qd-path) #qzBody{gap:10px!important}
-    #quizModal #qzWin:has(.qd-bottom){max-width:460px!important}
-    #quizModal #qzWin:has(.qd-bottom) .qp-shot{height:124px!important}
-    #quizModal #qzWin:has(.qd-bottom) #qzBody{gap:8px!important}
-}
-
-@media(max-height:650px){
-    #quizModal #qzWin:has(.qp-daily) .qz-emb2{display:none}
-}
-#quizModal #qzWin:has(.qd-path) .qd-ring b{font-weight:750}
-
-/* На высоком экране оставляем место для текста и полноценной шапки. */
-@media(min-height:780px) and (min-width:356px){
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)){padding:20px 17px!important}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) #qzBody{gap:15px!important}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-top{gap:8px;margin-bottom:3px}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-title2 b{font-size:22px!important}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-cur{padding:10px 12px!important}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-card{gap:13px;padding:14px}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-q{font-size:16px!important;line-height:1.35}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-o{min-height:44px;font-size:13px!important}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-opts{gap:9px}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qd-bottom{gap:14px}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qd-verdict{gap:9px}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qd-verdict .qp-why{font-size:13px}
-    #quizModal #qzWin:has(.qd-bottom):not(:has(.qp-daily)) .qz-nav button{padding:13px 10px!important}
-}
+#quizModal #qzWin:has(.qd-bottom) .qz-opts{gap:9px}
+#quizModal #qzWin:has(.qd-bottom) .qd-bottom{gap:14px}
+#quizModal #qzWin .qd-verdict{gap:9px}
+#quizModal #qzWin .qd-verdict .qp-why{font-size:13px}
 #quizModal #qzWin.busy:has(.qd-bottom){transform:translateY(calc(-1 * var(--qd-lift,0px)))}
+#quizModal #qzWin .qd-letter,#qzTmN{display:block;line-height:1;text-box:trim-both cap alphabetic}
+#quizModal #qzWin .qz-o .qd-letter{font-size:11px}
+#quizModal #qzWin #qzTmN{transform:translateY(.5px)}
+#quizModal #qzWin .qz-o:is([data-qa="B"],[data-qa="D"]) .qd-letter{transform:translateX(.3px)}
+#quizModal #qzWin .qz-o b{width:20px;height:20px;box-shadow:none}
+@media(max-width:365px){
+    #quizModal #qzWin:has(.qd-bottom) .qz-card{padding-inline:10px}
+    #quizModal #qzWin:has(.qd-bottom) .qz-o{gap:5px;padding-inline:5px!important}
+    #quizModal #qzWin:has(.qd-bottom) .qz-abcd{gap:10px}
+    #quizModal #qzWin:has(.qd-bottom) .qz-curt{flex-wrap:wrap;gap:4px}
+}
+@media(max-width:335px){
+    #quizModal #qzWin:has(.qd-bottom){padding-inline:12px!important}
+}
+@media(max-width:700px){
+    #quizModal #qzWin:has(.qd-path,.qd-bottom){zoom:1;--menu-zoom:1}
+}
+@media(min-width:701px){
+    #quizModal #qzWin:has(.qd-bottom){max-width:460px!important}
+}

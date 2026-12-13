@@ -555,7 +555,7 @@ function qzDailyRewards(d) {
             <span>${label}</span><b aria-label="${paid?'Получено':'Награда'} ${amount} монет">+${amount}${QZ_COIN}</b></div>`;
     }
     const count = Number(!!d.streakBonus) + Number(!!d.perfectBonus);
-    return `<div class="qd-prizes"><header>Ежедневные бонусы<small>Получено ${count} из 2</small></header>
+    return `<div class="qd-prizes"><header>Ежедневные бонусы<small><span>Получено </span>${count} из 2</small></header>
         ${row('fire', QZ_STREAK+' верных ответов подряд', QZ_STREAK_COINS, d.streakBonus)}
         ${row('crown', 'Подход без ошибок', QZ_PERFECT_COINS, d.perfectBonus)}
         ${d.ids.length ? `<div class="qd-total">За ответы и бонусы <b>+${d.earned}${QZ_COIN}</b></div>` : ''}
@@ -611,7 +611,7 @@ function qzRenderReady() {
         ${qzApproach(1,d.res.slice(0,firstSize),firstSize,false,false)}
         ${middle}
         ${qzApproach(2,d.res.slice(firstSize),second?d.limit:qzSizeForLevel(),!second,late)}
-        </div>` + qzDailyRewards(d) + extra + `<div class="qz-btns">${buttons}</div>`;
+        </div>` + qzDailyRewards(d) + extra + `<div class="qz-btns qz-stick">${buttons}</div>`;
     win.scrollTop = 0;
     if (done) qzUpdateCountdown(d);
     if (offer) showAttemptClock(qzRoot);
@@ -724,11 +724,11 @@ function qzRenderQ(reveal, d) {
     const disabled = reveal || QS.phase !== 'answer' ? ' disabled' : '';
     const opts = QZ_LETTERS.map((L, i) => {
         const cls = reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : ' dim') : '';
-        return `<button type="button" class="qz-o${cls}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}"><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</b><span>${q.options[ord[i]]}</span></button>`;
+        return `<button type="button" class="qz-o${cls}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}"><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}"><span class="qd-letter">${L}</span></b><span>${q.options[ord[i]]}</span></button>`;
     }).join('');
-    const balls = QZ_LETTERS.map(L => `<button type="button" class="qz-ball${reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : '') + (L === pickL ? ' picked' : '') : ''}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</button>`).join('');
+    const balls = QZ_LETTERS.map(L => `<button type="button" class="qz-ball${reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : '') + (L === pickL ? ' picked' : '') : ''}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}${qzTxt(L)}"><span class="qd-letter">${L}</span></button>`).join('');
     const C = 2 * Math.PI * 15;
-    const ring = `<div class="qz-tm" id="qzTm"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="qzTmFg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg><i class="fa-solid fa-eye" id="qzTmI"></i><b id="qzTmN"></b></div>`;
+    const ring = `<div class="qz-tm" id="qzTm"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="qzTmFg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg><i class="fa-solid fa-eye" id="qzTmI"></i><b><span id="qzTmN"></span></b></div>`;
     const ok = pickL === corL;
     const accent = ok ? '#58eab8' : '#ff728c';
     const mark = ok ? 'fa-check' : 'fa-xmark';
@@ -743,7 +743,6 @@ function qzRenderQ(reveal, d) {
     const hint = `<div class="qd-hint" id="qzNote">${reveal ? title : 'Прочитай вопрос'}</div>`;
     const win = document.getElementById('qzWin');
     const oldScroll = win.scrollTop;
-    const photoHeight = reveal && body.querySelector('.qp-shot')?.style.height;
     if (reveal) {
         const top = win.getBoundingClientRect().top - qzRoot.getBoundingClientRect().top;
         qzRoot.style.setProperty('--qd-top', Math.max(12,top)+'px');
@@ -759,20 +758,21 @@ function qzRenderQ(reveal, d) {
         <div class="qz-abcd${reveal?' lock':' wait'}" id="qzAbcd">${balls}</div>
         ${feedback}${qzNavRow(reveal)}</div>`;
     if (!reveal) {
-        // На длинных фотовопросах оставляем место для источника и навигации.
-        const shot = body.querySelector('.qp-shot');
-        if (shot) {
-            const available = parseFloat(getComputedStyle(win).maxHeight);
-            const excess = win.scrollHeight + 92 - available;
-            if (excess > 0) shot.style.setProperty('height', Math.max(105, shot.offsetHeight-excess)+'px', 'important');
-        }
         win.style.removeProperty('--qd-lift');
         // Оставляем место под пояснение, не меняя размеры вопроса и кнопок.
         const space = win.getBoundingClientRect().top - qzRoot.getBoundingClientRect().top - 12;
         win.style.setProperty('--qd-lift', Math.max(0, Math.min(space, 40)) / (parseFloat(getComputedStyle(win).zoom) || 1) + 'px');
     }
-    if (photoHeight) body.querySelector('.qp-shot')?.style.setProperty('height',photoHeight,'important');
     win.scrollTop = reveal ? oldScroll : 0;
+    if (!reveal) {
+        // На небольших экранах сразу показываем вопрос и ответы с таймером.
+        // Шапку можно вернуть прокруткой, размер шрифта и высота фото не меняются.
+        const bounds = win.getBoundingClientRect();
+        const cardTop = body.querySelector('.qz-card').getBoundingClientRect().top;
+        const buttonsEnd = body.querySelector('.qz-abcd').getBoundingClientRect().bottom;
+        const delta = Math.min(buttonsEnd - bounds.bottom + 18, cardTop - bounds.top - 10);
+        if (delta > 0) win.scrollTop = delta / (parseFloat(getComputedStyle(win).zoom) || 1);
+    }
     if (reveal) {
         const panel = body.querySelector('.qd-bottom');
         setTimeout(() => {
