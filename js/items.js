@@ -78,7 +78,7 @@ function tokDevScale(c, div, mul) {
 function tokSprite(key, R, hw, hh, paint) {
     let s = __tokSpr.get(key);
     if (s) return s;
-    if (__tokSpr.size > 400) __tokSpr.clear();   // предметы держат ссылку на свою заготовку сами — очистка безопасна
+    if (__tokSpr.size >= 400) __tokSpr.delete(__tokSpr.keys().next().value);
     const c = document.createElement('canvas');
     c.width = Math.max(1, Math.ceil(hw * 2 * R)); c.height = Math.max(1, Math.ceil(hh * 2 * R));
     const g = c.getContext('2d');
@@ -207,15 +207,15 @@ function drawToken(item) {
         ctx.shadowBlur = 9;
         ctx.shadowColor = col;
         ctx.fillStyle = col;
-        ctx.font = '900 16px "Font Awesome 6 Free"';
+        // Оба символа из одного шрифта, с общей оптической осью.
+        ctx.font = '900 17px "Font Awesome 6 Free"';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('\uf56b', -4, -1);
-        
-        ctx.font = '900 13px Onest, sans-serif';
+        ctx.fillText('\uf56b', -8, 0);
+        ctx.font = '900 12px "Font Awesome 6 Free"';
         ctx.fillStyle = '#FFFFFF';
         ctx.shadowColor = '#000'; ctx.shadowBlur = 3;
-        ctx.fillText('∞', 8, 4);
+        ctx.fillText('\uf534', 9, 0);
         ctx.restore();
     } else {
         const oc = TOKEN_OPTICAL[item.type];

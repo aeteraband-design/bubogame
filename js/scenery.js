@@ -379,6 +379,7 @@ function drawCity() {
         updateDrawFireworks();
         if (i===2) drawRouteSky(true);
         else drawRouteLandmark(i);
+        shadeRouteBackground(ctx,i,width,height,stormCover);
         return;
     }
     const key = `${Math.round(height)}|${S.toFixed(2)}|${gfxQuality}|${i}`;
@@ -515,7 +516,8 @@ function drawCity() {
         // окна мягко светятся (ореол из готовой картинки, режим «свет»); в дождь — чуть сильнее, город будто подсвечен
         const wRain = (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.2, 1, stormCover) : 0;
         const wGlow = (li > 0 ? 0.95 : 0.65) * (1 + 1.2 * wRain), wCore = 1.15 + 0.5 * wRain, wPad = li > 0 ? 6 : 4;
-        const glowL = [];
+        const glowL = L.glowBuffer ||= [];
+        let used = 0;
         for (let wl = 0; wl < 2; wl++) { const arr = wl ? L.wrapped : L.windows; if (!arr) continue;   // без склейки массивов каждый кадр (меньше мусора в памяти)
         for (let wi = 0; wi < arr.length; wi++) { const wn = arr[wi];
             const src = wn.twin || wn;
@@ -534,14 +536,18 @@ function drawCity() {
                 }
                 ctx.globalAlpha = Math.min(1, src.a * wCore);
                 ctx.fillRect(sx, y0 + wn.y, wn.w, wn.h);
-                glowL.push(sx, y0 + wn.y, wn.w, wn.h, src.a, src.rgb);
+                if (gfxQuality !== 'low') {
+                    glowL[used++] = sx; glowL[used++] = y0 + wn.y;
+                    glowL[used++] = wn.w; glowL[used++] = wn.h; glowL[used++] = src.a;
+                }
             }
         } }
-        if (glowL.length && gfxQuality !== 'low') {   // ореолы — одним проходом поверх
+        if (used) {   // ореолы — одним проходом поверх
             ctx.globalCompositeOperation = 'lighter';
-            for (let i = 0; i < glowL.length; i += 6) {
+            const glow = winGlowSprite('rgb(255,196,118)');
+            for (let i = 0; i < used; i += 5) {
                 ctx.globalAlpha = Math.min(1, glowL[i + 4] * wGlow);
-                ctx.drawImage(winGlowSprite('rgb(255,196,118)'), glowL[i] - wPad, glowL[i + 1] - wPad, glowL[i + 2] + wPad * 2, glowL[i + 3] + wPad * 2);
+                ctx.drawImage(glow, glowL[i] - wPad, glowL[i + 1] - wPad, glowL[i + 2] + wPad * 2, glowL[i + 3] + wPad * 2);
             }
             ctx.globalCompositeOperation = 'source-over';
         }
@@ -940,13 +946,15 @@ function pipePalette(id,stem,cap){
     });
     return {id,stem,stops,cap,gradients:new Map()};
 }
+const CITY_PIPE_CAP = ['#8c2400','#bc3a00','#f36500','#ff8e24','#d64d00','#8c2400'];
 const PIPE_PALETTES = {
     tutorial:pipePalette('tutorial',
         ['#120224','#260647','#4a0d8a','#7a22d6','#9534ed','#5a1399','#1c0333'],
-        ['#8c2400','#bc3a00','#f36500','#ff8e24','#d64d00','#8c2400']),
+        CITY_PIPE_CAP),
     city:pipePalette('city',
-        ['#130529','#2b0b51','#52109b','#832ee5','#aa50ff','#6520b6','#200639'],
-        ['#802050','#bc336a','#fc6384','#ff9c9b','#e94976','#802050']),
+        // Та же глубина теней и светлота блика, что в пустыне, с фиолетовой основой.
+        ['#1a0d2b','#301555','#572295','#8745d1','#bf8dff','#642aa6','#30124e'],
+        ['#742908','#b84a10','#ff8027','#ffc174','#d65c18','#742908']),
     harbour:pipePalette('harbour',
         ['#210921','#471141','#85285b','#bf4871','#df668c','#93315f','#320a32'],
         ['#853716','#c16022','#ff9d42','#ffdc87','#e48132','#853716']),
@@ -971,7 +979,7 @@ function pipeColors(){
 }
 function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
     // Во время загрузки края оранжевые. При появлении меню все трубы плавно меняют цвет вместе.
-    const orange = !red && (window.__booting ? 1 : window.__logoDrop ? 1 - window.__logoDrop.kp : 0);
+    const orange = !red && pipeColors().cap !== CITY_PIPE_CAP && (window.__booting ? 1 : window.__logoDrop ? 1 - window.__logoDrop.kp : 0);
     if (orange < 1) drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, pipeColors());
     if (orange > 0) {
         const alpha = ctx.globalAlpha;
@@ -980,9 +988,20 @@ function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
         ctx.globalAlpha = alpha;
     }
 }
+// Две заготовки, один и тот же плавный переход для луны и отражения на ободке.
 function drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, palette) {
+    const cold = window.__moonWhite || 0;
+    const alpha = ctx.globalAlpha;
+    if (cold < 1) paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, false);
+    if (cold > 0) {
+        ctx.globalAlpha = alpha * cold;
+        paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, true);
+        ctx.globalAlpha = alpha;
+    }
+}
+function paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, cold) {
     const devR = tokDevScale(ctx), hw = capW / 2 + 1, hh = capH / 2 + 1;
-    const spr = tokSprite(`cap8|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
+    const spr = tokSprite(`cap9|${cold}|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
         g.translate(-(capX + capW / 2), -capH / 2);
         const path = () => {
             g.beginPath();
@@ -1007,14 +1026,17 @@ function drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, palette) {
         rg.addColorStop(0.90, 'rgba(255, 255, 255, 0.24)');
         rg.addColorStop(1.0, 'rgba(255, 255, 255, 0.10)');
         g.fillStyle = cg; path(); g.fill();
-        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : palette === PIPE_PALETTES.tutorial ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = 0.8; g.stroke();
+        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : cold ? '#c6cddd45' : palette.cap === CITY_PIPE_CAP ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = 0.8; g.stroke();
         g.save(); path(); g.clip();
         // лёгкий объём: верх чуть светлее, низ чуть в тени, торцы скруглены, мягкий блик со стороны луны
         // освещение как у самой трубы, только по горизонтали: слева лёгкий фиолетовый засвет и тень, справа блик от луны и засвет у края
         const eg = g.createLinearGradient(capX, 0, capX + capW, 0);
-        eg.addColorStop(0, 'rgba(200, 140, 255, 0.12)'); eg.addColorStop(0.03, 'rgba(200, 140, 255, 0.04)'); eg.addColorStop(0.07, 'rgba(60, 10, 0, 0.14)'); eg.addColorStop(0.2, 'rgba(60, 10, 0, 0)');
-        eg.addColorStop(0.62, 'rgba(255, 240, 210, 0)'); eg.addColorStop(0.74, 'rgba(255, 240, 210, 0.22)'); eg.addColorStop(0.83, 'rgba(255, 240, 210, 0)');
-        eg.addColorStop(0.92, 'rgba(60, 10, 0, 0)'); eg.addColorStop(0.95, 'rgba(60, 10, 0, 0.12)'); eg.addColorStop(0.975, 'rgba(200, 140, 255, 0.08)'); eg.addColorStop(1, 'rgba(200, 140, 255, 0.16)');
+        const shine = cold ? MOON_COL.w.mid : MOON_COL.y.glow;
+        eg.addColorStop(0, shine+'10'); eg.addColorStop(.03, shine+'05');
+        eg.addColorStop(.07,'rgba(60,10,0,.14)'); eg.addColorStop(.2,'transparent');
+        eg.addColorStop(.62,'transparent'); eg.addColorStop(.74,shine+(cold?'26':'38')); eg.addColorStop(.83,'transparent');
+        eg.addColorStop(.92,'transparent'); eg.addColorStop(.95,'rgba(60,10,0,.12)');
+        eg.addColorStop(.975,shine+'14'); eg.addColorStop(1,shine+'29');
         g.fillStyle = eg; g.fillRect(capX - 1, -1, capW + 2, capH + 2);
         g.strokeStyle = rg; g.lineWidth = 1.8;
         g.beginPath(); g.moveTo(capX - 2, rimY); g.lineTo(capX + capW + 2, rimY); g.stroke();
@@ -1031,7 +1053,7 @@ function pipeStemCol(f, k, a) {   // цвет трубы в точке f (0..1 �
     const c = (j) => { const v = (A[j] + (B[j] - A[j]) * t) * k; return Math.round(Math.min(255, k > 1 ? v + (k - 1) * 40 : v)); };
     return `rgba(${c(1)}, ${c(2)}, ${c(3)}, ${a === undefined ? 1 : a})`;
 }
-function drawPipeSeam(pw, y) {
+function pipeSeamSprite(pw) {
     const devR = tokDevScale(ctx);
     const spr = tokSprite(`seam6|${pipeColors().id}|${pw}|${devR}`, devR, pw / 2 + 0.5, 7, (g) => {
         g.translate(-pw / 2, 0);
@@ -1053,11 +1075,59 @@ function drawPipeSeam(pw, y) {
             }
         }
     });
-    ctx.drawImage(spr.c, pw / 2 + spr.x, y + spr.y, spr.w, spr.h);
+    return spr;
 }
 // Верхний край каждой шляпки находится в системе координат трубы.
 // Сугроб растёт внутрь шляпки и не сужает видимый проём.
 const snowCaps=[];
+// Напыление рисуется внутрь обода, чтобы не менять видимую ширину прохода.
+const jetIceSprites = [];
+function drawJetIce(pipe, x, upper, lower, w, capH, heat) {
+    const opacity = Math.min(1, (SNOWJET.SEC * 60 - snowJetTime) / 30, snowJetTime / 48) * (1 - heat);
+    if (opacity <= 0) return;
+    ctx.save();
+    ctx.globalAlpha *= opacity * .77;
+    for (let side = 0; side < 2; side++) {
+        const key = (Math.floor(pipe.top / 11) + side) % 4;
+        const ice = jetIceSprites[key] ||= makeSprite(100, 84, 3, g => {
+            const rng = cityRng(137 + key);
+            const fade = g.createLinearGradient(0, 0, 0, 84);
+            fade.addColorStop(0, '#d9ffffdc');
+            fade.addColorStop(.26, '#85d8ff99');
+            fade.addColorStop(.5, '#a4ebff44');
+            fade.addColorStop(1, '#93dfff00');
+            g.fillStyle = fade;
+            g.fillRect(5, 15, 90, 69);
+            for (let j = 0; j < 54; j++) {
+                const px = 7 + rng() * 86, py = 19 + rng() ** 2 * 57;
+                g.fillStyle = 'rgba(230,255,255,' + (.6 * (1 - py / 80)) + ')';
+                g.beginPath();
+                g.arc(px, py, .3 + rng() * 1.15, 0, Math.PI * 2);
+                g.fill();
+            }
+            g.beginPath(); g.roundRect(0, 0, 100, 19, 6); g.clip();
+            g.fillStyle = fade; g.fillRect(0, 0, 100, 19);
+            for (let j = 0; j < 100;) {
+                const d = 4 + rng() * 9, peak = 5 + rng() * 9;
+                g.fillStyle = '#668dd588';
+                g.beginPath(); g.moveTo(j, 2); g.lineTo(j + d * .42, peak); g.lineTo(j + d, 2); g.fill();
+                g.fillStyle = '#e9ffffbc';
+                g.beginPath(); g.moveTo(j, 2); g.lineTo(j + d * .42, peak); g.lineTo(j + d * .28, 2); g.fill();
+                j += d;
+            }
+            g.fillStyle = '#f5ffff';
+            g.beginPath(); g.moveTo(0, 0); g.lineTo(100, 0); g.lineTo(100, 5);
+            for (let j = 100; j > 0; j -= 5) g.quadraticCurveTo(j - 2, 4 + rng() * 6, j - 5, 3 + rng() * 3);
+            g.fill();
+        });
+        ctx.save();
+        ctx.translate(x, side ? lower : upper + capH);
+        if (!side) ctx.scale(1,-1);
+        ctx.drawImage(ice, 0, 0, w, 84);
+        ctx.restore();
+    }
+    ctx.restore();
+}
 function drawPipeSnow(pipe, x, top, bottom, w, hot) {
     const layer=Math.min(1,STORM.wet*1.35)*(1-Math.min(1,hot*1.3));
     if(layer<.02)return;
@@ -1118,38 +1188,44 @@ function drawPipe(pipe) {
         const bs = ctx.createLinearGradient(0, 0, 0, 5);    // тень под нижней шляпкой
         bs.addColorStop(0, 'rgba(10, 1, 20, 0.35)');
         bs.addColorStop(1, 'transparent');
-        // объём: луна светит справа сверху — узкий мягкий блик справа и затенение левого края
-        const vol = ctx.createLinearGradient(0, 0, pipe.width, 0);
-        vol.addColorStop(0, 'rgba(190, 130, 255, 0.09)'); vol.addColorStop(0.028, 'rgba(180, 120, 255, 0.04)'); vol.addColorStop(0.06, 'rgba(8, 0, 20, 0.1)'); vol.addColorStop(0.15, 'rgba(8, 0, 20, 0)');   // слева — совсем лёгкий фиолетовый засвет у края
-        vol.addColorStop(0.64, 'rgba(255, 240, 255, 0)'); vol.addColorStop(0.75, 'rgba(255, 240, 255, 0.2)'); vol.addColorStop(0.83, 'rgba(255, 240, 255, 0)');
-        vol.addColorStop(0.925, 'rgba(8, 0, 20, 0)'); vol.addColorStop(0.94, 'rgba(8, 0, 20, 0.12)'); vol.addColorStop(0.965, 'rgba(180, 120, 255, 0.07)'); vol.addColorStop(1, 'rgba(190, 130, 255, 0.15)');   // справа — засвет, как был слева (со стороны луны)
-        pgc={stem:sg,top:ts,bot:bs,vol,
-            left:tutorialSession?'rgba(147, 51, 234, 0.22)':palette.stem[4]+'50',
-            right:tutorialSession?'rgba(192, 132, 252, 0.26)':palette.cap[3]+'59'};
+        // Слева рассеянный свет слабее. При смене погоды меняется только его цвет.
+        function reflection(color) {
+            const g=ctx.createLinearGradient(0,0,pipe.width,0);
+            g.addColorStop(0,color+'0C'); g.addColorStop(.028,color+'05');
+            g.addColorStop(.06,'rgba(8,0,20,.1)'); g.addColorStop(.15,'transparent');
+            g.addColorStop(.64,'transparent'); g.addColorStop(.75,color+'33'); g.addColorStop(.83,'transparent');
+            g.addColorStop(.925,'transparent'); g.addColorStop(.94,'rgba(8,0,20,.12)');
+            g.addColorStop(.965,color+'12'); g.addColorStop(1,color+'26');
+            return g;
+        }
+        pgc={stem:sg,top:ts,bot:bs,sun:reflection(MOON_COL.y.glow),rain:reflection(MOON_COL.w.mid)};
         palette.gradients.set(pipe.width,pgc);
     }
-    const stemGrad = pgc.stem;
-
+    const moonWhite=window.__moonWhite || 0;
+    const alpha=ctx.globalAlpha;
+    let seam;
+    function paintStem(y,h,firstSeam,step) {
+        ctx.fillStyle=pgc.stem;
+        ctx.fillRect(0,y,pipe.width,h);
+        function light(grad, color, weight) {
+            if (weight<=0) return;
+            ctx.globalAlpha=alpha*weight;
+            ctx.fillStyle=grad;
+            ctx.fillRect(0,y,pipe.width,h);
+            ctx.fillStyle=color+'0B'; ctx.fillRect(0,y,.8,h);
+            ctx.fillStyle=color+'24'; ctx.fillRect(pipe.width-.8,y,.8,h);
+        }
+        light(pgc.sun, MOON_COL.y.glow, 1-moonWhite);
+        light(pgc.rain, MOON_COL.w.mid, moonWhite * .72);
+        ctx.globalAlpha=alpha;
+        for (let sy=firstSeam; sy>y-6 && sy<y+h+6; sy+=step) {
+            seam ||= pipeSeamSprite(pipe.width);
+            ctx.drawImage(seam.c, pipe.width / 2 + seam.x, sy + seam.y, seam.w, seam.h);
+        }
+    }
     const topStemH = Math.max(0, effectiveTop - capH + 2);
-    ctx.fillStyle = stemGrad;
-    const pOv = camZoom < 0.999 ? Math.ceil(height * (1 - camZoom) * 0.6) + 4 : 0;   // запас за краем — только при отдалении камеры
-    ctx.fillRect(0, -pOv, pipe.width, topStemH + pOv);
-    ctx.fillStyle = pgc.vol; ctx.fillRect(0, -pOv, pipe.width, topStemH + pOv);
-    for (let sy = topStemH - PIPE_SEAM_STEP; sy > -pOv - 6; sy -= PIPE_SEAM_STEP) drawPipeSeam(pipe.width, sy);   // поперечные швы на болтах
-
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = pgc.left;   // слева приглушён, в тон трубе
-    ctx.beginPath();
-    ctx.moveTo(0 + 0.4, -pOv);
-    ctx.lineTo(0 + 0.4, topStemH);
-    ctx.stroke();
-
-    ctx.strokeStyle = pgc.right;   // справа приглушён сильнее, но всё равно светлее левого и ближе к цвету трубы
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(0 + pipe.width - 0.4, -pOv);
-    ctx.lineTo(0 + pipe.width - 0.4, topStemH);
-    ctx.stroke();
+    const pOv = camZoom < .999 ? Math.ceil(height * (1 - camZoom) * .6) + 4 : 0;
+    paintStem(-pOv,topStemH+pOv,topStemH-PIPE_SEAM_STEP,-PIPE_SEAM_STEP);
 
     const topCapY = effectiveTop - capH;
     ctx.save(); ctx.translate(0, topCapY);
@@ -1165,24 +1241,7 @@ function drawPipe(pipe) {
     const bottomStemY = bottomY + capH - 2;
     const bottomStemH = Math.max(0, effectiveBottom - capH + 2);
 
-    ctx.fillStyle = stemGrad;
-    ctx.fillRect(0, bottomStemY, pipe.width, bottomStemH + pOv);
-    ctx.fillStyle = pgc.vol; ctx.fillRect(0, bottomStemY, pipe.width, bottomStemH + pOv);
-    for (let sy = bottomStemY + PIPE_SEAM_STEP; sy < height + pOv + 6; sy += PIPE_SEAM_STEP) drawPipeSeam(pipe.width, sy);
-
-    ctx.lineWidth = 0.8;
-    ctx.strokeStyle = pgc.left;   // слева приглушён, в тон трубе
-    ctx.beginPath();
-    ctx.moveTo(0 + 0.4, bottomStemY);
-    ctx.lineTo(0 + 0.4, height + pOv);
-    ctx.stroke();
-
-    ctx.strokeStyle = pgc.right;   // справа приглушён сильнее, но всё равно светлее левого и ближе к цвету трубы
-    ctx.lineWidth = 0.8;
-    ctx.beginPath();
-    ctx.moveTo(0 + pipe.width - 0.4, bottomStemY);
-    ctx.lineTo(0 + pipe.width - 0.4, height + pOv);
-    ctx.stroke();
+    paintStem(bottomStemY,bottomStemH+pOv,bottomStemY+PIPE_SEAM_STEP,PIPE_SEAM_STEP);
 
     ctx.save(); ctx.translate(0, bottomY + capH);
     ctx.fillStyle = pgc.bot;
@@ -1208,7 +1267,10 @@ function drawPipe(pipe) {
         ctx.globalAlpha = 1;
     }
 
-    if(citySnow()) drawPipeSnow(pipe,capX,topCapY,bottomY,capW,redK);
+    if (citySnow()) {
+        drawPipeSnow(pipe,capX,topCapY,bottomY,capW,redK);
+        if (snowJetTime > 0) drawJetIce(pipe,capX,topCapY,bottomY,capW,capH,redK);
+    }
     // капельки дождя на верхней грани обеих шляпок (у верхней трубы шляпка перевёрнута — капли всё равно сверху)
     if ((!citySnow() && STORM.wet > 0.03) || pipe._wet > 0.03 || (typeof waterPipeWet === 'function' && waterPipeWet() > 0.03) || (pipe._w && (pipe._w.beads.length || pipe._w.sp.length || pipe._w.drip))) pipeWater(pipe, effectiveTop, topCapY, bottomY, capX, capW);
 

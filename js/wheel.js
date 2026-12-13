@@ -2,30 +2,45 @@
 
 // ===================== РУЛЕТКА ПРИЗОВ: окно в стиле остальных меню =====================
 const RL_SPIN_T = 15, RL_FAST_T = 2.5;     // вращение ≈15 с: 2,5 с на полной скорости, потом долгое плавное торможение — в конце лента медленно доползает до приза
-// w — вес выпадения (на 100 000 условных шансов): командные призы выпадают совсем редко
+// Веса на 100 000 исходов. Ограничения запаса не увеличивают шанс попытки или проходки.
+function rwCoins(n,w) {
+    return {icon:'fa-coins',col:'#FFC53D',w,card:String(n),cardSub:'монет',coins:n,
+        title:n+' МОНЕТ',sub:'Монеты',desc:'Можно потратить в лавке на помощь в полёте или новый облик.'};
+}
+function rwStock(key,name,icon,col,w) {
+    return {icon,col,w,inv:key,card:name,cardSub:'в запас',title:name.toUpperCase(),sub:'В запас',
+        desc:'Один заряд в запас. Включи его кнопкой сбоку во время полёта.'};
+}
 const RL_PRIZES = {
-    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 16000, card: '+20', cardSub: 'к запасу сил',
+    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 9500, card: '+20', cardSub: 'к запасу сил',
                title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20 до конца попытки.' },
-    hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 14000, card: '6 ЖИЗНЕЙ', cardSub: 'до конца<br>попытки',
+    hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 4000, card: '6 ЖИЗНЕЙ', cardSub: 'до конца<br>попытки',
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
-    life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 22000, card: '+1', cardSub: 'жизнь',
+    life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 4400, card: '+1', cardSub: 'жизнь',
                title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
-    coins:   { icon: 'fa-coins', col: '#FFC53D', w: 5000, card: '300', cardSub: 'монет', coins: 300,
-               title: '300 МОНЕТ', sub: 'Редкий приз', desc: '300 монет на покупки в лавке.' },
-    a1:      { icon: 'fa-rotate-right', col: '#FE7600', w: 30000, card: '+1', cardSub: 'попытка', attempts: 1,
+    coins100:rwCoins(100,19000),
+    coins150:rwCoins(150,17000),
+    coins:rwCoins(300,6000),
+    shield:rwStock('shield','Щит','fa-shield-halved','#4ADE80',12000),
+    speed:rwStock('speed','Ускорение','fa-bolt','#FACC15',5000),
+    slow:rwStock('slow','Замедление','fa-hourglass-half','#38BDF8',6000),
+    shazam:rwStock('shazam','ШАЗАМ','fa-bolt-lightning','#FF7A00',7000),
+    a1:      { icon: 'fa-rotate-right', col: '#FE7600', w: 10000, card: '+1', cardSub: 'попытка', attempts: 1,
                title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Ещё одна попытка на сегодня.' },
-    bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 1000, card: '1 000 ₽', cardSub: 'сертификат<br>в бар',
+    bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 70, card: '1 000 ₽', cardSub: 'сертификат<br>в бар',
                title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1 000 ₽', desc: 'Сертификат в бар на 1 000 ₽. Пока только карточка в истории.' },
-    pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 250, card: 'ПРОХОДКА', cardSub: 'на 1<br>человека',
+    pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 22, card: 'ПРОХОДКА', cardSub: 'на 1<br>человека',
                title: 'ПРОХОДКА НА 1 ЧЕЛОВЕКА', sub: 'Очень редкий приз', desc: 'Проходка на одного. Пока только карточка в истории.' },
-    pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 25, card: 'ПРОХОДКА', cardSub: 'на 4 человека<br>в команде',
+    pass4:   { icon: 'fa-ticket', col: '#38BDF8', w: 5, card: 'ПРОХОДКА', cardSub: 'на 4 человека<br>в команде',
                title: 'ПРОХОДКА НА 4 ЧЕЛОВЕКА', sub: 'Сверхредкий приз · 4 человека в команде', desc: 'Проходка на четверых. Пока только карточка в истории.' },
     passTeam:{ icon: 'fa-ticket', col: '#A3E635', w: 1, card: 'ПРОХОДКА', cardSub: 'на всю<br>команду',
                title: 'ПРОХОДКА НА ВСЮ КОМАНДУ', sub: 'Легендарный приз', desc: 'Проходка на всю команду. Пока только карточка в истории.' },
-    discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 3, card: '−50%', cardSub: 'скидка на<br>всю команду',
+    discTeam:{ icon: 'fa-ticket', col: '#A78BFA', w: 2, card: '−50%', cardSub: 'скидка на<br>всю команду',
                title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% для команды. Пока только карточка в истории.' }
 };
-const RL_PATTERN = ['a1', 'hearts', 'bar', 'life', 'coins', 'pass', 'stamina', 'a1', 'pass4', 'life', 'discTeam', 'hearts', 'coins', 'a1', 'stamina', 'passTeam', 'life', 'bar'];
+const RL_PATTERN = ['coins100','shield','hearts','bar','coins150','speed','life','pass',
+    'stamina','coins','shazam','a1','pass4','slow','coins100','discTeam','shield',
+    'coins150','stamina','passTeam','coins','a1'];
 const RW_GAP = 14;     // промежуток между карточками
 const rw = { spinning: false, prize: null, pos: 0, pitch: 130, cw: 120, pool: [], N: 0, vw: 300, drag: null, vel: 0, resumeAt: 0, idleRAF: 0, lastT: 0 };
 const rwEl = (id) => document.getElementById(id);
@@ -41,42 +56,77 @@ function rwUpdateUI() {
     if (spin && lbl && !rw.spinning) { spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ПОПЫТОК ВРАЩЕНИЯ'; }
     const later = rwEl('rwLaterLabel'); if (later) later.innerText = 'В ГЛАВНОЕ МЕНЮ';
 }
-function rwPickPrize() {
-    // сердечные призы не выпадают, когда уже всё полно: +1 жизнь — при полных сердцах, «6 жизней» — если максимум уже 6
-    const keys = Object.keys(RL_PRIZES).filter(k => !((k === 'life' && lives >= maxLives) || (k === 'hearts' && !canGrantSixHearts()))), total = keys.reduce((a, k) => a + RL_PRIZES[k].w, 0);
-    let r = Math.random() * total;
-    for (const k of keys) { if (r < RL_PRIZES[k].w) return k; r -= RL_PRIZES[k].w; }
-    return keys[0];
+// Недоступный приз меняется на монеты до вращения. История и анимация показывают итог.
+function rwAvailablePrize(key) {
+    const p = RL_PRIZES[key];
+    if (key === 'life' && (lives<=.5 ? startLives : lives) >= maxLives) return 'coins100';
+    if (key === 'hearts' && !canGrantSixHearts()) return 'coins';
+    if (key === 'a1' && attempts>=99) return 'coins';
+    if (key === 'stamina' && maxStamina>=200) return 'coins150';
+    if (p.inv && invCount(p.inv)>=INV_MAX) {
+        return key==='shazam' ? 'coins' : key==='shield' ? 'coins150' : 'coins100';
+    }
+    return key;
 }
-function rwCardInner(k) { const p = RL_PRIZES[k]; return `<div class="rw-flip"><div class="rw-front"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div><div class="rw-back-face"><div class="rw-back-txt">${p.desc}</div></div></div>`; }
+function rwPickPrize() {
+    const keys = Object.keys(RL_PRIZES);
+    let r = Math.random() * keys.reduce((a,k)=>a+RL_PRIZES[k].w,0);
+    for (const k of keys) {
+        r -= RL_PRIZES[k].w;
+        if (r<0) return rwAvailablePrize(k);
+    }
+    return 'coins100';
+}
+const rwDetails = {
+    shield:'Удар о трубу отбросит сову, но сердца останутся целы.',
+    speed:'Лети на 30% быстрее. Между трубами станет больше места.',
+    slow:'Замедли полёт на 30%, чтобы точнее пройти узкий просвет.',
+    shazam:'Пролетай сквозь трубы и притягивай значки на двойной скорости.',
+    life:'Восстанови одно сердце и продолжай полёт с запасом.',
+    hearts:'Начни с шестью сердцами. Остаток перейдёт на следующую карту.',
+    stamina:'Полный запас сил и ещё 20 до конца попытки.',
+    a1:'Если разобьёшься, сможешь ещё раз взлететь сегодня.',
+    coins100:'Хватит на ускорение или замедление в лавке.',
+    coins150:'Можно взять щит в лавке. Ещё 30 монет останется.',
+    coins:'Хватит на ШАЗАМ в лавке. В запасе останется 60 монет.'
+};
+function rwCardInner(k) {
+    const p = RL_PRIZES[k];
+    const info = rwPhysical(k) ? (k==='bar'?'1 000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Пока доступна только карточка в истории.' : rwDetails[k];
+    return `<div class="rw-flip">
+        <div class="rw-front"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
+        <div class="rw-back-face">
+            <div class="rw-seal"><i class="fa-solid ${p.icon}"></i></div>
+            <strong>${rwTitles[k]}</strong>
+            <div class="rw-back-txt">${info}</div>
+        </div></div>`;
+}
 function rwCardStyle(k) { const c = RL_PRIZES[k].col; return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
 function rwLayout() {
     const reel = rwEl('rwReel'), win = rwEl('rwWindow'); if (!reel || !win) return;
     const zoom = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);
     const total = ((container.clientHeight || window.innerHeight) - 24) / zoom;
-    // окно невысокое, по содержимому; лента — компактной высоты; блоки разделены отступами 30px (на очень низких экранах до 22px)
-    // лента с карточками забирает всю свободную высоту окна и «резинится»: при изменении высоты экрана карточки сразу подстраиваются
+    win.classList.toggle('rw-short', total < 610);
     const gapPx = total < 640 ? 14 : 18;
     win.style.setProperty('--rw-gap', gapPx + 'px');
     win.style.height = 'auto'; reel.style.height = '0px';
     const others = win.offsetHeight;
-    const W = reel.clientWidth || 280; rw.vw = W;
+    const oldW = rw.vw, W = reel.clientWidth || 280; rw.vw = W;
     const pad = RW_GAP * 1.2;
-    const freeH = Math.max(150, total - others - 8);
-    // ширина карточки — чтобы в ленте было видно ~2 карточки; высота — сколько позволяет экран (карточка может быть чуть вытянутой)
-    // лента компактная: карточки не вытягиваются на всю высоту, а свободное место делится поровну сверху и снизу (как в окне победы)
-    const cap = Math.min(190, 132 + Math.max(0, W - 360) * 0.25);   // окно шире (ПК) — карточки и лента крупнее и выше
-    let cw = Math.max(76, Math.min(W / 2.1, (freeH - pad * 2) / 1.3, cap));   // карточки не раздуваются: окно по высоте содержимого
-    let ch = cw * 1.3;
+    // Добавляем до 20% высоты окна за счёт ленты. Пропорции приза постоянны.
+    const baseWidth = Math.min(W / 2.1, 190, 132 + Math.max(0, W - 360) * .25);
+    const fixed = others + pad * 2;
+    const target = 1.2 * (fixed + baseWidth * 1.3) - fixed;
+    const ch = Math.max(160, Math.min(target, total - fixed - 6, W * .91));
+    const cw = ch / 1.3;
     const reelH = ch + pad * 2;
     reel.style.height = reelH.toFixed(1) + 'px';
     const cwd = cw * 0.9;
     reel.style.setProperty('--cw', cw.toFixed(1) + 'px'); reel.style.setProperty('--cwd', cwd.toFixed(1) + 'px'); reel.style.setProperty('--ch', ch.toFixed(1) + 'px');
     rw.ch = ch;
-    const old = rw.pitch; rw.cw = cwd; rw.pitch = cwd + RW_GAP;
-    if (!rw.spinning && old > 0) rw.pos *= rw.pitch / old;
-    // окно на всю высоту экрана; блок «заголовок … счётчик попыток» стоит по центру между верхом окна и кнопкой «Крутить» (auto-отступы в стилях)
-    // окно — по высоте содержимого (как вопросы); если не помещается — ограничено экраном и листается
+    const old = rw.pitch;
+    rw.cw = cwd; rw.pitch = cwd + RW_GAP;
+    if (!rw.spinning && old > 0) rw.pos = (rw.pos + oldW/2) * rw.pitch / old - W/2;
     win.style.height = 'auto';
     win.style.justifyContent = 'flex-start';
     const headPad = parseFloat(getComputedStyle(win.querySelector('.rwp-head') || win).paddingTop) || 0;
@@ -151,13 +201,19 @@ function rwSyncWheel(pos) {
 }
 function rwUpdateFocus(pos) {
     const el = rwCenterSlot(pos);
-    if (el !== rw.focusEl) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus', 'rw-flipped'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
+    if (el !== rw.focusEl || el && !el.classList.contains('rw-focus')) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus', 'rw-flipped'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
 }
 function rwCenterSlot(pos) {
     const idx = Math.floor((pos + rw.vw / 2) / rw.pitch), N = rw.N;
     return rw.pool[((idx % N) + N) % N] || null;
 }
 // Лента сама очень медленно ползёт влево; её можно прокрутить пальцем или курсором
+function rwUnflip() {
+    clearTimeout(rw.flipTimer);
+    rw.snap = null;
+    rw.pool.forEach(card => card.classList.remove('rw-flipped'));
+    rwEl('rwReel').classList.remove('rw-reading');
+}
 function rwIdleLoop(ts) {
     rw.idleRAF = 0;
     const m = rwEl('rouletteModal');
@@ -166,7 +222,11 @@ function rwIdleLoop(ts) {
     if (rw.wave && performance.now() - rw.wave.t0 > rw.wave.dur) rw.wave = null;
     if (!rw.wave && !rw.drag && ts > (rw.nextWave || 0)) { rw.wave = { t0: performance.now(), dur: 2600 }; rw.nextWave = ts + 6000 + Math.random() * 5000; }   // волна раз в 6–11 секунд
     if (!rw.drag) {
-        if (Math.abs(rw.vel) > 8) { rw.pos += rw.vel * dt / 1000; rw.vel *= Math.pow(0.05, dt / 1000); }
+        if (rw.snap) {
+            const t = Math.min(1, Math.max(0, (ts - rw.snap.start) / 240));
+            rw.pos = (rw.snap.index + .5) * rw.pitch - rw.vw / 2 + rw.snap.delta * (1-t)**3;
+            if (t===1) rw.snap = null;
+        } else if (Math.abs(rw.vel) > 8) { rw.pos += rw.vel * dt / 1000; rw.vel *= Math.pow(0.05, dt / 1000); }
         else { rw.vel = 0; if (ts > rw.resumeAt) rw.pos += 16 * dt / 1000; }
         rwRender(rw.pos);
     }
@@ -179,6 +239,7 @@ function openRoulette(opts) {
     AudioFX.resume();
     const vic = rwEl('rwVictory');
     if (vic) vic.classList.toggle('hidden', !(opts && opts.victory));
+    rwUnflip();
     rw.spinning = false; rw.prize = null; rw.drag = null; rw.vel = 0;
     const res = rwEl('rwResult'); if (res) res.classList.add('hidden');
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
@@ -210,6 +271,7 @@ function spinRoulette() {
     if (route.pending) route.prize = prizeKey;
     route.draw = {key:prizeKey,at:Date.now(),city:route.pendingId};
     StorageManager.save();
+    rwUnflip();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
     { const w = rwEl('rwWindow'); if (w) w.classList.add('rw-is-spinning'); }
     const spin = rwEl('rwSpinBtn'), lbl = rwEl('rwSpinLabel'), sub2 = rwEl('rwSpinSub');
@@ -268,7 +330,8 @@ const rwPhysical = key => ['pass','pass4','passTeam','bar','discTeam'].includes(
 const rwTitles = {
     pass:'Проходка на одного', pass4:'Проходка на четверых', passTeam:'Проходка на всю команду',
     bar:'Сертификат в бар', discTeam:'Скидка для команды', life:'+1 жизнь', hearts:'6 жизней',
-    coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
+    shield:'Щит', speed:'Ускорение', slow:'Замедление', shazam:'ШАЗАМ',
+    coins100:'100 монет', coins150:'150 монет', coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
 };
 function rwDate(at) {
     return new Date(at).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -287,12 +350,11 @@ function rwPresent(record, archived=false) {
         life:'Одно дополнительное сердце для полёта.',
         stamina:'Запас сил вырастет на 20 и сразу заполнится. Бонус останется на всех картах до конца попытки.',
         a1:'Ещё один полёт сегодня. Собранные вопросы останутся с тобой.',
-        coins:'Можно потратить в лавке на помощь в полёте или новый облик.',
         hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся на всех картах до конца попытки.'
     };
     const extra = key==='bar' ? '1 000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
-        archived ? 'Бонус начислен в момент получения.' : description[key];
+        archived ? 'Бонус начислен в момент получения.' : description[key] || p.desc;
     card.innerHTML = `<div class="pr-kicker">${archived?'Из истории выигрышей':'Твой выигрыш'}</div>
         ${rwArtwork(key)}
         <h2 id="prTitle">${rwTitles[key]}</h2>
@@ -338,7 +400,8 @@ function claimRoulettePrize() {
     if (!key) return;
     const p = RL_PRIZES[key];
     if (!route.draw || route.draw.key!==key) return;
-    if (p.attempts) { attempts += p.attempts; updateAttemptsHUD(); }
+    if (p.attempts) { attempts += p.attempts; zeroDay=''; updateAttemptsHUD(); }
+    if (p.inv) invAdd(p.inv);
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
     if (key === 'hearts' || key === 'life') {
@@ -381,6 +444,9 @@ function initRouletteUI() {
         const zoom = () => Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);
         vp.addEventListener('pointerdown', (e) => {
             if (rw.spinning || rw.prize) return;
+            if (e.isPrimary===false || e.button!==0) return;
+            rw.snap = null;
+            rw.moved = false;
             try { vp.setPointerCapture(e.pointerId); } catch (err) {}
             rw.drag = { x: e.clientX, pos: rw.pos, lastX: e.clientX, lastT: performance.now(), z: zoom() }; rw.vel = 0;
             vp.classList.add('rw-grab'); rwStartIdle();
@@ -388,6 +454,8 @@ function initRouletteUI() {
         vp.addEventListener('pointermove', (e) => {
             const d = rw.drag; if (!d) return;
             const now = performance.now();
+            if (!rw.moved && Math.abs(e.clientX-d.x)<6) return;
+            if (!rw.moved) { rw.moved=true; rwUnflip(); }
             rw.pos = d.pos - (e.clientX - d.x) / d.z;
             const dtm = Math.max(1, now - d.lastT);
             rw.vel = rw.vel * 0.6 + ((d.lastX - e.clientX) / d.z / dtm * 1000) * 0.4;
@@ -403,13 +471,19 @@ function initRouletteUI() {
         vp.addEventListener('pointerup', endDrag); vp.addEventListener('pointercancel', endDrag); vp.addEventListener('lostpointercapture', endDrag);
         vp.addEventListener('click', (e) => {
             rw.lastInteract = performance.now();
-            const card = e.target && e.target.closest && e.target.closest('.rw-card');
-            if (card && !rw.spinning && !rw.prize) {
-                const on = !card.classList.contains('rw-flipped');
-                card.classList.toggle('rw-flipped', on);
-                clearTimeout(card._flipT);
-                if (on) { card._flipT = setTimeout(() => card.classList.remove('rw-flipped'), 4000); rw.resumeAt = performance.now() + 4600; }   // сама свернётся через 4 с; лента пока стоит
-            }
+            if (rw.moved || rw.spinning || rw.prize) return;
+            // После захвата указателя браузер может отправить click самой ленте.
+            const card = document.elementFromPoint(e.clientX,e.clientY)?.closest('.rw-card');
+            if (!card || !vp.contains(card)) return;
+            const on = !card.classList.contains('rw-flipped');
+            rwUnflip();
+            if (!on) return;
+            const now = performance.now();
+            rw.vel=0; rw.wave=null; rw.resumeAt=now+7700; rw.nextWave=rw.resumeAt+800;
+            rw.snap={start:now,index:card._idx,delta:rw.pos+rw.vw/2-(card._idx+.5)*rw.pitch};
+            card.classList.add('rw-flipped');
+            vp.classList.add('rw-reading');
+            rw.flipTimer=setTimeout(rwUnflip,7000);
         });
         vp.addEventListener('pointerdown', () => { rw.lastInteract = performance.now(); });
     }

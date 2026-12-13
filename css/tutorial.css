@@ -8,7 +8,7 @@
     visibility: hidden;
 }
 #tutorialFrame.ready { visibility: visible; }
-.needs-tutorial :is(#startBtn, #menuGoalCard, #understoodRulesBtn) { display: none !important; }
+.needs-tutorial :is(#startBtn, #understoodRulesBtn) { display: none !important; }
 .tutorial-flight #bottomHud { visibility: hidden; }
 .tutorial-flight #scoreBadge { display: none; }
 #tutorialOverlay {

@@ -580,6 +580,19 @@ const AudioFX = {
             this._toneSweep(t + 0.32, 0.5, 784, 784, 3000, 1800, 0.028, 'triangle', 0.08);
         } catch (e) {}
     },
+    playSnowJetStart() {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const t = this.ctx.currentTime + 0.02;
+        this._noiseBand(t, 1.24, 430, 2050, 1.2, .125, .52);
+        this._noiseBand(t + .18, .98, 1250, 3450, 2, .042, .42);
+        this._toneSweep(t + .09, .88, 440, 880, 1300, 2200, .018, 'sine', .55);
+    },
+    playSnowJetEnd() {
+        if (!this.ctx || this.ctx.state !== 'running') return;
+        const t = this.ctx.currentTime + 0.02;
+        this._noiseBand(t, 1.06, 2000, 370, 1.2, .092, .12);
+        this._toneSweep(t, .73, 880, 440, 2100, 900, .016, 'sine', .14);
+    },
     playWaterStart() {    // «Водонапор» включился: в трубах зашумела вода — нарастающий плеск и бульканье
         try {
             if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime + 0.02;

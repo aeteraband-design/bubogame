@@ -1,6 +1,17 @@
 // Панорамы для карты и полёта. Рисуем один раз, в игре прокручиваем готовый слой.
 const cityPictures = new Map();
-const PORT_SKY = ['#141040','#6B347D','#FF876F'];
+const PORT_SKY = ['#141040','#622F75','#F47F6E'];
+// Тени нужны только при ясном небе. В непогоду фон уже тонирует stormGrade.
+const NIGHT_SHADE = {harbour:.12, north:.11, forest:.08, jungle:.115};
+function shadeRouteBackground(g,index,w,h,cover) {
+    const shade=NIGHT_SHADE[CITIES[index]?.id];
+    if (!shade || cover>=1) return;
+    g.save();
+    g.globalAlpha=shade*(1-cover);
+    g.fillStyle='#0a0626';
+    g.fillRect(0,0,w,h);
+    g.restore();
+}
 const PIER_TOP = 192; // самый верхний луч маяка вместе с ореолом начинается с y=199
 let portGradient, portHeight, portColors;
 function cityPicture(index, preview=false, mountains=false) {
@@ -101,6 +112,7 @@ function cityPicture(index, preview=false, mountains=false) {
             for(const b of layer.beacons)dot(b.x,y+b.y,2.4,'#FF6961');
         }
     }
+    if(preview) shadeRouteBackground(g,index,c.width,c.height,0);
     cityPictures.set(key,c);
     return c;
 }

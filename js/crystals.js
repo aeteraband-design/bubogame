@@ -3,35 +3,49 @@
 // из верхней трубы вниз или из нижней вверх, пролетают проём и уходят в противоположную трубу. Вылетают случайно, раз за разом —
 // в них можно врезаться. Сколько одновременно летит в одной трубе — по сложности: Суперлайт/Лайт — 1, Медиум/Медиум+ — 2, Хард/Хард+ — 3
 // (дорожки на равном расстоянии по ширине трубы). Попадание снимает пол-жизни. Щит отбивает, ШАЗАМ сдувает.
-// Общий график огня и воды хранится отдельно для каждой темы.
+// Общий график огня, воды и снега хранится отдельно для каждой темы.
 const CRYSTAL = { SEC: 10, GAP: [[80, 140], [65, 120], [55, 100], [45, 85], [36, 70], [28, 58]],   // пауза между шарами из одной трубы, кадры — по уровню сложности (сначала реже)
     COLOR: '#FF4A3D', HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 3, 3], id: 0 };
 let crystalTime = 0;          // сколько кадров ещё идёт эффект
 let crystals = [];            // огненные шары
-let crystalPending = false;   // следующий подходящий значок на пути будет «Опасными трубами»
+let crystalPending = false;   // следующий подходящий значок на пути запускает один из двух эффектов труб
 let crystalRedK = 0;          // 0..1 — насколько покраснели трубы (плавно)
 
-// Одна опасность за первые два уровня, две за средние, три за последние.
-// Берём случайную точку возле середины отрезка, чтобы два соседних события не слипались.
+// Огонь чередуется со снегом в горах и с водой на остальных картах.
+const PIPE_HAZARDS = {
+    city:    ['crystal','water'],
+    harbour: ['water','crystal'],
+    north:   ['snowjet','crystal'],
+    forest:  ['crystal','water'],
+    jungle:  ['water','crystal'],
+    desert:  ['crystal','water']
+};
 function crystalPlanBuild() {
     const total = TOTAL_THEMES, f = ADMIN_CFG.crystalFreq | 0;
-    const key = total + '|' + f;
-    const cached = topicFlight().hazard;
+    const flight = topicFlight(), cached = flight.hazard;
+    const cycle = PIPE_HAZARDS[CITIES[route.current].id] || PIPE_HAZARDS.city;
+    const kind = i => cycle[(i + flight.wins) % cycle.length];
+    const oldKey = total + '|' + f, key = oldKey + '|climate|' + CITIES[route.current].id;
     if (cached?.key === key) return cached.plan;
+    if (cached?.key === oldKey || cached?.key === oldKey + '|snow') {
+        // У начатой темы оставляем прежние точки и отметки о пройденных событиях.
+        cached.plan.forEach((point, i) => { if (!point.done) point.kind = kind(i); });
+        cached.key = key;
+        return cached.plan;
+    }
+    // Одна опасность за первые два уровня, две за средние, три за последние.
     const counts = f <= 0 ? [1, 2, 3] : Array(6).fill(f === 1 ? 1 : 2);
     const plan = [], now = getTotalCollectedThemes();
-    let fire = Math.random() < .5;
     counts.forEach((count, group) => {
         const length = total / counts.length / count;
         for (let j = 0; j < count; j++) {
             const middle = (group * count + j + .5) * length;
             const at = Math.round(middle + (Math.random() - .5) * length * .25);
             if (at < 1 || at >= total || at === plan.at(-1)?.at) continue;
-            plan.push({ at, done: at < now, kind: fire ? 'crystal' : 'water' });
-            fire = !fire;
+            plan.push({ at, done: at < now, kind: kind(plan.length) });
         }
     });
-    topicFlight().hazard = { key, plan };
+    flight.hazard = { key, plan };
     return plan;
 }
 function crystalOnTheme() {

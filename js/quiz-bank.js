@@ -1,10 +1,16 @@
 // ===== БАЗА ВОПРОСОВ ДНЯ ПО ТЕМАМ =====
-// Формат строки: [уровень, вопрос, ВЕРНЫЙ ответ, неверный, неверный, неверный] — варианты в игре перемешиваются.
-// Уровни: 's' — суперлайт, 'l' — лайт, 'm' — средне, 'x' — сложно (уровень без вопросов в игре не показывается). id вопроса считается из его текста — добавлять можно в любое место.
+// Формат строки: [уровень, вопрос, ВЕРНЫЙ ответ, неверный, неверный, неверный, пояснение, постоянный ID] — варианты в игре перемешиваются.
+// Уровни: 's' — суперлайт, 'l' — лайт, 'm' — средне, 'x' — сложно (уровень без вопросов в игре не показывается). Если ID не указан, он вычисляется из темы и текста вопроса. При правке опубликованного вопроса сохраняйте его ID.
 // Темы и их цвета — QZ_THEMES ниже; тема «Обо всём» берёт вопросы из всех тем сразу.
 
 const QZ_THEMES = [
     { id: 'all', name: 'Обо всём', icon: 'fa-brain', col: '#4ADE80' },
+    { id: 'logic', name: 'Логика', icon: 'fa-puzzle-piece', col: '#FBBF24' },
+    { id: 'transport', name: 'Транспорт', icon: 'fa-car', col: '#67E8F9' },
+    { id: 'math', name: 'Математика', icon: 'fa-calculator', col: '#F9A8D4' },
+    { id: 'russian', name: 'Русский язык', icon: 'bubo-aya', col: '#5EEAD4' },
+    { id: 'myth', name: 'Мифология', icon: 'fa-feather-pointed', col: '#C4B5FD' },
+    { id: 'geometry', name: 'Геометрия', icon: 'fa-shapes', col: '#FFAE73' },
     { id: 'music', name: 'Музыка', icon: 'fa-music', col: '#E056FD' },
     { id: 'kino', name: 'Кино', icon: 'fa-film', col: '#00D2FF' },
     { id: 'series', name: 'Сериалы', icon: 'fa-clapperboard', col: '#F43F5E' },
@@ -26,10 +32,10 @@ const QZ_THEMES = [
 ];
 // уровни сложности и монеты за верный ответ
 const QZ_LEVELS = [
-    { id: 's', name: 'Суперлайт', level: 1, coins: 3, col: '#4ADE80' },
-    { id: 'l', name: 'Лайт', level: 3, coins: 5, col: '#A3E635' },
-    { id: 'm', name: 'Средне', level: 7, coins: 7, col: '#FACC15' },
-    { id: 'x', name: 'Сложно', level: 15, coins: 10, col: '#F87171' }
+    { id: 's', seconds: 10, name: 'Суперлайт', level: 1, coins: 3, col: '#4ADE80' },
+    { id: 'l', seconds: 15, name: 'Лайт', level: 3, coins: 5, col: '#A3E635' },
+    { id: 'm', seconds: 20, name: 'Средне', level: 7, coins: 7, col: '#FACC15' },
+    { id: 'x', seconds: 25, name: 'Сложно', level: 15, coins: 10, col: '#F87171' }
 ];
 
 const QZ_BANK = {

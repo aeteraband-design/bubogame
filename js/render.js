@@ -189,6 +189,7 @@ function drawScene(preview) {
     if (!booting) {
     drawCrystals();   // огненные шары «Опасных труб» — за трубами: выныривают из одной и скрываются в другой
     // потоки «Водонапора» — за трубами; в дождь вода рисуется один раз — поверх серой пелены (stormDrawHotFx), а не дважды
+    if (owlInPlay && snowJetTime > 0) drawSnowJet(crystalSqueeze());
     if (!detailedStorm && typeof drawWater === 'function') drawWater();
     if (isStartMenuOpen && typeof drawMenuPipes === 'function') drawMenuPipes(); else pipes.forEach(drawPipe);   // в меню — свои декоративные трубы вокруг логотипа
     if (typeof quizDrawPortal2D === 'function') quizDrawPortal2D();   // портал в квиз-мир — в проёме между трубами
@@ -318,20 +319,27 @@ function gameLoop(timestamp) {
     if (tutorialPausePreview?.owlTransform) tutorialCameraDrunk = tutorialPausePreview.cameraDrunk;
     tutorialPausePreview = null;
     if (tutorialIceShineOffset && currentFreezeFactor <= 0.01) tutorialIceShineOffset = 0;
-    if (!lastTime) lastTime = timestamp;
+    if (!lastTime) { lastTime = timestamp; dtDebt = dtEma = dtOut = 0; }
     let dt = timestamp - lastTime;
     lastTime = timestamp;
 
     const rawDt = dt;
     if (dt > 100 || dt < 0) dt = 16.666; 
-    // Ровный шаг: при стабильном потоке кадров (60/90/120 Гц) берём сглаженное значение — движение без «шажков» из-за дрожания таймера.
-    // Если кадр явно выбился (пропуск, смена частоты экрана), берём настоящий шаг. Скорость игры по времени не меняется.
+    // Одиночный пропуск кадра не должен за один шаг переносить сову и трубы
+    // на двойное расстояние. Возвращаем пропущенное время небольшими долями.
     if (!dtEma) dtEma = dt;
-    let dtUse;
-    if (Math.abs(dt - dtEma) < dtEma * 0.25) { dtOut = 0; dtEma += (dt - dtEma) * 0.05; dtUse = dtEma + dtDebt * 0.1; }
-    else { if (++dtOut >= 6) { dtEma = dt; dtOut = 0; } dtUse = dt; }       // 6 «выбившихся» кадров подряд — экран сменил частоту
-    dtDebt += dt - dtUse;                                                   // разница копится и возвращается — общее время точно сохраняется
-    dt = dtUse;
+    if (Math.abs(dt - dtEma) <= dtEma * .25) {
+        dtOut = 0;
+        dtEma += (dt - dtEma) * .05;
+    } else if (++dtOut >= 3) {
+        dtEma = dt;
+        dtOut = 0;
+    }
+    const available = dt + dtDebt;
+    const target = dtEma + Math.max(-dtEma * .12, Math.min(dtEma * .12, (available - dtEma) * .12));
+    const step = Math.min(available, Math.max(available - Math.min(32, 2 * dtEma), dt * .5, target));
+    dtDebt = available - step;
+    dt = step;
     dtMult = dt / 16.666;
     if (tutorialSession?.lesson) dtMult *= tutorialSession.lesson.timeScale(dt);
     // Автоматическое облегчение графики на слабых телефонах: если кадры стабильно долгие, снижаем качество на ступень.
@@ -426,7 +434,7 @@ function startOrResumeFlight() {
     if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
-        // новый полёт (не продолжение паузы): сова сухая, без льда; вода и огонь прошлого полёта не продолжаются
+        // новый полёт (не продолжение паузы): сова сухая, без льда; эффекты труб прошлого полёта не продолжаются
         try { if (typeof waterReset === 'function') waterReset(); if (typeof crystalReset === 'function') crystalReset(); owl._wWet = 0; owl._wb = []; owl._wbb = []; if (typeof STORM !== 'undefined') STORM.ice = 0; } catch (e) {}
         invulnerableTime = 0; if (typeof shazamReset === 'function') shazamReset(); shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0; currentCompressionFactor = 0; speedBoostTime = 0; slowMotionTime = 0; AudioFX._lastSpeedState = 'normal';
         lastBuffStateKey = '';
@@ -612,6 +620,7 @@ function returnToHome() {
     if (tapMsg) tapMsg.classList.add('hidden');
 
     if (topHud) topHud.classList.add('hidden');
+    clearBonusBanners();
     if (bottomHud) bottomHud.classList.add('hidden');
 
     initMenuScenery();

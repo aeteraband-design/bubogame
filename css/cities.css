@@ -127,14 +127,14 @@
 .city-instruction b{font-weight:900;color:var(--city)}
 /* Одинаковый отступ с заголовком. Средняя тема остаётся на оси карточки. */
 .city-topics {
-    display:grid; grid-template-columns:1fr max-content 1fr; align-items:center;
-    column-gap:6px; padding:12px var(--card-inset); min-height:48px;
+    display:grid; grid-template-columns:1fr 1fr; align-items:center;
+    row-gap:6px; column-gap:6px; padding:12px var(--card-inset); min-height:48px;
 }
 .city-topics span {
     display:flex; align-items:center; gap:5px; justify-self:start;
     font:750 11px/1.2 Onest,sans-serif; white-space:nowrap; color:#e2d7f6;
 }
-.city-topics span:last-child {justify-self:end}
+
 .city-topics i {
     display:grid; place-items:center; flex:0 0 15px; height:15px;
     font-size:12px; line-height:1;
@@ -145,8 +145,6 @@
 
 #flightCity{position:absolute;top:11.5%;width:min(82%,39dvh,350px);text-align:center;display:grid;place-items:center;gap:3px;pointer-events:none}
 #flightCity small{display:flex;align-items:center;gap:10px;font:900 clamp(9px,1.35dvh,13px)/1.3 Onest,sans-serif;letter-spacing:.14em;color:var(--city);text-shadow:0 2px 6px #100521,0 1px 14px #120326}
-#flightCity small:before,#flightCity small:after{content:'';height:2px;width:30px;background:linear-gradient(90deg,transparent,var(--city))}
-#flightCity small:after{transform:rotate(180deg)}
 #flightCity svg{width:100%;height:auto;overflow:visible;filter:drop-shadow(0 5px 8px #17063499)}
 @media(prefers-reduced-motion:no-preference){#tapToStartMsg:not(.hidden) #flightCity{animation:city-in .45s cubic-bezier(.16,.88,.36,1.28) both}}
 @keyframes city-in{from{transform:scale(.76) translateY(-12px);opacity:0}to{transform:scale(1);opacity:1}}
@@ -168,6 +166,7 @@
     border:1px solid #995ee275; color:#faf6ff; background:linear-gradient(115deg,#291049ed,#16072af7);
 }
 .topic-heading,.topic-heading>span {display:flex;align-items:center;justify-content:space-between;gap:6px}
+.topic-heading>span:first-child {font-weight:800}
 .topic-heading {
     font-size:12px; font-weight:900; line-height:1.15;
     text-transform:uppercase; letter-spacing:.04em;
@@ -176,7 +175,7 @@
 #menuAttempts i{color:#ff993c}
 #menuAttempts strong{color:white;font-weight:900;font-size:14px}
 #topicChoices {
-    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; margin-block:10px;
+    display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; margin-block:10px;
 }
 @property --topic-highlight {
     syntax:"<percentage>";
@@ -184,57 +183,76 @@
     initial-value:0%;
 }
 #topicChoices button {
-    /* У всех тем цветная рамка, даже при нулевом прогрессе. */
-    --edge:color-mix(in srgb,var(--topic) var(--topic-highlight,0%),var(--topic-edge));
+    --edge:color-mix(in srgb,var(--topic) var(--topic-highlight,0%),#493760);
     --edge-end:color-mix(in srgb,var(--edge) 78%,#190e30);
     --flight-ring-size:40px; --corner:7px;
-    --light-x:50%; --light-y:28px; --light-width:72px; --light-height:72px;
+    --light-x:50%; --light-y:44px; --light-width:72px; --light-height:72px;
     position:relative; display:grid; justify-items:center; align-content:center; gap:5px;
     min-width:0; padding:8px 0 9px; border-radius:13px;
     font:900 12px/1 Onest,sans-serif; cursor:pointer;
 }
 #topicChoices button[aria-pressed=true] {
-    --panel-start:color-mix(in srgb,var(--topic) 13%,#21143b);
-    --panel-end:color-mix(in srgb,var(--topic) 7%,#1e0933);
+    --panel-start:color-mix(in srgb,var(--topic) 23%,#21143b);
+    --panel-end:color-mix(in srgb,var(--topic) 13%,#1e0933);
     --topic-highlight:100%;
+    --edge-end:var(--topic);
+    border:2px solid var(--topic);
+    padding-block:7px 8px;
+    box-shadow:0 0 12px color-mix(in srgb,var(--topic) 18%,transparent);
 }
 #topicChoices button:focus-visible {--topic-highlight:100%;outline:2px solid white;outline-offset:1px}
 @media (hover:hover) {
-    #topicChoices button:enabled:hover {--topic-highlight:100%}
+    #topicChoices button:enabled[aria-pressed=false]:hover {--topic-highlight:42%}
 }
 @media (prefers-reduced-motion:no-preference) {
     #topicChoices button {transition:--topic-highlight .16s ease-out}
 }
-#topicChoices .topic-checked,.topic-best {
-    position:absolute; top:var(--corner); height:12px;
-    display:flex; align-items:center; justify-content:center;
-}
-#topicChoices .topic-checked {right:var(--corner); width:12px; font-size:11px; color:var(--topic)}
-#topicChoices [aria-pressed=false] .topic-checked {display:none}
+#topicChoices .city-stars {font-size:10px;gap:4px;height:12px}
+#topicChoices .city-stars i:not(.earned) {color:#76648e}
+#topicChoices [aria-pressed=false] .topic-ring {opacity:.78}
+#topicChoices [aria-pressed=true] .topic-name {color:white}
 #topicChoices .topic-name {font-size:clamp(10px,3.55cqw,14px); font-weight:900;max-width:100%}
 #topicChoices .topic-ring i {font-size:18px}
 #topicChoices .flight-count {gap:4px;min-height:15px}
-#topicChoices .flight-count > i {font-size:11px}
+#topicChoices .flight-count > i {font-size:10.667px}
 #topicChoices .topic-value {font-size:12px;gap:2px;align-items:center}
-#topicChoices .topic-value strong {font-size:13px}
-.topic-best {
-    left:var(--corner); gap:2px;
-    color:#ffce55; font-size:11px; letter-spacing:0;
-}
-.topic-best i {font-size:9px}
+#topicChoices .topic-value strong {font-size:inherit}
 #menuDiffCard,#diffCard {font-size:11px;line-height:1.3}
 #diffCard {grid-column:1/-1}
 #flightTopic.levelup {animation:diffCardFlash 1.4s ease-out}
 html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn,#staminaBadge,#livesContainer){height:calc(42px * var(--hk,1))!important}
 html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn){width:calc(42px * var(--hk,1))!important}
+/* Отступ до первого и последнего сердца равен свободному месту сверху.
+   Ширина индикатора сил рассчитана на «100%» и не зависит от текущего числа. */
+html:not(.tutorial-flight) #topHud {
+    --hud-icon:calc(11.9px * var(--tb,1) * var(--hk,1));
+    --heart-pad:calc((42px * var(--hk,1) - var(--hud-icon)) / 2 - 1px);
+}
+html:not(.tutorial-flight) #topHud #livesContainer {
+    padding-left:var(--heart-pad)!important; padding-right:var(--heart-pad)!important;
+}
+html:not(.tutorial-flight) #topHud #staminaBadge {
+    width:calc((48px + 11.5px * var(--tb,1) * var(--stam-k,2.56)) * var(--hk,1))!important;
+}
+html:not(.tutorial-flight) #topHud #livesContainer > * {
+    width:var(--hud-icon)!important; height:var(--hud-icon)!important;
+}
+html:not(.tutorial-flight) #topHud #livesContainer i.fa-heart:not(.half-heart) {font-size:var(--hud-icon)!important}
+html:not(.tutorial-flight) #topHud #livesContainer .half-heart {font-size:calc(var(--hud-icon) * .61)!important}
+html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb,1) * var(--hk,1))!important}
+html:not(.tutorial-flight) #topHud #homeBtn i {font-size:calc(17px * var(--tb,1) * var(--hk,1))!important}
+@media(min-width:768px){
+    html:not(.tutorial-flight) #topHud {--hud-icon:calc(12.5px * var(--hk,1))}
+    html:not(.tutorial-flight) #topHud #staminaIcon {font-size:calc(13.5px * var(--hk,1))!important}
+    #bottomHud {width:max(37%,calc(460px / var(--hud-zoom,1)))}
+}
 @media(max-width:365px){
     #statsCard{padding:10px}
     #topicChoices{gap:5px;margin-block:8px}
     #statsCard .topic-heading{font-size:11px}
-    #topicChoices button{--flight-ring-size:34px;--corner:5px;--light-y:24px;gap:4px;padding-block:7px}
+    #topicChoices button{--flight-ring-size:34px;--corner:5px;--light-y:39px;gap:4px;padding-block:7px}
+    #topicChoices button[aria-pressed=true]{padding-block:6px}
     #topicChoices .topic-ring i{font-size:15px}
-    .topic-best{gap:1px;font-size:10px}
-    #topicChoices .topic-checked{font-size:10px}
 }
 
 /* Общий индикатор темы в меню и в полёте. */
@@ -282,7 +300,7 @@ html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn){width:calc(42px
 .topic-panel .flight-count,#attemptsBadge > div {display:flex; align-items:center; gap:5px}
 .topic-panel .flight-count > i {color:var(--topic); font-size:14px}
 .topic-value {
-    display:flex; align-items:baseline; gap:3px; font-size:15px;
+    display:flex; align-items:center; gap:3px; font-size:17px;
     color:#cdb6e1; font-weight:700;
 }
 .topic-value > span {font-weight:800}
@@ -296,3 +314,38 @@ html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn){width:calc(42px
 @media (prefers-reduced-motion:reduce) {
     .topic-panel {transition:none}
 }
+#topicChoices button {grid-template-columns:minmax(0,1fr);--corner:4px}
+#topicChoices .topic-name {font-size:clamp(10px,3.3cqw,14px)}
+#topicChoices .topic-name.long {font-size:clamp(9px,2.85cqw,13px);letter-spacing:-.03em}
+#topicChoices .topic-name {line-height:16px}
+@media(max-width:365px){
+    #topicChoices .topic-name.long {transform:scaleX(.92);max-width:108%}
+    #topicChoices .flight-count {gap:2px}
+    #topicChoices .topic-value {font-size:11px;gap:1px}
+}
+
+@media (prefers-reduced-motion:no-preference) {
+    .city-twinkle {animation:cityTwinkle 2.4s ease-in-out infinite;transform-origin:0 0}
+    g:last-child > .city-twinkle {animation-duration:2.9s;animation-delay:-1.4s}
+}
+@keyframes cityTwinkle {
+    0%,100% {transform:scale(.68);opacity:.62}
+    45% {transform:scale(1.23);opacity:1}
+    65% {transform:scale(.96);opacity:.88}
+}
+/* Оптический центр силуэта в меню и в полёте. Кольцо остаётся неподвижным. */
+.fa-solid.bubo-aya::before {content:"АЯ";font:900 .78em/1 Onest,sans-serif;letter-spacing:.015em}
+.topic-ring > i::before {transform:translate(var(--dx,0),var(--dy,.035em))}
+.topic-ring .bubo-aya {--dy:.065em}
+.topic-ring .fa-puzzle-piece {--dx:.057em;--dy:-.025em}
+.topic-ring .fa-clapperboard,.topic-ring .fa-landmark,.topic-ring .fa-paw {--dy:.005em}
+.topic-ring .fa-hat-wizard {--dx:-.018em;--dy:-.04em}
+.topic-ring .fa-flask,.topic-ring .fa-shapes {--dy:-.035em}
+.topic-ring .fa-music {--dx:-.05em}
+.topic-ring .fa-rocket,.topic-ring .fa-feather-pointed {--dx:-.03em;--dy:.065em}
+.topic-ring .fa-palette {--dx:.03em;--dy:.055em}
+.topic-ring .fa-face-laugh-squint,.topic-ring .fa-face-grin-squint-tears {--dy:.045em}
+.topic-ring .fa-hippo {--dx:.02em}
+#flightTopic .topic-value strong {font-size:inherit}
+.topic-panel .topic-value,.topic-panel .topic-value > * {line-height:1;font-variant-numeric:tabular-nums}
+.topic-panel .flight-count > i {transform:translateY(-.04em)}

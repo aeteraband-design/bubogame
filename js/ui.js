@@ -518,49 +518,6 @@ updateHUDAll();
 requestAnimationFrame(gameLoop);
 requestAnimationFrame(() => requestAnimationFrame(() => { try { window.__bootDone && window.__bootDone(); } catch (e) {} }));   // игра отрисовала первые кадры — экран загрузки можно убирать
     
-// Тестовый бонус по ссылке: ?test=10 → 10 вращений рулетки и минимум 10 попыток (один раз, параметр сразу убирается из адреса)
-(function () {
-    try {
-        const q = new URLSearchParams(location.search), n = parseInt(q.get('test'), 10);
-        if (!n || n < 1) return;
-        const k = Math.min(99, n);
-        rouletteSpins = Math.min(99, rouletteSpins + k);
-        attempts = Math.max(attempts, k); zeroDay = '';
-        StorageManager.save(); updateHUDAll();
-        q.delete('test');
-        history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash);
-    } catch (e) {}
-})();
-
-// крестик на «Цели полёта»: скрыть навсегда
-(function () {
-    const x = document.getElementById('menuGoalX'); if (!x) return;
-    x.addEventListener('click', (e) => {
-        e.stopPropagation(); try { BuboStorage.setItem('bubo_goal_hidden', '1'); } catch (er) {}
-        const c = document.getElementById('menuGoalCard'); if (!c) return;
-        // карточка тает, логотип плавно съезжает на новое место (вместе с ним — проём труб), без рывка
-        c.style.transition = 'opacity .22s ease'; c.style.opacity = '0';
-        setTimeout(() => {
-            const lg = document.querySelector('#startScreen > .menu-logo-wrap > div'), wrap = lg && lg.parentElement;
-            const r0 = lg ? lg.getBoundingClientRect() : null;
-            c.classList.add('hidden'); c.style.opacity = ''; c.style.transition = '';
-            try {
-                if (lg && r0) {
-                    const r1 = lg.getBoundingClientRect(), wr = wrap.getBoundingClientRect(), zf = wrap.offsetWidth ? wr.width / wrap.offsetWidth : 1;
-                    const dy = ((r0.top + r0.height / 2) - (r1.top + r1.height / 2)) / zf;
-                    if (Math.abs(dy) > 1) {
-                        const tr0 = lg.style.transition;
-                        lg.style.transition = 'none'; lg.style.translate = '0 ' + dy.toFixed(1) + 'px'; void lg.offsetWidth;
-                        lg.style.transition = 'translate .9s cubic-bezier(.45,.05,.25,1)'; lg.style.translate = '0 0'; window.__logoGlideUntil = performance.now() + 1000;
-                        setTimeout(() => { lg.style.transition = tr0; lg.style.translate = ''; }, 950);
-                    }
-                }
-            } catch (er) {}
-            try { window.dispatchEvent(new Event('resize')); } catch (er) {}
-        }, 220);
-    });
-})();
-
 // правила: своя тихая «библиотечная» музыка, настройки — «мастерская»; включаются при открытии из меню и плавно возвращаются к музыке меню при закрытии
 [['rulesModal', 'library'], ['settingsModal', 'workshop']].forEach(([MID, MODE]) => {
     const m = document.getElementById(MID); if (!m) return;

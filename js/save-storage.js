@@ -1,6 +1,6 @@
 // The practice frame receives a fresh in-memory slot and the owner's display preferences.
 const tutorialSession = window.frameElement?.buboTutorial || null;
-const BuboStorage = (() => {
+const BuboLocalStorage = (() => {
     if (tutorialSession) {
         const values = new Map(tutorialSession.preferences);
         return Object.freeze({

@@ -99,6 +99,17 @@ function triggerMaxStaminaUp() {
     StorageManager.save();
 }
 
+// Плашки полёта живут только вместе с игровыми индикаторами.
+// В частности, отложенная награда за уровень может прийти уже в меню.
+function showFlightBanner(text, icon, color) {
+    if (!document.getElementById('topHud')?.offsetParent ||
+        document.querySelector('#profModal:not(.hidden), #quizModal:not(.hidden), #gameOverModal:not(.hidden), #rouletteModal:not(.hidden)')) return;
+    showGoldBanner(text, icon, color);
+}
+function clearBonusBanners() {
+    fxLayer?.querySelectorAll('.bonus-tag').forEach(el => el.remove());
+}
+
 // Золотая плашка с билетиком и надписью в одну строку: вспыхивает, разлетаются звёздочки, и она тает
 function showGoldBanner(text, icon, color) {
     if (!fxLayer) return;
@@ -131,7 +142,7 @@ function showGoldBanner(text, icon, color) {
         el.style.transition = 'top .18s ease-out';
         fxLayer.appendChild(el);
         stack();
-        setTimeout(() => { el.remove(); stack(); }, 2700);
+        setTimeout(() => { if (el.isConnected) { el.remove(); stack(); } }, 2700);
         el.style[right ? 'right' : 'left'] = (14 * uz) + 'px';
     } catch (e) { el.remove(); }
 }
@@ -351,7 +362,7 @@ function buffTxtSet(el, text) {
     if (tm.dataset.v === sp.time) return;
     tm.dataset.v = sp.time;
     const cells = [...tm.children];
-    if (cells.length !== sp.time.length) { tm.innerHTML = sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join(''); return; }
+    if (cells.length !== sp.time.length || el.closest('.buff-tag')?.__arrival) { tm.innerHTML = sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join(''); return; }
     sp.time.split('').forEach((c, i) => {
         const cell = cells[i], cur = cell.querySelector('b:not(.out)');
         if (cur && cur.textContent === c) return;
@@ -365,11 +376,11 @@ function buffTxtSet(el, text) {
     st.textContent = '.buff-txt:has(.bt-t),.fly-label-tag span:has(>.bt-t){display:inline-flex!important;align-items:center;line-height:1;font-weight:900!important}'
         + '.bt-l{margin-right:.32em;font-weight:900}'
         + '.bt-t{display:inline-flex;align-items:center}'
-        + '.bt-c{position:relative;display:inline-block;overflow:hidden;min-width:.68em;text-align:center;height:1.15em;line-height:1.15em;font-weight:900}'
+        + '.bt-c{position:relative;display:inline-block;overflow:hidden;width:.69em;text-align:center;height:1.15em;line-height:1.15em;font-weight:900}'
         + '.bt-c>b{display:block;font-weight:900}'
         + '.bt-s{font-weight:900;margin-left:.05em}'
         + '.bt-c>b.in{animation:btIn .26s cubic-bezier(.2,.8,.3,1)}'
-        + '.bt-c>b.out{position:absolute;left:0;top:0;animation:btOut .26s ease-in forwards}'
+        + '.bt-c>b.out{position:absolute;left:0;top:0;width:100%;animation:btOut .26s ease-in forwards}'
         + '@keyframes btIn{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}'
         + '@keyframes btOut{from{transform:none;opacity:1}to{transform:translateY(100%);opacity:0}}';
     document.head.appendChild(st);
@@ -824,8 +835,6 @@ function updateMenuVisibility() {
         startBtnLabel.innerText = (attempts <= 0) ? 'ПОПЫТКИ КОНЧИЛИСЬ' : (hasWonGame ? 'НАЧАТЬ НОВЫЙ ПОЛЕТ' : (hasProgress ? 'ПРОДОЛЖИТЬ ПОЛЁТ' : 'НАЧАТЬ ПОЛЕТ'));
     }
 
-    // «Цель полёта» — только до первой игры (и пока не закрыли крестиком)
-    try { const gc = document.getElementById('menuGoalCard'); if (gc) gc.classList.toggle('hidden', hasProgress || BuboStorage.getItem('bubo_goal_hidden') === '1'); } catch (e) {}
     if (resetProgressBtn) {
         if (false) {
             resetProgressBtn.classList.remove('hidden');
@@ -850,9 +859,15 @@ function updateHUDAll() {
     updateMenuVisibility();
 }
 
-// Три обычных проёма между значками. На 8–10-м подходящем проёме значок гарантирован.
-const THEME_P_BY_LEVEL = [.49, .44, .42, .38, .35, .33];
-const THEME_FORCE_BY_LEVEL = [8, 8, 9, 9, 9, 10];
+// 24 знака за ~10 минут чистого полёта. На высоких скоростях за 25 секунд
+// проходит больше труб. Разброс ±3 проёма оставляет момент появления случайным.
+function questionDue() {
+    if (collected.question >= FLIGHT_GOAL) return false;
+    const middle = Math.round(25 * 60 * FLIGHT_BASE_SPEED * DIFF_LEVELS[getDifficultyIndex()].speedMult / FLIGHT_PIPE_STEP);
+    if (pipesSinceTheme < middle - 3) return false;
+    const remaining = middle + 3 - pipesSinceTheme;
+    return remaining <= 0 || Math.random() < CITIES[route.current].rate / (remaining + 1);
+}
 // Просвет между верхней и нижней трубой растёт с уровнем сложности: на старте 218, к Хард+ — 226
 function pipeGapForLevel() {
     const k = Math.min(1, Math.max(0, getDifficultyIndex() / (DIFF_LEVELS.length - 1)));
@@ -960,9 +975,7 @@ function rollPipeItemType() {
         else itemType = 'mocktail';
     } else {
         // Знак вопроса появляется только на отведённых для него проёмах.
-        const tl = getDifficultyIndex();
-        if (collected.question < FLIGHT_GOAL && pipesSinceTheme >= 4 &&
-            (pipesSinceTheme >= THEME_FORCE_BY_LEVEL[tl] || Math.random() < THEME_P_BY_LEVEL[tl] * CITIES[route.current].rate)) {
+        if (questionDue()) {
             itemType = 'question';
             pipesSinceTheme = 0;
         } else {
@@ -1030,7 +1043,7 @@ function rollPipeItemType() {
         collected.coins[tier]++;
     }
     // Дождаться обычного проёма, не подменять тему, монету или спасительную подпитку.
-    if (crystalPending && crystalTime <= 0 && waterTime <= 0 && stamina >= 30 &&
+    if (!tutorialSession && crystalPending && crystalTime <= 0 && waterTime <= 0 && snowJetTime <= 0 && stamina >= 30 &&
         itemType !== 'secret' && itemType !== 'coin' && !CATEGORIES[itemType]?.count &&
         !shazamBlockedType(crystalPending)) {
         itemType = crystalPending;
@@ -1072,7 +1085,7 @@ function spawnInitialPipes() {
     const spawnLine = width + 25 + Math.ceil(width * 0.03);
     const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;
-    while (px <= spawnLine) { spawnPipe(px); last = px; px += 262; }
+    while (px <= spawnLine) { spawnPipe(px); last = px; px += FLIGHT_PIPE_STEP; }
     pipeDistanceTracker = Math.max(0, spawnLine - last);
 }
 

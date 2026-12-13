@@ -42,13 +42,13 @@ function renderTopicChoices(c) {
     topicChoices.innerHTML=c.topics.map(id=>{
         const t=qzTheme(id), f=route.flights[id];
         return `<button type="button" data-topic="${id}" style="--topic:${t.col};--flight-progress:${100*f.question/FLIGHT_GOAL}%" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
-            <i class="fa-solid fa-check topic-checked" aria-hidden="true"></i>
+            ${cityStars(f.best)}
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
-            <b class="topic-name">${t.name}</b>
+            <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
             <span class="flight-count"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
             </span>
-            ${f.best?`<span class="topic-best" aria-label="Звёзд за тему: ${f.best}"><i class="fa-solid fa-star" aria-hidden="true"></i>${f.best}</span>`:''}</button>`;
+            </button>`;
     }).join('');
 }
 function syncCityMenu() {
@@ -61,7 +61,7 @@ function syncCityMenu() {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);
         cityButton.innerHTML=`<img alt="" width="300" height="162">
-            <span class="city-caption"><small>КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
+            <span class="city-caption"><small>${mapPreview.active?'ТЕСТ · ':''}КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
             <span class="city-score">${status}</span><i class="fa-solid fa-chevron-right"></i>`;
         cityPreview(cityButton,route.current);
     }
@@ -166,7 +166,7 @@ function renderCities() {
         const locked=i>route.unlocked, done=route.records[i].best>0;
         const n=c.topics.filter(topicAvailable).length;
         const status=locked ? (route.pending && i===route.unlocked+1 ? 'Забери приз в рулетке' : 'Пройди «'+CITIES[i-1].name+'»') :
-            'Открыто тем '+n+' из 3';
+            'Открыто тем '+n+' из '+c.topics.length;
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const mark=done?'circle-check':i===route.current?'location-dot':'circle';
         const best=route.records[i].best;
@@ -287,6 +287,7 @@ function cityLettering(i) {
                 <use href="#cityWords" y="4" fill="${shade}" stroke="${shade}" stroke-width="3"/>
                 <use href="#cityWords" fill="url(#cityFace)" stroke="url(#cityFace)" stroke-width="1.2"/>
             </g>
-            <g fill="${city.color}"><use href="#cityStar" x="14" y="55"/><use href="#cityStar" x="286" y="59"/></g>
+            <g fill="${city.color}"><g transform="translate(14 55)"><use class="city-twinkle" href="#cityStar"/></g>
+                <g transform="translate(286 59)"><use class="city-twinkle" href="#cityStar"/></g></g>
         </svg>`;
 }

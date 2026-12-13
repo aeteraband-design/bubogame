@@ -462,16 +462,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #shWin::-webkit-scrollbar { display: none; }
 #shWin .sh-grid { overflow: visible !important; flex: 0 0 auto !important; min-height: auto !important; }
 
-/* v0.13.37: меню — без «Заново», крупная «Цель полёта» с крестиком */
 #resetProgressBtn, #restartFromGameOverBtn { display: none !important; }
-#menuGoalCard { padding: 16px !important; }
-#menuGoalCard > div:first-of-type { font-size: 15px !important; }
-#menuGoalCard > div:first-of-type i { font-size: 16px !important; }
-#menuGoalCard > p:first-of-type { font-size: 14px !important; line-height: 1.4 !important; }
-#menuGoalCard > p:last-of-type { font-size: 13px !important; line-height: 1.4 !important; }
-#menuGoalCard > p:last-of-type i { font-size: 12px !important; }
-#menuGoalX { position: absolute; width: 28px; height: 28px; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: rgba(233,213,255,.8); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); font-size: 13px; cursor: pointer; }
-#menuGoalX:active { transform: scale(.92); }
 #statsCard .collection-badge-slot [id^="menu-cnt_"] { font-size: var(--menu-detail); }
 #statsCard .collection-badge-slot [class*="text-[12px]"] { font-size: calc(12px * var(--tb, 1)) !important; }
 /* v0.13.37: градиентные иконки не обрезаются — запас поля вокруг глифа, градиенты без шва */
@@ -529,10 +520,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #rlWin .rl-ic svg { width: 16px !important; height: 16px !important; }
 #rlWin .rl-tx { padding-top: 0 !important; min-height: 35px; display: flex; align-items: center; }
 #rlWin .rl-tx > span { display: block; }
-/* «Цель полёта»: сверху до иконки — столько же, сколько слева; крестик — по центру строки заголовка */
-#menuGoalCard > div:first-of-type { margin-top: 0 !important; }
 
-#menuGoalCard { padding-top: 15px !important; }
 
 /* правила: больше воздуха между пунктами, разделители чуть заметнее и в цвет раздела */
 #rlWin .rl-row { padding: 10px 0 !important; }
@@ -543,7 +531,6 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #qzWin .qz-curt span { font-size: 11.5px !important; font-weight: 900 !important; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
 #qzWin .qz-curt span em { font-weight: 900; }
 #qzWin .qz-curt span .qz-coin { font-size: 13px !important; }
-#menuGoalX { top: 8px !important; right: 8px !important; }
 
 /* ===== Итоги полёта ===== */
 @property --goA { syntax: '<angle>'; inherits: false; initial-value: 0deg; }

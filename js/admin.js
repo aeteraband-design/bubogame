@@ -43,7 +43,7 @@
             rowDef('attempts', 'Попыток в начале', '', 'fa-rotate-right', '#FE7600', (n) => ruPlural(n, ['попытка', 'попытки', 'попыток'])),
             rowDef('maxLives', 'Макс. сердечек', '', 'fa-heart', '#EF4444', (n) => ruPlural(n, ['сердечко', 'сердечка', 'сердечек'])),
             rowDef('stormFreq', 'Частота гроз', '', 'fa-cloud-rain', '#93C5FD', (n) => ['редко', 'по умолчанию', 'часто', 'очень часто'][n] || ''),
-            rowDef('crystalFreq', 'Опасные трубы / Водонапор', '', 'fa-fire', '#FF4A3D', (n) => ['1 / 2 / 3 за пары уровней', 'раз за уровень', '2 раза за уровень'][n] || ''),
+            rowDef('crystalFreq', 'Трубы · огонь, вода и снег', '', 'fa-fire', '#FF4A3D', (n) => ['1 / 2 / 3 за пары уровней', 'раз за уровень', '2 раза за уровень'][n] || ''),
         ]
     };
     let tab = 'game';
@@ -149,7 +149,10 @@
         const rows = ROWS[tab];
         let h = '';
         if (tab === 'game') {
-            h += `<div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
+            h += `<div class="adm-actions"><button style="grid-column:1/-1" data-g="maps" aria-pressed="${mapPreview.active}">
+                <i class="fa-solid fa-map"></i>${mapPreview.active ? 'Вернуть обычный маршрут' : 'Открыть все карты'}</button></div>
+                <p style="font-size:12px;text-align:center">${mapPreview.active ? 'Проверка карт включена. При перезагрузке вернётся обычный маршрут.' : 'Обычный маршрут. Проверка откроется без сохранения результатов.'}</p>
+                <div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
                 <button data-g="coins"><i class="fa-solid fa-coins"></i>+1 000 монет</button>
                 <button data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень</button>
                 <button data-g="spin1"><i class="fa-solid fa-dice"></i>+1 вращение</button>
@@ -229,7 +232,6 @@
         try { resetEntireGame({ attempts: MAX_ATTEMPTS }); playDay = todayKey(); zeroDay = ''; } catch (er) {}
         try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку
-        try { BuboStorage.removeItem('bubo_goal_hidden'); } catch (er) {}   // «Цель полёта» тоже снова покажется
         try { if (typeof coinsSet === 'function') coinsSet(0); } catch (er) {}
         try { ['bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
         try { if (typeof quizMenuBadge === 'function') quizMenuBadge(); } catch (er) {}
@@ -277,13 +279,15 @@
     // вкладка «Игра»: вернуть дневные попытки, тестовые монеты, выход
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-g]'); if (!b || tab !== 'game') return;
+        if (BuboStorage.getItem(AUTH) !== '1') return;
+        if (b.dataset.g === 'maps') return mapPreview.toggle();
         if (b.dataset.g === 'lvl') profAdminLevel();
         else if (b.dataset.g === 'coins') { coinsAdd(1000); pfPlateCoins(); }
         else if (b.dataset.g === 'spin1' || b.dataset.g === 'spin5') {
             rouletteSpins = Math.min(99, rouletteSpins + (b.dataset.g === 'spin5' ? 5 : 1));
             rwUpdateUI();
             StorageManager.save();
-        } else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); return; }
+        } else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); if (mapPreview.active) location.reload(); return; }
         renderStats();
         admResetSync();
     });

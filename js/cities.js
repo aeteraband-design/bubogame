@@ -16,12 +16,12 @@ CITY_CATALOG.forest = {id:'forest', name:'Ночной лес', scene:'forest', 
 CITY_CATALOG.jungle = {id:'jungle', name:'Ночные джунгли', scene:'jungle', color:'#74FFCE', shade:'#087D76', icon:'leaf', rate:.8};
 CITY_CATALOG.desert = {id:'desert', name:'Ночная пустыня', scene:'desert', color:'#FFCB82', shade:'#A74827', icon:'mountain-sun', rate:.8};
 const CITIES = [
-    {...CITY_CATALOG.city, topics:['kino','series','hp']},
-    {...CITY_CATALOG.harbour, topics:['music','food','humor']},
-    {...CITY_CATALOG.north, topics:['space','phys','chem']},
-    {...CITY_CATALOG.forest, topics:['history','lit','art']},
-    {...CITY_CATALOG.jungle, topics:['nature','geo','sport']},
-    {...CITY_CATALOG.desert, topics:['cartoons','games','memes']}
+    {...CITY_CATALOG.city, topics:['kino','series','hp','logic']},
+    {...CITY_CATALOG.harbour, topics:['music','food','humor','transport']},
+    {...CITY_CATALOG.north, topics:['space','phys','chem','math']},
+    {...CITY_CATALOG.forest, topics:['history','lit','art','russian']},
+    {...CITY_CATALOG.jungle, topics:['nature','geo','sport','myth']},
+    {...CITY_CATALOG.desert, topics:['cartoons','games','memes','geometry']}
 ];
 const FLIGHT_GOAL = 24;
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
@@ -111,7 +111,7 @@ function loadRoute(data) {
             next.best=Math.max(0,Math.min(3,f.best|0));
             const h=f.hazard;
             if (Array.isArray(h?.plan) && h.plan.length<=12 && h.plan.every(p=>
-                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal'].includes(p.kind))) next.hazard=h;
+                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
         }
     } else migrateOldRoute(prev,data);
     route.pending=!!prev?.pending;
@@ -172,9 +172,9 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
     if (route.pending || gameActive || !CITIES[i]?.topics.includes(topic) || i>route.unlocked) return;
     if (i!==route.current || topic!==selectedTopic()) {
         crystalPending=false;
+        if (i!==route.current) cityOffset=0;
         route.current=i;
         route.selected[i]=topic;
-        cityOffset=0;
         collected=topicFlight();
         hasWonGame=collected.question===FLIGHT_GOAL && collected.wins>0;
         isFlightPaused = false;

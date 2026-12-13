@@ -35,7 +35,7 @@ const PF_XP = {
     tutorial: 50, tutorialCoins: 50,
     quiz: { s: 3, l: 4, m: 6, x: 8 }
 };
-function pfQuizLimit() { return QUIZ_PER_DAY * Math.max(...Object.values(PF_XP.quiz)); }
+function pfQuizLimit() { return qzDayLimit() * Math.max(...Object.values(PF_XP.quiz)); }
 // Первые четыре перехода +60, дальше +20. Поздние уровни остаются достижимыми.
 function pfNeed(L) { return Math.min(900, 100 + 60 * Math.min(L - 1, 4) + 20 * Math.max(0, L - 5)); }
 const PF_THEME_BONUS = { every: 4, coins: 5, dailyLimit: 60 };
@@ -108,6 +108,11 @@ function pfFlightCoins(base) {
     const hundredths = (PG.coinCarry || 0) + base * skRank('coins') * 4;
     PG.coinCarry = hundredths % 100;
     const earned = base + Math.floor(hundredths / 100);
+    if (!tutorialSession) {
+        const d = pfTodayXp();
+        d.pickups = (d.pickups || 0) + 1;
+        d.found = (d.found || 0) + earned;
+    }
     coinsAdd(earned);
     pfSaveProg();
     return earned;
@@ -148,8 +153,8 @@ function pfLevelUp(L, i) {
         try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
         if (flying) {
             try {
-                showGoldBanner(`Уровень ${L}!`, 'fa-star', '#C084FC');
-                setTimeout(() => showGoldBanner(`+${c} монет`, 'fa-coins', '#FFC53D'), 300);
+                showFlightBanner(`Уровень ${L}!`, 'fa-star', '#C084FC');
+                setTimeout(() => showFlightBanner(`+${c} монет`, 'fa-coins', '#FFC53D'), 300);
             } catch (e) {}
         } else pfLvToast(L, pts, c);
     }, i * 1400);
@@ -184,7 +189,13 @@ function pfTodayXp() {
             bonusCoins: Math.min(bonuses, PF_THEME_BONUS.dailyLimit)
         };
     }
-    return PG.daily;
+    // До появления испытаний отдельного счётчика полёта не было.
+    const d = PG.daily;
+    if (d.flightQuestions === undefined) {
+        const winsXp = d.wins ? PF_XP.firstWin + (d.wins - 1) * PF_XP.win : 0;
+        d.flightQuestions = Math.max(0, Math.floor((d.flightXp - winsXp) / PF_XP.question));
+    }
+    return d;
 }
 function pfGrantFlightXp(daily, amount) {
     const xp = Math.min(amount, PF_XP.flightLimit - daily.flightXp);
@@ -197,6 +208,13 @@ function pfOnFlightQuestion(progress) {
     pfStat('q', 1);
     pfStat('themes', 1);
     const daily = pfTodayXp();
+    daily.flightQuestions++;
+    const counts = daily.byTopic ||= {};
+    const id = selectedTopic();
+    counts[id] = (counts[id] || 0) + 1;
+    if (progress % 4 === 0) daily.steps = (daily.steps || 0) + 1;
+    if (topicFlight().run === 3) daily.clean = (daily.clean || 0) + 1;
+    if (daily.flightXp >= PF_XP.flightLimit) pfProgDirty = true;
     pfGrantFlightXp(daily, PF_XP.question);
     // Ступень относится к выбранной теме, лимит монет общий для всех карт.
     const { every, coins, dailyLimit } = PF_THEME_BONUS;
@@ -205,7 +223,7 @@ function pfOnFlightQuestion(progress) {
     daily.bonusCoins += reward;
     coinsAdd(reward);
     pfSaveProg();
-    showGoldBanner('+' + reward + ' монет за вопросы', 'fa-coins', '#FFC53D');
+    showFlightBanner('+' + reward + ' монет за вопросы', 'fa-coins', '#FFC53D');
 }
 function pfOnFlightWin() {
     if (tutorialSession) return;
@@ -220,7 +238,7 @@ function profOnQuiz(ok, level) {
     if (!ok) return 0;
     pfStat('qzOk', 1);
     const d = pfTodayXp();
-    const xp = Math.min(PF_XP.quiz[level] || 0, pfQuizLimit() - d.quiz);
+    const xp = Math.min(PF_XP.quiz[level] || 0, Math.max(0, pfQuizLimit() - d.quiz));
     d.quiz += xp;
     pfXpAdd(xp);
     return xp;
@@ -604,6 +622,7 @@ let pfRoot = null, pfTab = 'owl', pfSure = null, pfSureT = 0;
 const PF_TABS = [
     { id: 'owl', name: 'Сова', icon: 'fa-feather', c: '#FE7600' },
     { id: 'skills', name: 'Навыки', icon: 'fa-graduation-cap', c: '#C084FC' },
+    { id: 'awards', name: 'Цели', icon: 'fa-trophy', c: '#FFC53D' },
     { id: 'stats', name: 'Статистика', icon: 'fa-chart-simple', c: '#38BDF8' },
     { id: 'prof', name: 'Профиль', icon: 'fa-id-card', c: '#5EEAD4' }
 ];
@@ -670,7 +689,8 @@ function pfRenderHero() {
 }
 function pfRenderTabs() {
     const t = document.getElementById('pfTabs'); if (!t) return;
-    t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id === 'skills' && PG.pts > 0 ? `<b class="pf-dot">${PG.pts}</b>` : ''}</button>`).join('');
+    const dots = {skills: PG.pts, awards: pfAwards.pending()};
+    t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
 }
 function pfShowTab(id) {
     if (!PF_TABS.some(x => x.id === id)) id = 'owl';
@@ -728,6 +748,7 @@ function pfSkillInfo(key) {
 }
 function pfRenderPane() {
     const el = document.getElementById('pfPane'); if (!el) return;
+    if (pfTab === 'awards') return pfAwards.render(el);
     const p = pfGet() || {};
     let h = '';
     if (pfTab === 'owl') {
@@ -904,6 +925,7 @@ function pfAnimClose(done) {
 }
 let pfClosing = false;
 function openProfile(tab) {
+    clearBonusBanners();
     if (!pfGet()) { openAuth('reg'); return; }
     try { AudioFX.resume(); } catch (e) {}
     const pr = pfPlateRect();
@@ -930,7 +952,7 @@ function closeProfile() {
 // и полный сброс — ещё и профиль: снова регистрация
 function profAdminLevel() { const i = pfLvInfo(PG.xp); pfXpAdd(i.need - i.cur); }
 function profResetProgress() {
-    try { [PG_KEY, PS_KEY, 'bubo_inv'].forEach(k => BuboStorage.removeItem(k)); } catch (e) {}
+    try { [PG_KEY, PS_KEY, 'bubo_inv', pfAwards.key].forEach(k => BuboStorage.removeItem(k)); } catch (e) {}
     PG = { v: 4, xp: 0, lvl: 1, pts: 0, sk: {} };
     PS = { q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' };
     try { invRender(); } catch (e) {}

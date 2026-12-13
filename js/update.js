@@ -165,8 +165,7 @@ function update() {
 
     if (!gameActive) return;
 
-    let baseSpeed = 2.24;
-    baseSpeed *= diffInfo.speedMult;
+    const baseSpeed = FLIGHT_BASE_SPEED * diffInfo.speedMult;
 
     let currentSpeed = baseSpeed;
     // Плавный разгон/торможение игры (~0.9 с), синхронно с музыкой
@@ -186,7 +185,7 @@ function update() {
     // Расстояние между трубами меняется плавно: +14% при полном ускорении, -25% при полном замедлении (базовое расстояние чуть меньше: 262 вместо 275)
     const distMult = spacingFactor >= 1 ? 1 + (spacingFactor - 1) * (0.14 / 0.30) : 1 - (1 - spacingFactor) * (0.25 / 0.30);
     const practiceSpacing = tutorialSession?.lesson?.pipeSpacing;
-    const basePipeDistance = Number.isFinite(practiceSpacing) ? Math.max(180, Math.min(560, practiceSpacing)) : 262;
+    const basePipeDistance = Number.isFinite(practiceSpacing) ? Math.max(180, Math.min(560, practiceSpacing)) : FLIGHT_PIPE_STEP;
     const targetPipeDistance = basePipeDistance * distMult;
 
     // Трубы, которые уже летят на экране, плавно сдвигаются ближе (замедление) или дальше (ускорение):
@@ -280,6 +279,7 @@ function update() {
 
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
     if (!gameActive) return;
+    snowJetUpdate(activeSqueeze);
     if (typeof waterUpdate === 'function') waterUpdate(currentSpeed, activeSqueeze);
     if (typeof quizUpdate2D === 'function') quizUpdate2D(currentSpeed, activeSqueeze);   // портал в квиз-мир   // эффект «Вода из труб»
     for (let i = items.length - 1; i >= 0; i--) {
@@ -385,7 +385,7 @@ function update() {
                 StorageManager.save();
                 Haptics.powerup();
                 it.pendingFX = { target: 'stamina', text: `Макс. силы ${ADMIN_CFG.infiniteSec}с`, color: '#00F0FF', icon: 'svg-infinite-feather' };
-                if (maxUp) setTimeout(() => showGoldBanner('Макс. сила +20%', 'fa-feather-pointed', '#38BDF8'), 900);   // уведомление внизу, над панелью тем
+                if (maxUp) setTimeout(() => showFlightBanner('Макс. сила +20%', 'fa-feather-pointed', '#38BDF8'), 900);   // уведомление внизу, над панелью тем
             } else if (it.type === 'drink') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 15.0);   // коктейль
@@ -401,7 +401,9 @@ function update() {
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
-                showGoldBanner(`+${n} монет`, 'fa-coins', '#FFC53D');   // в углу напротив таймеров
+                showFlightBanner(`+${n} монет`, 'fa-coins', '#FFC53D');   // в углу напротив таймеров
+            } else if (it.type === 'snowjet') {
+                it.pendingFX = registerSnowJet();
             } else if (it.type === 'water') {
                 it.pendingFX = registerWater();   // 10 с: из труб льётся вода
             } else if (it.type === 'crystal') {
@@ -520,6 +522,7 @@ function buffKeyForLabel(t) {
     if (/^ШАЗАМ \d+с$/i.test(t)) return 'shazam';   // в ШАЗАМе подсказка улетает в таймер ШАЗАМа
     if (/^Замедление \d+с$/i.test(t)) return 'slow';
     if (/^Опасные трубы \d+с$/i.test(t)) return 'crystal';
+    if (/^Снежный напор \d+с$/i.test(t)) return 'snowjet';
     if (/^Водонапор \d+с$/i.test(t)) return 'water';
     if (/переели/i.test(t)) return 'overeat';
     if (/замёрзли|замерзли/i.test(t)) return 'freeze';
@@ -556,10 +559,16 @@ function sendTagToTimer(tag, key) {
         const dx = (from.left - to.left + (from.width - to.width) / 2) / z;
         const dy = (from.top - to.top + (from.height - to.height) / 2) / z;
         // Отдельный translate не конфликтует с transform при перестановке таймеров.
-        timer.animate([
+        // Не запускаем прокрутку цифр поверх движения всей плашки.
+        // В WebKit смена 10 → 09 приходится ещё на подлёт к панели.
+        const arrival = timer.animate([
             { translate: `${dx}px ${dy}px`, scale: `${from.width / to.width} 1` },
             { translate: '0px 0px', scale: '1 1' }
         ], { delay: 20, fill: 'backwards', duration: 650, easing: 'cubic-bezier(.42,0,.22,1)' });
+        timer.__arrival = arrival;
+        arrival.onfinish = arrival.oncancel = () => {
+            if (timer.__arrival === arrival) timer.__arrival = null;
+        };
     };
     // Один непрерывный перелёт вместо двух разгонов и смены координат посередине.
     setTimeout(() => requestAnimationFrame(fly), 510);
@@ -571,15 +580,15 @@ function updateBuffHUD() {
     if (!bar) return;
     if (!lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
         compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
-        freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && !shazamBusy()) return;
+        freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && snowJetTime<=0 && !shazamBusy()) return;
     const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
-                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '');
+                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '');
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
     // (при продлении эффекта секунда подскакивает вверх — это тоже смена, проверка ниже сработает сразу)
     lastBuffSig = sig;
 
     const activeBuffs = [];
-    if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: 1e9, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
+    if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
     if (shieldTime > 0) {
         activeBuffs.push({
             key: 'shield', left: shieldTime, text: `ЩИТ: ${Math.ceil(shieldTime / 60)}с`,
@@ -628,6 +637,13 @@ function updateBuffHUD() {
             key: 'crystal', left: crystalTime, text: `ОПАСНЫЕ ТРУБЫ: ${Math.ceil(crystalTime / 60)}с`,
             color: '#FF4A3D',   // тот же красный, что у подсказки при взятии
             icon: 'fa-fire'
+        });
+    }
+    if (snowJetTime > 0) {
+        const token = CATEGORIES.snowjet;
+        activeBuffs.push({
+            key: 'snowjet', left: snowJetTime, text: token.name.toUpperCase() + ': ' + Math.ceil(snowJetTime / 60) + 'с',
+            color: token.color, icon: token.faClass
         });
     }
     if (typeof waterTime !== 'undefined' && waterTime > 0) {
@@ -721,24 +737,32 @@ function renderBuffBar(bar, list) {
         setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 270);
     });
     // обновляем / добавляем в нужном порядке
-    list.forEach((b) => {
+    list.forEach((b, index) => {
         let el = els.get(b.key);
         if (!el) el = makeBuffEl(b);
         buffTxtSet(el.querySelector('.buff-txt'), b.text);
         const hidden = !!(buffArrive[b.key] && performance.now() < buffArrive[b.key]);
         if (hidden) { el.style.transition = 'opacity 0.12s'; el.style.opacity = '0'; } else if (el.style.opacity === '0') el.style.opacity = '1';
-        bar.appendChild(el);   // переставляет в нужный порядок
+        // Не вынимаем летящую плашку из DOM, если её место не изменилось.
+        const current = bar.children[index];
+        if (el !== current) bar.insertBefore(el, current || null);
     });
-    // плавный сдвиг тех, кто поменял место (FLIP)
-    els.forEach((el, k) => {
-        if (!keep.has(k) || !before.has(k)) return;
+    // Сначала измеряем всю колонку, затем запускаем переходы за один пересчёт.
+    const moves = [];
+    els.forEach((el,k)=>{
+        if (!keep.has(k)) return;
         const dy = (before.get(k) - el.getBoundingClientRect().top) / z;
-        if (Math.abs(dy) < 0.5) return;
-        el.style.transition = 'none'; el.style.transform = `translateY(${dy}px)`;
-        void el.offsetWidth;
+        if (Math.abs(dy) >= .5) moves.push({el,dy});
+    });
+    for (const {el,dy} of moves) {
+        el.style.transition = 'none';
+        el.style.transform = `translateY(${dy}px)`;
+    }
+    if (moves.length) void bar.offsetWidth;
+    for (const {el} of moves) {
         el.style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s';
         el.style.transform = '';
-    });
+    }
 }
 
 function registerJunkFood(tutorialDemo = false) {

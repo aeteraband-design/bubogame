@@ -24,7 +24,7 @@ const ADMIN_DEFAULTS = {
     drunkEvery: 6, drunkSec: 10,         // напитков до опьянения / его длительность
     freezeEvery: 3, freezeSec: 10,       // порций мороженого до заморозки / её длительность
     shieldSec: 10, slowSec: 10, speedSec: 10, compressSec: 10, infiniteSec: 10,   // длительности бонусов
-    crystalFreq: 0,                      // опасные трубы / водонапор: 0 — по парам уровней 1, 2, 3, 1 — раз за уровень, 2 — дважды за уровень
+    crystalFreq: 0,                      // огонь / вода / снег: 0 — по парам уровней 1, 2, 3, 1 — раз за уровень, 2 — дважды за уровень
     stormFreq: 1,                        // частота гроз: 0 — редко, 1 — обычно, 2 — часто, 3 — очень часто
     stormTest: 0,                        // проверка погоды: 0 — случайные грозы, 10–100 — сила грозы вручную
     shazamEvery: 4,                      // какое по счёту взятое ускорение включает ШАЗАМ
@@ -170,6 +170,7 @@ let height = 0;
 
 let lastTime = 0;
 let dtMult = 1.0;
+const FLIGHT_BASE_SPEED = 2.24, FLIGHT_PIPE_STEP = 262;
 let pipeDistanceTracker = 0;
 let viewScale = 1;
 const WORLD_K = 1.16;   // во сколько раз крупнее мир (сова, трубы, луна, город); интерфейс не меняется
@@ -303,14 +304,20 @@ function registerIceCream(tutorialDemo = false) {
     iceCreamCount++;
     if (iceCreamCount >= threshold) {   // навык «Морозостойкость»: с 3-й ступени +1 мороженое
         iceCreamCount = 0;
-        freezeTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1);
-        owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;
-        AudioFX.playFreeze();
-        spawnIceBurst('freeze');
-        Haptics.powerup();
+        applyFreeze(demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1));
         return { target: 'other', text: 'Вы замёрзли!', color: '#B5E4FF', icon: 'fa-snowflake' };
     }
     return null;
+}
+// Одна физика и один таймер. Повторный контакт со снегом только продлевает холод.
+function applyFreeze(frames) {
+    const starting = freezeTime <= 0;
+    freezeTime = Math.max(freezeTime, frames);
+    if (!starting) return;
+    owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;
+    AudioFX.playFreeze();
+    spawnIceBurst('freeze');
+    Haptics.powerup();
 }
 function easeFactor(f) { return f * f * (3 - 2 * f); }
 let lowStaminaSoundTimer = 0;
@@ -418,6 +425,7 @@ const CATEGORIES = {
     mocktail:     { name: 'Пиво',       color: '#F4B942', iconCode: '\uf0fc', faClass: 'fa-beer-mug-empty' },
     crystal:      { name: 'Опасные трубы', color: '#FF4A3D', iconCode: '\uf06d', faClass: 'fa-fire' },
     water:        { name: 'Водонапор',  color: '#38BDF8', iconCode: '\uf043', faClass: 'fa-droplet' },
+    snowjet:      { name: 'Снежный напор', color: '#B7ECFF', iconCode: '\uf2dc', faClass: 'fa-snowflake' },
     icecream:     { name: 'Мороженое',  color: '#B5E4FF', iconCode: '\uf810', faClass: 'fa-ice-cream' },
     heart:        { name: 'Жизнь',      color: '#EF4444', iconCode: '\uf004', faClass: 'fa-heart' },
     coin:         { name: 'Монеты',     color: '#FFC53D', iconCode: '\uf51e', faClass: 'fa-coins' },
@@ -433,11 +441,9 @@ CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
 const TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из трёх тем. Собери <b>24 знака вопроса</b> и забери приз в рулетке, чтобы открыть следующую карту.';
-    for (const id of ['rulesGoalText','menuGoalText']) {
-        const el=document.getElementById(id);
-        if (el) el.innerHTML=html;
-    }
+    const html = 'Выбери одну из четырёх тем. Собери <b>24 знака вопроса</b> и забери приз в рулетке, чтобы открыть следующую карту.';
+    const el=document.getElementById('rulesGoalText');
+    if (el) el.innerHTML=html;
 }
 renderRulesGoal();
 let collected = tutorialSession ? {question:0} : topicFlight();
@@ -474,6 +480,19 @@ const StorageManager = {
                 }
             }
         } catch(e) {}
+        if (mapPreview.active) {
+            route = freshRoute();
+            route.unlocked = CITIES.length - 1;
+            collected = topicFlight();
+            attempts = 99;
+            lives = startLives = 3;
+            stamina = maxStamina;
+            hasWonGame = false;
+            rouletteSpins = 0;
+            zeroDay = '';
+            playDay = todayKey();
+            if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
+        }
         try { snapProgressVisuals(); } catch (e) {}   // луна и музыка сразу в положении сохранённого прогресса
     },
 

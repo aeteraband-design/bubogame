@@ -236,21 +236,29 @@ function stormBuildClouds() {
         'M12 65 C9 48 25 40 37 40 C42 27 57 21 72 26 C92 -2 130 10 134 30 C154 21 171 35 172 49 C199 55 189 88 168 85 Q147 106 122 90 C109 103 83 105 66 86 C52 94 40 92 32 82 Q16 83 12 65Z',
         'M11 68 C8 52 21 41 36 42 C39 19 75 4 95 26 C111 19 134 26 137 42 C154 27 177 43 176 57 C199 64 188 89 167 86 Q149 101 120 91 C95 106 73 100 59 87 Q43 96 28 83 Q15 84 11 68Z'
     ];
-    STORM.cloudSpr = outlines.map((outline,i) => makeSprite(200,114,3,g=>{
+    STORM.cloudSpr = outlines.map(outline=>{
         const body = new Path2D(outline);
-        const grad = g.createLinearGradient(0,10,0,101);
-        grad.addColorStop(0,palette[2]); grad.addColorStop(.38,palette[3]);
-        grad.addColorStop(.82,'#392b5e'); grad.addColorStop(1,'#291c47');
-        g.fillStyle=grad;
-        g.shadowColor='#44327477'; g.shadowBlur=17;
-        g.fill(body); g.shadowBlur=0;
-        g.clip(body);
-        const light=g.createRadialGradient(76+18*i,8,2,86+14*i,19,78);
-        light.addColorStop(0,'#efeaff66'); light.addColorStop(1,'#cebaff00');
-        g.fillStyle=light; g.fillRect(0,0,200,114);
-        g.fillStyle='#24153944';
-        g.fill(new Path2D('M0 67 Q23 48 45 63 C53 40 91 39 105 62 Q122 48 139 68 Q171 49 200 68 V114 H0Z'));
-    }));
+        const base=makeSprite(200,114,3,g=>{
+            const grad=g.createLinearGradient(0,6,0,101);
+            grad.addColorStop(0,palette[2]); grad.addColorStop(.42,palette[3]);
+            grad.addColorStop(.8,'#382c55'); grad.addColorStop(1,'#291f46');
+            g.fillStyle=grad;
+            g.shadowColor='#44327477'; g.shadowBlur=17;
+            g.fill(body); g.shadowBlur=0;
+            g.fillStyle='#100c3030'; g.fill(body);
+        });
+        function light(dir) {
+            return makeSprite(200,114,2,g=>{
+                g.clip(body);
+                const x=100+dir*67;
+                const halo=g.createRadialGradient(x,16,5,x,12,108);
+                halo.addColorStop(0,'#fbf8ffd2'); halo.addColorStop(.35,'#dfeaff85');
+                halo.addColorStop(.70,'#c7cfff25'); halo.addColorStop(1,'#aaaaff00');
+                g.fillStyle=halo;g.fillRect(0,0,200,114);
+            });
+        }
+        return {base,left:light(-1),right:light(1)};
+    });
     return STORM.cloudSpr;
 }
 
@@ -290,7 +298,12 @@ function stormDrawCloudLayer(layer, sprites, cover) {
         const y=height*c.y-(1-density)*28;
         const light=Math.exp(-Math.hypot(x-mx,(y-my)*1.3)/190);
         ctx.globalAlpha=layer.opacity*density*(1-.34*light);
-        ctx.drawImage(sprites[c.shape],x-w/2,y-c.h*57,w,c.h*114);
+        const cloud=sprites[c.shape], h=c.h*114, ox=x-w/2, oy=y-h/2;
+        ctx.drawImage(cloud.base,ox,oy,w,h);
+        const side=Math.max(-1,Math.min(1,(mx-x)/(w*.47)));
+        const glow=layer.opacity*density*(.19+light*.76);
+        if(side<1){ctx.globalAlpha=glow*(1-side)*.5;ctx.drawImage(cloud.left,ox,oy,w,h)}
+        if(side>-1){ctx.globalAlpha=glow*(1+side)*.5;ctx.drawImage(cloud.right,ox,oy,w,h)}
     }
     ctx.globalAlpha=1;
 }
@@ -476,7 +489,7 @@ function stormGrade() {
     // полноэкранных операций смешивания, дорогих для мобильного WebKit.
     if(gfxQuality!=='high') {
         ctx.globalAlpha=.27*k;
-        ctx.fillStyle='#41435F';
+        ctx.fillStyle='#24233F';
         ctx.fillRect(0,0,width,height);
         ctx.restore();
         return;
@@ -485,7 +498,7 @@ function stormGrade() {
     ctx.fillStyle = `rgba(128,128,128,${(0.42 * k).toFixed(3)})`;
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'multiply';
-    ctx.fillStyle = `rgba(178,184,200,${(0.5 * k).toFixed(3)})`;
+    ctx.fillStyle = `rgba(156,164,185,${(0.5 * k).toFixed(3)})`;
     ctx.fillRect(0, 0, width, height);
     ctx.restore();
 }
@@ -752,7 +765,7 @@ function stormDrawRain() {
         }
     }
     ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgb(185, 210, 240)';
+    ctx.strokeStyle = 'rgb(163, 187, 217)';
     for (let pass = 0; pass < 2; pass++) {   // дальние капли тоньше и прозрачнее, ближние — чуть ярче
         ctx.beginPath();
         for (const d of D) {
