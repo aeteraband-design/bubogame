@@ -823,7 +823,7 @@ function checkVictoryCondition() {
 
 function updateMenuVisibility() {
     try { rwUpdateUI(); } catch (e) {}
-    try { const sb = document.getElementById('startBtnSub'); if (sb) sb.innerText = attempts > 0 ? 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts : 'КУПИТЕ В ЛАВКЕ ИЛИ ЖДИТЕ ЗАВТРА'; } catch (e) {}
+    try { const sb = document.getElementById('startBtnSub'); if (sb) sb.innerText = attempts > 0 ? 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts : attemptNext().label.toUpperCase(); } catch (e) {}
     try { const sbt = document.getElementById('startBtn'); if (sbt) sbt.classList.toggle('no-attempts', attempts <= 0); } catch (e) {}
     const resetProgressBtn = document.getElementById('resetProgressBtn');
     const startBtnLabel = document.getElementById('startBtnLabel');

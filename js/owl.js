@@ -130,7 +130,7 @@ const owl = {
         if (dr > 0) this.rotation += Math.sin(frame * 0.09) * 0.12 * dr;
         if (this.wing > 0) this.wing -= 0.055 * dtMult;
     },
-    draw() {
+    draw(hat = owlLook.hat.id) {
         if (!this.visible) return;
         ctx.save();
         const shz = (typeof SHZ !== 'undefined') ? SHZ : null;
@@ -458,9 +458,9 @@ const owl = {
         ctx.stroke();
         ctx.restore();
 
-        drawOwlHat(ctx, owlLook.hat.id);
+        drawOwlHat(ctx, hat);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
-        const dj = owlLook.hat.id === 'dj';
+        const dj = hat === 'dj';
         const lensScale = (owlLook.glasses.id === 'clear' ? 1 : .9) * (dj ? .9 : 1);
         ctx.save();
         if (dj) ctx.translate(.9,0);

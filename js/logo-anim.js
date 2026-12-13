@@ -128,7 +128,7 @@
                 finally { LS.stars = speedStars; LS.acc = speedStarAcc; speedStars = ss_; speedRamp = sr_; speedStarAcc = sa_; speedBoostTime = sbt_; gameActive = sga; if (state.id === 'shazam') window.shazamActive = shA; }
             }
             if (state.id === 'freeze' && typeof drawFrozenOwl === 'function') { viewScale = k; renderScale = 1; drawFrozenOwl(); }
-            else owl.draw();
+            else owl.draw(state.id === 'teacher' ? 'academic' : undefined);
         } catch (e) {}
         finally {
             ctx = main; window.__noBlink = false; invulnerableTime = inv0; gameActive = ga; waitingFirstTap = wft; dtMult = dm; frame = fr;
@@ -193,7 +193,7 @@
 
     function canRun() {
         const ss = document.getElementById('startScreen');
-        if (!ss || ss.classList.contains('hidden') || document.hidden || container.inert) return false;
+        if (!ss || ss.matches('.hidden, .menu-under-pop') || document.hidden || container.inert) return false;
         if (document.documentElement.classList.contains('booting') || window.__booting) return false;
         if (performance.now() < (window.__logoAnimHold || 0)) return false;   // после загрузки логотип сначала появляется джойстиком
         const cs = getComputedStyle(ss);
@@ -259,6 +259,7 @@
     const sparkCol = (s) => s.id === 'speed' ? '#FDE047' : s.id === 'freeze' ? '#BAE6FD' : s.id === 'drunk' ? '#5EEAD4' : s.id === 'fat' ? '#F9A8D4' : s.id === 'shazam' ? '#FFB45C' : s.id === 'wet' ? '#93C5FD' : '#C4A1FF';
 
     // главный логотип — крупная сова в плитке (картинка, нарисованная той же функцией, что и в игре); джойстик появляется только в анимации
+    const TEACHER = {id:'teacher', glow:'255,190,75', line:'#FFD375'};
     const NORMAL = STATES.find(t => t.id === 'normal');
     let home = null;
     function makeHomeOwl() {
@@ -286,14 +287,17 @@
         if (!state) {
             if (now < nextAt) return;
             if (!canRun()) { const h = window.__logoAnimHold || 0; nextAt = now < h ? h : now + 2000; return; }   // после загрузки — ровно к концу паузы
-            state = nextState(); t0 = now; flags = {}; sparks = [];
+            const hint = pickSay();
+            // Когда сова говорит, её вид определяет реплика. Без реплики
+            // продолжается обычная смена состояний, включая все эффекты.
+            state = hint ? STATES.find(s => s.id === hint.state) || TEACHER : nextState();
+            t0 = now; flags = {say:hint}; sparks = [];
             if (state.id === 'freeze') state._ice = Math.random() < 0.3 ? 0 : 0.25 + Math.random() * 0.75;   // льдинок то больше, то меньше, а то и нет
             if (state.id === 'wet') {   // мокрая сова сразу в капельках на голове и спине; дальше капли сами стекают и появляются новые
                 LS.wb = []; LS.wbb = [];
                 const P = typeof OWL_BODY_PTS !== 'undefined' ? OWL_BODY_PTS.p : null;
                 if (P) for (let i = 0; i < 9; i++) { let t = 0, n = 0; do { t = Math.random() * P.length; n++; } while (P[Math.floor(t)][1] > 3 && n < 12); LS.wb.push({ t, r: 0.8 + Math.random() * 1.1, age: 30, v: 0, own: 1 }); }
             }
-            flags.say = pickSay();   // реплика этого появления (или null)
             tile.style.setProperty('--lc', state.line);
         }
         if (!canRun()) { stop(); return; }
@@ -360,30 +364,40 @@
     const cfg = (k, d) => { try { return (typeof ADMIN_CFG !== 'undefined' && ADMIN_CFG[k]) || d; } catch (e) { return d; } };
     const HINTS = window.LOGO_HINTS = window.LOGO_HINTS || [
         { id: 'shop', text: 'Купи в лавке щит или ШАЗАМ про запас — включишь кнопкой в полёте.' },
-        { id: 'shz1', text: () => { const n = cfg('shazamEvery', 4); return `Собери ${n} ${plN(n, ['ускорение', 'ускорения', 'ускорений'])} — включится ШАЗАМ!`; } },
-        { id: 'shz2', text: 'В ШАЗАМе сова летит сквозь трубы и сама притягивает значки.' },
-        { id: 'shz3', text: 'Конец ШАЗАМа — успей вылететь из трубы, пока идёт отсчёт!' },
-        { id: 'feat', text: () => { const n = cfg('feathersForMax', 6); return `Собери ${n} ${plN(n, ['волшебное перо', 'волшебных пера', 'волшебных перьев'])} — запас сил вырастет на 20%.`; } },
-        { id: 'shld', text: () => `Щит на ${cfg('shieldSec', 10)} с: сова отскакивает от труб и не теряет сердца.` },
+        { id: 'shz1', state:'shazam', text: () => { const n = cfg('shazamEvery', 4); return `Собери ${n} ${plN(n, ['ускорение', 'ускорения', 'ускорений'])} — включится ШАЗАМ!`; } },
+        { id: 'shz2', state:'shazam', text: 'В ШАЗАМе сова летит сквозь трубы и сама притягивает значки.' },
+        { id: 'shz3', state:'shazam', text: 'Конец ШАЗАМа — успей вылететь из трубы, пока идёт отсчёт!' },
+        { id: 'feat', text: () => { const n = cfg('feathersForMax', 6); return `Собери ${n} ${plN(n, ['волшебное перо', 'волшебных пера', 'волшебных перьев'])} — получишь +20 к запасу сил до конца попытки!`; } },
+        { id: 'shld', text: () => `Щит на ${shieldSecs()} с защитит от ударов и заморозки в снежной струе.` },
         { id: 'star', text: 'Секретная звезда — сюрприз: может дать бонус, а может штраф.' },
-        { id: 'food', text: 'Пицца, бургер и хот-дог возвращают по ½ сердца.' },
+        { id: 'food', state:'fat', text: 'Пицца, бургер и хот-дог возвращают по ½ сердца.' },
         { id: 'coin', text: () => `За ${PF_THEME_BONUS.every} знака вопроса в теме — ${PF_THEME_BONUS.coins} монет. До ${PF_THEME_BONUS.dailyLimit} в день!` },
         { id: 'qatt', text: 'Дополнительную попытку можно купить в лавке или выиграть в рулетке.' },
         { id: 'quiz', text: 'Отвечай на «Вопросы дня» и получай монеты.' },
         { id: 'roul', text: 'Собери 24 знака вопроса в одной теме и крути рулетку!' },
-        { id: 'paus', text: 'Кнопка паузы вверху: выйдешь в меню, а потом продолжишь с того же места.' },
+        { id: 'paus', text: 'После паузы не меняй тему и не закрывай вкладку, чтобы продолжить полёт.' },
         { id: 'rule', text: 'Не знаешь, что делает значок? Загляни в «Правила».' },
         { id: 'sett', text: 'В «Настройках» можно сделать музыку тише или графику проще.' },
-        { id: 'rain', text: 'В дождь сова мокнет, а мокрая на морозе обрастает льдом.' },
-        { id: 'watr', text: 'Водонапор сносит сову. На ускорении она прорезает воду.' },
+        { id: 'rain', state:'wet', text: 'В дождь сова мокнет, а мокрая на морозе обрастает льдом.' },
+        { id: 'watr', state:'wet', text: 'Водонапор сносит сову. На ускорении она прорезает воду.' },
         { id: 'fire', text: 'Опасные трубы стреляют огнём. Щит отбивает шары.' },
-        { id: 'lowh', text: 'Осталось полтора сердца или меньше — следующий удар закончит полёт.' },
-        { id: 'stam', text: 'Кончились силы — сова теряет сердце. Лови перья и еду!' },
-        { id: 'them', text: 'Каждые четыре вопроса повышают сложность полёта.' },
-        { id: 'hit', text: 'Удар о трубу — минус сердце и 2 секунды неуязвимости.' },
-        { id: 'save', text: 'Прогресс сохраняется: вернёшься завтра — продолжишь с того же уровня.' }
+        { id: 'lowh', state:'dizzy', text: 'Осталось полтора сердца или меньше — следующий удар закончит полёт.' },
+        { id: 'stam', text: 'Силы на исходе? Лови перья, мороженое и напитки!' },
+        { id: 'them', text: 'Каждые четыре знака вопроса приближают тебя к финишу. Цель — 24!' },
+        { id: 'hit', state:'dizzy', text: 'После удара о трубу есть около двух секунд, чтобы выровнять полёт.' },
+        { id: 'save', text: 'Собранные знаки останутся в теме, даже если попытки закончатся.' },
+        { id:'snow', state:'freeze', text:() => `На «Северном сиянии» снежная струя добавит ${SNOWJET.FREEZE_SEC} с заморозки. Предел — ${SNOWJET.MAX_FREEZE_SEC} с.` },
+        { id:'cold', state:'freeze', text:'Много мороженого — и я замёрзну. Тогда взмахи станут слабее.' },
+        { id:'drinks', state:'drunk', text:'После нескольких напитков меня качает. Оставь место для манёвра!' },
+        { id:'heavy', state:'fat', text:'От переедания я падаю быстрее и трачу больше сил на взмах.' },
+        { id:'boost', state:'speed', text:'Замедление отменяет ускорение. Держи его в запасе для сложных участков.' },
+        { id:'goals', text:'В профиле открой «Цели». Там каждый день три испытания!' },
+        { id:'medals', text:'За первую победу тебя ждёт оперение «Заря». Загляни в «Цели» в профиле!' },
+        { id:'skills', text:'В профиле за очки обучения и монеты можно улучшить навыки.' },
+        { id:'collection', text:'Все собранные карточки ищи в «Вопросах дня» в разделе «Моя коллекция».' },
+        { id:'unlock', text:'Пройди тему в полёте, чтобы выбирать её в «Вопросах дня».' }
     ];
-    const GREET = { id: 'hello', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
+    const GREET = { id: 'hello', state:'normal', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
     const TUTORIAL_START = { id: 'tutorial-start', text: 'Научимся летать или сразу в город?' };
     const needsTutorial = () => document.documentElement.classList.contains('needs-tutorial');
     // подсказка про кнопку внизу — с тем же названием, что сейчас на кнопке
@@ -393,12 +407,13 @@
         return (t.charAt(0).toUpperCase() + t.slice(1)).replace(/полет/g, 'полёт');
     };
     const START = { id: 'start', text: () => needsTutorial() ? TUTORIAL_START.text : `Жми «${btnName()}» внизу экрана!` };
-    const NOATT = [
-        { id: 'na1', text: 'Попытки на сегодня кончились. Новые будут завтра!' },
-        { id: 'na2', text: 'Нет попыток? Их можно купить в лавке за монеты.' },
-        { id: 'na3', text: 'Монеты дают за верные ответы в «Вопросах дня».' }
-    ];
-    let naI = 0;
+    function noAttemptHint() {
+        const next = attemptNext();
+        if (next.afford) return {id:'na-shop', text:`В лавке есть попытка ${next.sale ? 'со скидкой ' : ''}за ${next.price} ${plN(next.price,['монету','монеты','монет'])}.`};
+        if (next.quiz) return {id:'na-quiz', text:'Полёты пока на паузе. Ответь на «Вопросы дня» и заработай монеты!'};
+        if (rouletteSpins > 0) return {id:'na-spin', text:'У тебя есть вращение! В рулетке можно выиграть попытку.'};
+        return {id:'na-midnight', text:'Попытки обновятся в 00:00. Собранные знаки сохранятся!'};
+    }
     const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0; } catch (e) { return false; } };
     const LS_GET = (k) => { try { return BuboStorage.getItem(k); } catch (e) { return null; } };
     const LS_SET = (k, v) => { try { BuboStorage.setItem(k, v); } catch (e) {} };
@@ -457,11 +472,17 @@
             return TUTORIAL_START;
         }
         if (window.__owlSayNext) { const s = window.__owlSayNext; window.__owlSayNext = null; greetPending = false; lastShown = true; return s; }   // сказать сразу (приветствие после регистрации)
+        const notice = !needsTutorial() && pfAwards.notice();
+        if (notice) {
+            window.__saySoon = false;
+            lastShown = true;
+            return notice;
+        }
         if (greetPending) { greetPending = false; LS_SET('bubo_hello_day', dayKey()); lastShown = true; return GREET; }
         const back = window.__saySoon; window.__saySoon = false;
         if (!back) { lastShown = !lastShown; if (!lastShown) return null; }   // через раз — без реплики (после полёта — сразу)
         lastShown = true;
-        if (noAttempts()) return NOATT[naI++ % NOATT.length];   // попытки кончились — подсказываем, где взять
+        if (noAttempts()) return seenN % 3 === 0 && !back ? nextHint() : noAttemptHint();   // попытки кончились — подсказываем, где взять
         const fresh = LS_GET('bubo_first_game_done') !== '1';
         if ((fresh && seenN >= 3 && (startTg = !startTg)) || (back && Math.random() < 0.5)) return START;   // какую кнопку нажать
         return nextHint();
@@ -477,7 +498,8 @@
         dots.forEach((d, i) => { const [dx, s] = ds[i]; d.style.width = d.style.height = (s * u).toFixed(1) + 'px'; d.style.left = (dx * u - s * u / 2).toFixed(1) + 'px'; });
         const tailH = 11 * u;
         // ширина плашки: короткая реплика — в одну строку, длинная — не шире ~230px и края экрана
-        const maxW = Math.max(110, Math.min(230, W - 8));
+        const compact = top < 122 || document.documentElement.classList.contains('menu-pc');
+        const maxW = Math.max(110, Math.min(compact ? 340 : 230, W - 8));
         sayB.style.maxWidth = maxW + 'px';
         // плашка по ширине самой длинной строки и с ровными строками: ищем самую узкую ширину без лишней строки,
         // тогда строки выходят примерно одинаковой длины; поля слева/справа — как сверху/снизу. Считаем один раз на текст
@@ -508,10 +530,13 @@
         try {
             const wr = wrap.getBoundingClientRect(), k = wrap.offsetWidth ? wr.width / wrap.offsetWidth : 1;
             const btns = document.querySelectorAll('#menuCoins, #profPlate, #startScreen .rw-menu-btn');
-            let lim = -1e9;
+            let lim = (10 - wr.top) / k;
             btns.forEach(b => { if (!b.offsetParent) return; const r = b.getBoundingClientRect(); const l = (r.left - wr.left) / k, rr = (r.right - wr.left) / k;
                 if (rr > ax + px - 2 && l < ax + px + pw + 2) lim = Math.max(lim, (r.bottom - wr.top) / k + 6); });
-            if (pb - ph < lim) pb = Math.min(ay - 10 * u, lim + ph);
+            // На низких экранах сохраняем зазор до панели и видимую вершину хвостика.
+            const scale = Math.max(.74, Math.min(1, (pb - lim) / ph));
+            say.style.transformOrigin = '0 0';
+            say.style.transform = scale < 1 ? 'scale(' + scale + ')' : '';
         } catch (e) {}
         say.style.left = ax.toFixed(1) + 'px'; say.style.top = pb.toFixed(1) + 'px';
         sayB.style.left = px.toFixed(1) + 'px';
@@ -531,6 +556,7 @@
         say.style.display = '';
         sayPlace(L);
         sayStep(() => sayB.classList.add('v'), 30);
+        if (h.shown) sayStep(h.shown, 1100);
     }
     function sayHide(now) {
         if (!sayNow && say.style.display === 'none') return;

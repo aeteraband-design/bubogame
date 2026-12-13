@@ -73,9 +73,25 @@ const pfAwards = (() => {
         return {daily, career, day:today.day, record};
     }
     const ready = g => !g.claimed && g.count >= g.target;
-    function pending() {
-        const {daily, career} = goals();
-        return daily.filter(ready).length + career.filter(ready).length;
+    const noticeKey = 'bubo_award_notice';
+    function available() {
+        const {daily, career, day} = goals();
+        return [...daily.filter(ready).map(g => ({...g, tag:day + '/' + g.id})),
+            ...career.filter(ready).map(g => ({...g, tag:g.id}))];
+    }
+    function pending() { return available().length; }
+    function notice() {
+        if (!pfGet() || tutorialSession) return null;
+        const seen = pfLoad(noticeKey, {});
+        const rewards = available();
+        const fresh = rewards.filter(g => !seen[g.tag]);
+        if (!fresh.length) return null;
+        const name = fresh.length === 1 ? '«' + fresh[0].title + '»' : 'Новые награды';
+        return {
+            id:'awards',
+            text:name + '! Нажми на аватар и забери ' + (fresh.length === 1 ? 'награду' : 'их') + ' в «Целях».',
+            shown() { pfStore(noticeKey, Object.fromEntries(rewards.map(g => [g.tag,true]))); }
+        };
     }
 
     // Перечитываем прогресс после получения блокировки, в том числе при двух открытых вкладках.
@@ -122,8 +138,9 @@ const pfAwards = (() => {
             <div class="goal-prize"><span>${reward}</span>${g.claimed ? '<small><i class="fa-solid fa-check"></i> Взято</small>' : take}</div>
         </div>`;
     }
-    function render(pane, section = 'daily') {
+    function render(pane, section) {
         const state = goals();
+        if (!section) section = !state.daily.some(ready) && state.career.some(ready) ? 'career' : 'daily';
         const nav = sections.map(([id, icon, name]) => {
             const dot = state[id]?.some(ready) ? '<b aria-label="Есть награды"></b>' : '';
             return `<button type="button" data-goals="${id}" aria-pressed="${section === id}"><i class="fa-solid ${icon}"></i>${name}${dot}</button>`;
@@ -189,5 +206,5 @@ const pfAwards = (() => {
         };
     }
 
-    return {key, pending, render};
+    return {key, noticeKey, pending, notice, render};
 })();

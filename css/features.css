@@ -454,7 +454,8 @@ html.menu-pc #startScreen > .menu-logo-wrap {
     min-height: calc(54px * var(--ui-zoom, 1) / var(--menu-zoom, 1) + 40px);
 }
 @media (min-width: 960px) and (min-aspect-ratio: 8/5) {
-    html.menu-pc #startScreen > .menu-logo-wrap { padding-block: 0; min-height: 56px; }
+    /* Оставляем над совой место для двух строк подсказки без сдвига при её появлении. */
+    html.menu-pc #startScreen > .menu-logo-wrap { padding-block: 38px 0; min-height: 124px; }
 }
 
 /* v0.13.37: лавка листается целиком, как вопросы */
@@ -583,6 +584,61 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #gameOverModal:not(.hidden) #goWin { animation: goIn .4s cubic-bezier(.34, 1.3, .64, 1) both; }
 @keyframes goIn { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
 #qzWin { border: 1.5px solid rgba(56, 189, 248, 0.42) !important; }
+
+
+/* Одно и то же предложение в итогах викторины и в лавке. */
+.attempt-deal {
+    width:100%; min-width:0; box-sizing:border-box; display:grid; gap:9px; padding:13px 15px;
+    background:radial-gradient(ellipse at 100% 0%, #ff534c3b, transparent 70%),
+        linear-gradient(120deg,#45194c,#271044 82%);
+    border:1px solid #ff9963; border-radius:17px; box-shadow:inset 0 1px #ffcfad38,0 3px 16px #fc63201f;
+    color:white; font:800 14px/1.15 Onest,sans-serif;
+}
+.attempt-deal .deal-heading, .attempt-deal .deal-deadline,
+.attempt-deal .deal-title, .attempt-deal .deal-prices, .attempt-deal .deal-prices b, .attempt-deal .deal-deadline span {
+    display:flex; align-items:center; gap:8px;
+}
+.attempt-deal .deal-heading, .attempt-deal .deal-deadline {justify-content:space-between}
+.attempt-deal .deal-heading {font-size:17px;font-weight:900}
+.attempt-deal .deal-title i {color:#ffac43;font-size:16px}
+.attempt-deal .deal-heading strong {
+    padding:5px 10px; background:linear-gradient(115deg,#ff4b78,#f44527); border-radius:9px;
+    color:white; font-size:16px; font-weight:900; box-shadow:0 3px 12px #fb354b4a,inset 0 1px #ffffff42;
+}
+.attempt-deal .deal-prices {justify-content:center;gap:14px}
+.attempt-deal .deal-prices s {font-size:19px;color:#dac2dc;text-decoration:line-through 2px #ff8092}
+.attempt-deal .deal-prices > i {color:#d698c0;font-size:14px}
+.attempt-deal .deal-prices b {font-weight:900;font-size:30px;color:#ffda69;gap:6px;line-height:1.04}
+.attempt-deal .deal-prices b i {font-size:20px;filter:drop-shadow(0 0 6px #ffa02866)}
+.attempt-deal .deal-deadline {
+    padding-top:9px;border-top:1px solid #ffffff21;color:#f4dff8;font-size:12px;font-weight:650;
+}
+.attempt-deal .deal-deadline span {color:#ffcb7a;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums;gap:6px}
+.attempt-deal .deal-deadline time {min-width:4.7em;text-align:right}
+#shWin #shGrid.help:has(.attempt-deal) {grid-template-columns:1fr!important}
+#shWin #shGrid.help:has(.attempt-deal) .sh-it {
+    display:grid;grid-template-columns:36px minmax(0,1fr) minmax(70px,26%);gap:3px 10px;
+    padding:12px;text-align:left;
+}
+#shWin #shGrid.help:has(.attempt-deal) .sh-ic {grid-row:1/3;width:36px;height:36px;font-size:16px}
+#shWin #shGrid.help:has(.attempt-deal) .sh-ds {grid-column:2;min-height:0;font-size:11px}
+#shWin #shGrid.help:has(.attempt-deal) .sh-it .sh-buy {grid-column:3;grid-row:1/3;margin:0;font-size:13px}
+#shWin #shGrid.help .attempt-deal .sh-buy {min-height:40px;font-size:14px;margin-top:3px}
+
+/* В итогах с предложением оставляем место для цены и перехода в лавку. */
+@media (max-height:830px), (min-width:700px) and (max-height:1150px) {
+    #qzBody:has(.attempt-deal) {gap:11px}
+    #qzBody:has(.attempt-deal) .qz-big {display:none}
+    #qzBody:has(.attempt-deal) .qz-res {gap:9px;padding-block:0}
+    #qzBody:has(.attempt-deal) #qzCountdown {flex-direction:row;flex-wrap:wrap;justify-content:center;gap:7px;padding:8px 4px}
+    #qzBody:has(.attempt-deal) #qzCountdown b {font-size:14px}
+    #qzBody:has(.attempt-deal) #qzCountdown i {font-size:12px}
+}
+@media (max-height:670px), (min-width:700px) and (max-height:980px) {
+    #qzBody:has(.attempt-deal) .qz-emb2 {display:none}
+    #qzBody:has(.attempt-deal) .qz-title2 b {font-size:18px}
+    #qzBody:has(.attempt-deal) .qz-top {margin-top:0}
+}
 
 /* ===== Окно выигрыша v2: окно в цвете приза, как окна вопросов/лавки ===== */
 .rw-result2 .rw-res-pop { background: radial-gradient(120% 55% at 50% 0%, color-mix(in srgb, var(--c, #FE7600) 26%, transparent), transparent 62%), radial-gradient(90% 40% at 50% 110%, rgba(168, 85, 247, 0.16), transparent 60%), rgba(29, 9, 54, 0.98) !important;

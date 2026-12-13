@@ -359,8 +359,15 @@ function pfPlateBuild() {
     const ss = document.getElementById('startScreen'); if (!ss || pfPlate) return;
     pfPlate = document.createElement('button'); pfPlate.type = 'button'; pfPlate.id = 'profPlate'; pfPlate.className = 'hidden'; pfPlate.title = 'Профиль';
     pfPlate.innerHTML = `<span class="pp-av"></span><span class="pp-mid"><span class="pp-top"><span class="pp-nick"></span><span class="pp-coins"><i class="fa-solid fa-coins"></i><b>0</b></span></span><span class="pp-row"><span class="pp-lv"></span><span class="pp-bar"><i></i></span><span class="pp-pct"></span></span></span>`;
-    pfPlate.addEventListener('click', (e) => { e.stopPropagation(); openProfile(PG.pts > 0 ? 'skills' : 'owl'); });
+    pfPlate.addEventListener('click', (e) => { e.stopPropagation(); openProfile(pfAwards.pending() ? 'awards' : PG.pts > 0 ? 'skills' : 'owl'); });
     ss.insertBefore(pfPlate, ss.firstChild);
+}
+function pfAwardBadge(count) {
+    if (!pfPlate || pfPlate.classList.contains('hidden') || tutorialSession) return;
+    count ??= pfAwards.pending();
+    pfPlate.classList.toggle('has-awards', count > 0);
+    pfPlate.title = count ? 'Цели · Наград к получению — ' + count : 'Профиль';
+    pfPlate.querySelector('.pp-av').setAttribute('aria-label', pfPlate.title);
 }
 function pfPlateSync() {
     pfPlateBuild(); if (!pfPlate) return;
@@ -395,6 +402,7 @@ function pfPlateSync() {
     const box = pfPlate.querySelector('.pp-av');
     if (!box.querySelector('.pf-av')) box.insertAdjacentHTML('afterbegin', pfAvHTML('', 'data-k="1.35"'));
     pfPlateFit();
+    pfAwardBadge();
     pfPaintAv(box.querySelector('.pf-av'));
     pfNickFade();
 }
@@ -690,6 +698,7 @@ function pfRenderHero() {
 function pfRenderTabs() {
     const t = document.getElementById('pfTabs'); if (!t) return;
     const dots = {skills: PG.pts, awards: pfAwards.pending()};
+    pfAwardBadge(dots.awards);
     t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
 }
 function pfShowTab(id) {
@@ -952,7 +961,7 @@ function closeProfile() {
 // и полный сброс — ещё и профиль: снова регистрация
 function profAdminLevel() { const i = pfLvInfo(PG.xp); pfXpAdd(i.need - i.cur); }
 function profResetProgress() {
-    try { [PG_KEY, PS_KEY, 'bubo_inv', pfAwards.key].forEach(k => BuboStorage.removeItem(k)); } catch (e) {}
+    try { [PG_KEY, PS_KEY, 'bubo_inv', pfAwards.key, pfAwards.noticeKey, ATTEMPT_OFFER_KEY].forEach(k => BuboStorage.removeItem(k)); } catch (e) {}
     PG = { v: 4, xp: 0, lvl: 1, pts: 0, sk: {} };
     PS = { q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' };
     try { invRender(); } catch (e) {}
@@ -968,6 +977,15 @@ function profResetAll() {
 (function () {
     if (tutorialSession) return;
     pfPlateSync();
+    const menu = document.getElementById('startScreen');
+    const onReturn = () => {
+        if (!document.hidden && !menu.matches('.hidden, .menu-under-pop') && !gameActive) pfAwardBadge();
+    };
+    new MutationObserver(onReturn).observe(menu, {attributes:true, attributeFilter:['class']});
+    document.addEventListener('visibilitychange', onReturn);
+    window.addEventListener('storage', e => {
+        if (e.key?.endsWith(pfAwards.key) || e.key?.endsWith(PF_KEY)) onReturn();
+    });
     const interrupted = location.hash === '#vk-login-interrupted';
     if (interrupted) history.replaceState(history.state, '', location.pathname + location.search);
     const iv = setInterval(() => {

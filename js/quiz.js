@@ -570,16 +570,19 @@ function qzRenderDone(d = quizDay()) {
     QS.phase = 'done';
     const ok = d.res.filter(Boolean).length;
     const bonus = (d.streakBonus || 0) + (d.perfectBonus || 0);
+    const price = attemptPrice();
+    const offer = price < attemptItem().price && coinsGet() >= price;
     body.innerHTML = qzHead() + qzProg(d, -1) + `<div class="qz-res">
         <div class="qz-big win"><i class="fa-solid fa-coins"></i></div>
         <div class="qz-rt win">+${d.earned} ${ruPlural(d.earned, ['МОНЕТА','МОНЕТЫ','МОНЕТ'])}</div>
         <div class="qz-rd">Верно за день <b>${ok} из ${d.ids.length}</b>${bonus ? ' · Бонус <b>+' + bonus + '</b>' : ''}
         <br>Всего монет <b style="color:#FFD66B">${qzCoinsTotal()}</b></div>
         <div id="qzCountdown" class="qz-timer"></div>
-        <div class="qz-rd">${qzNextSizeText()}</div></div>
+        ${offer ? attemptDeal(price) : `<div class="qz-rd">${qzNextSizeText()}</div>`}</div>
         <div class="qz-btns"><button type="button" class="qz-btn gold" data-qa="shop"><i class="fa-solid fa-store"></i>В ЛАВКУ</button>
         <button type="button" class="qz-btn sec" data-qa="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>`;
     qzUpdateCountdown(d);
+    if (offer) showAttemptClock(qzRoot);
 }
 // вопрос: pickL — что выбрали (после ответа), reveal — показать правильный
 // плашка выбранной темы и сложности (над кружками вопросов); во время вопроса сменить нельзя
@@ -813,6 +816,7 @@ function openQuiz(e) {
     try { if (AudioFX.mode !== 'quiz') { qzPrevMusic = AudioFX.mode; AudioFX.setMode('quiz', { fade: true }); } } catch (er) {}
 }
 function closeQuiz(e) {
+    clearTimeout(attemptClock);
     if (e) e.stopPropagation();
     cancelAnimationFrame(QS.raf); clearTimeout(QS.autoT);
     clearTimeout(qzCountdown);
@@ -831,7 +835,22 @@ function quizMenuBadge() {
 (function () {
     const b = document.getElementById('openQuizBtn'); if (b) b.addEventListener('click', openQuiz);
     quizMenuBadge();
-    setInterval(quizMenuBadge, 60000);   // наступил новый день — значок снова светится
+    setInterval(() => {
+        quizMenuBadge();
+        if (tutorialSession || gameActive) return;
+        if (shRoot && !shRoot.classList.contains('hidden')) {
+            shopEarnVisibility();
+            const tile = shRoot.querySelector('[data-it="a1"]');
+            if (tile && Number(tile.dataset.price) !== attemptPrice()) {
+                shSure = null;
+                shopRender();
+            }
+        }
+        if (attempts <= 0) {
+            updateMenuVisibility();
+            if (!document.getElementById('gameOverModal').classList.contains('hidden')) renderAttemptExit();
+        }
+    }, 60000);
 })();
 
 // ---------- админка: список вопросов ----------

@@ -398,7 +398,7 @@ function startOrResumeFlight() {
     if (!tutorialSession && !hasWonGame && getTotalCollectedThemes() === TOTAL_THEMES) {
         cityFinish(); triggerVictory(); return;
     }
-    if (attempts <= 0) { returnToHome(); try { openShop(); } catch (e) {} return; }
+    if (attempts <= 0) { returnToHome(); openAttemptNext(); return; }
     if (hasWonGame) startNewQuestKeepScore();
     snapProgressVisuals();
     AudioFX.resume();
@@ -559,6 +559,16 @@ function checkDailyReset() {
         resetEntireGame({ attempts: MAX_ATTEMPTS, keepCity: true, hearts, extraLives });
     }
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
+    if (!fresh && !tutorialSession && typeof pfAwardBadge === 'function') {
+        pfAwardBadge();
+        shopSyncBtn();
+        if (shRoot && !shRoot.classList.contains('hidden')) {
+            shSure = null;
+            shopRender();
+        }
+        if (document.getElementById('gameOverModal').classList.contains('go-none') &&
+            !document.getElementById('gameOverModal').classList.contains('hidden')) returnToHome();
+    }
     return !fresh;
 }
 setInterval(() => { try { if (!gameActive && playDay && playDay !== todayKey()) { checkDailyReset(); updateMenuVisibility(); } } catch (e) {} }, 30000);
