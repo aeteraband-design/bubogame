@@ -1,18 +1,4 @@
-/* Профиль — кнопка с длинной подписью получает больше места. */
-#pfWin .pf-tabs {grid-template-columns:.84fr 1fr .87fr 1.24fr 1.05fr}
-#pfWin .pf-tab {min-width:0}
 #pfWin .pf-tab[data-pf="tab:awards"]:not(.on) .pf-dot {background:#ffc359;color:#381344;box-shadow:0 0 7px #ffc35969}
-.goals-nav {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;border-bottom:1px solid #ac75ff55}
-.goals-nav button {
-    position:relative;display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;
-    background:none;border:0;color:#c7b1ea;font:800 11px/1.1 Onest,sans-serif;cursor:pointer;padding:0 0 5px;
-}
-.goals-nav button i {font-size:12px}
-.goals-nav button[aria-pressed="true"] {color:#ffd58b}
-.goals-nav button[aria-pressed="true"]::after {
-    content:"";position:absolute;inset:auto 4px -1px;height:2px;border-radius:4px;
-    background:#ffb342;box-shadow:0 -1px 9px #ffae4266;
-}
 .goals-nav button b {width:5px;height:5px;border-radius:50%;background:#ffc359;box-shadow:0 0 6px #ffac40;flex:none}
 .goals-body {display:flex;flex-direction:column;gap:9px}
 .goals-heading {display:flex;justify-content:space-between;align-items:center;margin:2px;color:#d9c4ff;font:800 13px/1.25 Onest,sans-serif}
@@ -46,16 +32,12 @@
 .goal-card.done .goal-prize small {display:flex;align-items:center;min-height:33px}
 .goal-card.done .goal-prize span {color:#cebbe4}
 @media (max-width:360px) {
-    #pfWin .pf-tabs {gap:4px}
-    .goals-nav button {font-size:10px;gap:3px}
-    .goals-nav button i {font-size:10px}
     .goal-card {grid-template-columns:30px minmax(0,1fr) 65px;gap:8px;padding:10px 7px}
     .goal-copy {font-size:11px}
     .goal-copy strong,.goal-prize {font-size:12px}
     .goal-icon {font-size:15px}
     .goal-prize button {font-size:11px}
 }
-html.menu-pc .goals-nav button {font-size:13px}
 html.menu-pc .goal-copy {font-size:13px}
 html.menu-pc .goal-copy strong {font-size:15px}
 html.menu-pc .goal-card {grid-template-columns:42px minmax(0,1fr) 90px;padding:12px 15px;gap:14px}

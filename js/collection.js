@@ -77,96 +77,63 @@ function qzOpenCollection() {
     const body = qzBody(), win = document.getElementById('qzWin');
     if (!body || win.classList.contains('busy') || !['intro', 'ready', 'pick', 'done'].includes(QS.phase)) return;
     const prev = QS.phase, oldScroll = win.scrollTop;
-    const { topics, seen, collected } = qzCollectionData();
-    const played = [...topics.values()].reduce((s, t) => s + t.played.length, 0);
+    const { topics, seen } = qzCollectionData();
+    const history = [...topics.values()].filter(t => t.played.length);
+    const played = history.reduce((s, t) => s + t.played.length, 0);
     clearTimeout(qzCountdown);
     QS.phase = 'collection';
     body.innerHTML = '<section class="qc"></section>';
     win.scrollTop = 0;
     const root = body.firstElementChild;
     const icon = name => `<i class="fa-solid ${name}" aria-hidden="true"></i>`;
-    let topic, mode, filter, origin = 0;
+    let topic, filter, origin = 0;
     function header(title, back) {
-        return `<header><button type="button" class="qc-back" aria-label="${back}" data-qc="back">${icon('fa-arrow-left')}</button>
+        return `<header><button type="button" class="qc-back win-back" aria-label="${back}" data-qc="back">${icon('fa-arrow-left')}</button>
             <h2>${title}</h2></header>`;
     }
     function meter(n, total) {
         return `<span class="qc-meter"><i style="width:${n * 100 / total}%"></i></span>`;
     }
-    function setupList(position = 0) {
-        const list = root.querySelector('.qc-list');
-        list.scrollTop = position;
-        function fade() {
-            const edge = Math.min(36, list.clientHeight * .14);
-            const depth = n => Math.min(edge, Math.max(0, n - 1)).toFixed(1) + 'px';
-            list.style.setProperty('--fade-top', depth(list.scrollTop));
-            list.style.setProperty('--fade-bottom', depth(list.scrollHeight - list.clientHeight - list.scrollTop));
-        }
-        list.addEventListener('scroll', fade, {passive:true});
-        list.addEventListener('toggle', fade, true);
-        list.addEventListener('load', fade, true);
-        if (window.ResizeObserver) new ResizeObserver(fade).observe(list);
-        fade();
-    }
-
     function overview() {
         topic = null;
-        root.innerHTML = header('Моя коллекция', 'К вопросам дня')
-            + `<div class="qc-stats">
-                <div><b>${collected}</b>Собрано</div>
-                <div><b>${played}</b>Сыграно</div>
-                <div><b>${QUIZ_QUESTIONS.length}</b>В базе</div>
+        root.innerHTML = header('Моя коллекция', 'К выбору темы')
+            + (played ? `<div class="qc-stats">
+                <div><b>${played}</b>Сыграно вопросов</div>
+                <div><b>${history.length}</b>Тем в коллекции</div>
             </div>
-            <p class="qc-info">На старте в каждой теме по 10&nbsp;вопросов.<br>Каждый финиш добавляет до&nbsp;<b>24&nbsp;новых вопросов</b>.<br>Вопросы общие для всех режимов.</p>
-            <div class="qc-cols"><span>Темы</span><span>Собрано</span><span>Сыграно</span></div>
-            <div class="qc-list">${[...topics.values()].map(t =>
+            <div class="qc-cols"><span>Темы</span><span>Сыграно</span></div>
+            <div class="qc-list">${history.map(t =>
                 `<button type="button" class="qc-row" style="--qc:${t.col}" data-qc="topic" data-qc-topic="${t.id}">
-                    <span class="qc-name"><i class="fa-solid ${t.icon}"></i>
-                        <span><b>${t.name}</b><small>${t.open ? 'Открыта' : icon('fa-lock') + ' ' + (t.city?.name || 'В «Обо всём»')}</small></span>
-                    </span>
-                    <span>${t.cards.length}<small> / ${t.total}</small>${meter(t.cards.length, t.total)}</span>
+                    <span class="qc-name"><i class="fa-solid ${t.icon}"></i><b>${t.name}</b></span>
                     <span>${t.played.length}<small> / ${t.total}</small>${meter(t.played.length, t.total)}</span>
                     ${icon('fa-chevron-right')}
-                </button>`).join('')}</div>`;
-        setupList(origin);
+                </button>`).join('')}</div>` :
+                `<p class="qc-empty">${icon('fa-book-open')}Здесь появятся сыгранные вопросы.<br>После игры можно будет посмотреть ответы и пояснения.</p>`);
+        win.scrollTop = origin;
     }
 
     function question(q) {
+        if (!seen.has(q.id)) return '';
         const lv = qzLevel(q.lvl);
         const text = `<small style="color:${lv.col}">${lv.name}</small>${q.question}${qzPhoto(q,true)}`;
-        if (!seen.has(q.id)) {
-            return `<article>${text}<div class="qc-hint">${icon('fa-lock')} Ответ появится после игры</div></article>`;
-        }
         return `<details><summary>${text}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
             <div class="qc-answer">${icon('fa-check')} ${q.options[q.correct]}</div>${qzWhy(q)}</details>`;
     }
 
     function detail() {
         const t = topic;
-        const rows = t[mode];
+        const rows = t.played;
         const shown = filter ? rows.filter(q => q.lvl === filter) : rows;
-        const reward = t.next ? `За следующий финиш <b>+${t.next}</b>` : 'Все вопросы собраны';
-        let empty = 'Пройди тему в полёте, чтобы открыть вопросы.';
-        if (mode === 'played') {
-            empty = 'Здесь появятся вопросы и ответы после игры в викторине.';
-            if (filter && qzLvLocked(filter)) {
-                const level = qzLevel(filter);
-                empty = `Сложность «${level.name}» откроется с ${level.level}-го уровня совы.`;
-            }
-        }
+        const levels = t.levels.filter(lv => rows.some(q => q.lvl === lv.id));
+        const tabs = [{id:'', name:'Все', col:'#c4a1ff'}, ...levels];
         root.innerHTML = header(`<span style="color:${t.col}">${icon(t.icon)}</span> ${t.name}`, 'К списку тем')
-            + `<p class="qc-info">${t.city ? t.city.name + ' · ' : ''}${reward}</p>
-            <div class="qc-tabs" role="group" aria-label="Раздел">
-                <button type="button" data-qc="cards" aria-pressed="${mode === 'cards'}">Собрано ${t.cards.length}</button>
-                <button type="button" data-qc="played" aria-pressed="${mode === 'played'}">Сыграно ${t.played.length}</button>
-            </div>
-            <div class="qc-levels" role="group" aria-label="Фильтр по сложности">${t.levels.map(lv => {
-                const count = rows.filter(q => q.lvl === lv.id).length;
-                return `<button type="button" style="--qc:${lv.col}" data-qc="level" data-qc-level="${lv.id}" aria-pressed="${filter === lv.id}">
-                    ${lv.name}<b>${count}<small> / ${lv.pool.length}</small></b></button>`;
-            }).join('')}</div>
-            <div class="qc-list">${shown.length ? shown.map(question).join('') : `<p class="qc-empty">${icon(mode === 'played' ? 'fa-book-open' : 'fa-feather')}${empty}</p>`}</div>`;
-        setupList();
+            + (levels.length > 1 ? `<div class="ru-nav"><div id="qcTabs" class="ru-tabs" role="group" aria-label="Сложность">
+                ${tabs.map(lv => `<button type="button" class="ru-tab" style="--c:${lv.col}" data-qc="level" data-qc-level="${lv.id}" aria-pressed="${filter === lv.id}">
+                    ${icon(lv.id ? 'fa-circle' : 'fa-layer-group')}${lv.name}</button>`).join('')}
+            </div></div>` : '')
+            + `<div class="qc-list">${shown.map(question).join('')}</div>`;
+        win.scrollTop = 0;
+        syncSectionTabs(root.querySelector('#qcTabs'));
     }
 
     root.addEventListener('click', e => {
@@ -181,15 +148,14 @@ function qzOpenCollection() {
             return;
         }
         if (action === 'topic') {
-            origin = root.querySelector('.qc-list').scrollTop;
-            topic = topics.get(b.dataset.qcTopic);
-            mode = topic.played.length ? 'played' : 'cards';
+            const selected = history.find(t => t.id === b.dataset.qcTopic);
+            if (!selected) return;
+            origin = win.scrollTop;
+            topic = selected;
             filter = '';
-        } else if (action === 'level') {
-            filter = filter === b.dataset.qcLevel ? '' : b.dataset.qcLevel;
-        } else {
-            mode = action;
-        }
+        } else if (action === 'level' && topic) {
+            filter = b.dataset.qcLevel;
+        } else return;
         detail();
     });
     overview();

@@ -657,7 +657,7 @@ function pfBuild() {
     pfRoot.innerHTML = `<div id="pfWin">
         <button type="button" class="pf-x" data-pf="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
         <div class="pf-hero" id="pfHero"></div>
-        <div class="pf-tabs" id="pfTabs"></div>
+        <div class="pf-tabs ru-nav"><div class="ru-tabs" role="group" aria-label="Разделы профиля" id="pfTabs"></div></div>
         <div class="pf-pane" id="pfPane"></div>
         <div class="pf-foot"><button type="button" class="pf-fb st" data-pf="settings"><i class="fa-solid fa-gear"></i>НАСТРОЙКИ</button><button type="button" class="pf-fb" data-pf="close"><i class="fa-solid fa-house"></i>В МЕНЮ</button></div>
     </div>`;
@@ -676,7 +676,7 @@ function pfBuild() {
         else if (a === 'skills-back') {
             const pane = document.getElementById('pfPane');
             pfRenderPane();
-            pane.scrollTop = Number(pane.dataset.skillScroll) || 0;
+            pane.closest('#pfWin').scrollTop = Number(pane.dataset.skillScroll) || 0;
             pane.querySelector('[data-pf="info:' + pane.dataset.skill + '"]')?.focus({preventScroll:true});
         }
         else if (a.startsWith('sk:')) pfSkTap(a.slice(3));
@@ -717,12 +717,13 @@ function pfRenderTabs() {
     const dots = {skills: PG.pts, awards: pfAwards.pending()};
     document.querySelector('#pfPane .look-link')?.classList.toggle('has-new',fresh);
     pfAwardBadge(dots.awards);
-    t.innerHTML = PF_TABS.map(x => `<button type="button" class="pf-tab${x.id === pfTab ? ' on' : ''}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='prof' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
+    t.innerHTML = PF_TABS.map(x => `<button type="button" class="ru-tab pf-tab${x.id === pfTab ? ' on' : ''}" aria-pressed="${x.id === pfTab}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='prof' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
+    syncSectionTabs(t,true);
 }
 function pfShowTab(id) {
     if (!PF_TABS.some(x => x.id === id)) id = 'owl';
     pfTab = id; pfSure = null; pfRenderTabs(); pfRenderPane();
-    const pn = document.getElementById('pfPane'); if (pn) pn.scrollTop = 0;
+    document.getElementById('pfWin').scrollTop = 0;
 }
 function pfFmt(n) { return String(Math.round(n || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
 function pfCard(icon, c, val, lbl, plus) { return `<div class="pf-card" style="--c:${c}"><i class="fa-solid ${icon}"></i><div class="pf-cv"><b>${val}</b><span>${lbl}</span></div>${plus ? `<button type="button" class="pf-plus" data-pf="${plus}" aria-label="Пополнить"><i class="fa-solid fa-plus"></i></button>` : ''}</div>`; }
@@ -763,7 +764,7 @@ function pfSkillInfo(key) {
         shield:'Щит действует дольше на одну секунду за ступень. Улучшение работает и для щита из запаса.'
     };
     const el = document.getElementById('pfPane'), r = skRank(key);
-    el.dataset.skillScroll = el.scrollTop;
+    el.dataset.skillScroll = el.closest('#pfWin').scrollTop;
     el.dataset.skill = key;
     el.innerHTML = `<div class="sk-details" style="--c:${s.col}">
         <button type="button" class="sk-back" data-pf="skills-back"><i class="fa-solid fa-arrow-left"></i> К навыкам</button>
@@ -783,7 +784,7 @@ function pfSkillInfo(key) {
             </div>`;
         }).join('')}
     </div>`;
-    el.scrollTop = 0;
+    el.closest('#pfWin').scrollTop = 0;
     el.querySelector('.sk-back').focus({preventScroll:true});
 }
 function pfRenderPane() {
@@ -978,7 +979,7 @@ function openProfile(tab) {
     pfRoot.style.pointerEvents = '';
     pfRoot.classList.remove('hidden');
     pfRenderHero(); pfRenderPane();
-    const w = document.getElementById('pfPane'); if (w) w.scrollTop = 0;
+    document.getElementById('pfWin').scrollTop = 0;
     pfAnimOpen(pr);
 }
 function closeProfile() {

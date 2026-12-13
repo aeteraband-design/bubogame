@@ -265,7 +265,6 @@ function quizDayLeft() {
     return qzPool('all',bank).some(q=>!bank.seen.has(q.id) && !qzLvLocked(q.lvl));
 }
 function qzShuffleOrd() { const a = QZ_LETTERS.slice(); for (let i = 3; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.join(''); }
-function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0; }
 
 // ---------- окно ----------
 (function () {
@@ -462,8 +461,14 @@ function qzCoinsTotal() { return typeof coinsGet === 'function' ? coinsGet() : 0
 })();
 
 const QZ_COIN = '<i class="fa-solid fa-coins qz-coin"></i>';   // монетки — как на плашке монет в меню
-const QS = { phase: 'idle', t0: 0, raf: 0, pick: null, autoT: 0 };   // phase: ready / read / answer / reveal / done
+const QS = { phase: 'idle', t0: 0, raf: 0, pick: null, autoT: 0 };   // phase: ready / pick / read / answer / submitting / reveal / done
 let qzRoot = null, qzPrevMusic = null;
+function qzUpdateEdge() {
+    const footer = qzRoot.querySelector('.qz-stick');
+    if (!footer) return;
+    const win = qzRoot.querySelector('#qzWin');
+    footer.classList.toggle('has-more', win.scrollHeight - win.clientHeight - win.scrollTop > 1);
+}
 function qzBuild() {
     if (qzRoot) return qzRoot;
     const host = document.getElementById('gameContainer') || document.body;
@@ -471,6 +476,14 @@ function qzBuild() {
     qzRoot.id = 'quizModal'; qzRoot.className = 'hidden';
     qzRoot.innerHTML = '<div id="qzWin"><button type="button" class="qz-x" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button><div id="qzBody"></div></div>';
     host.appendChild(qzRoot);
+    // Затемняем край только над закреплёнными кнопками, пока ниже есть содержимое.
+    const win = qzRoot.querySelector('#qzWin'), body = win.querySelector('#qzBody');
+    win.addEventListener('scroll', qzUpdateEdge, {passive:true});
+    if (window.ResizeObserver) {
+        const observer = new ResizeObserver(qzUpdateEdge);
+        observer.observe(win);
+        observer.observe(body);
+    } else window.addEventListener('resize', qzUpdateEdge);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => qzRoot.addEventListener(ev, (e) => e.stopPropagation()));
     qzRoot.querySelector('.qz-x').addEventListener('click', closeQuiz);
     qzRoot.addEventListener('change',e=>{
@@ -502,7 +515,7 @@ function qzBuild() {
 }
 function qzHead(subtitle = '') {
     return '<div class="qz-top"><div class="qz-emb2"><div class="qz-glow"></div><div class="qz-ring"></div><div class="qz-core"><i class="fa-solid fa-comments"></i></div>'
-        + [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="qz-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('') + '</div>'
+        + [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="qz-tw" style="left:calc(${50 + x * 100 / 106}% - ${s / 2}px);top:calc(${50 + y * 100 / 106}% - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('') + '</div>'
         + '<div class="qz-title2"><b>ВОПРОСЫ ДНЯ</b>'
         + (subtitle ? `<div class="qd-sub">${subtitle}</div>`
             : QS.phase === 'pick' ? qzPhotoLink() : '<span>Отвечай и зарабатывай монеты и опыт</span>') + '</div></div>';
@@ -608,13 +621,13 @@ function qzRenderReady() {
         buttons = `<button class="btn-bubo qz-btn" data-qa="${resume?'go':'pick'}"><i class="fa-solid fa-play"></i>${resume?'ПРОДОЛЖИТЬ':'ВЫБРАТЬ ТЕМУ'}</button>`;
     }
     const firstSize = d.start || d.limit;
-    body.innerHTML = qzHead(subtitle) + `<div class="qd-wallet">${QZ_COIN} ${qzCoinsTotal()}</div>
-        <div class="qd-path">
+    body.innerHTML = qzHead(subtitle) + coinBadge("qzCoins") + `<div class="qd-path">
         ${qzApproach(1,d.res.slice(0,firstSize),firstSize,false,false)}
         ${middle}
         ${qzApproach(2,d.res.slice(firstSize),second?d.limit:qzSizeForLevel(),!second,late)}
         </div>` + qzDailyRewards(d) + extra + `<div class="qz-btns qz-stick">${buttons}</div>`;
     win.scrollTop = 0;
+    qzUpdateEdge();
     if (done) qzUpdateCountdown(d);
     if (offer) showAttemptClock(qzRoot);
 }
@@ -647,11 +660,14 @@ function qzRenderPick(msg, ok) {
         + `<div class="qz-sec"><i class="fa-solid fa-layer-group"></i>Выберите тему</div>
         <button class="mix-link" data-qa="mix"><i class="fa-solid ${PG.lvl<10?'fa-lock':'fa-layer-group'}"></i> ${qzMixIds().length?'Темы подборки':'Моя подборка'} <span>${PG.lvl<10?'С 10-го уровня':qzMixIds().length?'Изменить · '+qzMixIds().length:'Настроить'}</span></button>
         <div class="qz-themes">${themes}</div>`
-        + `<div class="qz-btns qz-stick">${qzGoBtn(d)}</div>`;
+        + `<div class="qz-btns qz-stick qz-pick-actions">
+            <button type="button" class="qz-btn sec" data-qa="today" aria-label="Назад к вопросам дня"><i class="fa-solid fa-arrow-left"></i>Назад</button>
+            <div class="qz-start">${qzGoBtn(d)}</div></div>`;
+    qzUpdateEdge();
 }
 function qzGoBtn(d) {
-    if (qzLvLocked(QS.selL)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>С ${qzLevel(QS.selL).level}-ГО УРОВНЯ СОВЫ</button>`;
-    if (QS.selT && !qzAvailable(QS.selT)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i>Пройди тему на карте ${cityForTopic(QS.selT)+1}</button>`;
+    if (qzLvLocked(QS.selL)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i><span>С ${qzLevel(QS.selL).level}-ГО УРОВНЯ СОВЫ</span></button>`;
+    if (QS.selT && !qzAvailable(QS.selT)) return `<button type="button" class="qz-btn sec qz-locked" disabled><i class="fa-solid fa-lock"></i><span>Пройди тему на карте ${cityForTopic(QS.selT)+1}</span></button>`;
     return `<button type="button" class="btn-bubo qz-btn" data-qa="pickgo"${QS.selT && QS.selL ? '' : ' disabled'}><i class="fa-solid fa-play"></i>${d.ids.length ? 'ПРОДОЛЖИТЬ' : 'НАЧАТЬ'}</button>`;
 }
 // карточки тем: сколько вопросов выбранной сложности пройдено из скольких
@@ -676,7 +692,7 @@ function qzPickSync(lvChanged) {
     }
     b.querySelectorAll('.qz-th').forEach(e => e.classList.toggle('on', e.dataset.th === QS.selT));
     b.querySelectorAll('.qz-lv').forEach(e => e.classList.toggle('on', e.dataset.lv === QS.selL));
-    const bx = b.querySelector('.qz-stick'); if (bx) bx.innerHTML = qzGoBtn(quizDay());
+    const bx = b.querySelector('.qz-start'); if (bx) bx.innerHTML = qzGoBtn(quizDay());
 }
 function qzPickGo() {
     if (!QS.selT || !QS.selL) return;
@@ -708,7 +724,7 @@ function qzUpdateCountdown(d) {
 }
 function qzCurPlate(d) {
     const th = qzTheme(d.theme), lv = qzLevel(d.lvl);
-    return `<div class="qz-cur" style="--tc:${th.col}"><span class="qz-thi"><i class="fa-solid ${th.icon}"></i></span>
+    return `<div class="qz-cur" style="--tc:${th.col};--tcA:${th.col}55"><span class="qz-thi"><i class="fa-solid ${th.icon}"></i></span>
         <span class="qz-curt"><b>${th.name}</b><em style="color:${lv.col}">${lv.name}</em></span></div>`;
 }
 // две кнопки в ряд: назад к выбору темы и в главное меню
@@ -745,10 +761,6 @@ function qzRenderQ(reveal, d) {
     const hint = `<div class="qd-hint" id="qzNote">${reveal ? title : 'Прочитай вопрос'}</div>`;
     const win = document.getElementById('qzWin');
     const oldScroll = win.scrollTop;
-    if (reveal) {
-        const top = win.getBoundingClientRect().top - qzRoot.getBoundingClientRect().top;
-        qzRoot.style.setProperty('--qd-top', Math.max(12,top)+'px');
-    }
     win.classList.toggle('busy', !reveal);
     body.innerHTML = qzHead() + qzCurPlate(d) + qzProg(d, idx)
         + `<div class="qz-card" style="--tc:${di.col}">
@@ -759,12 +771,6 @@ function qzRenderQ(reveal, d) {
         <div class="qd-bottom${reveal ? ' pulsing' : ''}" style="--ac:${accent}">${hint}
         <div class="qz-abcd${reveal?' lock':' wait'}" id="qzAbcd">${balls}</div>
         ${feedback}${qzNavRow(reveal)}</div>`;
-    if (!reveal) {
-        win.style.removeProperty('--qd-lift');
-        // Оставляем место под пояснение, не меняя размеры вопроса и кнопок.
-        const space = win.getBoundingClientRect().top - qzRoot.getBoundingClientRect().top - 12;
-        win.style.setProperty('--qd-lift', Math.max(0, Math.min(space, 40)) / (parseFloat(getComputedStyle(win).zoom) || 1) + 'px');
-    }
     win.scrollTop = reveal ? oldScroll : 0;
     if (!reveal) {
         // На небольших экранах сразу показываем вопрос и ответы с таймером.
@@ -779,7 +785,7 @@ function qzRenderQ(reveal, d) {
         const panel = body.querySelector('.qd-bottom');
         setTimeout(() => {
             if (!panel.isConnected) return;
-            // Сохраняем верх вопроса. Пояснение занимает место кнопок и растёт вниз.
+            // До окончания подсветки не двигаем вопрос и варианты.
             panel.querySelector('.qz-abcd').remove();
             panel.querySelector('.qd-hint').remove();
             panel.classList.remove('pulsing');
@@ -827,7 +833,17 @@ setInterval(() => { if (document.hidden && (QS.phase === 'read' || QS.phase === 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && (QS.phase === 'read' || QS.phase === 'answer')) qzTick(); });
 // во время вопроса кнопка/жест «назад» не уводит из игры
 function qzTrapBack() { try { history.pushState({ qz: 1 }, ''); } catch (e) {} }
-window.addEventListener('popstate', () => { if (QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'pick') qzTrapBack(); });
+function qzLocksBack() {
+    return QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'submitting';
+}
+function qzNavigateBack() {
+    if (qzLocksBack()) return;
+    if (QS.phase === 'pick') { qzRenderReady(); return; }
+    const back = qzRoot?.querySelector('.qc-back');
+    if (QS.phase === 'collection' && back) { back.click(); return; }
+    closeQuiz();
+}
+window.addEventListener('popstate', () => { if (qzLocksBack()) qzTrapBack(); });
 // Резерв существует только в памяти. Не меняет историю, счётчик или таймер.
 let qzPrepared = null;
 function qzChoiceKey(d) {
@@ -984,7 +1000,7 @@ function qzPick(L) {
     if (QS.phase !== 'answer') return;
     if (Date.now() - QS.t0 >= qzSeconds(QS.round?.lvl) * 1000) { qzAnswer(null); return; }
     // кнопка проминается, от неё разлетаются звёздочки, и только потом показываем ответ
-    QS.phase = 'pick'; cancelAnimationFrame(QS.raf);
+    QS.phase = 'submitting'; cancelAnimationFrame(QS.raf);
     const w = document.getElementById('qzWin'), ab = document.getElementById('qzAbcd'), b = ab && ab.querySelector(`[data-qa="${L}"]`);
     w?.querySelectorAll('button.qz-o, button.qz-ball').forEach(el => el.disabled = true);
     try { AudioFX.playRouletteTick(); Haptics.vibrate(18); } catch (e) {}
@@ -1003,7 +1019,7 @@ function qzPick(L) {
             w.appendChild(s); setTimeout(() => s.remove(), 650);
         }
     }
-    QS.autoT = setTimeout(() => { if (QS.phase === 'pick') { QS.phase = 'answer'; qzAnswer(L); } }, 260);
+    QS.autoT = setTimeout(() => { if (QS.phase === 'submitting') { QS.phase = 'answer'; qzAnswer(L); } }, 260);
 }
 function openQuiz(e) {
     clearBonusBanners();
@@ -1157,16 +1173,17 @@ function quizAdminMount(body) {
     qzAdminFilter(body);
     if (body.__adqBound) return;
     body.__adqBound = true;
+    const panel = body.closest('.adm-panel') || body;
     body.addEventListener('change', (e) => {
         const field = e.target.dataset.filter;
         if (field !== 'th' && field !== 'lv') return;
         QZA[field] = e.target.value;
         qzAdminFilter(body);
-        body.scrollTop = 0;
+        panel.scrollTop = 0;
     });
     // подгрузка при прокрутке: когда до конца списка остаётся меньше экрана
-    body.addEventListener('scroll', () => {
+    panel.addEventListener('scroll', () => {
         if (!document.getElementById('adqList') || QZA.shown >= QZA.list.length) return;
-        if (body.scrollTop + body.clientHeight > body.scrollHeight - 300) qzAdminMore(body);
+        if (panel.scrollTop + panel.clientHeight > panel.scrollHeight - 300) qzAdminMore(body);
     }, { passive: true });
 }

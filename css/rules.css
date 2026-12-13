@@ -3,7 +3,7 @@
 #rulesModal { position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 12px; }
 #rulesModal > #rlWin {
     position: relative; box-sizing: border-box; width: 100%; max-width: 380px !important; min-height: 0;
-    display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 16px; overflow: visible;
+    display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 16px; overflow: hidden auto; overscroll-behavior:contain;
     zoom: var(--menu-zoom, 1); max-height: calc((100dvh - 24px) / var(--menu-zoom, 1)) !important;
     border-radius: 28px; font-family: Onest, sans-serif; color: #fff; text-align: left;
     background: radial-gradient(110% 40% at 50% -8%, rgba(254, 118, 0, 0.18), transparent 62%), radial-gradient(80% 40% at 100% 105%, rgba(168, 85, 247, 0.16), transparent 60%), rgba(29, 9, 54, 0.97);
@@ -12,7 +12,7 @@
 }
 @supports not (height: 100dvh) { #rulesModal > #rlWin { max-height: calc((100vh - 24px) / var(--menu-zoom, 1)) !important; } }
 #rulesModal > #rlWin > * { flex-shrink: 0; }
-#rulesModal > #rlWin > .ru-body { flex: 1 1 auto; min-height: 0; }
+#rulesModal > #rlWin > .ru-body { flex: 1 0 auto; }
 
 /* ---- шапка: круглая эмблема с вращающимся кольцом и звёздочками, как у лавки и вопросов ---- */
 #rlWin .ru-head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -40,37 +40,23 @@
 /* ---- лента вкладок: листается пальцем до самых краёв окна, активная подсвечена (как в админке) ---- */
 @property --ruL { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --ruR { syntax: '<length>'; inherits: false; initial-value: 0px; }
-#rlWin .ru-tabs { position: relative; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: -8px -14px; padding: 8px 14px; scroll-padding: 0 14px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x;
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs { position: relative; display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; margin: -8px -14px; padding: 8px 14px; scroll-padding: 0 14px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y;
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--ruL), #000 calc(100% - var(--ruR)), transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0, #000 var(--ruL), #000 calc(100% - var(--ruR)), transparent 100%);
     transition: --ruL .25s ease, --ruR .25s ease; }
-#rlWin .ru-tabs::-webkit-scrollbar { display: none; }
-#rlWin .ru-tabs.fl { --ruL: 26px; }
-#rlWin .ru-tabs.fr { --ruR: 26px; }
-#rlWin .ru-tab { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; cursor: pointer;
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs::-webkit-scrollbar { display: none; }
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab { position:relative; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; cursor: pointer;
     border: 1px solid rgba(120, 44, 233, 0.5); background: rgba(120, 44, 233, 0.2); color: #d8c4ff;
     font: 800 11.5px/1.1 Onest, sans-serif; white-space: nowrap; letter-spacing: .01em;
     transition: background .2s, color .2s, box-shadow .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
-#rlWin .ru-tab span { font-weight: inherit !important; }
-#rlWin .ru-tab i { font-size: 12px; color: var(--c); transition: color .2s; }
-#rlWin .ru-tab:active { transform: scale(.96); }
-#rlWin .ru-tab.on { background: linear-gradient(180deg, #FF9F1C, #FE7600); border-color: rgba(255, 214, 150, 0.85); color: #fff;
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab span { font-weight: inherit !important; }
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab i { font-size: 12px; color: var(--c,#C4A1FF); transition: color .2s; }
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:active { transform: scale(.96); }
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true]) { background: linear-gradient(180deg, #FF9F1C, #FE7600); border-color: rgba(255, 214, 150, 0.85); color: #fff;
     box-shadow: 0 0 0 1px rgba(255, 190, 110, 0.35), 0 0 9px rgba(254, 118, 0, 0.7); text-shadow: 0 0 6px rgba(255, 200, 120, 0.6); }
-#rlWin .ru-tab.on i { color: #fff; }
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true]) i { color: #fff; }
 
-/* ---- содержимое: листается, сверху и снизу мягкое затенение; полоска прокрутки — на обводке окна ---- */
-@property --ruT { syntax: '<length>'; inherits: false; initial-value: 0px; }
-@property --ruB { syntax: '<length>'; inherits: false; initial-value: 0px; }
-#rlWin .ru-body { position: relative; display: flex; flex-direction: column; }
-#rlWin .ru-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
-    scrollbar-width: none; margin: 0 -4px; padding: 0 4px;
-    -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 var(--ruT), #000 calc(100% - var(--ruB)), transparent 100%);
-    mask-image: linear-gradient(180deg, transparent 0, #000 var(--ruT), #000 calc(100% - var(--ruB)), transparent 100%);
-    transition: --ruT .25s ease, --ruB .25s ease; }
-#rlWin .ru-scroll::-webkit-scrollbar { display: none; }
-#rlWin .ru-body.ft .ru-scroll { --ruT: 30px; }
-#rlWin .ru-body.fb .ru-scroll { --ruB: 34px; }
 #rlWin .ru-pane { display: flex; flex-direction: column; gap: 10px; padding: 1px 0; }
 #rlWin .ru-pane.ru-in { animation: ruIn .32s ease both; }
 @keyframes ruIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -169,25 +155,40 @@
 #rlWin .ru-row > .ru-ic { margin-top: 2.5px; }
 #rlWin .ru-tx { padding-top: 0 !important; min-height: 35px; display: flex; flex-direction: column; justify-content: center; }
 
-/* Лента разделов и кнопка закрытия вне области прокрутки. */
+/* Шапка и крестик прокручиваются вместе с содержимым. Наверху остаётся лента. */
 #rulesModal > #rlWin {height:calc((100dvh - 24px) / var(--menu-zoom,1));max-height:min(840px,calc((100dvh - 24px) / var(--menu-zoom,1)))!important;transition:none}
-#rlWin .ru-nav {position:relative;min-width:0}
-#rlWin .ru-arrow {display:none}
-#rlWin .ru-tabs.fl {--ruL:42px}
-#rlWin .ru-tabs.fr {--ruR:42px}
+#shWin,#pfWin {--ru-offset:-8px}
+#rlWin {--ru-offset:-6px}
+#rlWin.ru-compact {--ru-offset:-2px}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav {position:sticky;top:var(--ru-offset,0px);z-index:6;min-width:0;flex:none;background:transparent}
+:is(#pfWin .pf-pane,#shWin .sh-grid) .ru-nav{top:calc(var(--ru-offset) + 41px);z-index:5}
+.ru-nav.pinned::before{
+    content:"";position:absolute;inset:-21px -14px -13px;z-index:-1;
+    background:linear-gradient(#1d0936 calc(100% - 12px),transparent);pointer-events:none;
+}
+:is(#rlWin,#pfWin,#shWin,#qzWin,.adm-panel):has(.ru-nav){scroll-padding-top:60px}
+:is(#pfWin,#shWin):has(.goals-nav,.fit-tabs){scroll-padding-top:108px}
+/* Одинаковый масштаб вкладок, даже когда товары в лавке сохраняют исходный размер. */
+#shopModal {--tabs-zoom:var(--menu-zoom,1)}
+@media(max-width:700px){#shWin .ru-tabs{zoom:var(--tabs-zoom)}}
+.ru-nav .ru-tabs {justify-content:safe center}
+#adminModal .ru-nav .ru-tabs{margin-inline:-9px;padding-inline:9px}
+#adminModal .ru-nav.pinned::before{inset-inline:-9px}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-arrow {display:none}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs.fl {--ruL:42px}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs.fr {--ruR:42px}
 @media (hover:hover) and (pointer:fine) {
-    #rlWin .ru-arrow {position:absolute;top:50%;transform:translateY(-50%);width:29px;height:29px;
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-arrow {position:absolute;top:50%;transform:translateY(-50%);width:29px;height:29px;
         border-radius:10px;border:1px solid #c299ff94;background:#2e124f;color:#f6eaff;font-size:13px;
         display:grid;place-items:center;opacity:0;visibility:hidden;transition:opacity .15s}
-    #rlWin .ru-prev {left:-9px}
-    #rlWin .ru-next {right:-9px}
-    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fl ~ .ru-prev,
-    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fr ~ .ru-next {opacity:1;visibility:visible}
-    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fl {--ruL:60px}
-    #rlWin .ru-nav:is(:hover,:focus-within) .ru-tabs.fr {--ruR:60px}
-    #rlWin .ru-arrow:hover {color:#ffd081;border-color:#ffc46e}
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-prev {left:-9px}
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-next {right:-9px}
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav:is(:hover,:focus-within) .ru-tabs.fl ~ .ru-prev,
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav:is(:hover,:focus-within) .ru-tabs.fr ~ .ru-next {opacity:1;visibility:visible}
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav:is(:hover,:focus-within) .ru-tabs.fl {--ruL:60px}
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav:is(:hover,:focus-within) .ru-tabs.fr {--ruR:60px}
+    :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-arrow:hover {color:#ffd081;border-color:#ffc46e}
 }
-#rlWin .ru-body {overflow:hidden}
 @media(max-height:610px){
  #rlWin.ru-compact .ru-emb {display:none}
  #rlWin.ru-compact .ru-head {justify-content:center;min-height:32px}

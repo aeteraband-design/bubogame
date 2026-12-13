@@ -10,7 +10,6 @@ button.qp-shot{cursor:zoom-in}
 .qp-shot.full img{object-fit:cover}
 .qp-shot.white{background:#fff}
 .qp-blur{position:absolute;inset:-15px;background-size:cover;background-position:center;filter:blur(16px);opacity:.52}
-#quizModal #qzWin:has(.qp) .qz-x{top:16px;right:16px}
 .qp-shot i{position:absolute;bottom:7px;right:7px;padding:8px;font-size:12px;background:#1a1025ad;border:1px solid #ffffff53;color:white;border-radius:10px}
 .qp-why{text-align:center;font:600 13px/1.35 Onest,sans-serif;color:#eee6ff;overflow-wrap:anywhere}
 .qp-why small{display:block;color:#bfaeda;font:500 10px/1.3 Onest,sans-serif;margin:6px auto 0}
@@ -19,11 +18,10 @@ button.qp-shot{cursor:zoom-in}
 #qpZoom::backdrop{background:#090315f5}
 #qpZoom img{display:block;width:96vw;height:92dvh;object-fit:contain}
 #qpZoom button{position:absolute;right:10px;top:10px;border:1px solid #fff5;background:#18092bd9;width:42px;height:42px;border-radius:50%}
-#quizModal #qzWin:has(.qp){max-width:430px;padding:16px}
+#quizModal #qzWin:has(.qp){max-width:430px;padding:var(--win-edge) 16px 16px}
 #qzWin .qp{display:flex;flex-direction:column;gap:10px;text-align:center;font:650 13px/1.35 Onest,sans-serif}
-.qp header{display:flex;align-items:center;justify-content:center;min-height:32px;padding-inline:34px;font-size:19px;font-weight:900;position:relative}
+.qp header{font-size:19px;font-weight:900;line-height:1.13}
 .qp header small,.qp footer{display:block;font:600 11px/1.5 Onest,sans-serif;color:#cbbae5}
-.qp header button{position:absolute;left:0;top:0;width:32px;height:32px}
 .qp button:not(.qz-o,.qp-shot,.btn-bubo),.qp select{color:#e5d7ff;background:#39205b;border-radius:11px;border:1px solid #985aeb69;padding:8px;font:750 12px Onest,sans-serif;cursor:pointer;min-width:0}
 .qp-filters select{
     -webkit-appearance:none;appearance:none;min-height:34px;
@@ -45,22 +43,19 @@ button.qp-shot{cursor:zoom-in}
 #qzWin .qp .qp-review{text-align:left;padding:14px;line-height:1.45}
 .qc .qp-shot,.adq-card .qp-shot{height:135px;margin:9px auto}
 @media(max-height:700px),(max-width:350px){
-    #quizModal #qzWin:has(.qp){padding:12px}
+    #quizModal #qzWin:has(.qp){padding:var(--win-edge) 12px 12px}
     #qzWin .qp,#qzWin .qp .qz-card{gap:7px}
     #qzWin .qp .qz-card{padding:9px}
     #qzWin .qp .qp-question{font-size:14px}
     #qzWin .qp button.qz-o{font-size:12px;line-height:1.2;padding:6px;gap:5px}
     #qzWin .qp-links .qc-link{font-size:11px;padding:7px 18px;gap:7px}
-    #quizModal #qzWin:has(.qp) .qz-x{top:12px;right:12px}
     #qzWin .qp header{font-size:16px}
     #qzWin .qp header small{font-size:10px}
 }
 
 /* Вопросы дня. Прогресс и итоги обоих подходов. */
 #quizModal #qzBody:has(.qd-path){gap:13px}
-#qzWin:has(.qd-path) .qz-top{gap:6px}
-.qd-wallet,.qd-total,.qd-prize b{display:flex;align-items:center;gap:5px;color:#ffda79;font-size:15px;font-weight:850}
-.qd-wallet{position:absolute;top:20px;left:19px}
+.qd-total,.qd-prize b{display:flex;align-items:center;gap:5px;color:#ffda79;font-size:15px;font-weight:850}
 .qd-sub{text-align:center;color:#d6c6ef;font-size:13px;font-weight:650;margin-top:7px}
 .qd-path{display:grid;grid-template-columns:1fr 27% 1fr;align-items:start;padding:5px 0;text-align:center;color:#d9caee;font-size:12px;font-weight:600}
 .qd-ring{position:relative;width:80px;height:80px;display:grid;place-items:center;margin:auto;color:#80659f}
@@ -106,11 +101,19 @@ button.qp-shot{cursor:zoom-in}
 #qzWin:has(.qd-path) .qz-btns button.sec{background:transparent;border:0;color:#d7c8f2;padding:6px 0;font-size:11px}
 #qzWin:has(.qd-path) .qz-btns button i{color:inherit;line-height:1}
 /* Короткое окно прокручивается. Размеры по вертикали сохраняем. */
-#quizModal #qzWin:has(.qd-path) .qz-stick{
-    margin-top:-25px;padding-top:25px;padding-bottom:22px;
-    background:linear-gradient(180deg,transparent,#1d0936 21px,#1d0936 100%);
+#quizModal #qzWin .qz-stick{background:none}
+#quizModal #qzWin:has(.qd-path) .qz-stick{padding-block:0 22px}
+#quizModal #qzWin .qz-stick.has-more::before{
+    content:"";position:absolute;inset:-22px 0 0;z-index:-1;pointer-events:none;
+    background:linear-gradient(180deg,transparent,#1d0936 19px);
 }
-#quizModal #qzWin:has(.qd-path,.qd-bottom){--section-emblem:106px;scroll-padding-bottom:90px}
+#quizModal #qzWin .qz-pick-actions{
+    display:grid;grid-template-columns:clamp(86px,28%,112px) minmax(0,1fr);gap:10px;padding-block:0 22px;
+}
+#quizModal #qzWin .qz-pick-actions .qz-btn{height:48px;box-sizing:border-box;padding:0 6px;gap:7px;line-height:1.2}
+#quizModal #qzWin .qz-pick-actions .qz-locked span{text-wrap:balance}
+#qzWin .qz-pick-actions [data-qa="today"] i{color:#fe7600}
+#quizModal #qzWin:has(.qd-path,.qd-bottom,.qz-pick-actions){scroll-padding-bottom:90px}
 #quizModal #qzWin:has(.qd-path){max-width:440px!important}
 .qd-path{width:100%;max-width:336px;align-self:center;container-type:inline-size}
 .qd-dots{width:clamp(20px,calc(36.5cqw - 89px),30px)}
@@ -134,22 +137,23 @@ button.qp-shot{cursor:zoom-in}
     .qd-change{padding-inline:8px;flex-wrap:wrap}
 }
 
+@media(max-width:365px){
+    #quizModal #qzWin .qz-lvls.n4{grid-template-columns:1.25fr 1fr 1fr 1fr!important}
+    #quizModal #qzWin .qz-lv b{font-size:10px;letter-spacing:0}
+    #quizModal #qzWin .qz-cur{padding-block:10px!important;padding-left:10px!important}
+}
 @media(max-width:335px){
     .qd-dots i:last-child{display:none}
     .qd-dots{width:16px}
 }
 
 /* Общая разметка для текста и фотографий */
-#quizModal #qzWin:has(.qd-bottom){width:100%!important;max-width:380px!important;padding:20px 16px!important}
+#quizModal #qzWin:has(.qd-bottom){width:100%!important;max-width:380px!important;padding:22px 16px 20px!important}
 #quizModal #qzWin:has(.qd-bottom) #qzBody{gap:14px!important}
-#quizModal #qzWin:has(.qd-bottom) .qz-top{display:flex!important;gap:8px;margin:0 0 2px;margin-bottom:3px}
-#quizModal #qzWin:has(.qd-bottom) .qz-title2 b{font-size:22px!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-title2 span{display:none!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-prog{padding:9px 10px!important;margin:0!important;border-radius:12px}
-#quizModal #qzWin:has(.qd-bottom) .qz-cur{margin:0!important;padding:10px 12px!important;display:flex;align-items:center;gap:8px;background:#74e9ba0b}
+#quizModal #qzWin:has(.qd-bottom) .qz-cur{margin:0!important;min-height:46px;padding:7px 12px 7px 7px!important;display:flex;align-items:center;gap:8px;background:#74e9ba0b}
 #quizModal #qzWin:has(.qd-bottom) .qz-curt{display:flex;align-items:center;gap:10px;justify-content:space-between;font-size:13px;width:100%;flex-direction:row}
-#quizModal #qzWin:has(.qd-bottom) .qz-thi{width:24px!important;height:24px!important}
-#quizModal #qzWin:has(.qd-bottom) .qz-thi i{font-size:12px!important}
 #quizModal #qzWin:has(.qd-bottom) .qz-curt b{font-size:14px}
 #quizModal #qzWin:has(.qd-bottom) .qz-curt em{font-size:11px;font-weight:850;font-style:normal;text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
 #quizModal #qzWin:has(.qd-bottom) .qz-card{padding:13px;gap:13px}
@@ -166,11 +170,8 @@ button.qp-shot{cursor:zoom-in}
 #quizModal #qzWin:has(.qd-bottom) .qz-nav button{padding:13px 10px!important;font-size:11px!important;line-height:1.2}
 #quizModal #qzWin:has(.qd-bottom) .qz-btns{margin:0;gap:9px}
 #quizModal #qzWin:has(.qd-bottom) .qz-btns>.qz-btn{padding:13px 10px}
-#quizModal #qzWin:has(.qd-bottom) .qz-emb2{margin-bottom:5px}
 #qzWin .qd-mark{position:absolute;right:12px;top:11px;background:color-mix(in srgb,var(--ac) 14%,#130927);border:1px solid var(--ac);color:var(--ac);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:15px}
 .qd-bottom{display:flex;flex-direction:column;gap:11px;flex:none}
-#quizModal:has(.qd-verdict){align-items:flex-start;padding-top:min(var(--qd-top,12px),24dvh)}
-#quizModal #qzWin:has(.qd-verdict){max-height:calc((100dvh - min(var(--qd-top,12px),24dvh) - 12px) / var(--menu-zoom,1))!important}
 .qd-bottom.pulsing .qd-hint{color:var(--ac)}
 #quizModal #qzWin .qd-bottom.pulsing :is(.qd-verdict,.btn-bubo){display:none!important}
 .qd-hint{text-align:center;font-size:13px;font-weight:800;line-height:1.25;color:#faf5ff}
@@ -184,7 +185,6 @@ button.qp-shot{cursor:zoom-in}
 #quizModal #qzWin:has(.qd-bottom) .qd-bottom{gap:14px}
 #quizModal #qzWin .qd-verdict{gap:9px}
 #quizModal #qzWin .qd-verdict .qp-why{font-size:13px}
-#quizModal #qzWin.busy:has(.qd-bottom){transform:translateY(calc(-1 * var(--qd-lift,0px)))}
 #quizModal #qzWin .qd-letter,#qzTmN{display:block;line-height:1;text-box:trim-both cap alphabetic}
 #quizModal #qzWin .qz-o .qd-letter{font-size:11px}
 #quizModal #qzWin #qzTmN{transform:translateY(.5px)}
@@ -198,9 +198,6 @@ button.qp-shot{cursor:zoom-in}
 }
 @media(max-width:335px){
     #quizModal #qzWin:has(.qd-bottom){padding-inline:12px!important}
-}
-@media(max-width:700px){
-    #quizModal #qzWin:has(.qd-path,.qd-bottom){zoom:1;--menu-zoom:1}
 }
 @media(min-width:701px){
     #quizModal #qzWin:has(.qd-bottom){max-width:460px!important}

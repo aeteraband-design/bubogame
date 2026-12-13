@@ -459,6 +459,10 @@ function paintWardrobeItem(canvas,slot,item,look) {
     g.restore();
 }
 
+const LOOK_ICONS = {sets:'fa-shirt',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses',trail:'fa-star'};
+function lookTabLabel(slot, name) {
+    return `<i class="fa-solid ${LOOK_ICONS[slot]}"></i>${name}`;
+}
 const LOOK_TABS = {plumage:'Оперение',hat:'На голову',glasses:'Очки'};
 let fitting, fitSlot, fitConfirm, fitFrame;
 function resetFitting() {
@@ -553,7 +557,7 @@ function renderFitting(g) {
         : buy.some(it=>it.goal) ? 'Награда за достижение · ' + buy.filter(it=>it.goal).map(it=>it.name).join(' + ')
         : 'Примеряй любые вещи. Они не влияют на полёт.');
     const tabs = Object.entries(LOOK_TABS).map(([k,name]) =>
-        `<button data-fit="${k}" aria-pressed="${fitSlot===k}">${name}</button>`).join('');
+        `<button class="ru-tab" data-fit="${k}" aria-pressed="${fitSlot===k}">${lookTabLabel(k,name)}</button>`).join('');
     const cards = LOOKS[fitSlot].map(it => {
         const owned = ownsLook(p,it);
         const status = owned ? (it.id===owlLook[fitSlot].id ? 'Надето' : 'Моё')
@@ -564,10 +568,11 @@ function renderFitting(g) {
     }).join('');
     g.innerHTML = `<div class="fit-stage" style="--glow:${fitting.plumage.colors[0]}55"><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="312" aria-label="Примерка"></canvas>
         <span>${Object.keys(fitting).filter(k=>k==='plumage'||fitting[k]!==WARDROBE[k][0]).map(k=>fitting[k].name).join(' · ')}</span></div>
-        <div class="fit-tabs">${tabs}</div><div class="fit-list">${cards}</div>
+        <div class="ru-nav"><div class="fit-tabs ru-tabs" role="group" id="fitTabs" aria-label="Категории примерки">${tabs}</div></div><div class="fit-list">${cards}</div>
         <div id="fitNote" role="status">${note}</div>
         <div class="fit-acts"><button data-fit="undo" aria-label="Снять примеренные вещи" ${dirty?'':'disabled'}><i class="fa-solid fa-rotate-left"></i></button>
         <button data-fit="save" ${!p || lock || !dirty || missing>0 ? 'disabled':''}>${action}</button></div>`;
+    syncSectionTabs(g.querySelector('.fit-tabs'));
     g.querySelectorAll('.fit-item canvas').forEach((c,i) => {
         paintWardrobeItem(c,fitSlot,LOOKS[fitSlot][i],fitting);
     });
@@ -588,11 +593,7 @@ function renderFitting(g) {
 }
 // Личная коллекция. До нажатия «Надеть» примерка меняет только локальный черновик.
 const personalWardrobe = (() => {
-    let root, draft, slot, frameId, owner, editing, observer, newAtOpen;
-    function fadeEdges(grid) {
-        grid.classList.toggle('more-above',grid.scrollTop>1);
-        grid.classList.toggle('more-below',grid.scrollHeight-grid.clientHeight-grid.scrollTop>1);
-    }
+    let root, draft, slot, frameId, owner, editing, newAtOpen;
     const tabs = {sets:'Образы',plumage:'Оперение',hat:'Шапки',glasses:'Очки',trail:'Взмах'};
     const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
     const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
@@ -616,14 +617,15 @@ const personalWardrobe = (() => {
         slot=Object.keys(WARDROBE).find(k=>WARDROBE[k].some(it=>it.id===first)) || 'sets';
         editing=outfits(profile).find(o=>matches(draft,o.look));
         const win=document.getElementById('pfWin');
+        win.scrollTop=0;
         root=document.createElement('section');
         root.className='closet';
         root.setAttribute('aria-label','Гардероб');
         root.innerHTML=`
-            <header><button type="button" class="closet-back" aria-label="Назад в профиль"><i class="fa-solid fa-arrow-left"></i></button>Гардероб</header>
+            <header><button type="button" class="closet-back win-back" aria-label="Назад в профиль"><i class="fa-solid fa-arrow-left"></i></button>Гардероб</header>
             <div class="closet-stage"><img alt="" hidden><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="360" aria-label="Примерка"></canvas>
                 <strong></strong></div>
-            <nav aria-label="Категории гардероба">${Object.entries(tabs).map(([id,name])=>`<button data-slot="${id}">${name}</button>`).join('')}</nav>
+            <nav class="ru-nav" aria-label="Категории гардероба"><div class="ru-tabs" id="closetTabs">${Object.entries(tabs).map(([id,name])=>`<button class="ru-tab" data-slot="${id}">${lookTabLabel(id,name)}</button>`).join('')}</div></nav>
             <div class="closet-grid"></div>
             <div class="closet-tools"><div class="closet-palette" hidden></div><div class="closet-note" role="status"></div></div>
             <footer><button data-dress="reset" aria-label="Отменить примерку"><i class="fa-solid fa-rotate-left"></i></button>
@@ -643,10 +645,6 @@ const personalWardrobe = (() => {
         win.classList.add('in-closet');
         root.classList.toggle('short-list',Math.max(...Object.values(WARDROBE).map(items=>items.filter(it=>ownsLook(profile,it)).length),1+outfits(profile).length+MAP_LOOKS.filter(set=>ownsLook(profile,set.hat)).length)<=4);
         win.append(root);
-        const grid=root.querySelector('.closet-grid');
-        grid.addEventListener('scroll',()=>fadeEdges(grid),{passive:true});
-        observer=new ResizeObserver(()=>fadeEdges(grid));
-        observer.observe(grid);
         root.addEventListener('click',action);
         root.querySelector('dialog').addEventListener('keydown',e=>e.stopPropagation());
         root.addEventListener('keydown',e=>{ if (e.key==='Escape') close(); });
@@ -669,10 +667,10 @@ const personalWardrobe = (() => {
     function close() {
         if (!root) return false;
         cancelAnimationFrame(frameId);
-        observer.disconnect();
         root.remove();
         root=editing=draft=newAtOpen=null;
         document.getElementById('pfWin').classList.remove('in-closet');
+        document.getElementById('pfWin').scrollTop=0;
         document.querySelector('#pfPane [data-pf="wardrobe"]')?.focus({preventScroll:true});
         return true;
     }
@@ -762,7 +760,6 @@ const personalWardrobe = (() => {
             editing=outfits(profile).find(o=>matches(draft,o.look));
             render(deleting?'Образ удалён. Вещи остались в гардеробе.':'Образ «'+editing.name+'» сохранён');
             const grid=root.querySelector('.closet-grid');
-            grid.scrollTop=0;
             grid.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
         };
     }
@@ -779,7 +776,7 @@ const personalWardrobe = (() => {
         } else if (tab) {
             if (slot===tab) return;
             slot=tab;
-            root.querySelector('.closet-grid').scrollTop=0;
+            document.getElementById('pfWin').scrollTop=0;
         } else if (pick) {
             const item=options(p).find(o=>o.id===pick);
             if (!item) return;
@@ -841,6 +838,7 @@ const personalWardrobe = (() => {
             b.setAttribute('aria-pressed',String(key===slot));
             b.classList.toggle('has-new',key==='sets'?MAP_LOOKS.some(isNew):WARDROBE[key].some(it=>fresh.includes(it.id)));
         });
+        syncSectionTabs(root.querySelector('#closetTabs'),true);
         renderPalette(look);
         const grid=root.querySelector('.closet-grid'), list=options(p);
         grid.classList.toggle('sets',slot==='sets');
@@ -851,7 +849,6 @@ const personalWardrobe = (() => {
             const priority=o=>o.set && (newAtOpen.includes(o.set.hat.id)||newAtOpen.includes(o.set.plumage.id))?1:0;
             list.sort((a,b)=>priority(b)-priority(a));
         }
-        const top=grid.scrollTop;
         const worn=slot==='sets' && list.find(o=>matches(current,o.look));
         const picked=slot==='sets' && list.find(o=>matches(look,o.look));
         grid.innerHTML=list.map(o=>{
@@ -868,8 +865,6 @@ const personalWardrobe = (() => {
             if (slot==='sets') paintFitting(canvas.getContext('2d'),list[i].look,90,81,209,10);
             else paintWardrobeItem(canvas,slot,list[i].look[slot],look);
         });
-        grid.scrollTop=top;
-        fadeEdges(grid);
         const btn=root.querySelector('[data-dress="wear"]');
         btn.disabled=!dirty;
         btn.textContent=dirty?'Надеть':'Надето';

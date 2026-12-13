@@ -144,15 +144,16 @@ const pfAwards = (() => {
         if (!section) section = !state.daily.some(ready) && state.career.some(ready) ? 'career' : 'daily';
         const nav = sections.map(([id, icon, name]) => {
             const dot = state[id]?.some(ready) ? '<b aria-label="Есть награды"></b>' : '';
-            return `<button type="button" data-goals="${id}" aria-pressed="${section === id}"><i class="fa-solid ${icon}"></i>${name}${dot}</button>`;
+            return `<button type="button" class="ru-tab" style="--c:#ffd58b" data-goals="${id}" aria-pressed="${section === id}"><i class="fa-solid ${icon}"></i>${name}${dot}</button>`;
         });
-        pane.innerHTML = `<div class="goals-nav">${nav.join('')}</div><div class="goals-body"></div>`;
+        pane.innerHTML = `<div class="ru-nav"><div id="goalTabs" role="group" aria-label="Цели" class="goals-nav ru-tabs">${nav.join('')}</div></div><div class="goals-body"></div>`;
+        syncSectionTabs(pane.querySelector('.goals-nav'));
         const body = pane.querySelector('.goals-body');
         pane.querySelector('.goals-nav').onclick = e => {
             const button = e.target.closest('[data-goals]');
             if (!button || section === button.dataset.goals) return;
             render(pane, button.dataset.goals);
-            pane.scrollTop = 0;
+            pane.closest('#pfWin').scrollTop = 0;
             pane.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
         };
         clearTimeout(rollover);
@@ -185,10 +186,10 @@ const pfAwards = (() => {
                 error = 'Не удалось сохранить награду';
             }
             if (!body.isConnected) return;
-            const scroll = pane.scrollTop;
+            const scroll = pane.closest('#pfWin').scrollTop;
             pfRenderTabs();
             render(pane, section);
-            pane.scrollTop = scroll;
+            pane.closest('#pfWin').scrollTop = scroll;
             // Результат появляется точно в ячейке нажатой кнопки и уходит вместе с ней.
             const prize = pane.querySelector(`[data-goal="${button.dataset.claim}"] .goal-prize`);
             if (error) {

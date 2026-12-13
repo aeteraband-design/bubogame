@@ -82,7 +82,7 @@ const qzPhotoTest=(()=>{
             return `<button type="button" class="qz-o${status}" data-photo="answer" data-option="${a}" style="--c:${QZ_BALL_COL[L]}" ${choice?'disabled':''}><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</b><span>${qzEscape(q.options[a])}</span></button>`;
         }).join('');
         qzBody().innerHTML=`<section class="qp" style="--tc:${level.col}">
-            <header><button data-photo="exit" aria-label="К вопросам дня"><i class="fa-solid fa-arrow-left"></i></button><div>Обо всём · Фото<small>Без лимита, таймера и наград</small></div></header>
+            <header><button type="button" class="win-back" data-photo="exit" aria-label="К вопросам дня"><i class="fa-solid fa-arrow-left"></i></button><div>Обо всём · Фото<small>Без лимита, таймера и наград</small></div></header>
             <div class="qp-filters">${fields(QZ_THEMES.filter(t=>QZ_PHOTOS.some(x=>x.theme===t.id)),state.theme,'Все темы','theme')}${fields(QZ_LEVELS,state.lvl,'Все уровни','lvl')}</div>
             <div class="qp-line"><b style="color:${theme.col}">${theme.name}</b><span>${level.name}</span><b>№${f.number}</b></div>
             <div class="qz-card"><div class="qp-question">${qzEscape(q.question)}</div>${qzPhoto(q)}<div class="qz-opts">${opts}</div></div>
@@ -100,7 +100,7 @@ const qzPhotoTest=(()=>{
     }
     function list(){
         const items=QZ_PHOTOS.filter(x=>state.marked.includes(x.photo.code));
-        qzBody().innerHTML=`<section class="qp"><header><button data-photo="retry" aria-label="Назад"><i class="fa-solid fa-arrow-left"></i></button>Отметки · ${items.length}</header>
+        qzBody().innerHTML=`<section class="qp"><header><button type="button" class="win-back" data-photo="retry" aria-label="Назад"><i class="fa-solid fa-arrow-left"></i></button>Отметки · ${items.length}</header>
             ${items.length?'<button data-photo="copy">Скопировать номера</button><div class="qp-numbers">'+items.map(x=>'№'+x.photo.number).join(', ')+'</div>':'Нажми «Отметить» под вопросом, который стоит доработать.'}
             ${items.map(x=>`<button class="qp-review" data-photo="review" data-code="${x.photo.code}">№${x.photo.number} · ${qzTheme(x.theme).name}<br>${qzEscape(x.question)}</button>`).join('')}</section>`;
         document.getElementById('qzWin').scrollTop=0;

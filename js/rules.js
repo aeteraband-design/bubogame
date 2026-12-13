@@ -1,14 +1,87 @@
+// Общая лента разделов. Прокручивается только лента, положение окна не меняется.
+function syncSectionTabs(list, smooth = false) {
+    if (!list) return;
+    const nav = list.parentElement;
+    const panel = nav.closest('#rlWin,#pfWin,#shWin,#qzWin,.adm-panel');
+    if (!panel.dataset.tabsPanel) {
+        panel.dataset.tabsPanel = '1';
+        panel.addEventListener('scroll', () => syncPinnedTabs(panel), {passive:true});
+    }
+    const motion = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    const fade = () => {
+        list.classList.toggle('fl', list.scrollLeft > 2);
+        list.classList.toggle('fr', list.scrollWidth - list.clientWidth - list.scrollLeft > 2);
+    };
+    function center(animate) {
+        const tab = list.querySelector('.on,[aria-pressed="true"]');
+        if (tab && list.clientWidth) {
+            const left = tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2;
+            list.scrollTo({left:Math.max(0,left), behavior:animate ? motion() : 'auto'});
+        }
+        fade();
+    }
+    const first = !nav.dataset.tabsReady;
+    if (first) {
+        nav.dataset.tabsReady = '1';
+        for (const [side,dir,label] of [['prev',-1,'Предыдущие разделы'],['next',1,'Следующие разделы']]) {
+            let arrow = nav.querySelector('.ru-' + side);
+            if (!arrow) {
+                arrow = document.createElement('button');
+                arrow.type = 'button';
+                arrow.className = 'ru-arrow ru-' + side;
+                arrow.setAttribute('aria-label',label);
+                arrow.setAttribute('aria-controls',list.id);
+                arrow.innerHTML = `<i class="fa-solid fa-chevron-${dir < 0 ? 'left' : 'right'}"></i>`;
+                nav.appendChild(arrow);
+            }
+            arrow.addEventListener('click', e => {
+                e.stopPropagation();
+                list.scrollBy({left:dir*list.clientWidth*.68,behavior:motion()});
+            });
+        }
+        nav.addEventListener('wheel', e => {
+            if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX)>=Math.abs(e.deltaY) || list.scrollWidth-list.clientWidth<=2) return;
+            e.preventDefault();
+            list.scrollLeft += e.deltaY * (e.deltaMode===1 ? 18 : e.deltaMode===2 ? list.clientWidth : 1);
+        }, {passive:false});
+        list.addEventListener('keydown', e => {
+            const i = Array.prototype.indexOf.call(list.children, e.target.closest('.ru-tab'));
+            const last = list.children.length - 1;
+            const j = {ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:last}[e.key];
+            if (i<0 || j==null) return;
+            e.preventDefault();
+            const idx = Math.min(last,Math.max(0,j));
+            list.children[idx].click();
+            // При смене раздела профиль и примерка могут перерисовать кнопки.
+            document.getElementById(list.id)?.children[idx]?.focus({preventScroll:true});
+        });
+        list.addEventListener('scroll', fade, {passive:true});
+        if (window.ResizeObserver) new ResizeObserver(() => center(false)).observe(list);
+    }
+    center(!first && smooth);
+    syncPinnedTabs(panel);
+}
+
+function syncPinnedTabs(panel) {
+    const style = getComputedStyle(panel);
+    const zoom = parseFloat(style.zoom) || 1;
+    const top = panel.getBoundingClientRect().top + (panel.clientTop + parseFloat(style.paddingTop)) * zoom;
+    panel.querySelectorAll('.ru-nav').forEach(nav => {
+        const limit = parseFloat(getComputedStyle(nav).top);
+        nav.classList.toggle('pinned', panel.scrollTop > 0 && nav.getBoundingClientRect().top <= top + (limit + 9)*zoom);
+    });
+}
+
 // ===== ОКНО ПРАВИЛ: разделы-вкладки, текст собирается из настоящих значений игры при каждом открытии =====
 // Числа берутся из ADMIN_CFG, DIFF_LEVELS, CATEGORIES, CRYSTAL, WATERFX, SHZ, SHOP_ITEMS, RL_PRIZES, QZ_LEVELS и т.д. —
 // поменяли значение в коде или в админке, правила поменялись сами.
-// Шапка и вкладки остаются на месте, прокручивается только текст раздела.
+// Шапка уходит за верхний край, вкладки остаются доступны.
 (function () {
     const modal = document.getElementById('rulesModal');
     const win = document.getElementById('rlWin');
     if (!modal || !win) return;
-    const tabsEl = document.getElementById('ruTabs'), scrollEl = document.getElementById('ruScroll'), paneEl = document.getElementById('ruPane');
-    const bodyEl = win.querySelector('.ru-body');
-    if (!tabsEl || !scrollEl || !paneEl) return;
+    const tabsEl = document.getElementById('ruTabs'), paneEl = document.getElementById('ruPane');
+    if (!tabsEl || !paneEl) return;
     // ---------- помощники ----------
     const has = (fn) => { try { return fn(); } catch (e) { return undefined; } };
     const CFG = () => (typeof ADMIN_CFG !== 'undefined' ? ADMIN_CFG : {});
@@ -248,8 +321,8 @@
                 + row('fa-fire', '#FE7600', 'Бонусы за день', `+${QZ_STREAK_COINS} монет за первую серию из ${QZ_STREAK} верных ответов подряд и ещё +${QZ_PERFECT_COINS} за первый подход без ошибок. Каждый бонус начисляется один раз за день.`)
                 + row('fa-door-open', '#C4A1FF', 'Выйти', 'можно между вопросами. Закрыл окно посреди вопроса — он засчитан как неотвеченный.'))
             + sec('fa-book-open', '#C4A1FF', 'Моя коллекция',
-                row('fa-layer-group', '#C084FC', 'За полёты', 'каждое прохождение темы даёт до 24 новых вопросов, до 6 на каждом уровне сложности. Повторные прохождения пополняют коллекцию, пока в теме есть неоткрытые вопросы.')
-                + row('fa-eye', '#67E8F9', 'Разбор', 'нажми «Моя коллекция» в окне «Вопросы дня». Правильные ответы видны только у сыгранных вопросов.'))
+                row('fa-layer-group', '#C084FC', 'За полёты', 'каждое прохождение темы даёт до 24 новых вопросов, до 6 на каждом уровне сложности. Тему можно проходить снова, пока не откроешь все вопросы.')
+                + row('fa-eye', '#67E8F9', 'Разбор', 'на экране выбора темы нажми «Моя коллекция». Там можно посмотреть только сыгранные вопросы, ответы и пояснения.'))
             + sec('fa-trophy', '#FFC53D', 'Цели в профиле',
                 row('fa-calendar-day', '#67E8F9', 'Испытания', 'каждый день в профиле в разделе «Цели» появляются три задания. Забери до 25 монет за их выполнение до полуночи.')
                 + row('fa-medal', '#FFC53D', 'Достижения', 'получай разовые награды за победы, звёзды и верные ответы.'))
@@ -270,7 +343,7 @@
             row(P[k].icon,P[k].col,capFirst(P[k].title),GOLD_FUND[k]?'в месяц '+GOLD_FUND[k]+' шт.':'',
             `<span class="ru-pct">${String(weights[k]/1000).replace('.',',')}%</span>`)).join('');
         return sec('fa-store', '#FFC53D', 'Лавка',
-                p('«Помощь» действует сразу. «В запас» хранит эффекты до активации. В «Бонусах» можно купить золотое вращение или усилить сову до конца попытки. При переходе между картами усиления сохраняются. Нажми на цену, затем подтверди покупку.') + shopRows)
+                p('В разделе «Помощь» можно купить попытку, пополнить сердца или увеличить запас сил. Усиления сохраняются при переходе между картами до конца попытки. В разделе «В запас» продаются золотые вращения и эффекты для полёта. Нажми на цену, затем подтверди покупку.') + shopRows)
             + sec('fa-shirt', '#C084FC', 'Облик совы',
                 p('В профиле открой «Гардероб». Оперение, головные уборы и очки остаются у тебя. Собери свой образ, нажми «Сохранить» и дай ему название. В разделе «Образы» выбери его и нажми «Надеть». Цвет оправы и наушников меняется бесплатно. Значок цепочки подбирает цвет наушников в тон очкам. Точка у аватара подскажет, когда в гардеробе появится обновка. Новые вещи можно примерить и купить в лавке в разделе «Облик».')
                 + row('fa-star', '#FFC53D', 'За достижения', '«Заря» доступна за первую победу, очки «Знаток» — за 100 верных ответов в «Вопросах дня». Выбери награду и нажми «Получить и надеть».')
@@ -303,33 +376,15 @@
         paneEl.innerHTML = html;
         paneEl.classList.remove('ru-in'); void paneEl.offsetWidth; paneEl.classList.add('ru-in');
     }
-    // активная вкладка — по центру ленты
-    function centerTab(smooth) {
-        const b = tabsEl.querySelector('.ru-tab.on'); if (!b) return;
-        const left = b.offsetLeft - (tabsEl.clientWidth - b.offsetWidth) / 2;
-        try { tabsEl.scrollTo({ left: Math.max(0, left), behavior: smooth && !reduced.matches ? 'smooth' : 'auto' }); } catch (e) { tabsEl.scrollLeft = Math.max(0, left); }
-    }
-    // мягкое затенение краёв: у ленты вкладок — слева/справа, у текста — сверху/снизу; полоска прокрутки на обводке окна
-    function syncTabFade() {
-        const max = tabsEl.scrollWidth - tabsEl.clientWidth;
-        tabsEl.classList.toggle('fl', tabsEl.scrollLeft > 2);
-        tabsEl.classList.toggle('fr', tabsEl.scrollLeft < max - 2);
-    }
-    function syncScroll() {
-        const max = scrollEl.scrollHeight - scrollEl.clientHeight, can = max > 3;
-        bodyEl.classList.toggle('ft', can && scrollEl.scrollTop > 2);
-        bodyEl.classList.toggle('fb', can && scrollEl.scrollTop < max - 2);
-    }
     function selectTab(id, smooth) {
         if (!TABS.some(t => t.id === id)) id = 'main';
         const same = id === cur && paneEl.childElementCount;
         cur = id;
         tabsEl.querySelectorAll('.ru-tab').forEach(b => { const on = b.dataset.ruTab === id; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
-        centerTab(smooth);
-        if (same) { scrollEl.scrollTo({top:0, behavior:'smooth'}); return; }
+        syncSectionTabs(tabsEl, smooth);
+        if (same) { win.scrollTo({top:0, behavior:'smooth'}); return; }
         renderPane();
-        scrollEl.scrollTop = 0;
-        syncScroll();
+        win.scrollTop = 0;
         try { Haptics.flap(); } catch (e) {}
     }
     // низкое окно (с учётом масштаба интерфейса) — шапка компактнее, чтобы тексту оставалось место
@@ -341,9 +396,9 @@
         syncCompact();
         renderTabs();
         win.style.transition = 'none'; win.style.height = '';
-        renderPane(); scrollEl.scrollTop = 0;
+        renderPane(); win.scrollTop = 0;
         void win.offsetHeight; win.style.transition = '';
-        requestAnimationFrame(() => { centerTab(false); syncTabFade(); syncScroll(); });
+        requestAnimationFrame(() => { syncSectionTabs(tabsEl); });
     }
 
     tabsEl.addEventListener('click', (e) => {
@@ -351,34 +406,7 @@
         e.stopPropagation();
         selectTab(b.dataset.ruTab, true);
     });
-    const nav = tabsEl.parentElement;
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-    for (const [selector, dir] of [['.ru-prev',-1],['.ru-next',1]]) {
-        nav.querySelector(selector).addEventListener('click', e => {
-            e.stopPropagation();
-            tabsEl.scrollBy({left:dir*tabsEl.clientWidth*.68,behavior:reduced.matches?'auto':'smooth'});
-        });
-    }
-    nav.addEventListener('wheel', e=>{
-        if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX)>=Math.abs(e.deltaY)) return;
-        const max=tabsEl.scrollWidth-tabsEl.clientWidth;
-        if (max<=2) return;
-        e.preventDefault();
-        const unit=e.deltaMode===1 ? 18 : e.deltaMode===2 ? tabsEl.clientWidth : 1;
-        tabsEl.scrollLeft+=e.deltaY*unit;
-    },{passive:false});
-    tabsEl.addEventListener('keydown',e=>{
-        const i=TABS.findIndex(t=>t.id===cur);
-        const j={ArrowRight:i+1,ArrowLeft:i-1,Home:0,End:TABS.length-1}[e.key];
-        if (j==null) return;
-        e.preventDefault();
-        const idx=Math.min(TABS.length-1,Math.max(0,j));
-        tabsEl.children[idx].focus({preventScroll:true});
-        selectTab(TABS[idx].id,!reduced.matches);
-    });
-    tabsEl.addEventListener('scroll', syncTabFade, { passive: true });
-    scrollEl.addEventListener('scroll', syncScroll, { passive: true });
-    window.addEventListener('resize', () => { if (!modal.classList.contains('hidden')) { syncCompact(); syncTabFade(); syncScroll(); } });
+    window.addEventListener('resize', () => { if (!modal.classList.contains('hidden')) { syncCompact(); } });
     // окно открыли (ui.js снимает класс hidden) — собираем текст заново из текущих значений
     let wasOpen = !modal.classList.contains('hidden');
     new MutationObserver(() => {

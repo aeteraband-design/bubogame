@@ -6,12 +6,13 @@
     const L = [   // что листается, по чьей обводке едет полоска, цвет
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#pwWin', c: '#FFC53D' },
+        { s: '#pfWin', c: '#C084FC' },
         { s: '#shWin', c: '#FFC53D' },
-        { s: '#ruScroll', f: '#rlWin', c: '#FE7600', fitBorder: true },
+        { s: '#rlWin', c: '#FE7600', fitBorder: true },
         { s: '#rwWindow', c: '#F472B6' },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },
         { s: '#cityList', f: '#cityWindow', c: '#C799FF', fitBorder:true },
-        { s: '#adminModal #admBody', f: '#adminModal .adm-panel', c: '#FE7600' },
+        { s: '#adminModal .adm-panel', c: '#FE7600' },
         { s: '#startScreen', c: '#A855F7', edge: true }
     ];
     const st = document.createElement('style');

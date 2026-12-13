@@ -62,7 +62,8 @@
         </div>`;
     }
     function renderTabs() {
-        tabsEl.innerHTML = TABS.map((t) => `<button type="button" class="adm-tab${t.id === tab ? ' on' : ''}" aria-pressed="${t.id === tab}" data-tab="${t.id}"><i class="fa-solid ${t.icon}"></i><span>${t.name}</span></button>`).join('');
+        tabsEl.innerHTML = TABS.map((t) => `<button type="button" class="adm-tab ru-tab${t.id === tab ? ' on' : ''}" aria-pressed="${t.id === tab}" data-tab="${t.id}"><i class="fa-solid ${t.icon}"></i><span>${t.name}</span></button>`).join('');
+        syncSectionTabs(tabsEl,true);
     }
     // ===== Вкладка «Тест»: сова на звёздном небе — накидываем эффекты (можно несколько сразу) и смотрим, как она выглядит в игре =====
     // Рисуется настоящими функциями игры (owl.draw, drawFrozenOwl, звёздочки ускорения, щит, свечение пера). Игровое состояние на время
@@ -74,7 +75,7 @@
         body.innerHTML = '<div class="adm-prev"><canvas id="admPrevCv"></canvas></div>'
             + '<div class="adm-effs">' + T_EFFECTS.map((e) => `<button type="button" class="adm-chk${pv.on[e[0]] ? ' on' : ''}" data-e="${e[0]}"><span class="adm-box"><i class="fa-solid fa-check"></i></span><i class="fa-solid ${e[2]} adm-ei"></i><span>${e[1]}</span></button>`).join('') + '</div>'
             + '<div class="adm-prev-reset"><button type="button" class="adm-chip-reset" data-e="reset"><i class="fa-solid fa-rotate-left"></i> Снять эффекты</button></div>';
-        body.scrollTop = 0; prevStart();
+        tabsEl.closest('.adm-panel').scrollTop = 0; prevStart();
     }
     function prevStop() { if (pv.raf) cancelAnimationFrame(pv.raf); pv.raf = 0; }
     function prevStart() { if (pv.raf) return; pv.last = performance.now(); pv.raf = requestAnimationFrame(prevTick); }
@@ -144,7 +145,7 @@
     function renderBody() {
         toggleResets(false);
         if (tab === 'test') { renderTest(); return; }
-        if (tab === 'quiz') { prevStop(); body.innerHTML = ROWS.quiz.map(rowHtml).join('') + (typeof quizAdminHtml === 'function' ? quizAdminHtml() : ''); body.scrollTop = 0; if (typeof quizAdminMount === 'function') quizAdminMount(body); return; }
+        if (tab === 'quiz') { prevStop(); body.innerHTML = ROWS.quiz.map(rowHtml).join('') + (typeof quizAdminHtml === 'function' ? quizAdminHtml() : ''); tabsEl.closest('.adm-panel').scrollTop = 0; if (typeof quizAdminMount === 'function') quizAdminMount(body); return; }
         prevStop();
         const rows = ROWS[tab];
         let h = '';
@@ -163,7 +164,7 @@
         if (tab === 'game') h += `<div class="adm-actions"><button data-g="out"><i class="fa-solid fa-right-from-bracket"></i>Выйти из админки</button></div>`;
         body.innerHTML = h;
         if (tab === 'game') renderStats();
-        body.scrollTop = 0;
+        tabsEl.closest('.adm-panel').scrollTop = 0;
     }
     function renderStats() {
         const stats = body.querySelector('.adm-stats');

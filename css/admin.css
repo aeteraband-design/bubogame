@@ -6,7 +6,7 @@
     background: rgba(20, 3, 38, 0.82); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
 #adminModal.hidden { display: none !important; }
 /* окно всегда на весь экран (с отступом 12px) — размер не прыгает при переключении вкладок */
-#adminModal .adm-panel { width: 100%; max-width: 448px; display: flex; flex-direction: column; gap: 10px; padding: 12px; text-align: left;
+#adminModal .adm-panel { overflow:hidden auto;overscroll-behavior:contain;width: 100%; max-width: 448px; display: flex; flex-direction: column; gap: 10px; padding: 12px; text-align: left;
     zoom: var(--menu-zoom, 1); height: calc((100dvh - 24px) / var(--menu-zoom, 1)); max-height: calc((100dvh - 24px) / var(--menu-zoom, 1));
     background: linear-gradient(180deg, rgba(36, 10, 66, 0.97), rgba(24, 6, 46, 0.97)); border: 1px solid rgba(254, 118, 0, 0.4); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
 #adminModal .adm-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid rgba(120, 44, 233, 0.3); flex: 0 0 auto; }
@@ -15,12 +15,7 @@
 #adminModal .adm-title span, #adminModal .adm-tab span, #adminModal .adm-btn span { font-weight: inherit !important; }   /* общий стиль делал текст в span тонким — берём жирность от родителя */
 #adminModal .adm-x { width: 32px; height: 32px; border-radius: 10px; border: 0; background: rgba(120, 44, 233, 0.3); color: #e9d5ff; display: flex; align-items: center; justify-content: center; font-size: 15px; }
 #adminModal .adm-x:active { background: rgba(120, 44, 233, 0.6); }
-#adminModal .adm-tabs { display: flex; gap: 6px; overflow-x: auto; overflow-y: hidden; flex: 0 0 auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding: 12px 8px; margin: -12px -8px; }
-#adminModal .adm-tabs::-webkit-scrollbar { display: none; }
-#adminModal .adm-tab { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 7px 11px; border-radius: 11px; border: 1px solid rgba(120, 44, 233, 0.5); background: rgba(120, 44, 233, 0.2);
-    color: #d8c4ff; font-weight: 800; font-size: 11px; white-space: nowrap; transition: background 0.2s, color 0.2s, box-shadow 0.2s; }
-#adminModal .adm-tab.on { background: linear-gradient(180deg, #FF9F1C, #FE7600); border-color: rgba(255, 214, 150, 0.85); color: #fff; box-shadow: 0 0 0 1px rgba(255, 190, 110, 0.35), 0 0 9px rgba(254, 118, 0, 0.7); text-shadow: 0 0 6px rgba(255, 200, 120, 0.6); }
-#adminModal .adm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; scrollbar-width: thin; scrollbar-color: rgba(254, 118, 0, 0.5) transparent; }
+#adminModal .adm-body { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 6px; scrollbar-width: thin; scrollbar-color: rgba(254, 118, 0, 0.5) transparent; }
 #adminModal .adm-sum { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 14px; border: 1px solid rgba(254, 118, 0, 0.5);
     background: linear-gradient(90deg, rgba(254, 118, 0, 0.18), rgba(120, 44, 233, 0.18)); color: #ffd9b3; font-weight: 800; font-size: 12px; white-space: nowrap; }
 #adminModal .adm-sum b { color: #fff; font-size: 18px; font-weight: 900; }
@@ -102,10 +97,6 @@
 #adminModal .adm-resets[hidden]{display:none}
 #adminModal .adm-head{flex:none;padding-bottom:10px}
 #adminModal .adm-head #admClose{position:static!important}
-#adminModal .adm-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:0;padding:0;overflow:visible}
-#adminModal .adm-tab{flex-direction:column;justify-content:center;gap:4px;padding:7px 0;font:800 10px/1.1 Onest,sans-serif}
-#adminModal .adm-tab i{font-size:13px}
-#adminModal .adm-tab.on{box-shadow:0 0 9px #fe760052}
 #adminModal .adm-txt b,#adminModal .adm-unit{white-space:normal;overflow-wrap:anywhere}
 #adminModal #admBody{gap:7px;padding:0}
 #adminModal .adm-stats,#adminModal .adm-actions{display:grid;gap:7px;flex:none;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -129,7 +120,6 @@
     #adminModal .adm-resets button{font-size:9px}
 }
 @media(max-height:500px){
-    #adminModal .adm-tab{flex-direction:row;font-size:10px}
     #adminModal .adm-panel{gap:5px}
     #adminModal .adm-head{padding-bottom:4px}
 }

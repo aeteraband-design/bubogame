@@ -1,19 +1,30 @@
 /* Одинаковая геометрия, цвета берутся из темы окна. */
+:root{--win-control:38px;--win-edge:10px;--win-symbol:17px}
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#settingsModal>.glass-panel,#adminModal .adm-panel){
     border-radius:24px!important;
 }
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#winWindow,#settingsModal,#adminModal)
-:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose){
-    top:10px!important;right:10px!important;box-sizing:border-box!important;
-    width:38px!important;height:38px!important;min-width:38px;min-height:38px;
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back){
+    top:var(--win-edge)!important;right:var(--win-right,var(--win-edge))!important;box-sizing:border-box!important;
+    width:var(--win-control)!important;height:var(--win-control)!important;min-width:var(--win-control);min-height:var(--win-control);
     border-radius:13px!important;padding:0!important;margin:0!important;
     align-items:center!important;justify-content:center!important;line-height:1!important;
-    font-size:17px!important;
+    font-size:var(--win-symbol)!important;
 }
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#winWindow,#settingsModal,#adminModal)
-:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose)>i{
-    line-height:1!important;font-size:17px!important;display:grid;place-items:center;
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back)>i{
+    line-height:1!important;font-size:var(--win-symbol)!important;display:grid;place-items:center;translate:0 .04em;
 }
+/* Заголовок занимает ту же строку, что и две симметричные кнопки. */
+#pfWin.in-closet,#quizModal #qzWin:has(.qc,.qp){padding-top:var(--win-edge);--ru-offset:0px}
+:is(.closet,.qc,.qp)>header{
+    display:grid;place-items:center;min-height:var(--win-control);padding-inline:calc(var(--win-control) + 2px);
+    text-align:center;
+}
+:is(#pfWin,#qzWin) header button.win-back{
+    position:absolute;display:grid;place-items:center;left:var(--win-edge);--win-right:auto;cursor:pointer;
+}
+:is(#pfWin,#qzWin) header button.win-back:active{transform:scale(.92)}
 #adminModal .adm-panel .adm-head #admClose{margin-top:-2px!important;margin-right:-2px!important}
 @media(max-width:365px){#adminModal .adm-panel .adm-head #admClose{margin:0!important}}
 
@@ -288,6 +299,11 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 @media(max-height:700px){:root{--section-emblem:72px}}
 @media(max-height:610px){:root{--section-emblem:60px}}
 @media(max-height:480px){:root{--section-emblem:48px}}
+/* Все этапы вопросов и разделы лавки сохраняют один масштаб при смене экрана. */
+:is(#qzWin,#shWin){--section-emblem:clamp(78px,24vw,96px)}
+@media(max-width:700px){
+    #quizModal #qzWin:has(.qz-top),#shopModal #shWin{--menu-zoom:1;zoom:1}
+}
 :is(#qzWin .qz-emb2,#shWin .sh-emb,#stWin .st-emb,#rlWin .ru-emb,.city-compass){
  width:var(--section-emblem)!important;height:var(--section-emblem)!important;flex-shrink:0!important
 }

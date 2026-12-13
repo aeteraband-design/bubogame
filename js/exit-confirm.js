@@ -97,13 +97,13 @@
         ['rouletteModal', call('closeRoulette', click('closeRouletteBtn'))],
         ['cityModal', click('closeCitiesBtn')],
         ['accessModal', click('closeAccessBtn')],
-        ['quizModal', call('closeQuiz', hide('quizModal'))],
+        ['quizModal', call('qzNavigateBack', hide('quizModal'))],
         ['shopModal', call('closeShop', hide('shopModal'))],
         ['rulesModal', click('closeRulesBtn')],
         ['settingsModal', click('closeSettingsBtn')],
         ['gameOverModal', () => { try { returnToHome(); } catch (e) { hide('gameOverModal')(); } }]
     ];
-    const quizTrap = () => { try { return typeof QS !== 'undefined' && (QS.phase === 'read' || QS.phase === 'answer' || QS.phase === 'pick'); } catch (e) { return false; } };
+    const quizTrap = () => typeof qzLocksBack === 'function' && qzLocksBack();
 
     function onBack() {
         const dialog=document.querySelector('dialog.gold-dialog[open]');
@@ -137,7 +137,7 @@
 
     // Esc на компьютере — то же, что «назад», только без ухода со страницы
     window.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape' || e.repeat) return;
+        if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog.gold-dialog[open]')) return;
         if (window.BuboTutorial?.back()) return;
         if (isExitOpen()) { closeExit(true); return; }
         for (const [id, close] of WINDOWS) { if (vis(id)) { if (id === 'quizModal' && quizTrap()) return; try { close(); } catch (er) {} return; } }

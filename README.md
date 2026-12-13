@@ -1,4 +1,4 @@
-# BUBOGAME 0.18.5
+# BUBOGAME 0.18.6
 
 `index.html` получает версию из `version.json` и открывает `app.html`. Порядок подключения скриптов в `app.html` важен. GitHub Pages публикует корень ветки main.
 
