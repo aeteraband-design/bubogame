@@ -494,7 +494,7 @@ function qzBuild() {
         else if (a === 'today') qzRenderReady();
         else if (a === 'close') closeQuiz();
         else if (a === 'shop') { closeQuiz(); if (typeof openShop === 'function') openShop(); }
-        else if (a === 'pick') { QS.selT = undefined; QS.selL = undefined; qzRenderPick(); }
+        else if (a === 'pick') { QS.selT = undefined; QS.selL = undefined; qzRenderPick(); document.getElementById('qzWin').scrollTop = 0; }
         else if (a === 'pickgo') qzPickGo();
         else if (a.length === 1) qzPick(a);
     });
@@ -504,8 +504,8 @@ function qzHead(subtitle = '') {
     return '<div class="qz-top"><div class="qz-emb2"><div class="qz-glow"></div><div class="qz-ring"></div><div class="qz-core"><i class="fa-solid fa-comments"></i></div>'
         + [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="qz-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('') + '</div>'
         + '<div class="qz-title2"><b>ВОПРОСЫ ДНЯ</b>'
-        + (subtitle ? `<div class="qd-sub">${subtitle}</div>` : '')
-        + (['intro','ready','pick','done'].includes(QS.phase) ? qzPhotoLink() : '<span>Отвечай и зарабатывай монеты и опыт</span>') + '</div></div>';
+        + (subtitle ? `<div class="qd-sub">${subtitle}</div>`
+            : QS.phase === 'pick' ? qzPhotoLink() : '<span>Отвечай и зарабатывай монеты и опыт</span>') + '</div></div>';
 }
 
 // Сохраняем ранее выданный доступ до конца его срока.
