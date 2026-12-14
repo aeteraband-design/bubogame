@@ -293,72 +293,79 @@ const visitorArt=(()=>{
             for(const s of [-1,1])oval(3*s,-9,1,1,'#ffe184');
         },-up);
     }
+    // Единый блик от хвоста до носа в локальных координатах силуэта.
+    function moonRim(dx,dy,cx,rx,ry){
+        const d=Math.hypot(dx,dy);
+        // Когда луна прямо за объектом, не перескакиваем с одного края на другой.
+        if(d<1)return '#a997c024';
+        const ux=dx/d, uy=dy/d;
+        const edge=Math.hypot(rx*ux,ry*uy)*Math.max(1,18/d);
+        const g=ctx.createLinearGradient(cx-edge*ux,-edge*uy,cx+edge*ux,edge*uy);
+        g.addColorStop(0,'#a997c000');
+        g.addColorStop(.42,'#a997c024');
+        g.addColorStop(.8,'#c7add193');
+        g.addColorStop(1,'#ffe6c8d9');
+        return g;
+    }
+    // Силуэт, заливка и отблеск используют один и тот же замкнутый путь.
+    // Блик остаётся внутри корпуса, детали не могут выйти на небо.
+    function moonHull(d,fill,rim,details){
+        shape(d,fill,'#0c091e',1.45);
+        const outline=paths.get(d);
+        ctx.save();
+        ctx.clip(outline);
+        details();
+        ctx.strokeStyle=rim;
+        ctx.lineWidth=1.86;
+        ctx.stroke(outline);
+        ctx.restore();
+    }
     function helicopter(t,dx,dy){
-        const edge='#0d0920';
-        at(10,8,1,-.28+.17*sin(t*1.35),()=>{
+        const edge='#0d0920', rim=moonRim(dx,dy,-13,35,14);
+        at(10,9,1,-.28+.17*sin(t*1.35),()=>{
             shape('M-2 0L-50 214H55L2 0Z',grad(0,214,'#ffe9ba25','#ffe4c210','#ffeeb000'));
         });
-        shape('M-12 -4L-38 -6L-44 -14L-48 -14L-45 -1L-14 3Z','#211932',edge,1.6);
-        at(-43,-5,1,t*31,()=>{
-            oval(0,0,7,1.1,'#413351');
-            oval(0,0,1.1,7,'#413351');
-            oval(0,0,2,2,'#241b37',edge,.9);
+        // Шасси и ось винта уходят за корпус.
+        const gear='M-10 6L-12 13M7 6L10 13M-18 13H14Q18 13 19 10M-2 -8V-16';
+        shape(gear,null,'#221b36',2.2);
+        shape(gear,null,rim,.72);
+        const hull='M-48 -14H-44L-38 -6L-18 -4Q-16 -7 -13 -8V-10Q-13 -12 -10 -12H3Q6 -12 7 -9C14 -8 19 -3 21 2Q24 10 5 10H-6Q-14 10 -18 2L-45 -1Z';
+        moonHull(hull,grad(-13,23,'#302544','#1d1732','#120e23'),rim,()=>{
+            shape('M6 -7.5Q14 -6 18 2L8 1ZM3 -7.5L5 1L-6 0L-5 -7.5Z',grad(-8,10,'#4d4260','#302844','#1c1932'),edge,1);
+            box(-14,-5,6,6,1.5,'#100d23');
+            shape('M-10 -9H3M-35 -4L-21 -2.6',null,'#463553',.85);
         });
-        shape('M-10 6L-12 13M7 6L10 13M-18 13H14Q18 13 19 10M-2 -8V-16',null,'#342644',1.9);
-        box(-13,-12,19,7,3,'#20192e',edge,1.5);
-        const hull='M-19 -3Q-16 -10 -4 -10L7 -9Q15 -8 21 2Q24 10 5 10H-6Q-17 9 -19 -3Z';
-        // Проекция лунного света на обводку эллиптического корпуса в системе вертолёта.
-        const length=Math.hypot(dx,dy),ux=dx/(length||1),uy=dy/(length||1);
-        const span=Math.hypot(20*ux,10*uy);
-        const rim=ctx.createLinearGradient(1-span*ux,-span*uy,1+span*ux,span*uy);
-        rim.addColorStop(0,edge);rim.addColorStop(.72,'#251935');rim.addColorStop(1,'#a08b9e');
-        shape(hull,grad(-10,20,'#251c39','#201835','#120d24'),edge,1.1);
-        shape('M6 -8Q14 -7 19 2L8 1ZM3 -8L5 1L-6 0L-5 -8Z',grad(-8,10,'#393052','#292343','#191431'),edge,1.2);
-        if(length>0){
-            ctx.save();
-            ctx.globalAlpha*=easeLocal(length/45);
-            shape(hull,null,rim,1.15);
-            ctx.restore();
-        }
-        box(-14,-6,6,6,1.5,'#100d23');
+        at(-43,-5,1,t*31,()=>{
+            oval(0,0,7,1.05,'#514465');
+            oval(0,0,1.05,7,'#514465');
+            oval(0,0,1.8,1.8,'#241b37',edge,.8);
+        });
         oval(10,9,2,1.25,'#d7c1a8');
         glow(10,9,8,'#ffe9c9',.23);
-        oval(-2,-16,36,2,'#b2b9e612');
-        oval(-2,-16,2+34*Math.abs(cos(t*31)),1.1,'#433758');
+        oval(-2,-16,3+33*Math.abs(cos(t*31)),1.08,'#433758');
         oval(-2,-16,3,2,'#382c47',edge,1);
         const blink=Math.max(0,cos(t*5))**8;
         oval(-46,-14,1.4,1.4,blink>.35?'#ff8b79':'#90445a');
         glow(-46,-14,7,'#ff485a',blink*.56);
     }
     function airship(t,dx,dy){
-        const edge='#100b23';
-        // На дальнем плане читаются хвостовые рули, гондола и узкий лунный блик.
-        shape('M-25 -5L-40 -16L-48 -16L-44 -2L-32 0L-45 3L-47 15L-39 15L-24 5Z','#281e3a',edge,1.3);
-        shape('M-45 -13H-40L-34 -8M-44 12H-40L-34 7',null,'#503752',1.25);
-        shape('M-3 12H19L22 16Q21 20 17 20H4L0 18Z','#251b32',edge,1.3);
-        for(let i=0;i<5;i++)box(3+i*3.35,15.5,2.1,2,.55,i===2?'#845b59':'#d69c70');
-        shape('M18 15H20L21 17H18Z','#967c89');
-        const skin='M-45 0C-34 -9 -6 -16 19 -14C49 -12 49 12 19 14C-6 16 -34 9 -45 0Z';
-        shape(skin,grad(-15,30,'#312440','#382c4b','#211930','#130e25'),edge,1.5);
-        for(const s of [-1,1])at(0,0,1,0,()=>{
-            shape('M-43 0Q-11 -8 19 -7Q36 -6 41 0',null,'#1c142f',.95);
-            shape('M-22 -9Q-16 -5 -16 0M23 -13Q30 -8 30 0',null,'#201631',1);
-        },s);
-        shape('M-43 0Q17 5 41 0',null,'#654358',1.2);
-        shape('M-28 0L-48 -2H-51V1L-30 3Z','#37294a',edge,1);
-        const length=Math.hypot(dx,dy);
-        if(length>0){
-            const ux=dx/length,uy=dy/length,r=Math.hypot(42*ux,14*uy);
-            const rim=ctx.createLinearGradient(-r*ux,-r*uy,r*ux,r*uy);
-            rim.addColorStop(0,'#2d204100');rim.addColorStop(.76,'#96789e00');rim.addColorStop(1,'#a28b9e');
-            ctx.save();ctx.globalAlpha*=easeLocal(length/45);
-            shape(skin,null,rim,1.25);
-            ctx.restore();
-        }
-        oval(41,0,1.1,1.1,'#bba491');
+        // Вид строго сбоку. Верхняя и нижняя половины баллона симметричны.
+        const hull='M-46 -16H-40L-29 -7C-17 -12 -4 -15 12 -15C29 -15 42 -9 42 0C42 9 29 15 12 15H-4Q-19 13 -29 7L-40 16H-46L-43 2L-49 1V-1L-43 -2Z';
+        const rim=moonRim(dx,dy,-3,46,16);
+        const cabin='M-5 12H20L18 17Q17 20 14 20H2Q-1 20 -2 18Z';
+        moonHull(cabin,'#161127',rim,()=>{
+            for(let i=0;i<5;i++)box(.6+i*3.35,15.7,2,1.9,.55,i===2?'#845b59':'#d69c70');
+        });
+        moonHull(hull,grad(-15,30,'#302544','#1d1732','#120e23'),rim,()=>{
+            shape('M-43 0Q-12 -9 14 -8Q32 -8 39 0Q30 -5 14 -5Q-16 -5 -43 0','#2c2340');
+            shape('M-43 0Q-15 7 15 7Q31 7 40 0M-29 -7Q-37 -3 -43 0Q-37 3 -29 7',null,'#120d26',1);
+            shape('M-39 0H39',null,'#493651',.95);
+            shape('M-42 -12H-40L-36 -9M-42 12H-40L-36 9',null,'#514263',1);
+        });
+        oval(41,0,1.05,1.05,'#bba491');
         const blink=Math.max(0,cos(t*3))**10;
-        oval(-46,-15,1.25,1.25,blink>.35?'#e78780':'#774156');
-        glow(-46,-15,6,'#ff6163',blink*.38);
+        oval(-44,-16,1.25,1.25,blink>.35?'#e78780':'#774156');
+        glow(-44,-16,6,'#ff6163',blink*.38);
     }
     function sky(t,{dir,altitude,zeppelin,duration}){
         const k=Math.min(height/725,width/338,1.38);
@@ -369,7 +376,8 @@ const visitorArt=(()=>{
         const moon=window.__moonPos;
         const dx=moon?dir*(moon[0]+moon[2]*.5-px):0,dy=moon?moon[1]+moon[2]*.5-y:0;
         at(px,y,size*dir,0,()=>{
-            ctx.globalAlpha*=(zeppelin?.79:.9)*(1-.83*stormCover);
+            ctx.globalAlpha=1;
+            ctx.globalCompositeOperation='source-over';
             if(zeppelin)airship(t,dx,dy);
             else helicopter(t,dx,dy);
         },size);
@@ -411,10 +419,12 @@ const visitorArt=(()=>{
         if(tutorialSession||route.current!==2)return;
         const t=routeClock,visit=Math.floor(t/38),phase=t%38;
         if(phase>19)return;
-        const depth=[.88,.55,.16,.96,.53,.27][visit%6];
-        const k=Math.min(height/710,width/333,1.4)*(.64+.36*depth);
-        const dir=visit%4<2?1:-1, distance=(width+220*k)*phase/19-110*k;
-        const y=height*(.772+.072*depth)+sin(2*t)*1.6*k;
+        // Дуга на воде. Размер и удаление от берега меняются вместе, скорость по X постоянна.
+        const depth=.5+.46*sin(phase*.29+visit*2.37);
+        const scale=Math.min(height/710,width/333,1);
+        const k=scale*(.37+.21*depth);
+        const dir=visit%4<2?1:-1, distance=(width+120*scale)*phase/19-60*scale;
+        const y=height*(.783+.033*depth)+sin(2*t)*1.6*k;
         at(dir>0?distance:width-distance,y,k,0,()=>{
             for(let i=0;i<3;i++)oval(0,4+i*4,68+i*10+sin(2*t+i)*4,5+i*2,null,'#8bdafa55',1.2);
             at(0,0,1,.022*sin(t*2),()=>{

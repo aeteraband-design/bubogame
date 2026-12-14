@@ -470,15 +470,22 @@ function shopSyncBtn() {
     let q = 0; const kick = () => { if (!q) q = requestAnimationFrame(() => { q = 0; sync(); }); };
     try {
         const ids=new Set(POPS);
-        new MutationObserver(records=>{
+        // Следим только за окнами. Анимации логотипа и изменения HUD не требуют проверки.
+        const visibility=new MutationObserver(kick);
+        function watch(el) {
+            if (!el || !ids.has(el.id)) return;
+            visibility.observe(el,{attributes:true,attributeFilter:['class','style']});
+            kick();
+        }
+        POPS.forEach(id=>watch(document.getElementById(id)));
+        const windows=new MutationObserver(records=>{
             for (const r of records) {
-                if (r.type==='attributes' ? ids.has(r.target.id) :
-                    [...r.addedNodes,...r.removedNodes].some(n=>ids.has(n.id))) {
-                    kick();
-                    break;
-                }
+                r.addedNodes.forEach(watch);
+                r.removedNodes.forEach(el=>{if(ids.has(el.id))kick()});
             }
-        }).observe(document.body,{subtree:true,attributes:true,attributeFilter:['class','style'],childList:true});
+        });
+        windows.observe(document.body,{childList:true});
+        windows.observe(document.getElementById('gameContainer'),{childList:true});
     } catch (e) {}
     setInterval(sync, 500);
     sync();

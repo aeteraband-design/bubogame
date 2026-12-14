@@ -296,6 +296,19 @@ const AudioFX = {
         this.setMuted(!this.isMusicMuted);
     },
 
+    // Смена карты внутри меню. Уже запланированные ноты звучат до nextNoteTime.
+    blendMenuMap() {
+        if (this.mode!=='menu' || this._pendMode || this.isMusicMuted ||
+            this.ctx?.state!=='running' || !this.musicTimer || !this.musicGain) return;
+        const now=this.ctx.currentTime, gain=this.musicGain.gain;
+        const edge=Math.max(now+.06,Math.min(now+.36,this.nextNoteTime || now));
+        const start=gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(start,now);
+        gain.linearRampToValueAtTime(this.musicVolume*.22,edge);
+        gain.linearRampToValueAtTime(this.musicVolume,edge+.55);
+    },
+
     // Смена музыки: плавное затухание старой и мягкое вступление новой
     setMode(newMode, opts) {
         const eff = this._pendMode || this.mode;

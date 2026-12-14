@@ -1930,8 +1930,8 @@
 
 
 /* Заголовок «Рулетка призов»: градиент слева направо — от белого к оранжевому, и мягкий бегущий блик */
-#rwWindow .rwp-title { background: linear-gradient(100deg, #FFFFFF 0%, #FFFFFF 30%, #FFE3C2 42%, #FFFFFF 54%, #FFFFFF 100%), linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 25%, #FFB86B 75%, #FE7600 100%);
-    background-size: 260% 100%, 100% 100%; background-blend-mode: multiply; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+#rwWindow .rwp-title { background: linear-gradient(100deg, transparent 30%, #ffb456 39%, #fff3bb 43%, #fff 45%, #ffd582 48%, transparent 55%), linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 25%, #FFB86B 75%, #FE7600 100%);
+    background-size: 260% 100%, 100% 100%; -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
     animation: rwpTitleShine 4.5s ease-in-out infinite; filter: drop-shadow(0 2px 8px rgba(254, 118, 0, 0.25)) !important; }
 
 #rwWindow .rwp-t1, #rwWindow .rwp-t2 { -webkit-text-fill-color: transparent; }

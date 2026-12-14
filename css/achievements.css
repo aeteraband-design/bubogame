@@ -1,4 +1,3 @@
-#pfWin .pf-tab[data-pf="tab:awards"]:not(.on) .pf-dot {background:#ffc359;color:#381344;box-shadow:0 0 7px #ffc35969}
 .goals-nav button b {width:5px;height:5px;border-radius:50%;background:#ffc359;box-shadow:0 0 6px #ffac40;flex:none}
 .goals-body {display:flex;flex-direction:column;gap:9px}
 .goals-heading {display:flex;justify-content:space-between;align-items:center;margin:2px;color:var(--pf-soft,#d9c4ff);font:800 13px/1.25 Onest,sans-serif}

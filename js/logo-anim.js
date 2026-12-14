@@ -140,7 +140,10 @@
     function owlCenter(state) {
         // Во время примерки высота шляп меняется. Не используем границы
         // предыдущего головного убора для нового портрета.
-        const key=state.id+'|'+(state.id==='teacher'?'academic':(state.look || logoLook).hat.id);
+        // Аватар и логотип используют этот кэш вместе. Причёска меняет верхнюю границу.
+        const look=state.look || logoLook;
+        const hat=state.id==='teacher'?'academic':look.hat.id;
+        const key=[state.id,hat,hat==='bare'?look.hair?.id:'',look.glasses?.id].join('|');
         if (CENTER[key]) return CENTER[key];
         let r = { dx: 0, dy: 0, w: 1, h: 1 };
         try {
@@ -206,9 +209,11 @@
         const ss = document.getElementById('startScreen'); if (!ss) return;
         const wr = wrap.getBoundingClientRect(), sr = ss.getBoundingClientRect(), k = wrap.offsetWidth ? wr.width / wrap.offsetWidth : 1;
         if (!sr.width || !k) return;
-        cv.style.left = ((sr.left - wr.left) / k).toFixed(1) + 'px';
+        const left = ((sr.left - wr.left) / k).toFixed(1) + 'px';
+        if (cv.style.left !== left) cv.style.left = left;
         cv.style.right = 'auto';
-        cv.style.width = (ss.clientWidth * (sr.width / ss.offsetWidth || 1) / k).toFixed(1) + 'px';
+        const w = (ss.clientWidth * (sr.width / ss.offsetWidth || 1) / k).toFixed(1) + 'px';
+        if (cv.style.width !== w) cv.style.width = w;
     }
     window.addEventListener('resize', spanCanvas);
     function sizeCanvas() {
@@ -417,15 +422,15 @@
         { id:'mirage', city:5, text:'Полупрозрачные колонны — мираж. Сквозь них можно пролететь!' },
         { id:'volt', city:1, state:'speed', text:'После энергетика я могу взмахнуть крыльями дважды за одно нажатие!' },
         { id:'apple', city:3, text:'Лесное яблоко вернёт полсердца и добавит сил.' },
-        { id:'heavy', state:'fat', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции мне нужно больше сил на взмах.` },
+        { id:'heavy', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции мне нужно больше сил на взмах.` },
         { id:'boost', state:'speed', text:'Слишком быстро? Поймай песочные часы, чтобы отменить ускорение.' },
 
         // Меню, награды и вопросы
-        { id:'closet', state:'dressed', text:'Хочешь меня переодеть? Нажми на аватар → «Профиль» → «Гардероб».' },
+        { id:'closet', state:'dressed', text:'Хочешь меня переодеть? Нажми на аватар → «Сова» → «Гардероб».' },
         { id:'outfit', resolve:mapRewardHint },
         { id:'tint', state:'dressed', text:'В гардеробе можно менять цвет очков и наушников. Попробуй!' },
         { id:'outfitSave', state:'dressed', text:'В гардеробе можно сохранить свой образ и дать ему имя.' },
-        { id:'badge', text:'Точка на аватаре? В профиле ждёт награда или обновка.' },
+        { id:'badge', text:'Точка на аватаре? Есть награда, обновка или очки обучения.' },
         { id:'flightStats', text:'После победы нажми на счёт. Там видно, за что начислены очки.' },
         { id:'roul', text:() => `${FLIGHT_GOAL} знака вопроса в одной теме — и можно крутить рулетку!` },
         { id:'prizes', text:'В рулетке можно выиграть ШАЗАМ, шесть сердец или 300 монет!' },

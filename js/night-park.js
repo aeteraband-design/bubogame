@@ -46,9 +46,11 @@ const width=span
    const w=Math.min(span-x,10+random()*26),h=38+random()*(row?80:119),y=521-h
    const color=random()<.6?cyan:violet
    at(x,y,()=>{
+    // Дальние фасады светлее от дымки, но тоже закрывают луну.
+    const wall=row?grad(0,0,w,h,'#192351','#0A102E'):grad(0,0,w,h,'#1c2856','#202453')
+    path('M0 10L'+(w*.55)+' 0H'+w+'V'+h+'H0Z',wall)
+    box(w*.61,1,w*.39,h,row?'#111033':'#171e44')
     g.globalAlpha=row?.88:.51
-    path('M0 10L'+(w*.55)+' 0H'+w+'V'+h+'H0Z',grad(0,0,w,h,'#192351','#0A102E'))
-    box(w*.61,1,w*.39,h,'#111033')
     if(random()<.56){box(w*.7,-15,1,17,'#161D42');circle(w*.7,-15,1.3,pink);glow(w*.7,-15,7,7,pink,.6)}
     if(h>94)neon('M2 32V11L'+(w*.55)+' 2H'+w,color,.85)
     for(let k=17;k<h;k+=5)if(random()<.63)box(4,k,w*.42,1.1,color+'70')

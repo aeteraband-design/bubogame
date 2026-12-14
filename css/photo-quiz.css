@@ -172,6 +172,12 @@ button.qp-shot{cursor:zoom-in}
 #quizModal #qzWin:has(.qd-bottom) .qz-btns>.qz-btn{padding:13px 10px}
 #qzWin .qd-mark{position:absolute;right:12px;top:11px;background:color-mix(in srgb,var(--ac) 14%,#130927);border:1px solid var(--ac);color:var(--ac);display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:15px}
 .qd-bottom{display:flex;flex-direction:column;gap:11px;flex:none}
+@media (prefers-reduced-motion:no-preference){
+    .qd-bottom.pulsing :is(.qd-hint,.qz-abcd){animation:qdLeave .28s ease-in 1.1s both}
+    .qd-bottom:not(.pulsing) .qd-verdict{animation:qdEnter .26s ease-out both}
+}
+@keyframes qdLeave{to{opacity:0;transform:translateY(-4px)}}
+@keyframes qdEnter{from{opacity:0;transform:translateY(5px)}}
 .qd-bottom.pulsing .qd-hint{color:var(--ac)}
 #quizModal #qzWin .qd-bottom.pulsing :is(.qd-verdict,.btn-bubo){display:none!important}
 .qd-hint{text-align:center;font-size:13px;font-weight:800;line-height:1.25;color:#faf5ff}

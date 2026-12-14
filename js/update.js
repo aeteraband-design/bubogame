@@ -212,14 +212,14 @@ function update() {
             if (p.x > newestX) newestX = p.x;
         }
         // без обрезки до нуля: если трубу растянуло за край экрана, следующая должна подождать (раньше из-за этого трубы налезали друг на друга)
-        if (newestX > -1e8) pipeDistanceTracker = (width + 25) - newestX;
+        if (newestX > -1e8) pipeDistanceTracker = pipeSpawnX() - newestX;
     }
 
     if (pipeDistanceTracker >= targetPipeDistance) {
         // страховка: новая труба никогда не появляется слишком близко к предыдущей
         let newestPipeX = -1e9;
         for (const q of pipes) if (q.x > newestPipeX) newestPipeX = q.x;
-        const realGap = (width + 25 + Math.ceil(width * 0.03)) - newestPipeX;
+        const realGap = pipeSpawnX() - newestPipeX;
         if (realGap >= targetPipeDistance * 0.9) {
             spawnPipe();
             pipeDistanceTracker = 0;

@@ -39,7 +39,7 @@ const RL_PRIZES = {
                title: 'СКИДКА 50% НА ВСЮ КОМАНДУ', sub: 'Почти легендарный приз', desc: 'Скидка 50% для команды. Пока только карточка в истории.' }
 };
 for(const [id,[title,card,icon,col,cardSub]] of Object.entries(GOLD_ITEMS)){
-    RL_PRIZES[id]={title,card,icon,col,cardSub,sub:'Эксклюзив',desc:'Предмет останется в гардеробе. Его можно надеть в профиле.',look:true,w:0};
+    RL_PRIZES[id]={title,card,icon,col,cardSub,sub:'Эксклюзив',desc:'Предмет останется в гардеробе. Его можно надеть на вкладке «Сова».',look:true,w:0};
 }
 const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p])=>p.w&&!Object.hasOwn(GOLD_FUND,id)).map(([id,p])=>[id,p.w]));
 // В обычной рулетке освободившиеся 0,1% уходят в монеты.
@@ -109,11 +109,11 @@ function rwPickPrize() {
     return rw.gold?'coins':'coins100';
 }
 const rwDetails = {
-    royal:'Корона останется в гардеробе. Надень её на сову в профиле.',
-    diamond:'Выбери алмазное оперение в профиле. Оно останется в гардеробе.',
-    bullion:'В профиле можно надеть на сову очки в золотой оправе.',
-    sparks:'Включи «Искры» в профиле. При взмахе крыльев за совой полетят искры.',
-    starsGold:'Выбери «Звёзды» в профиле. При взмахе крыльев появятся звёздочки.',
+    royal:'Корона останется в гардеробе. Надень её через «Сова» → «Гардероб».',
+    diamond:'Выбери алмазное оперение на вкладке «Сова». Оно останется в гардеробе.',
+    bullion:'В гардеробе можно надеть очки в золотой оправе.',
+    sparks:'Включи «Искры» на вкладке «Сова». При взмахе крыльев за совой полетят искры.',
+    starsGold:'Выбери «Звёзды» на вкладке «Сова». При взмахе крыльев появятся звёздочки.',
     bar:'Сертификат в бар на 1000 ₽.',
     pass:'Вход на квиз для одного игрока.',
     pass4:'Вход на квиз для четырёх игроков.',
@@ -265,6 +265,11 @@ function rwIdleLoop(ts) {
     rw.idleRAF = 0;
     const m = rwEl('rouletteModal');
     if (!m || m.classList.contains('hidden') || rw.spinning) return;
+    // На экранах 90–120 Гц медленной прокрутке не нужен каждый кадр.
+    if (!rw.drag && Math.abs(rw.vel)<=8 && rw.lastT && ts-rw.lastT<29) {
+        rw.idleRAF=requestAnimationFrame(rwIdleLoop);
+        return;
+    }
     const dt = rw.lastT ? Math.min(50, ts - rw.lastT) : 16; rw.lastT = ts;
     if (rw.wave && performance.now() - rw.wave.t0 > rw.wave.dur) rw.wave = null;
     if (!rw.wave && !rw.drag && ts > (rw.nextWave || 0)) { rw.wave = { t0: performance.now(), dur: 2600 }; rw.nextWave = ts + 6000 + Math.random() * 5000; }   // волна раз в 6–11 секунд

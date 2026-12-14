@@ -110,7 +110,7 @@ function infiniteFeatherIcon(w = 15) {
         <path d="${featherLoop}" fill="none" stroke="#fff" stroke-width="1.1"/></svg>`;
 }
 function drawInfiniteFeather(g, color, glow) {
-    g.scale(2, 2);
+    g.scale(1.62, 1.62);
     g.translate(-7.25, -7.25);
     if (glow) { g.shadowBlur = 7; g.shadowColor = color; }
     g.fillStyle = color;

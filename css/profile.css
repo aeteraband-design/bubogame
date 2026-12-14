@@ -162,9 +162,6 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 #pfWin .pf-ptschip.hidden { display: none; }
 
 /* вкладки — как в правилах: активная оранжевая */
-#pfWin .pf-tab .pf-dot { position:absolute;right:2px;top:-4px;min-width:17px; height: 17px; padding: 0 5px; margin-right: -4px; box-sizing: border-box; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center;
-    font: 900 10px/1 Onest, sans-serif; color: #fff; background: #A855F7; box-shadow: 0 0 8px rgba(168, 85, 247, .8); text-shadow: none; }
-#pfWin .pf-tab.on .pf-dot { background: #fff; color: #FE7600; box-shadow: none; }
 
 #pfWin .pf-pane { display: flex; flex-direction: column; gap: 10px; }
 #pfWin .pf-pane > * { flex-shrink: 0; }
@@ -345,7 +342,7 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
     content:'';position:absolute;display:block;left:auto;top:4px;right:5px;width:6px;height:6px;
     background:#ffda60;border-radius:50%;box-shadow:0 0 0 1px #241338;pointer-events:none;
 }
-#profPlate.has-awards .pp-av::after{top:3px;right:1px}
+#profPlate.has-awards .pp-av::after{top:4px;left:1px;right:auto}
 #pfWin .look-link.has-new:before{top:7px;right:8px}
 
 /* Сохраняем светлоту и прозрачность классической палитры. На тёмных
@@ -390,9 +387,6 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
     }
     #pfWin[data-tinted] :is(#closetTabs,#pfTabs) .ru-tab[aria-pressed=false] i,
     #pfWin[data-tinted] :is(.pf-f,.pf-sec) :is(.fa-user,.fa-graduation-cap){color:var(--pf-icon)}
-    #pfWin[data-tinted] .pf-tab[data-pf="tab:skills"]:not(.on) .pf-dot{
-        background:var(--pf-bottom);box-shadow:0 0 8px var(--pf-edge);
-    }
     #pfWin[data-tinted] .ru-nav.pinned::before{background:linear-gradient(var(--pf-rank) calc(100% - 12px),transparent)}
     #pfWin[data-tinted] .sk-badge stop:first-child{stop-color:var(--pf-highlight)}
     #pfWin[data-tinted] .sk-badge stop:last-child{stop-color:var(--pf-badge)}

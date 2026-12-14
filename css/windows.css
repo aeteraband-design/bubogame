@@ -340,22 +340,22 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 
 /* Золотая рулетка */
 #rwWindow.is-gold{
-    --gold-ink:#421d23;
+    --gold-ink:#311320;
     --xc:var(--gold-ink)!important;
     --sbTone:#713917;
-    --sbLayers:linear-gradient(125deg,#ed841c 0%,#f5a544 17%,#f5b75a 36%,#f4b040 54%,#ec9428 72%,#e67b13 100%);
+    --sbLayers:linear-gradient(125deg,#b76625 0%,#c7843b 17%,#d39c4f 36%,#d09646 54%,#c47e30 72%,#b56523 100%);
     background:var(--sbLayers);
     border-color:#ffe8a6!important;
 }
 #rwWindow.is-gold .rwp-blob{display:none}
 #rwWindow.is-gold .rwp-emblem-glow{background:radial-gradient(circle,#fff6b8,transparent 70%)}
 #rwWindow.is-gold .rwp-title{
-    background-image:linear-gradient(100deg,#37152b 30%,#843312 44%,#37152b 55%);
+    background-image:linear-gradient(100deg,#301126 30%,#692519 44%,#301126 55%);
     filter:none!important;
 }
 #rwWindow.is-gold :is(.rwp-sub,.rw-hint){color:var(--gold-ink)!important}
 #rwWindow.is-gold :is(#wheelModes,#rwSpinsPill,#rwHistoryBtn,#rwLaterBtn,#closeRouletteBtn){
-    background:linear-gradient(110deg,#fff3bf,#ffdf88);
+    background:linear-gradient(110deg,#ffe6ab,#f3cc7e);
     border-color:#fff6c8;color:var(--gold-ink);
 }
 #rwWindow.is-gold #wheelModes button:not([aria-pressed=true]){color:var(--gold-ink)}

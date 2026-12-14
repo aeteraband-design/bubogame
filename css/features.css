@@ -127,7 +127,7 @@
 
 /* окно с карточками рулетки: бегущий градиентный контур (как у окна «Победа») вместо сплошной рамки */
 #rwWindow .rw-reel::after { box-shadow: none !important; }
-#rwReel .rw-reel-ring { position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: 16px; padding: 3px;
+#rwReel .rw-reel-ring { position: absolute; inset: -1px; z-index: 6; pointer-events: none; border-radius: 17px; padding: 4px;
     background: conic-gradient(from var(--rwp-ang), rgba(254, 118, 0, 0.15) 0deg, rgba(254, 118, 0, 1) 40deg, rgba(255, 197, 61, 1) 70deg, rgba(254, 118, 0, 0.15) 115deg, rgba(168, 85, 247, 0.25) 185deg, rgba(196, 140, 255, 1) 245deg, rgba(168, 85, 247, 0.25) 300deg, rgba(254, 118, 0, 0.15) 360deg),
         linear-gradient(rgb(76, 29, 149), rgb(76, 29, 149));
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude;
@@ -680,8 +680,8 @@ html #rouletteModal > .glass-panel { max-width: calc(380px * var(--menu-zoom, 1)
 
 
 #topHud #livesContainer:has(> :nth-child(6)) { padding-left: calc(12px * var(--hk, 1) * 0.85) !important; padding-right: calc(12px * var(--hk, 1) * 0.85) !important; }
-/* v0.13.81: лавка — баланс без плашки и видимой обводки: только монетки и число, по невидимому контуру бегает светлый блик (меню не трогаем) */
-:is(#shWin,#qzWin) .sh-coins { background: #26123c !important; border-color: #ffc53d88 !important; box-shadow: none !important; }
+/* Полупрозрачная подложка сохраняет оттенок окна. */
+:is(#shWin,#qzWin) .sh-coins { background: rgb(5 3 19 / 28%) !important; border-color: #ffc53d88 !important; box-shadow: none !important; }
 /* v0.13.81: глюки после прокрутки окон. Причина: внутри листающегося окна есть липкий низ (sticky .qz-stick / .rl-btns) — он всегда
    на отдельном слое композитора; браузер (Chrome/Android, Safari) после прокрутки «на ходу» переносит перекрывающиеся с ним абсолютные элементы
    шапки (крестик, плашка монет) в общий слой и перерисовывает их с другим сглаживанием при zoom окна — тонкая обводка пропадает/мигает,

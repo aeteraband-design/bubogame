@@ -57,9 +57,14 @@ const encounters = (() => {
             case 'steal':note(0,.36,320,1350);note(.32,.08,1500,1750);break;
             case 'spell':a._noiseBand(t,.46,4200,1600,1.4,.065,.16);note(0,.42,550,830);note(.12,.38,830,1100);break;
             case 'dust':a._noiseBand(t,.19,4100,700,1.2,.06,.12);break;
-            case 'echo':for(let i=0;i<3;i++)note(i*.105,.085,600+i*70,310,.032);break;
-            case 'call':note(0,.14,740,410);note(.17,.095,650,415,.031);break;
-            case 'reply':note(0,.1,930,580,.034);note(.14,.14,770,490,.031);break;
+            // Короткий свист на вдохе и более тихий ответ второй птицы.
+            case 'echo':case 'call':case 'reply':{
+                const f=(kind==='reply'?1560:kind==='call'?1280:1390)+Math.random()*90;
+                a._glide(t,.089,f,1.42*f,.022);
+                a._glide(t+.082,.075,1.42*f,1.24*f,.016);
+                if(kind!=='echo')a._glide(t+.21,.13,1.33*f,.94*f,.018);
+                break;
+            }
         }
     }
     function flock(){
@@ -87,8 +92,19 @@ const encounters = (() => {
         }
         nextDecor=7+decorPick(7);
     }
+    const lootTypes=new Set(['shield','slowmo','infinite','heart','coin','pizza','burger','hotdog','question']);
+    function canSteal(it){
+        return !it.collected && (lootTypes.has(it.type) || it.type==='stamina' && stamina>35);
+    }
     function plan(p){
         const item=p.pickup;
+        // Если впереди пусто, даём вору одну цель в свободном проёме.
+        if(route.current===1 && drone?.kind==='thief' && drone.phase==='follow' &&
+            !item && !drone.fallback && !drone.stolen && stamina>35 && !shazamBusy() &&
+            !items.some(it=>it.x>owl.x+90 && canSteal(it))){
+            spawnPipeItem(p,'stamina');
+            drone.fallback=true;
+        }
         if(route.current===1 && !drone){
             // Отсчёт между активациями идёт только вне погони. Предметы не заменяем.
             nextActivation--;
@@ -130,13 +146,13 @@ const encounters = (() => {
         if(!p||!p.dock||drone||shazamBusy())return;
         p.dock.away=true;
         const kind=p.dock.kind;
-        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:85,
+        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:kind==='thief'?24:85,
             loot:1+Math.floor(getDifficultyIndex()/2),above:p.dock.upper?-1:1,offset:pick(29)-14};
         sound('wake');
     }
     function leave(d){d.phase='leave';d.left=42;d.target=null}
     function hit(d){
-        if(!d.hit&&!routeFauna.protectedNow()){
+        if(!d.hit && stamina>=15 && !routeFauna.protectedNow()){
             d.hit=true;
             if(d.ram){routeFauna.energy(-5,'fa-robot');return}
             AudioFX.playHit();Haptics.hit();
@@ -151,31 +167,27 @@ const encounters = (() => {
         if(!d)return;
         if(shazamBusy()){drone=null;return}
         d.age+=dt;d.left-=dt;
-        const blocked=routeFauna.protectedNow() || stamina<15;
         if(d.phase==='leave'){
             d.x+=dt*6;d.y-=dt*2;
             if(d.left<=0||d.x>width+45)drone=null;
             return;
         }
-        if(d.age>=558){leave(d);return}
-        if(blocked && d.phase!=='follow'){
-            d.phase='follow';d.left=62;d.target=null;
-        }
+        if(d.age>=558 && d.phase!=='lift'){leave(d);return}
+        // Начатый рывок и выстрел доигрываем. Защиту проверяем при попадании.
         if(d.phase==='follow'){
             const k=1-Math.pow(.94,dt);
             d.x+=(Math.min(width-45,owl.x+184+d.offset+(d.kind==='thief'?18*Math.sin(d.age*.038):0))-d.x)*k;
             d.y+=(Math.min(height-78,Math.max(84,owl.y+d.above*(d.ram?68:96)+23*Math.sin(d.age*.047)))-d.y)*k;
-            if(blocked||d.age<54||d.age>465||d.x<owl.x+75)return;
+            if(d.left>0 || d.x<owl.x+65)return;
             if(d.kind==='thief'){
-                if(d.left>0)return;
-                const target=items.find(it=>!it.collected && it.x>owl.x+122 && it.x<Math.min(width-20,owl.x+235)
-                    && (['shield','slowmo','heart','question'].includes(it.type)||it.type==='stamina'&&stamina>55));
+                const target=items.find(it=>canSteal(it) && it.x<Math.min(width-12,owl.x+340)
+                    && it.x>owl.x+owl.radius+it.radius+33*(speed+(it.speedX||0)));
                 if(target){
                     d.target=target;d.phase='lift';d.left=32;sound('steal');
                 }
                 return;
             }
-            if(d.left>0)return;
+            if(d.age>465 || stamina<15 || routeFauna.protectedNow())return;
             // Не целимся, если к моменту атаки сова будет в узком проходе.
             const flight=36-getDifficultyIndex()*2.6;
             const arrival=d.ram?61:34+flight;
@@ -184,9 +196,10 @@ const encounters = (() => {
         }
         if(d.phase==='lift'){
             const it=d.target;
-            if(!items.includes(it)||it.collected||(it.type==='stamina'&&stamina<=55)){leave(d);return}
+            if(!items.includes(it)||!canSteal(it)){d.target=null;d.phase='follow';d.left=0;return}
             if(d.left<=0){
                 items.splice(items.indexOf(it),1);
+                d.stolen=true;
                 d.target=null;
                 if(--d.loot===0){leave(d);return}
                 d.phase='follow';d.left=45;

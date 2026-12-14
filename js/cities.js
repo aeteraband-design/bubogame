@@ -197,7 +197,7 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
     if (i!==route.current || topic!==selectedTopic()) {
         crystalPending=false;
         crystalReset();waterReset();
-        if (i!==route.current) cityOffset=0;
+        if (i!==route.current) { cityOffset=0; AudioFX.blendMenuMap(); }
         route.current=i;
         route.selected[i]=topic;
         collected=topicFlight();

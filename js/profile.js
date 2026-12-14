@@ -384,15 +384,15 @@ function pfPlateBuild() {
     const ss = document.getElementById('startScreen'); if (!ss || pfPlate) return;
     pfPlate = document.createElement('button'); pfPlate.type = 'button'; pfPlate.id = 'profPlate'; pfPlate.className = 'hidden'; pfPlate.title = 'Профиль';
     pfPlate.innerHTML = `<span class="pp-av"></span><span class="pp-mid"><span class="pp-top"><span class="pp-nick"></span><span class="pp-coins"><i class="fa-solid fa-coins"></i><b>0</b></span></span><span class="pp-row"><span class="pp-lv"></span><span class="pp-bar"><i></i></span><span class="pp-pct"></span></span></span>`;
-    pfPlate.addEventListener('click', (e) => { e.stopPropagation(); openProfile(newClothes(pfGet()).length ? 'prof' : pfAwards.pending() ? 'awards' : PG.pts > 0 ? 'skills' : 'owl'); });
+    pfPlate.addEventListener('click', (e) => { e.stopPropagation(); openProfile(newClothes(pfGet()).length ? 'owl' : pfAwards.pending() ? 'awards' : PG.pts > 0 ? 'skills' : 'owl'); });
     ss.insertBefore(pfPlate, ss.firstChild);
 }
 function pfAwardBadge(count) {
     if (!pfPlate || pfPlate.classList.contains('hidden') || tutorialSession) return;
     count ??= pfAwards.pending();
     const fresh=newClothes(pfGet()).length>0;
-    pfPlate.classList.toggle('has-awards', count>0 || fresh);
-    pfPlate.title = [fresh && 'Новинки в гардеробе',count && ('Цели · Наград к получению — '+count)].filter(Boolean).join(' · ') || 'Профиль';
+    pfPlate.classList.toggle('has-awards', count>0 || fresh || PG.pts>0);
+    pfPlate.title = [fresh && 'Новинки в гардеробе',PG.pts>0 && 'Доступны очки обучения',count && ('Цели · Наград к получению — '+count)].filter(Boolean).join(' · ') || 'Профиль';
     pfPlate.querySelector('.pp-av').setAttribute('aria-label', pfPlate.title);
 }
 function pfPlateSync() {
@@ -745,7 +745,7 @@ function pfRenderTabs() {
     const dots = {skills: PG.pts, awards: pfAwards.pending()};
     document.querySelector('#pfPane .look-link')?.classList.toggle('has-new',fresh);
     pfAwardBadge(dots.awards);
-    t.innerHTML = PF_TABS.map(x => `<button type="button" class="ru-tab pf-tab${x.id === pfTab ? ' on' : ''}" aria-pressed="${x.id === pfTab}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='prof' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<b class="pf-dot">${dots[x.id]}</b>` : ''}</button>`).join('');
+    t.innerHTML = PF_TABS.map(x => `<button type="button" class="ru-tab pf-tab${x.id === pfTab ? ' on' : ''}" aria-pressed="${x.id === pfTab}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='owl' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<i class="wardrobe-dot" aria-label="${x.id==='skills'?'Очки обучения':'Награды'} · ${dots[x.id]}"></i>` : ''}</button>`).join('');
     syncSectionTabs(t,true);
 }
 function pfShowTab(id) {
@@ -825,7 +825,8 @@ function pfRenderPane() {
         let lv = 3, ml = 3, st = 100, ms = 100, at = 0, sc = 0, th = 0, tt = 120;
         try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = getTotalCollectedThemes(); tt = TOTAL_THEMES; } catch (e) {}
         const lvTxt = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
-        h += `<div class="pf-cards">`
+        h += `<button type="button" class="look-link${newClothes(p).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button>`
+            + `<div class="pf-cards">`
             + pfCard('fa-heart', '#F43F5E', `${lvTxt(lv)} / ${lvTxt(ml)}`, 'Жизни', 'shop')
             + pfCard('fa-bolt', '#00F0FF', `${Math.round(st)}%`, `Силы из ${Math.round(ms)}%`, 'shop')
             + pfCard('fa-rotate-right', '#FE7600', at, 'Попытки', 'shop')
@@ -892,8 +893,7 @@ function pfRenderPane() {
             + `</div>`;
     } else {
         const vk = !!BuboStorage.activeVkId;
-        h += `<button type="button" class="look-link${newClothes(p).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button>`
-            + `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-user"></i>Никнейм</div>`
+        h += `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-user"></i>Никнейм</div>`
             + `<div class="pf-row"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="pfNick" type="text" maxlength="16" value="${pfEsc(p.nick)}" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label><button type="button" class="pf-save" data-pf="nick" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div>`
             + (vk ? '' : `<div class="pf-sec" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i>Почта</div>`
             + `<div class="pf-row"><label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i><input id="pfMail" type="email" maxlength="60" value="${pfEsc(p.mail)}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label><button type="button" class="pf-save" data-pf="mail" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div>`

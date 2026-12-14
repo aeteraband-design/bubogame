@@ -18,7 +18,6 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel{margin:0;font-size:min(15p
 #startScreen #startBtn.no-attempts #startBtnLabel{font-size:min(14.5px,6.44cqw);letter-spacing:0}
 
 #startScreen #startBtn.no-attempts>*{top:1.35px}
-#startScreen #menuDiffCard .diff-track::after{content:none}
 #startScreen #menuDiffCard .diff-mask{inset:0 auto 0 0;height:auto}
 #startScreen #topicChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px 12px}
 #startScreen #statsCard{padding:9px 10px 11px}
@@ -53,7 +52,6 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesB
 #startScreen #cityButton .city-caption :is(small,b){text-box:trim-both cap alphabetic}
 #startScreen #topicChoices button[aria-pressed=true]{border-width:1px;padding-inline:8px;box-shadow:inset 0 0 0 1px var(--topic),0 0 12px color-mix(in srgb,var(--topic) 19%,transparent)}
 @media(max-width:365px){#startScreen #topicChoices button[aria-pressed=true]{padding-inline:6px}}
-#startScreen #menuDiffCard .diff-track{background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--map-surface) 70%,var(--map-deep)) 64%,black),color-mix(in srgb,var(--map-deep) 64%,black))}
 
 #startScreen #startBtn.no-attempts,
 #rwWindow.is-gold #rwSpinBtn.no-spins{background:linear-gradient(110deg,color-mix(in srgb,var(--orange) 35%,var(--map-surface)),color-mix(in srgb,var(--light) 34%,var(--map-surface)));box-shadow:0 2px 8px #0002;border-color:color-mix(in srgb,var(--mid) 45%,var(--map-edge))}

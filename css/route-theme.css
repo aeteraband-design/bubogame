@@ -60,8 +60,6 @@ html[data-flight-map]:not([data-flight-map="0"]){
  #startScreen #topicChoices button{--panel-start:var(--map-surface);--panel-end:var(--map-deep);--edge:color-mix(in srgb,var(--map-edge) 67%,transparent);--edge-end:color-mix(in srgb,var(--map-edge) 40%,transparent)}
  #startScreen #topicChoices [aria-pressed=true]{--panel-start:color-mix(in srgb,var(--topic) 22%,var(--map-surface));--panel-end:color-mix(in srgb,var(--topic) 9%,var(--map-deep))}
  #startScreen #topicChoices .topic-ring i{background:radial-gradient(circle,color-mix(in srgb,var(--topic) 15%,var(--map-surface)),var(--map-deep))}
- #startScreen .diff-track{background:var(--map-deep)}
- #startScreen .diff-track::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--map-edge) 73%,transparent)}
  #topHud :is(#livesContainer,#staminaBadge){background-color:color-mix(in srgb,rgba(29,9,54,.82) 54%,color-mix(in srgb,var(--map-surface) 82%,transparent))!important;}
  #topHud :is(#homeBtn,#musicToggleBtn,#scoreBadge){
  background:linear-gradient(120deg,color-mix(in srgb,var(--map-surface) 93%,transparent),color-mix(in srgb,var(--map-deep) 90%,transparent))!important;box-shadow:0 4px 12px color-mix(in srgb,var(--map-deep) 33%,transparent)!important;}
@@ -69,9 +67,10 @@ html[data-flight-map]:not([data-flight-map="0"]){
 
  #flightTopic #attemptsBadge{border-color:color-mix(in srgb,var(--map-edge) 68%,transparent)}
 
- #flightTopic .diff-track{background:color-mix(in srgb,var(--map-deep),black 40%)}
- #flightTopic .diff-track::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--map-edge) 60%,transparent)}
 }
+/* Одинаковая дорожка в меню и в полёте, включая Ночной город. */
+:is(#startScreen #menuDiffCard,#flightTopic) .diff-track{background:color-mix(in srgb,var(--map-deep),black 40%)}
+:is(#startScreen #menuDiffCard,#flightTopic) .diff-track::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--map-edge) 72%,transparent)}
 #startScreen #topicChoices button[aria-pressed=false] {
  --edge:color-mix(in srgb,var(--map-edge,#70518F) 42%,var(--map-deep,#190D2D));
  --edge-end:color-mix(in srgb,var(--map-edge,#70518F) 29%,var(--map-deep,#190D2D));

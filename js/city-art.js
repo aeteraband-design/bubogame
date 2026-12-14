@@ -101,12 +101,25 @@ function cityPicture(index, preview=false, mountains=false) {
                     [[-40,.38],[-22,.24],[-18,.18],[0,0],[24,.22],[43,.14],[63,.32]]
                 ];
                 const points=arr=>arr.map(([u,v])=>[x+u,peak+v*d]);
-                const edge=points(profiles[variant]),s=[1,-.65,1.4,.45][variant];
+                const edge=points(profiles[variant]),s=[1,.52,1.4,.75][variant];
+                // Нижняя кромка снега повторяет свой гребень и идёт обратно к левому краю.
+                const snow=[
+                    [[-3,.29],[-7,.19],[-14,.25],[-20,.18],[-29,.31],[-34,.28]],
+                    [[-3,.25],[-9,.16],[-16,.28],[-22,.21],[-29,.24],[-32,.17]],
+                    [[-2,.26],[-7,.14],[-16,.21],[-18,.13],[-31,.2],[-38,.16],[-49,.24]],
+                    [[-2,.31],[-7,.19],[-16,.34],[-21,.3],[-25,.36],[-29,.32]]
+                ];
+                const shade=[
+                    [[31,.28],[22,.24],[18,.29]],
+                    [[28,.28],[20,.22],[16,.24]],
+                    [[32,.28],[24,.23],[22,.29]],
+                    [[46,.26],[40,.32],[35,.24],[25,.29],[18,.23],[14,.25]]
+                ];
                 const spine=points([[11*s,.14],[7*s,.21],[24*s,.4],[21*s,.46],[63*s,1]]);
                 poly([[left,foot],...edge,[right,foot]],gradient(peak,d,layer?'#152F53':'#224563','#0F193E'));
                 poly([...edge.slice(3),[right,foot],...spine.slice().reverse()],gradient(peak,d,layer?'#132951':'#1A375F','#0C1236'));
-                poly([...edge.slice(0,4),...spine.slice(0,2),...points([[14*s,.31],[-4,.16],[-13,.24],[-14,.14],[-24,.22]])],layer?'#467197':'#6395AC');
-                poly([...edge.slice(3),...points([[24,.24],[17,.18]]),spine[0]],'#375E81');
+                poly([...edge.slice(0,4),...spine.slice(0,2),...points(snow[variant])],layer?'#467197':'#6395AC');
+                poly([...edge.slice(3),...points(shade[variant]),spine[0]],'#375E81');
             }
         }
         // Два плана елового леса, тёплые окна у озера. Рисуем только при сборке снимка.
@@ -326,7 +339,7 @@ function drawRouteLandmark(i) {
         const w=span*unit;
         const anchor=scene==='istanbul' && width<height ? .69 : scene==='petersburg' ? .50 : .55;
         const off=((cityOffset*.15+720*unit-anchor*width)%w+w)%w;
-        ctx.save();ctx.globalAlpha=1-stormCover*.28;
+        ctx.save();ctx.globalAlpha=1;
         const layer=nightPanorama(scene,false,span);
         if(scene==='forest'||scene==='jungle')routeMotion.lagoon(scene,off,unit);
         if(scene==='desert'){

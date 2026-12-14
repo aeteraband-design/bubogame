@@ -954,8 +954,13 @@ function fitFlightToScreen(oldWidth,oldHeight) {
         for (const point of item.trail || []) { point.x+=dx; point.y+=dy; }
     }
 }
+// Лиана, рука и банан выступают за край дерева. Вся группа входит из-за экрана.
+function pipeSpawnX() {
+    const margin = 25 + Math.ceil(width * .03);
+    return width + (!tutorialSession && route.current===4 ? Math.max(116,margin) : margin);
+}
 function spawnPipe(startX) {
-    const px = (startX !== undefined) ? startX : width + 25 + Math.ceil(width * 0.03);
+    const px = (startX !== undefined) ? startX : pipeSpawnX();
     const baseGap = pipeGapForLevel();   // просвет между верхней и нижней трубой: на старте чуть меньше, к Хард+ — как сейчас (234)
     const options = tutorialSession ? (tutorialSession.lesson.pipePlan({ x: px, gap: baseGap }) ?? {}) : null;
     let gap = baseGap;
@@ -1124,7 +1129,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
 function spawnInitialPipes() {
     routeGates.resetWildlife();
     encounters.reset();
-    const spawnLine = width + 25 + Math.ceil(width * 0.03);
+    const spawnLine = pipeSpawnX();
     const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;
     while (px <= spawnLine) { spawnPipe(px); last = px; px += FLIGHT_PIPE_STEP; }

@@ -193,9 +193,8 @@ function drawOwlHat(g, id, standalone=false, previewTone) {
     } else if (id === 'academic') {
         // Профессор в логотипе. Плоский верх и шнур от центральной пуговицы.
         const capInk='#1D0B3C';
-        path('M-12.1 -13.6 L5.55 -17.5 L6.9 -10.6 Q7.05 -10.1 6.3 -10.26 C1 -11.54 -4 -10.35 -10.12 -6.31 Q-10.91 -5.86 -11.05 -6.85 Z',
+        path('M-12.1 -13.6 L5.55 -17.5 L6.9 -9.32 L-10.93 -6.38 Z',
             shade('#372063','#7653CC',-15,9),capInk,.93);
-        path('M-10.21 -8.13 Q-2.16 -13.51 5.55 -12.09',null,'#FED468',.86);
         path('M-17.15 -14.4 L11.6 -19.16 Q12.3 -19.28 12.35 -18.58 L12.55 -17.22 Q12.62 -16.7 12.08 -16.6 L-16.76 -11.87 Q-17.46 -11.74 -17.53 -12.37 L-17.76 -13.6 Q-17.86 -14.27 -17.15 -14.4Z',
             shade('#9C79F9','#5332AB',-18,6),capInk,.92);
         path('M-16.29 -13.64 L11.19 -18.19',null,'#E5D9FF',.66);
@@ -540,7 +539,7 @@ function fitAction(value) {
     let message = '', received=false;
     if (value==='wardrobe') {
         closeShop();
-        openProfile('prof');
+        openProfile('owl');
         personalWardrobe.open();
         return;
     }

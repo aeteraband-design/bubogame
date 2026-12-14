@@ -489,7 +489,7 @@ function qzBuild() {
     qzRoot.addEventListener('change',e=>{
         if(e.target.matches('[data-filter]') && QS.phase==='photos') qzPhotoTest.filter(e.target);
     });
-    qzRoot.addEventListener('click', (e) => {
+    qzRoot.addEventListener('click', async (e) => {
         const zoom=e.target.closest('[data-zoom]'), action=e.target.closest('[data-photo]');
         if(zoom) return qzPhotoZoom(zoom.dataset.zoom);
         if(action) return qzPhotoTest.act(action);
@@ -499,7 +499,19 @@ function qzBuild() {
         if (lb) { QS.selL = lb.dataset.lv; qzPickSync(true); try { AudioFX.playRouletteTick(); } catch (er) {} return; }
         const b = e.target.closest('[data-qa]'); if (!b) return;
         const a = b.dataset.qa;
-        if (QS.phase === 'loading' && a !== 'reload-bank') return;
+        if (QS.phase === 'loading') return;
+        // Экран дня работает без банка. Дожидаемся его лишь при переходе к карточкам.
+        if (!qzBankReady && ['go','pick','collection'].includes(a)) {
+            if (b.disabled) return;
+            b.disabled = true;
+            try { await qzLoadBank(); }
+            catch {
+                if (b.isConnected && !qzRoot.classList.contains('hidden'))
+                    qzBody().innerHTML = '<div class="qz-ready">Не удалось загрузить вопросы.</div><button class="btn-bubo qz-btn" data-qa="reload-bank">Повторить</button>';
+                return;
+            } finally { b.disabled = false; }
+            if (!b.isConnected || qzRoot.classList.contains('hidden')) return;
+        }
         if (a === 'reload-bank') openQuiz();
         else if (a === 'mix') qzEditMix();
         else if (a === 'go') qzStartQuestion();
@@ -895,9 +907,7 @@ async function qzStartQuestion() {
             const ticket={};
             QS.phase='loading';QS.round=ticket;
             const body=qzBody(), img=prepared?.image || new Image();
-            const loading = setTimeout(() => {
-                if (QS.round === ticket) body.innerHTML='<div class="qz-ready" role="status">Загружаем фото…</div>';
-            }, 120);
+            // Оставляем текущую карточку на экране до декодирования новой.
             if (!prepared?.image) img.src=photo.src;
             let timeout;
             try{
@@ -908,7 +918,7 @@ async function qzStartQuestion() {
                 QS.round=null;QS.phase='ready';
                 body.innerHTML='<div class="qz-ready">Фото не загрузилось. Вопрос не засчитан.</div><button data-qa="go" class="btn-bubo qz-btn">Повторить</button><button data-qa="today" class="qz-btn sec">Назад</button>';
                 return;
-            }finally{clearTimeout(timeout);clearTimeout(loading)}
+            }finally{clearTimeout(timeout)}
             if(QS.round!==ticket || QS.phase!=='loading')return;
             decoded = img;
             const now=quizDay();
@@ -1027,20 +1037,7 @@ function openQuiz(e) {
     QS.selT = undefined; QS.selL = undefined;
     try { AudioFX.resume(); } catch (er) {}
     qzBuild();
-    if (!qzBankReady) {
-        const ticket = {};
-        QS.phase = 'loading';
-        QS.round = ticket;
-        qzRoot.classList.remove('hidden');
-        qzBody().innerHTML = '<div class="qz-ready" role="status">Загружаем вопросы…</div>';
-        qzLoadBank().then(() => {
-            if (QS.round === ticket) openQuiz();
-        }).catch(() => {
-            if (QS.round !== ticket) return;
-            qzBody().innerHTML = '<div class="qz-ready">Не удалось загрузить вопросы.</div><button class="btn-bubo qz-btn" data-qa="reload-bank">Повторить</button>';
-        });
-        return;
-    }
+    if (!qzBankReady) qzLoadBank().catch(() => {});
     // вопрос был показан и окно закрыли, не ответив, — он засчитывается как неотвеченный
     const d = quizDay();
     if (d.cur && d.shown) { d.ids.push(d.cur); d.res.push(0); quizMarkSeen(d.cur); d.cur = 0; d.ord = ''; d.shown = false; quizSaveDay(d); }
@@ -1069,12 +1066,12 @@ function quizMenuBadge() {
 (function () {
     const b = document.getElementById('openQuizBtn'); if (b) b.addEventListener('click', openQuiz);
     quizMenuBadge();
-    // Если есть история, уточнить наличие новых вопросов после запуска меню.
+    // Загружаем темы заранее, в том числе для нового профиля.
     window.addEventListener('load', () => {
-        if (quizSeen().length) qzLoadBank().catch(() => {});
+        qzLoadBank().catch(() => {});
     }, {once:true});
     setInterval(() => {
-        if (tutorialSession || gameActive) return;
+        if (document.hidden || tutorialSession || gameActive) return;
         quizMenuBadge();
         if(route.gold.month!==goldStamp())syncCityMenu();
         if (shRoot && !shRoot.classList.contains('hidden')) {
