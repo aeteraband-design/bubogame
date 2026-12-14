@@ -34,13 +34,13 @@ const MAP_LOOKS = [
     hat:{id:'hat-'+id, name:hat, map:id}
 }));
 const HAIR_COLORS = {
-    coral:['Коралл','#ff475f','#ffb467','#af1060'],
-    gold: ['Янтарь','#ef923b','#ffe49a','#c04326'],
-    mint: ['Мята','#21dfae','#baffdd','#00757e'],
-    ice:  ['Лёд','#19d9f4','#92faff','#2654cc'],
-    lilac:['Сирень','#a166ff','#efd1ff','#5818ba'],
-    rose: ['Роза','#ff61af','#ffcfed','#a1156e'],
-    silver:['Серебро','#c6d6f7','#ffffff','#596295']
+    coral:['Коралл','#ff475f','#ffb467','#af1060','#490e28'],
+    gold: ['Янтарь','#ef923b','#ffe49a','#c04326','#4c210b'],
+    mint: ['Мята','#21dfae','#baffdd','#00757e','#033637'],
+    ice:  ['Лёд','#19d9f4','#92faff','#2654cc','#042749'],
+    lilac:['Сирень','#a166ff','#efd1ff','#5818ba','#270950'],
+    rose: ['Роза','#ff61af','#ffcfed','#a1156e','#470e35'],
+    silver:['Серебро','#c6d6f7','#ffffff','#596295','#1b213e']
 };
 const WARDROBE = {
     hair:[
@@ -138,9 +138,9 @@ function owlFeathers() {
     return featherGradients.get(id);
 }
 
-function drawOwlHair(g, hair, ink) {
+function drawOwlHair(g, hair) {
     if (!hair?.shape) return;
-    const [,mid,light,dark]=HAIR_COLORS[hair.tone];
+    const [,mid,light,dark,ink]=HAIR_COLORS[hair.tone];
     const gradient=g.createLinearGradient(0,hair.id==='mohawk'?-23:-20,0,-9);
     gradient.addColorStop(0,light);
     gradient.addColorStop(.52,mid);

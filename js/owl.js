@@ -514,7 +514,7 @@ const owl = {
         ctx.stroke();
         ctx.restore();
 
-        if (hat === 'bare') drawOwlHair(ctx, owlLook.hair, ink);
+        if (hat === 'bare') drawOwlHair(ctx, owlLook.hair);
         else if (hat !== 'dj') drawOwlHat(ctx, hat);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
         // У профессора в логотипе своя оправа. Выбор игрока остаётся прежним.
