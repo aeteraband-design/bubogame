@@ -183,12 +183,45 @@ function pine(){
      knot([11,-15,6,-6][style],92+dy,.94)
      knot(style%2?24:-23,153+dy,.84)
      at(0,0,()=>{
-       const stem='M24 '+(root+38)+'Q20 '+(by+rise*.66)+' '+(bx-nx*.8)+' '+(by-ny*.8)+'L'+(bx+nx*.8)+' '+(by+ny*.8)+'Q32 '+root+' 24 '+(root+38)+'Z'
-       path(stem,grad(22,root+38,bx,by,'#83474500','#894C43','#AC644A'))
-       line('M26 '+(root+24)+'Q27 '+root+' '+bx+' '+by,'#F9BC7A89',1.14)
-       line('M34 '+(root+14)+'Q33 '+root+' '+(bx+nx*.46)+' '+(by+ny*.46),'#3A1B2CD9',.94)
-       oval(bx,by,r*.59,r,'#E7A866',ink,1.9,rot)
-       oval(bx,by,r*.28,r*.55,'#8C5141',null,0,rot)
+       // Волокна сворачивают вслед за сучком. Корень растворяется в коре,
+       // а на торце все полосы заканчиваются в одной плоскости спила.
+       const bit=style%2?-1:1, len=root+34
+       const end=u=>(bx+nx*u)+' '+(by+ny*u)
+       const start=u=>(27+u*7)+' '+(len-5*u)
+       const ctrl=(u,back=false)=>{
+         const a=(26+u*9)+' '+(root-9+u*4), b=(bx+nx*u-12*C(rot))+' '+(by+ny*u-12*S(rot))
+         return back?b+' '+a:a+' '+b
+       }
+       const contour=u=>'M'+start(u)+'C'+ctrl(u)+' '+end(u)
+       const band=(l,h,col)=>{
+         path(contour(l)+'L'+end(h)+'C'+ctrl(h,true)+' '+start(h)+'Z',col)
+       }
+       const tone=(a,b)=>grad(26,len,bx,by,a+'00',[.42,a],[1,b])
+       cut('M15 '+(root+38)+'L15 '+(by-11)+'L36 '+(by-11)+'L36 '+near+'Q40 '+(by+2)+' '+(bx-nx)+' '+(by-ny)+'L'+(bx+nx)+' '+(by+ny)+'Q43 '+(by+ny+7)+' 39 '+root+'L36 '+(root+37)+'Z',()=>{
+         band(-1,1,tone('#593043','#5A3241'))
+         band(-.84,.49,tone('#804649','#8C5146'))
+         band(-.7,-.19,tone('#91514B','#B37052'))
+         band(-.12,.12,tone('#78423F','#9F5D49'))
+         band(.55,.88,tone('#49243B','#382337'))
+         for(const u of [-.74,-.32+bit*.07,.3,.73]){
+            line(contour(u),tone('#3E1F35','#462539'),.8)
+            line(contour(u-.09),grad(25,len,bx,by,'#CE785500',[.54,'#DE8F626B'],'#FFB678A1'),.58)
+         }
+         path('M22 '+(root+23)+'Q20 '+(root-3)+' 34 '+(by+rise*.46)+'Q27 '+(root+1)+' 26 '+(root+9)+'L25 '+(root+5)+'Z','#32182D97')
+         line('M24 '+(root+15)+'Q25 '+root+' 32 '+(by+rise*.61),'#ED996875',.83)
+         line('M32 '+(root+3)+'l2 -7 2 -1 1 -4','#391A2FBA',.93)
+         at(bx,by,()=>{
+           line('M-16 -2L-12 -2.2M-7 -2L-5 -2M-13 1L-11 .8','#FFD99298',.76)
+           line('M-10 2L-8 .8L-5 1M-19 -.2L-16 .3','#30182BB3',.85)
+         },1,1,rot)
+       })
+       at(bx,by,()=>{
+         oval(0,0,r*.61,r,grad(-2,-r,1,r,'#FFE297','#E89B57','#AA5842'),ink,1.66)
+         oval(0,.1,r*.4,r*.71,'#D88A4D','#8C473A',.67)
+         oval(-.25,.25,r*.205,r*.41,'#8C483B')
+         line('M-2.7 -1.6Q-2.3 -5 .3 -5','#FFE8AD',.85)
+         if(style%2)line('M1.3 5.5L.55 3.2L1.3 2.4','#632F31',.72)
+       },1,1,rot)
      },sign,1)
      at(-1,15,()=>{
        oval(0,0,37,12,across('#763636','#AB5740','#F8B361'),ink,2.2)
@@ -335,9 +368,9 @@ function pine(){
    const delight=holding&&life.catchAge>7
    const happy=delight || (!life.action&&!shock&&S(t*2.7)>.76)
    if(life.action){
-     sx=side*(28+4*S(t*2.6)+shock*6)
-     sy=(upper?y1-22:y2+22)+(upper?-1:1)*(9*shock+S(t*4)*2+1.6*holding*S(frame*1.6))
-     tilt=(upper?.14:-.1)*C(t*3)-shock*.3
+     sx=side*((life.flank?39:23)+3*S(t*2.6)+shock*4)
+     sy=(upper?y1:y2)+(upper?-1:1)*((life.flank?47:22)+9*shock+S(t*4)*2+1.6*holding*S(frame*1.6))
+     tilt=(upper?.14:-.1)*C(t*3)-shock*.3-side*(life.flank?.26:.03)
      routeFauna.silk(g,life,c+sx,sy,c,y1,y2,cutAngle(true,variant),cutAngle(false,variant))
    }
    const dx=owl.x-life.cx-sx,dy=owl.y-sy,dist=Math.max(24,Math.hypot(dx,dy))
@@ -348,25 +381,27 @@ function pine(){
           for(let d of ['M4 -5Q7 -14 13 -15','M5 -3Q14 -11 16 -6','M6 0Q15 -2 17 5']){
             g.save();g.rotate((shock?-.25:0)+(spider===3?.24:.095)*S(t*8+side+d.length*2));line(d,'#F2A57C6B',3.3);line(d,legs,2.3);g.restore()
           }
+          // Передняя пара выходит из-под туловища. Голова перекрывает начало лапок.
+          const rub=holding?S(life.catchAge*.39)*side:0
+          const ax=holding?1.55+rub*.59:shock?17.1:11.2
+          const ay=holding?11.8+rub*1.25:shock?1.5:12.4
+          const arm=holding?'M5 2C14 3 12 16 '+ax+' '+ay:
+             shock?'M5 3Q13 11 '+ax+' '+ay:'M5 2Q13 4 '+ax+' '+ay
+          line(arm,'#9D789B',3.3);line(arm,legs,2.52)
+          circle(ax,ay,1.77,'#604576',legs,.85)
         },side,1)
         oval(0,-5,7.4,8.5,grad(0,-13,0,3,'#76539C','#352153','#1B1531'),legs,1.6)
         path('M-3 -8L0 -11L3 -8L0 -5Z','#F0976B')
         oval(0,3,8.9,7.7,grad(0,-3,0,10,'#69508A','#231935'),legs,1.5)
         for(let v of [-1,1]){
-          if(delight || (!shock&&(t%3.4)<.115)){
+          if((delight&&S(life.catchAge*.15)>.12) || (!holding&&!shock&&(t%3.4)<.115)){
              at(3.55*v,1.5,()=>line(holding?'M-2.3 1Q0 -3 2.3 1':'M-2 0Q0 2 2 0','#FFFADE',1.45))
           }else{
              circle(3.55*v,1.25,3.01+shock*.5,'#FFF5E3')
-             const px=3.55*v+dx/dist,py=1.25+dy/dist
+             const px=3.55*v+1.23*dx/dist,py=1.25+1.23*dy/dist
              circle(px,py,1.99-shock*.56,legs);circle(px-.53,py-.6,.68,'#FFF')
           }
           oval(6.6*v,4.7,1.34,.83,holding?'#FF7F85':'#C17388')
-          at(0,0,()=>{
-             const r=holding?S(life.catchAge*.39)*v:0
-             const ax=holding?1.45+r*.71:shock?16:11,ay=holding?11.2+r*1.3:shock?-5:12
-             const d='M6 5Q'+(holding?11:12)+' '+(holding?14:shock?7:6)+' '+ax+' '+ay
-             line(d,'#9D789B',3.25);line(d,legs,2.4);circle(ax,ay,1.83,'#604576',legs,.85)
-          },v,1)
         }
         if(shock){
            oval(.2,6.6,1.56,1.9,legs,'#FFB890',.79)
@@ -1019,7 +1054,7 @@ function visitor(city,p){
    quiet=6+pick(4);spiderIn=19+pick(14)
    if(webIn<=0){
       webIn=37+pick(19)
-      return {spider:3,action:true,upper:dice()<.55,side:1,phase:dice()*6}
+      return {spider:3,action:true,upper:dice()<.5,side,flank:dice()<.4,phase:dice()*6}
    }
    return {spider:1+pick(3),upper:dice()<.5,side,phase:dice()*6}
  }
