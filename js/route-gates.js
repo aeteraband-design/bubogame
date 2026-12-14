@@ -172,14 +172,13 @@ function pine(){
      const [bx,by,r]=upper?[[54,34,6.1],[53,26,5.9],[54,50,5.6],[52,49,6.35]][style]:[[51,39,6.3],[53,60,6.1],[50,78,6.3],[54,58,5.8]][style]
      const sign=upper && style===0?-1:1, rise=[24,27,19,17][style]
      const rot=Math.atan2(-rise,bx-30),nx=-S(rot)*r,ny=C(rot)*r
-     const root=by+rise, near=by+rise*.54
-     const side=sign<0
-       ? 'L-39 '+root+'Q-43 '+(by+ny+7)+' '+(-bx-nx)+' '+(by+ny)+'L'+(-bx+nx)+' '+(by-ny)+'Q-40 '+(by+2)+' -36 '+near
-       : 'L-37 75'
-     const right=sign>0
-       ? 'L36 '+near+'Q40 '+(by+2)+' '+(bx-nx)+' '+(by-ny)+'L'+(bx+nx)+' '+(by+ny)+'Q43 '+(by+ny+7)+' 39 '+root
-       : 'L36 68'
-     wood('M-51 386L-46 214L-38 129L-41 110'+side+'L-36 '+(16-35*tilt)+'L34 '+(16+35*tilt)+right+'L36 '+(95+dy)+'L41 136L48 208L46 410Z')
+     // Плавная развилка и один контур для древесины, волокон и тени.
+     const root=by+rise, joint=by-ny+(bx-nx-36)*rise/(bx-30)
+     const outline='M-50 400L-46 216C-44 172 -37 146 -39 116Q-39 97 -37 75L-36 '+(16-35*tilt*sign)+
+       'L34 '+(16+35*tilt*sign)+'Q36 '+(joint-8)+' 36 '+(joint-2)+
+       'Q36 '+joint+' 38 '+(joint-2*rise/(bx-30))+'L'+(bx-nx)+' '+(by-ny)+'L'+(bx+nx)+' '+(by+ny)+
+       'Q40 '+(by+ny+12)+' 39 '+root+'C37 '+(root+17)+' 39 '+(root+36)+' 41 '+(root+60)+'Q48 245 48 410Z'
+     at(0,0,()=>wood(outline),sign,1)
      knot([11,-15,6,-6][style],92+dy,.94)
      knot(style%2?24:-23,153+dy,.84)
      at(0,0,()=>{
@@ -197,7 +196,7 @@ function pine(){
          path(contour(l)+'L'+end(h)+'C'+ctrl(h,true)+' '+start(h)+'Z',col)
        }
        const tone=(a,b)=>grad(26,len,bx,by,a+'00',[.42,a],[1,b])
-       cut('M15 '+(root+38)+'L15 '+(by-11)+'L36 '+(by-11)+'L36 '+near+'Q40 '+(by+2)+' '+(bx-nx)+' '+(by-ny)+'L'+(bx+nx)+' '+(by+ny)+'Q43 '+(by+ny+7)+' 39 '+root+'L36 '+(root+37)+'Z',()=>{
+       cut(outline,()=>{
          band(-1,1,tone('#593043','#5A3241'))
          band(-.84,.49,tone('#804649','#8C5146'))
          band(-.7,-.19,tone('#91514B','#B37052'))
@@ -215,6 +214,7 @@ function pine(){
            line('M-10 2L-8 .8L-5 1M-19 -.2L-16 .3','#30182BB3',.85)
          },1,1,rot)
        })
+       line(outline,ink,2.1)
        at(bx,by,()=>{
          oval(0,0,r*.61,r,grad(-2,-r,1,r,'#FFE297','#E89B57','#AA5842'),ink,1.66)
          oval(0,.1,r*.4,r*.71,'#D88A4D','#8C473A',.67)
@@ -255,7 +255,7 @@ function pine(){
        }
      }else if(style===0){
        moss(-30,22,.84);moss(-17,27,.66)
-       cluster(-29,71,1,2);cluster(34,126,.97,1)
+       moss(35,joint-1,.61);cluster(-29,71,1,2);cluster(34,126,.97,1)
      }else if(style===1){
        moss(26,25,.58)
        cluster(30,46,.86,1);cluster(-32,126,1.08,0)
@@ -382,13 +382,11 @@ function pine(){
             g.save();g.rotate((shock?-.25:0)+(spider===3?.24:.095)*S(t*8+side+d.length*2));line(d,'#F2A57C6B',3.3);line(d,legs,2.3);g.restore()
           }
           // Передняя пара выходит из-под туловища. Голова перекрывает начало лапок.
-          const rub=holding?S(life.catchAge*.39)*side:0
-          const ax=holding?1.55+rub*.59:shock?17.1:11.2
-          const ay=holding?11.8+rub*1.25:shock?1.5:12.4
-          const arm=holding?'M5 2C14 3 12 16 '+ax+' '+ay:
+          const ax=shock?17.1:11.2,ay=shock?1.5:12.4
+          const arm=holding?'M5 2C11 2 12.4 5 9.6 8.5':
              shock?'M5 3Q13 11 '+ax+' '+ay:'M5 2Q13 4 '+ax+' '+ay
           line(arm,'#9D789B',3.3);line(arm,legs,2.52)
-          circle(ax,ay,1.77,'#604576',legs,.85)
+          if(!holding)circle(ax,ay,1.77,'#604576',legs,.85)
         },side,1)
         oval(0,-5,7.4,8.5,grad(0,-13,0,3,'#76539C','#352153','#1B1531'),legs,1.6)
         path('M-3 -8L0 -11L3 -8L0 -5Z','#F0976B')
@@ -408,6 +406,15 @@ function pine(){
         }else if(happy){
            path('M-3 5Q0 6 3 5Q0 11 -3 5Z',legs);oval(0,7.1,1.52,.72,'#FF8D89')
         }else line('M-1.6 6Q0 7.7 1.6 6','#FFA58A',.9)
+        // Кончики лапок движутся навстречу друг другу перед щёчками.
+        if(holding)for(const v of [-1,1])at(0,0,()=>{
+          const rub=S(life.catchAge*.39)*v
+          const x=1.83+.24*rub,y=9.95+1.04*rub
+          const hand='M9.6 8.5Q7.3 12.1 '+x+' '+y
+          line(hand,'#917092',3.24);line(hand,legs,2.52)
+          circle(x,y,1.93,'#705086',legs,.85)
+          circle(x-.47*v,y-.54,.56,'#AA86BF')
+        },v,1)
    },life.action?1.22:.94,life.action?1.22:.94,tilt)
  }
  for(let j=0;j<18;j++){
