@@ -33,7 +33,28 @@ const MAP_LOOKS = [
     plumage:{id:'coat-'+id, name, ink, spot, colors:[a,b,c,d], map:id},
     hat:{id:'hat-'+id, name:hat, map:id}
 }));
+const HAIR_COLORS = {
+    coral:['Коралл','#ff475f','#ffb467','#af1060'],
+    gold: ['Янтарь','#ef923b','#ffe49a','#c04326'],
+    mint: ['Мята','#21dfae','#baffdd','#00757e'],
+    ice:  ['Лёд','#19d9f4','#92faff','#2654cc'],
+    lilac:['Сирень','#a166ff','#efd1ff','#5818ba'],
+    rose: ['Роза','#ff61af','#ffcfed','#a1156e'],
+    silver:['Серебро','#c6d6f7','#ffffff','#596295']
+};
 const WARDROBE = {
+    hair:[
+        {id:'natural',name:'Классика'},
+        {id:'mohawk',name:'Ирокез',tone:'coral',
+            shape:new Path2D('M-10 -7 L-13 -12 L-8 -11 L-12 -16.3 L-5.7 -14.6 L-8.3 -20.6 L-2 -17.3 L-2 -23.5 Q6 -19.8 6 -9 Q1 -12 -3 -9.5 Q-7 -7 -10 -7Z'),
+            shine:new Path2D('M-.6 -20.9 Q2.8 -18.4 3.8 -14.9 M-5.7 -18 L-3.1 -15.5 M-9 -14.3 L-7 -12.8')},
+        {id:'pomp',name:'Помпадур',tone:'gold',
+            shape:new Path2D('M-11 -7 Q-10 -15 -1 -18 C6 -20.6 14 -19.2 13 -13.1 C12.3 -8.1 8 -8.4 4.7 -10.5 Q1 -12.5 -3 -9.7 Q-7 -7 -11 -7Z'),
+            shine:new Path2D('M-5 -14.4 Q3 -19.4 9.5 -16.3 M7.5 -11.9 Q10 -10.5 11 -13.1')},
+        {id:'swift',name:'На скорости',tone:'ice',
+            shape:new Path2D('M6 -9 Q3 -16.5 -4 -16.4 Q-9 -16.5 -13.6 -18.4 Q-11.6 -15 -7.6 -13.8 L-14.7 -14.4 Q-12.6 -11.9 -8.7 -10.8 L-12.9 -9.9 Q-10 -6.5 -4.7 -8.6 Q1 -11.5 6 -9Z'),
+            shine:new Path2D('M-9.6 -15.8 Q-6 -15 -3 -15 Q.4 -14.8 2.5 -12.8 M-10.7 -12.8 L-8.7 -12.4')}
+    ],
     plumage:LOOKS.plumage.concat(MAP_LOOKS.map(set=>set.plumage),{id:'diamond',name:'Алмазное',exclusive:true,ink:'#061b4c',spot:'#267bc0',colors:['#efffff','#62ddfc','#3848ca','#bdfbff']}),
     hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat),{id:'royal',name:'Золотая корона',exclusive:true}),
     glasses:LOOKS.glasses.concat({id:'bullion',name:'Золотые',exclusive:true}),
@@ -51,13 +72,14 @@ const ACCESSORY_COLORS={
 const defaultRim = {pilot:'ice',sunset:'coral',scholar:'gold',bullion:'gold'};
 function rimTone(item) { return item.tone || defaultRim[item.id] || 'ice'; }
 function tintItem(it,tone) {
+    if (it.shape) return Object.hasOwn(HAIR_COLORS,tone) ? {...it,tone} : it;
     const base=it.id==='dj'?LOOKS.hat.find(h=>h.id==='dj'):LOOKS.glasses.find(g=>g.id===it.id);
     if (!base || it.id==='clear') return it;
     return Object.hasOwn(ACCESSORY_COLORS,tone) && tone!==defaultRim[it.id] ? {...base,tone}:base;
 }
 function lookIds(look) {
     return {trail:look.trail?.id||'plain',hat:look.hat.id,glasses:look.glasses.id,plumage:look.plumage.id,
-        rim:look.glasses.tone, cup:look.hat.tone};
+        hair:look.hair.id, hairTone:look.hair.tone, rim:look.glasses.tone, cup:look.hat.tone};
 }
 const samePiece=(a,b)=>a.id===b.id && a.tone===b.tone;
 
@@ -93,6 +115,7 @@ function savedLook(p) {
     const look = {};
     for (const [slot, items] of Object.entries(WARDROBE))
         look[slot] = items.find(it => it.id === p?.look?.[slot] && ownsLook(p,it)) || items[0];
+    look.hair=tintItem(look.hair,p?.look?.hairTone);
     look.hat=tintItem(look.hat,p?.look?.cup);
     look.glasses=tintItem(look.glasses,p?.look?.rim);
     return look;
@@ -113,6 +136,26 @@ function owlFeathers() {
         featherGradients.set(id,gradients);
     }
     return featherGradients.get(id);
+}
+
+function drawOwlHair(g, hair, ink) {
+    if (!hair?.shape) return;
+    const [,mid,light,dark]=HAIR_COLORS[hair.tone];
+    const gradient=g.createLinearGradient(0,hair.id==='mohawk'?-23:-20,0,-9);
+    gradient.addColorStop(0,light);
+    gradient.addColorStop(.52,mid);
+    gradient.addColorStop(1,dark);
+    g.save();
+    g.lineJoin=g.lineCap='round';
+    g.fillStyle=gradient;
+    g.strokeStyle=ink;
+    g.lineWidth=1;
+    g.fill(hair.shape);
+    g.stroke(hair.shape);
+    g.strokeStyle='#ffffffaa';
+    g.lineWidth=.85;
+    g.stroke(hair.shine);
+    g.restore();
 }
 
 const hatPaths = new Map();
@@ -459,7 +502,7 @@ function paintWardrobeItem(canvas,slot,item,look) {
     g.restore();
 }
 
-const LOOK_ICONS = {sets:'fa-shirt',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses',trail:'fa-star'};
+const LOOK_ICONS = {sets:'fa-shirt',hair:'fa-scissors',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses',trail:'fa-star'};
 function lookTabLabel(slot, name) {
     return `<i class="fa-solid ${LOOK_ICONS[slot]}"></i>${name}`;
 }
@@ -594,16 +637,16 @@ function renderFitting(g) {
 // Личная коллекция. До нажатия «Надеть» примерка меняет только локальный черновик.
 const personalWardrobe = (() => {
     let root, draft, slot, frameId, owner, editing, newAtOpen;
-    const tabs = {sets:'Образы',plumage:'Оперение',hat:'Шапки',glasses:'Очки',trail:'Взмах'};
+    const tabs = {sets:'Образы',plumage:'Оперение',hair:'Причёски',hat:'Шапки',glasses:'Очки',trail:'Взмах'};
     const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
     const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
-    const matches = (a,b)=>same(a,b) && samePiece(a.glasses,b.glasses) && a.trail.id===b.trail.id;
+    const matches = (a,b)=>same(a,b) && samePiece(a.hair,b.hair) && samePiece(a.glasses,b.glasses) && a.trail.id===b.trail.id;
     function outfits(p) {
         if (!Array.isArray(p.outfits)) return [];
         return p.outfits.flatMap((entry,index)=>{
             if (!entry?.look || typeof entry.name!=='string') return [];
             const look=savedLook({...p,look:entry.look});
-            if (!Object.keys(look).every(k=>look[k].id===(entry.look[k]??(k==='trail'?'plain':undefined)))) return [];
+            if (!Object.keys(look).every(k=>look[k].id===(entry.look[k]??(k==='trail'?'plain':k==='hair'?'natural':undefined)))) return [];
             return [{id:'custom-'+index,index,name:entry.name,look}];
         });
     }
@@ -689,12 +732,12 @@ const personalWardrobe = (() => {
                 {name:'Классика',id:'classic',look:classic},
                 ...earned.map(set=>({
                     name:set.name,id:set.city.id,set,
-                    look:{plumage:set.plumage,hat:set.hat,glasses:draft.glasses,trail:draft.trail}
+                    look:{hair:WARDROBE.hair[0],plumage:set.plumage,hat:set.hat,glasses:draft.glasses,trail:draft.trail}
                 }))
             ];
         }
         return WARDROBE[slot].filter(it=>ownsLook(p,it)).map(it=>({
-            name:it.name,id:it.id,look:{...draft,[slot]:it.id===draft[slot].id?draft[slot]:it}
+            name:it.name,id:it.id,look:{...draft,hat:slot==='hair'?LOOKS.hat[0]:draft.hat,[slot]:it.id===draft[slot].id?draft[slot]:it}
         }));
     }
     function editOutfit(p) {
@@ -771,6 +814,7 @@ const personalWardrobe = (() => {
         const {slot:tab,pick,dress,tone}=button.dataset;
         let msg='';
         if (tone) {
+            if (slot==='hair') draft.hat=LOOKS.hat[0];
             draft={...draft,[slot]:tintItem(draft[slot],tone)};
             markLookSeen(p,[draft[slot].id]);
         } else if (tab) {
@@ -807,16 +851,18 @@ const personalWardrobe = (() => {
     function renderPalette(look) {
         const panel=root.querySelector('.closet-palette');
         const dj=slot==='hat' && look.hat.id==='dj';
-        panel.hidden=!dj && !(slot==='glasses' && look.glasses.id!=='clear' && look.glasses.id!=='bullion');
+        const hair=slot==='hair' && look.hair.shape;
+        const colors=hair?HAIR_COLORS:ACCESSORY_COLORS;
+        panel.hidden=!hair && !dj && !(slot==='glasses' && look.glasses.id!=='clear' && look.glasses.id!=='bullion');
         if (panel.hidden) {panel.replaceChildren();return;}
-        const active=dj?look.hat.tone||'auto':rimTone(look.glasses);
+        const active=hair?look.hair.tone:dj?look.hat.tone||'auto':rimTone(look.glasses);
         const swatch=(key,name,color)=>`<button type="button" data-tone="${key}" aria-label="${name}"
-            aria-pressed="${active===key}" title="${name}" style="--dye:${color}">
+            aria-pressed="${active===key}" title="${name}" style="--dye:${color}${key==='auto'?'':`;--pick:${colors[key][hair?2:1]}`}">
             ${key==='auto'?'<i class="fa-solid fa-link"></i>':''}</button>`;
-        panel.innerHTML=`<div><b>Цвет ${dj?'наушников':'оправы'}</b>
-            <span>${active==='auto'?'В тон очкам':ACCESSORY_COLORS[active][0]}</span></div>
+        panel.innerHTML=`<div><b>Цвет ${hair?'причёски':dj?'наушников':'оправы'}</b>
+            <span>${active==='auto'?'В тон очкам':colors[active][0]}</span></div>
             <div class="dyes">${dj?swatch('auto','В тон очкам','#592698'):''}
-            ${Object.entries(ACCESSORY_COLORS).map(([key,[name,color]])=>swatch(key,name,color)).join('')}</div>`;
+            ${Object.entries(colors).map(([key,[name,color,light,dark]])=>swatch(key,name,hair?`linear-gradient(155deg,${light},${color} 52%,${dark})`:color)).join('')}</div>`;
     }
     function render(msg) {
         const p=pfGet(), current=savedLook(p), look=draft;
@@ -824,6 +870,7 @@ const personalWardrobe = (() => {
         const custom=outfits(p).find(o=>matches(look,o.look));
         const selected=MAP_LOOKS.find(set=>same(set,look));
         const title=selected ? [selected.name] : [look.plumage.name,look.hat!==LOOKS.hat[0] && look.hat.name];
+        if (look.hat.id==='bare' && look.hair.shape) title.push(look.hair.name);
         if (look.glasses!==LOOKS.glasses[0]) title.push(look.glasses.name);
         const stage=root.querySelector('.closet-stage');
         stage.querySelector('strong').textContent=custom?.name || title.filter(Boolean).join(' · ');
@@ -842,6 +889,7 @@ const personalWardrobe = (() => {
         renderPalette(look);
         const grid=root.querySelector('.closet-grid'), list=options(p);
         grid.classList.toggle('sets',slot==='sets');
+        grid.classList.toggle('hair',slot==='hair');
         grid.classList.toggle('compact',list.length>6);
         grid.classList.toggle('few',list.length<=2);
         const freshCard=o=>o.set?isNew(o.set):slot!=='sets' && fresh.includes(o.id);
@@ -862,7 +910,8 @@ const personalWardrobe = (() => {
             </button>`;
         }).join('');
         grid.querySelectorAll('canvas').forEach((canvas,i)=>{
-            if (slot==='sets') paintFitting(canvas.getContext('2d'),list[i].look,90,81,209,10);
+            if (slot==='hair') paintFitting(canvas.getContext('2d'),list[i].look,90,84,212,10);
+            else if (slot==='sets') paintFitting(canvas.getContext('2d'),list[i].look,90,81,209,10);
             else paintWardrobeItem(canvas,slot,list[i].look[slot],look);
         });
         const btn=root.querySelector('[data-dress="wear"]');
@@ -876,6 +925,7 @@ const personalWardrobe = (() => {
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
              selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :
              'Собери свой образ или получи новый за 12 звёзд на одной карте.') :
+            slot==='hair'?'Выбери причёску и её цвет. Под шапкой причёска скрыта.':
             slot==='trail'?'Эффекты взмаха можно выиграть в золотой рулетке.':'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
     }
     return {open,close,back};

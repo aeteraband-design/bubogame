@@ -307,7 +307,7 @@ const PF_FPS = 24;
 const PF_FR = new Map();   // кадры: ключ «сова|ширина|высота|масштаб» → { n, L, f: [холсты], next }
 const PF_Q = [];           // очередь дорисовки
 function pfFrames(W, H, k, px) {
-    const key = [owlLook.plumage.id,owlLook.hat.id,owlLook.hat.tone,owlLook.glasses.id,owlLook.glasses.tone,W,H,k].join('|');
+    const key = [owlLook.plumage.id,owlLook.hat.id,owlLook.hat.tone,owlLook.glasses.id,owlLook.glasses.tone,owlLook.hair.id,owlLook.hair.tone,W,H,k].join('|');
     let e = PF_FR.get(key);
     if (!e) {
         // После примерок не держим десятки анимаций прежней расцветки.

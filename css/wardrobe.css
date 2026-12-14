@@ -52,7 +52,13 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-grid:not(.sets) button{padding:10px 4px 12px;gap:6px}
 .closet-grid:not(.sets) canvas{height:clamp(62px,9dvh,84px);width:min(93%,96px)}
 .closet-grid:not(.sets) b{min-height:1.28em}
-.closet-grid.few{grid-template-columns:repeat(2,minmax(0,1fr))}
+.closet-grid.few,.closet-grid.hair{grid-template-columns:repeat(2,minmax(0,1fr))}
+.closet-grid.hair button{padding-block:5px 8px;gap:3px}
+@media(max-height:650px){
+    .closet-grid.hair{gap:5px}
+    .closet-grid.hair button{padding-block:3px 5px;gap:1px}
+    .closet-grid.hair canvas{height:52px}
+}
 .closet-grid.few:has(>button:only-child){grid-template-columns:1fr}
 .closet-grid.few button{min-height:clamp(124px,18dvh,168px)}
 .closet-grid.few button{justify-content:center}
