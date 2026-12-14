@@ -1817,18 +1817,21 @@
 #rwSpinBtn.no-spins {
     cursor: default;
     animation: auto ease 0s 1 normal none running none !important;
+    opacity: 1 !important;
+    filter: none !important;
+}
+
+:where(#rwWindow:not(.is-gold)) #rwSpinBtn.no-spins {
     background: linear-gradient(135deg, rgb(59, 31, 92) 0%, rgb(45, 23, 71) 100%) !important;
     box-shadow: none !important;
     border-color: rgba(196, 167, 255, 0.22) !important;
-    opacity: 1 !important;
-    filter: none !important;
 }
 
 #rwSpinBtn.no-spins::after {
     display: none;
 }
 
-#rwSpinBtn.no-spins span, #rwSpinBtn.no-spins i {
+:where(#rwWindow:not(.is-gold)) #rwSpinBtn.no-spins :is(span, i) {
     color: rgba(221, 208, 247, 0.55) !important;
 }
 

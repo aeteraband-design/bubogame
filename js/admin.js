@@ -23,7 +23,7 @@
             rowDef('overeatSec', 'Длительность', '', 'fa-stopwatch', '#FDBA74', unitSec)
         ],
         drinks: [
-            rowDef('drunkEvery', 'До головокружения', '', 'fa-martini-glass-citrus', '#2DD4BF', (n) => ruPlural(n, ['напиток', 'напитка', 'напитков'])),
+            rowDef('drunkEvery', 'До опьянения', '', 'fa-martini-glass-citrus', '#2DD4BF', (n) => ruPlural(n, ['напиток', 'напитка', 'напитков'])),
             rowDef('drunkSec', 'Длительность', '', 'fa-stopwatch', '#5EEAD4', unitSec)
         ],
         cold: [
@@ -68,7 +68,7 @@
     // ===== Вкладка «Тест»: сова на звёздном небе — накидываем эффекты (можно несколько сразу) и смотрим, как она выглядит в игре =====
     // Рисуется настоящими функциями игры (owl.draw, drawFrozenOwl, звёздочки ускорения, щит, свечение пера). Игровое состояние на время
     // отрисовки подменяется и сразу возвращается обратно, так что на саму игру предпросмотр не влияет.
-    const T_EFFECTS = [['drunk', 'Головокружение', 'fa-martini-glass-citrus'], ['freeze', 'Замерзание', 'fa-snowflake'], ['overeat', 'Переедание', 'fa-burger'],
+    const T_EFFECTS = [['drunk', 'Опьянение', 'fa-martini-glass-citrus'], ['freeze', 'Замерзание', 'fa-snowflake'], ['overeat', 'Переедание', 'fa-burger'],
                        ['shield', 'Щит', 'fa-shield-halved'], ['speed', 'Ускорение', 'fa-bolt'], ['feather', 'Перо силы', 'fa-feather'],
                        ['shazam','ШАЗАМ','fa-bolt-lightning'], ['wet','Мокрая сова','fa-droplet'],
                        ['hyper','Гиперактивность','fa-bolt'], ['ice','Ледяной плен','fa-cube'],

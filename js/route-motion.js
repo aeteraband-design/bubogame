@@ -178,11 +178,11 @@ const routeMotion=(()=>{
         ctx.beginPath();
         for(const [u,v] of roof)ctx.lineTo(x+u*k,389+v*k);
         ctx.lineJoin='round';
-        for(const [color,weight] of [[MOON_COL.y.glow,1-cold],[MOON_COL.w.mid,cold]]){
+        for(const [color,weight] of [[MOON_COL.y.glow,1-cold],['#C1C9D4',cold]]){
             if(weight<=0)continue;
             ctx.strokeStyle=color;
-            ctx.lineWidth=6*k;ctx.globalAlpha=opacity*weight*.065;ctx.stroke();
-            ctx.lineWidth=1.35*k;ctx.globalAlpha=opacity*weight*(.54+.16*moonLight);ctx.stroke();
+            ctx.lineWidth=6*k;ctx.globalAlpha=opacity*weight*.0325;ctx.stroke();
+            ctx.lineWidth=1.35*k;ctx.globalAlpha=opacity*weight*(.27+.08*moonLight);ctx.stroke();
         }
     }
     function cascade(x){
@@ -296,8 +296,8 @@ const routeMotion=(()=>{
                     const x=base+u;
                     if(x<lo-32 || x>hi+32)continue;
                     const a=.5+.5*sin(t*.89+u*1.5);
-                    haze('#FF7721',x-2*z,391-8*z,29*z,18*z,.13+.04*a+.14*stormCover);
-                    for(const [dx,dy] of NORTH_CABINS[kind].windows)windowLight(x+dx*z,391+dy*z,.64*z,a);
+                    haze('#FF7721',x-2*z,northBase(u,z)-8*z,29*z,18*z,.13+.04*a+.14*stormCover);
+                    for(const [dx,dy] of NORTH_CABINS[kind].windows)windowLight(x+dx*z,northBase(u,z)+dy*z,.64*z,a);
                 }
             }else{
                 for(const {x:pos,k,windows,attic,lamp} of FOREST_HOMES){
@@ -320,7 +320,7 @@ const routeMotion=(()=>{
                 for(const [u,k,kind] of NORTH_HOMES){
                     const x=base+u;
                     if(x<lo-26 || x>hi+26)continue;
-                    if(step!==3)chimney(x+8*k,391-NORTH_CABINS[kind].stack*k,.39*k,u);
+                    if(step!==3)chimney(x+8*k,northBase(u,k)-NORTH_CABINS[kind].stack*k,.39*k,u);
                     const a=.5+.5*sin(t*.89+u*1.5);
 
                     reflection(x-2,395,61*k,16*k,'#FFCD78',.77+.26*a+.41*stormCover,u);

@@ -105,8 +105,18 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     font:600 clamp(12px,calc(var(--cw)*.095),17px)/1.32 Onest,sans-serif;
     color:#fff9ff;text-wrap:balance;overflow-wrap:anywhere;
 }
-#rwReel:has(.rw-focus.rw-flipped) .rw-pointer{
-    mask-image:linear-gradient(black 7%,#0005 22% 78%,black 93%);
+#rwWindow{--pointer:#ff8a1f}
+#rwWindow.is-gold{--pointer:#ffe27a}
+#rwReel .rw-pointer{
+    background:var(--pointer)!important;
+    box-shadow:0 0 6px var(--pointer),0 0 13px var(--pointer)!important;
+}
+#rwReel .rw-pointer::before{border-top-color:var(--pointer)!important}
+#rwReel .rw-pointer::after{border-bottom-color:var(--pointer)!important}
+#rwReel .rw-pointer::before,#rwReel .rw-pointer::after{filter:drop-shadow(0 0 4px var(--pointer))}
+#rwReel:has(.rw-flipped) .rw-pointer{
+    background:color-mix(in srgb,var(--pointer) 14%,transparent)!important;
+    box-shadow:none!important;
 }
 /* Диск, указатель и геймпад масштабируются вместе. */
 #rwWindow .rwp-emblem{--disc:clamp(86px,25vw,106px);width:var(--disc);height:var(--disc)}
@@ -173,7 +183,8 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
     font:900 12px/1 Onest,sans-serif;letter-spacing:0;color:#f5edff;
 }
-#statsCard .topic-heading>span:first-child{display:block;font:inherit}
+#statsCard .topic-heading>span:first-child{display:block;font:inherit;white-space:nowrap}
+#statsCard .topic-heading .fa-layer-group{color:color-mix(in srgb,var(--map-text,#e1d2ff) 62%,var(--map-edge,#7943ae));font-size:.9em;margin-right:.47em;vertical-align:0}
 #statsCard #menuAttempts{justify-self:end;gap:.3em;font:inherit;color:inherit}
 #menuAttempts :is(span,strong){color:inherit}
 #menuAttempts i{margin-right:.12em;color:#ff982e;filter:drop-shadow(0 0 3px #ff78004d)}
@@ -259,12 +270,15 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
  .gd-list button{padding:5px 0;gap:6px}.gd-list b{font-size:12px}
  .gd-list{margin:4px 0 7px}.gd-note{margin-top:5px}
 }
-#rwWindow:not(.is-gold) #rwReel .rw-reel-ring{animation:none;filter:none;background:#8952c8;padding:2px}
 #wheelModes{position:relative;display:flex;gap:4px;background:#160925aa;padding:4px;border:1px solid #9750dc66;border-radius:15px;margin:9px auto;width:100%;max-width:320px}
 #wheelModes button{flex:1;padding:8px 0;color:#d6bce8;font:800 13px/1.15 Onest,sans-serif;border-radius:11px}
 #wheelModes button[aria-pressed=true]{background:linear-gradient(#9547dd,#6a2daf);color:white}
-#wheelModes [data-wheel=gold][aria-pressed=true]{background:linear-gradient(#ffe49b,#ffb737);color:#411f23}
-#rwWindow .rwp-sub{line-height:1.35}
+#wheelModes [data-wheel=gold][aria-pressed=true]{background:linear-gradient(110deg,#fe7600,#ff8c1a 35%,#ffb054 50%,#ff8c1a 65%,#fe7600);background-size:220% 100%;animation:btnFlow 3.2s ease-in-out infinite;color:white}
+#rouletteModal #rwWindow :is(.rwp-sub,.rw-hint){
+    font:600 clamp(10.5px,3.35vw,12px)/1.3 Onest,sans-serif!important;
+    letter-spacing:normal;
+}
+#rwWindow .rwp-sub{white-space:pre-line}
 @media(max-height:710px){#rouletteModal #rwWindow .rwp-emblem{--disc:72px;margin-bottom:4px!important}#wheelModes{margin:5px auto}#rouletteModal #rwWindow .rw-hint{display:none!important}}
 
 .mix-link,.mix-list button{display:flex;align-items:center;gap:7px;border-radius:12px;padding:10px;background:#321452;border:1px solid #7748a4;color:#fff;font:750 12px Onest,sans-serif}
@@ -322,4 +336,51 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
  .gd-list button{padding:4px 0}
  .gd-calendar p{margin:6px 0}
  .gd-calendar .gd-main{margin-top:7px;padding:9px}
+}
+
+/* Золотая рулетка */
+#rwWindow.is-gold{
+    --gold-ink:#421d23;
+    --xc:var(--gold-ink)!important;
+    --sbTone:#713917;
+    --sbLayers:linear-gradient(125deg,#ed841c 0%,#f5a544 17%,#f5b75a 36%,#f4b040 54%,#ec9428 72%,#e67b13 100%);
+    background:var(--sbLayers);
+    border-color:#ffe8a6!important;
+}
+#rwWindow.is-gold .rwp-blob{display:none}
+#rwWindow.is-gold .rwp-emblem-glow{background:radial-gradient(circle,#fff6b8,transparent 70%)}
+#rwWindow.is-gold .rwp-title{
+    background-image:linear-gradient(100deg,#37152b 30%,#843312 44%,#37152b 55%);
+    filter:none!important;
+}
+#rwWindow.is-gold :is(.rwp-sub,.rw-hint){color:var(--gold-ink)!important}
+#rwWindow.is-gold :is(#wheelModes,#rwSpinsPill,#rwHistoryBtn,#rwLaterBtn,#closeRouletteBtn){
+    background:linear-gradient(110deg,#fff3bf,#ffdf88);
+    border-color:#fff6c8;color:var(--gold-ink);
+}
+#rwWindow.is-gold #wheelModes button:not([aria-pressed=true]){color:var(--gold-ink)}
+#rwWindow.is-gold :is(#rwHistoryBtn,#rwLaterBtn,#rwSpinsPill) i{color:var(--gold-ink)!important}
+#rwWindow.is-gold :is(#rwSpins,#rwLaterLabel,#closeRouletteBtn){color:var(--gold-ink)!important}
+#rwWindow.is-gold #rwSpinBtn.no-spins #rwSpinLabel{opacity:.68}
+#rwWindow.is-gold #rwSpinBtn:not(.no-spins){border-color:rgba(255,244,197,.48)}
+#rwWindow.is-gold #rwReel{background:radial-gradient(55% 130% at 50% 50%,rgba(104,48,88,.18),transparent 70%),#150511!important}
+#rwWindow.is-gold #rwReel .rw-reel-ring{
+    background:conic-gradient(from var(--rwp-ang),#ff9400,#ffbe21 40deg,#fff3a1 70deg,#ffae13 115deg,#ff9300 185deg,#ffcc30 225deg,#fff6ae 245deg,#ffc121 282deg,#ff9400 330deg);
+}
+#rwWindow #rwReel .rw-pointer::before{top:3px!important}
+#rwWindow #rwReel .rw-pointer::after{bottom:3px!important}
+
+/* Лавка и цели сохраняют клавиатурное управление общей ленты. */
+#shWin #shTabs,#pfWin #goalTabs{
+    gap:4px;padding:4px;margin:0;background:var(--pf-switch,#160925aa);border:1px solid var(--pf-rim,#9750dc66);border-radius:15px;
+}
+#shWin #shTabs button,#pfWin #goalTabs button{
+    flex:1 0 0;justify-content:center;gap:5px;padding:8px 0;border:0;border-radius:11px;
+    background:transparent;color:var(--pf-soft,#d6bce8);box-shadow:none;text-shadow:none;font:800 13px/1.15 Onest,sans-serif;letter-spacing:0;
+}
+#shWin #shTabs button i,#pfWin #goalTabs button i{color:inherit;font-size:12px}
+#shWin #shTabs button[aria-pressed=true],#pfWin #goalTabs button[aria-pressed=true]{background:linear-gradient(var(--pf-top,#9547dd),var(--pf-bottom,#6a2daf));color:white}
+#pfWin #goalTabs button b{position:absolute;top:4px;right:5px;box-shadow:none}
+@media(max-width:365px){
+    #shWin #shTabs button,#pfWin #goalTabs button{font-size:11.5px;gap:4px}
 }

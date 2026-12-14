@@ -57,8 +57,8 @@ function rwMode(gold){
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
-        (route.gold.pending && !goldCanSave() && !route.draw?'Запас полон. Крути новое вращение. Призы на квиз и в бар — тестовые карточки.':'За первый финиш в теме за месяц или из лавки. Проходки и сертификаты тестовые.'):
-        'За повторные финиши в этом месяце. Здесь только игровые бонусы.';
+        (route.gold.pending && !goldCanSave() && !route.draw?'Запас полон. Крути новое вращение.\nПризы на квиз и в бар — тестовые карточки.':'За первый финиш в теме за месяц или из лавки.\nПроходки и сертификаты тестовые.'):
+        'За повторные финиши в этом месяце.\nЗдесь только игровые бонусы.';
     rwBuildWheel();
     rwUpdateUI();
 }
@@ -78,7 +78,6 @@ function rwUpdateUI() {
         const gold=mode.dataset.wheel==='gold';
         mode.setAttribute('aria-pressed',String(gold===!!rw.gold));
         mode.disabled=!!(route.pending||rw.spinning||route.draw);
-        mode.textContent=(gold?'Золотая · '+goldCount():'Обычная · '+rouletteSpins);
     }
     const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(n);
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', n > 0);
@@ -218,6 +217,7 @@ function rwRender(pos) {
             const key = RL_PATTERN[((idx % n) + n) % n];
             if (el._key !== key) { el._key = key; el.innerHTML = rwCardInner(key); el.className = 'rw-card'; el.style.cssText = rwCardStyle(key); el._sh = undefined; }
             else el.classList.remove('rw-focus', 'rw-win');
+            el.classList.toggle('rw-flipped', idx === rw.readIndex);
             el._idx = idx;
         }
         let wv = 0, ph = 0;
@@ -242,7 +242,7 @@ function rwSyncWheel(pos) {
 }
 function rwUpdateFocus(pos) {
     const el = rwCenterSlot(pos);
-    if (el !== rw.focusEl || el && !el.classList.contains('rw-focus')) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus', 'rw-flipped'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
+    if (el !== rw.focusEl || el && !el.classList.contains('rw-focus')) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
 }
 function rwCenterSlot(pos) {
     const idx = Math.floor((pos + rw.vw / 2) / rw.pitch), N = rw.N;
@@ -250,8 +250,16 @@ function rwCenterSlot(pos) {
 }
 // Лента сама очень медленно ползёт влево; её можно прокрутить пальцем или курсором
 function rwUnflip() {
+    rw.readIndex=null;
     clearTimeout(rw.flipTimer);
     rw.pool.forEach(card => card.classList.remove('rw-flipped'));
+}
+function rwReadTimeout(){
+    clearTimeout(rw.flipTimer);
+    rw.vel=0; rw.wave=null;
+    rw.resumeAt=performance.now()+7700;
+    rw.nextWave=rw.resumeAt+800;
+    rw.flipTimer=setTimeout(rwUnflip,7000);
 }
 function rwIdleLoop(ts) {
     rw.idleRAF = 0;
@@ -500,6 +508,7 @@ function initRouletteUI() {
         vp.addEventListener('pointerdown', (e) => {
             if (rw.spinning || rw.prize) return;
             if (e.isPrimary===false || e.button!==0) return;
+            if(rw.readIndex!=null)clearTimeout(rw.flipTimer);
             rw.moved = false;
             try { vp.setPointerCapture(e.pointerId); } catch (err) {}
             rw.drag = { x: e.clientX, pos: rw.pos, lastX: e.clientX, lastT: performance.now(), z: zoom() }; rw.vel = 0;
@@ -509,7 +518,7 @@ function initRouletteUI() {
             const d = rw.drag; if (!d) return;
             const now = performance.now();
             if (!rw.moved && Math.abs(e.clientX-d.x)<6) return;
-            if (!rw.moved) { rw.moved=true; rwUnflip(); }
+            rw.moved=true;
             rw.pos = d.pos - (e.clientX - d.x) / d.z;
             const dtm = Math.max(1, now - d.lastT);
             rw.vel = rw.vel * 0.6 + ((d.lastX - e.clientX) / d.z / dtm * 1000) * 0.4;
@@ -520,7 +529,8 @@ function initRouletteUI() {
             if (!rw.drag) return;
             rw.drag = null; vp.classList.remove('rw-grab');
             rw.vel = Math.max(-1800, Math.min(1800, rw.vel));
-            rw.resumeAt = performance.now() + 1800;
+            if(rw.readIndex!=null)rwReadTimeout();
+            else rw.resumeAt = performance.now() + 1800;
         };
         vp.addEventListener('pointerup', endDrag); vp.addEventListener('pointercancel', endDrag); vp.addEventListener('lostpointercapture', endDrag);
         vp.addEventListener('click', (e) => {
@@ -532,10 +542,9 @@ function initRouletteUI() {
             const on = !card.classList.contains('rw-flipped');
             rwUnflip();
             if (!on) return;
-            const now = performance.now();
-            rw.vel=0; rw.wave=null; rw.resumeAt=now+7700; rw.nextWave=rw.resumeAt+800;
+            rw.readIndex=card._idx;
             card.classList.add('rw-flipped');
-            rw.flipTimer=setTimeout(rwUnflip,7000);
+            rwReadTimeout();
         });
         vp.addEventListener('pointerdown', () => { rw.lastInteract = performance.now(); });
     }

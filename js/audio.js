@@ -321,7 +321,7 @@ const AudioFX = {
         if (T - nowT < 0.09) T += d * per;
         if (T - nowT > 0.65) T = nowT + 0.65;
         const energetic = (m) => m === 'menu' || m === 'game' || m === 'shop' || m === 'victory' || m === 'tutorial';
-        const calm = (m) => m === 'library' || m === 'quiz' || m === 'death';
+        const calm = (m) => m === 'profile' || m === 'library' || m === 'quiz' || m === 'death';
         const kind = newMode === 'workshop' || from === 'workshop' ? 'ws' : (energetic(from) && energetic(newMode) ? 'ee' : (energetic(from) && calm(newMode) ? 'ec' : (calm(from) && energetic(newMode) ? 'ce' : 'cc')));
         this._pendMode = newMode; this._stopAt = T;
         const g = this.musicGain.gain, vol = this.musicVolume;
@@ -379,6 +379,7 @@ const AudioFX = {
     },
     // длина шага и высота музыки режима (в игре — с учётом сложности, ускорения и замедления)
     _modeStep(m) {
+        if (m === 'profile') return { d: 60 / 96 / 2, p: 1 };
         if (m === 'tutorial') return { d: TUTORIAL_NOTE_STEP, p: 1 };
         let d = m === 'game' ? 0.185 : (m === 'death' ? 0.56 : (m === 'victory' ? 0.2 : (m === 'quiz' ? 0.3 : (m === 'shop' ? 0.19 : (m === 'library' ? 0.34 : (m === 'menu' ? 60 / 140 / 4 : (m === 'workshop' ? 0.2 : (m === 'think' ? this._thinkD() : 0.29)))))))), p = 1;
         if (m === 'game') {
@@ -429,6 +430,7 @@ const AudioFX = {
         let f = 0;
         if (m === 'menu') f = routeScore.note(s,true) ?? this._menuNote(s);
         else if (m === 'tutorial') f = this.tutorialLead[Math.floor(s / 16) % this.tutorialLead.length][s16];
+        else if (m === 'profile') f = this.profileLead[s % 64];
         else if (m === 'shop') f = this._shopNote(s);
         else if (m === 'quiz') f = (ph ? this.quizMelody2 : this.quizMelody)[s16];
         else if (m === 'library') f = this._libraryNote(s);
@@ -443,8 +445,8 @@ const AudioFX = {
         for (let s = 0; s < 4; s++) { const f = this._melodyAt(m, s, p); if (f) return f; }
         return 440;
     },
-    _rootOf(m) { return { think: 130.81, workshop: 110.00, library: 146.83, menu: 146.83, game: 146.83, shop: 130.81, victory: 130.81, tutorial: this.tutorialRoots[0], quiz: 110.00, death: 110.00 }[m] || 130.81; },
-    _modeTone(m) { return { library: 'soft', shop: 'pluck', game: 'pluck', victory: 'brass', tutorial: 'pluck', quiz: 'soft', death: 'soft' }[m] || 'tri'; },
+    _rootOf(m) { return { profile: 98, think: 130.81, workshop: 110.00, library: 146.83, menu: 146.83, game: 146.83, shop: 130.81, victory: 130.81, tutorial: this.tutorialRoots[0], quiz: 110.00, death: 110.00 }[m] || 130.81; },
+    _modeTone(m) { return { profile: 'soft', library: 'soft', shop: 'pluck', game: 'pluck', victory: 'brass', tutorial: 'pluck', quiz: 'soft', death: 'soft' }[m] || 'tri'; },
     _transNote(t, f, dur, tone, last) {
         const ctx = this.ctx;
         if (!this._stingGain) { this._stingGain = ctx.createGain(); this._stingGain.connect(this.master || ctx.destination); }
@@ -724,6 +726,10 @@ const AudioFX = {
                     // ноты ставятся заранее (на 0.35 с вперёд) точно по времени аудио — подвисания игры музыку не рвут
                     while (this.nextNoteTime < t + 0.35 && !(this._stopAt && this.nextNoteTime >= this._stopAt - 0.001)) {
                         this.playMusicStep(this.nextNoteTime);
+                        if (this.mode === 'profile') {
+                            this.nextNoteTime += this._modeStep('profile').d;
+                            continue;
+                        }
                         if (this.mode === 'tutorial') {
                             this.nextNoteTime += TUTORIAL_NOTE_STEP;
                             continue;
@@ -768,11 +774,45 @@ const AudioFX = {
         this.factorStart = performance.now() - 2000;
     },
 
+    // Профиль. Восемь тактов, 96 BPM. Мягкое пиано и короткий ответ колокольчика.
+    profileLead: [
+        493.88,0,587.33,659.25,0,587.33,440,0, 392,0,0,329.63,493.88,0,440,0,
+        392,440,493.88,0,587.33,0,659.25,0, 554.37,0,440,0,369.99,0,0,0,
+        493.88,0,587.33,659.25,0,783.99,739.99,0, 659.25,0,587.33,0,493.88,0,392,0,
+        440,493.88,587.33,0,440,0,369.99,0, 392,0,0,293.66,0,0,0,440
+    ],
+    profileChords: [
+        [98,246.94,293.66,369.99],[82.41,196,246.94,293.66],
+        [130.81,196,246.94,329.63],[146.83,220,277.18,329.63],
+        [98,246.94,293.66,369.99],[130.81,196,246.94,329.63],
+        [146.83,220,293.66,369.99],[98,196,246.94,293.66]
+    ],
+    _profileStep(now) {
+        const s=this.step%64, beat=s%8, chord=this.profileChords[Math.floor(s/8)];
+        const note=(hz,amp,len,type='sine',delay=0)=>{
+            const o=this.ctx.createOscillator(), env=this.ctx.createGain(), t=now+delay;
+            o.type=type; o.frequency.value=hz;
+            env.gain.setValueAtTime(.0001,t);
+            env.gain.linearRampToValueAtTime(amp,t+.014);
+            env.gain.exponentialRampToValueAtTime(.0001,t+len);
+            o.connect(env);env.connect(this.musicGain);o.start(t);o.stop(t+len+.02);
+        };
+        if(beat===0||beat===4)note(chord[0]*(beat?2:1),.23,1.23,'triangle');
+        if(beat===0||beat===3||beat===6)chord.slice(1).forEach((hz,i)=>note(hz,.084,1.37,'sine',i*.029));
+        const f=this.profileLead[s];
+        if(f){note(f,.195,.92);note(f*2,.048,.31,'triangle');}
+        if(beat===7&&!f)note(chord[3]*2,.064,.84);
+    },
     playMusicStep(when) {
         if (!this.ctx || !this.musicGain) return;
         if (this.isMusicMuted && this.musicGain.gain.value < 0.02) return;   // при выключении ноты звучат, пока громкость падает, и обрываются только в самом конце
         if (this.ctx.state !== 'running') return;
         const now = when || this.ctx.currentTime;
+        if (this.mode === 'profile') {
+            this._profileStep(now);
+            this.step++;
+            return;
+        }
         if (this.mode === 'tutorial') {
             this._playTutorialMusicStep(now);
             this.step++;

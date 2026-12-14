@@ -6,10 +6,10 @@
     const L = [   // что листается, по чьей обводке едет полоска, цвет
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#pwWin', c: '#FFC53D' },
-        { s: '#pfWin', c: '#C084FC' },
+        { s: '#pfWin', c: '#C084FC', themed:true },
         { s: '#shWin', c: '#FFC53D' },
         { s: '#rlWin', c: '#FE7600', fitBorder: true },
-        { s: '#rwWindow', c: '#F472B6' },
+        { s: '#rwWindow', c: '#F472B6', themed:true },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },
         { s: '#cityList', f: '#cityWindow', c: '#C799FF', fitBorder:true },
         { s: '#adminModal .adm-panel', c: '#FE7600' },
@@ -26,7 +26,8 @@
     function attach(it, fr) {
         if (it.fr === fr) return;
         it.fr = fr;
-        const cs = getComputedStyle(fr), img = cs.backgroundImage, has = img && img !== 'none';
+        // Для сменных тем оставляем ссылку на градиент, иначе при первом скролле цвет застывает.
+        const cs = getComputedStyle(fr), img = it.o.themed ? 'var(--sbLayers,none)' : cs.backgroundImage, has = img && img !== 'none';
         const add = (mine, orig) => mine + (has && orig ? ', ' + orig : '');
         const set = (p, v) => fr.style.setProperty(p, v, 'important');
         set('background-image', add('linear-gradient(to bottom,transparent,var(--sbC,transparent) 2px,var(--sbC,transparent) calc(100% - 2px),transparent)', has ? img : ''));
@@ -60,7 +61,9 @@
         fr.style.setProperty('--sbX', it.o.edge ? '2px' : '0px');
         fr.style.setProperty('--sbY', (pad + (len - h) * Math.min(1, Math.max(0, p))).toFixed(1) + 'px');
         fr.style.setProperty('--sbH', h.toFixed(1) + 'px');
-        fr.style.setProperty('--sbC', 'rgba(' + it.rgb + ',' + it.a.toFixed(3) + ')');
+        fr.style.setProperty('--sbC', it.o.themed
+            ? `color-mix(in srgb,var(--sbTone,${it.o.c}) ${(it.a*100).toFixed(1)}%,transparent)`
+            : 'rgba(' + it.rgb + ',' + it.a.toFixed(3) + ')');
         return show && (act || it.a !== target || it.g !== gt) || (!show && (it.a > 0 || it.g > 0));
     }
     let raf = 0;

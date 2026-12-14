@@ -43,7 +43,8 @@
     scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y;
     -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--ruL), #000 calc(100% - var(--ruR)), transparent 100%);
     mask-image: linear-gradient(90deg, transparent 0, #000 var(--ruL), #000 calc(100% - var(--ruR)), transparent 100%);
-    transition: --ruL .25s ease, --ruR .25s ease; }
+    /* На достигнутом краю маска исчезает сразу, на противоположном появляется плавно. */
+    transition: --ruL var(--fade-left,0s) ease, --ruR var(--fade-right,0s) ease; }
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs::-webkit-scrollbar { display: none; }
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab { position:relative; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; cursor: pointer;
     border: 1px solid rgba(120, 44, 233, 0.5); background: rgba(120, 44, 233, 0.2); color: #d8c4ff;
@@ -81,8 +82,8 @@
 #adminModal .ru-nav .ru-tabs{margin-inline:-9px;padding-inline:9px}
 #adminModal .ru-nav.pinned::before{inset-inline:-9px}
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-arrow {display:none}
-:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs.fl {--ruL:42px}
-:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs.fr {--ruR:42px}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs.fl {--ruL:42px;--fade-left:.25s}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tabs.fr {--ruR:42px;--fade-right:.25s}
 @media (hover:hover) and (pointer:fine) {
     :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-arrow {position:absolute;top:50%;transform:translateY(-50%);width:29px;height:29px;
         border-radius:10px;border:1px solid #c299ff94;background:#2e124f;color:#f6eaff;font-size:13px;

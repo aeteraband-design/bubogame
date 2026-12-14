@@ -77,17 +77,8 @@
         { id: 'speed', glow: '250,204,21', line: '#FDE047' },
         { id: 'dizzy', glow: '196,167,255', line: '#E9D5FF' }   // ударилась о трубу: звёздочки над головой — только в этом состоянии
     ];
-    let order = [], dpr = 1, lastId = '';
-    function nextState() {
-        // все состояния по разу в случайном порядке, потом новая перетасовка (одно и то же два раза подряд не бывает)
-        if (!order.length) {
-            const a = STATES.slice();
-            for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-            if (lastId && a[0].id === lastId) a.push(a.shift());
-            order = a;
-        }
-        const st = order.shift(); lastId = st.id; return st;
-    }
+    let dpr = 1;
+    const logoLook = savedLook(null);
 
     // рисуем сову игры прямо в холст логотипа в нужном состоянии; все значения игры сразу возвращаем на место
     const LS = { stars: [], acc: 0, wb: [], wbb: [] };   // + капли мокрой совы (свои, не игровые)   // звёздочки ускорения — те же, что в игре
@@ -104,7 +95,7 @@
         const fx0 = [shieldTime, shieldAppearAnim, infiniteStaminaTime, speedBoostTime, slowMotionTime];
         const SZ = ['dx', 'depthBack', 'depthFront', 'shieldK'], sz0 = {};
         try {
-            if (state.look) owlLook = state.look;
+            owlLook = state.look || logoLook;
             const k = size / 96 * px;
             const sc = Math.cos(spin || 0), sn = Math.sin(spin || 0);
             shieldTime = state.id === 'shield' ? ADMIN_CFG.shieldSec * 60 : 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; speedBoostTime = 0; slowMotionTime = 0;
@@ -133,7 +124,7 @@
             else owl.draw(state.id === 'teacher' ? 'academic' : undefined);
         } catch (e) {}
         finally {
-            if (state.look) owlLook = previousLook;
+            owlLook = previousLook;
             ctx = main; window.__noBlink = false; invulnerableTime = inv0; gameActive = ga; waitingFirstTap = wft; dtMult = dm; frame = fr;
             currentDrunkFactor = d; currentFreezeFactor = fz; currentOvereatFactor = ov; viewScale = vs; renderScale = rs;
             if (hasShz) SHZ.k = shk;
@@ -149,7 +140,7 @@
     function owlCenter(state) {
         // Во время примерки высота шляп меняется. Не используем границы
         // предыдущего головного убора для нового портрета.
-        const key=state.id+'|'+(state.id==='teacher'?'academic':(state.look || owlLook).hat.id);
+        const key=state.id+'|'+(state.id==='teacher'?'academic':(state.look || logoLook).hat.id);
         if (CENTER[key]) return CENTER[key];
         let r = { dx: 0, dy: 0, w: 1, h: 1 };
         try {
@@ -174,7 +165,7 @@
             const P = typeof OWL_BODY_PTS !== 'undefined' ? OWL_BODY_PTS.p : null;
             if (P) for (let i = 0; i < 9; i++) { let t = 0, n = 0; do { t = Math.random() * P.length; n++; } while (P[Math.floor(t)][1] > 3 && n < 12); LS.wb.push({ t, r: 0.8 + Math.random() * 1.1, age: 30, v: 0, own: 1 }); }
         }
-        drawOwlState(x, y, size, Object.assign({}, s, { _ice: 0.5 }), rot || 0, wing, now || 0, spin || 0, gc, px, !!fx);
+        drawOwlState(x, y, size, Object.assign({}, s, { _ice: 0.5, look:owlLook }), rot || 0, wing, now || 0, spin || 0, gc, px, !!fx);
     };
     function owlSize(state, size) {
         // Общий масштаб обычной совы при смене головного убора.
@@ -269,7 +260,7 @@
 
     // главный логотип — крупная сова в плитке (картинка, нарисованная той же функцией, что и в игре); джойстик появляется только в анимации
     const TEACHER = {id:'teacher', glow:'255,190,75', line:'#FFD375'};
-    // Примеры только для реплик. В обычной анимации и в профиле остаётся выбор игрока.
+    // Примеры только для реплик. Внешность игрока остаётся в профиле и полёте.
     const speakers = new Map(STATES.map(s => [s.id,s]));
     speakers.set('shield', {id:'shield', glow:'66,228,171', line:'#73F4BD'});
     for (const {city,hat,plumage} of MAP_LOOKS) {
@@ -309,9 +300,8 @@
             if (now < nextAt) return;
             if (!canRun()) { const h = window.__logoAnimHold || 0; nextAt = now < h ? h : now + 2000; return; }   // после загрузки — ровно к концу паузы
             const hint = pickSay();
-            // Когда сова говорит, её вид определяет реплика. Без реплики
-            // продолжается обычная смена состояний, включая все эффекты.
-            state = hint ? speakers.get(hint.state) || TEACHER : nextState();
+            // Молчаливая сова всегда обычная. Эффекты иллюстрируют только свою реплику.
+            state = hint ? speakers.get(hint.state) || TEACHER : NORMAL;
             t0 = now; flags = {say:hint}; sparks = [];
             if (state.id === 'freeze') state._ice = hint?.ice ?? (Math.random() < 0.3 ? 0 : 0.25 + Math.random() * 0.75);   // льдинок то больше, то меньше, а то и нет
             if (state.id === 'wet') {   // мокрая сова сразу в капельках на голове и спине; дальше капли сами стекают и появляются новые
@@ -419,14 +409,14 @@
         { id:'fire', city:0, state:'shield', text:'Щит отбивает огненные шары. Включи его, когда трубы покраснеют!' },
         { id:'snow', city:0, state:'freeze', text:() => `Снежная струя добавляет ${SNOWJET.FREEZE_SEC} с заморозки. Предел — ${SNOWJET.MAX_FREEZE_SEC} с.` },
         { id:'snowShield', city:0, state:'shield', text:'Со щитом снежная струя толкает слабее и не замораживает меня.' },
-        { id:'cold', state:'normal', text:() => routeFood.get('icecream').name+' — это +20 сил. Три дуги означают особый эффект!' },
-        { id:'drinks', state:'drunk', text:'Три дуги вокруг напитка? От него у меня закружится голова!' },
+        { id:'cold', state:'freeze', city:0, text:() => routeFood.get('icecream').name+' — это +20 сил. Три дуги означают особый эффект!' },
+        { id:'drinks', state:'drunk', text:'Три дуги вокруг напитка? От него я опьянею!' },
         { id:'web', city:3, text:'Попали в паутину? Частые взмахи помогут выбраться!' },
         { id:'stone', city:4, text:'Банан от обезьянки даёт силы, а от камня лучше увернуться!' },
-        { id:'ice', city:2, text:() => `Попали в лёд? Быстро нажми ${skRank('cold')===5?'три раза':'пять раз'} подряд!` },
+        { id:'ice', city:2, state:'freeze', text:() => `Попали в лёд? Быстро нажми ${skRank('cold')===5?'три раза':'пять раз'} подряд!` },
         { id:'mirage', city:5, text:'Полупрозрачные колонны — мираж. Сквозь них можно пролететь!' },
-        { id:'volt', city:1, text:'После энергетика я могу взмахнуть крыльями дважды за одно нажатие!' },
-        { id:'apple', city:3, state:'normal', text:'Лесное яблоко вернёт полсердца и добавит сил.' },
+        { id:'volt', city:1, state:'speed', text:'После энергетика я могу взмахнуть крыльями дважды за одно нажатие!' },
+        { id:'apple', city:3, text:'Лесное яблоко вернёт полсердца и добавит сил.' },
         { id:'heavy', state:'fat', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции мне нужно больше сил на взмах.` },
         { id:'boost', state:'speed', text:'Слишком быстро? Поймай песочные часы, чтобы отменить ускорение.' },
 
@@ -448,7 +438,7 @@
         { id:'collection', text:'Хочешь повторить ответы? Открой «Мою коллекцию» в «Вопросах дня».' },
         { id:'unlock', text:'Пройденную тему можно выбрать в «Вопросах дня».' }
     ];
-    const GREET = { id: 'hello', state:'normal', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
+    const GREET = { id: 'hello', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
     const TUTORIAL_START = { id: 'tutorial-start', text: 'Пройдём обучение или сразу в полёт?' };
     const needsTutorial = () => document.documentElement.classList.contains('needs-tutorial');
     // подсказка про кнопку внизу — с тем же названием, что сейчас на кнопке
@@ -670,5 +660,5 @@
     const restart = () => { if (state) stop(); else sayHide(true); if (raf) { cancelAnimationFrame(raf); raf = 0; } nextAt = performance.now() + 900; schedule(); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state) stop(); } else restart(); });
     window.addEventListener('resize', () => { if (state) restart(); });
-    window.logoAnimPlay = (id) => { const s = STATES.find(x => x.id === id); if (s) order.unshift(s); nextAt = 0; schedule(); };
+    window.logoAnimPlay = () => { nextAt = 0; schedule(); };
 })();

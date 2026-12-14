@@ -142,7 +142,7 @@ function drawToken(item) {
     const shzCharged = item.type === 'speedup' && (item.__forceShz || (item.collected ? !!item.__shzLatch : (item.__shzLatch = typeof shazamNextCharged === 'function' && shazamNextCharged())));
     const cat = shzCharged ? SHZ_TOKEN :
         (tutorialSession && item.type === 'tutorialFinish') ? TUTORIAL_FINISH_TOKEN : (routeFood.get(item.type) || CATEGORIES.question);
-    const col = cat.color;
+    const col = item.type==='drone' ? DRONE_COLORS[item.droneKind] || cat.color : cat.color;
     const isThematic = TOKEN_THEMATIC.has(item.type);
 
     {

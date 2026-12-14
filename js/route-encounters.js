@@ -3,7 +3,16 @@ const encounters = (() => {
     const random=cityRng(Date.now()^1705), pick=n=>Math.floor(random()*n);
     const clamp=u=>Math.max(0,Math.min(1,u));
     const ease=v=>{const u=clamp(v);return u*u*(3-2*u)};
-    let drone, nextDock, intro, nextBird, nextSpell, dust, nextRam, wantMask;
+    let drone, nextDock, firstDock, nextActivation, nextBird, nextSpell, dust, wantMask;
+    const kinds=Object.keys(DRONE_COLORS);
+    let lastKind,deck=[];
+    function nextKind(){
+        if(!deck.length)deck=kinds.slice();
+        const choices=deck.filter(k=>k!==lastKind);
+        lastKind=choices[pick(choices.length)];
+        deck.splice(deck.indexOf(lastKind),1);
+        return lastKind;
+    }
     // У фоновых встреч свой генератор, чтобы они не меняли последовательность атак.
     const sceneryRandom=cityRng(Date.now()^8463), decorPick=n=>Math.floor(sceneryRandom()*n);
     let nextDecor,skyTime,pass;
@@ -31,7 +40,7 @@ const encounters = (() => {
     function reset(){
         nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;beetles.length=0;
         drone=dust=null; flyers.length=0;
-        wantMask=false; intro=true; nextDock=2+pick(2); nextBird=4+pick(5); nextSpell=6+pick(4); nextRam=!!pick(2);
+        wantMask=false; firstDock=true; nextDock=2+pick(2); nextActivation=6+pick(3); nextBird=4+pick(5); nextSpell=6+pick(4);
     }
     reset();
     function sound(kind){
@@ -71,22 +80,33 @@ const encounters = (() => {
         const upper=p.top>175 && (p.bottom<=175 || !!decorPick(2));
         if((upper?p.top:p.bottom)<160)return;
         p.visitor={upper,side:decorPick(2)?1:-1,phase:sceneryRandom()*6};
+        if(route.current===1){
+            const r=decorPick(100);
+            p.visitor.job=r<30?'inspect':r<55?'weld':r<75?'bolt':r<90?'enter':'exit';
+            p.visitor.pace=.8+sceneryRandom()*.44;
+        }
         nextDecor=7+decorPick(7);
     }
     function plan(p){
         const item=p.pickup;
-        if(route.current===1 && --nextDock<=0 && !drone){
-            const active=!intro && !shazamBusy() && compressionTime<=0 && !item && stamina>=30 && pick(5)!==0;
-            if(!intro && item && nextDock>-4)return;
-            const upper=p.top>=74 && (p.bottom<74 || !!pick(2));
-            const state=intro?2:pick(3); // спит, включён или проследит за совой
-            p.dock={upper,on:state===1,watch:state===2,ram:nextRam};
-            if(active){
-                spawnPipeItem(p,'drone');
-                nextRam=!nextRam;
+        if(route.current===1 && !drone){
+            // Отсчёт между активациями идёт только вне погони. Предметы не заменяем.
+            nextActivation--;
+            const ready=nextActivation<=0 && !shazamBusy() && compressionTime<=0 && stamina>=30;
+            const active=ready && !item;
+            if((--nextDock<=0 && !ready) || active){
+                const upper=p.top>=74 && (p.bottom<74 || !!pick(2));
+                const state=firstDock?2:pick(3);
+                const kind=active?nextKind():kinds[decorPick(kinds.length)];
+                p.dock={upper,on:state===1,watch:state===2,kind};
+                if(active){
+                    spawnPipeItem(p,'drone');
+                    p.pickup.droneKind=kind;
+                    nextActivation=11+pick(5);
+                }
+                nextDock=4+decorPick(3);
+                firstDock=false;
             }
-            nextDock=intro?4+pick(3):active?14+pick(7):4+pick(4);
-            intro=false;
         }
         if(route.current===4 && --nextBird<=0 && !p.life?.monkey){
             p.toucans=flock();nextBird=9+pick(9);
@@ -109,7 +129,9 @@ const encounters = (() => {
         const p=pipes.find(p=>p.pickup===it);
         if(!p||!p.dock||drone||shazamBusy())return;
         p.dock.away=true;
-        drone={x:p.x+p.width/2,y:dockY(p,sq),ram:p.dock.ram,age:0,phase:'follow',left:85};
+        const kind=p.dock.kind;
+        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:85,
+            loot:1+Math.floor(getDifficultyIndex()/2),above:p.dock.upper?-1:1,offset:pick(29)-14};
         sound('wake');
     }
     function leave(d){d.phase='leave';d.left=42;d.target=null}
@@ -141,13 +163,17 @@ const encounters = (() => {
         }
         if(d.phase==='follow'){
             const k=1-Math.pow(.94,dt);
-            d.x+=(Math.min(width-45,owl.x+190)-d.x)*k;
-            d.y+=(Math.min(height-78,Math.max(84,owl.y-96+23*Math.sin(d.age*.047)))-d.y)*k;
+            d.x+=(Math.min(width-45,owl.x+184+d.offset+(d.kind==='thief'?18*Math.sin(d.age*.038):0))-d.x)*k;
+            d.y+=(Math.min(height-78,Math.max(84,owl.y+d.above*(d.ram?68:96)+23*Math.sin(d.age*.047)))-d.y)*k;
             if(blocked||d.age<54||d.age>465||d.x<owl.x+75)return;
-            const target=!d.stolen && items.find(it=>!it.collected && it.x>owl.x+122 && it.x<Math.min(width-20,owl.x+235)
-                && (['shield','slowmo','heart'].includes(it.type)||it.type==='stamina'&&stamina>55));
-            if(target){
-                d.target=target;d.phase='lift';d.left=32;sound('steal');return;
+            if(d.kind==='thief'){
+                if(d.left>0)return;
+                const target=items.find(it=>!it.collected && it.x>owl.x+122 && it.x<Math.min(width-20,owl.x+235)
+                    && (['shield','slowmo','heart','question'].includes(it.type)||it.type==='stamina'&&stamina>55));
+                if(target){
+                    d.target=target;d.phase='lift';d.left=32;sound('steal');
+                }
+                return;
             }
             if(d.left>0)return;
             // Не целимся, если к моменту атаки сова будет в узком проходе.
@@ -161,7 +187,9 @@ const encounters = (() => {
             if(!items.includes(it)||it.collected||(it.type==='stamina'&&stamina<=55)){leave(d);return}
             if(d.left<=0){
                 items.splice(items.indexOf(it),1);
-                d.stolen=true;d.target=null;d.phase='follow';d.left=45;
+                d.target=null;
+                if(--d.loot===0){leave(d);return}
+                d.phase='follow';d.left=45;
             }
             return;
         }

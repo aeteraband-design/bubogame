@@ -422,7 +422,7 @@ function paintWardrobeItem(canvas,slot,item,look) {
     if(slot==='trail'){
         paintFlapSample(g,item,0,0,1,.6,look.plumage);
     } else if (item.id==='bare'||item.id==='clear') {
-        const line='#c7a6eb';
+        const line=canvas.closest('#pfWin[data-tinted]') ? getComputedStyle(canvas).color : '#c7a6eb';
         const k=item.id==='bare' ? .94 : .99;
         g.scale(k,k);
         if (item.id==='bare') {
@@ -623,7 +623,7 @@ const personalWardrobe = (() => {
         root.setAttribute('aria-label','Гардероб');
         root.innerHTML=`
             <header><button type="button" class="closet-back win-back" aria-label="Назад в профиль"><i class="fa-solid fa-arrow-left"></i></button>Гардероб</header>
-            <div class="closet-stage"><img alt="" hidden><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="360" aria-label="Примерка"></canvas>
+            <div class="closet-stage"><img alt="" hidden><div class="closet-sky" aria-hidden="true"><span></span></div><canvas width="640" height="360" aria-label="Примерка"></canvas>
                 <strong></strong></div>
             <nav class="ru-nav" aria-label="Категории гардероба"><div class="ru-tabs" id="closetTabs">${Object.entries(tabs).map(([id,name])=>`<button class="ru-tab" data-slot="${id}">${lookTabLabel(id,name)}</button>`).join('')}</div></nav>
             <div class="closet-grid"></div>
@@ -812,7 +812,7 @@ const personalWardrobe = (() => {
         const active=dj?look.hat.tone||'auto':rimTone(look.glasses);
         const swatch=(key,name,color)=>`<button type="button" data-tone="${key}" aria-label="${name}"
             aria-pressed="${active===key}" title="${name}" style="--dye:${color}">
-            ${key==='auto'?'<i class="fa-solid fa-link"></i>':active===key?'✓':''}</button>`;
+            ${key==='auto'?'<i class="fa-solid fa-link"></i>':''}</button>`;
         panel.innerHTML=`<div><b>Цвет ${dj?'наушников':'оправы'}</b>
             <span>${active==='auto'?'В тон очкам':ACCESSORY_COLORS[active][0]}</span></div>
             <div class="dyes">${dj?swatch('auto','В тон очкам','#592698'):''}

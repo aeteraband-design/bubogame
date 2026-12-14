@@ -30,54 +30,58 @@ const visitorArt=(()=>{
         oval(x,y,r,r,g);ctx.globalAlpha=prev;
     }
     function robot(x,y,k,c,look,dy,fly,tilt=0,d=null){
-        const t=routeClock;
+        const t=routeClock,trim=c||DRONE_COLORS[d.kind];
         at(x,y,k,tilt,()=>{
-            const hull=grad(-15,31,'#ffb9bc','#fa4651','#9f132e','#4b1023');
+            const hull=grad(-15,31,'#f2fcff','#abbfd3','#586582','#252843');
             for(const s of [-1,1])at(0,0,s,0,()=>{
                 if(fly){
                     const h=7+sin(t*39)*2;
-                    oval(22,10,5,h,grad(3,14,'#ff183b','#ff143500'));
-                    oval(22,7,2.4,h*.65,'#ff707c');
-                    oval(22,-9,10,1.8,'#ff153e88');
-                    oval(22,-9,9*cos(t*42)**2+1,1.3,'#ff8591');
+                    oval(22,10,5,h,grad(3,14,trim,trim+'00'));
+                    oval(22,7,2.4,h*.65,'#fff4ef');
+                    oval(22,-9,10,1.8,trim+'88');
+                    oval(22,-9,9*cos(t*42)**2+1,1.3,'#e6f4ff');
                 }
                 box(14,-7,14,13,5,hull,ink,1.7);
-                box(18,-3,8,7,2,'#521325');box(20,-2,4,3,1,c||'#702437');
+                box(18,-3,8,7,2,'#222c49');box(20,-2,4,3,1,trim);
                 shape('M8 10L13 16H17',null,ink,3.8);
-                shape('M8 10L13 16H17',null,'#e83449',1.8);
+                shape('M8 10L13 16H17',null,trim,1.8);
             },1);
-            shape('M0 -12V-18',null,'#d33047',2.4);oval(0,-18,3,3,c||'#95132c',ink,1);
+            shape('M0 -12V-18',null,trim,2.4);oval(0,-18,3,3,trim,ink,1);
             box(-19,-14,38,28,12,hull,ink,1.8);
-            box(-16,-10,32,19,9,'#200b17','#a62135',1);
-            shape('M-12 -6Q-8 -10 6 -8',null,'#641c35',1.7);
+            box(-16,-10,32,19,9,'#080f21','#414965',1);
+            shape('M-12 -6Q-8 -10 6 -8',null,'#384568',1.7);
             const aim=d?.phase==='aim', attack=aim||d?.phase==='shot'||d?.phase==='dash';
             const focus=aim?easeLocal(1-d.left/(d.ram?47:34)+.18):attack?1:0;
             const blink=1-.87*Math.max(0,1-Math.abs(t%3.17-2.7)/.095);
             for(const s of [-1,1]){
                 const u=s*6.6+look*(2-focus),v=dy-.5;
                 if(!c){
-                    box(u-3.1,-1.2+sin(t*3)*.4,6.2,1.8,.85,'#a3273d');
+                    box(u-3.1,-1.2+sin(t*3)*.4,6.2,1.8,.85,'#49526a');
                     continue;
                 }
-                glow(u,v,7+2*focus,'#ff0025');
+                glow(u,v,7+2*focus,trim);
                 if(d?.target){
                     const r=3.5+.6*sin(t*20);
-                    oval(u,v,r,r,null,'#ff4151',1.8);
-                    oval(u,v,1.3,1.3,'#ff7180');
+                    oval(u,v,r,r,null,trim,1.8);
+                    oval(u,v,1.3,1.3,trim);
                 }else if(attack){
                     const angle=d.ram?.59:.26;
                     at(u,v,1,-s*angle*focus,()=>{
                         const w=5+focus*(d.ram?5:4),h=8.8-focus*(d.ram?3.5:5.7);
-                        box(-w/2,-h/2,w,h,1.4,'#ff203c');
-                        box(-w/2+1,-h/2+.5,w-2,1.3,.6,'#ff9da3');
+                        box(-w/2,-h/2,w,h,1.4,trim);
+                        box(-w/2+1,-h/2+.5,w-2,1.3,.6,'#fffbea');
                     });
                 }else{
                     const h=8.9*blink;
-                    box(u-2.6,v-h/2,5.2,h,2.4,'#ff2b43');
-                    if(h>4)box(u-1.6,v-h/2+.8,2.8,1.6,.8,'#ff9399');
+                    box(u-2.6,v-h/2,5.2,h,2.4,trim);
+                    if(h>4)box(u-1.6,v-h/2+.8,2.8,1.6,.8,'#ffffff');
                 }
             }
-            box(-5,10,10,2,1,c||'#811832');
+            if(d.ram||d.kind==='ram'){
+                shape('M-7 10L0 13L7 10',null,trim,2);
+            }else if(d.kind==='thief'){
+                for(let j=-1;j<=1;j++)oval(j*5,11,1.5,1.5,trim);
+            }else box(-5,10,10,2,1,trim);
         });
     }
     // Боковые двигатели совпадают с центрами болтов (±20, 50) у всех трёх башен.
@@ -85,12 +89,12 @@ const visitorArt=(()=>{
         const d=p.dock;
         if(d.away)return;
         const y=d.upper?top-50:bottom+50;
-        robot(c,y,20/22,d.on?CATEGORIES.drone.color:null,
-            d.watch?Math.tanh((owl.x-c-p.x)/60):0, d.watch?Math.tanh((owl.y-y)/60)*2:0,false);
+        robot(c,y,20/22,d.on?DRONE_COLORS[d.kind]:null,
+            d.watch?Math.tanh((owl.x-c-p.x)/60):0, d.watch?Math.tanh((owl.y-y)/60)*2:0,false,0,d);
     }
     function patrol(d){
         const shot=d.phase==='shot',rush=d.phase==='dash',t=routeClock;
-        const col=CATEGORIES.drone.color;
+        const col=DRONE_COLORS[d.kind];
         ctx.save();
         if(shot){
             const b=d.bolt;
@@ -110,10 +114,10 @@ const visitorArt=(()=>{
             const x=d.x+(d.target.x-d.x)*u,y=d.y+(d.target.y-d.y)*u;
             for(let i=0;i<8;i++){
                 const v=(t*2+i/8)%1;
-                oval(x+(d.x-x)*v+5*sin(v*15),y+(d.y-y)*v,2,2,'#ff485b');
+                oval(x+(d.x-x)*v+5*sin(v*15),y+(d.y-y)*v,2,2,col);
             }
         }
-        if(rush)at(d.x,d.y,1,Math.atan2(d.aim-d.fromY,owl.x-d.fromX),()=>{shape('M0 -10L-63 0L0 10Z','#ff173699')});
+        if(rush)at(d.x,d.y,1,Math.atan2(d.aim-d.fromY,owl.x-d.fromX),()=>{shape('M0 -10L-63 0L0 10Z',col+'99')});
         const look=d.target||owl;
         const eyeX=Math.tanh((look.x-d.x)/42),eyeY=Math.tanh((look.y-d.y)/42)*2;
         robot(d.x,d.y,1.04,col,eyeX,eyeY,true,rush?-.35:.07*sin(t*5),d);
@@ -197,8 +201,14 @@ const visitorArt=(()=>{
     // Сервисный люк расположен на корпусе, вдали от границы прохода.
     function repair(c,edge,v,dx){
         const t=routeClock+v.phase,sign=v.upper?-1:1;
-        const walk=easeLocal((dx-151)/130),hide=easeLocal((105-dx)/86);
-        const work=(1-walk)*(1-hide), lid=easeLocal((275-dx)/75)*(1-easeLocal((51-dx)/63));
+        const progress=easeLocal((300-dx)/400),job=v.job;
+        const cycle=progress*PI*(v.pace||1)+v.phase*.3;
+        const approach=easeLocal((dx-144)/126),depart=easeLocal((64-dx)/124);
+        const entering=job==='enter', exiting=job==='exit', patrol=job==='inspect';
+        const hide=entering?easeLocal((112-dx)/92):exiting?easeLocal((dx-140)/100):0;
+        const lid=entering?easeLocal((242-dx)/86)*(1-easeLocal((25-dx)/63)):exiting?easeLocal((302-dx)/62)*easeLocal((dx-44)/79):0;
+        const work=entering||exiting||patrol?0:(1-approach)*(1-depart);
+        const walk=1-work;
         at(c,edge+sign*104,v.side,0,()=>{
             box(-18,-16,36,32,5,'#4e5476',ink,2);
             box(-15,-13,30,26,3,'#15152b','#909abb',1);
@@ -212,8 +222,11 @@ const visitorArt=(()=>{
                 });
             }
             if(hide>=1)return;
-            const y=sign*(39*walk-23*work);
-            at(-7*work,y,1-.94*hide,.09*sin(t*9)*walk,()=>{
+            const y=sign*(patrol?-34+53*cos(cycle*1.7)
+                :entering?(38*approach-30*(1-approach))*(1-hide)
+                :exiting?-77*easeLocal((235-dx)/255)
+                :34*approach-23*work-81*depart);
+            at(-7*work+5*sin(cycle*2)*walk,y,1-.94*hide,.09*sin(t*9)*walk,()=>{
                 const yellow=grad(-13,24,'#fff5b4','#ffc042','#d8631e');
                 for(const s of [-1,1])at(0,0,s,0,()=>{
                     for(let i=0;i<2;i++)at(9,-3+7*i,1,.4*sin(t*22+i*PI+s)*walk,()=>{
@@ -234,7 +247,13 @@ const visitorArt=(()=>{
                     shape('M0 0L9 4L6 13',null,'#c3d7ec',2.4);
                     oval(9,4,3,3,'#ffb239',ink,1.3);
                     box(3.5,10,5,7,1.5,'#5e7091',ink,1);
-                    if(work>.9){
+                    if(job==='bolt' && work>.7){
+                        at(6,18,1,1.3*sin(t*9),()=>{
+                            oval(0,0,4,4,'#adbfd0',ink,1);
+                            box(-2.8,-.7,5.6,1.4,.6,ink);
+                            box(3,-1.3,6,2.6,1,'#ffb239',ink,.8);
+                        });
+                    }else if(job==='weld' && work>.7){
                         const flash=Math.max(0,sin(t*16));
                         glow(6,18,14,'#53e4ff',flash);
                         oval(6,18,2,2,'#eeffff');
@@ -412,7 +431,7 @@ const visitorArt=(()=>{
                 }
                 shape('M-46 -7L-24 -13L19 -14L36 -11L-26 -6Z','#fff');
                 shape('M-35 0L-21 1L-30 8M23 -1L31 -1L26 7','#67adce');
-                if(visit%2===0)seal(t,phase);
+                if(visit%2===0)seal(t,phase,Math.floor(visit/2));
                 else {
                     const beat=visit%6===1?AudioFX.flightBeat():null;
                     if(visit%4===1){
@@ -423,17 +442,22 @@ const visitorArt=(()=>{
             });
         },k);
     }
-    function seal(t,phase){
+    function seal(t,phase,visit){
+            const scene=visit%5,fish=scene===0||scene===3, gold=fish && visit%3===0 && visit!==0;
+            const jump=scene===2||scene===3, wave=scene===1||scene===2;
+            if(jump && phase<3.6)return;
+            const enter=jump?Math.min(1,(phase-3.6)/1.44):1;
+            const land=sin(enter*PI),greet=wave?easeLocal((phase-5.3)/.55)-easeLocal((phase-8.5)/.5):0;
             if(phase>12.85)return;
             const play=(phase-5.8)/1.24,arc=Math.max(0,Math.min(3,play))%1;
-            const lift=easeLocal((phase-5)/.65)-easeLocal((play-3.1)/.4);
-            const bite=easeLocal((play-2.78)/.19)-easeLocal((play-3.06)/.15);
+            const lift=fish?easeLocal((phase-5)/.65)-easeLocal((play-3.1)/.4):0;
+            const bite=fish?easeLocal((play-2.78)/.19)-easeLocal((play-3.06)/.15):0;
             const dive=easeLocal((phase-10.74)/1.35),leap=sin(dive*PI);
             const bounce=(1-lift)*1.2*sin(t*3)+lift*(3*cos(arc*2*PI+.58)-1);
             const edge='#25395f',clap=phase>9.9&&phase<10.7?sin((phase-9.9)*5*PI)*.5:0;
-            oval(0,-7,42*(1-dive)**3,4,'#38587959');
+            oval(0,-7,42*(1-dive)**3*enter,4,'#38587959');
             ctx.save();ctx.beginPath();ctx.rect(-148,-170,296,175);ctx.clip();
-            at(-3+87*dive,-10+96*dive*dive-31*leap,1,1.27*dive,()=>{
+            at(-3+87*dive-106*(1-enter),-10+96*dive*dive-31*leap+58*(1-enter)**3-30*land,1,1.27*dive-.55*land*cos(enter*PI),()=>{
                 const fur=grad(-41,42,'#e1f3ff','#abcbe0','#668bb8');
                 at(-25,-7,1,.15*sin(t*4),()=>{
                     shape('M6 -3Q-7 -16 -18 -14Q-25 -9 -12 -3C-26 -2 -27 8 -14 6Q-3 6 6 2','#88acd2',edge,1.6);
@@ -445,11 +469,14 @@ const visitorArt=(()=>{
                 shape('M-32 -10C-14 -8 -9 -23 -1 -30Q15 -43 26 -24C32 0 11 5 -11 1Q-23 0 -32 -6',fur,edge,1.6);
                 shape('M-16 -1Q3 0 7 -19L23 -21Q28 -1 9 1Q-2 2 -16 -1','#e3f3ff');
                 for(let i=0;i<5;i++)oval(-22+i*5,-7-i*1.6,1.8,1.25,'#537eab');
-                at(-3,-13,1,-clap-.28,()=>{
+                const finAngle=u=>!fish?-.28+greet*(2.45+.4*sin(t*9)):.83+.09*sin(u*3)-.32*easeLocal((u-4.28)/.36)
+                    +1.24*easeLocal((u-4.64)/.30)-2.03*easeLocal((u-4.94)/.65);
+                const tilt=.07*sin(t*3);
+                at(-3,-13,1,finAngle(phase)-clap,()=>{
                     shape('M-1 -3C-6 1 -10 14 -6 15C0 16 6 6 6 0',grad(0,14,'#adcde1','#7098c6'),edge,1.4);
                     shape('M-4 12L-1 7M-2 12L1 8',null,'#51759b',1);
                 });
-                at(13,-32+bounce,1,.07*sin(t*3),()=>{
+                at(13,-32+bounce,1,tilt,()=>{
                     shape('M-16 5C-21 -23 20 -24 17 2Q16 15 1 15Q-14 16 -16 5Z',grad(-16,31,'#eefbff','#bbd8ee','#82a4c7'),edge,1.5);
                     shape('M-11 -9Q-6 -15 3 -14',null,'#f9ffff',1.7);
                     ctx.translate(0,-7*lift);
@@ -468,19 +495,28 @@ const visitorArt=(()=>{
                         oval(0,8,5,5*bite,'#501f40',ink,1);
                         oval(0,8+3*bite,3,1.3*bite,'#fa8893');
                     }else shape('M0 5Q0 9 4 7M0 5Q0 9 -4 7',null,ink,1);
-                    // Точка касания следует за мордочкой, в конце третьего броска рыбка ныряет в рот.
-                    if(play>-.28&&play<3.12){
-                        const swallow=easeLocal((play-2.94)/.18), turn=easeLocal((play-2.46)/.51);
-                        const size=easeLocal((play+.28)/.26)*(1-swallow);
-                        const h=4*arc*(1-arc)*(play>2?47:38);
-                        at(6*(1-turn),-4-h+12*swallow,size,arc*2*PI+turn*PI/2,()=>{
-                            shape('M-7 0L-16 -6L-14 0L-16 6ZM-5 -3L-4 -8L3 -4','#409ede',ink,1);
-                            shape('M-10 0Q1 -11 11 0Q2 11 -10 0Z',grad(-5,10,'#2074cc','#70dcfa','#fff'),ink,1.3);
+                });
+                // До броска рыбка движется вместе с ластой, затем летит к носу по дуге.
+                if(fish && play<3.12){
+                    const launch=Math.max(0,Math.min(1,(phase-4.94)/.86));
+                    const swallow=easeLocal((play-2.94)/.18),turn=easeLocal((play-2.46)/.51);
+                    const h=4*arc*(1-arc)*(play>2?47:38);
+                    const noseX=1-2*turn,noseY=-3-h+11*swallow-7*lift;
+                    const x=13+noseX*cos(tilt)-noseY*sin(tilt);
+                    const y=-32+bounce+noseY*cos(tilt)+noseX*sin(tilt);
+                    const palm=Math.min(phase,4.94);
+                    const hand=finAngle(palm);
+                    const fromX=-3-5*cos(hand)-14*sin(hand),fromY=-17-5*sin(hand)+14*cos(hand);
+                    const fx=fromX+(x-fromX)*launch;
+                    const fy=fromY+(y-fromY)*launch-4*launch*(1-launch)*47;
+                    const roll=launch*2*PI+arc*2*PI+turn*PI/2+tilt*launch;
+                    at(fx,fy,1-swallow,roll,()=>{
+                            shape('M-7 0L-16 -6L-14 0L-16 6ZM-5 -3L-4 -8L3 -4',gold?'#EA7625':'#409ede',ink,1);
+                            shape('M-10 0Q1 -11 11 0Q2 11 -10 0Z',gold?grad(-5,10,'#D04C0F','#FFBF27','#FFF7B9'):grad(-5,10,'#2074cc','#70dcfa','#fff'),ink,1.3);
                             shape('M1 -4Q-2 1 1 4',null,'#f1ffff',1.3);
                             oval(5,-1,1.65,1.65,ink);
-                        });
-                    }
-                });
+                    });
+                }
             });
             ctx.restore();
             const r=(phase-11.53)/1.28;

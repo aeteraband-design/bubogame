@@ -59,7 +59,7 @@ const PF_SHORTER = [0, 5, 10, 15, 20, 30];
 function pfExtraPortions(k, r) { return r < 3 ? 0 : (k === 'drunk' && r >= 5 ? 2 : 1); }
 const PF_SK = [
     { k: 'cold', tier: 'minor', name: 'Стойкость', icon: 'fa-shield-heart', col: '#7DD3FC', short: 'Особые угощения всех карт', step: 'эффекты короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `эффекты −${PF_SHORTER[r]}%` },
-    { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Головокружение от напитков', step: 'головокружение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `головокружение −${PF_SHORTER[r]}%` },
+    { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Опьянение от напитков', step: 'опьянение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `опьянение −${PF_SHORTER[r]}%` },
     { k: 'food', tier: 'minor', name: 'Крепкий желудок', icon: 'fa-burger', col: '#FB923C', short: 'Переедание', step: 'переедание короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `переедание −${PF_SHORTER[r]}%` },
     { k: 'stam', tier: 'major', name: 'Выносливость', icon: 'fa-feather-pointed', col: '#22D3EE', short: 'Силы тратятся медленнее', step: 'Силы в полёте тратятся на 4% медленнее за ступень.', fx: r => `расход сил −${r * 4}%` },
     { k: 'shield', tier: 'major', name: 'Крепкий щит', icon: 'fa-shield-halved', col: '#4ADE80', short: 'Щит держится дольше', step: 'Щит держится на 1 секунду дольше за ступень.', fx: r => `щит +${r} с` },
@@ -290,7 +290,17 @@ function pfRecordAttemptLoss() {
 
 // В профиле и меню показываем экипированную сову без временных эффектов полёта.
 const PF_STYLE = { g: '168,85,247', c: '#A855F7', l: '#E9D5FF', s: '#5EEAD4' };
-function pfTheme(el) { if (!el) return; el.style.setProperty('--pfC', PF_STYLE.c); el.style.setProperty('--pfL', PF_STYLE.l); el.style.setProperty('--pfS', PF_STYLE.s); }
+function pfTheme(el) {
+    if (!el) return;
+    const coat=owlLook.plumage, [light,mid,dark,shine]=coat.colors;
+    const classic=coat.id==='classic';
+    el.toggleAttribute('data-tinted', !classic);
+    el.style.setProperty('--pfC', classic?PF_STYLE.c:mid);
+    el.style.setProperty('--pfL', classic?PF_STYLE.l:light);
+    el.style.setProperty('--pfS', classic?PF_STYLE.s:shine);
+    el.style.setProperty('--pfDark', dark);
+    el.style.setProperty('--pfInk', coat.ink);
+}
 function pfAvHTML(cls, extra) { return `<span class="pf-av ${cls || ''}" style="--g:${PF_STYLE.g}" ${extra || ''}><canvas></canvas></span>`; }
 // Рисуем петлю взмахов по частям с ограничением времени на кадр.
 const PF_FPS = 24;
@@ -482,7 +492,7 @@ function auRender() {
     const reg = auMode === 'reg';
     const tw = [[-44, -30, 8, 0], [46, -10, 7, .9], [38, 34, 6, 1.7]].map(([x, y, s, d]) => `<i class="pf-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
     auRoot.innerHTML = `<div id="authWin" style="--pfC:${PF_STYLE.c};--pfL:${PF_STYLE.l};--pfS:${PF_STYLE.s}">
-        <div class="au-emb">${pfAvHTML('round')}<div class="pf-ring"></div>${tw}</div>
+        <div class="au-emb">${pfAvHTML('round', 'data-k="1.34"')}<div class="pf-ring"></div>${tw}</div>
         <div class="pf-title"><b>${reg ? 'НОВЫЙ ИГРОК' : 'ВХОД'}</b><span>${reg ? 'Начни с классической совы. В полётах зарабатывай монеты и открывай новые облики.' : 'Войди в свой профиль совы'}</span></div>
         <div class="pf-fields">
             ${reg ? `<label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="auNick" type="text" maxlength="16" placeholder="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label>` : ''}
@@ -704,16 +714,28 @@ function pfFeedback(reward = false) {
     if (reward) Haptics.powerup();
     else Haptics.vibrate(18);
 }
+function pfFitHeroNick() {
+    const nick=document.querySelector('#pfHero .pf-nick');
+    if (!nick?.clientWidth) return;
+    nick.style.fontSize='';
+    for (let size=20; size>=15 && nick.scrollWidth>nick.clientWidth; size--)
+        nick.style.fontSize=size+'px';
+}
+window.addEventListener('resize',pfFitHeroNick);
 function pfRenderHero() {
     const h = document.getElementById('pfHero'); const p = pfGet(); if (!h || !p) return;
     pfTheme(document.getElementById('pfWin'));
     const info = pfLvInfo(PG.xp), max = info.L >= PF_LV_MAX;
     const tw = [[-40, -32, 7, 0], [42, -22, 6, 1.1], [36, 34, 5, .5]].map(([x, y, s, d]) => `<i class="pf-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
-    h.innerHTML = `<div class="pf-hav" data-pf="tab:prof" title="Открыть профиль">${pfAvHTML('round')}<div class="pf-ring"></div>${tw}</div>
+    h.innerHTML = `<div class="pf-hav" data-pf="tab:prof" title="Открыть профиль">${pfAvHTML('round', 'data-k="1.34"')}<div class="pf-ring"></div>${tw}</div>
         <div class="pf-hinfo"><div class="pf-nick">${pfEsc(p.nick)}</div>
-            <div class="pf-lvrow"><span class="pf-lvl">УРОВЕНЬ ${info.L}</span><span class="pf-xpn">${max ? 'максимум' : `${info.cur} / ${info.need} опыта`}</span></div>
-            <div class="pf-xpbar"><i style="width:${info.pct}%"></i></div>
-            <button type="button" class="pf-ptschip${PG.pts > 0 ? '' : ' hidden'}" data-pf="tab:skills"><i class="fa-solid fa-graduation-cap"></i>${PG.pts} ${pfPl(PG.pts, ['очко', 'очка', 'очков'])} обучения</button></div>`;
+            <div class="pf-lvrow">
+                <span class="pf-lvl">УРОВЕНЬ ${info.L}</span>
+                <span class="pf-xpn" aria-label="Опыт">${max ? 'максимум' : `${info.cur} / ${info.need}`}</span>
+                <button type="button" class="pf-ptschip${PG.pts > 0 ? '' : ' hidden'}" data-pf="tab:skills" aria-label="Очки обучения, ${PG.pts}"><i class="fa-solid fa-graduation-cap"></i>${PG.pts}</button>
+            </div>
+            <div class="pf-xpbar"><i style="width:${info.pct}%"></i></div></div>`;
+    pfFitHeroNick();
     pfPaintAll(h);
     pfRenderTabs();
 }
@@ -764,7 +786,7 @@ function pfSkillInfo(key) {
     pfSure = null;
     const desc = {
         cold:'Защищает от особых угощений всех шести карт. С третьей ступени до эффекта можно взять ещё одну порцию. На пятой взмахи на морозе сильнее, двойные взмахи реже, пчёлы не отнимают сердце, галлюцинации слабее, а миражи исчезают раньше. Лёд раскалывается за три тапа вместо пяти.',
-        drunk:'Обычные напитки складываются. В таблице показано, после какого напитка закружится голова и на сколько секунд. Дождь и снег ускоряют восстановление.',
+        drunk:'Обычные напитки складываются. В таблице показано, после какого напитка наступит опьянение и на сколько секунд. Дождь и снег ускоряют восстановление.',
         food:'Обычная еда даёт одну порцию, яблоко — половину. В таблице показано, после какой порции начнётся переедание и как долго оно продлится.',
         stam:'Сова медленнее теряет силы в полёте. Стоимость одного взмаха остаётся прежней.',
         coins:'Больше монет за находки в полёте. Доли монеты копятся до целой.',
@@ -800,8 +822,8 @@ function pfRenderPane() {
     const p = pfGet() || {};
     let h = '';
     if (pfTab === 'owl') {
-        let lv = 3, ml = 3, st = 100, ms = 100, at = 0, sc = 0, th = 0, tt = 120, dn = '', dc = '#4ADE80';
-        try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = getTotalCollectedThemes(); tt = TOTAL_THEMES; const d = getDifficultyMultipliers(); dn = d.level; dc = d.color || dc; } catch (e) {}
+        let lv = 3, ml = 3, st = 100, ms = 100, at = 0, sc = 0, th = 0, tt = 120;
+        try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = getTotalCollectedThemes(); tt = TOTAL_THEMES; } catch (e) {}
         const lvTxt = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
         h += `<div class="pf-cards">`
             + pfCard('fa-heart', '#F43F5E', `${lvTxt(lv)} / ${lvTxt(ml)}`, 'Жизни', 'shop')
@@ -809,9 +831,8 @@ function pfRenderPane() {
             + pfCard('fa-rotate-right', '#FE7600', at, 'Попытки', 'shop')
             + pfCard('fa-coins', '#FFC53D', pfFmt(coinsGet()), 'Монеты', 'quiz')
             + pfCard('fa-circle-question', '#FE7600', pfFmt(sc), 'Вопросов сегодня')
-            + pfCard('fa-layer-group', '#A855F7', `${th} / ${tt}`, 'Вопросы в теме')
+            + pfCard('fa-layer-group', 'var(--pf-highlight,#A855F7)', `${th} / ${tt}`, 'Вопросы в теме')
             + `</div>`;
-        if (dn) h += `<div class="pf-cards" style="grid-template-columns:1fr">${pfCard('fa-gauge-high', dc, dn, 'Сложность сейчас')}</div>`;
         let inv = '';
         try { inv = INV_TYPES.map(t => { const n = invCount(t.key); return `<div class="pf-ii${n ? '' : ' zero'}" style="--c:${t.col}"><i class="fa-solid ${t.icon}"></i>${n}</div>`; }).join(''); } catch (e) {}
         if (inv) h += `<div class="pf-sec" style="--c:#4ADE80"><i class="fa-solid fa-box-open"></i>Запас эффектов</div><div class="pf-inv">${inv}</div>`;
@@ -852,22 +873,22 @@ function pfRenderPane() {
             + pfStatTile('fa-dice','#FFC53D','Золотых вращений в запасе',goldMonth().stock+' / '+goldLimit())
             + pfStatTile('fa-calendar','#FFC53D','Получено за месяц',route.gold.topics.length+' / 24')
             + pfStatTile('fa-dice','#FFC53D','Использовано за месяц',route.gold.spent)
-            + pfStatTile('fa-layer-group','#C084FC','Моя подборка',PG.lvl>=10?'Доступна':'С 10-го уровня')
+            + pfStatTile('fa-layer-group','var(--pf-icon,#C084FC)','Моя подборка',PG.lvl>=10?'Доступна':'С 10-го уровня')
             + pfStatTile('fa-clock','#38BDF8','Перерыв в викторине',PG.lvl>=20?'2 часа':'3 часа<small class="pf-break-note">С 20-го уровня — 2 ч</small>')
-            + pfStatTile('fa-bolt', '#C084FC', 'Опыта всего', pfFmt(PG.xp))
+            + pfStatTile('fa-bolt', 'var(--pf-icon,#C084FC)', 'Опыта всего', pfFmt(PG.xp))
             + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp) + ' / ' + PF_XP.flightLimit)
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz) + ' / ' + pfQuizLimit())
             + pfStatTile('fa-coins', '#FFC53D', 'Монеты за знаки вопроса сегодня', daily.bonusCoins + ' / ' + PF_THEME_BONUS.dailyLimit)
             + pfStatTile('fa-circle-question', '#FE7600', 'Вопросов собрано', pfFmt(PS.q))
             + pfStatTile('fa-trophy', '#FACC15', 'Рекорд знаков за день', pfFmt(PS.best))
-            + pfStatTile('fa-layer-group', '#A855F7', 'Открыто тем', FLIGHT_TOPICS.filter(topicAvailable).length+' / '+FLIGHT_TOPICS.length)
+            + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Открыто тем', FLIGHT_TOPICS.filter(topicAvailable).length+' / '+FLIGHT_TOPICS.length)
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
             + pfStatTile('fa-rotate-right', '#FB923C', 'Попыток сыграно', pfFmt(PS.att))
             + pfStatTile('fa-coins', '#FFC53D', 'Монет заработано', pfFmt(PS.coins))
             + pfStatTile('fa-comments', '#38BDF8', 'Вопросы дня: верно', `${pfFmt(PS.qzOk)} из ${pfFmt(PS.qzAll)}`)
             + pfStatTile('fa-clock', '#5EEAD4', 'Время в полёте', hh ? `${hh} ч ${mm} мин` : `${mm} мин`)
             + pfStatTile('fa-calendar', '#F472B6', 'Дней в игре', pfFmt(PS.days))
-            + pfStatTile('fa-feather', '#E9D5FF', 'В игре с', since)
+            + pfStatTile('fa-feather', 'var(--pf-label,#E9D5FF)', 'В игре с', since)
             + `</div>`;
     } else {
         const vk = !!BuboStorage.activeVkId;
@@ -988,10 +1009,12 @@ function openProfile(tab) {
     pfRenderHero(); pfRenderPane();
     document.getElementById('pfWin').scrollTop = 0;
     pfAnimOpen(pr);
+    AudioFX.setMode('profile', {fade:true});
 }
 function closeProfile() {
     if (!pfRoot || pfRoot.classList.contains('hidden') || pfClosing) return;
     personalWardrobe.close();
+    if ((AudioFX._pendMode || AudioFX.mode) === 'profile') AudioFX.setMode('menu', {fade:true});
     pfClosing = true; pfSure = null;
     pfRoot.classList.add('closing');   // меню проявляется сразу, пока окно сворачивается в плашку
     pfPlateSync();

@@ -33,7 +33,7 @@ function createRouteEffects(preview=false){
  function planSwarm(level=getDifficultyIndex()){
     const count=5+level;
     swarmSize=6+Math.floor(level/2);
-    stingForce=1.52+.09*level;
+    stingForce=(1.52+.09*level)*1.12;
     bites=0;
     orbitShield=shieldTime>0?1:0;
     const start=.17-.016*level;
@@ -149,7 +149,8 @@ function createRouteEffects(preview=false){
     const k=active();
     if(k===1){
        // Новый тап заменяет незавершённый дополнительный взмах.
-       kick=rng()<(master()?.24:.4)?15:0;
+       const chance=(.20+.05*getDifficultyIndex())*(master()?.6:1);
+       kick=rng()<chance?15:0;
     }
     if(k===4)owl.vy*=1+(master()?.22:.35)*sin(age()*3.05);
  }
@@ -173,20 +174,31 @@ function createRouteEffects(preview=false){
     advanceSwarm(elapsed,dt);
     if(!left)finish();
  }
- function danger(type){
-    if(tutorialSession || shazamBusy())return false;
-    if(type==='icecream')return iceCreamCount+1>=FREEZE_TRIGGER+skTrig('cold');
-    if(type==='drink'||type==='mocktail')return drinkCount+1>=DRUNK_TRIGGER+skTrig('drunk');
-    const portion=CATEGORIES[type]?.portion;
-    return !!portion && foodPortions+portion>=OVEREAT_TRIGGER+skTrig('food');
+ // Оцениваем именно следующий предмет: две половинки еды дают порцию.
+ function warningStage(type){
+    if(tutorialSession || shazamBusy())return 0;
+    let count,limit,portion=1;
+    if(type==='icecream'){
+       count=iceCreamCount;limit=FREEZE_TRIGGER+skTrig('cold');
+    }else if(type==='drink'||type==='mocktail'){
+       count=drinkCount;limit=DRUNK_TRIGGER+skTrig('drunk');
+    }else{
+       portion=CATEGORIES[type]?.portion;
+       if(!portion)return 0;
+       count=foodPortions;limit=OVEREAT_TRIGGER+skTrig('food');
+    }
+    if(count+portion>=limit)return 3;
+    return count>=(limit-portion)/2?2:1;
  }
+ function danger(type){return warningStage(type)===3}
  function warning(color,phase,type){
-    if(!danger(type))return;
+    const n=warningStage(type);
+    if(!n)return;
     const t=frame*.048+phase;
     ctx.save();ctx.shadowBlur=0;ctx.lineWidth=1.6;ctx.strokeStyle=color;ctx.lineCap='round';
-    ctx.globalAlpha*=.55+.25*sin(t*2);
-    for(let i=0;i<3;i++){
-       const a=t+i*PI*2/3;
+    ctx.globalAlpha*=n===3?.62+.26*sin(t*2):n===2?.55:.39;
+    for(let i=0;i<n;i++){
+       const a=t+i*PI*2/n;
        ctx.beginPath();ctx.arc(0,0,30+sin(t*2),a,a+.9);ctx.stroke();
     }
     ctx.restore();
@@ -416,9 +428,17 @@ function createRouteEffects(preview=false){
        ctx.restore();
     }
  }
- return {show,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ // Короткий отскок от точки укуса. Боковое смещение не меняет столкновения с трубами.
+ function applyRecoil(){
+    if(id!==3||pulse<=0)return;
+    const bite=attacks[stings-1];
+    if(bite.blocked)return;
+    const k=sin((17-pulse)*PI/17);
+    ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
+ }
+ return {show,applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
-    get startled(){return id===1||pulse>0},
-    get recoil(){return id===3&&pulse>0&&!attacks[stings-1].blocked?attacks[stings-1].dir*sin((17-pulse)*PI/17)*3:0}};
+    get startled(){return id===1||pulse>0}
+ };
 }
 let routeEffects=createRouteEffects();

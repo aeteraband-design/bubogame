@@ -1,23 +1,23 @@
 #pfWin .pf-tab[data-pf="tab:awards"]:not(.on) .pf-dot {background:#ffc359;color:#381344;box-shadow:0 0 7px #ffc35969}
 .goals-nav button b {width:5px;height:5px;border-radius:50%;background:#ffc359;box-shadow:0 0 6px #ffac40;flex:none}
 .goals-body {display:flex;flex-direction:column;gap:9px}
-.goals-heading {display:flex;justify-content:space-between;align-items:center;margin:2px;color:#d9c4ff;font:800 13px/1.25 Onest,sans-serif}
+.goals-heading {display:flex;justify-content:space-between;align-items:center;margin:2px;color:var(--pf-soft,#d9c4ff);font:800 13px/1.25 Onest,sans-serif}
 .goals-heading b {font-weight:800;font-size:12px;color:#fff}
 .goal-card {
     display:grid;grid-template-columns:38px minmax(0,1fr) 76px;align-items:center;gap:11px;
     padding:13px 10px 13px 12px;border-radius:16px;border:1px solid #9966ed50;background:#110525a6;
     border-color:color-mix(in srgb,var(--ink) 32%,transparent);
-    background:linear-gradient(110deg,color-mix(in srgb,var(--ink) 13%,transparent),transparent 80%),#110525a6;
+    background:linear-gradient(110deg,color-mix(in srgb,var(--ink) 13%,transparent),transparent 80%),var(--pf-goal,#110525a6);
 }
 .goal-icon {
     width:100%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;container-type:inline-size;
     color:var(--ink);font-size:18px;border:1px solid currentColor;box-sizing:border-box;
     background:color-mix(in srgb,var(--ink) 12%,transparent);border-color:color-mix(in srgb,var(--ink) 44%,transparent);
 }
-.goal-copy {display:grid;gap:4px;font:700 11.5px/1.28 Onest,sans-serif;color:#d9cdee}
+.goal-copy {display:grid;gap:4px;font:700 11.5px/1.28 Onest,sans-serif;color:var(--pf-label,#d9cdee)}
 .goal-copy strong {font-size:14px;line-height:1.15;font-weight:900;color:#fff}
 .goal-progress {display:flex;gap:8px;align-items:center;font-size:11px;color:var(--ink);font-weight:800}
-.goal-progress span {flex:auto;height:5px;border-radius:8px;background:#aa81dd38}
+.goal-progress span {flex:auto;height:5px;border-radius:8px;background:var(--pf-track,#aa81dd38)}
 .goal-progress i {display:block;border-radius:8px;height:100%;background:var(--ink)}
 .goal-prize {display:grid;gap:6px;justify-items:center;color:#ffcb60;font:900 14px/1.15 Onest,sans-serif}
 .goal-prize span,.goal-prize small {display:flex;align-items:center;gap:5px}
@@ -30,7 +30,7 @@
 }
 .goal-prize button:active {transform:scale(.97)}
 .goal-card.done .goal-prize small {display:flex;align-items:center;min-height:33px}
-.goal-card.done .goal-prize span {color:#cebbe4}
+.goal-card.done .goal-prize span {color:var(--pf-soft,#cebbe4)}
 @media (max-width:360px) {
     .goal-card {grid-template-columns:30px minmax(0,1fr) 65px;gap:8px;padding:10px 7px}
     .goal-copy {font-size:11px}

@@ -550,7 +550,7 @@ function buffKeyForLabel(t) {
     if (/^Водонапор \d+с$/i.test(t)) return 'water';
     if (/переели/i.test(t)) return 'overeat';
     if (/замёрзли|замерзли/i.test(t)) return 'freeze';
-    if (/голова кружится/i.test(t)) return 'drunk';
+    if (/вы опьянели/i.test(t)) return 'drunk';
     return null;
 }
 function sendTagToTimer(tag, key) {
@@ -687,7 +687,7 @@ function updateBuffHUD() {
     }
     if (drunkTime > 0) {
         activeBuffs.push({
-            key: 'drunk', left: drunkTime, text: `${tutorialSession ? "ОПЬЯНЕНИЕ" : "ГОЛОВОКРУЖЕНИЕ"}: ${Math.ceil(drunkTime / 60)}с`,
+            key: 'drunk', left: drunkTime, text: `ОПЬЯНЕНИЕ: ${Math.ceil(drunkTime / 60)}с`,
             color: '#2DD4BF',
             icon: 'fa-martini-glass-citrus'
         });
@@ -818,7 +818,7 @@ function registerDrink(tutorialDemo = false) {
         drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
         AudioFX.playDrunk();
         Haptics.powerup();
-        return { target: 'other', text: 'Голова кружится!', color: '#2DD4BF', icon: 'fa-face-dizzy' };
+        return { target: 'other', text: 'Вы опьянели!', color: '#2DD4BF', icon: 'fa-face-dizzy' };
     }
     return null;
 }
