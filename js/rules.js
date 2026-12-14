@@ -40,6 +40,8 @@ function syncSectionTabs(list, smooth = false) {
             });
         }
         nav.addEventListener('wheel', e => {
+            // В правилах вертикальное колесо листает текст даже над вкладками.
+            if (panel.id === 'rlWin' && panel.scrollHeight > panel.clientHeight && !e.shiftKey) return;
             if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX)>=Math.abs(e.deltaY) || list.scrollWidth-list.clientWidth<=2) return;
             e.preventDefault();
             list.scrollLeft += e.deltaY * (e.deltaMode===1 ? 18 : e.deltaMode===2 ? list.clientWidth : 1);
@@ -288,6 +290,27 @@ function syncPinnedTabs(panel) {
         e.stopPropagation();
         selectTab(button.dataset.ruTab, true);
     });
+    // При нативной прокрутке браузер сам пришлёт pointercancel.
+    // Мышью и в WebView без нативного жеста текст можно двигать за любую строку.
+    let drag = null;
+    win.addEventListener('pointerdown', e => {
+        if (!e.isPrimary || e.button !== 0 || e.target.closest('button, summary, .ru-nav')) return;
+        if (win.scrollHeight <= win.clientHeight) return;
+        drag = { id:e.pointerId, y:e.clientY, top:win.scrollTop,
+            scale:win.getBoundingClientRect().height / win.offsetHeight };
+        win.setPointerCapture(e.pointerId);
+    });
+    win.addEventListener('pointermove', e => {
+        if (drag?.id !== e.pointerId) return;
+        const dy = drag.y - e.clientY;
+        if (!drag.started && Math.abs(dy) < 10) return;
+        drag.started = true;
+        win.scrollTop = drag.top + dy / drag.scale;
+    });
+    win.addEventListener('lostpointercapture', e => {
+        if (drag?.id === e.pointerId) drag = null;
+    });
+
     const footer = win.querySelector('.ru-btns');
     paneEl.addEventListener('toggle', e => {
         if (e.target.open && e.target.getBoundingClientRect().bottom > Math.min(footer.getBoundingClientRect().top, win.getBoundingClientRect().bottom))
