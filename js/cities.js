@@ -17,7 +17,7 @@ CITY_CATALOG.jungle = {id:'jungle', name:'Ночные джунгли', scene:'j
 CITY_CATALOG.desert = {id:'desert', name:'Ночная пустыня', scene:'desert', color:'#FFCB82', shade:'#A74827', icon:'mountain-sun', rate:.8};
 const CITIES = [
     {...CITY_CATALOG.city, topics:['kino','series','music','transport']},
-    {...CITY_CATALOG.harbour, park:true, name:'Парк будущего', color:'#D5BAFF', topics:['cartoons','games','memes','humor']},
+    {...CITY_CATALOG.harbour, park:true, name:'Парк будущего', color:'#D5BAFF', shade:'#6042B5', topics:['cartoons','games','memes','humor']},
     {...CITY_CATALOG.north, topics:['space','phys','chem','math']},
     {...CITY_CATALOG.forest, topics:['lit','russian','art','hp']},
     {...CITY_CATALOG.jungle, topics:['nature','geo','sport','food']},

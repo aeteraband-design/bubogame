@@ -126,6 +126,7 @@ function drawInfiniteFeather(g, color, glow) {
 
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) {
+    if (item.collected && item.type==='icecream' && routeEffects.locked()) return;
     ctx.save();
     ctx.translate(item.x, item.y);
 
@@ -140,7 +141,7 @@ function drawToken(item) {
     // взятый значок доигрывает анимацию тем же видом, что был до подбора (иначе на миг мелькала обычная иконка ускорения)
     const shzCharged = item.type === 'speedup' && (item.__forceShz || (item.collected ? !!item.__shzLatch : (item.__shzLatch = typeof shazamNextCharged === 'function' && shazamNextCharged())));
     const cat = shzCharged ? SHZ_TOKEN :
-        (tutorialSession && item.type === 'tutorialFinish') ? TUTORIAL_FINISH_TOKEN : (CATEGORIES[item.type] || CATEGORIES.question);
+        (tutorialSession && item.type === 'tutorialFinish') ? TUTORIAL_FINISH_TOKEN : (routeFood.get(item.type) || CATEGORIES.question);
     const col = cat.color;
     const isThematic = TOKEN_THEMATIC.has(item.type);
 
@@ -166,9 +167,9 @@ function drawToken(item) {
                 return `rgb(${r},${g},${b})`;
             };
             const bgGrad = g.createRadialGradient(-rad * .28, -rad * .39, 0, 0, 0, rad);
-            bgGrad.addColorStop(0, tone(.34, 6, 3, 18));
-            bgGrad.addColorStop(.64, tone(.19, 6, 2, 14));
-            bgGrad.addColorStop(1, tone(.09, 6, 2, 12));
+            bgGrad.addColorStop(0, tone(.24, 6, 3, 18));
+            bgGrad.addColorStop(.64, tone(.13, 6, 2, 14));
+            bgGrad.addColorStop(1, tone(.065, 6, 2, 12));
             g.fillStyle = bgGrad;
             g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill();
             g.lineWidth = 2.0;
@@ -200,8 +201,17 @@ function drawToken(item) {
     }
 
     ctx.save();
+    if (item.type==='icecream' && !item.collected) routeEffects.warning(col,item.floatOffset||0);
     tiApplyGentle(ctx, item);   // иконка и её эффекты слегка покачиваются вместе
-    if (item.type === 'compress') {
+    if (cat.id && (item.type==='drink'||item.type==='mocktail'||cat.id==='volt')) routeFood.drinkMotion(cat,frame+(item.floatOffset||0)*60);
+    if (cat.paths) {
+        const spr = tokSprite('food|'+cat.id+'|'+devR+'|'+lowQ,devR,23,23,g=>{
+            if (!lowQ) { g.shadowBlur=8; g.shadowColor=col; }
+            routeFood.paint(g,cat);
+        });
+        ctx.shadowBlur=0;
+        ctx.drawImage(spr.c,spr.x,spr.y,spr.w,spr.h);
+    } else if (item.type === 'compress') {
         ctx.save();
         ctx.strokeStyle = col;
         ctx.fillStyle = col;
@@ -242,7 +252,7 @@ function drawToken(item) {
             ctx.drawImage(spr.c, spr.x, spr.y, spr.w, spr.h);
         } else drawInfiniteFeather(ctx, col, false);
     } else {
-        const oc = TOKEN_OPTICAL[item.type];
+        const oc = cat.id ? [0,-.7] : TOKEN_OPTICAL[item.type];
         ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));
         if (cat.faClass === 'fa-basketball') ctx.scale(1.09, 1.09);
         ctx.shadowBlur = 10;   // сама иконка подсвечена чуть сильнее
@@ -320,7 +330,7 @@ function drawToken(item) {
             }
             ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.shadowBlur = 10;
         }
-        if (item.type === 'drink' || item.type === 'mocktail') {
+        if ((item.type === 'drink' || item.type === 'mocktail') && !cat.id) {
             const ph = item.floatOffset || 0, n = gfxQuality === 'low' ? 3 : 6;
             ctx.shadowBlur = 0;
             // аккуратный блеск только на самой иконке бокала

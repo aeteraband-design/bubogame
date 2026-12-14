@@ -12,7 +12,10 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
     </div>
     <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><p id="cityHint"></p>
     <div id="cityList" aria-label="Карты" role="group"></div>
-    <button id="cityContinue" class="btn-bubo"></button>
+    <div class="city-actions">
+        <button id="cityTopicsBtn" type="button"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Темы</button>
+        <button id="cityContinue" type="button" class="btn-bubo"></button>
+    </div>
 </section>`;
 document.getElementById('gameContainer').appendChild(cityModal);
 // Один небольшой статичный снимок на город, включая повторные открытия и смену масштаба.
@@ -179,15 +182,15 @@ function syncCityChoice(){
     const hint=document.getElementById('cityHint');
     hint.textContent=route.pending ? 'Заверши получение награды, чтобы продолжить.' :
         isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы сохранятся.' :
-        route.unlocked===CITIES.length-1 ? 'Все карты открыты. Выбери карту, а затем тему в меню.' :
-        'Пройди одну тему и забери приз или сохрани золотое вращение.';
+        route.unlocked===CITIES.length-1 ? '' :
+        'Пройди одну тему и забери приз\nили сохрани золотое вращение.';
     for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){
         card.setAttribute('aria-pressed',String(Number(card.dataset.city)===cityChoice));
     }
     const action=document.getElementById('cityContinue');
+    document.getElementById('cityTopicsBtn').hidden=route.pending;
     action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
-        cityChoice===route.current ? '<i class="fa-solid fa-house"></i>В меню' :
-        '<i class="fa-solid fa-location-dot"></i>Выбрать карту';
+        '<i class="fa-solid fa-play" aria-hidden="true"></i><span>Играть<small>'+qzTheme(selectedTopic(cityChoice)).name+'</small></span>';
 }
 cityButton.addEventListener('click',e=>{ e.stopPropagation();openCities(); });
 for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event,e=>e.stopPropagation());
@@ -207,9 +210,18 @@ cityModal.addEventListener('click',e=>{
         return;
     }
     if(card && !card.disabled) { cityChoice=Number(card.dataset.city);syncCityChoice();return; }
+    if(e.target.closest('#cityTopicsBtn') && !route.pending) {
+        chooseCity(cityChoice);
+        syncCityMenu();
+        if(restoreFocus)topicChoices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+        return;
+    }
     if(e.target.closest('#cityContinue')) {
         if(route.pending) {closeCities();openRoulette({});}
-        else chooseCity(cityChoice, restoreFocus);
+        else if(cityChoice<=route.unlocked && !gameActive){
+            chooseCity(cityChoice);
+            if(route.current===cityChoice)startOrResumeFlight();
+        }
     }
 });
 syncCityMenu();
@@ -221,6 +233,7 @@ const CITY_LETTERS = {
     Б:'M0 0H28V8H10V13H16Q31 13 31 25Q31 38 16 38H0ZM10 21V30H15Q21 30 21 25Q21 21 15 21Z',
     М:'M0 0H12L20 20L28 0H40V38H30V17L24 33H16L10 17V38H0Z',
     Ж:'M0 0H11L19 14V0H29V14L37 0H48L37 18L49 38H37L29 23V38H19V23L11 38H-1L11 18Z',
+    Щ:'M0 0H10V29H17V0H27V29H34V0H44V29H48V44H39V38H0Z',
     Ц:'M0 0H10V29H21V0H31V29H35V44H26V38H0Z',
     К:'M0 0H10V15L20 0H32L19 18L33 38H20L10 23V38H0Z',
     Ю:'M0 0H10V14H14Q15 -1 30 -1Q46 -1 46 19Q46 39 30 39Q15 39 14 23H10V38H0ZM24 19Q24 30 30 30Q36 30 36 19Q36 8 30 8Q24 8 24 19Z',
@@ -245,7 +258,7 @@ const CITY_LETTERS = {
 };
 function cityLettering(i) {
     const city=CITIES[i], words=city.name.toUpperCase().split(' ');
-    const widths={Т:32,М:40,Ж:49,Ц:35,К:33,Ю:46,"-":17,Ы:39,Г:27,Д:38,Л:34,У:33,А:35,Е:28};
+    const widths={Т:32,М:40,Ж:49,Щ:48,Ц:35,К:33,Ю:46,"-":17,Ы:39,Г:27,Д:38,Л:34,У:33,А:35,Е:28};
     const lines=words.map((word,row)=>{
         let x=0;
         const paths=[...word].map(ch=>{

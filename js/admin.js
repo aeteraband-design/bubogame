@@ -13,7 +13,7 @@
         { id: 'test', name: 'Тест', icon: 'fa-flask' },
         { id: 'food', name: 'Еда', icon: 'fa-burger' },
         { id: 'drinks', name: 'Напитки', icon: 'fa-martini-glass-citrus' },
-        { id: 'cold', name: 'Холод', icon: 'fa-snowflake' },
+        { id: 'cold', name: 'Особые', icon: 'fa-shield-heart' },
         { id: 'bonus', name: 'Бонусы', icon: 'fa-star' }
     ];
     const ROWS = {
@@ -23,11 +23,11 @@
             rowDef('overeatSec', 'Длительность', '', 'fa-stopwatch', '#FDBA74', unitSec)
         ],
         drinks: [
-            rowDef('drunkEvery', 'До опьянения', '', 'fa-martini-glass-citrus', '#2DD4BF', (n) => ruPlural(n, ['напиток', 'напитка', 'напитков'])),
+            rowDef('drunkEvery', 'До головокружения', '', 'fa-martini-glass-citrus', '#2DD4BF', (n) => ruPlural(n, ['напиток', 'напитка', 'напитков'])),
             rowDef('drunkSec', 'Длительность', '', 'fa-stopwatch', '#5EEAD4', unitSec)
         ],
         cold: [
-            rowDef('freezeEvery', 'До заморозки', '', 'fa-ice-cream', '#B5E4FF', (n) => ruPlural(n, ['порция мороженого', 'порции мороженого', 'порций мороженого'])),
+            rowDef('freezeEvery', 'До эффекта', '', 'fa-ice-cream', '#B5E4FF', (n) => ruPlural(n, ['порция', 'порции', 'порций'])),
             rowDef('freezeSec', 'Длительность', '', 'fa-snowflake', '#E3F5FF', unitSec)
         ],
         bonus: [
@@ -68,7 +68,7 @@
     // ===== Вкладка «Тест»: сова на звёздном небе — накидываем эффекты (можно несколько сразу) и смотрим, как она выглядит в игре =====
     // Рисуется настоящими функциями игры (owl.draw, drawFrozenOwl, звёздочки ускорения, щит, свечение пера). Игровое состояние на время
     // отрисовки подменяется и сразу возвращается обратно, так что на саму игру предпросмотр не влияет.
-    const T_EFFECTS = [['drunk', 'Опьянение', 'fa-martini-glass-citrus'], ['freeze', 'Заморозка', 'fa-snowflake'], ['overeat', 'Переедание', 'fa-burger'],
+    const T_EFFECTS = [['drunk', 'Головокружение', 'fa-martini-glass-citrus'], ['freeze', 'Замерзание', 'fa-snowflake'], ['overeat', 'Переедание', 'fa-burger'],
                        ['shield', 'Щит', 'fa-shield-halved'], ['speed', 'Ускорение', 'fa-bolt'], ['feather', 'Перо силы', 'fa-feather']];
     const pv = { on: {}, drunk: 0, freeze: 0, overeat: 0, rot: 0, lean: 0, boostK: 0, frame: 0, stars: [], ramp: 0, acc: 0, shieldAnim: 0, bg: [], bgW: 0, bgH: 0, raf: 0, last: 0, parts: [], flap: 0, kick: 0 };
     function renderTest() {
@@ -164,6 +164,7 @@
             </div>`;
         }
         h += rows.map(rowHtml).join('');
+        if (tab==='cold') h+='<p class="adm-note">Особые угощения на всех картах. Длительность не влияет на ледяной плен — лёд нужно расколоть тапами.</p>';
         if (tab === 'game') h += `<div class="adm-actions"><button data-g="out"><i class="fa-solid fa-right-from-bracket"></i>Выйти из админки</button></div>`;
         body.innerHTML = h;
         if (tab === 'game') renderStats();

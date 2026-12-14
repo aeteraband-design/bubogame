@@ -388,18 +388,54 @@ const AudioFX = {
         return { d, p };
     },
     // нота мелодии режима на шаге s (0 — пауза)
+    // У вступлений остаётся исходная мелодия. Меняем только ответы на следующих кругах.
+    victoryAnswers: [
+        [523.25,659.25,783.99,0,880,783.99,698.46,0,587.33,659.25,783.99,0,659.25,0,587.33,0],
+        [523.25,659.25,783.99,1046.5,880,0,698.46,880,783.99,587.33,493.88,587.33,523.25,659.25,783.99,0],
+        [523.25,0,659.25,783.99,880,0,783.99,698.46,587.33,0,493.88,587.33,523.25,0,392,0]
+    ],
+    _victoryNote(s) {
+        const turn = Math.floor(s / 16) % 4;
+        return (turn ? this.victoryAnswers[turn - 1] : this.victoryMelody)[s % 16];
+    },
+    shopReply: [659.25,783.99,880,0,1046.5,880,659.25,0,698.46,880,783.99,698.46,587.33,0,493.88,0],
+    shopChime: [783.99,659.25,880,587.33],
+    _shopNote(s) {
+        const turn = Math.floor(s / 16) % 4;
+        return (turn === 3 ? this.shopReply : turn === 1 ? this.shopMelody2 : this.shopMelody)[s % 16];
+    },
+    libReply: [0,1,2,3,1,2,0,1],
+    _libraryNote(s) {
+        const arp = s % 64 >= 40 && s % 16 >= 8 ? this.libReply : this.libArp;
+        return this.libChords[Math.floor(s / 8) % 4][arp[s % 8]];
+    },
+    wsReply: [329.63,0,392,493.88,587.33,493.88,392,0],
+    _workshopNote(s) {
+        return (s % 64 >= 56 ? this.wsReply : this.wsLead[Math.floor(s / 8) % 4])[s % 8];
+    },
+    menuReply: [523.25,0,659.25,0,783.99,0,659.25,523.25,587.33,0,783.99,0,659.25,0,329.63,0],
+    _menuNote(s) {
+        return (s % 128 >= 112 ? this.menuReply : this.menuLead[Math.floor(s / 16) % 4])[s % 16];
+    },
+    cityReply: [261.63,329.63,392,523.25,587.33,523.25,329.63,261.63],
+    cityTurn: [349.23,440,523.25,698.46,783.99,698.46,523.25,392],
+    _cityBar(s) {
+        if (s % 128 >= 112 && s % 128 < 120) return this.cityTurn;
+        if (s % 64 >= 56) return this.cityReply;
+        return this.gameArp4[Math.floor(s / 8) % 4];
+    },
     _melodyAt(m, s, p) {
         const s16 = s % 16, ph = Math.floor(s / 16) % 2;
         let f = 0;
-        if (m === 'menu') f = this.menuLead[Math.floor(s / 16) % 4][s16];
+        if (m === 'menu') f = routeScore.note(s,true) ?? this._menuNote(s);
         else if (m === 'tutorial') f = this.tutorialLead[Math.floor(s / 16) % this.tutorialLead.length][s16];
-        else if (m === 'shop') f = (ph ? this.shopMelody2 : this.shopMelody)[s16];
+        else if (m === 'shop') f = this._shopNote(s);
         else if (m === 'quiz') f = (ph ? this.quizMelody2 : this.quizMelody)[s16];
-        else if (m === 'library') f = this.libChords[Math.floor(s / 8) % 4][this.libArp[s % 8]];
-        else if (m === 'victory') f = this.victoryMelody[s % this.victoryMelody.length];
+        else if (m === 'library') f = this._libraryNote(s);
+        else if (m === 'victory') f = this._victoryNote(s);
         else if (m === 'death') f = this.deathMelody[s % this.deathMelody.length];
-        else if (m === 'game') f = this.gameArp4[Math.floor(s / 8) % 4][s % 8];
-        else if (m === 'workshop') f = this.wsLead[Math.floor(s / 8) % 4][s % 8];
+        else if (m === 'game') f = routeScore.note(s,false) ?? this._cityBar(s)[s % 8];
+        else if (m === 'workshop') f = this._workshopNote(s);
         else if (m === 'think') { const T = this._thinkSet(); f = T.ch[Math.floor(s / 8) % 4][[0, 2, 1, 2][s % 4]] * 2; }
         return f ? f * (p || 1) : 0;
     },
@@ -776,9 +812,12 @@ const AudioFX = {
                 os.connect(g); g.connect(this.musicGain);
                 os.start(now); os.stop(now + dur + 0.02);
             };
-            const mf = this.victoryMelody[this.step % this.victoryMelody.length];
-            vt('triangle', mf, 0.3, 0.22);
-            vt('square', mf, 0.04, 0.18);
+            const mf = this._victoryNote(this.step);
+            const fanfare = this.step % 64 < 16;
+            if (mf) {
+                vt('triangle', mf, fanfare ? 0.3 : 0.24, fanfare ? 0.22 : 0.31);
+                if (fanfare) vt('square', mf, 0.04, 0.18);
+            }
             if (this.step % 2 === 0) vt('triangle', this.victoryBass[(this.step / 2) % this.victoryBass.length], 0.32, 0.35);
             if (this.step % 4 === 0) { vt('sine', mf * 2, 0.08, 0.5); vt('sine', 130, 0.4, 0.15); }
             if (this.step % 8 === 4) {
@@ -789,8 +828,8 @@ const AudioFX = {
             }
         } else if (this.mode === 'shop') {
             // лавка: весёлая «магазинная» мелодия — щипковые нотки, прыгающий бас и лёгкий шейкер (C – Am – F – G)
-            const s = this.step, s16 = s % 16, ph = Math.floor(s / 16) % 2;
-            const f = (ph ? this.shopMelody2 : this.shopMelody)[s16];
+            const s = this.step;
+            const f = this._shopNote(s);
             const pl = (type, fr, vol, dur) => {
                 const o = this.ctx.createOscillator(), g = this.ctx.createGain(), lp = this.ctx.createBiquadFilter();
                 o.type = type; o.frequency.value = fr; o.frequency.setValueAtTime(fr, now); lp.type = 'lowpass'; lp.frequency.value = 2600; lp.frequency.setValueAtTime(2600, now);
@@ -799,7 +838,7 @@ const AudioFX = {
             };
             if (f) { pl('triangle', f, 0.3, 0.24); pl('sine', f * 2, 0.06, 0.12); }
             if (s % 2 === 0) pl('triangle', this.shopBass[Math.floor(s / 2) % this.shopBass.length], 0.34, 0.3);
-            if (s % 4 === 2) { pl('sine', 523.25 * (ph ? 1.26 : 1.19), 0.05, 0.18); }   // лёгкий аккордный «плинк» на слабую долю
+            if (s % 4 === 2) { pl('sine', this.shopChime[Math.floor(s / 4) % 4], 0.05, 0.18); }   // лёгкий аккордный «плинк» на слабую долю
             {   // шейкер
                 const ns = this.ctx.createBufferSource(), fl = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
                 ns.buffer = this._iceNoise(); fl.type = 'highpass'; fl.frequency.value = 7000; fl.frequency.setValueAtTime(7000, now);
@@ -808,7 +847,7 @@ const AudioFX = {
             }
         } else if (this.mode === 'library') {
             // правила — тихая «библиотечная» музыка: арфа-шкатулка перебором, тёплый бас на каждый аккорд, редкий колокольчик сверху
-            const s = this.step, ch = this.libChords[Math.floor(s / 8) % 4], f = ch[this.libArp[s % 8]];
+            const s = this.step, ch = this.libChords[Math.floor(s / 8) % 4], f = this._libraryNote(s);
             const tone = (type, fr, vol, dur, att, cut) => {
                 const o = this.ctx.createOscillator(), g = this.ctx.createGain(), lp = this.ctx.createBiquadFilter();
                 o.type = type; o.frequency.value = fr; o.frequency.setValueAtTime(fr, now); lp.type = 'lowpass'; lp.frequency.value = cut || 2200; lp.frequency.setValueAtTime(cut || 2200, now);
@@ -901,7 +940,7 @@ const AudioFX = {
             // аккорд-подложка в начале такта
             if (st === 0) this.wsChords[bar].forEach((f) => tone('triangle', f, 0.045, 1.3, 0.06, 1400));
             // маримба
-            const f = this.wsLead[bar][st];
+            const f = this._workshopNote(s);
             if (f) {
                 const up = pass ? 2 : 1;
                 tone('sine', f * up, pass ? 0.16 : 0.22, 0.28, 0.003, 4000);
@@ -910,9 +949,9 @@ const AudioFX = {
             }
             // ===== звуки мастерской =====
             // трещотка гаечного ключа: несколько быстрых щелчков в конце 1-го и 3-го такта
-            if (st === 7 && (bar === 0 || bar === 2)) for (let k = 0; k < 4; k++) noise('bandpass', 3200 + k * 150, 0.09, 0.025, 6, k * 0.045);
+            if (st === 7 && (bar === 0 || (!pass && bar === 2))) for (let k = 0; k < 4; k++) noise('bandpass', 3200 + k * 150, 0.09, 0.025, 6, k * 0.045);
             // лязг металла (неровные обертоны) — на 2-ю долю 2-го такта
-            if (st === 4 && bar === 1) { tone('sine', 1530, 0.035, 0.35, 0.002, 9000); tone('sine', 2390, 0.025, 0.25, 0.002, 9000); tone('sine', 3710, 0.015, 0.18, 0.002, 9000); }
+            if (!pass && st === 4 && bar === 1) { tone('sine', 1530, 0.035, 0.35, 0.002, 9000); tone('sine', 2390, 0.025, 0.25, 0.002, 9000); tone('sine', 3710, 0.015, 0.18, 0.002, 9000); }
             // поршень: «пш-ш» вниз и глухой «тук» — в 4-м такте
             if (st === 2 && bar === 3) { noise('bandpass', 2400, 0.07, 0.32, 1.2, 0, 500); tone('sine', 90, 0.25, 0.14, 0.004, 500, 60, 0.3); }
             // подкручивание: короткая «пружинка» вверх через проход
@@ -935,21 +974,37 @@ const AudioFX = {
                 g.gain.value = vol; g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
                 ns.connect(fl); fl.connect(g); g.connect(out); ns.start(now); ns.stop(now + dur + 0.02);
             };
-            // барабаны
-            const fill = bar === 3 && st >= 12;
-            if (st === 0 || st === 8 || (st === 6 && bar % 2 === 1) || (st === 10 && bar === 2)) tone('sine', 120, 0.62, 0.22, 0.003, 800, 44);   // бочка
-            if (st === 4 || st === 12) { noise('bandpass', 1700, 0.3, 0.14, 0.8); tone('triangle', 210, 0.12, 0.08, 0.002, 1500, 160); }   // хлопок
-            if (fill && st !== 12) noise('bandpass', 1900, 0.12 + (st - 12) * 0.05, 0.08, 0.9);   // сбивка в конце фразы
-            if (!fill) noise('highpass', 7500, st % 2 ? 0.035 : (st % 4 === 2 ? 0.075 : 0.04), st === 14 ? 0.16 : 0.045);   // хэты, открытый — на 14
-            // бас: корень с прыжком на октаву
-            const r = this.menuRoots[bar];
-            const bp = [1, 0, 2, 0, 1, 1, 0, 2, 1, 0, 2, 0, 1, 0, 1.5, 2][st];
-            if (bp) tone('triangle', r * bp, 0.36, 0.17, 0.005, 900);
-            // аккорды-«чопы» на слабые доли
-            if (st % 4 === 2) this.menuChords[bar].forEach((f) => tone('square', f, 0.035, 0.09, 0.004, 2200));
+            const phrase=routeScore.phrase(s,true);
+            if(phrase && route.current>1){
+                const map=route.current, k=st>>1;
+                // На Севере оставляем место для послезвучия колокольчиков.
+                if(st===0 || (map===2 && st===8)){
+                    phrase.chord.forEach(f=>tone('sine',f/2,map===2?.083:.048,1.42,.16,980));
+                }
+                if(st%2===0){
+                    const strength=phrase.gates[k];
+                    if(strength>.25)tone(map===2?'sine':'triangle',phrase.bass[k],.245*strength,map===2?.79:.32,.02,680);
+                    if(map===3 && k%2===1)tone('triangle',phrase.chord[(k>>1)%3],.09,.29,.008,1600);
+                }
+            }else{
+                // барабаны
+                const fill = bar === 3 && st >= 12;
+                if (st === 0 || st === 8 || (st === 6 && bar % 2 === 1) || (st === 10 && bar === 2)) tone('sine', 120, 0.62, 0.22, 0.003, 800, 44);   // бочка
+                if (st === 4 || st === 12) { noise('bandpass', 1700, 0.3, 0.14, 0.8); tone('triangle', 210, 0.12, 0.08, 0.002, 1500, 160); }   // хлопок
+                if (fill && st !== 12) noise('bandpass', 1900, 0.12 + (st - 12) * 0.05, 0.08, 0.9);   // сбивка в конце фразы
+                if (!fill) noise('highpass', 7500, st % 2 ? 0.035 : (st % 4 === 2 ? 0.075 : 0.04), st === 14 ? 0.16 : 0.045);   // хэты, открытый — на 14
+                // бас: корень с прыжком на октаву
+                const r = phrase?.bass[0] || this.menuRoots[bar];
+                const bp = [1, 0, 2, 0, 1, 1, 0, 2, 1, 0, 2, 0, 1, 0, 1.5, 2][st];
+                if (bp) tone('triangle', r * bp, 0.36, 0.17, 0.005, 900);
+                // аккорды-«чопы» на слабые доли
+                if (st % 4 === 2) (phrase?.chord || this.menuChords[bar]).forEach((f) => tone('square', f, 0.035, 0.09, 0.004, 2200));
+            }
             // мелодия
-            const f = this.menuLead[bar][st];
-            if (f) {
+            const f = this._menuNote(s);
+            if (phrase) {
+                if(st%2===0)routeScore.voice(route.current,(type,f,v,d,end)=>tone(type,f,v,d,.005,3600,end),noise,st/2,phrase.lead[st/2],.97*phrase.level,1,loop,0);
+            } else if (f) {
                 const up = loop ? 2 : 1;
                 tone('triangle', f * up, loop ? 0.2 : 0.26, 0.2, 0.006, 3200);
                 tone('square', f * up, 0.025, 0.12, 0.004, 2600);
@@ -957,7 +1012,7 @@ const AudioFX = {
             }
         } else {
             const len = 1 / Math.max(0.6, this.speedFactor || 1); // ноты растягиваются вместе с темпом
-            // Мелодия на всех уровнях — исходная. С каждым уровнем добавляются барабаны и «нотки» сложности
+            // У каждой карты своя мелодия. С каждым уровнем добавляются барабаны и «нотки» сложности
             let lvl = 0;
             try { lvl = getDifficultyIndex(); } catch (e) {}
             // смена уровня — не скачком: новые партии плавно «въезжают» примерно за 4 такта (а при откате уровня — уходят)
@@ -967,7 +1022,8 @@ const AudioFX = {
             const s16 = this.step % 16;
             // Фраза — 4 такта (Dm – B♭ – F – C), как в меню; на Хард+ — 8 тактов: вторая половина тёмная, с «нотками опасности».
             const bar = Math.floor(this.step / 8), i8 = this.step % 8, c4 = bar % 4, pass = Math.floor(bar / 4) % 2;
-            let arpArr = this.gameArp4[c4], bassArr = this.gameBass4[c4], aMul = 1, lead = false, dark = false, warn = false;
+            const phrase=routeScore.phrase(this.step), harmony=phrase?.chord||this.menuChords[c4];
+            let arpArr = phrase?.lead||this._cityBar(this.step), bassArr = phrase?.bass||this.gameBass4[c4], aMul = 1, lead = false, dark = false, warn = false;
             if (lvl === 4) {
                 if (c4 === 1 && i8 >= 6) aMul = 2;                       // ответ фразы — окончание на октаву выше
                 if (c4 >= 2) lead = true;                                // вторая половина — верхний голос
@@ -989,7 +1045,7 @@ const AudioFX = {
             const RM = null;   // в дождь гармонию не меняем — только мягче и задумчивее звучание (см. ниже)
             const rm = (f) => { if (RM) for (const [a0, b0] of RM) if (Math.abs(f - a0) < 0.5) return b0; return f; };
             const bFreq = rm(bassArr[s8 % bassArr.length]) * pitchMultiplier;
-            const aFreq = rm(arpArr[i8 % arpArr.length]) * pitchMultiplier * aMul;
+            const aFreq = rm(arpArr[i8 % arpArr.length] || harmony[0]) * pitchMultiplier * aMul;
             const out = this.musicGain;
             const tone = (type, f, vol, dur, f2) => {
                 const os = this.ctx.createOscillator(), g = this.ctx.createGain();
@@ -1028,7 +1084,8 @@ const AudioFX = {
             oscB.type = lvl >= 5 ? 'sawtooth' : 'triangle';
             oscB.frequency.value = bFreq; oscB.frequency.setValueAtTime(bFreq, now);
             gainB.gain.value = 0.0001; gainB.gain.setValueAtTime(0.0001, now);
-            gainB.gain.linearRampToValueAtTime(lvl >= 5 ? 0.22 : 0.3, now + 0.006);
+            const gate=phrase ? phrase.gates[i8]+(1-phrase.gates[i8])*.48*W(3) : 1;
+            gainB.gain.linearRampToValueAtTime((lvl >= 5 ? 0.22 : 0.3)*gate, now + 0.006);
             gainB.gain.exponentialRampToValueAtTime(0.001, now + 0.18 * len);
             gainB.gain.linearRampToValueAtTime(0, now + 0.19 * len);
             if (lvl >= 5) {
@@ -1045,14 +1102,24 @@ const AudioFX = {
             // Хард: новый элемент — быстрый басовый арпеджио на каждую вторую восьмую (тихо, «пульс» под мелодией)
             if (W(4) > 0.01 && this.step % 2 === 1) tone('triangle', bFreq * 2, 0.03 * W(4), 0.06 * len);
 
-            // Мелодия — исходная; с Лайт звучит на каждый шаг (плотнее)
-            if (this.step % 2 === 0) tone('sine', aFreq, 0.24, 0.15 * len);
+            // С Лайт плотнее звучат слабые доли.
+            if(phrase){
+                const weight = i8%2===0 ? 1 : .45+.55*W(1);
+                routeScore.voice(route.current,tone,noise,i8,arpArr[i8]?aFreq:0,weight*phrase.level,len,pass,rainK);
+                if(i8===0 && (route.current===2||route.current===3))
+                    harmony.forEach(f=>tone('sine',f*pitchMultiplier,.044,1.45*len));
+            }else if (this.step % 2 === 0) tone('sine', aFreq, 0.24, 0.15 * len);
             else if (W(1) > 0.01) tone('sine', aFreq, 0.24 * W(1), 0.15 * len);
+            // Ответ на мотив полёта звучит в промежутках между взмахами мелодии.
+            if (!phrase && pass && c4===1 && (i8===1 || i8===3 || i8===5)) {
+                const reply = harmony[i8===3 ? 2 : 1];
+                tone('triangle', reply * 2 * pitchMultiplier, .052 * (1 - .7*W(3)), .24*len);
+            }
             // Хард: высокая «нотка»-отголосок в начале каждого такта
             if (W(4) > 0.01 && this.step % 8 === 0) tone('triangle', aFreq * 2, 0.1 * W(4), 0.3 * len);
             // Хард+: тёмный второй голос под мелодией (тревожная гармония)
             if (W(5) > 0.01) {   // Хард+: второй голос — ближайшая нота аккорда ниже мелодии (всегда в лад)
-                const pc = dark ? [aFreq / 1.1892] : this.menuChords[c4].map(f => f * pitchMultiplier);
+                const pc = dark ? [aFreq / 1.1892] : harmony.map(f => f * pitchMultiplier);
                 let lo = 0; for (const b0 of pc) for (let o = 0.25; o <= 2; o *= 2) { const v = b0 * o; if (v < aFreq * 0.97 && v > lo) lo = v; }
                 if (lo) tone('triangle', lo, 0.09 * W(5), 0.14 * len);
             }
@@ -1065,7 +1132,7 @@ const AudioFX = {
                 this._shK = (this._shK || 0) + (tgt - (this._shK || 0)) * (tgt > (this._shK || 0) ? 0.14 : 0.25);
                 const k = this._shK;
                 if (k > 0.02) {
-                    const ch = dark ? [aFreq / 2, aFreq / 2 * 1.189, aFreq / 2 * 1.498] : this.menuChords[c4].map(f => rm(f) * pitchMultiplier);
+                    const ch = dark ? [aFreq / 2, aFreq / 2 * 1.189, aFreq / 2 * 1.498] : harmony.map(f => rm(f) * pitchMultiplier);
                     const pool = [ch[0], ch[1], ch[2], ch[0] * 2, ch[1] * 2, ch[2] * 2];
                     // ШАЗАМ — геройская «электро-фанфара»: мягкая «медь» (квадрат + треугольник через фильтр, без «пилы»),
                     // скачущий бас октавами, марш-барабан и редкие электрические разряды. Без высоких «пиков» — не путается со звуком сбора
@@ -1098,13 +1165,13 @@ const AudioFX = {
 
             // дождь: тихая подложка-«вздох» на корне аккорда и редкая грустная нотка сверху
             if (rainK > 0.05 && s8 === 0 && !dark) {   // дождь: тихий «струнный» аккорд из нот такта и редкий колокольчик — всё в тональности
-                this.menuChords[c4].forEach((f, k) => tone('sine', f * pitchMultiplier, (k ? 0.035 : 0.05) * rainK, 1.5 * len));
+                harmony.forEach((f, k) => tone('sine', f * pitchMultiplier, (k ? 0.035 : 0.05) * rainK, 1.5 * len));
                 tone('sine', bassArr[0] * pitchMultiplier, 0.06 * rainK, 1.5 * len);
-                if (c4 % 2 === 1) tone('sine', this.menuChords[c4][2] * 2 * pitchMultiplier, 0.035 * rainK, 1.1 * len);
+                if (c4 % 2 === 1) tone('sine', harmony[2] * 2 * pitchMultiplier, 0.035 * rainK, 1.1 * len);
             }
 
             // ===== «Весёлые» нотки из музыки меню: с Медиум — лёгкие аккорды-чопы, с Медиум+ — колокольчик в начале такта =====
-            if (W(2) > 0.01 && !dark && this.step % 4 === 2) this.menuChords[c4].forEach((f) => tone('square', rm(f) * pitchMultiplier, (lvl >= 4 ? 0.02 : 0.016) * W(2), 0.07 * len));
+            if (W(2) > 0.01 && !dark && this.step % 4 === 2) harmony.forEach((f) => tone('square', rm(f) * pitchMultiplier, (lvl >= 4 ? 0.02 : 0.016) * W(2), 0.07 * len));
             if (W(3) > 0.01 && !dark && this.step % 8 === 0 && (pass || lvl >= 4)) tone('sine', aFreq * 4, 0.035 * W(3), 0.35 * len);
             if (lvl >= 5 && warn && this.step % 8 === 0) tone('sawtooth', aFreq / 4, 0.04, 0.6 * len, aFreq / 4 * 0.94);
             // Хард+: та же музыка, что на Хард, плюс «опасность»: низкий гул во второй половине восьмёрки и в самом её конце —
@@ -1705,10 +1772,56 @@ const AudioFX = {
         }
         W.dropTimer = setTimeout(() => this._rainDropsLoop(), 100);
     },
-    weatherSet(rain, wind, fast, quick) {   // quick — выход в меню: дождь и ветер стихают за ~1 с
+    // Один комплект фильтров на бурю. Шум низкого фронта, свист и сухие удары песчинок.
+    _sandWind(power, gust, quick) {
+        const c = this.ctx, w = this._wx, now = c.currentTime;
+        if (!w.sand && !power) return;
+        if (!w.sand) {
+            const out = c.createGain(), sources = [];
+            out.gain.value = 0;
+            out.connect(this.sfxGain || c.destination);
+            const band = (hz, q, level, rate, offset, buffer=this._windBuf) => {
+                const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain();
+                s.buffer=buffer; s.loop=true; s.playbackRate.value=rate;
+                f.type='bandpass'; f.frequency.value=hz; f.Q.value=q;
+                g.gain.value=level;
+                s.connect(f); f.connect(g); g.connect(out);
+                s.start(now,offset); sources.push(s);
+                return f.frequency;
+            };
+            const front=band(190,.8,.29,.86,.27);
+            const whistle=band(760,4.4,.083,1.14,1.4);
+            // Одна короткая дорожка вместо отдельного аудиоузла на каждую песчинку.
+            if (!w.grains) {
+                w.grains=c.createBuffer(1,Math.floor(c.sampleRate*3.7),c.sampleRate);
+                const data=w.grains.getChannelData(0), rnd=cityRng(80375);
+                for (let i=0;i<740;i++) {
+                    const len=Math.floor(c.sampleRate*(.003+rnd()*.017));
+                    const start=Math.floor(rnd()*(data.length-len)), k=rnd()*.52;
+                    for(let j=0;j<len;j++) data[start+j]+=(rnd()*2-1)*k*(1-j/len)**2;
+                }
+            }
+            const grit=band(3100,1.3,.12,1,0,w.grains);
+            w.sand={out,sources,front,whistle,grit};
+        }
+        const {out,sources,front,whistle,grit}=w.sand;
+        if (!power) {
+            const fade=quick?.14:.24;
+            out.gain.setTargetAtTime(0,now,fade);
+            sources.forEach(s=>s.stop(now+fade*6));
+            w.sand=null;
+            return;
+        }
+        front.setTargetAtTime(120+125*gust,now,.28);
+        whistle.setTargetAtTime(420+410*gust+130*power,now,.42);
+        grit.setTargetAtTime(1900+2050*gust,now,.15);
+        out.gain.setTargetAtTime(power*(.26+.78*gust),now,.15);
+    },
+    weatherSet(rain, wind, fast, quick, sand=0, gust=0) {   // quick — выход в меню: дождь и ветер стихают за ~1 с
         if (!this.ctx) return;
-        if (!this._wx) { if (rain <= 0 && wind <= 0) return; this._weatherInit(); }
+        if (!this._wx) { if (rain <= 0 && wind <= 0 && !sand) return; this._weatherInit(); }
         const t = this.ctx.currentTime;
+        this._sandWind(sand, gust, quick);
         this._wx.rg.gain.cancelScheduledValues(t); this._wx.wg.gain.cancelScheduledValues(t);
         // дождь из отдельных капель: сначала редкие «кап… кап», потом всё чаще, и только в сильный дождь их перекрывает сплошной шум ливня
         const W = this._wx; W.rainTarget = rain; W.quick = !!quick; if (fast) W.rain = rain;

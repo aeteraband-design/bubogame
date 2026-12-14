@@ -632,10 +632,10 @@ function drawMoon() {
         moonSpriteW = null;   // белая луна перерисуется, когда понадобится
     }
     // в дождь луна плавно белеет (бело-серая, с кратерами), после дождя снова желтеет
-    const wk = (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.1, 0.85, stormCover) : 0;
+    const wk = !citySand() && (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.1, 0.85, stormCover) : 0;
     if (wk > 0.01 && (!moonSpriteW || moonSpriteW.__f !== moonRendered)) { moonSpriteW = moonBuild(moonRendered, half, S, MOON_COL.w, moonSpriteW); moonSpriteW.__f = moonRendered; }
     window.__moonWhite = wk;
-    moonDrawAt(moonX - half, moonY - half, half * 2, 1);
+    moonDrawAt(moonX - half, moonY - half, half * 2, citySand()?1-.55*stormCover:1);
     window.__moonPos = [moonX - half, moonY - half, half * 2];   // для грозы: луна поверх туч
 }
 // луна на холсте: жёлтая, сверху — белая с силой «дождя»
@@ -700,11 +700,11 @@ function moonBuild(f, half, S, MC, reuse) {
         }, reuse);
 }
 
-// Верх и низ освещённого облака, затем блик и полутень грозовой тучи.
+// Верх и низ освещённого облака, затем блик, полутень и два оттенка низа грозовой тучи.
 const CITY_CLOUDS = [
     ['#A855F773','#581C872E','#A59ACC','#6A598E'],
     ['#FFCA8080','#B75C6733','#D9AC9C','#805A74'],
-    ['#70F7C963','#16667D38','#91D6CF','#416F83'],
+    ['#70F7C963','#16667D38','#91D6CF','#416F83','#243A57','#13233F'],
     ['#98C3FF76','#4C54AC39','#9CB2DB','#536797'],
     ['#FFB48178','#98428136','#DBA497','#935D80'],
     ['#FFAFC078','#99476738','#D4A9BC','#8B6081'],
@@ -712,11 +712,14 @@ const CITY_CLOUDS = [
     ['#FF75DB69','#883CE634','#BD94D4','#7C4F99'],
     ['#8ECFFD70','#24589E36','#94B8D7','#44608D']
 ];
+const PARK_CLOUDS=['#ACAAFF7A','#674DD441','#A5A9F2','#655AA8','#312C60','#1F1A40'];
 const DESERT_CLOUDS=['#9B95D540','#3E559522','#8589BD','#414066'];
-const FOREST_CLOUDS=['#AFBFFF76','#473EAC39','#9B9BDB','#505497'];
-const JUNGLE_CLOUDS=['#76FDE66B','#1E738A35','#82C9CF','#466B84'];
+const FOREST_CLOUDS=['#AFBFFF76','#473EAC39','#9B9BDB','#505497','#302D58','#201D40'];
+const JUNGLE_CLOUDS=['#76FDE66B','#1E738A35','#82C9CF','#466B84','#203D52','#142842'];
 function cityCloudPalette(){
-    const id=CITIES[tutorialSession?0:route.current].id;
+    const city=CITIES[tutorialSession?0:route.current];
+    if(city.park)return PARK_CLOUDS;
+    const id=city.id;
     if (id==='desert') return DESERT_CLOUDS;
     if (id==='forest') return FOREST_CLOUDS;
     return id==='jungle'?JUNGLE_CLOUDS:CITY_CLOUDS[LEGACY_CITIES.findIndex(c=>c.id===id)] || CITY_CLOUDS[0];
@@ -771,7 +774,7 @@ function drawClouds() {
         const k = cl.scale;
         // Обычные облака уходят за грозовой слой и плавно возвращаются при прояснении.
         const dx = cl.x - CLOUD_OX * k, dy = cl.y - CLOUD_OY * k, dw = CLOUD_W * k, dh = CLOUD_H * k;
-        if (sk < 0.999) { ctx.globalAlpha = (1 - sk)*(tutorialSession?1:[1,.28,.62,.56,.54,.56][route.current]); ctx.drawImage(cloudSprite, dx, dy, dw, dh); }
+        if (sk < 0.999) { ctx.globalAlpha = (1 - sk)*(tutorialSession?1:[1,.48,.62,.56,.54,.56][route.current]); ctx.drawImage(cloudSprite, dx, dy, dw, dh); }
     });
     ctx.globalAlpha = 1;
 }
@@ -1179,6 +1182,7 @@ function drawPipe(pipe) {
     const effectiveBottom = pipe.bottom + activeSqueeze;
 
     if(!tutorialSession && route.current && !window.__booting){
+        routeEffects.mirage(pipe,effectiveTop,height-effectiveBottom);
         routeGates.draw(pipe,effectiveTop,height-effectiveBottom,!gameActive);
         ctx.restore();
         return;

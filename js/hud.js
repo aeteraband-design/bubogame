@@ -427,7 +427,8 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         if (preTarget.targetElem) { preTarget.targetRect = preTarget.targetElem.getBoundingClientRect(); preTarget.containerRect = container.getBoundingClientRect(); }
     }
     let iconHtml = `<i class="fa-solid ${faIcon} text-[10px]" style="color:${color}"></i>`;
-    if (faIcon === 'svg-compress') {
+    if (faIcon?.startsWith('meal-')) iconHtml = routeFood.svg(faIcon,14);
+    else if (faIcon === 'svg-compress') {
         iconHtml = `<svg class="w-3 h-3 inline-block shrink-0" viewBox="0 0 24 24" fill=\"none\" stroke=\"${color}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v7.5m-4-3.5L12 9.5l4-3.5M12 22v-7.5m-4 3.5L12 14.5l4 3.5\"/></svg>`;
     } else if (faIcon === 'svg-crystal') {
         iconHtml = `<svg class="w-3 h-3 inline-block shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${color}" opacity="0.35"/><circle cx="12" cy="12" r="7" fill="${color}"/><circle cx="10" cy="10" r="2.6" fill="#FFE4E6"/></svg>`;
@@ -488,7 +489,8 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     orb.style.border = `2px solid ${color}`;
     orb.style.boxShadow = `0 0 10px ${color}`;
     
-    if (faIcon === 'svg-compress') {
+    if (faIcon?.startsWith('meal-')) orb.innerHTML = routeFood.svg(faIcon,13);
+    else if (faIcon === 'svg-compress') {
         orb.innerHTML = `<svg class="w-2.5 h-2.5 inline-block shrink-0" viewBox="0 0 24 24" fill=\"none\" stroke=\"${color}\" stroke-width=\"2.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 2v7.5m-4-3.5L12 9.5l4-3.5M12 22v-7.5m-4 3.5L12 14.5l4 3.5\"/></svg>`;
     } else if (faIcon === 'svg-crystal') {
         orb.innerHTML = `<svg class="w-2.5 h-2.5 inline-block shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${color}" opacity="0.35"/><circle cx="12" cy="12" r="7" fill="${color}"/><circle cx="10" cy="10" r="2.6" fill="#FFE4E6"/></svg>`;
@@ -961,12 +963,13 @@ function spawnPipe(startX) {
     if (options ? ['heart', 'question', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
+    if (!tutorialSession) routeGates.populate(pipe);
 }
 
 function rollPipeItemType() {
     let itemType = null;
     const canSpawnFood = lives < maxLives;
-    const canSpawnApple = canSpawnFood && appleCooldown === 0;
+    const canSpawnApple = canSpawnFood && appleCooldown === 0 && !tutorialSession && CITIES[route.current].scene === 'forest';
     if (appleCooldown > 0) appleCooldown--;
     pipesSinceTheme++;
 
@@ -1018,6 +1021,7 @@ function rollPipeItemType() {
                     if (hRoll < 0.25) itemType = 'heart';
                     // Четверть еды заменяем яблоками, сохраняя шансы сердца и еды в целом.
                     else if (canSpawnApple && Math.random() < 0.25) itemType = 'apple';
+                    else if (routeFood.city() === 3) itemType = hRoll < .625 ? 'pizza' : 'burger';
                     else if (hRoll < 0.50) itemType = 'pizza';
                     else if (hRoll < 0.75) itemType = 'burger';
                     else itemType = 'hotdog';
@@ -1090,6 +1094,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
 
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом
 function spawnInitialPipes() {
+    routeGates.resetWildlife();
     const spawnLine = width + 25 + Math.ceil(width * 0.03);
     const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;
@@ -1133,20 +1138,21 @@ function handleTap(e) {
         if (pipes.length === 0) spawnInitialPipes();
         if (typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
 
-        owl.flap();
+        if (!routeEffects.chip() && !routeFauna.tug()) owl.flap();
         return;
     }
     if (!gameActive) return;
+    if (routeEffects.chip()) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
     if (typeof quizActive === 'function' && quizActive() && QZ.phase === 'read') return;   // в другом мире пока читаешь вопрос — сова парит сама
-    owl.flap();
+    if (!routeFauna.tug()) owl.flap();
 }
 
 window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'ArrowUp') {
         if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
         if (e.code === 'Space' && e.target.closest?.(tutorialSession ? 'button' : '#startBtn, #rulesTutorialBtn')) return;
-        e.preventDefault(); handleTap({});
+        e.preventDefault(); if (!e.repeat || (!routeEffects.locked() && !routeFauna.held())) handleTap({});
     }
 });
 

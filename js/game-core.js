@@ -303,8 +303,9 @@ function registerIceCream(tutorialDemo = false) {
     const demo = tutorialSession && tutorialDemo;
     if (demo) iceCreamCount = threshold - 1;
     iceCreamCount++;
-    if (iceCreamCount >= threshold) {   // навык «Морозостойкость»: с 3-й ступени +1 мороженое
+    if (iceCreamCount >= threshold) {   // навык «Стойкость», с 3-й ступени ещё одна порция
         iceCreamCount = 0;
+        if (!tutorialSession && route.current) { routeEffects.start(); return null; }
         applyFreeze(demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1));
         return { target: 'other', text: 'Вы замёрзли!', color: '#B5E4FF', icon: 'fa-snowflake' };
     }

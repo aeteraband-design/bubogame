@@ -120,10 +120,11 @@ const owl = {
         this.vy = this.jump * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.9 : 1);   // в ШАЗАМе взмах мягче — управлять приятнее на скорости
         if (currentFreezeFactor > 0) {
             // замёрзшие крылья слушаются с трудом: взмах слабее и непредсказуемее, сова раскручивается
-            const weak = Math.random() < 0.3 ? 0.55 : 0.75;
+            const weak = (Math.random() < 0.3 ? 0.55 : 0.75) + (!tutorialSession && !route.current && skRank('cold')===5 ? .12 : 0);
             this.vy = this.jump * (1 - (1 - weak) * currentFreezeFactor);
             this.spinVel = Math.max(-0.2, Math.min(0.2, (this.spinVel || 0) + ((Math.random() - 0.5) * 0.14 + 0.03 * Math.sign(this.spinVel || 1)) * currentFreezeFactor));
         }
+        routeEffects.flap();
         this.wing = 1.0;
         AudioFX.playFlap();
         Haptics.flap();
@@ -145,6 +146,7 @@ const owl = {
     update() {
         const oe = easeFactor(currentOvereatFactor);
         this.radius = this.baseRadius * (1 + 0.16 * oe);
+        if (routeFauna.held()) return;
         if (waitingFirstTap) {
             this.drunkOffset = 0;
             hoverAngle += 0.055 * dtMult;
@@ -516,7 +518,7 @@ const owl = {
         const glasses = hat === 'academic' ? 'professor' : owlLook.glasses.id;
         const lensScale = glasses === 'clear' ? 1 : .9;
         ctx.save();
-        const eyeS = lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
+        const eyeS = (gameActive && routeEffects.active()===4 ? 1.17 : 1) * lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
         ctx.translate(5.2, -4.0); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4.0);
         ctx.fillStyle = ink;
         ctx.beginPath(); ctx.arc(5.2, -4.0, 7.8, 0, Math.PI * 2); ctx.fill();
@@ -538,7 +540,7 @@ const owl = {
         const eyeDx = (Math.cos(eyeAng) * 1.6 - 1.4) * orbitK + (locX - 1.4);
         const eyeDy = (Math.sin(eyeAng) * 1.6 + 0.2) * orbitK + (locY + 0.2);
         // Переедание: чуть-чуть увеличивается только чёрный зрачок с бликами («глаза навыкате»)
-        const eyeK = 1; // зрачок увеличивается только вместе со всей совой
+        const eyeK = gameActive && routeEffects.startled ? 1.17 : 1;
         const pcx = 6.6 + eyeDx, pcy = -4.2 + eyeDy;
         ctx.translate(pcx, pcy); ctx.scale(eyeK, eyeK); ctx.translate(-pcx, -pcy);
         ctx.fillStyle = '#150226';
@@ -547,6 +549,7 @@ const owl = {
         ctx.fillStyle = '#FFFFFF';
         ctx.beginPath(); ctx.arc(5.6 + eyeDx, -5.6 + eyeDy, 1.3, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(8.0 + eyeDx, -3.2 + eyeDy, 0.75, 0, Math.PI * 2); ctx.fill();
+        if(gameActive)routeEffects.spiral(5.2,-4);
         ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.

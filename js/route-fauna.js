@@ -1,0 +1,434 @@
+// Все встречи привязаны к реальному проёму. Рисование не определяет попадания.
+const routeFauna = (() => {
+    const clamp = v => Math.max(0, Math.min(1, v));
+    const smooth = v => { const p=clamp(v); return p*p*(3-2*p); };
+    const {sin, cos, PI} = Math;
+    const silkTime = 96;
+    let trap = null, toss = null, flash = null, stoneHits = 0;
+    const held = () => !!trap && gameActive && !tutorialSession && route.current===3 && !quizActive();
+    const count = () => held() ? trap.left : 0;
+    // Две струны с разными обертонами. Высота зависит от растяжения и рывков.
+    let strings=null;
+    function silence() {
+        if(!strings)return;
+        const {ctx,out,voices}=strings,t=ctx.currentTime;
+        out.gain.setTargetAtTime(.0001,t,.009);
+        for(const v of voices)v.stop(t+.06);
+        strings=null;
+    }
+    function tension(){
+        const a=AudioFX, c=a.ctx;
+        if(!c||!a.sfxGain||c.state!=='running'||a.isSfxMuted){silence();return;}
+        const t=c.currentTime;
+        if(!strings){
+            const out=c.createGain();out.gain.value=.0001;out.connect(a.sfxGain);
+            const voices=['triangle','sine'].map(type=>{
+                const v=c.createOscillator();v.type=type;v.frequency.value=142;
+                v.connect(out);v.start();return v;
+            });
+            strings={ctx:c,out,voices};
+        }
+        const u=trap.age/silkTime, f=160+244*u*u+(3-trap.left)*45+trap.strain*37+4*sin(38*u);
+        strings.voices[0].frequency.setTargetAtTime(f,t,.027);
+        strings.voices[1].frequency.setTargetAtTime(f*(1.5+.018*sin(u*52)),t,.023);
+        strings.out.gain.setTargetAtTime(.019+.022*u+.014*trap.strain,t,.024);
+    }
+    function reset(newFlight=true) {
+        if(newFlight)stoneHits=0;
+        silence();
+        if (trap) snap(trap.pipe,trap.life);
+        trap=toss=flash=null;
+    }
+    function cue(name, n=0) {
+        const a=AudioFX;
+        if(!a.sfxGain || a.ctx?.state!=='running' || a.isSfxMuted)return;
+        const t=a.ctx.currentTime;
+        switch(name) {
+            case 'web': a._glide(t,.23,560,185,.082,'triangle'); break;
+            case 'tug': a._glide(t,.13,390+120*n,720+130*n,.072,'triangle'); break;
+            case 'break': a._noiseBand(t,.095,5100,1050,1.4,.15,.035);a._glide(t,.13,1150,265,.096,'triangle');a._glide(t+.038,.18,580,164,.074); break;
+            case 'swing': a._noiseBand(t,.25,390,1800,2,.088,.26);break;
+            case 'bump': a._glide(t,.16,220,70,.105,'triangle');a._noiseBand(t,.16,1500,380,1,.094,.1);break;
+            case 'bird': a._glide(t,.076,1530+180*n,2160+180*n,.023);a._glide(t+.095,.123,2260,1470+190*n,.019);break;
+        }
+    }
+    // Ни одна встреча не забирает последнюю единицу сил и не меняет счётчик порций.
+    function energy(amount,icon) {
+        const diff=amount>0?Math.min(amount,maxStamina-stamina):-Math.min(-amount,Math.max(0,stamina-1));
+        const good=amount>0, color=good?'#96FF99':'#FF9870';
+        if(good)AudioFX.playCollect(true);
+        else {cue('bump');Haptics.flap();}
+        flash={left:25,color};
+        if(!diff)return;
+        stamina+=diff;updateStaminaHUD();StorageManager.save();
+        const value=Math.abs(diff)<1?'<1':Math.round(Math.abs(diff));
+        spawnFlyingArrivalFX(owl.x,owl.y,'stamina',(good?'+':'−')+value+'% сил',color,icon);
+    }
+    // Проблемные сцены не складываются. Если уже началась опасность, не атакуем вдогонку.
+    function protectedNow() {
+        return shieldTime>0 || invulnerableTime>0 || infiniteStaminaTime>0 || shazamBusy() ||
+            crystalTime>0 || waterTime>0 || compressionTime>0 || speedBoostTime>0 ||
+            routeEffects.active() || drunkTime>0 || overeatTime>0 || freezeTime>0 || deathFreeze>0;
+    }
+    function snap(pipe,l) {
+        l.done=true;l.snapped=1;l.shock=1;
+        l.breakY=Math.max(pipe.top+18,Math.min(pipe.top+pipe.gap-18,owl.y));
+    }
+    function release() {
+        const {pipe,life:l}=trap;
+        snap(pipe,l);
+        silence();trap=null;
+        // Даем время вернуть управление. Высоту последнего взмаха ограничивает верхний пень.
+        const margin=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel()+owl.radius;
+        const clearance=Math.max(0,owl.y-pipe.top-margin-5);
+        const position=clamp((owl.y-pipe.top-margin)/Math.max(1,pipe.gap-2*margin));
+        owl.vy=-Math.min(Math.sqrt(2*owl.gravity*clearance),.4+4.4*Math.sqrt(position));
+        owl.wing=1;
+        cue('break');flash={left:21,color:'#C2F6FF'};
+        updateBuffHUD();
+    }
+    function tug() {
+        if(!held())return false;
+        trap.left--;trap.strain=1;
+        Haptics.flap();owl.wing=1;
+        if(!trap.left)release();
+        else {cue('tug',3-trap.left);updateBuffHUD();}
+        return true;
+    }
+    // Нить натягивается, пока мир продолжает двигаться в замедлении.
+    // Срок на освобождение измеряем до замедления и только в активном полёте.
+    function pull(dt) {
+        if(!held())return dt;
+        trap.age+=dt;
+        owl.wing=Math.max(0,owl.wing-.079*dt);
+        trap.strain=Math.max(0,trap.strain-dt/12);
+        // При первом касании клюв проходит между боковыми нитями.
+        // Взмахи подают сову вперёд до узла. После рывка она плавно возвращается.
+        if(protectedNow() || !pipes.includes(trap.pipe) || trap.age>=silkTime)release();
+        else {
+            const advance=16*(1-Math.exp(-trap.age/9))+(3-trap.left)*4+trap.strain*2.5;
+            owl.x+=(getOwlStartX()+advance-owl.x)*(1-Math.exp(-.4*dt));
+            tension();
+        }
+        return dt*webSpeed;
+    }
+    // Подвес между спилами. Нагрузка идёт от клюва на соседние участки нити.
+    // Моделируем горизонтальные смещения, оба конца закреплены на дереве.
+    const rows=40, webSpeed=.235, nose=21.7, hub=-6;
+    function slackX(l,u,v) {
+        return sin(l.phase)*2+u+sin(PI*v)*(1.55*sin(routeClock*2+l.phase+v*3)-u*.06);
+    }
+    function leftEdge(l,v){
+        // Левая дуга идёт в обратном порядке вдоль обода.
+        for(let i=rim.length-1;i>=13;i--){
+            const [u0,v0]=rim[(i+1)%rim.length], [u1,v1]=rim[i];
+            if(v>v1)continue;
+            const t=(v-v0)/(v1-v0);
+            return slackX(l,u0+(u1-u0)*t,v);
+        }
+        return slackX(l,-30,1);
+    }
+    function flex(l,d,top,bottom,elapsed) {
+        const {offset,velocity,contact}=l.silk;
+        const h=bottom-top+30, center=owl.y-1-top+15;
+        const pressure=nose-2-d-slackX(l,hub,clamp(center/h));
+        l.silk.load=smooth((pressure+15)/29);
+        for(let i=1;i<rows;i++){
+            const v=i/rows, dy=v*h-center;
+            // Мягкая контактная дуга касается самого кончика клюва.
+            contact[i]=Math.max(0,pressure-dy*dy/53);
+        }
+        const steps=Math.max(1,Math.ceil(elapsed*3)), dt=elapsed*2.15/steps;
+        const damping=Math.pow(.915,dt);
+        for(let n=0;n<steps;n++){
+            for(let i=1;i<rows;i++){
+                const tension=offset[i-1]+offset[i+1]-2*offset[i];
+                velocity[i]=(velocity[i]+(.68*tension-.001*offset[i])*dt)*damping;
+            }
+            for(let i=1;i<rows;i++){
+                const x=offset[i]+velocity[i]*dt;
+                if(x<contact[i])velocity[i]=Math.max(0,velocity[i]);
+                offset[i]=Math.max(x,contact[i]);
+            }
+        }
+    }
+    function web(p,l,d,top,bottom,dt) {
+        if(l.done || trap || d>55)return;
+        const v=clamp((owl.y-1-top+15)/(bottom-top+30));
+        if(d+leftEdge(l,v)>nose)return;
+        if(d< -20 || p.touched || protectedNow()) {snap(p,l);cue('break');return;}
+        trap={pipe:p,life:l,left:3,age:0,strain:0};
+        l.silk={offset:new Float32Array(rows+1),velocity:new Float32Array(rows+1),contact:new Float32Array(rows+1)};
+        owl.vy=0;owl.rotation=0;
+        flex(l,d,top,bottom,dt);
+        cue('web');tension();updateBuffHUD();
+    }
+    // Геометрия замаха общая для отрисовки кисти и точки выпуска.
+    function monkeyPose(l,t) {
+        const swing=sin(t*2.65+l.phase);
+        const x=(l.reach?-67:-51)+swing*(l.reach?17:9);
+        const y=(l.reach?-25:-27)-5*swing*swing;
+        const wind=l.wind||0, follow=l.follow||0;
+        const hx=-30-5*wind-5*follow;
+        const hy=(14+6*cos(t*2.65+l.phase))*(1-wind)-17*wind+2*follow;
+        // Держим за кожуру в точке (-4,6), а камень снизу. Вращение вокруг пальцев.
+        const angle=-.5-wind*.72, size=l.grumpy?.64:.98;
+        const ox=l.grumpy?-1:size*(4*cos(angle)+6*sin(angle));
+        const oy=l.grumpy?-4:size*(4*sin(angle)-6*cos(angle));
+        return {x,y,swing,hx,hy,angle,size,ox,oy};
+    }
+    function monkey(p,l,c,top,bottom,d,speed,dt) {
+        if(l.done||toss||d>274)return;
+        if(!l.aim){
+            if(d<206){l.done=true;return;}
+            l.aim={elapsed:0};
+        }
+        l.aim.elapsed+=dt;
+        const remaining=(d-64)/speed-51;
+        l.wind=smooth(l.aim.elapsed/14)*smooth(remaining/6);
+        if(remaining>0 || l.aim.elapsed<23)return;
+        l.done=true;l.wind=0;l.follow=1;
+        if(d<139)return;
+        const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);
+        const x=c+pose.x+pose.hx+pose.ox, y=top+pose.y+pose.hy+pose.oy;
+        const frames=(d-62)/speed;
+        if(x-owl.x<38 || frames<32)return;
+        // Выбранная при броске точка не следует за совой. После неё снаряд летит дальше по дуге.
+        const target=top+(bottom-top)*(l.grumpy?.27:.49);
+        toss={l,x,y,angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames};
+        cue('swing');
+    }
+    // Защита и промахи не увеличивают счётчик. На третьем попадании тратим только здоровье.
+    function stoneHit() {
+        if(++stoneHits<3){
+            energy(-5,'fa-meteor');
+            return;
+        }
+        stoneHits=0;
+        cue('bump');Haptics.flap();
+        const color='#FF797E';
+        flash={left:25,color};
+        if(lives<=.5)return;
+        lives=Math.max(.5,lives-.5);
+        cityMarkDamage();
+        updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
+        spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца',color,'fa-heart');
+    }
+    function moveToss(dt) {
+        const b=toss;
+        if(!b)return;
+        if(route.current!==4 || shazamBusy() || (b.l.grumpy && protectedNow())){toss=null;return;}
+        b.age+=dt;
+        const u=b.age/b.frames;
+        b.x=b.x0+u*b.dx;b.y=b.y0+b.dy*u+94*u*(u-1);
+        if(Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+(b.l.grumpy?4:9)){
+            b.l.success=1;
+            if(b.l.grumpy)stoneHit();
+            else energy(10,routeFood.get('pizza',4).faClass);
+            toss=null;
+        }else if(u>1.85 || b.x< -20 || b.y>height+24){b.l.miss=1;toss=null;}
+    }
+    // У сидящей птицы трель синхронизирована с раскрытием клюва.
+    const songs=[
+        [[0,1540,2310],[.13,2180,1700],[.37,1530,1980]],
+        [[0,1730,2090],[.16,1500,2290],[.31,2110,1800],[.53,1950,1420]],
+        [[0,1380,1820],[.19,1800,2320],[.32,2130,1800]]
+    ];
+    function birds(p,l,d,squeeze,dt){
+        for(const b of l.birds){
+            if(b.gone)continue;
+            const distance=d+b.side*(b.perch?56:16);
+            const limit=b.behavior===1?-19:b.near;
+            if(b.behavior!==0 && distance<limit) {
+                routeGates.takeOff(p,b,squeeze);
+                if(b.chirp&&!b.sung)cue('bird',b.tint%3);
+                continue;
+            }
+            if(!b.chirp || b.sung || !b.perch || distance>154 || distance< -42)continue;
+            b.songTime=(b.songTime||0)+dt/60;
+            b.note=b.note||0;
+            const notes=songs[b.tint%3];
+            const [when,lo,hi]=notes[b.note];
+            if(b.songTime>=when){
+                b.openUntil=frame+5;
+                const a=AudioFX;
+                if(a.sfxGain && a.ctx?.state==='running' && !a.isSfxMuted){
+                    const now=a.ctx.currentTime;
+                    a._glide(now,.116,lo,hi,.022);
+                    a._glide(now+.071,.082,hi,hi*.94,.01);
+                }
+                if(++b.note===notes.length)b.sung=true;
+            }
+        }
+    }
+    function tick(speed,squeeze,dt) {
+        if(tutorialSession || route.current<3 || !gameActive || quizActive() || dt<=0)return;
+        if(flash && (flash.left-=dt)<=0)flash=null;
+        moveToss(dt);
+        for(const p of pipes){
+            const l=p.life;
+            if(!l || p.lifeCity!==route.current)continue;
+            const c=p.x+p.width/2,d=c-owl.x;
+            if(l.birds)birds(p,l,d,squeeze,dt);
+            if(!l.action)continue;
+            if(l.shock)l.shock=Math.max(0,l.shock-dt/48);
+            if(l.snapped)l.snapped=Math.max(0,l.snapped-dt/23);
+            if(l.follow)l.follow=Math.max(0,l.follow-dt/17);
+            if(l.miss)l.miss=Math.max(0,l.miss-dt/29);
+            if(l.success)l.success=Math.max(0,l.success-dt/39);
+            if(trap?.life===l)flex(l,d,p.top+squeeze,p.top+p.gap-squeeze,dt/webSpeed);
+            if(l.done || d>274 || trap)continue;
+            const top=p.top+squeeze, bottom=p.top+p.gap-squeeze;
+            if(l.spider){web(p,l,d,top,bottom,dt);continue;}
+            const harmful=l.grumpy;
+            if(shazamBusy() || (harmful && (protectedNow() || bottom-top<158 || p.pickup?.type==='icecream'))){
+                l.done=true;l.wind=0;continue;
+            }
+            if(l.monkey)monkey(p,l,c,top,bottom,d,speed,dt);
+        }
+    }
+    const rock=new Path2D('M-10 1L-6 -7L2 -9L9 -4L10 3L4 9L-6 7Z');
+    const banana=new Path2D('M-10 4Q4 6 6 -8L5 -12L9 -12L9 -8C14 3 3 15 -10 8L-12 6Z');
+    function object(g,x,y,stone,angle,scale=1) {
+        g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);
+        const grad=g.createLinearGradient(-4,-8,3,9);
+        grad.addColorStop(0,stone?'#DCB6AF':'#FFF9A8');grad.addColorStop(.6,stone?'#846377':'#FFD333');grad.addColorStop(1,stone?'#46374C':'#FF861D');
+        g.fillStyle=grad;g.strokeStyle='#1C1424';g.lineWidth=1.8;
+        const path=stone?rock:banana;
+        g.fill(path);g.stroke(path);
+        g.beginPath();
+        if(stone){
+            g.moveTo(-9,0);g.lineTo(-2,3);g.lineTo(5,0);g.lineTo(8,-5);g.lineTo(9,3);g.lineTo(4,8);g.lineTo(-6,6);
+            g.fillStyle='#42263A80';g.fill();
+            g.beginPath();g.moveTo(-6,-4);g.lineTo(-1,-6);g.lineTo(3,-5);
+        }else{g.moveTo(-6,6);g.quadraticCurveTo(3,8,7,-2);}
+        g.strokeStyle=stone?'#FFE8C5':'#FFF7AD';g.lineWidth=1.4;g.stroke();
+        g.restore();
+    }
+    // В проекции сбоку видны вытянутые дуги. Крайние радиусы сходятся на коре,
+    // промежуточные опираются на продольные растяжки между спилами.
+    const rim=[[-26,0],[-13,0],[4,0],[19,0],[29,0],[27,.21],[24,.38],[22,.54],[22,.74],
+               [23,1],[9,1],[-6,1],[-20,1],[-30,1],[-28,.79],[-26,.62],[-25,.46],[-25,.28]];
+    function silk(g,l,x,y,c,top,bottom,topTilt,bottomTilt) {
+        if(!l.action || (l.done&&!l.snapped))return;
+        const caught=trap?.life===l, broken=l.snapped||0;
+        const z=broken?1-broken:0;
+        const y0=top-15, h=bottom+15-y0;
+        const hit=clamp(((broken?l.breakY:owl.y)-y0)/h);
+        // Ближняя часть полотна уходит за щёку. Узел, в котором сходятся
+        // радиусы, смещается к точке приложения силы, включая наклон спилов.
+        const offsets=l.silk?.offset;
+        const load=l.silk?.load||0;
+        const rest=.41+.075*sin(l.phase*7);
+        let contactY=hit;
+        for(let i=0;i<2;i++){
+            const tilt=topTilt*(1-contactY)+bottomTilt*contactY;
+            contactY=clamp(hit-(1+slackX(l,hub,contactY)*tilt)/h);
+        }
+        const center=[hub,rest+(contactY-rest)*load];
+        const point=(u,v)=>{
+            const sx=slackX(l,u,v);
+            const off=sx*(topTilt*(1-v)+bottomTilt*v);
+            const py=y0+h*v+off;
+            let stretch=0;
+            if(offsets){
+                // Интерполяция по высоте. Наклон спила учитывается ещё до деформации.
+                const t=rows*clamp(v+off/h*4*v*(1-v)), i=Math.min(rows-1,Math.floor(t)), f=t-i;
+                const a=offsets[Math.max(0,i-1)], b=offsets[i], q=offsets[i+1], r=offsets[Math.min(rows,i+2)];
+                const dx=b+.5*f*(q-a+f*(2*a-5*b+4*q-r+f*(3*(b-q)+r-a)));
+                // Дальняя половина поворачивается ребром от натяжения.
+                const front=Math.max(0,sx-slackX(l,hub,v));
+                stretch=(dx-.64*front*smooth(dx/23))*(1-z);
+            }
+            return [c+sx+stretch,py];
+        };
+        // Дуги и радиусы прогибаются по одной поверхности. При обрыве
+        // делим каждую пересечённую нить в месте касания и отпускаем оба конца.
+        function strand(a,b,bend,weight,color) {
+            const ay=a[1],by=b[1];
+            const mu=(a[0]+b[0])*.5*(1-bend)+center[0]*bend;
+            const mv=(ay+by)*.5*(1-bend)+center[1]*bend;
+            g.beginPath();
+            if(!broken&&!caught){
+                const start=point(...a),end=point(...b);
+                g.moveTo(...start);
+                if(bend)g.quadraticCurveTo(...point(mu,mv),...end);
+                else g.lineTo(...end);
+            }else{
+                const height=h*(Math.abs(ay-mv)+Math.abs(by-mv));
+                const n=Math.max(bend?5:2,Math.ceil(height/4));
+                let prev=-1;
+                for(let j=0;j<=n;j++){
+                    const t=j/n,r=1-t;
+                    const u=a[0]*r*r+2*mu*r*t+b[0]*t*t;
+                    const v=ay*r*r+2*mv*r*t+by*t*t;
+                    const side=v<hit?0:1;
+                    const w=z*(1+.11*sin(u*.48+v*7));
+                    const pt=point(u+z*4*sin(u*1.6+z*9)*sin(v*PI),v+(side-v)*Math.min(1,w));
+                    if(!j || (broken && side!==prev))g.moveTo(...pt);
+                    else g.lineTo(...pt);
+                    prev=side;
+                }
+            }
+            g.strokeStyle=color;g.lineWidth=weight;g.stroke();
+        }
+        g.save();
+        if(broken)g.globalAlpha*=Math.sqrt(broken);
+        const ax=point(19,l.upper?0:1);
+        g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(c+15,y,ax[0],ax[1]);
+        g.strokeStyle='#D3ECFFB3';g.lineWidth=1.05;g.stroke();
+        for(let i=0;i<rim.length;i++){
+            const a=rim[i],b=rim[(i+1)%rim.length];
+            strand(center,a,0,i%3?.83:1.04,'#D6EDFFD6');
+            if(a[1]!==b[1])strand(a,b,.055,1.12,'#DFF4FFD6');
+            else{
+                const [px,py]=point(a[0],a[1]);
+                g.beginPath();g.arc(px,py,1.22,0,2*PI);g.fillStyle='#F3FEFF';g.fill();
+            }
+            for(let j=1;j<=6;j++){
+                const along=(at,n)=>{
+                    const r=(j+.06*sin(n*3.1)+.07*sin(j+n*1.3))/7;
+                    return [center[0]+(at[0]-center[0])*r,center[1]+(at[1]-center[1])*r];
+                };
+                const u=along(a,i),v=along(b,(i+1)%rim.length);
+                strand(u,v,.09+.025*cos(i*4),.79,'#CAF0FFAD');
+                if((i*3+j*13)%14===0 && !broken){
+                    const [px,py]=point(u[0],u[1]);
+                    g.beginPath();g.arc(px,py,1+.32*sin(routeClock*3+i),0,2*PI);
+                    g.fillStyle='#F2FFFF';g.fill();
+                }
+            }
+        }
+        g.restore();
+    }
+    function overlay() {
+        if(!gameActive || tutorialSession || route.current<3 || quizActive() || (!toss&&!flash))return;
+        const g=ctx;
+        g.save();g.lineCap='round';g.lineJoin='round';
+        if(toss) {
+            const b=toss,u=b.age/b.frames,stone=b.l.grumpy;
+            g.save();
+            g.strokeStyle=stone?'#FF8960':'#E3FF72';
+            for(let i=1;i<=5;i++){
+                const v=Math.max(0,u-.037*i);
+                g.lineWidth=3.6-i*.54;g.globalAlpha=.72-i*.12;
+                g.beginPath();g.moveTo(b.x0+v*b.dx,b.y0+v*b.dy+94*v*(v-1));
+                const w=Math.min(v+.03,u);g.lineTo(b.x0+w*b.dx,b.y0+w*b.dy+94*w*(w-1));g.stroke();
+            }
+            g.globalAlpha=1;
+            g.shadowBlur=9;g.shadowColor=g.strokeStyle;
+            object(g,b.x,b.y,stone,b.angle-u*5,b.size);g.restore();
+        }
+        g.translate(owl.x,owl.y);
+        if(flash) {
+            const f=flash.left/25;
+            g.globalAlpha=f;g.strokeStyle=flash.color;g.lineWidth=2*f;
+            for(let j=0;j<10;j++){
+                g.rotate(PI/5);const r=28+(1-f)*19;
+                g.beginPath();g.moveTo(r,0);g.lineTo(r+7*f,0);g.stroke();
+            }
+        }
+        g.restore();
+    }
+    return {reset,silence,held,count,tug,pull,tick,overlay,monkeyPose,object,silk,holding:l=>trap?.life===l};
+})();

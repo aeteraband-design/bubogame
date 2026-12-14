@@ -90,6 +90,7 @@ const FlightScore = (() => {
     function hit() {
         const s=current();
         if (!s) return;
+        routeEffects.hit();
         if (freezeTime>0) s.freezeHit=true;
         if (drunkTime>0) s.drunkHit=true;
         s.afterShazam=false;

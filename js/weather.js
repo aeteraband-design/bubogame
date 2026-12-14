@@ -10,7 +10,7 @@ const STORM = {
     flashT0: -1, flashX: 0, flashPow: 1, flash: 0, bolt: null, nextAt: 0,
     drops: [], snow: [], snowHits: [],
     cl: null, cloudSpr: null, wet: 0,
-    sndT: 0, sndRain: -1, sndWind: -1
+    sndT: 0, sndSand: 0, sndRain: -1, sndWind: -1
 };
 const stormClamp = (v) => Math.max(0, Math.min(1, v));
 function stormSmooth(a, b, x) { const t = stormClamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }
@@ -46,7 +46,7 @@ function wxAdminFreqChanged(oldF, newF) {
         try { BuboStorage.removeItem('bubo_wx'); } catch (e) {}
     } catch (e) {}
 }
-function wxStart() { WX.on = true; WX.peak = wxRand(0.55, 1); WX.left = wxRand(WX.DUR_MIN, WX.DUR_MAX); }
+function wxStart() { WX.on = true; WX.peak = wxRand(0.55, 1); WX.left = citySand() ? WX.RAMP + wxRand(30,45) : wxRand(WX.DUR_MIN, WX.DUR_MAX); }
 // самая первая игра игрока: дождь не начинается в первые ~1,5 минуты. Флаг ставится, когда первая игра закончилась (поражение) или игрок вышел в меню
 function wxFirstGame() {
     if (WX.firstDone) return false;
@@ -91,7 +91,8 @@ function wxTick() {
         if (wxFirstGame()) { WX.left = Math.max(wxRand(F.first[0], F.first[1]), wxRand(75, 100)); return; }   // самая первая игра: первые ~1,5 мин без дождя
         if (Math.random() < F.none) WX.left = 1e9;   // в этой игре грозы не будет
         else if (Math.random() < F.start) {
-            wxStart(); stormCover = 1; stormIntensity = WX.peak; STORM.fade = 1;
+            wxStart(); if (citySand()) return;
+            stormCover = 1; stormIntensity = WX.peak; STORM.fade = 1;
             STORM.cl = null; STORM.sndFast = true; STORM.wet = 1;   // тучи расставятся сразу по всему небу, звук — без нарастания
         }
         else WX.left = wxRand(F.first[0], F.first[1]);
@@ -127,7 +128,7 @@ function stormUpdate() {
     }
     if (stormInMenu()) {
         if (stormIntensity !== 0 || stormCover !== 0 || WX.left >= 0 || (STORM.wet || 0) > 0) stormClearNow();   // в меню сова всегда сухая
-        if (STORM.sndRain || STORM.sndWind) { STORM.sndRain = STORM.sndWind = 0; try { AudioFX.weatherSet(0, 0, false, true); } catch (e) {} }   // в меню звук дождя стихает за ~1 с
+        if (STORM.sndRain || STORM.sndWind || STORM.sndSand) { STORM.sndRain = STORM.sndWind = STORM.sndSand = 0; try { AudioFX.weatherSet(0, 0, false, true); } catch (e) {} }   // в меню звук дождя стихает за ~1 с
         return;
     }
     if (stormIntensity < 0) stormIntensity = 0;
@@ -139,14 +140,14 @@ function stormUpdate() {
         stormIntensity += (test / 100 * stormSmooth(0.5, 1, stormCover) - stormIntensity) * Math.min(1, 0.05 * dtMult);
     } else if (WX.on) {
         // Дождь начинается после того, как соберётся основная часть туч.
-        stormCover = Math.min(1, stormCover + dt / WX.RAMP); STORM.fade = 1;
+        if (!citySand() || gameActive) stormCover = Math.min(1, stormCover + dt / WX.RAMP); STORM.fade = 1;
         stormIntensity = WX.peak * stormSmooth(0.65, 1, stormCover);
     } else {
         // На спаде дождь и молнии стихают раньше, чем расходятся тучи.
         STORM.fade = Math.max(0, (STORM.fade || 0) - dt / WX.FADE);
         const fr = stormSmooth(0.3, 1, STORM.fade);
         stormIntensity = Math.min(stormIntensity, WX.peak * fr);
-        stormCover = Math.min(stormCover, stormSmooth(0.25, 1, STORM.fade));   // постепенно открывается небо
+        stormCover = Math.min(stormCover, citySand()?STORM.fade:stormSmooth(0.25, 1, STORM.fade));   // постепенно открывается небо
     }
     const si = stormIntensity;
     // намокание: крыши мокнут вслед за дождём и медленно сохнут
@@ -183,9 +184,10 @@ function stormUpdate() {
         // звук затихает вместе с видимым дождём: почти нет капель — звука нет совсем
         const dropsK = citySand()?1:Math.min(1, (citySnow()?STORM.snow:STORM.drops).length / 40);
         const r = on && !citySnow() && !citySand() ? rainK * dropsK : 0, w = on ? stormSmooth(0.2, 1, si) * Math.min(1, dropsK + (si > 0.5 ? 1 : 0)) : 0;
-        if (Math.abs(r - STORM.sndRain) > 0.002 || Math.abs(w - STORM.sndWind) > 0.002 || (r === 0 && STORM.sndRain !== 0)) {
-            STORM.sndRain = r; STORM.sndWind = w;
-            try { AudioFX.weatherSet(r, w, STORM.sndFast && (r > 0 || w > 0)); if (r > 0 || w > 0) STORM.sndFast = false; } catch (e) {}
+        const sand = on && citySand() ? sandStrength() : 0;
+        if (sand || STORM.sndSand || Math.abs(r - STORM.sndRain) > 0.002 || Math.abs(w - STORM.sndWind) > 0.002 || (r === 0 && STORM.sndRain !== 0)) {
+            STORM.sndSand = sand; STORM.sndRain = r; STORM.sndWind = w;
+            try { AudioFX.weatherSet(r, w, STORM.sndFast && (r > 0 || w > 0), false, sand, sand ? sandPulse() : 0); if (r > 0 || w > 0) STORM.sndFast = false; } catch (e) {}
         }
     }
 }
@@ -243,9 +245,9 @@ function stormBuildClouds() {
         const base=makeSprite(200,114,3,g=>{
             const grad=g.createLinearGradient(0,6,0,101);
             grad.addColorStop(0,palette[2]); grad.addColorStop(.42,palette[3]);
-            grad.addColorStop(.8,'#382c55'); grad.addColorStop(1,'#291f46');
+            grad.addColorStop(.8,palette[4] || '#382c55'); grad.addColorStop(1,palette[5] || '#291f46');
             g.fillStyle=grad;
-            g.shadowColor='#44327477'; g.shadowBlur=17;
+            g.shadowColor=palette[4]?palette[3]+'77':'#44327477'; g.shadowBlur=17;
             g.fill(body); g.shadowBlur=0;
             g.fillStyle='#100c3030'; g.fill(body);
         });
@@ -594,7 +596,7 @@ function stormDrawLitTokens(k, cz) {
     ctx.globalCompositeOperation = 'lighter';
     for (const it of items) {
         if ((it.scale !== undefined && it.scale <= 0.01) || it.x < -80 || it.x > width + 80) continue;
-        const col = (CATEGORIES[it.type] || CATEGORIES.question).color, sc = (it.scale !== undefined ? it.scale : 1);
+        const col = (routeFood.get(it.type) || CATEGORIES.question).color, sc = (it.scale !== undefined ? it.scale : 1);
         if (!lowQ) { const R = it.radius * 3.2 * sc; ctx.globalAlpha = 0.26 * k; ctx.drawImage(tokenHalo(col), it.x - R, it.y - R, R * 2, R * 2); }   // мягкий свет вокруг
         if (owl && owl.visible && !it.collected) {
             const dist = Math.hypot(it.x - owl.x, it.y - owl.y), D = 190;
@@ -668,10 +670,12 @@ function cityJungle(){return !tutorialSession && route.current===4;}
 
 // Широкие гребни пыли за колоннами. Песчинки ближе к камере рисуем двумя путями.
 const sandFx={height:0,grains:[]};
+function sandStrength(){return stormSmooth(.04,1,stormCover);}
+function sandPulse(){return .78+.15*Math.sin(routeClock*2.7)+.07*Math.sin(routeClock*5.2);}
 function sandGusts(front){
     if(stormCover<.001)return;
-    const t=routeClock, strength=stormSmooth(.04,1,stormCover);
-    const gust=.78+.15*Math.sin(t*2.7)+.07*Math.sin(t*5.2);
+    const t=routeClock, strength=sandStrength();
+    const gust=sandPulse();
     ctx.save();
     if(!front){
         if(sandFx.height!==height){
@@ -705,30 +709,19 @@ function sandGusts(front){
             ctx.drawImage(sandFx.plume,0,-h/2,wide,h);ctx.restore();
         }
     }else{
-        if(gameActive && owl.visible && shieldTime<=0 && sandFx.plume){
-            ctx.save();
-            ctx.translate(width/2+(owl.x-width/2)*camZoom,height/2+(owl.y-height/2)*camZoom);
-            ctx.scale(camZoom,camZoom);
-            // Рассеянный песок проходит перед крылом и грудкой.
-            ctx.globalAlpha=strength*(.22+.16*gust);
-            ctx.drawImage(sandFx.plume,-66,-44,132,90);
-            ctx.strokeStyle='#FFCD85';ctx.lineCap='round';
-            const amount=gfxQuality==='low'?14:29;
-            for(let j=0;j<amount;j++){
-                const u=(j*.618+t*(2.15+.18*(j%5))-.09*Math.cos(t*2.7))%1;
-                const y=(j*31%35)-16, hit=16-.035*y*y;
-                const blow=Math.max(0,(u-.72)/.28);
-                const x=hit+Math.max(0,.72-u)*106-blow*blow*17;
-                const side=y<0?-1:1;
-                const py=y-(x-hit)*.09+side*blow*12;
-                ctx.globalAlpha=strength*gust*(.48+.18*(j%3))*Math.min(1,u*6)*(1-blow);
-                ctx.lineWidth=j%3===0?1.32:.88;
-                ctx.beginPath();ctx.moveTo(x,py);
-                ctx.lineTo(x+(blow?1.5:3+j%6),py-(blow?side*2:.54));ctx.stroke();
+        // Одна пелена на весь передний план, без отдельной струи перед совой.
+        ctx.globalAlpha=strength*(.1+.08*gust);
+        ctx.fillStyle='#D99256';ctx.fillRect(0,0,width,height);
+        if(sandFx.plume){
+            for(let j=0;j<4;j++){
+                const w=width*(1.55+.18*j),h=height*(.18+.04*j);
+                const x=width-((t*(126+31*j)+j*324)%(width+w));
+                const y=height*(.12+j*.19)+31*Math.sin(t*.85+j*2);
+                ctx.globalAlpha=strength*gust*(.16+.025*j);
+                ctx.drawImage(sandFx.plume,x,y-h/2,w,h);
             }
-            ctx.restore();
         }
-        const count=Math.floor((gfxQuality==='low'?64:150)*strength);
+        const count=Math.floor((gfxQuality==='low'?76:183)*strength);
         const a=sandFx.grains;
         while(a.length<count)a.push({x:Math.random(),y:Math.random(),z:Math.random()});
         ctx.lineCap='round';ctx.strokeStyle='#FFD194';
@@ -738,7 +731,13 @@ function sandGusts(front){
                 const d=a[j],speed=100+140*d.z+pass*180;
                 const x=width+20-((d.x*(width+40)+speed*(t-.055*Math.cos(t*2.7)))%(width+40));
                 const y=d.y*height+14*Math.sin(t*2+j)-.09*(x-width*.5);
-                const len=1+d.z*(pass?10:4)*gust;
+                const len=1+d.z*(pass?9:4)*gust;
+                // Знаки читаются сквозь пелену, без длинных штрихов на самом значке.
+                let blocked=false;
+                for(const it of items){
+                    if(!it.collected && Math.hypot(width/2+(it.x-width/2)*camZoom-x-len*.5,height/2+(it.y-height/2)*camZoom-y)<28){blocked=true;break;}
+                }
+                if(blocked)continue;
                 ctx.moveTo(x,y);ctx.lineTo(x+len,y-len*.09);
             }
             ctx.globalAlpha=strength*gust*(pass ? .54 : .32);
@@ -873,37 +872,9 @@ function stormDrawRain() {
     ctx.globalAlpha = 1;
 }
 
-// Пыль прилипает на наветренной стороне и слетает с перьев по ветру.
-function drawOwlSand(g){
-    const t=routeClock, power=stormSmooth(.1,1,stormCover);
-    g.save();
-    g.globalAlpha*=power;
-    const alpha=g.globalAlpha;
-    g.beginPath();owlSmoothClosed(g,OWL_BODY_PTS);
-    const tint=g.createLinearGradient(-7,1,13,9);
-    tint.addColorStop(0,'#FEC07200');tint.addColorStop(.64,'#D8873D29');tint.addColorStop(1,'#C86F2ABC');
-    g.fillStyle=tint;g.fill();
-    g.fillStyle='#FEC875';
-    for(let i=0;i<22;i++){
-        const point=OWL_BODY_PTS.p[i<10?9+i:47+i-10];
-        const u=(t*1.72+i*.618)%1, fly=Math.max(0,(u-.49)*2);
-        const x=point[0]*.91-fly*(i<10?27:4);
-        const y=point[1]*.92-(i<10?5:-9)*fly+(i%3-1)*.52;
-        g.globalAlpha=alpha*(1-fly)*Math.min(1,u*7);
-        g.fillRect(x,y,.8+(i%3)*.32+fly,1.02);
-    }
-    for(let j=0;j<12;j++){
-        const u=(j*.618+t*1.47)%1;
-        g.globalAlpha=alpha*.85*Math.sin(u*Math.PI);
-        g.fillRect(-10-28*u,4+Math.sin(j*23)*7+u*5,1.1+u*2,.88);
-    }
-    g.restore();
-}
-
 // ---------- мокрая сова: крошечные капли лежат прямо на контуре совы (как бусинки на трубах), медленно стекают вниз и срываются ----------
 // вызывается из owl.draw в координатах тела совы; контур — тот же, что у тела (OWL_BODY_PTS)
 function stormDrawOwlWet(g, o) {
-    if(citySand() && stormCover>.1 && o===owl && gameActive && shieldTime<=0)drawOwlSand(g);
     const wet = Math.max(citySnow() || citySand() ? 0 : STORM.wet || 0, o._wWet || 0), P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;   // мокнет в дождь или под «Водонапором»
     const B = o._wb || (o._wb = []);
     if (!P || (wet < 0.03 && !B.length && !(o._wbb && o._wbb.length))) return;

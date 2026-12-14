@@ -110,6 +110,16 @@ function rwPickPrize() {
     return rw.gold?'coins':'coins100';
 }
 const rwDetails = {
+    royal:'Корона останется в гардеробе. Надень её на сову в профиле.',
+    diamond:'Выбери алмазное оперение в профиле. Оно останется в гардеробе.',
+    bullion:'В профиле можно надеть на сову очки в золотой оправе.',
+    sparks:'Включи «Искры» в профиле. При взмахе крыльев за совой полетят искры.',
+    starsGold:'Выбери «Звёзды» в профиле. При взмахе крыльев появятся звёздочки.',
+    bar:'Сертификат в бар на 1000 ₽.',
+    pass:'Вход на квиз для одного игрока.',
+    pass4:'Вход на квиз для четырёх игроков.',
+    passTeam:'Вход на квиз для всей команды.',
+    discTeam:'Скидка 50% на квиз для всей команды.',
     shield:'Удар о трубу отбросит сову, но сердца останутся целы.',
     speed:'Лети на 30% быстрее. Между трубами станет больше места.',
     slow:'Замедли полёт на 30%, чтобы точнее пройти узкий просвет.',
@@ -118,18 +128,16 @@ const rwDetails = {
     hearts:'Начни с шестью сердцами. Остаток перейдёт на следующую карту.',
     stamina:'Полный запас сил и ещё 20 до конца попытки.',
     a1:'Если разобьёшься, сможешь ещё раз взлететь сегодня.',
-    coins100:'Хватит на ускорение или замедление в лавке.',
-    coins150:'Можно взять щит в лавке. Ещё 30 монет останется.',
-    coins:'Хватит на ШАЗАМ в лавке. В запасе останется 60 монет.'
+    coins100:'Хватит на ускорение или замедление. Останется ещё 25 монет.',
+    coins150:'Из 150 монет можно потратить 120 на щит в лавке. Останется ещё 30.',
+    coins:'Из 300 монет можно потратить 240 на ШАЗАМ в лавке. Останется ещё 60.'
 };
 function rwCardInner(k) {
     const p = RL_PRIZES[k];
-    const info = rwPhysical(k) ? (k==='bar'?'1000 ₽. ':k==='discTeam'?'Скидка 50%. ':'')+'Тестовая карточка. Осталось: '+goldRemaining(k)+'.' : rwDetails[k] || p.desc;
+    const info = (rwDetails[k] || p.desc) + (rwPhysical(k) ? ' Тестовый приз. Осталось — '+goldRemaining(k)+'.' : '');
     return `<div class="rw-flip">
         <div class="rw-front" data-prize="${k}"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
         <div class="rw-back-face">
-            <div class="rw-seal"><i class="fa-solid ${p.icon}"></i></div>
-            <strong>${rwTitles[k]}</strong>
             <div class="rw-back-txt">${info}</div>
         </div></div>`;
 }
@@ -243,9 +251,7 @@ function rwCenterSlot(pos) {
 // Лента сама очень медленно ползёт влево; её можно прокрутить пальцем или курсором
 function rwUnflip() {
     clearTimeout(rw.flipTimer);
-    rw.snap = null;
     rw.pool.forEach(card => card.classList.remove('rw-flipped'));
-    rwEl('rwReel').classList.remove('rw-reading');
 }
 function rwIdleLoop(ts) {
     rw.idleRAF = 0;
@@ -255,11 +261,7 @@ function rwIdleLoop(ts) {
     if (rw.wave && performance.now() - rw.wave.t0 > rw.wave.dur) rw.wave = null;
     if (!rw.wave && !rw.drag && ts > (rw.nextWave || 0)) { rw.wave = { t0: performance.now(), dur: 2600 }; rw.nextWave = ts + 6000 + Math.random() * 5000; }   // волна раз в 6–11 секунд
     if (!rw.drag) {
-        if (rw.snap) {
-            const t = Math.min(1, Math.max(0, (ts - rw.snap.start) / 240));
-            rw.pos = (rw.snap.index + .5) * rw.pitch - rw.vw / 2 + rw.snap.delta * (1-t)**3;
-            if (t===1) rw.snap = null;
-        } else if (Math.abs(rw.vel) > 8) { rw.pos += rw.vel * dt / 1000; rw.vel *= Math.pow(0.05, dt / 1000); }
+        if (Math.abs(rw.vel) > 8) { rw.pos += rw.vel * dt / 1000; rw.vel *= Math.pow(0.05, dt / 1000); }
         else { rw.vel = 0; if (ts > rw.resumeAt) rw.pos += 16 * dt / 1000; }
         rwRender(rw.pos);
     }
@@ -498,7 +500,6 @@ function initRouletteUI() {
         vp.addEventListener('pointerdown', (e) => {
             if (rw.spinning || rw.prize) return;
             if (e.isPrimary===false || e.button!==0) return;
-            rw.snap = null;
             rw.moved = false;
             try { vp.setPointerCapture(e.pointerId); } catch (err) {}
             rw.drag = { x: e.clientX, pos: rw.pos, lastX: e.clientX, lastT: performance.now(), z: zoom() }; rw.vel = 0;
@@ -533,9 +534,7 @@ function initRouletteUI() {
             if (!on) return;
             const now = performance.now();
             rw.vel=0; rw.wave=null; rw.resumeAt=now+7700; rw.nextWave=rw.resumeAt+800;
-            rw.snap={start:now,index:card._idx,delta:rw.pos+rw.vw/2-(card._idx+.5)*rw.pitch};
             card.classList.add('rw-flipped');
-            vp.classList.add('rw-reading');
             rw.flipTimer=setTimeout(rwUnflip,7000);
         });
         vp.addEventListener('pointerdown', () => { rw.lastInteract = performance.now(); });

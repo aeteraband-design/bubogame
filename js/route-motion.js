@@ -171,6 +171,15 @@ const routeMotion=(()=>{
             g.fillStyle=f;g.fillRect(0,0,w,h);
         });
         for(const [u,w] of FALL_STREAMS){
+            // Вода заворачивается через кромку скалы, ускоряясь при падении.
+            for(let j=0;j<(w>20?13:5);j+=step){
+                const q=seeds[130+j],a=wrap(q.p+t*(1.15+.68*q.s));
+                const dx=x+u+w*(.5+.86*q.x);
+                const dy=y-h*.032+q.x*q.x*9+12*a*a;
+                ctx.globalAlpha=opacity*.8*sin(a*PI);
+                ctx.fillStyle='#ECFFFC';ctx.beginPath();
+                ctx.ellipse(dx,dy,1.2+2.7*(1-a),.7+3*a*a,0,0,tau);ctx.fill();
+            }
             const count=w>20?32:13;
             for(let j=0;j<count;j+=step){
                 const q=seeds[j+(u>0?60:0)];
@@ -302,6 +311,31 @@ const routeMotion=(()=>{
                 }
             }else if(id==='forest')cabin(base+FOREST_CABIN);
             else if(id==='jungle')for(const x of FALLS)cascade(base+x);
+        }
+        if(id==='jungle'){
+            ctx.globalAlpha=opacity;
+            for(let base=Math.floor((lo-120)/span)*span;base<=hi+120;base+=span){
+                for(const p of activeNight.palms){
+                    const x=base+p.x;
+                    if(x>=lo-110 && x<=hi+110)palmCrown(ctx,x,p.y,p.s,p.flip,t,p.x*.017);
+                }
+            }
+        }
+        if(id==='desert'){
+            ctx.strokeStyle=MOON_COL.y.glow;
+            ctx.lineWidth=1.15;
+            for(let base=Math.floor((lo-130)/span)*span;base<=hi+130;base+=span){
+                for(const [u,y,s] of DESERT_PYRAMIDS){
+                    const x=base+u;
+                    if(x<lo-120 || x>hi+120)continue;
+                    const side=Math.tanh((moon-x)/100);
+                    ctx.globalAlpha=opacity*moonLight*Math.abs(side)*.84;
+                    ctx.beginPath();ctx.moveTo(x,y-92*s);
+                    // Ограничиваем свет верхней частью грани, не задевая дюны.
+                    ctx.lineTo(x+(side>0?94:-108)*s*.68,y-92*s*.32);
+                    ctx.stroke();
+                }
+            }
         }
         if(id==='forest'||id==='jungle'||id==='desert')lights(id,span);
         ctx.restore();

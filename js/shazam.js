@@ -152,6 +152,8 @@ function shazamAddStreak(burst) {
 
 // все таймерные эффекты — в ноль (в ШАЗАМе он один)
 function shazamClearEffects() {
+    routeEffects.reset();
+    routeFauna.reset(false);
     shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0;
     speedBoostTime = 0; slowMotionTime = 0; overeatTime = 0; drunkTime = 0; freezeTime = 0;   // «Опасные трубы» и «Водонапор» не сбрасываются: ШАЗАМ сбивает огоньки и прорезает воду
 }
@@ -325,7 +327,7 @@ function shazamMagnet(it) {
 // звёздочки притяжения — в цвет значка (часть чуть светлее, чтобы мерцали)
 function shzItemCol(it) {
     if (it.type === 'speedup' && typeof shazamNextCharged === 'function' && shazamNextCharged()) return '#FF7A00';
-    return ((typeof CATEGORIES !== 'undefined' && CATEGORIES[it.type]) || {}).color || '#FFB25C';
+    return routeFood.get(it.type)?.color || '#FFB25C';
 }
 const __shzLight = {};
 function shzLight(c) {

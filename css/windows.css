@@ -95,25 +95,25 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 /* В ленте ось обоих указателей проходит через середину линии. */
 #rwReel .rw-pointer{width:2px!important;margin-left:0!important;transform:translateX(-50%);transition:opacity .2s}
 #rwReel .rw-pointer::before,#rwReel .rw-pointer::after{margin-left:0!important;transform:translateX(-50%)}
-#rwReel.rw-reading .rw-pointer{opacity:0}
 #rwReel .rw-back-face{
-    flex-direction:column;gap:calc(var(--cw)*.047);padding:calc(var(--cw)*.068);
-    background:radial-gradient(ellipse at 50% 6%,var(--ct3),transparent 65%),#1c0c32;
-    box-shadow:inset 0 0 0 1.5px var(--ct2),inset 0 0 28px var(--ct4);
-    color:var(--c);text-wrap:balance;
+    padding:calc(var(--cw)*.075);
+    background:linear-gradient(155deg,var(--ct4),transparent 72%),#190c2d;
+    box-shadow:inset 0 0 0 1px var(--ct2);
 }
 #rwReel .rw-back-face::before{content:none}
-#rwReel .rw-seal{display:grid;place-items:center;flex:none;width:2em;height:2em;border-radius:50%;
-    font-size:calc(var(--cw)*.133);background:var(--ct4);box-shadow:0 0 20px var(--ct3),inset 0 0 0 1px var(--ct2)}
-#rwReel strong{font:900 calc(var(--cw)*.091)/1.07 Onest,sans-serif;color:color-mix(in srgb,var(--c) 80%,white)}
-#rwReel .rw-back-txt{font:650 clamp(10px,calc(var(--cw)*.072),17px)/1.26 Onest,sans-serif;color:#f5edff}
+#rwReel .rw-back-txt{
+    font:600 clamp(12px,calc(var(--cw)*.095),17px)/1.32 Onest,sans-serif;
+    color:#fff9ff;text-wrap:balance;overflow-wrap:anywhere;
+}
+#rwReel:has(.rw-focus.rw-flipped) .rw-pointer{
+    mask-image:linear-gradient(black 7%,#0005 22% 78%,black 93%);
+}
 /* Диск, указатель и геймпад масштабируются вместе. */
 #rwWindow .rwp-emblem{--disc:clamp(86px,25vw,106px);width:var(--disc);height:var(--disc)}
 #rwWindow.rw-short .rwp-emblem{--disc:72px}
 #rwWindow .rwp-core-ico{font-size:calc(var(--disc)*.23);line-height:1}
 #rwWindow .rwp-pin{top:calc(var(--disc)*-.045);border-left-width:calc(var(--disc)*.085);border-right-width:calc(var(--disc)*.085);border-top-width:calc(var(--disc)*.145)}
 #rwWindow.rw-short .rwp-sub{display:none!important}
-#rwReel .rw-back-txt{font-size:clamp(11px,calc(var(--cw)*.072),17px)}
 @media (prefers-reduced-motion:no-preference){
     .pr-art::before{animation:prRays 64s linear infinite}
 }

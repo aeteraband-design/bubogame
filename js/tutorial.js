@@ -230,7 +230,7 @@ function startLesson() {
     const startFlight = document.getElementById('tutorialStartFlight');
     const bubbleText = bubbleBody.querySelector('span');
     const chapters = {
-        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Знак вопроса', drink: 'Коктейль', drunk: 'Опьянение',
+        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Знак вопроса', drink: 'Коктейль', drunk: 'Головокружение',
         food: 'Еда', overeat: 'Переедание', icecream: 'Мороженое', freeze: 'Замерзание', feather: 'Перо сил',
         exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы'
     };
@@ -238,7 +238,7 @@ function startLesson() {
     const units = [
         ['Управление','hand-pointer',['flap','gate']],
         ['Жизни и значки','heart',['heart','music']],
-        ['Опьянение','martini-glass-citrus',['drink','drunk']],
+        ['Головокружение','martini-glass-citrus',['drink','drunk']],
         ['Переедание','burger',['food','overeat']],
         ['Замерзание','snowflake',['icecream','freeze']],
         ['Запас сил','feather-pointed',['feather','exhaust']],
@@ -486,7 +486,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('За уровни дают очки обучения. В «Навыках» можно сделать заморозку, опьянение и переедание короче.', () => {
+        speak('За уровни дают очки обучения. «Крепкая голова» смягчает головокружение, «Крепкий желудок» помогает при переедании, а «Стойкость» защищает от особых угощений.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);

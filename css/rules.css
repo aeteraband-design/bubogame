@@ -196,3 +196,11 @@ html.menu-pc #rlWin.ru-compact .ru-emb {display:flex;width:56px;height:56px}
 html.menu-pc #rlWin.ru-compact .ru-core i {font-size:23px}
 html.menu-pc #rlWin.ru-compact .ru-title {margin:0}
 html.menu-pc #rlWin.ru-compact .ru-tw {display:none}
+
+#rlWin .ru-meals{margin-top:7px;border-radius:13px;border:1px solid #ac8dd938;background:#100b228c;padding:0 10px}
+#rlWin .ru-meals summary{padding:10px 0;color:#efeaff;font-weight:800;font-size:13px;cursor:pointer}
+#rlWin .ru-meals summary::marker{color:#ffb552}
+#rlWin .ru-meals .ru-ic{color:var(--c);background:color-mix(in srgb,var(--c) 12%,#100c20)!important;box-shadow:inset 0 0 0 1px var(--c),0 0 8px color-mix(in srgb,var(--c) 26%,transparent)!important}
+#rlWin .ru-meals .ru-ic :is(i,svg){color:var(--c)!important}
+#rlWin .ru-meals .ru-row{align-items:center}
+#rlWin .ru-meals .ru-row:last-child{align-items:flex-start;padding-bottom:11px}

@@ -162,7 +162,9 @@ function drawScene(preview) {
     if (!window.__booting && (window.__bgSpeed || 1) > 1.001) window.__bgSpeed += (1 - window.__bgSpeed) * Math.min(1, 0.035 * dtMult);
     const bgK = window.__bgSpeed || 1;
     if (!gameActive) cityOffset += 0.5 * dtMult * bgK;   // в меню и на паузе город медленно плывёт
+    ctx.save();routeEffects.bend();
     drawCity();
+    ctx.restore();routeEffects.vision();
     stormDrawCityLight(); // мокрые крыши и подсветка фасадов вспышкой
     // На обычной графике тонируем только пейзаж. Не рисуем сову, щит,
     // воду и огонь повторно в отдельных холстах поверх затемнения.
@@ -196,6 +198,7 @@ function drawScene(preview) {
     if (owlInPlay && snowJetTime > 0) drawSnowJet(crystalSqueeze());
     if (!detailedStorm && typeof drawWater === 'function') drawWater();
     if (isStartMenuOpen && typeof drawMenuPipes === 'function') drawMenuPipes(); else pipes.forEach(drawPipe);   // в меню — свои декоративные трубы вокруг логотипа
+    if (!isStartMenuOpen && route.current === 3 && !tutorialSession) routeGates.drawBirds();
     if (typeof quizDrawPortal2D === 'function') quizDrawPortal2D();   // портал в квиз-мир — в проёме между трубами
     if (typeof crystalDrawHeat === 'function') crystalDrawHeat(0.5);   // «Опасные трубы»: трубы калятся, из устьев — красный туман
     if (typeof drawWaterFront === 'function') drawWaterFront();   // пена и водяная пыль «Водонапора» — поверх труб
@@ -240,6 +243,7 @@ function drawScene(preview) {
         drawSpeedStars();
         if (!preview) drawFlightOwl();
     }
+    if (owlInPlay && !preview) routeFauna.overlay();
     if (typeof drawShieldBubbles === 'function') drawShieldBubbles();   // пузырьки от щита
     shazamDrawFx();
     drawIceShards();
@@ -253,12 +257,17 @@ function drawScene(preview) {
             if(!preview) stormDrawLitOwl(lk,camZoom);
         }
     }
-    stormDrawRain();        // дождь — поверх труб, значков и совы
+    if(owlInPlay && !preview && routeEffects.active()){
+        ctx.save();ctx.translate(width/2,height/2);ctx.scale(camZoom,camZoom);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
+    }
+    stormDrawRain();
+    routeEffects.waves();
 }
 
 function drawFlightOwl() {
     if (currentFreezeFactor > 0.01 && owl.visible) drawFrozenOwl(tutorialIceShineOffset);
-    else owl.draw();
+    else if(routeEffects.active()===4)routeEffects.copies();
+    else {ctx.save();ctx.translate(routeEffects.recoil,0);owl.draw();ctx.restore();}
 }
 
 let tutorialPausePreview = null;
@@ -385,6 +394,8 @@ function gameLoop(timestamp) {
         }
     }
 
+    if(routeFauna.held())dtMult=routeFauna.pull(dtMult);
+    if(routeEffects.locked()){routeEffects.refreeze(dtMult);dtMult=0;}
     update();
     if (tutorialDrunkEyePhase && currentDrunkFactor <= 0) tutorialDrunkEyePhase = 0;
     if (typeof updateShieldBubbles === 'function') updateShieldBubbles(dtMult);
@@ -446,7 +457,7 @@ function startOrResumeFlight(confirmed=false) {
         const intro = document.getElementById('flightCity');
         if (intro && !tutorialSession) {
             const city=CITIES[route.current];
-            intro.style.setProperty('--city',city.color);
+            tapMsg.style.setProperty('--city',city.color);
             intro.innerHTML=cityLettering(route.current);
         }
         tapMsg.classList.remove('hidden');
@@ -606,6 +617,7 @@ let pausedSnapshot = null;
 // ставим новую шину эффектов, старую (со всеми ещё звучащими хвостами) за 0,12 с уводим в тишину и отключаем.
 // Погода (дождь/ветер) подключена к шине постоянно — её переносим на новую шину.
 function cutGameSfx() {
+    routeFauna.silence();
     try {
         const A = AudioFX, ac = A.ctx, old = A.sfxGain;
         if (!ac || !old || !A.master) return;
@@ -613,7 +625,7 @@ function cutGameSfx() {
         nb.gain.setValueAtTime(A.isSfxMuted ? 0 : A.sfxVolume, ac.currentTime);
         nb.connect(A.master);
         const W = A._wx;
-        if (W) [W.rg, W.wg].forEach(n => { try { if (n) { n.disconnect(); n.connect(nb); } } catch (e) {} });
+        if (W) [W.rg, W.wg, W.sand?.out].forEach(n => { try { if (n) { n.disconnect(); n.connect(nb); } } catch (e) {} });
         A.sfxGain = nb;
         const t = ac.currentTime;
         old.gain.cancelScheduledValues(t); old.gain.setValueAtTime(old.gain.value, t); old.gain.linearRampToValueAtTime(0, t + 0.12);

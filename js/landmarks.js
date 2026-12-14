@@ -13,8 +13,23 @@ const NIGHT_SCENES = {
 };
 const NIGHT_TOP = 116, NIGHT_BOTTOM = 600;
 const FOREST_CABIN=702, CABIN_WINDOWS=[-42,-16,20,40], CABIN_LAMP=93.5;
+const DESERT_PYRAMIDS=[[108,385,.67],[220,398,1.08],[555,382,.72],[716,392,1.07],[1320,395,1.14],[1545,382,.54],[1749,389,.81],[1637,400,1.15]];
 const FALLS=[324,724], FALL_STREAMS=[[-31,39],[15,11]];
 const fallLip=x=>x%1000===FALLS[0] ? 284 : 240;
+const frond=new Path2D('M0 0Q-22 -63 22 -95Q6 -78 8 -62L3 -68L7 -52L1 -58L6 -34L-1 -46L3 -26Z')
+const frondShadow=new Path2D('M0 0Q-22 -63 22 -95L4 -74L7 -84L-3 -63L-3 -71Q-14 -39 0 0')
+function palmCrown(g,x,y,s,flip,t=0,phase=0){
+    g.save();g.translate(x,y);g.scale(s*flip,s);
+    const wind=.061*Math.sin(t*1.65+phase)+.022*Math.sin(t*3.2+phase);
+    for(const a of [-1.22,-.72,-.18,.4,.91,1.33]){
+        g.save();g.rotate(a+flip*wind+.032*Math.sin(t*2.35+a*3+phase));
+        g.fillStyle='#063439';g.fill(frond);
+        g.strokeStyle='#0E665C';g.lineWidth=1.8;g.stroke(frond);
+        g.fillStyle='#071E32';g.fill(frondShadow);
+        g.restore();
+    }
+    g.restore();
+}
 let activeNight = null;
 function nightPanorama(id, small=false, span=1000) {
     // Два участка пустыни один над другим в одной текстуре. Пустое небо не храним.
@@ -22,7 +37,7 @@ function nightPanorama(id, small=false, span=1000) {
     const k=small ? 1 : routeDetail(packed?1000:span,660);
     if (!small && activeNight?.id===id && activeNight.span===span && activeNight.k===k) return activeNight.canvas;
     const sc=NIGHT_SCENES[id], {rim,light,bank}=sc;
-    const c=document.createElement('canvas'), lights=[];
+    const c=document.createElement('canvas'), lights=[], palms=[];
     c.width=(packed?1000:span)*k; c.height=Math.round((packed?720:NIGHT_BOTTOM-NIGHT_TOP)*k);
     const g=c.getContext('2d');
     g.scale(k,k); if(!packed)g.translate(0,-NIGHT_TOP);
@@ -474,12 +489,8 @@ function nightPanorama(id, small=false, span=1000) {
                 shape('M-8 0Q-1 -94 36 -138Q5 -81 8 0Z','#06172C','#14454A',1);
                 shape('M2 -51Q9 -96 36 -138Q5 -81 8 0Z','#123E47');
                 ellipse(34,-132,5,5,'#063439');
-                for(const a of [-1.22,-.72,-.18,.4,.91,1.33]){
-                    g.save();g.translate(34,-132);g.rotate(a);
-                    shape('M0 0Q-22 -63 22 -95Q6 -78 8 -62L3 -68L7 -52L1 -58L6 -34L-1 -46L3 -26Z','#063439','#0E665C',1.8);
-                    shape('M0 0Q-22 -63 22 -95L4 -74L7 -84L-3 -63L-3 -71Q-14 -39 0 0','#071E32');
-                    g.restore();
-                }
+                if(small)palmCrown(g,34,-132,1,1);
+                else if(x>=0&&x<span)palms.push({x:x+34*s*flip,y:y-132*s,s,flip});
             });
         }
         for(const a of along([100,502,920]))wrap(a,185,x=>{
@@ -613,14 +624,14 @@ function nightPanorama(id, small=false, span=1000) {
                         box(u,h+.5,rand()*6+2,1.3,rand()<.5?'#FFDEAA21':'#180C3224');
                     }
                 }
-                stroke(0,-92,94,0,1.35,rim);
+                stroke(0,-92,94,0,1.1,small?'#E7BF81':'#A57455');
                 stroke(0,-92,-27,0,1,'#D3A775');
                 shape('M-12 -82L0 -92L10 -82Z','#FFD383');
                 shape('M-12 -82L0 -92L-3 -82Z','#905140');
                 halo(0,-90,12,light,'43');
             });
         }
-        for(const [x,y,s] of [[108,385,.67],[220,398,1.08],[1320,395,1.14],[1545,382,.54],[1749,389,.81],[1637,400,1.15]]){
+        for(const [x,y,s] of DESERT_PYRAMIDS){
             if(x<span)pyramid(x,y,s)
         }
         dune(385,14,9,2.1,'#4E344E','#241936','#977059');
@@ -704,7 +715,7 @@ function nightPanorama(id, small=false, span=1000) {
             if(part===0)lights.length=0;
         }
     }else ({petersburg,istanbul,paris,venice,tokyo,manhattan,jungle,forest,desert})[id]();
-    if(!small)activeNight={id,span,k,canvas:c,lights};
+    if(!small)activeNight={id,span,k,canvas:c,lights,palms};
     return c;
 }
 

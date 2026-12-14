@@ -15,6 +15,8 @@ function update() {
         if (deathFreeze <= 0) { deathFreeze = 0; handleRunFailure(deathFreezeReason); }
         return;
     }
+    if (routeEffects.locked()) return;
+    routeEffects.tick(dtMult);
     owl.update();
     updateSpeedStars();
     updateIceShards();
@@ -281,12 +283,14 @@ function update() {
     {
         const sx = getOwlStartX();
         if (owl.x < sx) owl.x = Math.min(sx, owl.x + 0.9 * dtMult);
+        else if (owl.x > sx && !routeFauna.held()) owl.x = Math.max(sx, owl.x - 0.82 * dtMult);
         shieldDent *= Math.pow(0.925, dtMult);   // распрямляется медленнее — прогиб дольше виден
         shieldHitPower *= Math.pow(0.9, dtMult);
         shieldWob *= Math.pow(0.94, dtMult);
         for (let i = shieldTouches.length - 1; i >= 0; i--) { shieldTouches[i].p *= Math.pow(0.9, dtMult); if (shieldTouches[i].p < 0.02) shieldTouches.splice(i, 1); }
     }
 
+    routeFauna.tick(currentSpeed,activeSqueeze,dtMult);
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
     if (!gameActive) return;
     snowJetUpdate(activeSqueeze);
@@ -313,7 +317,7 @@ function update() {
             if (it.shrinkStep >= 7 || it.scale <= 0.02) {
                 const burstX = it.centerX;
                 const burstY = it.centerY;
-                const itemCat = CATEGORIES[it.type] || CATEGORIES.question;
+                const itemCat = routeFood.get(it.type) || CATEGORIES.question;
 
                 spawnCollectionStarBurst(burstX, burstY, itemCat.color);
 
@@ -400,13 +404,13 @@ function update() {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 15.0);   // коктейль
                 updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+15% Сил', color: '#2DD4BF', icon: 'fa-martini-glass-citrus' };
+                it.pendingFX = { target: 'stamina', text: '+15% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
                 if (!tutorialSession || it.tutorialDemo) it.extraFX = registerDrink(it.tutorialDemo);
             } else if (it.type === 'mocktail') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 10.0);   // пиво
                 updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+10% Сил', color: '#F4B942', icon: 'fa-beer-mug-empty' };
+                it.pendingFX = { target: 'stamina', text: '+10% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
                 it.extraFX = registerDrink();
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
@@ -422,7 +426,7 @@ function update() {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
                 updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+20% Сил', color: '#B5E4FF', icon: 'fa-ice-cream' };
+                it.pendingFX = { target: 'stamina', text: '+20% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
                 if (!tutorialSession || it.tutorialDemo) it.extraFX = registerIceCream(it.tutorialDemo);
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
@@ -432,7 +436,7 @@ function update() {
                 // при прокачке максимума маленькой подсказки нет — только крупное уведомление внизу
                 it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : '+1.0 Жизнь', color: '#EF4444', icon: 'fa-heart' };
             } else if (CATEGORIES[it.type]?.portion) {
-                const food = CATEGORIES[it.type];
+                const food = CATEGORIES[it.type], art = routeFood.get(it.type);
                 AudioFX.playCollect(true);
                 const healed = lives < maxLives;
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
@@ -446,7 +450,7 @@ function update() {
                     if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
                 }
                 StorageManager.save();
-                it.pendingFX = { target: healed ? 'heart' : text ? 'stamina' : 'other', text, color: food.color, icon: food.faClass };
+                it.pendingFX = { target: healed ? 'heart' : text ? 'stamina' : 'other', text, color: art.color, icon: art.faClass };
                 if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
             } else if (it.type === 'shield') {
                 AudioFX.playShieldCollect();
@@ -539,7 +543,7 @@ function buffKeyForLabel(t) {
     if (/^Водонапор \d+с$/i.test(t)) return 'water';
     if (/переели/i.test(t)) return 'overeat';
     if (/замёрзли|замерзли/i.test(t)) return 'freeze';
-    if (/опьянели/i.test(t)) return 'drunk';
+    if (/голова кружится/i.test(t)) return 'drunk';
     return null;
 }
 function sendTagToTimer(tag, key) {
@@ -591,16 +595,18 @@ let lastBuffSig = -1;
 function updateBuffHUD() {
     const bar = document.getElementById('buffBar');
     if (!bar) return;
-    if (!lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
+    if (!routeFauna.held() && !routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
         compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
         freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && snowJetTime<=0 && !shazamBusy()) return;
     const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
-                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '');
+                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + '|' + routeFauna.count();
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
     // (при продлении эффекта секунда подскакивает вверх — это тоже смена, проверка ниже сработает сразу)
     lastBuffSig = sig;
 
     const activeBuffs = [];
+    if (routeFauna.held()) activeBuffs.push({key:"web",left:1,text:"Порви паутину · "+routeFauna.count(),icon:"fa-spider",color:"#C1F4FF"});
+    if (routeEffects.active()) activeBuffs.push(routeEffects.buff());
     if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
     if (shieldTime > 0) {
         activeBuffs.push({
@@ -675,7 +681,7 @@ function updateBuffHUD() {
     }
     if (drunkTime > 0) {
         activeBuffs.push({
-            key: 'drunk', left: drunkTime, text: `ОПЬЯНЕНИЕ: ${Math.ceil(drunkTime / 60)}с`,
+            key: 'drunk', left: drunkTime, text: `${tutorialSession ? "ОПЬЯНЕНИЕ" : "ГОЛОВОКРУЖЕНИЕ"}: ${Math.ceil(drunkTime / 60)}с`,
             color: '#2DD4BF',
             icon: 'fa-martini-glass-citrus'
         });
@@ -806,12 +812,14 @@ function registerDrink(tutorialDemo = false) {
         drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
         AudioFX.playDrunk();
         Haptics.powerup();
-        return { target: 'other', text: 'Вы опьянели!', color: '#2DD4BF', icon: 'fa-martini-glass-citrus' };
+        return { target: 'other', text: 'Голова кружится!', color: '#2DD4BF', icon: 'fa-face-dizzy' };
     }
     return null;
 }
 
 function resetOvereatDrunk() {
+    routeEffects.reset();
+    routeFauna.reset();
     foodPortions = 0; drinkCount = 0;
     overeatTime = 0; drunkTime = 0;
     currentOvereatFactor = 0; currentDrunkFactor = 0;

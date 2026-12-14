@@ -140,3 +140,5 @@
 #adminModal #admBody .adq-btn.pri{box-shadow:none;background:#401967;border-color:#9763cd}
 #adminModal #admBody .adq-btn[data-confirm]{background:#962448}
 @media(max-width:365px){#adminModal #admBody .adq-opts{grid-template-columns:1fr}#adminModal .adq-filt select{font-size:10px}}
+
+#adminModal .adm-note { margin: 10px 4px; font-size: 13px; line-height: 1.45; color: #d3caeb; }
