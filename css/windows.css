@@ -361,7 +361,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 #rwWindow.is-gold #wheelModes button:not([aria-pressed=true]){color:var(--gold-ink)}
 #rwWindow.is-gold :is(#rwHistoryBtn,#rwLaterBtn,#rwSpinsPill) i{color:var(--gold-ink)!important}
 #rwWindow.is-gold :is(#rwSpins,#rwLaterLabel,#closeRouletteBtn){color:var(--gold-ink)!important}
-#rwWindow.is-gold #rwSpinBtn.no-spins #rwSpinLabel{opacity:.68}
+#rwWindow.is-gold #rwSpinBtn.no-spins > :is(i, #rwSpinLabel){opacity:.68}
 #rwWindow.is-gold #rwSpinBtn:not(.no-spins){border-color:rgba(255,244,197,.48)}
 #rwWindow.is-gold #rwReel{background:radial-gradient(55% 130% at 50% 50%,rgba(104,48,88,.18),transparent 70%),#150511!important}
 #rwWindow.is-gold #rwReel .rw-reel-ring{
