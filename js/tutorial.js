@@ -194,6 +194,13 @@
 
     document.getElementById('menuTutorialBtn').addEventListener('click', openLesson);
     document.getElementById('resumeLesson').addEventListener('click', openLesson);
+    document.getElementById('dismissLesson').addEventListener('click', e => {
+        e.stopPropagation();
+        const p = pfGet();
+        if (!p || flightFrame || container.inert) return;
+        pfSet({...p, lessonReminderHidden:true});
+        document.getElementById('startBtn').focus({preventScroll:true});
+    });
     document.getElementById('rulesTutorialBtn').addEventListener('click', openLesson);
     document.getElementById('skipLesson').addEventListener('click', e => {
         e.stopPropagation();

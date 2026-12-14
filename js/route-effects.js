@@ -1,12 +1,12 @@
 // Особые продукты используют общий счётчик. Обычная еда, напитки и снежная струя независимы.
-const routeEffects=(()=>{
+function createRouteEffects(preview=false){
  const names=['Замерзание','Гиперактивность','Ледяной плен','Пчелиный переполох','Галлюцинации','Мираж'];
  const rng=cityRng(Date.now()^731);
  const {sin,cos,PI}=Math;
  let id=0,left=0,total=0,taps=0,stings=0,kick=0,burst=0,pulse=0,illusion=0,clean=true;
  const age=()=>(total-left)/60;
  const master=()=>skRank('cold')===5;
- const active=()=>gameActive && !tutorialSession && !quizActive() && id===route.current?id:0;
+ const active=()=>preview?id:gameActive && !tutorialSession && !quizActive() && id===route.current?id:0;
  const locked=()=>active()===2;
  function reset(){
     idle=refill=0;
@@ -26,12 +26,87 @@ const routeEffects=(()=>{
        osc.connect(gain);gain.connect(AudioFX.sfxGain);osc.start(now);osc.stop(now+.19);
     });
  }
- function start(){
-    reset();id=route.current;clean=true;
+ // Фиксируем сложность на момент подбора сот. Одна очередь задаёт и полёт пчёл, и толчки.
+ let swarmSize=6,stingForce=1.52,bites=0,orbitShield=0;
+ const attacks=[];
+ function beeAngle(i,t){return t*(2.8+.15*i)+i*2*PI/swarmSize+.21*sin(i+t*2)}
+ function planSwarm(level=getDifficultyIndex()){
+    const count=5+level;
+    swarmSize=6+Math.floor(level/2);
+    stingForce=1.52+.09*level;
+    bites=0;
+    orbitShield=shieldTime>0?1:0;
+    const start=.17-.016*level;
+    attacks.length=0;
+    for(let n=0;n<count;n++){
+       const at=total*(start+n*(1-2*start)/(count-1));
+       const last=attacks[n-1],prev=attacks[n-2];
+       const dir=prev&&prev.dir===last.dir?-last.dir:rng()<.5?1:-1;
+       // Выбираем свободную пчелу со стороны укуса, чтобы она не пролетала сквозь сову.
+       let bee=0,best=-Infinity;
+       for(let i=0;i<swarmSize;i++){
+          if(i===last?.bee)continue;
+          const score=-dir*sin(beeAngle(i,at/60))+rng()*.24;
+          if(score>best){best=score;bee=i}
+       }
+       attacks.push({at,dir,bee,x:(rng()-.5)*16});
+    }
+ }
+ function prepare(effect,level){
+    reset();id=effect;clean=true;
     total=left=ADMIN_CFG.freezeSec*60*skDur('cold');
+    if(id===3)planSwarm(level);
     illusion=Math.floor(rng()*3);
+    if(id===2)taps=master()?3:5;
+ }
+ function advanceSwarm(elapsedBefore,dt){
+    if(id!==3)return;
+    // После исчезновения щита рой плавно сужает круг, без скачка к сове.
+    orbitShield=shieldTime>0?1:Math.max(0,orbitShield-dt/14);
+    while(stings<attacks.length && total-left>=attacks[stings].at){
+       sting(elapsedBefore);
+       if(!preview){routeScore.accent(AudioFX,id);Haptics.flap()}
+    }
+ }
+ function sting(elapsedBefore){
+    const bite=attacks[stings++];
+    pulse=17;
+    // Таймер щита уменьшается после tick. На самой границе защита уже закончилась.
+    bite.blocked=shieldTime>Math.max(0,bite.at-elapsedBefore);
+    if(bite.blocked){
+       const angle=-bite.dir*(PI/2-bite.x*.038)-(owl.lean||0);
+       shieldDentAng=angle;
+       shieldDent=Math.max(shieldDent,.25);
+       shieldWob=Math.max(shieldWob,.62);
+       shieldTouch(angle,.97);
+       return;
+    }
+    bites++;
+    if(preview)return;
+    owl.vy+=bite.dir*stingForce;
+    // Только реальные укусы текущего роя. Остаток не переносится на следующие соты.
+    if(bites%5===0&&!master()&&lives>.5){
+       lives=Math.max(.5,lives-.5);cityMarkDamage();
+       updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
+    }
+ }
+ // Отдельные часы предпросмотра, без физики, звука, наград и списания сердец.
+ function show(effect,dt,tap=false,level){
+    if(effect!==id||(!left&&effect))prepare(effect,level);
+    if(!id)return;
     if(id===2){
-       taps=master()?3:5;
+       if(tap&&taps)taps--;
+       if(!taps && (idle+=dt)>48)reset();
+       return;
+    }
+    left=Math.max(0,left-dt);
+    pulse=Math.max(0,pulse-dt);
+    if(id===1)kick=tap?15:Math.max(0,kick-dt);
+    advanceSwarm(total-left-dt,dt);
+ }
+ function start(){
+    prepare(route.current);
+    if(id===2){
        owl.vy=0;AudioFX.playFreeze();Haptics.hit();
     }else routeScore.cue(AudioFX,id);
     Haptics.powerup();updateBuffHUD();
@@ -80,7 +155,7 @@ const routeEffects=(()=>{
  }
  function tick(dt){
     if(!id||!active()||locked())return;
-    const before=age();
+    const elapsed=total-left,before=elapsed/60;
     left=Math.max(0,left-dt);pulse=Math.max(0,pulse-dt);burst=Math.max(0,burst-dt);
     if(id===4 && left>54 && Math.floor(age()/2.25)>Math.floor(before/2.25))routeScore.accent(AudioFX,id);
     if(kick>0 && (kick-=dt)<=0){
@@ -95,18 +170,8 @@ const routeEffects=(()=>{
           owl.vy=Math.max(-safe,vy+owl.jump*.4);owl.wing=1;burst=10;sound([940]);
        }
     }
-    if(id===3 && stings<4 && (total-left)/total>=(.17+.22*stings)){
-       const direction=[1,-1,-1,1][stings++];
-       pulse=17;owl.vy+=direction*1.52;
-       routeScore.accent(AudioFX,id);Haptics.flap();
-    }
-    if(!left){
-       if(id===3&&!master()&&shieldTime<=0){
-          lives=Math.max(.5,lives-.5);cityMarkDamage();
-          updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-       }
-       finish();
-    }
+    advanceSwarm(elapsed,dt);
+    if(!left)finish();
  }
  function danger(type){
     if(tutorialSession || shazamBusy())return false;
@@ -168,7 +233,7 @@ const routeEffects=(()=>{
  }
  // Игровой мир уже отрисован. Один снимок кадра, без чтения пикселей с GPU.
  let scene,ghost;
- function waves(){
+ function waves(canvas=ctx.canvas,worldWidth=width){
     if(active()!==4)return;
     const t=age(),power=Math.min(1,t*1.7,left/42)*(master()?.72:1);
     if(!power)return;
@@ -184,7 +249,7 @@ const routeEffects=(()=>{
     ctx.save();ctx.resetTransform();
     const row=Math.max(2,Math.ceil(H/(low?100:260)));
     // Смещение по горизонтали не меняет высоту реального проёма.
-    const px=W/width,amp=px*power*(9+3*wave),pad=amp*1.48;
+    const px=W/worldWidth,amp=px*power*(9+3*wave),pad=amp*1.48;
     for(let y=0;y<H;y+=row){
        const v=y/H,hh=Math.min(row,H-y);
        const dx=amp*(sin(v*15+t*3.05)+.37*sin(v*26-t*2.7));
@@ -213,22 +278,50 @@ const routeEffects=(()=>{
     ctx.stroke();ctx.restore();
  }
  function swarm(){
-    const t=age(),u=(total-left)/total;
+    const t=age(),elapsed=total-left;
     const spread=1+Math.max(0,1-t*2,left<40?1-left/40:0)*2;
     ctx.globalAlpha*=Math.min(1,t*3,left/24);
-    for(let i=0;i<6;i++){
-       const a=t*(2.8+.15*i)+i*PI/3+.21*sin(i+t*2);
-       const attack=i<4?Math.max(0,1-Math.abs(u-(.17+i*.22))*23):0;
-       const r=(35+8*sin(i+6*t))*spread;
-       const x=cos(a)*r*(1-attack),y=sin(a)*r*(1-attack)-[1,-1,-1,1,0,0][i]*attack*15;
-       drawBee(x,y,.76+.12*sin(a),x>0?-1:1);
+    const scale=owlBodyScale(),shield=shieldTime>0?owlShieldRadius()*scale:0;
+    const previous=attacks[stings-1],next=attacks[stings];
+    for(let i=0;i<swarmSize;i++){
+       const a=beeAngle(i,t),r=(35+8*sin(i+6*t))*spread;
+       const bite=next?.bee===i?next:previous?.bee===i?previous:null;
+       let x=cos(a)*r,y=sin(a)*r,attack=0;
+       if(orbitShield){
+          // Вокруг щита рой летит по внешней орбите. Сближение и отскок идут по радиусу.
+          const edge=shield||27.5*scale,orbit=edge+(16+6*sin(i+6*t))*spread;
+          let radius=orbit,angle=a;
+          if(bite && (shield||bite.blocked)){
+             const d=elapsed-bite.at;
+             const k=Math.max(0,1-Math.abs(d)/(d<0?17:20));
+             attack=k*k*(3-2*k);
+             const da=-bite.dir*(PI/2-bite.x*.038)-a;
+             angle+=Math.atan2(sin(da),cos(da))*attack;
+             const contact=edge+5-(d>=0&&bite.blocked?shield*shieldDent*.5:0);
+             radius+=(contact-orbit)*attack;
+             if(d>0&&d<20)radius+=16*sin(PI*d/20)*(1-d/20);
+          }
+          x+=(OWL_CX*scale+cos(angle)*radius-x)*orbitShield;
+          y+=(OWL_CY*scale+sin(angle)*radius-y)*orbitShield;
+       }
+       if(!shield && bite && !bite.blocked){
+          const d=elapsed-bite.at;
+          const k=Math.max(0,1-Math.abs(d)/(d<0?17:13));
+          attack=k*k*(3-2*k);
+          x+=(bite.x-x)*attack;
+          y+=(-bite.dir*(bite.dir>0?16:21)-y)*attack;
+       }
+       drawBee(x,y,.76+.12*sin(a)+attack*.16,x>0?-1:1);
     }
-    if(pulse>0){
+    if(pulse>0 && previous && !previous.blocked){
+       ctx.save();ctx.translate(previous.x,previous.dir>0?-17:21);
+       ctx.globalAlpha*=pulse/17;
        ctx.strokeStyle='#FFE474';ctx.lineWidth=1.6;
        for(let j=0;j<7;j++){
-          const a=j*PI*2/7,r=34-pulse*.65;
-          ctx.beginPath();ctx.moveTo(cos(a)*r,sin(a)*r);ctx.lineTo(cos(a)*(r+6),sin(a)*(r+6));ctx.stroke();
+          const a=j*PI*2/7,r=4+(17-pulse)*.6;
+          ctx.beginPath();ctx.moveTo(cos(a)*r,sin(a)*r);ctx.lineTo(cos(a)*(r+5),sin(a)*(r+5));ctx.stroke();
        }
+       ctx.restore();
     }
  }
  function sparks(){
@@ -283,36 +376,28 @@ const routeEffects=(()=>{
     ctx.transform(1+s*p*(1+sin(t*3)),0,s*p*sin(t*4),1+s*p*(1+cos(t*3)),0,0);
     ctx.translate(-width/2,-height*.65);
  }
- function vision(){
+ function vision(w=width,h=height){
     const k=active();if(k!==4&&k!==5)return;
     const t=age(),p=Math.min(1,t*1.6,left/42);
     ctx.save();ctx.globalAlpha=p;ctx.globalCompositeOperation='screen';
     if(k===5){
        for(let j=0;j<6;j++){
-          const y=height*(.45+j*.055)+sin(t*2+j)*6;
+          const y=h*(.45+j*.055)+sin(t*2+j)*6;
           const g=ctx.createLinearGradient(0,y-18,0,y+18);
           g.addColorStop(0,'#FFC46900');g.addColorStop(.5,'#FFB45220');g.addColorStop(1,'#FFC46900');
-          ctx.fillStyle=g;ctx.fillRect(0,y-18,width,36);
+          ctx.fillStyle=g;ctx.fillRect(0,y-18,w,36);
        }
     }else{
-       const g=ctx.createLinearGradient(0,0,width*.5,height);
+       const g=ctx.createLinearGradient(0,0,w*.5,h);
        for(let j=0;j<=4;j++)g.addColorStop(j/4,'hsla('+((t*68+j*84)%360)+',95%,55%,.13)');
-       ctx.fillStyle=g;ctx.fillRect(0,0,width,height);
-       const cycle=Math.floor(t/3.5),v=(t%3.5)/3.5;
-       ctx.translate(width*(1.17-1.34*v),height*(.35+.15*sin(t*1.7)));
-       ctx.globalAlpha=p*.72*sin(PI*v);
-       ctx.rotate(.21*sin(t*6));
-       const a=routeFood.art[['fish','pop','candy'][(illusion+cycle)%3]];
-       ctx.scale(-1.6,1.6);
-       if(a.paths)routeFood.paint(ctx,a);
-       else {ctx.font='900 26px "Font Awesome 6 Free"';ctx.textAlign='center';ctx.fillStyle=a.color;ctx.fillText(a.iconCode,0,0)}
+       ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
     }
     ctx.restore();
  }
  // Копии колонн не добавляются в массив столкновений. Ближний проход всегда чист.
  function mirage(pipe,top,bottom){
     if(active()!==5)return;
-    const d=pipe.x-owl.x-(master()?124:84);
+    const d=preview?80:pipe.x-owl.x-(master()?124:84);
     if(d<=0||pipe.x>width+65)return;
     const t=age(),p=Math.min(1,d/80,t*2,left/40);
     ctx.save();ctx.globalAlpha*=.43*p;ctx.translate(-29+4*sin(4*t),42+9*sin(2*t));
@@ -322,7 +407,7 @@ const routeEffects=(()=>{
        ctx.strokeStyle='#79D3FD';ctx.fillStyle='#132944';ctx.lineWidth=1.8;
        ctx.beginPath();ctx.arc(0,0,24,0,2*PI);ctx.fill();ctx.stroke();
        ctx.font='900 22px "Font Awesome 6 Free"';ctx.fillStyle='#8BDFFF';ctx.textAlign='center';ctx.textBaseline='middle';
-       ctx.fillText(routeFood.get('mocktail').iconCode,0,0);ctx.restore();
+       ctx.fillText(routeFood.get('mocktail',5).iconCode,0,0);ctx.restore();
     }
     ctx.restore();
     if(d<80){
@@ -331,8 +416,9 @@ const routeEffects=(()=>{
        ctx.restore();
     }
  }
- return {names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {show,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0},
-    get recoil(){return id===3?sin(pulse*.66)*pulse*.24:0}};
-})();
+    get recoil(){return id===3&&pulse>0&&!attacks[stings-1].blocked?attacks[stings-1].dir*sin((17-pulse)*PI/17)*3:0}};
+}
+let routeEffects=createRouteEffects();

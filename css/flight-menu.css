@@ -1,0 +1,81 @@
+html:not(.needs-tutorial) #startScreen .flight-actions{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
+html:not(.needs-tutorial) #startScreen .flight-actions>div{display:contents}
+html:not(.needs-tutorial) #startScreen .flight-actions #startBtn{grid-column:2;grid-row:1;margin:0;height:56px;padding:0 6px;gap:5px;container-type:inline-size}
+html:not(.needs-tutorial) #startScreen .flight-actions #openSettingsBtn{grid-column:3;grid-row:1}
+html:not(.needs-tutorial) #startScreen .flight-actions #openRulesBtn{grid-column:1;grid-row:1}
+html:not(.needs-tutorial) #startScreen .flight-actions :is(#openRulesBtn,#openSettingsBtn){height:56px;padding:0;display:grid;place-items:center}
+html:not(.needs-tutorial) #startScreen .flight-actions :is(#openRulesBtn,#openSettingsBtn) span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+html:not(.needs-tutorial) #startScreen .flight-actions :is(#openRulesBtn,#openSettingsBtn) i{font-size:23px}
+html:not(.needs-tutorial) #startScreen .flight-actions #openRulesBtn i{font-size:24px;transform:translateY(.35px)}
+html:not(.needs-tutorial) #startScreen .flight-actions #startBtn>div{line-height:1;gap:7px;white-space:nowrap}
+html:not(.needs-tutorial) #startScreen #startBtnLabel{margin:0;font-size:min(15px,6.68cqw);letter-spacing:.015em;line-height:1.1}
+#startScreen #startBtnSub{margin:0;font-weight:800;font-size:min(11.5px,5.45cqw);font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+#startScreen #startBtn.no-attempts{animation:none;filter:none}
+#startScreen #startBtn.no-attempts::after{display:none}
+#startScreen #startBtn.no-attempts>div>i:before{content:"\f017"}
+#startScreen #startBtn.no-attempts>div>i{font-size:min(14px,6.3cqw);transform:translateY(.25px)}
+#startScreen #startBtn.no-attempts #startBtnLabel{font-size:min(14.5px,6.44cqw);letter-spacing:0}
+
+#startScreen #startBtn.no-attempts>*{top:1.35px}
+#startScreen #menuDiffCard .diff-track::after{content:none}
+#startScreen #menuDiffCard .diff-mask{inset:0 auto 0 0;height:auto}
+#startScreen #topicChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px 12px}
+#startScreen #statsCard{padding:9px 10px 11px}
+#startScreen #topicChoices button{height:52px;align-items:center;justify-items:start;gap:3px 8px;grid-template-columns:34px auto minmax(0,1fr);grid-template-rows:17px 15px;--flight-ring-size:34px;--light-y:24px;--light-x:24px;padding:0 8px;border-radius:13px;font-variant-numeric:tabular-nums}
+#startScreen #topicChoices .topic-ring{grid-area:1/1/3/2}
+#startScreen #topicChoices .topic-ring i{font-size:15px}
+#startScreen #topicChoices button .topic-name{grid-area:1/2/2/-1;font:900 12px/16px Onest,sans-serif;letter-spacing:-.012em;transform:none;max-width:100%}
+#startScreen #topicChoices .flight-count{grid-area:2/2;gap:4px}
+#startScreen #topicChoices .topic-value{font-size:11.5px;gap:1px}
+#startScreen #topicChoices .city-stars{grid-area:2/3;justify-self:start;gap:3px;position:relative;padding-left:9px}
+#startScreen #topicChoices .city-stars i{transform:translateY(-.55px);font-size:10px}
+@media(max-width:365px){
+html:not(.needs-tutorial) #startScreen .flight-actions{grid-template-columns:52px minmax(0,1fr) 52px}
+html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesBtn,#openSettingsBtn){height:52px}
+#startScreen #statsCard{padding:8px 9px 9px}
+#startScreen #topicChoices{margin-block:6px 11.5px;gap:5px}
+#startScreen #topicChoices button{gap:3px 6px;padding-inline:6px;grid-template-columns:31px auto minmax(0,1fr);--flight-ring-size:31px}
+#startScreen #topicChoices button .topic-name{font-size:11.7px}
+#startScreen #topicChoices .flight-count{gap:3px}
+#startScreen #topicChoices .topic-value{font-size:11px}
+#startScreen #topicChoices .city-stars{gap:2px}
+#startScreen #topicChoices .city-stars i{font-size:9.5px}
+}
+#startScreen #topicChoices .flight-count>i{transform:translateY(.02em)}
+#startScreen #startBtn>div>i{font-size:min(13px,5.7cqw)}
+#startScreen #startBtnLabel,#startScreen #startBtnSub{text-align:center}
+
+#startScreen #topicChoices .city-stars::before{content:"";position:absolute;left:-4px;top:50%;width:9px;height:9px;transform:translateY(calc(-50% - .95px));background:radial-gradient(circle 1.3px at center,var(--map-text) 82%,transparent 112%);opacity:.38}
+@media(max-width:365px){#startScreen #topicChoices .city-stars{padding-left:7px}}
+
+#startScreen #cityButton .city-caption{gap:7px;transform:translateY(.5px)}
+#startScreen #cityButton .city-caption :is(small,b){text-box:trim-both cap alphabetic}
+#startScreen #topicChoices button[aria-pressed=true]{border-width:1px;padding-inline:8px;box-shadow:inset 0 0 0 1px var(--topic),0 0 12px color-mix(in srgb,var(--topic) 19%,transparent)}
+@media(max-width:365px){#startScreen #topicChoices button[aria-pressed=true]{padding-inline:6px}}
+#startScreen #menuDiffCard .diff-track{background:linear-gradient(90deg,color-mix(in srgb,color-mix(in srgb,var(--map-surface) 70%,var(--map-deep)) 64%,black),color-mix(in srgb,var(--map-deep) 64%,black))}
+
+#startScreen #startBtn:not(.no-attempts){background-image:linear-gradient(110deg,var(--orange),var(--mid) 35%,var(--light) 50%,var(--mid) 65%,var(--orange));border-color:color-mix(in srgb,var(--light) 70%,transparent);box-shadow:0 3px 17px color-mix(in srgb,var(--mid) 46%,transparent);animation:btnFlow 3.2s ease-in-out infinite}
+#startScreen #startBtn.no-attempts{background:linear-gradient(110deg,color-mix(in srgb,var(--orange) 35%,var(--map-surface)),color-mix(in srgb,var(--light) 34%,var(--map-surface)));box-shadow:0 2px 8px #0002;border-color:color-mix(in srgb,var(--mid) 45%,var(--map-edge))}
+#startScreen #startBtn.no-attempts #startBtnSub{color:#fff9f3}
+#startScreen #startBtn.no-attempts i{color:#fff}
+html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn){background:linear-gradient(125deg,var(--map-surface),var(--map-deep))!important;border-color:color-mix(in srgb,var(--icon) 44%,transparent)!important}
+#startScreen #openRulesBtn{--icon:var(--mid)}
+#startScreen #openSettingsBtn{--icon:var(--purple)}
+html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn) i{color:var(--icon)!important}
+#startScreen #menuAttempts i:before{color:var(--mid);background:none}
+#startScreen #menuDiffCard .text-cyan-400{color:var(--accent)}
+
+html[data-flight-map="0"] #startScreen{--accent:#d1a2ff;--orange:#fe7600;--mid:#ff8c1a;--light:#ffb054;--purple:#a855f7}
+html[data-flight-map="1"] #startScreen{--accent:#ffade7;--orange:#fc711f;--mid:#ff8735;--light:#ffb377;--purple:#b061f5}
+html[data-flight-map="2"] #startScreen{--accent:#78f3e8;--orange:#ed782f;--mid:#f99447;--light:#ffc08a;--purple:#986aff}
+html[data-flight-map="3"] #startScreen{--accent:#b4dcff;--orange:#ef7521;--mid:#fa8b38;--light:#ffb87c;--purple:#a166fc}
+html[data-flight-map="4"] #startScreen{--accent:#74ffce;--orange:#f67c13;--mid:#ff9632;--light:#ffc068;--purple:#9764ee}
+html[data-flight-map="5"] #startScreen{--accent:#ffcb82;--orange:#fd6d09;--mid:#ff8819;--light:#ffb64b;--purple:#ba5bea}
+
+html[data-flight-map="0"], .city-card[data-city="0"]{--scene-shade:linear-gradient(105deg,#200d3b 15%,#1a0835 55%,#140625 100%);--scene-base:#1b0c32}
+html[data-flight-map="1"], .city-card[data-city="1"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.061 282) 15%,oklch(from #1a0835 l 0.061 282) 55%,oklch(from #140625 l 0.061 282) 100%);--scene-base:#121331}
+html[data-flight-map="2"], .city-card[data-city="2"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.056 255) 15%,oklch(from #1a0835 l 0.056 255) 55%,oklch(from #140625 l 0.056 255) 100%);--scene-base:#071932}
+html[data-flight-map="3"], .city-card[data-city="3"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.064 278) 15%,oklch(from #1a0835 l 0.064 278) 55%,oklch(from #140625 l 0.064 278) 100%);--scene-base:#10142e}
+html[data-flight-map="4"], .city-card[data-city="4"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.039 184) 15%,oklch(from #1a0835 l 0.039 184) 55%,oklch(from #140625 l 0.039 184) 100%);--scene-base:#081f25}
+html[data-flight-map="5"], .city-card[data-city="5"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.061 32) 15%,oklch(from #1a0835 l 0.061 32) 55%,oklch(from #140625 l 0.061 32) 100%);--scene-base:#29111b}
+html[data-flight-map] #startScreen #cityButton,.city-card .city-scene{background:var(--scene-shade)}

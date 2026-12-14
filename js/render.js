@@ -268,7 +268,7 @@ function drawScene(preview) {
 function drawFlightOwl() {
     if (currentFreezeFactor > 0.01 && owl.visible) drawFrozenOwl(tutorialIceShineOffset);
     else if(routeEffects.active()===4)routeEffects.copies();
-    else {ctx.save();ctx.translate(routeEffects.recoil,0);owl.draw();ctx.restore();}
+    else {ctx.save();ctx.translate(0,routeEffects.recoil);owl.draw();ctx.restore();}
 }
 
 let tutorialPausePreview = null;

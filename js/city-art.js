@@ -14,7 +14,13 @@ function shadeRouteBackground(g,index,w,h,cover) {
     g.restore();
 }
 const PIER_TOP=192, NORTH_TOP=180;
-const NORTH_HOMES=[[45,.78],[115,1],[157,.7],[303,.86],[440,.75],[508,1.12],[559,.7],[646,.9],[822,1.08],[931,.7]];
+// Общие центры светящихся окон и высота трубы для каждого силуэта.
+const NORTH_HOMES=[[45,.78,1],[115,1,0],[157,.7,2],[303,.96,2],[440,.75,0],[508,1.12,1],[559,.7,0],[646,.9,2],[822,1.08,0],[931,.76,1]];
+const NORTH_CABINS=[
+    {windows:[[-13,-8],[-4,-8],[9,-8]],stack:36},
+    {windows:[[-9,-8],[9,-8],[0,-23]],stack:39},
+    {windows:[[-16,-8],[-9,-8],[6,-8],[13,-8]],stack:29}
+];
 const PORT_TOWERS=[295,708];
 // Число физических пикселей на единицу рисунка. Ограничиваем ширину текстуры на телефоне.
 function routeDetail(span,extent) {
@@ -81,14 +87,24 @@ function cityPicture(index, preview=false, mountains=false) {
         for(let layer=0;layer<2;layer++){
             const peaks=Array.from({length:8},()=>191+random()*69+layer*70);
             for(let n=-1;n<=9;n++) {
-                const x=n*125+55, peak=peaks[(n+8)%8], foot=426, d=foot-peak;
-                const left=x-145, right=x+155;
-                const ridge=[[x,peak],[x+10,peak+d*.16],[x+4,peak+d*.24],[x+32,peak+d*.45],[x+26,peak+d*.52],[x+65,foot]];
-                poly([[left,foot],[x,peak],[right,foot]],gradient(peak,d,layer?'#152F53':'#224563','#0F193E'));
-                poly([...ridge,[right,foot]],gradient(peak,d,layer?'#132951':'#1A375F','#0C1236'));
-                poly([[x-40.6,peak+d*.28],[x,peak],[x+10,peak+d*.16],[x+4,peak+d*.24],[x+18,peak+d*.345],
-                    [x-2,peak+d*.195],[x-8,peak+d*.25],[x-9,peak+d*.12]],layer?'#467197':'#6395AC');
-                poly([[x,peak],[x+34.1,peak+d*.22],[x+15,peak+d*.14],[x+17,peak+d*.22],[x+10,peak+d*.16]],'#375E81');
+                const i=(n+8)%8,variant=(i+layer*2)%4;
+                const x=n*125+55+[0,19,-6,-22,14,-14,8,-9][i]+layer*44;
+                const peak=peaks[i],foot=426,d=foot-peak;
+                const left=x-[145,121,164,108][variant],right=x+[150,129,114,169][variant];
+                // Острый пик, двойная вершина, широкое плечо и узкий гребень.
+                const profiles=[
+                    [[-44,.31],[-30,.24],[-15,.1],[0,0],[19,.16],[24,.18],[46,.34]],
+                    [[-55,.32],[-28,.09],[-17,.15],[0,0],[13,.13],[28,.2],[41,.32]],
+                    [[-69,.29],[-52,.14],[-22,.08],[0,0],[18,.05],[29,.21],[48,.35]],
+                    [[-40,.38],[-22,.24],[-18,.18],[0,0],[24,.22],[43,.14],[63,.32]]
+                ];
+                const points=arr=>arr.map(([u,v])=>[x+u,peak+v*d]);
+                const edge=points(profiles[variant]),s=[1,-.65,1.4,.45][variant];
+                const spine=points([[11*s,.14],[7*s,.21],[24*s,.4],[21*s,.46],[63*s,1]]);
+                poly([[left,foot],...edge,[right,foot]],gradient(peak,d,layer?'#152F53':'#224563','#0F193E'));
+                poly([...edge.slice(3),[right,foot],...spine.slice().reverse()],gradient(peak,d,layer?'#132951':'#1A375F','#0C1236'));
+                poly([...edge.slice(0,4),...spine.slice(0,2),...points([[14*s,.31],[-4,.16],[-13,.24],[-14,.14],[-24,.22]])],layer?'#467197':'#6395AC');
+                poly([...edge.slice(3),...points([[24,.24],[17,.18]]),spine[0]],'#375E81');
             }
         }
         // Два плана елового леса, тёплые окна у озера. Рисуем только при сборке снимка.
@@ -110,18 +126,31 @@ function cityPicture(index, preview=false, mountains=false) {
         rect(0,393,1000,147,gradient(393,147,'#0D2B47','#0B1935','#0A1531'));
         rect(0,392,1000,1.3,'#9ADCDD');
         for(let j=0;j<(preview?680:240);j++)rect(forest()*990,394+forest()*135,1+forest()*8,.6,'#75F8DD1A');
-        for(const [x,k] of NORTH_HOMES){
+        for(const [x,k,kind] of NORTH_HOMES){
             g.save();g.translate(x,391);g.scale(k,k);
             poly([[-31,2],[-17,-2],[16,-3],[31,2],[15,4],[-14,4]],'#10213C');
             rect(-18,-1,35,3,'#201E39');
-            rect(-18,-16,35,16,'#412A44');rect(3,-16,14,16,'#201E39');
-            poly([[-21,-15],[-9,-29],[8,-15]],'#38233C');
-            poly([[-9,-29],[9,-29],[21,-15],[5,-15]],'#6799B6');
-            poly([[-22,-16],[-10,-31],[10,-31],[22,-15],[17,-16],[7,-28],[-9,-28],[-18,-15]],'#C0F4FA');
-            rect(6,-35,4,5,'#1F2742');rect(5,-36,6,1.5,'#A7D8EC');
-            for(const u of [-15,-6,7]){
-                glow(u+2,-8,9,'#FFB76476');rect(u,-11,4,6,'#FFD794');
-                rect(u,-9,4,.65,'#995557');rect(u+1.75,-11,.55,6,'#995557');
+            const {windows,stack}=NORTH_CABINS[kind];
+            rect(6,-stack,4,17,'#1F2742');rect(5,-stack,6,1.5,'#A7D8EC');
+            if(kind===1){
+                poly([[-21,0],[0,-42],[21,0]],'#653345');
+                poly([[0,-42],[8,-42],[27,0],[19,0]],'#38648B');
+                poly([[-23,0],[0,-46],[23,0],[18,0],[0,-37],[-18,0]],'#C4EFFB');
+                rect(-3,-13,6,13,'#261B34');dot(1,-6,.8,'#FFB473');
+            }else if(kind===2){
+                rect(-21,-15,42,15,'#703D4A');rect(-3,-13,6,13,'#211C38');
+                poly([[-26,-14],[-15,-24],[13,-24],[26,-14]],'#6391B4');
+                poly([[-27,-14],[-15,-26],[14,-26],[26,-14],[21,-16],[-21,-16]],'#C2E8FA');
+                rect(-24,-15,48,2,'#27314F');
+            }else{
+                rect(-18,-16,35,16,'#412A44');rect(3,-16,14,16,'#201E39');
+                poly([[-21,-15],[-9,-29],[8,-15]],'#38233C');
+                poly([[-9,-29],[9,-29],[21,-15],[5,-15]],'#6799B6');
+                poly([[-22,-16],[-10,-31],[10,-31],[22,-15],[17,-16],[7,-28],[-9,-28],[-18,-15]],'#C0F4FA');
+            }
+            for(const [u,v] of windows){
+                glow(u,v,9,'#FFB76476');rect(u-2,v-3,4,6,'#FFD794');
+                rect(u-2,v-1,4,.65,'#995557');rect(u-.25,v-3,.55,6,'#995557');
             }
             if(preview)for(let j=0;j<32;j++){const v=forest()*43;rect((forest()-.5)*(10+v*.45)-3,4+v,1+forest()*8,.8,'#FFCA7566')}
             g.restore();

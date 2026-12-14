@@ -398,7 +398,8 @@ const routeFauna = (() => {
                 const a=offsets[Math.max(0,i-1)], b=offsets[i], q=offsets[i+1], r=offsets[Math.min(rows,i+2)];
                 const dx=b+.5*f*(q-a+f*(2*a-5*b+4*q-r+f*(3*(b-q)+r-a)));
                 // Дальняя половина поворачивается ребром от натяжения.
-                const front=Math.max(0,sx-slackX(l,hub,v));
+                const delta=sx-slackX(l,hub,v);
+                const front=delta<=-6?0:delta>=6?delta:(delta+6)**2/24;
                 stretch=(dx-.64*front*smooth(dx/23))*(1-z);
             }
             return [c+sx+stretch,py];
@@ -418,7 +419,7 @@ const routeFauna = (() => {
             }else{
                 const height=h*(Math.abs(ay-mv)+Math.abs(by-mv));
                 const n=Math.max(bend?5:2,Math.ceil(height/4));
-                let prev=-1;
+                let prev=-1,control=null;
                 for(let j=0;j<=n;j++){
                     const t=j/n,r=1-t;
                     const u=a[0]*r*r+2*mu*r*t+b[0]*t*t;
@@ -426,10 +427,18 @@ const routeFauna = (() => {
                     const side=v<hit?0:1;
                     const w=z*(1+.11*sin(u*.48+v*7));
                     const pt=point(u+z*4*sin(u*1.6+z*9)*sin(v*PI),v+(side-v)*Math.min(1,w));
-                    if(!j || (broken && side!==prev))g.moveTo(...pt);
-                    else g.lineTo(...pt);
+                    // Скругляем нить через середины отрезков, оставляя концы разрыва свободными.
+                    if(!j || (broken && side!==prev)){
+                        if(control)g.lineTo(...control);
+                        g.moveTo(...pt);
+                        control=null;
+                    }else{
+                        if(control)g.quadraticCurveTo(...control,(control[0]+pt[0])/2,(control[1]+pt[1])/2);
+                        control=pt;
+                    }
                     prev=side;
                 }
+                if(control)g.lineTo(...control);
             }
             g.strokeStyle=color;g.lineWidth=weight;g.stroke();
         }

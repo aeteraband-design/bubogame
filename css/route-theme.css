@@ -54,7 +54,8 @@ html[data-flight-map]:not([data-flight-map="0"]){
   box-shadow:0 0 10px color-mix(in srgb,var(--notice) 33%,transparent)!important;
  }
  #startScreen{background-color:color-mix(in srgb,var(--map-deep) 25%,transparent)!important}
- #startScreen :is(#profPlate,#statsCard,#cityButton,#menuCoins){
+ #startScreen #cityButton{border-color:var(--map-edge);box-shadow:0 6px 16px color-mix(in srgb,var(--map-deep) 33%,transparent)}
+ #startScreen :is(#profPlate,#statsCard,#menuCoins){
  background:linear-gradient(115deg,color-mix(in srgb,var(--map-surface) 98%,transparent),color-mix(in srgb,var(--map-deep) 93%,transparent))!important;border-color:var(--map-edge)!important;box-shadow:0 6px 16px color-mix(in srgb,var(--map-deep) 33%,transparent)!important}
  #startScreen #topicChoices button{--panel-start:var(--map-surface);--panel-end:var(--map-deep);--edge:color-mix(in srgb,var(--map-edge) 67%,transparent);--edge-end:color-mix(in srgb,var(--map-edge) 40%,transparent)}
  #startScreen #topicChoices [aria-pressed=true]{--panel-start:color-mix(in srgb,var(--topic) 22%,var(--map-surface));--panel-end:color-mix(in srgb,var(--topic) 9%,var(--map-deep))}

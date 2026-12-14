@@ -142,3 +142,17 @@
 @media(max-width:365px){#adminModal #admBody .adq-opts{grid-template-columns:1fr}#adminModal .adq-filt select{font-size:10px}}
 
 #adminModal .adm-note { margin: 10px 4px; font-size: 13px; line-height: 1.45; color: #d3caeb; }
+
+#adminModal .adm-prev{height:clamp(142px,26dvh,240px)}
+#adminModal .adm-effs{gap:6px;margin-top:3px}
+#adminModal .adm-chk{min-width:0;line-height:1.15}
+#adminModal .adm-chk:last-child{grid-column:1/-1;justify-content:center}
+#adminModal .adm-prev-reset{margin-top:2px}
+@media(max-height:700px){
+    #adminModal .adm-chk{padding-block:6px}
+    #adminModal .adm-effs{gap:4px}
+}
+
+#adminModal :is(#admSwarm,#admBites){position:absolute;top:6px;border:1px solid #7647a1;border-radius:9px;padding:5px;color:#fff;background:#260e49;font:800 10px Onest,sans-serif}
+#adminModal #admSwarm{left:6px}
+#adminModal #admBites{right:6px;color:#ffb6cb;pointer-events:none}

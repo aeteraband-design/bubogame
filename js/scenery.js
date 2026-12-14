@@ -171,11 +171,15 @@ function launchFireworkShow(levelColor, count) {
     for (let i = 0; i < n; i++) {
         const p = palette[i % palette.length];
         const slot = (i + 0.5) / n;   // равномерно по ширине экрана, чтобы залпы не слипались
+        const delay=i*(12+Math.random()*12);
+        const x=width*(.1+.8*slot)+(Math.random()-.5)*24;
+        const h=Math.random(), speed=4.6+Math.random()*1.2;
+        // Оставляем прежнее время полёта. В игре залп раскрывается в просвете над кронами.
+        const oldY=.40+h*.12, target=gameActive ? .277+h*.061 : oldY;
         fireworks.push({
-            stage: 'rocket', delay: i * (12 + Math.random() * 12),
-            x: width * (0.1 + 0.8 * slot) + (Math.random() - 0.5) * 24, y: height * 0.98, px: 0, py: 0,
-            targetY: height * (0.40 + Math.random() * 0.12),   // салют раскрывается невысоко, прямо над крышами
-            vy: -(4.6 + Math.random() * 1.2),
+            stage:'rocket',delay, flight:gameActive,
+            x:gameActive ? Math.max(width*.21,Math.min(width*.79,x)) : x, y:height*.98, px:0, py:0,
+            targetY:height*target, vy:-speed*(.98-target)/(.98-oldY),
             color: p[0], light: p[1], flash: 0,
             sparks: []
         });
@@ -218,7 +222,7 @@ function updateDrawFireworks() {
     ctx.save();
     for (let i = fireworks.length - 1; i >= 0; i--) {
         const f = fireworks[i];
-        f.x -= 0.25 * dtMult;   // медленно уплывают вместе с городом
+        if(!f.flight)f.x -= 0.25 * dtMult;
         if (f.delay > 0) { f.delay -= dtMult; continue; }
         if (f.stage === 'rocket') {
             const oy = f.y;
@@ -598,7 +602,8 @@ const MOON_MENU_PHASE = [0.12, 0.25, 0.5, 0.72, 1][Math.floor(Math.random() * 5)
 function moonPhaseTarget() {
     const ss = moonPhaseTarget.__s || (moonPhaseTarget.__s = document.getElementById('startScreen'));
     if (tutorialSession) return 1;
-    if (window.__booting || (ss && !ss.classList.contains('hidden'))) return 1;   // на загрузке и в меню — всегда полная луна вверху; в игре — по прогрессу
+    if (window.__booting) return 1;
+    if (ss && !ss.classList.contains('hidden')) return .21;
     let p = 0;
     try { p = Math.min(1, getTotalCollectedThemes() / TOTAL_THEMES); } catch (e) {}
     // полная луна наступает, когда начинается последний уровень сложности (Хард+), а не в самом конце
@@ -608,14 +613,11 @@ function moonPhaseTarget() {
 function drawMoon() {
     const moonRadius = 40;
     const moonX = width > height * 1.15 ? width - 96 : Math.min(width - 64, Math.max(416, width * 2 / 3));   // на ПК — у самого края, как на телефоне, не наезжает на логотип
-    // высота луны зависит от её фазы: полумесяц — низко, под логотипом меню (выглядывает из-за домов), полная — высоко в небе.
-    // В игре фаза растёт с прогрессом; в меню и на загрузке показывается любая фаза — и стоит на той же высоте, что была бы в игре
+    // В полёте луна поднимается с ростом сложности.
     const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
-    const mss = moonPhaseTarget.__s, moonMenu = window.__booting || (mss && !mss.classList.contains('hidden'));
-    const mcv = drawMoon.__cv || (drawMoon.__cv = document.getElementById('gameCanvas'));
     const rise = height * (route.current === 2 ? .312 : route.current === 1 ? .33 : route.current>=3 ? .268 : .455);
     const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
-        : Math.round(rise + (130 - rise) * re + (moonMenu ? 15 * height / ((mcv && mcv.clientHeight) || height) : 0));   // загрузка и меню: полная луна на 15 экранных пикселей ниже
+        : Math.round(rise + (130 - rise) * re);
     const half = Math.ceil(moonRadius * 2.8) + 2;
     const S = Math.max(1, viewScale * renderScale);
     // плавно подтягиваем показанную фазу к целевой — смена почти незаметна
@@ -636,8 +638,29 @@ function drawMoon() {
     const wk = !citySand() && (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.1, 0.85, stormCover) : 0;
     if (wk > 0.01 && (!moonSpriteW || moonSpriteW.__f !== moonRendered)) { moonSpriteW = moonBuild(moonRendered, half, S, MOON_COL.w, moonSpriteW); moonSpriteW.__f = moonRendered; }
     window.__moonWhite = wk;
-    moonDrawAt(moonX - half, moonY - half, half * 2, citySand()?1-.55*stormCover:1);
-    window.__moonPos = [moonX - half, moonY - half, half * 2];   // для грозы: луна поверх туч
+    let x = moonX, y = moonY, size = half * 2;
+    if (inMenu && !window.__booting && !tutorialSession) {
+        // Серп в просвете под GAME. Считываем геометрию только при смене раскладки.
+        const key = [width, height, innerWidth, innerHeight, route.current].join('/');
+        if (drawMoon.layout?.key !== key) {
+            const logo = moonPhaseTarget.__s.querySelector('.menu-logo-wrap span:last-child');
+            const card = document.getElementById('cityButton');
+            const cv = document.getElementById('gameCanvas').getBoundingClientRect();
+            const top = logo?.getBoundingClientRect().bottom;
+            const gap = card?.getBoundingClientRect().top - 42 - top;
+            if (cv.height && top && gap > 0) {
+                const scale = height / cv.height;
+                const r = Math.min(35 / scale, gap * .34);
+                drawMoon.layout = {key, y:(top + Math.min(gap * .55, r + 28) - cv.top) * scale, size:r * 5.7 * scale};
+            }
+        }
+        if (drawMoon.layout?.key === key) {
+            x = width * (route.current === 2 ? .606 : .72);
+            ({y,size} = drawMoon.layout);
+        }
+    } else drawMoon.layout = null;
+    moonDrawAt(x - size/2, y - size/2, size, citySand()?1-.55*stormCover:1);
+    window.__moonPos = [x - size/2, y - size/2, size];
 }
 // луна на холсте: жёлтая, сверху — белая с силой «дождя»
 function moonDrawAt(x, y, s, a) {

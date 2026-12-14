@@ -392,7 +392,7 @@ function pfPlateSync() {
     document.documentElement.classList.toggle('needs-tutorial', needsTutorial);
     const menuLesson = document.getElementById('menuTutorialBtn');
     menuLesson.classList.toggle('hidden', !needsTutorial);
-    document.getElementById('resumeLesson').classList.toggle('hidden', needsTutorial || !pfTutorialStep(p));
+    document.getElementById('lessonReminder').classList.toggle('hidden', needsTutorial || p?.lessonReminderHidden || !pfTutorialStep(p));
     const rulesLesson = document.getElementById('rulesTutorialBtn');
     rulesLesson.classList.toggle('sec', !needsTutorial);
     rulesLesson.classList.toggle('btn-bubo', needsTutorial);

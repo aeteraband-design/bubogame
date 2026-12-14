@@ -69,12 +69,28 @@
     // Рисуется настоящими функциями игры (owl.draw, drawFrozenOwl, звёздочки ускорения, щит, свечение пера). Игровое состояние на время
     // отрисовки подменяется и сразу возвращается обратно, так что на саму игру предпросмотр не влияет.
     const T_EFFECTS = [['drunk', 'Головокружение', 'fa-martini-glass-citrus'], ['freeze', 'Замерзание', 'fa-snowflake'], ['overeat', 'Переедание', 'fa-burger'],
-                       ['shield', 'Щит', 'fa-shield-halved'], ['speed', 'Ускорение', 'fa-bolt'], ['feather', 'Перо силы', 'fa-feather']];
-    const pv = { on: {}, drunk: 0, freeze: 0, overeat: 0, rot: 0, lean: 0, boostK: 0, frame: 0, stars: [], ramp: 0, acc: 0, shieldAnim: 0, bg: [], bgW: 0, bgH: 0, raf: 0, last: 0, parts: [], flap: 0, kick: 0 };
+                       ['shield', 'Щит', 'fa-shield-halved'], ['speed', 'Ускорение', 'fa-bolt'], ['feather', 'Перо силы', 'fa-feather'],
+                       ['shazam','ШАЗАМ','fa-bolt-lightning'], ['wet','Мокрая сова','fa-droplet'],
+                       ['hyper','Гиперактивность','fa-bolt'], ['ice','Ледяной плен','fa-cube'],
+                       ['bees','Пчёлы','fa-bugs'], ['vision','Галлюцинации','fa-eye'], ['mirage','Мираж','fa-clone']];
+    const specials=['freeze','hyper','ice','bees','vision','mirage'];
+    const previewEffects=createRouteEffects(true);
+    function clearTest(){
+        pv.on={};
+        Object.assign(pv,{drunk:0,freeze:0,overeat:0,rot:0,lean:0,boostK:0,stars:[],ramp:0,acc:0,shieldAnim:0,
+            parts:[],flap:0,kick:0,bolts:[],boltT:0,touches:[],dent:0,angle:0,wob:0,wb:[],wbb:[],tap:false});
+        previewEffects.reset();
+    }
+    const pv = {frame:0,bg:[],raf:0,last:0};
     function renderTest() {
-        body.innerHTML = '<div class="adm-prev"><canvas id="admPrevCv"></canvas></div>'
-            + '<div class="adm-effs">' + T_EFFECTS.map((e) => `<button type="button" class="adm-chk${pv.on[e[0]] ? ' on' : ''}" data-e="${e[0]}"><span class="adm-box"><i class="fa-solid fa-check"></i></span><i class="fa-solid ${e[2]} adm-ei"></i><span>${e[1]}</span></button>`).join('') + '</div>'
+        clearTest();
+        body.innerHTML = '<div class="adm-prev"><canvas id="admPrevCv"></canvas>'
+            + '<select id="admSwarm" aria-label="Сложность роя" hidden>'+DIFF_LEVELS.map((d,i)=>`<option value="${i}">${d.name}</option>`).join('')+'</select>'
+            + '<span id="admBites" hidden></span></div>'
+            + '<div class="adm-effs">' + T_EFFECTS.map((e) => `<button type="button" class="adm-chk${pv.on[e[0]] ? ' on' : ''}" aria-pressed="false" data-e="${e[0]}"><span class="adm-box"><i class="fa-solid fa-check"></i></span><i class="fa-solid ${e[2]} adm-ei"></i><span>${e[1]}</span></button>`).join('') + '</div>'
             + '<div class="adm-prev-reset"><button type="button" class="adm-chip-reset" data-e="reset"><i class="fa-solid fa-rotate-left"></i> Снять эффекты</button></div>';
+        $('admSwarm').value=getDifficultyIndex();
+        $('admSwarm').onchange=()=>previewEffects.reset();
         tabsEl.closest('.adm-panel').scrollTop = 0; prevStart();
     }
     function prevStop() { if (pv.raf) cancelAnimationFrame(pv.raf); pv.raf = 0; }
@@ -107,7 +123,8 @@
         // положение и вращение: заморозка — крутится вокруг центра (как в игре), иначе покачивается
         if (on.freeze) pv.rot += 0.035 * dtF;
         else { let r = pv.rot % (Math.PI * 2); if (r > Math.PI) r -= Math.PI * 2; if (r < -Math.PI) r += Math.PI * 2; pv.rot = r * Math.max(0, 1 - 0.08 * dtF); }
-        const S = (typeof viewScale === 'number' ? viewScale : 1) * (typeof WORLD_K === 'number' ? WORLD_K : 1) * 1.7;   // тот же вид, что в игре, но крупнее — чтобы рассматривать детали
+        const effect=Math.max(0,specials.findIndex(k=>on[k]));
+        const S = Math.min(H/(on.bees?146:106),W/(on.vision?168:136),(typeof viewScale === 'number' ? viewScale : 1) * (typeof WORLD_K === 'number' ? WORLD_K : 1) * 1.7);   // тот же вид, что в игре, но крупнее — чтобы рассматривать детали
         pv.flap = Math.max(0, pv.flap - 0.04 * dtF); pv.kick *= Math.pow(0.86, dtF);   // после тапа: взмах крыла и лёгкий толчок вверх
         const bob = Math.sin(pv.frame * 0.05) * 3 + pv.kick, wing = Math.max(Math.max(0, Math.sin(pv.frame * 0.1)) * (1 - pv.freeze), pv.flap);
         for (let i = pv.parts.length - 1; i >= 0; i--) {   // частицы летят и тают так же, как в игре
@@ -116,9 +133,20 @@
             pt.alpha -= (pt.decay || 0.025) * dtF; if (pt.grow) pt.size += pt.grow * dtF;
             if (pt.alpha <= 0) pv.parts.splice(i, 1);
         }
+        const saved={routeEffects,dtMult,shz:{...SHZ},shieldTouches,shieldDent,shieldDentAng,shieldWob,shieldFlash,
+            wet:STORM.wet,ice:STORM.ice,wb:owl._wb,wbb:owl._wbb,water:owl._wWet,was:owl.__shzWas,relax:owl.shzRelax};
         const sv = { x: owl.x, y: owl.y, rotation: owl.rotation, visible: owl.visible, lean: owl.lean, boostK: owl.boostK, spinAngle: owl.spinAngle, wing: owl.wing, radius: owl.radius };
         const gv = { ctx, frame, gameActive, d: currentDrunkFactor, f: currentFreezeFactor, o: currentOvereatFactor, sh: shieldTime, sa: shieldAppearAnim, inf: infiniteStaminaTime, boost: speedBoostTime, vs: viewScale, rs: renderScale, ss: speedStars, ramp: speedRamp, acc: speedStarAcc, inv: invulnerableTime };
         try {
+            dtMult=dtF;
+            routeEffects=previewEffects;
+            Object.assign(SHZ,{state:on.shazam?'active':'idle',k:on.shazam?1:0,shieldK:on.shazam?1:0,dx:0,
+                depthBack:0,depthFront:0,bolts:pv.bolts,boltT:pv.boltT,warn:0});
+            owl.__shzWas=!!on.shazam;owl.shzRelax=0;
+            STORM.wet=0;STORM.ice=on.wet&&on.freeze?1:0;
+            owl._wWet=on.wet?1:0;owl._wb=pv.wb;owl._wbb=pv.wbb;
+            shieldTouches=pv.touches;shieldDent=pv.dent*.925**dtF;shieldDentAng=pv.angle;shieldWob=pv.wob*.94**dtF;shieldFlash=0;
+            for(const t of shieldTouches)t.p*=.9**dtF;
             owl.x = 0; owl.y = bob; owl.visible = true; owl.lean = pv.lean; owl.boostK = pv.boostK; owl.spinAngle = 0; owl.wing = wing;
             owl.rotation = pv.rot + Math.sin(pv.frame * 0.04) * 0.05 * (1 - pv.freeze);
             owl.radius = owl.baseRadius * (1 + 0.16 * easeFactor(pv.overeat));
@@ -129,13 +157,36 @@
             const shT = (pv.frame / 60) % shCyc;
             shieldTime = on.shield ? Math.max(130, ADMIN_CFG.shieldSec * 60 - shT * 60) : 0; shieldAppearAnim = pv.shieldAnim; infiniteStaminaTime = on.feather ? ADMIN_CFG.infiniteSec * 60 - 60 : 0; speedBoostTime = on.speed ? 9999 : 0;
             speedStars = pv.stars; speedRamp = pv.ramp; speedStarAcc = pv.acc;
-            ctx = g; g.setTransform(dpr * S, 0, 0, dpr * S, (W / 2) * dpr, (H / 2) * dpr - 3.7 * S * dpr);   // визуальный центр совы — в центре картинки
+            ctx=g;
+            previewEffects.show(effect,dtF,pv.tap,Number($('admSwarm').value));pv.tap=false;
+            if(on.bees){
+                const hits=previewEffects.bites,loss=skRank('cold')===5?0:Math.floor(hits/5)*.5;
+                const label='Укусы '+hits+' · '+(loss?'−'+String(loss).replace('.',','):'0')+' ♥';
+                if($('admBites').textContent!==label)$('admBites').textContent=label;
+            }
+            previewEffects.vision(W,H);
+            g.setTransform(dpr * S, 0, 0, dpr * S, (W / 2) * dpr, (H / 2) * dpr - 3.7 * S * dpr);   // визуальный центр совы — в центре картинки
             viewScale = dpr * S; renderScale = 1;                       // лёд рисуется в масштабе предпросмотра — чётко
             drawParticleList(pv.parts);
             updateSpeedStars(); drawSpeedStars();
-            if (pv.freeze > 0.01) drawFrozenOwl(); else owl.draw();
+            if(on.mirage){
+                g.save();g.scale(.52,.52);
+                g.translate(W/(2*S*.52)-58+14*Math.sin(pv.frame*.03),-35);
+                previewEffects.mirage({x:180,width:60,artVariant:0},-49,34);
+                g.restore();
+            }
+            drawFlightOwl();
+            previewEffects.overlay();
+            if(on.vision)previewEffects.waves(cv,W/S);
+            pv.bolts=SHZ.bolts;pv.boltT=SHZ.boltT;
+            pv.dent=shieldDent;pv.angle=shieldDentAng;pv.wob=shieldWob;
             pv.lean = owl.lean; pv.boostK = owl.boostK; pv.stars = speedStars; pv.ramp = speedRamp; pv.acc = speedStarAcc;
         } finally {
+            routeEffects=saved.routeEffects;dtMult=saved.dtMult;Object.assign(SHZ,saved.shz);
+            shieldTouches=saved.shieldTouches;shieldDent=saved.shieldDent;shieldDentAng=saved.shieldDentAng;
+            shieldWob=saved.shieldWob;shieldFlash=saved.shieldFlash;
+            STORM.wet=saved.wet;STORM.ice=saved.ice;
+            owl._wb=saved.wb;owl._wbb=saved.wbb;owl._wWet=saved.water;owl.__shzWas=saved.was;owl.shzRelax=saved.relax;
             ctx = gv.ctx; frame = gv.frame; gameActive = gv.gameActive; currentDrunkFactor = gv.d; currentFreezeFactor = gv.f; currentOvereatFactor = gv.o;
             shieldTime = gv.sh; shieldAppearAnim = gv.sa; infiniteStaminaTime = gv.inf; speedBoostTime = gv.boost; viewScale = gv.vs; renderScale = gv.rs;
             speedStars = gv.ss; speedRamp = gv.ramp; speedStarAcc = gv.acc; invulnerableTime = gv.inv;
@@ -327,16 +378,36 @@
     body.addEventListener('click', (e) => {
         const c = e.target.closest('[data-e]'); if (!c || tab !== 'test') return;
         const k = c.dataset.e;
-        if (k === 'reset') { pv.on = {}; body.querySelectorAll('.adm-chk').forEach((x) => x.classList.remove('on')); return; }
-        pv.on[k] = !pv.on[k]; if (!pv.on[k]) delete pv.on[k];
-        if (k === 'shield' && pv.on[k]) pv.shieldAnim = 12;
-        c.classList.toggle('on', !!pv.on[k]);
+        if(k==='reset'||k==='shazam'){
+            const shazam=k==='shazam'&&!pv.on.shazam;
+            clearTest();
+            pv.on.shazam=shazam;
+        }
+        else{
+            if(pv.on.shazam)clearTest();
+            const enable=!pv.on[k];
+            if(specials.includes(k)){
+                for(const key of specials)delete pv.on[key];
+                previewEffects.reset();
+                if(k!=='freeze')pv.freeze=pv.rot=0;
+            }
+            pv.on[k]=enable;
+            if(k==='shield')pv.shieldAnim=enable?12:0;
+        }
+        $('admBites').hidden=$('admSwarm').hidden=!pv.on.bees;
+        body.querySelectorAll('.adm-chk').forEach(button=>{
+            const active=!!pv.on[button.dataset.e];
+            button.classList.toggle('on',active);
+            button.setAttribute('aria-pressed',String(active));
+        });
     });
 
     // Тап по небу в окне предпросмотра: сова взмахивает и роняет частицы — снежинки (заморозка), пузырьки (опьянение) или обычные кружочки
     body.addEventListener('pointerdown', (e) => {
-        if (tab !== 'test' || !e.target.closest('.adm-prev')) return;
+        if (tab !== 'test' || e.target.id!=='admPrevCv') return;
         e.preventDefault();
+        pv.tap=true;
+        if(pv.on.ice)return;
         pv.flap = 1; pv.kick = -7;
         const sn = !!(pv.on.freeze && pv.freeze > 0.05), bu = !!pv.on.drunk;
         const kind = (sn && bu) ? 'both' : (sn ? 'snow' : (bu ? 'bubble' : null));

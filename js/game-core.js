@@ -331,7 +331,7 @@ let prevDistMult = 1;
 let shieldDent = 0, shieldDentAng = 0, shieldBumpSoundT = 0, shieldHitPower = 0;
 // ang — откуда удар (0 — спереди, -π/2 — сверху, π/2 — снизу), power 0..1 — насколько сильный
 // касания сферы щита: место касания подсвечивается и плавно гаснет (вода, огоньки, трубы)
-const shieldTouches = [];
+let shieldTouches = [];
 let shieldWob = 0;   // упругая «рябь» по сфере после удара
 // пузырьки, отлетающие от сферы щита в месте удара (как от мыльного пузыря)
 const shieldBubbles = [];

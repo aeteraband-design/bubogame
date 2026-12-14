@@ -81,14 +81,13 @@
 @media(max-height:495px){#cityWindow .city-compass{display:none}}
 
 .city-card{--card-inset:14px;display:block;position:relative;color:white;opacity:1;background:#130727;transition:opacity .17s,border-color .17s,box-shadow .17s}
-.city-card[aria-pressed=false]{opacity:.74;border-color:color-mix(in srgb,var(--city) 24%,transparent)}
+.city-card[aria-pressed=false]{opacity:.74;border-color:color-mix(in srgb,var(--city) 36%,transparent)}
 .city-card[aria-pressed=true]{border-color:var(--city);box-shadow:0 0 0 1.5px var(--city),0 0 14px color-mix(in srgb,var(--city) 42%,transparent)}
-.city-card[aria-pressed=true] .city-info{background:color-mix(in srgb,var(--city) 10%,#130727)}
+.city-card[aria-pressed=true] .city-info{background:color-mix(in srgb,var(--city) 10%,var(--scene-base))}
 @media (hover:hover){.city-card[aria-pressed=false]:hover{opacity:.94}}
 .city-card:focus-visible{outline:2px solid white;outline-offset:3px}
 .city-scene{position:relative;display:flex;align-items:center;min-height:84px;padding:11px var(--card-inset);background:linear-gradient(105deg,#200d3b 15%,#1a0835 55%,#140625)}
 .city-scene img{right:0;width:53%;object-fit:cover;mask-image:linear-gradient(90deg,transparent,#0004 19%,#000 43%)}
-.city-caption b{text-shadow:0 1px 5px #140528}
 .city-scene .city-caption b{font-size:18px}
 .city-caption em{color:var(--city);font:800 11px/1.3 Onest,sans-serif;display:flex;align-items:center;gap:6px;margin-top:1px}
 .city-stars{display:inline-flex;align-items:center;justify-content:center;gap:3px;line-height:1}
@@ -107,9 +106,9 @@
 .city-card[aria-expanded] .city-scene img{opacity:.56;filter:saturate(.6)}
 .city-card[aria-expanded] .city-caption :is(small,b),
 .city-card[aria-expanded] .city-topics{opacity:.76;filter:saturate(.55)}
-.city-card[aria-expanded=false]{border-color:#725491}
+.city-card[aria-expanded=false]{border-color:color-mix(in srgb,var(--city) 36%,#211530)}
 .city-card[aria-expanded=true] .city-caption b{opacity:1}
-.city-info{display:grid;background:#110623;border-top:1px solid #b392fd21}
+.city-info{display:grid;background:color-mix(in srgb,var(--scene-base) 70%,#110623);border-top:1px solid color-mix(in srgb,var(--city) 14%,transparent)}
 .city-info>*{grid-area:1/1}
 .city-instruction{display:none}
 .city-card[aria-expanded=true] .city-topics{visibility:hidden}
@@ -310,7 +309,7 @@ html:not(.tutorial-flight) #topHud #homeBtn i {font-size:calc(17px * var(--tb,1)
 .topic-panel .flight-count > i {color:var(--topic); font-size:14px}
 .topic-value {
     display:flex; align-items:center; gap:3px; font-size:17px;
-    color:#cdb6e1; font-weight:700;
+    color:color-mix(in srgb,color-mix(in srgb,var(--topic,#cdb6e1) 62%,white) 67%,var(--map-deep,#1e0933)); font-weight:700;
 }
 .topic-value > span {font-weight:800}
 .topic-value > strong,#attemptsVal {font-size:19px; color:white}

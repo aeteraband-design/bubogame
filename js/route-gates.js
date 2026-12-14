@@ -1249,7 +1249,7 @@ function texture(city,variant){
  return sprite
 }
 function draw(pipe,top,bottom,menu,mirage=false){
- const city=route.current
+ const city=mirage?5:route.current
  if(pipe.x>width+120 || pipe.x+pipe.width < -120)return
  const variant=variantFor(city,pipe,menu),idx=kinds[city][variant]
  const sprite=texture(city,variant),scale=sprite.width/172
