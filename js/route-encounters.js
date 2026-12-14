@@ -4,8 +4,32 @@ const encounters = (() => {
     const clamp=u=>Math.max(0,Math.min(1,u));
     const ease=v=>{const u=clamp(v);return u*u*(3-2*u)};
     let drone, nextDock, intro, nextBird, nextSpell, dust, nextRam, wantMask;
-    const flyers=[];
+    // У фоновых встреч свой генератор, чтобы они не меняли последовательность атак.
+    const sceneryRandom=cityRng(Date.now()^8463), decorPick=n=>Math.floor(sceneryRandom()*n);
+    let nextDecor,skyTime,pass;
+    // Один общий пролёт на ступень темы. После нового финиша ступени открываются заново.
+    function citySky(dt){
+        const before=skyTime;
+        skyTime+=dt/60;
+        if(skyTime<0)return;
+        if(!pass){
+            const f=topicFlight(),level=getDifficultyIndex(),last=f.sky;
+            const seen=last?.wins===f.wins?last.seen:0;
+            if((seen & (1<<level)) || stormCover>.55 || shazamBusy())return;
+            const zeppelin=last?!last.zeppelin:!!decorPick(2);
+            pass={zeppelin,dir:decorPick(2)?1:-1,duration:zeppelin?16:11,
+                altitude:(zeppelin?.19:.24)+sceneryRandom()*.07};
+            skyTime=0;
+            f.sky={wins:f.wins,seen:seen|(1<<level),zeppelin};
+            StorageManager.save();
+        }else if(skyTime>pass.duration){
+            skyTime=-16-decorPick(13);
+            pass=null;
+        }else if(!pass.zeppelin)rotor(before);
+    }
+    const flyers=[],beetles=[];
     function reset(){
+        nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;beetles.length=0;
         drone=dust=null; flyers.length=0;
         wantMask=false; intro=true; nextDock=2+pick(2); nextBird=4+pick(5); nextSpell=6+pick(4); nextRam=!!pick(2);
     }
@@ -41,6 +65,15 @@ const encounters = (() => {
     }
     function prepare(p){
         if(tutorialSession)return;
+        plan(p);
+        if(route.current!==1 && route.current!==5)return;
+        if(--nextDecor>0 || p.dock || p.life?.snake)return;
+        const upper=p.top>175 && (p.bottom<=175 || !!decorPick(2));
+        if((upper?p.top:p.bottom)<160)return;
+        p.visitor={upper,side:decorPick(2)?1:-1,phase:sceneryRandom()*6};
+        nextDecor=7+decorPick(7);
+    }
+    function plan(p){
         const item=p.pickup;
         if(route.current===1 && --nextDock<=0 && !drone){
             const active=!intro && !shazamBusy() && compressionTime<=0 && !item && stamina>=30 && pick(5)!==0;
@@ -162,6 +195,7 @@ const encounters = (() => {
     function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}
     function tick(speed,sq,dt){
         if(!gameActive||tutorialSession||quizActive()||dt<=0)return;
+        if(route.current===0){citySky(dt);return}
         if(route.current!==1 && route.current!==4 && route.current!==5)return;
         if(route.current===1)updateDrone(dt,speed,sq);
         if(dust && (dust.left-=dt)<=0)dust=null;
@@ -170,8 +204,21 @@ const encounters = (() => {
             b.x+=(b.side*2.7-speed*.5)*dt;b.y-=dt*(1.25+Math.cos(b.age*.073));
             if(b.age>90||b.x< -48||b.x>width+48)flyers.splice(i,1);
         }
+        for(let i=beetles.length-1;i>=0;i--){
+            const b=beetles[i];
+            b.age+=dt/60;
+            b.x+=(b.side*2.35-speed*.4)*dt;
+            b.y+=(b.upper?-1:1)*dt*(1.15+.45*Math.sin(7*b.age));
+            if(b.age>1.55 || b.x< -30 || b.x>width+30)beetles.splice(i,1);
+        }
         for(const p of pipes){
             const x=p.x+p.width/2,dx=x-owl.x;
+            const v=p.visitor;
+            if(v && route.current===5 && !v.gone && dx<87){
+                const edge=v.upper?p.top+sq:height-p.bottom-sq;
+                v.gone=true;
+                beetles.push({...v,x:x+v.side*14,y:edge+(v.upper?-1:1)*126,age:0});
+            }
             if(p.dock && !p.dock.away && p.dock.watch && !p.dock.on && dx<175){
                 p.dock.on=true;sound('eyes');
             }
@@ -209,6 +256,15 @@ const encounters = (() => {
     }
     function drawGate(p,top,bottom){
         const c=p.width/2;
+        const v=p.visitor;
+        if(v && !v.gone){
+            const edge=v.upper?top:bottom,dx=p.x+c-owl.x;
+            if(route.current===1)visitorArt.repair(c,edge,v,dx);
+            if(route.current===5){
+                const s=v.upper?-1:1,u=ease((dx-87)/158);
+                visitorArt.scarab(c+v.side*(14-22*u),edge+s*(126-43*u),v,0,ease((135-dx)/48));
+            }
+        }
         if(p.dock)visitorArt.dock(p,c,top,bottom);
         if(p.toucans)for(const b of p.toucans){
             const y=b.upper?top-b.depth:bottom+b.depth;
@@ -216,11 +272,29 @@ const encounters = (() => {
             if(!b.gone)visitorArt.toucan(c+b.side*72,y,b,false);
         }
     }
+    // Короткие перекрывающиеся импульсы затихают сами при паузе и выходе в меню.
+    function rotor(before){
+        const t=skyTime;
+        const a=AudioFX;
+        if(!a.sfxGain || a.ctx?.state!=='running' || a.isSfxMuted || document.hidden)return;
+        const pulse=Math.floor(skyTime*10);
+        if(pulse===Math.floor(before*10))return;
+        const gain=Math.sin(Math.PI*t/pass.duration)**2*(1-.82*stormCover);
+        if(gain<.035)return;
+        const time=a.ctx.currentTime+.012,pitch=1.04-.08*ease((t-4)/3);
+        a._noiseBand(time,.135,460*pitch,185*pitch,1.3,gain*.045,.19);
+        a._toneSweep(time,.125,108*pitch,91*pitch,330,170,gain*(pulse%2?.005:.009),'triangle',.24);
+    }
+    function sky(){
+        if(!gameActive || tutorialSession || route.current!==0 || !pass)return;
+        visitorArt.sky(skyTime,pass);
+    }
     function draw(){
         if(tutorialSession)return;
         for(const b of flyers)visitorArt.toucan(b.x,b.y,b,true);
+        for(const b of beetles)visitorArt.scarab(b.x,b.y,b,b.age,1);
         if(drone)visitorArt.patrol(drone);
         if(dust)visitorArt.sand(dust.x,dust.y,1-dust.left/27);
     }
-    return {reset,prepare,tick,launch,crumble,drawGate,drawPickup,draw};
+    return {reset,prepare,sky,tick,launch,crumble,drawGate,drawPickup,draw};
 })();

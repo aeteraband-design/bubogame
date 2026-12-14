@@ -230,7 +230,7 @@ function update() {
 
     const activeSqueeze = currentDifficultySqueeze + (currentCompressionFactor * compressionMaxForLevel());
 
-    const icy = !tutorialSession && route.current===2;
+    const obstacle = ['трубу','башню','льдину','пень','колонну','колонну'][tutorialSession?0:route.current];
     for (let i = pipes.length - 1; i >= 0; i--) {
         const p = pipes[i];
         p.x -= currentSpeed * dtMult;
@@ -238,43 +238,36 @@ function update() {
         if (shazamBusy()) {
             // ШАЗАМ: сова пролетает трубы насквозь (то за трубой, то перед ней)
         } else if (shieldTime <= 0 && invulnerableTime <= 0 && !p.shzPass) {   // shzPass — труба, которую облетали в ШАЗАМе
-            const effectiveTop = p.top + activeSqueeze;
-            const effectiveBottom = p.bottom + activeSqueeze;
-            if (icy ? routeGates.iceContact(p,activeSqueeze,false) : owl.x + owl.radius > p.x && owl.x - owl.radius < p.x + p.width && (owl.y - owl.radius < effectiveTop || owl.y + owl.radius > height - effectiveBottom)) {
+            if (routeGates.contact(p,activeSqueeze,false)) {
                 p.touched=true;
                 if (tutorialSession) p.tutorialTouched = true;
-                handleHit(icy?'Сова задела льдину':'Сова врезалась в трубу', 'pipe');
+                handleHit('Сова задела '+obstacle, 'pipe');
                 if (!gameActive) return;
             }
         } else if (shieldTime > 0 && invulnerableTime <= 0 && !p.shieldPass) {
             // Щит: сердца не теряются, но сквозь трубу не пролететь — сова отскакивает, щит прогибается
-            const effTop = p.top + activeSqueeze;
-            const effBot = height - (p.bottom + activeSqueeze);
-            const r = owl.radius;
-            const ice=icy && routeGates.iceContact(p,activeSqueeze,true);
-            if (icy ? ice : owl.x + r > p.x && owl.x - r < p.x + p.width && (owl.y - r < effTop || owl.y + r > effBot)) {
+            const hit=routeGates.contact(p,activeSqueeze,true);
+            if (hit) {
                 p.touched=true;
                 FlightScore.hit();
-                const hitTop = ice ? ice.upper : owl.y - r < effTop;
-                const penSide = ice ? ice.back : (owl.x + r) - p.x;
-                const penV = ice ? ice.shift : hitTop ? effTop - (owl.y - r) : (owl.y + r) - effBot;
-                if (owl.x < p.x+(ice?p.width/2:0) && penSide < penV) {
+                const {upper:hitTop,back:penSide,shift:penV}=hit;
+                if (owl.x < p.x+p.width/2 && penSide < penV) {
                     // удар в торец трубы: труба толкает сову назад, сова отскакивает к проходу
                     const pw = 0.5 + Math.min(0.5, Math.abs(owl.vy) * 0.05 + (penSide > 3 ? 0.2 : 0));
-                    owl.x = ice ? owl.x-penSide : p.x - r;
+                    owl.x -= penSide;
                     owl.vy = hitTop ? Math.max(owl.vy, 2.6) : Math.min(owl.vy, -3.4);
                     shieldBump(0, pw);
                 } else if (hitTop) {
                     const pw = Math.abs(owl.vy) / 8;
-                    owl.y = ice ? owl.y+penV : effTop + r; owl.vy = Math.max(owl.vy, 2.2);
+                    owl.y += penV; owl.vy = Math.max(owl.vy, 2.2);
                     shieldBump(-Math.PI / 2, pw);
                 } else {
                     const pw = Math.abs(owl.vy) / 8;
-                    owl.y = ice ? owl.y-penV : effBot - r; owl.vy = Math.min(owl.vy, -3.4);
+                    owl.y -= penV; owl.vy = Math.min(owl.vy, -3.4);
                     shieldBump(Math.PI / 2, pw);
                 }
                 // если трубой прижало к самому краю экрана — щит всё же проталкивает сову сквозь неё
-                if (owl.x - r < 4) p.shieldPass = true;
+                if (owl.x - owl.radius < 4) p.shieldPass = true;
             }
         }
         FlightScore.gate(p);

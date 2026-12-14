@@ -106,6 +106,9 @@ function loadRoute(data) {
             if (!f) continue;
             next.coins=next.coins.map((_,i)=>Math.min(4,Math.max(0,f.coins?.[i]|0)));
             next.wins=Math.max(0,f.wins|0);
+            if(f.sky && Number.isInteger(f.sky.wins) && typeof f.sky.zeppelin==='boolean'){
+                next.sky={wins:f.sky.wins,seen:f.sky.seen & ((1<<DIFF_LEVELS.length)-1),zeppelin:f.sky.zeppelin};
+            }
             next.question=Math.max(0,Math.min(FLIGHT_GOAL,f.question|0));
             next.run=[1,2,3].includes(f.run)?f.run:3;
             next.points=FlightScore.restore(f.points,next.question);

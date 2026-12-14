@@ -105,6 +105,10 @@ const DRUNK_EYE_ORBIT_SPEED = 0.17;
 let tutorialDrunkEyePhase = 0;
 // Центр рисунка и радиус щита общие для отрисовки и контакта с паутиной.
 const OWL_CX = -1.1, OWL_CY = 2.7;
+function owlSandLean(){
+    return gameActive && citySand() && shieldTime<=0 && currentFreezeFactor<.01
+            ? stormSmooth(.12,1,stormCover)*(.105+.044*Math.sin(routeClock*2.7)+.018*Math.sin(routeClock*13)) : 0;
+}
 function owlBodyScale(shz) {
     return 1.29 * (1 + 0.16 * easeFactor(currentOvereatFactor)) * (shz ? (1 - 0.2 * shz.depthBack + 0.06 * shz.depthFront) : 1);
 }
@@ -213,8 +217,7 @@ const owl = {
         }
         const bodyScale = owlBodyScale(shz);
         ctx.translate(OWL_CX * bodyScale, OWL_CY * bodyScale);
-        const sandLean=gameActive && citySand() && shieldTime<=0 && currentFreezeFactor<.01
-            ? stormSmooth(.12,1,stormCover)*(.105+.044*Math.sin(routeClock*2.7)+.018*Math.sin(routeClock*13)) : 0;
+        const sandLean=owlSandLean();
         ctx.rotate(this.rotation + this.lean + sandLean);
         ctx.translate(-OWL_CX * bodyScale, -OWL_CY * bodyScale);
         ctx.scale(bodyScale, bodyScale);

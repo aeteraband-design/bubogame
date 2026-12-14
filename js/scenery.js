@@ -425,6 +425,7 @@ function drawCity() {
         ctx.globalAlpha = 1;
     }
 
+    encounters.sky();
     const fwL = fireworks.length ? fwLightsNow() : [];
     citySprites.forEach((L, li) => {
         const off = ((cityOffset * L.speed) % L.tileW + L.tileW) % L.tileW;
@@ -1009,23 +1010,25 @@ function drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, palette) {
         ctx.globalAlpha = alpha;
     }
 }
+const CITY_CAP = {h:19, over:5, radius:6};
+function tracePipeCap(g,capX,capW,capH,r) {
+    g.beginPath();
+    g.moveTo(capX + r, 0);
+    g.lineTo(capX + capW - r, 0);
+    g.quadraticCurveTo(capX + capW, 0, capX + capW, r);
+    g.lineTo(capX + capW, capH - r);
+    g.quadraticCurveTo(capX + capW, capH, capX + capW - r, capH);
+    g.lineTo(capX + r, capH);
+    g.quadraticCurveTo(capX, capH, capX, capH - r);
+    g.lineTo(capX, r);
+    g.quadraticCurveTo(capX, 0, capX + r, 0);
+    g.closePath();
+}
 function paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, cold) {
     const devR = tokDevScale(ctx), hw = capW / 2 + 1, hh = capH / 2 + 1;
     const spr = tokSprite(`cap9|${cold}|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
         g.translate(-(capX + capW / 2), -capH / 2);
-        const path = () => {
-            g.beginPath();
-            g.moveTo(capX + r, 0);
-            g.lineTo(capX + capW - r, 0);
-            g.quadraticCurveTo(capX + capW, 0, capX + capW, r);
-            g.lineTo(capX + capW, capH - r);
-            g.quadraticCurveTo(capX + capW, capH, capX + capW - r, capH);
-            g.lineTo(capX + r, capH);
-            g.quadraticCurveTo(capX, capH, capX, capH - r);
-            g.lineTo(capX, r);
-            g.quadraticCurveTo(capX, 0, capX + r, 0);
-            g.closePath();
-        };
+        const path = () => tracePipeCap(g,capX,capW,capH,r);
         const cg = g.createLinearGradient(capX, 0, capX + capW, 0);
         const C = red === 'w' ? ['#5a2a00', '#8a4500', '#e07a10', '#ffb347', '#c46a0a', '#5a2a00'] : red ? ['#5e0010', '#8e0a1c', '#dc1f32', '#ff5262', '#b3122a', '#5e0010'] : palette.cap;
         [0, 0.25, 0.58, 0.78, 0.92, 1].forEach((p, i) => cg.addColorStop(p, C[i]));
@@ -1188,11 +1191,11 @@ function drawPipe(pipe) {
         ctx.restore();
         return;
     }
-    const capH = 19;
-    const overhang = 5;
+    const capH = CITY_CAP.h;
+    const overhang = CITY_CAP.over;
     const capX = -overhang;
     const capW = pipe.width + overhang * 2;
-    const capRadius = 6.0;
+    const capRadius = CITY_CAP.radius;
 
     const palette=pipeColors();
     let pgc=palette.gradients.get(pipe.width);

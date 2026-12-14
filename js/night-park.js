@@ -2,8 +2,13 @@
 const nightPark=(()=>{
 const span=1080
 const sky=['#050719','#0D0E30','#171A41','#233465','#583E80']
+const cabins=[
+   {body:'#833F67',frame:'#AC507F',glass:'#FF9FCF',bar:'#A9427D',lit:'#FFE5F3',light:'#FF68B7'},
+   {body:'#30577D',frame:'#3879A2',glass:'#87E9FF',bar:'#317DA9',lit:'#DBFAFF',light:'#50DEFF'},
+   {body:'#92523E',frame:'#BD774A',glass:'#FFD68D',bar:'#BF7338',lit:'#FFF1C8',light:'#FFB64E'}
+]
 let cache
-function layer(g,live,t,left,right){
+function layer(g,live,t,left,right,beat=null,boost=false){
 const width=span
  const TAU=2*Math.PI,C=Math.cos,S=Math.sin,P=Math.PI,ink='#120F2A';
  const grad=(a,b,x,y,...colors)=>{const f=g.createLinearGradient(a,b,x,y);colors.forEach((v,i)=>{if(Array.isArray(v))f.addColorStop(...v);else f.addColorStop(i/(colors.length-1),v)});return f}
@@ -115,15 +120,87 @@ const width=span
      line('M0 0L'+x+' 102','#281B39',8)
      line('M-1 0L'+(x-1)+' 105','#815174',1.6)
    }
-   for(let j=0;j<6;j++)at(0,0,()=>{neon('M-22 -63Q0 -71 22 -63',j%2?pink:cyan,1.8)},1,1,j*P/3+angle)
+   // В обычном полёте каждые два такта меняется один акцент, в конце фразы огни отдыхают.
+   const mode=beat===null?-1:Math.floor(beat/8)%3
+   const phase=beat===null?0:beat%8
+   const sweep=phase*2
+   const power=boost?Math.min(1,SHZ.left/75):0
+   const chase=boost?((beat??SHZ.t/30)*2)%12:0
+   const ageOf=j=>(chase-j+12)%12
+   for(let j=0;j<6;j++)at(0,0,()=>{
+      const d='M-22 -63Q0 -71 22 -63',col=j%2?pink:cyan
+      neon(d,col,1.8)
+      if(!boost && mode===2){
+         const u=phase-j
+         if(u>0 && u<2){
+            g.save();g.globalAlpha*=S(P*u/2)**2
+            line(d,col+'44',8);line(d,col,4);line(d,'#FFF5FF',1.65)
+            glow(0,-67,22,10,col,.72)
+            g.restore()
+         }
+      }
+   },1,1,j*P/3+angle)
    circle(0,0,12,'#332148','#DA9869',1.4);circle(0,0,8,'#A86168','#EDA269',1.1);circle(0,0,4,'#FFCE77')
    glow(0,0,32,32,'#FFAA65',.39)
+   if(boost){
+      // В ШАЗАМе золотой импульс идёт по спице к кабинке, затем подхватывается ободом.
+      g.save();g.globalAlpha*=power
+      glow(0,0,28,28,'#FF912E',.5+.22*C(chase*TAU))
+      circle(0,0,5,'#FFF0A3')
+      for(let j=0;j<12;j++){
+         const u=ageOf(j)
+         if(u>1.3)continue
+         const a=j*TAU/12+angle,x=C(a),y=S(a)
+         const front=10+63*Math.min(1,u),tail=Math.max(10,front-32)
+         g.save();g.globalAlpha*=Math.min(1,u*5,(1.3-u)/.3)
+         g.beginPath();g.moveTo(x*tail,y*tail);g.lineTo(x*front,y*front)
+         g.strokeStyle='#ffae4859';g.lineWidth=5;g.stroke()
+         g.strokeStyle='#ffe792';g.lineWidth=1.6;g.stroke()
+         glow(x*front,y*front,11,11,'#FFB54E',.9)
+         circle(x*front,y*front,2.1,'#FFF6C5')
+         g.restore()
+      }
+      for(let j=0;j<72;j++){
+         const u=ageOf(j/6+1)
+         if(j%6===0 || u>1.6)continue
+         const a=j*TAU/72+angle
+         circle(r*C(a),r*S(a),.92+1.25*(1-u/1.6),u<.6?'#FFFAC6':'#FFA357')
+      }
+      g.restore()
+   }else if(mode===0 && phase<7.5){
+      for(let j=0;j<36;j++){
+         const u=sweep*3-j
+         if(u<=0 || u>=9)continue
+         const a=j*TAU/36+angle,x=49*C(a),y=49*S(a)
+         const k=Math.min(1,2*u)*(1-u/9)
+         g.save();g.globalAlpha*=k
+         glow(x,y,7,7,cyan,.52)
+         circle(x,y,1+1.4*k,u<3?'#ECFEFF':cyan)
+         g.restore()
+      }
+   }
    for(let j=0;j<12;j++)at(C(j*TAU/12+angle)*r,S(j*TAU/12+angle)*r,()=>{
       line('M0 -1V6','#241A37',1.8)
-      rect(-6,4,12,10,3,['#733957','#37526D','#9A5650'][j%3],'#251933',1.5)
-      rect(-4,5,8,4,1,'#73E5FF');rect(-7,3,14,2,1,'#362246')
-      line('M0 4V10','#37233B',1)
-      glow(1,7,9,9,'#59C3FF',.2)
+      const car=cabins[j%3]
+      rect(-6,4,12,10,3,car.body,'#251933',1.5)
+      rect(-4.5,5,9,5,1,car.glass)
+      rect(-7,3,14,2,1,car.frame,'#231931',.75)
+      line('M0 5V10',car.bar,1)
+      glow(0,7,9,9,car.light,.2)
+      if(boost || mode===1){
+         const age=boost?ageOf(j+1):sweep-j
+         const hue=boost?'#FFAA42':car.light
+         const core=boost?'#FFF2AC':car.lit
+         if(age>=0 && age<3){
+            g.save()
+            g.globalAlpha*=(boost?power:.85)*Math.min(1,age*5)*(1-age/3)
+            glow(0,8,24,24,hue,.82)
+            rect(-6,4,12,10,3,hue,core,1)
+            rect(-4.5,5,9,5,1,core)
+            line('M0 5V10',boost?'#DC892E':car.bar,1)
+            g.restore()
+         }
+      }
    })
  })
 
@@ -188,7 +265,7 @@ function draw(g,w,h,preview=false){
  for(let x=-((offset%span+span)%span);x<w/unit;x+=span){
     g.save();g.translate(x,0)
     g.drawImage(cache.c,0,300,span,440)
-    layer(g,true,preview?0:routeClock,-x,w/unit-x)
+    layer(g,true,preview?0:routeClock,-x,w/unit-x,preview?null:AudioFX.flightBeat(),!preview && gameActive && shazamActive())
     g.restore()
  }
  g.restore()

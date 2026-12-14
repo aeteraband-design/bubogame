@@ -3,7 +3,7 @@ const routeGates=(()=>{
 // Прозрачные поля вокруг обоих торцов для света и кончиков листьев.
 // Держим спилы в одной текстуре, но не даём ореолам заходить друг на друга.
 const bleed=34, upperEnd=330, lowerEnd=upperEnd+bleed*2+4, sheetHeight=lowerEnd+upperEnd
-// Геометрия льда общая для отрисовки и столкновений.
+// Вершины ледяных выступов.
 function bladePoints(x,y,w,l,skew){
     const lft=x-w/2,rt=x+w/2,base=x+skew
     const verts=[lft,y+l,lft+w*.08,y+l*.55,x-w*.18,y+l*.29,x,y,rt-w*.16,y+l*.32,rt,y+l*.76,rt,y+l]
@@ -22,51 +22,60 @@ function iceShapes(varV,visit){
   visit(up,rock,blades)
  }
 }
-// Маска строится один раз из тех же граней, что и рисунок. Сияние и снежная пыль в неё не входят.
-const iceMasks=[]
-function iceProfile(variant){
- if(iceMasks[variant])return iceMasks[variant]
- const canvas=document.createElement('canvas')
- canvas.width=104;canvas.height=600
- const mask=canvas.getContext('2d',{willReadFrequently:true})
- // Основание скалы длиннее 300 пикселей. Ограничиваем каждый торец своей половиной.
- iceShapes(variant,(upper,rock,blades)=>{
-   mask.save()
-   mask.translate(52,upper?0:300)
-   mask.beginPath();mask.rect(-52,0,104,300);mask.clip()
-   mask.fill(new Path2D(rock))
-   for(const args of blades){
-     const blade=bladePoints(...args)
-     mask.beginPath()
-     for(let i=0;i<blade.length;i+=2)mask.lineTo(blade[i],blade[i+1])
-     mask.closePath();mask.fill()
+// Снимок непрозрачных пикселей неподвижной части препятствия, один раз на вариант.
+// Живые персонажи, частицы, отблески и полупрозрачные ореолы урон не наносят.
+const profiles=new WeakMap(),cityProfiles=new Map()
+const stride=172,half=stride/2
+function profile(city,pipe){
+ const sprite=city?texture(city,variantFor(city,pipe,false)):null
+ const cached=city?profiles.get(sprite):cityProfiles.get(pipe.width)
+ if(cached)return cached
+ const c=document.createElement('canvas')
+ c.width=stride;c.height=sheetHeight
+ const g=c.getContext('2d',{willReadFrequently:true})
+ if(sprite){
+   g.imageSmoothingQuality='high'
+   g.drawImage(sprite,0,0,stride,sheetHeight)
+ }else{
+   const w=pipe.width
+   for(const top of [true,false]){
+     g.save()
+     g.translate(half,top?upperEnd:lowerEnd)
+     if(top)g.scale(1,-1)
+     g.fillRect(-w/2,CITY_CAP.h-2,w,upperEnd)
+     tracePipeCap(g,-w/2-CITY_CAP.over,w+2*CITY_CAP.over,CITY_CAP.h,CITY_CAP.radius)
+     g.fill()
+     g.restore()
    }
-   mask.restore()
- })
- const rgba=mask.getImageData(0,0,104,600).data,solid=new Uint8Array(104*600)
- for(let i=0;i<solid.length;i++)solid[i]=rgba[4*i+3]>=128?1:0
- return iceMasks[variant]=solid
+ }
+ const rgba=g.getImageData(0,0,stride,sheetHeight).data,mask=new Uint8Array(stride*sheetHeight)
+ for(let i=0;i<mask.length;i++)mask[i]=rgba[4*i+3]>=204?1:0
+ if(city)profiles.set(sprite,mask)
+ else cityProfiles.set(pipe.width,mask)
+ return mask
 }
-function iceContact(p,squeeze,shield){
+function contact(p,squeeze,shield){
  const cx=p.x+p.width/2, dx=owl.x-cx
  const top=p.top+squeeze,bottom=height-p.bottom-squeeze
- if(Math.abs(dx)>95 || (owl.y>top+48 && owl.y<bottom-48))return null
+ if(Math.abs(dx)>half+47 || (owl.y>top+bleed+47 && owl.y<bottom-bleed-47))return null
  const upper=owl.y<(top+bottom)/2, sign=upper?-1:1,edge=upper?top:bottom
- if(p.artVariant==null)p.artVariant=serial++%kinds[2].length
- const mask=iceProfile(p.artVariant%3),start=upper?0:31200
- // Длинная часть растягивается от 158-й строки ровно как в draw().
+ const city=tutorialSession?0:route.current,mask=profile(city,p)
+ // Повторяем растяжение основания, сохраняя исходные координаты торца.
  const length=(upper?top:height-bottom)+30
- const row=y=>Math.min(299,Math.floor(y<158||length<=300?y:158+(y-158)*142/(length-158)))
+ function row(depth){
+    const y=Math.min(299,Math.floor(depth<158||length<=300?depth:158+(depth-158)*142/(length-158)))
+    return (upper?upperEnd-1-y:lowerEnd+y)*stride+half
+ }
  const scale=owlBodyScale(), x0=dx+OWL_CX*scale, y0=owl.y+OWL_CY*scale
  if(shield){
     const r=Math.max(owl.radius,owlShieldRadius()*scale), depth=(y0-edge)*sign
     let shift=0,back=0
     // Балансируем отскок по ближайшей грани, сохраняя пустые карманы между зубцами.
-    for(let y=Math.max(0,Math.floor(depth-r));y<depth+r;y++){
+    for(let y=Math.max(-bleed,Math.floor(depth-r));y<depth+r;y++){
        const gap=Math.max(0,Math.abs(y+.5-depth)-.5)
-       const reach=Math.sqrt(Math.max(0,r*r-gap*gap)), offset=start+row(y)*104
-       for(let x=Math.max(-52,Math.floor(x0-reach));x<Math.min(52,x0+reach);x++){
-          if(!mask[offset+52+x])continue
+       const reach=Math.sqrt(Math.max(0,r*r-gap*gap)), offset=row(y)
+       for(let x=Math.max(-half,Math.floor(x0-reach));x<Math.min(half,x0+reach);x++){
+          if(!mask[offset+x])continue
           const h=Math.max(0,Math.abs(x+.5-x0)-.5)
           shift=Math.max(shift,depth-y+Math.sqrt(Math.max(0,r*r-h*h)))
           back=Math.max(back,x0+reach-x)
@@ -74,15 +83,15 @@ function iceContact(p,squeeze,shield){
     }
     return shift>0?{upper,shift,back}:null
  }
- const a=owl.rotation+(owl.lean||0), puff=easeFactor(currentOvereatFactor)
+ const a=owl.rotation+(owl.lean||0)+owlSandLean(), puff=easeFactor(currentOvereatFactor)
  const co=Math.cos(a)*scale,si=Math.sin(a)*scale
  function touches(x,y){
     x=x+(x+3)*.08*puff-OWL_CX
     y=y+(y-3)*.04*puff-OWL_CY
-    const ix=Math.floor(x0+x*co-y*si)+52
-    if(ix<0||ix>=104)return false
+    const ix=Math.floor(x0+x*co-y*si)
+    if(ix< -half||ix>=half)return false
     const depth=(y0+x*si+y*co-edge)*sign
-    return depth>=0 && mask[start+row(depth)*104+ix]
+    return depth>=-bleed && mask[row(depth)+ix]
  }
  // Перья и костюмы не увеличивают область урона.
  for(const pt of OWL_BODY_PTS.p)if(touches(pt[0],pt[1]))return {upper}
@@ -1218,13 +1227,13 @@ function perches(p,c,top,bottom,v){
  if(l.spider===1)twig(l.side,(l.upper?top-82:bottom+70)-25)
  if(l.birds)for(const b of l.birds)if(b.perch)twig(b.side,birdY(b,top,bottom,v)-1.6)
 }
-function draw(pipe,top,bottom,menu,mirage=false){
- const city=route.current
- if(pipe.x>width+120 || pipe.x+pipe.width < -120)return
+function variantFor(city,pipe,menu){
  if(city===3 && pipe.forestVariant==null)pipe.forestVariant=menu?forestSerial++%4:(pipe.artVariant??forestSerial++%4)
  if(city===4 && menu && pipe.jungleVariant==null)pipe.jungleVariant=[0,2,1,2][jungleSerial++%4]
  if(city!==3 && pipe.artVariant==null)pipe.artVariant=serial++%kinds[city].length
- const variant=(city===3?pipe.forestVariant:city===4&&menu?pipe.jungleVariant:pipe.artVariant)%kinds[city].length,idx=kinds[city][variant]
+ return (city===3?pipe.forestVariant:city===4&&menu?pipe.jungleVariant:pipe.artVariant)%kinds[city].length
+}
+function texture(city,variant){
  const scale=Math.min(gfxQuality==='high'?3:2,Math.max(1,Math.ceil(viewScale*WORLD_K*renderScale)))
  const key=city*10+scale
  if(cacheKey!==key){cache.clear();cacheKey=key}
@@ -1234,9 +1243,16 @@ function draw(pipe,top,bottom,menu,mirage=false){
    sprite.width=172*scale;sprite.height=sheetHeight*scale
    const g=sprite.getContext('2d')
    g.scale(scale,scale)
-   paint(g,idx,86,upperEnd,lowerEnd,variant,false,0,0)
+   paint(g,kinds[city][variant],86,upperEnd,lowerEnd,variant,false,0,0)
    cache.set(variant,sprite)
  }
+ return sprite
+}
+function draw(pipe,top,bottom,menu,mirage=false){
+ const city=route.current
+ if(pipe.x>width+120 || pipe.x+pipe.width < -120)return
+ const variant=variantFor(city,pipe,menu),idx=kinds[city][variant]
+ const sprite=texture(city,variant),scale=sprite.width/172
  const c=pipe.width/2
  if(city===3)perches(pipe,c,top,bottom,variant)
  // Продлеваем стволы до края на вытянутых экранах, не растягивая кромки.
@@ -1289,5 +1305,5 @@ function draw(pipe,top,bottom,menu,mirage=false){
  }
  if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
 }
-return {draw,iceContact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
+return {draw,contact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
 })()

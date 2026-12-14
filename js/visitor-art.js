@@ -24,9 +24,10 @@ const visitorArt=(()=>{
         const g=ctx.createLinearGradient(0,y,0,y+h);
         colors.forEach((v,i)=>g.addColorStop(i/(colors.length-1),v));return g;
     }
-    function glow(x,y,r,col){
+    function glow(x,y,r,col,alpha=1){
+        const prev=ctx.globalAlpha;ctx.globalAlpha*=alpha;
         const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col+'00');
-        oval(x,y,r,r,g);
+        oval(x,y,r,r,g);ctx.globalAlpha=prev;
     }
     function robot(x,y,k,c,look,dy,fly,tilt=0,d=null){
         const t=routeClock;
@@ -193,6 +194,167 @@ const visitorArt=(()=>{
             if(fly)wing(false);
         },k);
     }
+    // Сервисный люк расположен на корпусе, вдали от границы прохода.
+    function repair(c,edge,v,dx){
+        const t=routeClock+v.phase,sign=v.upper?-1:1;
+        const walk=easeLocal((dx-151)/130),hide=easeLocal((105-dx)/86);
+        const work=(1-walk)*(1-hide), lid=easeLocal((275-dx)/75)*(1-easeLocal((51-dx)/63));
+        at(c,edge+sign*104,v.side,0,()=>{
+            box(-18,-16,36,32,5,'#4e5476',ink,2);
+            box(-15,-13,30,26,3,'#15152b','#909abb',1);
+            for(let i=0;i<3;i++)box(3+i*3,-9,2,6,1,i===1?'#ffcd47':'#79e5ee');
+            for(const s of [-1,1]){
+                const x=s>0?0:-14;
+                at(s*14*lid,0,1,0,()=>{
+                    box(x,-12,14,24,2,grad(-12,24,'#919fc4','#414560','#353749'),ink,1.3);
+                    for(let i=0;i<3;i++)box(x+3,-5+i*4,8,2,1,'#191a32');
+                    box(x+2,8,10,1.5,.7,'#ffc056');
+                });
+            }
+            if(hide>=1)return;
+            const y=sign*(39*walk-23*work);
+            at(-7*work,y,1-.94*hide,.09*sin(t*9)*walk,()=>{
+                const yellow=grad(-13,24,'#fff5b4','#ffc042','#d8631e');
+                for(const s of [-1,1])at(0,0,s,0,()=>{
+                    for(let i=0;i<2;i++)at(9,-3+7*i,1,.4*sin(t*22+i*PI+s)*walk,()=>{
+                        shape('M0 0L6 -2L8 3',null,ink,4);
+                        shape('M0 0L6 -2L8 3',null,'#b4c3dd',1.8);
+                        box(6,1,5,4,1.6,'#ed9334',ink,1);
+                    });
+                },1);
+                shape('M-6 -8L-9 -15',null,'#c7ddff',2);
+                oval(-9,-15,2.4,2.4,'#67faff',ink,1.1);
+                box(-11,-10,22,20,6,yellow,ink,1.8);
+                box(-9,-6,18,11,4,'#141932',ink,1.2);
+                for(const s of [-1,1])oval(s*3.6+1,sign*work-.6,1.8,hide>.3?.6:3,'#75fbff');
+                shape('M-5 -8H5',null,'#fff8cd',1.5);
+                box(-4,6,8,2,1,'#713c37');
+                at(9,sign*4,1,0,()=>{
+                    shape('M0 0L9 4L6 13',null,ink,5);
+                    shape('M0 0L9 4L6 13',null,'#c3d7ec',2.4);
+                    oval(9,4,3,3,'#ffb239',ink,1.3);
+                    box(3.5,10,5,7,1.5,'#5e7091',ink,1);
+                    if(work>.9){
+                        const flash=Math.max(0,sin(t*16));
+                        glow(6,18,14,'#53e4ff',flash);
+                        oval(6,18,2,2,'#eeffff');
+                        for(let i=0;i<6;i++){
+                            const a=(t*4+.17*i)%1;
+                            oval(6+sin(i*8)*13*a,18+14*a*a-7*a*cos(i),1-a,2*(1-a),'#ffe885',null,0,i);
+                        }
+                    }
+                },sign);
+            });
+        },1);
+    }
+    function scarab(x,y,v,age,open){
+        const t=routeClock+v.phase,up=v.upper?-1:1;
+        const angle=v.side*(.38+open*.95);
+        at(x,y+sin(t*12)*.6,1,-angle*up,()=>{
+            ctx.globalAlpha*=1-easeLocal((age-1.08)/.47);
+            oval(0,1,7,10,'#135366',ink,1.3);
+            for(const s of [-1,1])at(0,0,s,0,()=>{
+                for(let j=0;j<3;j++)at(4,j*5-5,1,sin(t*24+j*3+s)*.25,()=>{
+                    shape('M0 0L5 -2L7 1',null,ink,2.8);
+                    shape('M0 0L5 -2L7 1',null,'#ffbf43',1.25);
+                });
+                shape('M2 -8Q7 -11 6 -14',null,'#ffd77b',1.3);
+                if(open>.01)at(2,-4,open,.4*sin(t*53),()=>{
+                    shape('M0 0Q20 -10 19 0Q17 5 0 3Z','#b3f6ffd9','#584951',1);
+                    shape('M0 1L16 -2',null,'#fff6ca',1);
+                });
+                at(0,-5,1,-1.15*open,()=>{
+                    shape('M0 0C11 -2 9 14 0 16Z',grad(0,16,'#fff9aa','#ffbf26','#be5215'), '#492331',1.25);
+                    shape('M3 2Q7 6 3 12',null,'#fff0a1',1.35);
+                });
+            },1);
+            oval(0,-8,5.4,4.2,'#153f56',ink,1.3);
+            shape('M-6 -5Q0 -9 6 -5L5 -2Q0 1 -5 -2Z','#efab27',ink,1);
+            oval(0,-4,2.3,2.3,'#48ead8','#633438',.9);
+            for(const s of [-1,1])oval(3*s,-9,1,1,'#ffe184');
+        },-up);
+    }
+    function helicopter(t,dx,dy){
+        const edge='#0d0920';
+        at(10,8,1,-.28+.17*sin(t*1.35),()=>{
+            shape('M-2 0L-50 214H55L2 0Z',grad(0,214,'#ffe9ba25','#ffe4c210','#ffeeb000'));
+        });
+        shape('M-12 -4L-38 -6L-44 -14L-48 -14L-45 -1L-14 3Z','#211932',edge,1.6);
+        at(-43,-5,1,t*31,()=>{
+            oval(0,0,7,1.1,'#413351');
+            oval(0,0,1.1,7,'#413351');
+            oval(0,0,2,2,'#241b37',edge,.9);
+        });
+        shape('M-10 6L-12 13M7 6L10 13M-18 13H14Q18 13 19 10M-2 -8V-16',null,'#342644',1.9);
+        box(-13,-12,19,7,3,'#20192e',edge,1.5);
+        const hull='M-19 -3Q-16 -10 -4 -10L7 -9Q15 -8 21 2Q24 10 5 10H-6Q-17 9 -19 -3Z';
+        // Проекция лунного света на обводку эллиптического корпуса в системе вертолёта.
+        const length=Math.hypot(dx,dy),ux=dx/(length||1),uy=dy/(length||1);
+        const span=Math.hypot(20*ux,10*uy);
+        const rim=ctx.createLinearGradient(1-span*ux,-span*uy,1+span*ux,span*uy);
+        rim.addColorStop(0,edge);rim.addColorStop(.72,'#251935');rim.addColorStop(1,'#a08b9e');
+        shape(hull,grad(-10,20,'#251c39','#201835','#120d24'),edge,1.1);
+        shape('M6 -8Q14 -7 19 2L8 1ZM3 -8L5 1L-6 0L-5 -8Z',grad(-8,10,'#393052','#292343','#191431'),edge,1.2);
+        if(length>0){
+            ctx.save();
+            ctx.globalAlpha*=easeLocal(length/45);
+            shape(hull,null,rim,1.15);
+            ctx.restore();
+        }
+        box(-14,-6,6,6,1.5,'#100d23');
+        oval(10,9,2,1.25,'#d7c1a8');
+        glow(10,9,8,'#ffe9c9',.23);
+        oval(-2,-16,36,2,'#b2b9e612');
+        oval(-2,-16,2+34*Math.abs(cos(t*31)),1.1,'#433758');
+        oval(-2,-16,3,2,'#382c47',edge,1);
+        const blink=Math.max(0,cos(t*5))**8;
+        oval(-46,-14,1.4,1.4,blink>.35?'#ff8b79':'#90445a');
+        glow(-46,-14,7,'#ff485a',blink*.56);
+    }
+    function airship(t,dx,dy){
+        const edge='#100b23';
+        // На дальнем плане читаются хвостовые рули, гондола и узкий лунный блик.
+        shape('M-25 -5L-40 -16L-48 -16L-44 -2L-32 0L-45 3L-47 15L-39 15L-24 5Z','#281e3a',edge,1.3);
+        shape('M-45 -13H-40L-34 -8M-44 12H-40L-34 7',null,'#503752',1.25);
+        shape('M-3 12H19L22 16Q21 20 17 20H4L0 18Z','#251b32',edge,1.3);
+        for(let i=0;i<5;i++)box(3+i*3.35,15.5,2.1,2,.55,i===2?'#845b59':'#d69c70');
+        shape('M18 15H20L21 17H18Z','#967c89');
+        const skin='M-45 0C-34 -9 -6 -16 19 -14C49 -12 49 12 19 14C-6 16 -34 9 -45 0Z';
+        shape(skin,grad(-15,30,'#312440','#382c4b','#211930','#130e25'),edge,1.5);
+        for(const s of [-1,1])at(0,0,1,0,()=>{
+            shape('M-43 0Q-11 -8 19 -7Q36 -6 41 0',null,'#1c142f',.95);
+            shape('M-22 -9Q-16 -5 -16 0M23 -13Q30 -8 30 0',null,'#201631',1);
+        },s);
+        shape('M-43 0Q17 5 41 0',null,'#654358',1.2);
+        shape('M-28 0L-48 -2H-51V1L-30 3Z','#37294a',edge,1);
+        const length=Math.hypot(dx,dy);
+        if(length>0){
+            const ux=dx/length,uy=dy/length,r=Math.hypot(42*ux,14*uy);
+            const rim=ctx.createLinearGradient(-r*ux,-r*uy,r*ux,r*uy);
+            rim.addColorStop(0,'#2d204100');rim.addColorStop(.76,'#96789e00');rim.addColorStop(1,'#a28b9e');
+            ctx.save();ctx.globalAlpha*=easeLocal(length/45);
+            shape(skin,null,rim,1.25);
+            ctx.restore();
+        }
+        oval(41,0,1.1,1.1,'#bba491');
+        const blink=Math.max(0,cos(t*3))**10;
+        oval(-46,-15,1.25,1.25,blink>.35?'#e78780':'#774156');
+        glow(-46,-15,6,'#ff6163',blink*.38);
+    }
+    function sky(t,{dir,altitude,zeppelin,duration}){
+        const k=Math.min(height/725,width/338,1.38);
+        const margin=(zeppelin?44:62)*k;
+        const x=(width+2*margin)*t/duration-margin,px=dir>0?x:width-x;
+        const y=height*altitude+k*(zeppelin?4*sin(t*.56):17*sin(t*.71));
+        const size=(zeppelin?.59:.84)*k;
+        const moon=window.__moonPos;
+        const dx=moon?dir*(moon[0]+moon[2]*.5-px):0,dy=moon?moon[1]+moon[2]*.5-y:0;
+        at(px,y,size*dir,0,()=>{
+            ctx.globalAlpha*=(zeppelin?.79:.9)*(1-.83*stormCover);
+            if(zeppelin)airship(t,dx,dy);
+            else helicopter(t,dx,dy);
+        },size);
+    }
     function penguin(x,size,face,t,beat,paired=false){
         oval(x,-7,19*size,4,'#28599069');
         const dance=beat!=null, tilt=dance?cos(beat*PI)*face:sin(t*2.7);
@@ -329,5 +491,5 @@ const visitorArt=(()=>{
             }
     }
     function easeLocal(v){v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
-    return {lake,dock,branch,toucan,patrol,sand};
+    return {sky,repair,scarab,lake,dock,branch,toucan,patrol,sand};
 })();
