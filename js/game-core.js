@@ -254,7 +254,7 @@ function grantHeartBonus(key) {
     }
 }
 let heartOverflow = 0;   // сердца, пойманные при полном запасе: каждые 2 → «Макс. жизнь +1»
-let zeroDay = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются
+let zeroDay = '', failedTopic = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 let stamina = 100.0;
 // Прибавки из лавки, рулетки и за перья действуют до потери попытки.
@@ -456,6 +456,12 @@ function renderRulesGoal() {
 renderRulesGoal();
 let collected = tutorialSession ? {question:0} : topicFlight();
 
+function loadAttemptDay(data) {
+    playDay = typeof data.playDay === 'string' ? data.playDay : '';
+    zeroDay = typeof data.zeroDay === 'string' ? data.zeroDay : '';
+    // Старые сохранения не знают тему поражения. Выбранная в меню может быть другой.
+    failedTopic = !attempts && FLIGHT_TOPICS.includes(data.failedTopic) ? data.failedTopic : '';
+}
 const StorageManager = {
     LOCAL_KEY: 'bubo_owl_flight_progress_v4',
     db: null,
@@ -482,8 +488,7 @@ const StorageManager = {
                 hasWonGame = !!data.hasWonGame;
                 loadFlightBonuses(data);
                 if (typeof data.heartOverflow === 'number') heartOverflow = Math.max(0, Math.min(1, data.heartOverflow));
-                if (typeof data.zeroDay === 'string') zeroDay = data.zeroDay;
-                if (typeof data.playDay === 'string') playDay = data.playDay;
+                loadAttemptDay(data);
                 if (typeof data.rouletteSpins === 'number') rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins));
                 loadRoute(data);
                 if (data.settings) {
@@ -500,7 +505,7 @@ const StorageManager = {
     saveLocal() {
         try {
             const payload = {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
+                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
@@ -561,6 +566,8 @@ const StorageManager = {
                             if (typeof data.settings.isMusicMuted === 'boolean') AudioFX.setMuted(data.settings.isMusicMuted);
                             if (typeof data.settings.hapticsEnabled === 'boolean') Haptics.enabled = data.settings.hapticsEnabled;
                         }
+                        loadAttemptDay(data);
+                        checkDailyReset();
                         this.saveLocal();
                         updateMenuVisibility();
                         updateHUDAll();
@@ -597,7 +604,7 @@ const StorageManager = {
             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
             const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v4');
             await setDoc(progressRef, {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
+                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,

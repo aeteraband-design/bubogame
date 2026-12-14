@@ -29,7 +29,7 @@ function shopOnFlightStart() {
 const SHOP_ITEMS = [
     { key: 'a1', name: '+1 попытка', desc: 'Ещё один полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
       can() { return attempts >= 99 ? 'Максимум' : ''; },
-      buy() { attempts = Math.min(99, attempts + 1); zeroDay = ''; } },
+      buy() { attempts = Math.min(99, attempts + 1); zeroDay = failedTopic = ''; } },
     { key: 'spin', name: 'Золотое вращение', desc: 'В запас золотой рулетки', icon: 'fa-dice', col: '#FFBE35', price: 1500,
       can() { return goldCount() >= goldLimit() ? 'Запас полон' : ''; },
       buy() { goldMonth().stock++; } },
@@ -134,7 +134,12 @@ function renderAttemptExit() {
     const next = attemptNext();
     button.querySelector('i').className = 'fa-solid ' + (next.quiz ? 'fa-comments' : 'fa-store');
     button.querySelector('span').textContent = next.label;
-    document.getElementById('gameOverNext').textContent = 'Бесплатные попытки обновятся в 00:00';
+    document.getElementById('gameOverSave').textContent = 'В 00:00 — две новые попытки';
+    const nextDay = document.createElement('span');
+    nextDay.textContent = 'Если к полуночи попыток не останется, завтра эта тема начнётся заново.';
+    document.getElementById('gameOverNext').replaceChildren(
+        'Сегодня можно продолжить полёт с дополнительной попыткой.', nextDay
+    );
 }
 
 (function () {

@@ -536,10 +536,14 @@ function snapProgressVisuals() {
     try { gameSpeedFactor = gameSpeedFrom = gameSpeedTarget = 1; gameSpeedT = 1; spacingFactor = spacingFrom = spacingTarget = 1; spacingT = 1; prevDistMult = 1; } catch (e) {}
 }
 
+function resetTopicRun(flight) {
+    Object.assign(flight, {question:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0]});
+}
+
 function startNewQuestKeepScore() {
     // Перезапускаем только выбранную тему. Бонусы за попытку и дневной счёт остаются.
     hasWonGame=false;
-    Object.assign(topicFlight(),{question:0,run:3,points:FlightScore.restore(),hazard:null,coins:[0,0,0]});
+    resetTopicRun(topicFlight());
     pipesSinceTheme=0;
     crystalPending=false;
     lastKnownDiffIdx=0;
@@ -554,7 +558,7 @@ function startNewQuestKeepScore() {
 // Полный сброс. keepAttempts — сохранить текущее число попыток (ручной «Начать заново»); attempts — сколько попыток дать (ежедневный сброс: 1)
 function resetEntireGame(opts) {
     const o = opts || {};
-    attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
+    attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = failedTopic = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
     if (o.keepCity) stamina = maxStamina;
     else resetRunStamina();
     sixHeartRun = o.hearts > 0;
@@ -562,7 +566,7 @@ function resetEntireGame(opts) {
     else if (o.extraLives > 0) lives = Math.min(maxLives, startLives + o.extraLives);
     if (!o.keepCity) {
         hasWonGame = false;
-        Object.assign(topicFlight(),{question:0,run:3,points:FlightScore.restore(),hazard:null,coins:[0,0,0]});
+        resetTopicRun(topicFlight());
     }
     crystalPending = false;
     isFlightPaused = false;
@@ -592,6 +596,9 @@ function checkDailyReset() {
     const fresh = !playDay;
     playDay = t;
     if (!fresh) {
+        // Переключение карты после поражения не меняет потерянный полёт.
+        const lost = attempts === 0 && route.flights[failedTopic];
+        if (lost && lost.question < FLIGHT_GOAL) resetTopicRun(lost);
         const hearts = sixHeartRun ? lives : 0;
         // Купленное после поражения сердце не должно пропасть, пока игрок ждёт завтрашних попыток.
         const extraLives = Math.max(0, lives - startLives);

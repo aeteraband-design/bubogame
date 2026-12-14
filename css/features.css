@@ -566,6 +566,13 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #goWin #gameOverInfo { text-align:center; font-size:14px; line-height:1.3; font-weight:850; }
 #goWin #gameOverInfo i { color:#6CE6B2; margin-right:7px; }
 #goWin #gameOverNext { display:block; margin-top:5px; font-weight:650; font-size:12.5px; color:#CCB9EB; }
+#gameOverModal.go-none #gameOverInfo {
+    margin:0; padding:11px 9px; border-radius:16px; border:1px solid #ffba5966;
+    color:#ffda8b; background:linear-gradient(115deg,#ff983624,#ffb8490d);
+}
+#gameOverModal.go-none #gameOverInfo i {color:#ffc453; margin-right:8px; font-size:16px}
+#gameOverModal.go-none #gameOverNext {text-wrap:balance; color:#fff1df; font-size:13.5px; line-height:1.34; margin-top:8px}
+#gameOverModal.go-none #gameOverNext span {display:block; margin-top:7px; color:#f0dff6; font-weight:550}
 #goWin .go-btns { display:flex; flex-direction:column; gap:9px; margin-top:5px; }
 #goWin .go-btns button { min-height:44px; }
 #goWin #continueAttemptBtn, #goWin #gameOverOkBtn { min-height:52px; }
@@ -577,6 +584,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 }
 #goWin .go-shop { color: #fff; background: rgba(14, 60, 110, .55); border: 1px solid rgba(56, 189, 248, .7); box-shadow: 0 0 12px rgba(56, 189, 248, .3); }
 #goWin .go-shop i { color: #FFC53D; }
+#goWin #earnAttemptBtn i.fa-comments {font-size:13px}
 #gameOverModal:not(.hidden) #goWin { animation: goIn .4s cubic-bezier(.34, 1.3, .64, 1) both; }
 @keyframes goIn { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }
 #qzWin { border: 1.5px solid rgba(56, 189, 248, 0.42) !important; }

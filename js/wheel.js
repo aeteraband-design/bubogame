@@ -461,7 +461,8 @@ function claimRoulettePrize() {
         pfStore(PF_KEY,profile);
         pfPlateSync();
     }
-    if (p.attempts) { attempts = Math.min(99,attempts+p.attempts); zeroDay=''; updateAttemptsHUD(); }
+    if (p.attempts && !gameActive) checkDailyReset();
+    if (p.attempts) { attempts = Math.min(99,attempts+p.attempts); zeroDay=failedTopic=''; updateAttemptsHUD(); }
     if (p.inv) invAdd(p.inv);
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);

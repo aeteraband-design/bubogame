@@ -1075,7 +1075,7 @@ function handleRunFailure(reason, opts) {
         attempts--;
         pfRecordAttemptLoss();
     }
-    if (attempts === 0 && !zeroDay) zeroDay = todayKey();
+    if (attempts === 0) { zeroDay = todayKey(); failedTopic = selectedTopic(); }
     // Вне полёта save() сразу записывает результат, даже если закрыть игру во время анимации.
     StorageManager.save();
     updateLivesHUD();
@@ -1083,12 +1083,14 @@ function handleRunFailure(reason, opts) {
     clearAllBuffs();
     triggerOwlFeatherExplosion();
     Haptics.death();
+    const lossDay = playDay;
     const delay = (opts && opts.delay) || 750;
     AudioFX._silentUntil = performance.now() + delay + 1500;   // тишина до экрана поражения — страховка музыки её не прерывает
     AudioFX.stopMusic();
 
     setTimeout(() => {
         if (gameActive || waitingFirstTap) return;
+        if (lossDay !== playDay || checkDailyReset()) { returnToHome(); return; }
         // Если за это время игрок уже вышел в главное меню — экран поражения не показываем
         const startScreenEl = document.getElementById('startScreen');
         if (startScreenEl && !startScreenEl.classList.contains('hidden')) {
@@ -1127,7 +1129,9 @@ function showGameOverScreen(reason) {
     if (homeBtn) homeBtn.classList.toggle('hidden', !has);
     if (okBtn) okBtn.classList.toggle('hidden', has);
     if ($('earnAttemptBtn')) $('earnAttemptBtn').classList.toggle('hidden', has);   // попыток нет — можно купить в лавке
-    if (!has) renderAttemptExit();
+    $('gameOverInfo').querySelector('i').className = 'fa-solid ' + (has ? 'fa-circle-check' : 'fa-triangle-exclamation');
+    if (has) $('gameOverSave').textContent = 'Прогресс сохранён';
+    else renderAttemptExit();
     updateMenuVisibility();
     const modal = $('gameOverModal');
     if (modal) modal.classList.remove('hidden');
