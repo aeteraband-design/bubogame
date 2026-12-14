@@ -300,7 +300,10 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 @media(max-height:610px){:root{--section-emblem:60px}}
 @media(max-height:480px){:root{--section-emblem:48px}}
 /* Все этапы вопросов и разделы лавки сохраняют один масштаб при смене экрана. */
-:is(#qzWin,#shWin){--section-emblem:clamp(78px,24vw,96px)}
+:is(#qzWin,#shWin,#stWin,#rlWin,#cityWindow){--section-emblem:clamp(78px,24vw,96px)}
+@media(max-width:700px){
+    :is(#stWin,#rlWin,#cityWindow){--section-emblem:calc(clamp(78px,24vw,96px) / var(--menu-zoom,1))}
+}
 @media(max-width:700px){
     #quizModal #qzWin:has(.qz-top),#shopModal #shWin{--menu-zoom:1;zoom:1}
 }

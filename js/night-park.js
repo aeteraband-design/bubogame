@@ -181,10 +181,10 @@ function draw(g,w,h,preview=false){
     cache={k,c}
  }
  g.save()
- const unit=preview?w/span:scale
+ const unit=scale
  if(menu){g.fillStyle="#090C22";g.fillRect(0,h*.75,w,h*.25);g.translate(0,-h*.212)}
  g.scale(unit,scale)
- const offset=preview?0:menu?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
+ const offset=preview?-340:menu?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
  for(let x=-((offset%span+span)%span);x<w/unit;x+=span){
     g.save();g.translate(x,0)
     g.drawImage(cache.c,0,300,span,440)

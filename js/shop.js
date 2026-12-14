@@ -81,7 +81,7 @@ function attemptNext() {
     const afford = coinsGet() >= price;
     const quiz = !afford && quizDayLeft();
     const sale = price < attemptItem().price;
-    const label = quiz ? 'Заработать на вопросах' : afford
+    const label = quiz ? 'К вопросам за монетами' : afford
         ? (sale ? 'Со скидкой · ' : 'Попытка · ') + attemptCostText(price) : 'В лавку';
     return {quiz, label, sale, afford, price};
 }
@@ -205,9 +205,14 @@ function renderAttemptExit() {
 }
 #shWin>*:not(.sh-grid){flex-shrink:0}
 #shWin .sh-earn.gone{display:none}
-#shWin .sh-earn b{color:#FFD66B}
+#shWin .sh-earn b{color:#ff9f31;font-weight:850}
 #shWin .sh-earn .sh-ex{position:absolute;top:-8px;right:-8px;width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#2a0f4d;border:1px solid rgba(255,255,255,.14);color:rgba(233,213,255,.75);font-size:10px;cursor:pointer}
 #shWin .sh-earn .sh-go i{margin-left:5px}
+@media(max-width:365px){
+    #shWin #shEarn{gap:5px;padding-inline:6px}
+    #shWin #shEarn .sh-go{padding-inline:7px;letter-spacing:0}
+    #shWin #shEarn>i{flex-basis:18px}
+}
 #shWin .sh-it{position:relative;display:flex;flex-direction:column;align-items:center;gap:7px;padding:12px 6px 9px;border-radius:16px;text-align:center;
  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(20,3,38,.65) 70%);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
 #shWin .sh-ic{
@@ -224,9 +229,12 @@ function renderAttemptExit() {
     box-shadow:0 0 11px #ffb71c85,inset 0 0 0 1px #8A490BA8;
 }
 #shWin [data-it="spin"] .sh-ic>i{transform:translateX(-.6px);text-shadow:0 1px 2px #8b3c0477}
+#shWin [data-it="spin"] .sh-ic:not(:has(.sh-toast))::before,
 #shWin [data-it="spin"] .sh-ic:not(:has(.sh-toast))::after{
+    pointer-events:none;animation:mcTw 2.6s ease-in-out infinite;
     content:"✦";position:absolute;right:-2px;top:-5px;color:#FFF7BB;font:900 13px/1 Onest,sans-serif;text-shadow:0 0 5px #FFC125;
 }
+#shWin [data-it="spin"] .sh-ic:not(:has(.sh-toast))::before{left:-3px;bottom:-3px;right:auto;top:auto;animation-delay:-1.3s}
 #shWin .sh-buy{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border-radius:11px;font-weight:900;font-size:12.5px;cursor:pointer;
  color:#4A2600;background:linear-gradient(180deg,#FFD66B,#FFB020);border:1px solid rgba(255,240,190,.8);box-shadow:0 0 10px rgba(255,197,61,.35);transition:transform .12s}
 #shWin .sh-buy .sh-coin{width:16px;height:16px;font-size:7.5px}
@@ -270,7 +278,7 @@ function shopBuild() {
         <div class="sh-title"><b>ЛАВКА</b><span>Помощь в полёте и образы для совы</span></div>
         <div class="ru-nav"><div id="shTabs" class="sh-tabs ru-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" class="ru-tab" style="--c:${group.color}" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div></div>
         <div class="sh-grid" id="shGrid"></div>
-        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Монеты за <b>ответы</b></span><button type="button" class="sh-go" data-sh="quiz">ЗАРАБОТАТЬ<i class="fa-solid fa-arrow-right"></i></button><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span><b>Заработать</b> монеты<br>за ответы на вопросы</span><button type="button" class="sh-go" data-sh="quiz">ПЕРЕЙТИ<i class="fa-solid fa-arrow-right"></i></button><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
         <div class="sh-foot">
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;

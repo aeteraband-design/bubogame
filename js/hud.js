@@ -825,9 +825,35 @@ function checkVictoryCondition() {
     return false;
 }
 
+// Считаем до местной полуночи заново, в том числе после сна телефона.
+let menuCountdown;
+function syncAttemptCountdown() {
+    clearTimeout(menuCountdown);
+    const sub = document.getElementById('startBtnSub');
+    if (!sub) return;
+    if (attempts > 0) {
+        sub.textContent = 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts;
+        return;
+    }
+    function tick() {
+        if (attempts > 0 || route.pending || (!hasWonGame && getTotalCollectedThemes() === TOTAL_THEMES)) return;
+        if (playDay && playDay !== todayKey() && !gameActive) {
+            checkDailyReset();
+            return;
+        }
+        const now = new Date();
+        const seconds = Math.ceil((new Date(now).setHours(24,0,0,0) - now.getTime()) / 1000);
+        const clock = [Math.floor(seconds/3600), Math.floor(seconds/60)%60, seconds%60]
+            .map(n => String(n).padStart(2,'0')).join(':');
+        sub.textContent = 'ОБНОВЯТСЯ ЧЕРЕЗ ' + clock;
+        menuCountdown = setTimeout(tick, 1000 - now.getMilliseconds());
+    }
+    tick();
+}
+
 function updateMenuVisibility() {
     try { rwUpdateUI(); } catch (e) {}
-    try { const sb = document.getElementById('startBtnSub'); if (sb) sb.innerText = attempts > 0 ? 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts : attemptNext().label.toUpperCase(); } catch (e) {}
+    syncAttemptCountdown();
     try { const sbt = document.getElementById('startBtn'); if (sbt) sbt.classList.toggle('no-attempts', attempts <= 0); } catch (e) {}
     const resetProgressBtn = document.getElementById('resetProgressBtn');
     const startBtnLabel = document.getElementById('startBtnLabel');

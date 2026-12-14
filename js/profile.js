@@ -416,7 +416,7 @@ function pfPlateSync() {
     pfPlate.querySelector('.pp-bar > i').style.width = info.pct + '%';
     pfPlate.querySelector('.pp-pct').textContent = info.pct + '%';
     const box = pfPlate.querySelector('.pp-av');
-    if (!box.querySelector('.pf-av')) box.insertAdjacentHTML('afterbegin', pfAvHTML('', 'data-k="1.35"'));
+    if (!box.querySelector('.pf-av')) box.insertAdjacentHTML('afterbegin', pfAvHTML('', 'data-k="1.58"'));
     pfPlateFit();
     pfAwardBadge();
     pfPaintAv(box.querySelector('.pf-av'));

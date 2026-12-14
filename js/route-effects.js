@@ -108,11 +108,15 @@ const routeEffects=(()=>{
        finish();
     }
  }
- function danger(){
-    return !tutorialSession && !shazamBusy() && iceCreamCount+1>=FREEZE_TRIGGER+skTrig('cold');
+ function danger(type){
+    if(tutorialSession || shazamBusy())return false;
+    if(type==='icecream')return iceCreamCount+1>=FREEZE_TRIGGER+skTrig('cold');
+    if(type==='drink'||type==='mocktail')return drinkCount+1>=DRUNK_TRIGGER+skTrig('drunk');
+    const portion=CATEGORIES[type]?.portion;
+    return !!portion && foodPortions+portion>=OVEREAT_TRIGGER+skTrig('food');
  }
- function warning(color,phase){
-    if(!danger())return;
+ function warning(color,phase,type){
+    if(!danger(type))return;
     const t=frame*.048+phase;
     ctx.save();ctx.shadowBlur=0;ctx.lineWidth=1.6;ctx.strokeStyle=color;ctx.lineCap='round';
     ctx.globalAlpha*=.55+.25*sin(t*2);

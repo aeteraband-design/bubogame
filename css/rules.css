@@ -64,8 +64,8 @@
 #rlWin .ru-btn.sec i { color: #FE7600; }
 #rulesModal > #rlWin {height:calc((100dvh - 24px) / var(--menu-zoom,1));max-height:min(840px,calc((100dvh - 24px) / var(--menu-zoom,1)))!important;transition:none}
 #shWin,#pfWin {--ru-offset:-8px}
-#rlWin {--ru-offset:-6px}
-#rlWin.ru-compact {--ru-offset:-2px}
+#rlWin {--ru-offset:2px}
+#rlWin .ru-nav.pinned::before {inset:-21px -14px -24px;background:linear-gradient(#1d0936 calc(100% - 21px),transparent)}
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav {position:sticky;top:var(--ru-offset,0px);z-index:6;min-width:0;flex:none;background:transparent}
 :is(#pfWin .pf-pane,#shWin .sh-grid) .ru-nav{top:calc(var(--ru-offset) + 41px);z-index:5}
 .ru-nav.pinned::before{
@@ -95,7 +95,7 @@
     :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav:is(:hover,:focus-within) .ru-tabs.fr {--ruR:60px}
     :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-arrow:hover {color:#ffd081;border-color:#ffc46e}
 }
-#rulesModal > #rlWin {padding:12px 14px 15px;gap:12px;scroll-padding-top:56px}
+#rulesModal > #rlWin {padding:12px 14px 15px;gap:12px;scroll-padding-top:68px}
 #rlWin .ru-head {gap:8px}
 /* На коротких экранах для текста остаётся вся высота под вкладками. */
 @media(min-height:760px) {
@@ -107,7 +107,9 @@
     #rlWin .ru-btns::before {
         content:"";position:absolute;inset:-22px 0 0;z-index:-1;pointer-events:none;
         background:linear-gradient(transparent,#210d39 17px,#260f41);
+        opacity:0;transition:opacity .18s ease;
     }
+    #rlWin.has-more-below .ru-btns::before {opacity:1}
 }
 #rlWin .ru-pane {
     display:grid;grid-template-columns:minmax(0,1fr);gap:12px;

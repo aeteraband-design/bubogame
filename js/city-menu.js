@@ -18,17 +18,26 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
     </div>
 </section>`;
 document.getElementById('gameContainer').appendChild(cityModal);
-// Один небольшой статичный снимок на город, включая повторные открытия и смену масштаба.
+// Оба кадра рисуются из актуальной сцены без растяжения.
 const cityThumbnails = [];
 function cityPreview(el,i) {
     if (!cityThumbnails[i]) {
-        const thumb=document.createElement('canvas');
-        thumb.width=560; thumb.height=302;
-        thumb.getContext('2d').drawImage(cityPicture(i,true),0,0,thumb.width,thumb.height);
-        cityThumbnails[i]=thumb.toDataURL();
+        const image=cityPicture(i,true);
+        const [focus,y,h]=cityFrames[i];
+        const frame=(ratio,anchor)=>{
+            const thumb=document.createElement('canvas'), w=h*ratio;
+            thumb.height=252; thumb.width=Math.round(thumb.height*ratio);
+            const x=Math.max(0,Math.min(image.width-w,focus-w*anchor));
+            const g=thumb.getContext('2d');
+            if (i) g.filter='brightness(1.24)';
+            g.imageSmoothingQuality='high';
+            g.drawImage(image,x,y,w,h,0,0,thumb.width,thumb.height);
+            return thumb.toDataURL();
+        };
+        cityThumbnails[i]={home:frame(1.8,.43),route:frame(2.2,.64)};
         cityPictures.delete(i+':true:false');
     }
-    el.querySelector('img').src=cityThumbnails[i];
+    el.querySelector('img').src=el===cityButton?cityThumbnails[i].home:cityThumbnails[i].route;
 }
 const topicChoices=document.getElementById('topicChoices');
 topicChoices.addEventListener('click',e=>{

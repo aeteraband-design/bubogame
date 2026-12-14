@@ -201,7 +201,7 @@ function drawToken(item) {
     }
 
     ctx.save();
-    if (item.type==='icecream' && !item.collected) routeEffects.warning(col,item.floatOffset||0);
+    if (!item.collected) routeEffects.warning(col,item.floatOffset||0,item.type);
     tiApplyGentle(ctx, item);   // иконка и её эффекты слегка покачиваются вместе
     if (cat.id && (item.type==='drink'||item.type==='mocktail'||cat.id==='volt')) routeFood.drinkMotion(cat,frame+(item.floatOffset||0)*60);
     if (cat.paths) {

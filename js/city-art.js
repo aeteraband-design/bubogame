@@ -24,6 +24,15 @@ function routeDetail(span,extent) {
 }
 let routeClock=0;
 let portGradient, portHeight, portColors;
+// Центр сюжета, верх и высота кадра, затем координаты и радиус луны.
+const cityFrames = [
+    [506, 30,410,590,158,45],
+    [416,190,245,448,263,29],
+    [530, 87,350,610,184,37],
+    [694,151,284,716,227,30],
+    [679,130,298,539,217,30],
+    [667,186,258,599,263,31]
+];
 function cityPicture(index, preview=false, mountains=false) {
     const key = index + ':' + preview + ':' + mountains;
     const k=mountains?routeDetail(1000,540):1;
@@ -62,9 +71,9 @@ function cityPicture(index, preview=false, mountains=false) {
     }
     if(preview) {
         for(let i=0;i<130;i++)dot(random()*1000,random()*330,.8+random()*1.7,'#F7EDFFB0');
-        const mx=north?735:815;
-        glow(mx,167,122,'#FFF5C488');dot(mx,167,48,north?'#D6FFFF':'#FFEBBD');
-        dot(mx-18,152,8,'#CCADAF3A');dot(mx+13,182,12,'#CCADAF3A');
+        const [,,,mx,my,r]=cityFrames[index];
+        glow(mx,my,r*2.6,'#FFF5C488');dot(mx,my,r,north?'#D6FFFF':'#FFEBBD');
+        dot(mx-r*.37,my-r*.31,r*.17,'#CCADAF3A');dot(mx+r*.27,my+r*.31,r*.25,'#CCADAF3A');
     }
     if(north && (mountains || preview)) {
         rect(0,415,1000,125,'#0F193E');

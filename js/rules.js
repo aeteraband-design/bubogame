@@ -173,7 +173,7 @@ function syncPinnedTabs(panel) {
                 paragraph('Еда возвращает полсердца, напитки пополняют силы. От переедания сова тяжелеет и тратит больше сил. От избытка напитков её качает.')
                 + `<dl class="ru-list"><dt>До переедания</dt><dd>${plural(c.overeatEvery + skTrig('food'), ['порция','порции','порций'])}</dd>
                     <dt>До головокружения</dt><dd>${plural(c.drunkEvery + skTrig('drunk'), ['напиток','напитка','напитков'])}</dd></dl>`
-                + paragraph('Два лесных яблока считаются за одну порцию. У особых угощений свой счётчик.'))
+                + paragraph('Два лесных яблока считаются за одну порцию. Три дуги вокруг еды или напитка предупреждают о переедании или головокружении.'))
             + fold('special', 'Особые угощения',
                 paragraph(`Угощение даёт 20 единиц сил. ${everyNth(c.freezeEvery + skTrig('cold'))} отмечено тремя дугами и вызывает особый эффект.`)
                 + CITIES.map((city, i) => {
@@ -276,6 +276,7 @@ function syncPinnedTabs(panel) {
         paneEl.innerHTML = tab.build();
         paneEl.setAttribute('aria-label', tab.name);
         win.scrollTop = 0;
+        syncRulesFade();
         if (sections[id]) {
             const detail = paneEl.querySelector(`[data-rule="${id}"]`);
             detail.open = true;
@@ -312,7 +313,18 @@ function syncPinnedTabs(panel) {
     });
 
     const footer = win.querySelector('.ru-btns');
+    function syncRulesFade() {
+        win.classList.toggle('has-more-below', win.scrollHeight - win.clientHeight - win.scrollTop > 2);
+    }
+    win.addEventListener('scroll', syncRulesFade, {passive:true});
+    window.addEventListener('resize', syncRulesFade);
+    if (window.ResizeObserver) {
+        const observer = new ResizeObserver(syncRulesFade);
+        observer.observe(win);
+        observer.observe(paneEl);
+    }
     paneEl.addEventListener('toggle', e => {
+        syncRulesFade();
         if (e.target.open && e.target.getBoundingClientRect().bottom > Math.min(footer.getBoundingClientRect().top, win.getBoundingClientRect().bottom))
             e.target.scrollIntoView({block:'start'});
     }, true);
