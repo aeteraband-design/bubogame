@@ -989,7 +989,7 @@ function spawnPipe(startX) {
     if (options ? ['heart', 'question', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
-    if (!tutorialSession) routeGates.populate(pipe);
+    if (!tutorialSession) { routeGates.populate(pipe); encounters.prepare(pipe); }
 }
 
 function rollPipeItemType() {
@@ -1123,6 +1123,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом
 function spawnInitialPipes() {
     routeGates.resetWildlife();
+    encounters.reset();
     const spawnLine = width + 25 + Math.ceil(width * 0.03);
     const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;

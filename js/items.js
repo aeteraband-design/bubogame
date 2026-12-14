@@ -266,7 +266,7 @@ function drawToken(item) {
             // иконка со свечением — из заготовки (шрифт уже загружен)
             const code = cat.iconCode, pad = 16 + (lowQ ? 1 : 24 / devR), gk = (lowQ ? -devR : devR) + code + col;
             const spr = (item.__gk === gk && item.__gs) ? item.__gs : (item.__gk = gk, item.__gs = tokSprite(`g|${item.type}|${code}|${col}|${devR}|${lowQ ? 1 : 0}`, devR, pad, pad, (g) => {
-                if (!lowQ) { g.shadowBlur = 10; g.shadowColor = col; }
+                if (!lowQ && item.type!=='drone') { g.shadowBlur = 10; g.shadowColor = col; }
                 g.fillStyle = col;
                 g.font = '900 23px "Font Awesome 6 Free"';
                 g.textAlign = 'center';

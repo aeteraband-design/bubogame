@@ -331,7 +331,7 @@ const routeEffects=(()=>{
        ctx.restore();
     }
  }
- return {names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0},
     get recoil(){return id===3?sin(pulse*.66)*pulse*.24:0}};

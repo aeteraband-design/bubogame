@@ -191,6 +191,7 @@ function drawRouteSky(mountains=false) {
     const off=((cityOffset*.045+.58*w)%w+w)%w;
     tileRouteLayer(cityPicture(i,false,true),off,w,unit*NORTH_TOP);
     routeMotion.shore('north',off,unit,1000);
+    visitorArt.lake();
 }
 
 function harbourSprite(preview=false){

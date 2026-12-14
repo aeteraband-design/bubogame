@@ -1,0 +1,226 @@
+// Встречи принадлежат конкретному полёту. Время в кадрах симуляции, пауза его не расходует.
+const encounters = (() => {
+    const random=cityRng(Date.now()^1705), pick=n=>Math.floor(random()*n);
+    const clamp=u=>Math.max(0,Math.min(1,u));
+    const ease=v=>{const u=clamp(v);return u*u*(3-2*u)};
+    let drone, nextDock, intro, nextBird, nextSpell, dust, nextRam, wantMask;
+    const flyers=[];
+    function reset(){
+        drone=dust=null; flyers.length=0;
+        wantMask=false; intro=true; nextDock=2+pick(2); nextBird=4+pick(5); nextSpell=6+pick(4); nextRam=!!pick(2);
+    }
+    reset();
+    function sound(kind){
+        const a=AudioFX;
+        if(!a.sfxGain || a.ctx?.state!=='running'||a.isSfxMuted)return;
+        const t=a.ctx.currentTime;
+        const note=(delay,len,x,y,v=.04)=>a._glide(t+delay,len,x,y,v,'triangle');
+        switch(kind){
+            case 'eyes':note(0,.09,520,760,.026);break;
+            case 'wake':note(0,.11,420,780);note(.12,.2,810,1260);break;
+            case 'aim':note(0,.19,360,630,.026);break;
+            case 'shot':note(0,.19,1640,180,.07);break;
+            case 'dash':a._noiseBand(t,.26,400,2100,1.3,.085,.14);break;
+            case 'steal':note(0,.36,320,1350);note(.32,.08,1500,1750);break;
+            case 'spell':a._noiseBand(t,.46,4200,1600,1.4,.065,.16);note(0,.42,550,830);note(.12,.38,830,1100);break;
+            case 'dust':a._noiseBand(t,.19,4100,700,1.2,.06,.12);break;
+            case 'echo':for(let i=0;i<3;i++)note(i*.105,.085,600+i*70,310,.032);break;
+            case 'call':note(0,.14,740,410);note(.17,.095,650,415,.031);break;
+            case 'reply':note(0,.1,930,580,.034);note(.14,.14,770,490,.031);break;
+        }
+    }
+    function flock(){
+        const side=pick(2)?1:-1,first=pick(2),upper=random()<.35;
+        const shallow=44+pick(12),deep=81+pick(16),swap=pick(2);
+        return Array.from({length:1+pick(2)},(_,i)=>{
+            const crest=(i+first)%2===1;
+            return {side:i?-side:side, upper:i&&random()<.42?!upper:upper,
+                depth:i===swap?deep:shallow, phase:random()*6.28,crest,
+                scale:crest?.81:1.04, fly:random()<.6, call:i?'reply':pick(5)?'call':'echo'};
+        });
+    }
+    function prepare(p){
+        if(tutorialSession)return;
+        const item=p.pickup;
+        if(route.current===1 && --nextDock<=0 && !drone){
+            const active=!intro && !shazamBusy() && compressionTime<=0 && !item && stamina>=30 && pick(5)!==0;
+            if(!intro && item && nextDock>-4)return;
+            const upper=p.top>=74 && (p.bottom<74 || !!pick(2));
+            const state=intro?2:pick(3); // спит, включён или проследит за совой
+            p.dock={upper,on:state===1,watch:state===2,ram:nextRam};
+            if(active){
+                spawnPipeItem(p,'drone');
+                nextRam=!nextRam;
+            }
+            nextDock=intro?4+pick(3):active?14+pick(7):4+pick(4);
+            intro=false;
+        }
+        if(route.current===4 && --nextBird<=0 && !p.life?.monkey){
+            p.toucans=flock();nextBird=9+pick(9);
+        }
+        if(route.current!==5 || shazamBusy() || stamina<35)return;
+        --nextSpell;
+        if(nextSpell>0 && !(item?.type==='compress' && wantMask))return;
+        // Призрак занимает пустой проём. Маска меняет только рисунок реального предмета.
+        if(item && !['compress','icecream','drink','mocktail'].includes(item.type))return;
+        if(item && item.type!=='compress' && !routeEffects.danger(item.type))return;
+        if(!item && wantMask && nextSpell>-32)return;
+        if(!item)spawnPipeItem(p,'phantom');
+        wantMask=!item;
+        p.life={snake:1,upper:p.top>=116 && (p.bottom<116 || !!pick(2)),side:pick(2)?1:-1,phase:random()*5,scale:1.04,spell:true};
+        p.pickup.charm=true;
+        nextSpell=wantMask?7+pick(4):13+pick(7);
+    }
+    function dockY(p,sq){return p.dock.upper?p.top+sq-50:height-p.bottom-sq+50}
+    function launch(it,sq){
+        const p=pipes.find(p=>p.pickup===it);
+        if(!p||!p.dock||drone||shazamBusy())return;
+        p.dock.away=true;
+        drone={x:p.x+p.width/2,y:dockY(p,sq),ram:p.dock.ram,age:0,phase:'follow',left:85};
+        sound('wake');
+    }
+    function leave(d){d.phase='leave';d.left=42;d.target=null}
+    function hit(d){
+        if(!d.hit&&!routeFauna.protectedNow()){
+            d.hit=true;
+            if(d.ram){routeFauna.energy(-5,'fa-robot');return}
+            AudioFX.playHit();Haptics.hit();
+            if(lives<=.5){handleRunFailure('В сову попал лазер дрона');return}
+            cityMarkDamage();lives-=.5;invulnerableTime=70;
+            updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
+            spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack');
+        }
+    }
+    function updateDrone(dt,speed,sq){
+        const d=drone;
+        if(!d)return;
+        if(shazamBusy()){drone=null;return}
+        d.age+=dt;d.left-=dt;
+        const blocked=routeFauna.protectedNow() || stamina<15;
+        if(d.phase==='leave'){
+            d.x+=dt*6;d.y-=dt*2;
+            if(d.left<=0||d.x>width+45)drone=null;
+            return;
+        }
+        if(d.age>=558){leave(d);return}
+        if(blocked && d.phase!=='follow'){
+            d.phase='follow';d.left=62;d.target=null;
+        }
+        if(d.phase==='follow'){
+            const k=1-Math.pow(.94,dt);
+            d.x+=(Math.min(width-45,owl.x+190)-d.x)*k;
+            d.y+=(Math.min(height-78,Math.max(84,owl.y-96+23*Math.sin(d.age*.047)))-d.y)*k;
+            if(blocked||d.age<54||d.age>465||d.x<owl.x+75)return;
+            const target=!d.stolen && items.find(it=>!it.collected && it.x>owl.x+122 && it.x<Math.min(width-20,owl.x+235)
+                && (['shield','slowmo','heart'].includes(it.type)||it.type==='stamina'&&stamina>55));
+            if(target){
+                d.target=target;d.phase='lift';d.left=32;sound('steal');return;
+            }
+            if(d.left>0)return;
+            // Не целимся, если к моменту атаки сова будет в узком проходе.
+            const flight=36-getDifficultyIndex()*2.6;
+            const arrival=d.ram?61:34+flight;
+            if(pipes.some(p=>Math.abs(p.x+p.width/2-owl.x-speed*arrival)<p.width/2+42 && p.gap-2*sq<185))return;
+            d.phase='aim';d.left=d.ram?47:34;d.flight=flight;d.aim=owl.y;d.readyX=d.x;d.hit=false;sound('aim');return;
+        }
+        if(d.phase==='lift'){
+            const it=d.target;
+            if(!items.includes(it)||it.collected||(it.type==='stamina'&&stamina<=55)){leave(d);return}
+            if(d.left<=0){
+                items.splice(items.indexOf(it),1);
+                d.stolen=true;d.target=null;d.phase='follow';d.left=45;
+            }
+            return;
+        }
+        if(d.phase==='aim' && d.ram)d.x=Math.min(width-34,d.readyX+25*ease(1-d.left/47));
+        if(d.phase==='aim' && d.left<=0){
+            d.phase=d.ram?'dash':'shot';d.left=d.ram?19:d.flight*1.52;
+            d.fromX=d.x;d.fromY=d.y;d.toX=owl.x-60;
+            sound(d.phase);
+            if(!d.ram){
+                d.bolt={x:d.x,y:d.y,vx:(owl.x-d.x)/d.flight,vy:(d.aim-d.y)/d.flight};
+                return;
+            }
+        }
+        if(d.phase==='shot'){
+            // Проверяем весь путь за кадр, чтобы импульс не перескакивал через сову.
+            const b=d.bolt,dx=b.vx*dt,dy=b.vy*dt;
+            const u=clamp(((owl.x-b.x)*dx+(owl.y-b.y)*dy)/(dx*dx+dy*dy));
+            if(Math.hypot(b.x+dx*u-owl.x,b.y+dy*u-owl.y)<owl.radius*.83+3){
+                hit(d);d.phase='follow';d.left=98;return;
+            }
+            b.x+=dx;b.y+=dy;
+        }
+        if(d.phase==='dash'){
+            const u=clamp(1-d.left/19);
+            d.x=d.fromX+(d.toX-d.fromX)*u;
+            d.y=d.fromY+(d.aim-d.fromY)*(d.x-d.fromX)/(owl.x-d.fromX);
+            if(Math.hypot(d.x-owl.x,d.y-owl.y)<owl.radius+11)hit(d);
+        }
+        if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){d.phase='follow';d.left=98}
+    }
+    function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}
+    function tick(speed,sq,dt){
+        if(!gameActive||tutorialSession||quizActive()||dt<=0)return;
+        if(route.current!==1 && route.current!==4 && route.current!==5)return;
+        if(route.current===1)updateDrone(dt,speed,sq);
+        if(dust && (dust.left-=dt)<=0)dust=null;
+        for(let i=flyers.length-1;i>=0;i--){
+            const b=flyers[i];b.age+=dt;
+            b.x+=(b.side*2.7-speed*.5)*dt;b.y-=dt*(1.25+Math.cos(b.age*.073));
+            if(b.age>90||b.x< -48||b.x>width+48)flyers.splice(i,1);
+        }
+        for(const p of pipes){
+            const x=p.x+p.width/2,dx=x-owl.x;
+            if(p.dock && !p.dock.away && p.dock.watch && !p.dock.on && dx<175){
+                p.dock.on=true;sound('eyes');
+            }
+            if(p.life?.spell && !p.life.lit && dx<Math.min(280,width-owl.x-18) && stormCover<.8 && !shazamBusy()){
+                p.life.lit=true;sound('spell');
+            }
+            if(!p.toucans)continue;
+            p.toucans.forEach((b,i)=>{
+                if(!b.called && dx<214-i*64){b.called=true;b.sing=23;sound(b.call)}
+                if(b.sing>0)b.sing-=dt;
+                if(b.fly&&!b.gone&&dx<80-i*34){
+                    b.gone=true;flyers.push({...b,x:x+b.side*72,y:perch(b,p,sq),age:0});
+                }
+            });
+        }
+    }
+    function crumble(it){dust={x:it.x,y:it.y,left:27};sound('dust')}
+    function drawPickup(it){
+        if(drone?.target===it){
+            const u=ease(1-drone.left/32);
+            drawToken({...it,x:it.x+(drone.x-it.x)*u,y:it.y+(drone.y-it.y)*u,scale:1-.93*u});
+            return;
+        }
+        if(!it.charm){drawToken(it);return}
+        const fake=it.type==='phantom';
+        if(shazamBusy()||stormCover>=.8||routeEffects.active()){
+            if(!fake)drawToken(it);
+            return;
+        }
+        const distance=it.x-owl.x;
+        const disguised=fake||(!it.collected && distance>Math.max(127,FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*43) && Math.sin(frame*.17)>-.53);
+        if(disguised)drawToken({...it,type:'heart',x:it.x+Math.sin(frame*.53)*2});
+        else drawToken(it);
+        if(!it.collected)visitorArt.sand(it.x,it.y);
+    }
+    function drawGate(p,top,bottom){
+        const c=p.width/2;
+        if(p.dock)visitorArt.dock(p,c,top,bottom);
+        if(p.toucans)for(const b of p.toucans){
+            const y=b.upper?top-b.depth:bottom+b.depth;
+            visitorArt.branch(c,y,b.side);
+            if(!b.gone)visitorArt.toucan(c+b.side*72,y,b,false);
+        }
+    }
+    function draw(){
+        if(tutorialSession)return;
+        for(const b of flyers)visitorArt.toucan(b.x,b.y,b,true);
+        if(drone)visitorArt.patrol(drone);
+        if(dust)visitorArt.sand(dust.x,dust.y,1-dust.left/27);
+    }
+    return {reset,prepare,tick,launch,crumble,drawGate,drawPickup,draw};
+})();

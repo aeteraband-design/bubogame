@@ -1184,6 +1184,7 @@ function drawPipe(pipe) {
     if(!tutorialSession && route.current){
         routeEffects.mirage(pipe,effectiveTop,height-effectiveBottom);
         routeGates.draw(pipe,effectiveTop,height-effectiveBottom,!gameActive);
+        encounters.drawGate(pipe,effectiveTop,height-effectiveBottom);
         ctx.restore();
         return;
     }

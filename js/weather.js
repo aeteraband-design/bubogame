@@ -629,7 +629,7 @@ function stormDrawLitTokens(k, cz) {
             ctx.globalAlpha = 1;
         } catch (e) {}
     }
-    items.forEach(drawToken);   // сами значки — в полную яркость
+    items.forEach(encounters.drawPickup);   // сами значки — в полную яркость
     ctx.restore();
 }
 // в дождь щит и ШАЗАМ не тускнеют: сова в сфере щита (или в ШАЗАМе) рисуется поверх серой «пелены» в своих цветах,

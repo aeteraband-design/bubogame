@@ -650,8 +650,8 @@ function serpent() {
  const t=time+phase, edge=upper?y1:y2, d=upper?-1:1, k=snake===2
  const dx=(owl.x-cx)*side, near=Math.max(0,1-Math.abs(owl.x-cx)/156)
  const shy=snake===3?near*near:0
- const hx=42+5*S(t*1.77)+near*(snake===1?6:3)-shy*18
- const hy=d*(37+4*S(t*2.35)+shy*23)
+ const hx=43+4*S(phase)+5*S(t*1.77)+near*(snake===1?6:3)-shy*18
+ const hy=d*(37+4*S(t*2.35)+shy*23-(life.lit?16:0))
  const hide='#29152C', shade=k?'#482043':snake===3?'#293050':'#11343C'
  const skin=k?'#CC6241':snake===3?'#5387B4':'#249978',sun=k?'#FFBE52':snake===3?'#83DCEE':'#91E093'
  const gold='#FFD778'
@@ -659,23 +659,33 @@ function serpent() {
  const face=Math.max(-1,Math.min(1,(dx-hx)/80))
  const tilt=Math.max(-.23,Math.min(.23,(owl.y-edge-hy)*.0014))+S(3*t)*.07
  at(c,edge,()=>{
-    function band(lineD,w) {
-       line(lineD,hide,w+3);line(lineD,shade,w+.5)
-       g.save();g.translate(0,-1.7)
-       line(lineD,skin,w-2)
-       g.lineCap='butt';g.setLineDash([3.5,9]);line(lineD,gold,w-2.2);g.setLineDash([])
-       g.translate(0,-2.25);line(lineD,'#FFEFAD7A',1.65)
+    // Дальний край витка скрыт за стволом. Ширина ствола разная сверху и снизу.
+    const r=upper?38:33, base=(upper?90:78)+3*S(phase)
+    at(0,0,()=>{
+       const neck=hy*d
+       const body=new Path2D()
+       body.moveTo(-r+9,base-3)
+       body.bezierCurveTo(-r-11,base-3,-r-11,base+8,-r+1,base+10)
+       body.bezierCurveTo(-14,base+15,24,base+7,r+6,base-4)
+       // При испуге голова опускается к витку. Укорачиваем изгиб вместе с шеей.
+       const bend=Math.min(1,Math.max(.18,(base-neck-5)/27))
+       body.bezierCurveTo(r+15,base-12,hx+12*bend,neck+16*bend,hx,neck)
+       g.beginPath()
+       // Вырез закрывает только дальнюю половину петли у левой кромки.
+       g.moveTo(-88,-8);g.lineTo(-r,-8);g.lineTo(-r,base+3)
+       g.lineTo(-r+17,base+3);g.lineTo(-r+17,-8)
+       g.lineTo(86,-8);g.lineTo(86,160);g.lineTo(-88,160);g.closePath();g.clip()
+       g.save()
+       g.translate(0,3*d);g.strokeStyle='#1C0E2175';g.lineWidth=11;g.stroke(body)
        g.restore()
-    }
-    // Один непрерывный силуэт от кончика хвоста через кольцо к голове.
-    const tip=1.6*S(t*2.9)
-    const body='M5 '+(d*(56+tip))+' C1 '+(d*66)+' 15 '+(d*71)+' 31 '+(d*70)+
-      ' C52 '+(d*69)+' 55 '+(d*59)+' 40 '+(d*57)+
-      ' C25 '+(d*55)+' 15 '+(d*64)+' 30 '+(d*64)+
-      ' C46 '+(d*65)+' '+(hx+14)+' '+(hy+d*18)+' '+hx+' '+hy
-    band(body,6.6)
+       const draw=(color,width)=>{g.strokeStyle=color;g.lineWidth=width;g.stroke(body)}
+       draw(hide,11.4);draw(shade,9)
+       g.translate(0,-d*1.1);draw(skin,6.6)
+       g.lineCap='butt';g.setLineDash([3.2,9]);draw(gold,6.6);g.setLineDash([])
+       g.translate(0,-d*2);draw('#FFEFAD7A',1.45)
+    },1,d)
     at(hx,hy,()=>{
-       const hood=snake===1?1+near*.27:.72+near*.13
+       const hood=snake===1?1+near*.27+(life.lit?.4:0):.72+near*.13
        at(0,4,()=>{
           path('M-7 -8Q-23 -2 -12 10Q-6 15 -2 20L5 20Q8 14 13 10Q22 -2 8 -8Z',grad(-15,0,15,0,shade,skin,sun,skin,shade),hide,1.8)
           for(const s of [-1,1])at(0,0,()=>{
@@ -694,6 +704,7 @@ function serpent() {
        path('M-10 3Q0 0 11 2Q15 3 11 7Q5 11 -3 8Q-8 7 -10 3Z','#FFE5A0',hide,1.13)
        path('M-2 -10L1 -13L4 -10L1 -7Z',gold,shade,.7)
        for(let v of [-5.7,7.6]){
+          if(life.lit){glow(v,-2.4,12,12,'#FFB531',.94);oval(v,-2.4,4,4.4,'#FFF688',hide,1);oval(v,-2.4,1,3,'#FF5432');continue}
           if(blink){line('M'+(v-3)+' -2q3 3 6 0',hide,1.6);continue}
           oval(v,-2.4,3.94,4.42,'#FFE591',hide,1.32)
           oval(v+face*1.18,-2.4+tilt*4,1.79,3.34,'#1A1021')

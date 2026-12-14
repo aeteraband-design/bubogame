@@ -3,7 +3,7 @@ const routeFauna = (() => {
     const clamp = v => Math.max(0, Math.min(1, v));
     const smooth = v => { const p=clamp(v); return p*p*(3-2*p); };
     const {sin, cos, PI} = Math;
-    const silkTime = 118, minStretch = 97, recoveryTime = 29;
+    const recoveryTime = 29;
     let recoil=0, releasePace=1;
     let trap = null, toss = null, flash = null, stoneHits = 0;
     const held = () => !!trap && gameActive && !tutorialSession && route.current===3 && !quizActive();
@@ -107,7 +107,7 @@ const routeFauna = (() => {
             shieldTouch(0,.9);
             shieldWob=Math.max(shieldWob,.43);
         }
-        if(counted)cue('tug',3-trap.left);
+        if(counted)cue('tug',trap.total-trap.left);
         return true;
     }
     // Сопротивление нити гасит скорость, но каждый взмах продолжает поднимать сову.
@@ -133,11 +133,11 @@ const routeFauna = (() => {
         trap.life.catchAge=trap.age;
         owl.wing=Math.max(0,owl.wing-.079*dt);
         trap.strain=Math.max(0,trap.strain-dt/12);
-        const taut=!trap.left && trap.age>=minStretch && trap.life.silk.pressure>=76;
-        if(shazamBusy() || !pipes.includes(trap.pipe) || trap.age>=silkTime || taut)release();
+        const taut=!trap.left && trap.age>=trap.minStretch && trap.life.silk.pressure>=trap.pressure;
+        if(shazamBusy() || !pipes.includes(trap.pipe) || trap.age>=trap.limit || taut)release();
         else {
             drift(dt);
-            const advance=19*(1-Math.exp(-trap.age/13))+17*clamp(trap.age/silkTime)+(3-trap.left)*4+trap.strain*2.5;
+            const advance=19*(1-Math.exp(-trap.age/13))+17*clamp(trap.age/trap.limit)+12*(1-trap.left/trap.total)+trap.strain*2.5;
             owl.x+=(getOwlStartX()+advance-owl.x)*(1-Math.exp(-.4*dt));
             tension();
         }
@@ -205,7 +205,9 @@ const routeFauna = (() => {
         if(owl.y-owl.radius<top || owl.y+owl.radius>bottom)return;
         // Дальше летим сквозь проём, сохраняя запас до следующего препятствия.
         const pace=Math.min(.49,.71/Math.max(1,speed));
-        trap={pipe:p,life:l,left:3,age:0,strain:0,pace};
+        const level=getDifficultyIndex(),total=2+Math.floor(level/2);
+        trap={pipe:p,life:l,total,left:total,age:0,strain:0,pace,
+            minStretch:76+level*6,limit:103+level*6,pressure:59+level*4};
         l.silk={offset:new Float32Array(rows+1),velocity:new Float32Array(rows+1),contact:new Float32Array(rows+1)};
         owl.vy=Math.max(-.84,Math.min(.84,owl.vy*.23));owl.rotation*=.33;
         if(shieldTime>0){ shieldTouch(0,.85);shieldWob=Math.max(shieldWob,.38); }
@@ -230,7 +232,7 @@ const routeFauna = (() => {
         if(l.done||toss||d>274)return;
         if(!l.aim){
             if(d<206){l.done=true;return;}
-            l.aim={elapsed:0};
+            l.aim={elapsed:0, level:getDifficultyIndex()};
         }
         l.aim.elapsed+=dt;
         const remaining=(d-64)/speed-51;
@@ -244,13 +246,13 @@ const routeFauna = (() => {
         if(x-owl.x<38 || frames<32)return;
         // Выбранная при броске точка не следует за совой. После неё снаряд летит дальше по дуге.
         const target=top+(bottom-top)*(l.grumpy?.27:.49);
-        toss={l,x,y,angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames};
+        toss={l,x,y,angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};
         cue('swing');
     }
-    // Защита и промахи не увеличивают счётчик. На третьем попадании тратим только здоровье.
-    function stoneHit() {
-        if(++stoneHits<3){
-            energy(-5,'fa-meteor');
+    // Защита и промахи не увеличивают счётчик. На Харде и Харде+ каждое второе попадание снимает полсердца.
+    function stoneHit(level) {
+        if(++stoneHits<(level>=4?2:3)){
+            energy(-5-level,'fa-meteor');
             return;
         }
         stoneHits=0;
@@ -272,7 +274,7 @@ const routeFauna = (() => {
         b.x=b.x0+u*b.dx;b.y=b.y0+b.dy*u+94*u*(u-1);
         if(Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+(b.l.grumpy?4:9)){
             b.l.success=1;
-            if(b.l.grumpy)stoneHit();
+            if(b.l.grumpy)stoneHit(b.l.aim.level);
             else energy(10,routeFood.get('pizza',4).faClass);
             toss=null;
         }else if(u>1.85 || b.x< -20 || b.y>height+24){b.l.miss=1;toss=null;}
@@ -311,8 +313,9 @@ const routeFauna = (() => {
         }
     }
     function tick(speed,squeeze,dt) {
-        if(tutorialSession || route.current<3 || !gameActive || quizActive() || dt<=0)return;
+        if(tutorialSession || !gameActive || quizActive() || dt<=0)return;
         if(flash && (flash.left-=dt)<=0)flash=null;
+        if(route.current<3)return;
         moveToss(dt);
         for(const p of pipes){
             const l=p.life;
@@ -460,7 +463,7 @@ const routeFauna = (() => {
         g.restore();
     }
     function overlay() {
-        if(!gameActive || tutorialSession || route.current<3 || quizActive() || (!toss&&!flash))return;
+        if(!gameActive || tutorialSession || quizActive() || (!toss&&!flash))return;
         const g=ctx;
         g.save();g.lineCap='round';g.lineJoin='round';
         if(toss) {
@@ -488,5 +491,5 @@ const routeFauna = (() => {
         }
         g.restore();
     }
-    return {reset,silence,held,count,tug,pull,tick,overlay,monkeyPose,object,silk,holding:l=>trap?.life===l};
+    return {reset,energy,protectedNow,silence,held,count,tug,pull,tick,overlay,monkeyPose,object,silk,holding:l=>trap?.life===l};
 })();

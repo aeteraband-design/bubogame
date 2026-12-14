@@ -234,9 +234,10 @@ function drawScene(preview) {
         }
     });
 
-    if (!detailedStorm) items.forEach(drawToken);   // в дождь значки рисуются позже, поверх серой «пелены»
+    if (!detailedStorm) items.forEach(encounters.drawPickup);   // в дождь значки рисуются позже, поверх серой «пелены»
     }
 
+    if(owlInPlay && !preview) encounters.draw();
     drawParticleList(particles);
 
     if (!owlBehind && !booting && owlInPlay) {   // сова видна только в игре — на фоне меню и окон её нет

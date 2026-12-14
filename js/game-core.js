@@ -424,6 +424,7 @@ const CATEGORIES = {
     secret:       { name: 'Секрет',     color: '#FFD700', iconCode: '\uf005', faClass: 'fa-star' },
     shield:       { name: 'Щит',        color: '#22C55E', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
     infinite:     { name: 'Макс. силы', color: '#00F0FF', faClass: 'fa-feather-pointed' },
+    drone:        { name: 'Дрон', color: '#FF485B', iconCode: '\uf544', faClass: 'fa-robot' },
     compress:     { name: 'Сжатие',     color: '#D946EF', iconCode: '\\uf066', faClass: 'fa-compress' },
     stamina:      { name: 'Перо силы',  color: '#67E8F9', iconCode: '\uf56b', faClass: 'fa-feather-pointed' },
     drink:        { name: 'Коктейль',   color: '#2DD4BF', iconCode: '\uf561', faClass: 'fa-martini-glass-citrus' },

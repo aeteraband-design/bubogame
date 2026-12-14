@@ -291,6 +291,8 @@ function update() {
     }
 
     routeFauna.tick(currentSpeed,activeSqueeze,dtMult);
+    encounters.tick(currentSpeed,activeSqueeze,dtMult);
+    if (!gameActive) return;
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
     if (!gameActive) return;
     snowJetUpdate(activeSqueeze);
@@ -352,6 +354,14 @@ function update() {
             it.centerX = it.x;
             it.centerY = it.y;
         }
+        if (it.type === 'phantom') {
+            if (shazamBusy() || stormCover>=.8 || routeEffects.active() || it.x< -40) items.splice(i,1);
+            else if (Math.hypot(owl.x-it.x,owl.y-it.y)<owl.radius+it.radius) {
+                encounters.crumble(it);items.splice(i,1);
+            }
+            continue;
+        }
+        if(it.type==='drone' && shazamBusy()){items.splice(i,1);continue}
         shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
 
         if (Math.hypot(owl.x - it.x, owl.y - it.y) < owl.radius + it.radius && !it.collected) {
@@ -372,7 +382,9 @@ function update() {
             const oldDiffLevel = getDifficultyMultipliers().level;
 
             const shzBlock = shazamBusy() && ['shield', 'slowmo', 'compress', 'infinite'].includes(it.type);
-            if (shzBlock) {
+            if (it.type==='drone') {
+                encounters.launch(it,activeSqueeze);
+            } else if (shzBlock) {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
             } else if (it.type === 'question') {
@@ -819,6 +831,7 @@ function registerDrink(tutorialDemo = false) {
 function resetOvereatDrunk() {
     routeEffects.reset();
     routeFauna.reset();
+    encounters.reset();
     foodPortions = 0; drinkCount = 0;
     overeatTime = 0; drunkTime = 0;
     currentOvereatFactor = 0; currentDrunkFactor = 0;
