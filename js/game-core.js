@@ -75,7 +75,7 @@ function buildDiffBars() {
                     <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
                     <span>СЛОЖНОСТЬ: <strong id="${dId(prefix, 'Label')}" class="diff-label font-black"></strong></span>
                 </div>
-                <div id="${dId(prefix, 'Percent')}" class="text-purple-300 font-black"></div>
+                <div id="${dId(prefix, 'Percent')}" class="diff-percent font-black"></div>
             </div>
             <div class="diff-bar">
                 <div class="diff-track">

@@ -66,6 +66,8 @@
 #rulesModal > #rlWin {height:calc((100dvh - 24px) / var(--menu-zoom,1));max-height:min(840px,calc((100dvh - 24px) / var(--menu-zoom,1)))!important;transition:none}
 #shWin,#pfWin {--ru-offset:-8px}
 #rlWin {--ru-offset:2px}
+/* Единый масштаб содержимого без изменения размеров окна и кнопки закрытия. */
+#rlWin :is(.ru-head,.ru-nav,.ru-pane,.ru-btns){zoom:.95}
 #rlWin .ru-nav.pinned::before {inset:-21px -14px -24px;background:linear-gradient(#1d0936 calc(100% - 21px),transparent)}
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav {position:sticky;top:var(--ru-offset,0px);z-index:6;min-width:0;flex:none;background:transparent}
 :is(#pfWin .pf-pane,#shWin .sh-grid) .ru-nav{top:calc(var(--ru-offset) + 41px);z-index:5}

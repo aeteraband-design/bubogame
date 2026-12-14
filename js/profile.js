@@ -954,75 +954,24 @@ function pfToast(win, msg, kind) {
     t.textContent = msg; t.style.top = (win.scrollTop + 96) + 'px';
     win.appendChild(t); setTimeout(() => t.remove(), 2500);
 }
-// Окно совы разворачивается из плашки игрока: плашка растягивается до окна (быстро, ~0,35 с), затем по очереди
-// проявляются шапка, вкладки, содержимое и кнопки. Закрытие — обратно в плашку.
-let pfAnimating = null;
-function pfPlateRect() {
-    if (!pfPlate || pfPlate.classList.contains('hidden') || !pfPlate.offsetParent) return null;
-    const r = pfPlate.getBoundingClientRect(); return r.width > 10 ? r : null;
-}
-function pfClipFrom(win, pr) {
-    const wr = win.getBoundingClientRect(), z = (wr.width / win.offsetWidth) || 1;
-    const t = (pr.top - wr.top) / z, l = (pr.left - wr.left) / z, r = (wr.right - pr.right) / z, b = (wr.bottom - pr.bottom) / z;
-    return `inset(${t.toFixed(1)}px ${r.toFixed(1)}px ${b.toFixed(1)}px ${l.toFixed(1)}px round ${(13 / z * ((pfPlate.getBoundingClientRect().width / pfPlate.offsetWidth) || 1)).toFixed(1)}px)`;
-}
-function pfAnimOpen(pr) {
-    const win = document.getElementById('pfWin'); if (!win || !win.animate) return;
-    if (pfAnimating) pfAnimating.forEach(a => { try { a.cancel(); } catch (e) {} });
-    const parts = [...win.children].filter(el => !el.classList.contains('pf-toast'));
-    const list = [];
-    list.push(pfRoot.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' }));
-    if (pr) list.push(win.animate([{ clipPath: pfClipFrom(win, pr) }, { clipPath: 'inset(0px 0px 0px 0px round 28px)' }], { duration: 360, easing: 'cubic-bezier(.2,.85,.25,1)' }));
-    else list.push(win.animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.85,.25,1)' }));
-    parts.forEach((el, i) => list.push(el.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 110 + i * 45, easing: 'ease-out', fill: 'backwards' })));
-    pfAnimating = list;
-    Promise.all(list.map(a => a.finished.catch(() => {}))).then(() => { if (pfAnimating === list) pfAnimating = null; });
-}
-function pfAnimClose(done) {
-    const win = document.getElementById('pfWin'), pr = pfPlateRect();
-    if (!win || !win.animate) { done(); return; }
-    if (pfAnimating) pfAnimating.forEach(a => { try { a.cancel(); } catch (e) {} });
-    const parts = [...win.children].filter(el => !el.classList.contains('pf-toast'));
-    const list = [];
-    parts.forEach(el => list.push(el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 120, easing: 'ease-in', fill: 'forwards' })));
-    if (pr) list.push(win.animate([{ clipPath: 'inset(0px 0px 0px 0px round 28px)' }, { clipPath: pfClipFrom(win, pr) }], { duration: 260, delay: 40, easing: 'cubic-bezier(.5,0,.75,.3)', fill: 'forwards' }));
-    else list.push(win.animate([{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.94)', opacity: 0 }], { duration: 200, easing: 'ease-in', fill: 'forwards' }));
-    list.push(pfRoot.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, delay: 100, easing: 'ease-in', fill: 'forwards' }));
-    pfAnimating = list;
-    pfRoot.style.pointerEvents = 'none';
-    Promise.all(list.map(a => a.finished.catch(() => {}))).then(() => {
-        if (pfAnimating !== list) return;   // пока закрывалось, окно открыли снова
-        pfAnimating = null; done();
-        list.forEach(a => { try { a.cancel(); } catch (e) {} });
-        pfRoot.style.pointerEvents = '';
-    });
-}
-let pfClosing = false;
 function openProfile(tab) {
     clearBonusBanners();
     if (!pfGet()) { openAuth('reg'); return; }
     try { AudioFX.resume(); } catch (e) {}
-    const pr = pfPlateRect();
-    pfBuild(); pfTab = tab || 'owl'; pfSure = null; pfClosing = false; pfRoot.classList.remove('closing');
-    pfRoot.style.pointerEvents = '';
+    pfBuild(); pfTab = tab || 'owl'; pfSure = null;
     pfRoot.classList.remove('hidden');
     pfRenderHero(); pfRenderPane();
     document.getElementById('pfWin').scrollTop = 0;
-    pfAnimOpen(pr);
     AudioFX.setMode('profile', {fade:true});
 }
 function closeProfile() {
-    if (!pfRoot || pfRoot.classList.contains('hidden') || pfClosing) return;
+    if (!pfRoot || pfRoot.classList.contains('hidden')) return;
     personalWardrobe.close();
     if ((AudioFX._pendMode || AudioFX.mode) === 'profile') AudioFX.setMode('menu', {fade:true});
-    pfClosing = true; pfSure = null;
-    pfRoot.classList.add('closing');   // меню проявляется сразу, пока окно сворачивается в плашку
+    pfRoot.classList.add('hidden');
+    pfSure = null;
     pfPlateSync();
-    pfAnimClose(() => {
-        pfClosing = false;
-        pfRoot.classList.add('hidden'); pfRoot.classList.remove('closing');
-        try { updateHUDAll(); } catch (e) {}
-    });
+    try { updateHUDAll(); } catch (e) {}
 }
 
 // админка: +1 уровень (для проверки); сброс прогресса совы (уровень, навыки, статистика, запас — профиль остаётся)

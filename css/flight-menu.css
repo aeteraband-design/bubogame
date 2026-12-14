@@ -53,8 +53,7 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesB
 #startScreen #topicChoices button[aria-pressed=true]{border-width:1px;padding-inline:8px;box-shadow:inset 0 0 0 1px var(--topic),0 0 12px color-mix(in srgb,var(--topic) 19%,transparent)}
 @media(max-width:365px){#startScreen #topicChoices button[aria-pressed=true]{padding-inline:6px}}
 
-#startScreen #startBtn.no-attempts,
-#rwWindow.is-gold #rwSpinBtn.no-spins{background:linear-gradient(110deg,color-mix(in srgb,var(--orange) 35%,var(--map-surface)),color-mix(in srgb,var(--light) 34%,var(--map-surface)));box-shadow:0 2px 8px #0002;border-color:color-mix(in srgb,var(--mid) 45%,var(--map-edge))}
+#startScreen #startBtn.no-attempts{background:linear-gradient(110deg,color-mix(in srgb,var(--orange) 35%,var(--map-surface)),color-mix(in srgb,var(--light) 34%,var(--map-surface)));box-shadow:0 2px 8px #0002;border-color:color-mix(in srgb,var(--mid) 45%,var(--map-edge))}
 #startScreen #startBtn.no-attempts #startBtnSub{color:#fff9f3}
 #startScreen #startBtn.no-attempts i{color:#fff}
 html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn){background:linear-gradient(125deg,var(--map-surface),var(--map-deep))!important;border-color:color-mix(in srgb,var(--icon) 44%,transparent)!important}
@@ -62,14 +61,14 @@ html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn){backgroun
 #startScreen #openSettingsBtn{--icon:var(--purple)}
 html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn) i{color:var(--icon)!important}
 #startScreen #menuAttempts i:before{color:var(--mid);background:none}
-#startScreen #menuDiffCard .text-cyan-400{color:var(--accent)}
+:is(#menuDiffCard,#diffCard) :is(.text-cyan-400,.diff-percent){color:var(--accent,var(--map-text,#E1D2FF))}
 
-html[data-flight-map="0"] :is(#startScreen,:where(#rwWindow.is-gold) #rwSpinBtn:where(.no-spins)){--accent:#d1a2ff;--orange:#fe7600;--mid:#ff8c1a;--light:#ffb054;--purple:#a855f7}
-html[data-flight-map="1"] :is(#startScreen,:where(#rwWindow.is-gold) #rwSpinBtn:where(.no-spins)){--accent:#ffade7;--orange:#fc711f;--mid:#ff8735;--light:#ffb377;--purple:#b061f5}
-html[data-flight-map="2"] :is(#startScreen,:where(#rwWindow.is-gold) #rwSpinBtn:where(.no-spins)){--accent:#78f3e8;--orange:#ed782f;--mid:#f99447;--light:#ffc08a;--purple:#986aff}
-html[data-flight-map="3"] :is(#startScreen,:where(#rwWindow.is-gold) #rwSpinBtn:where(.no-spins)){--accent:#b4dcff;--orange:#ef7521;--mid:#fa8b38;--light:#ffb87c;--purple:#a166fc}
-html[data-flight-map="4"] :is(#startScreen,:where(#rwWindow.is-gold) #rwSpinBtn:where(.no-spins)){--accent:#74ffce;--orange:#f67c13;--mid:#ff9632;--light:#ffc068;--purple:#9764ee}
-html[data-flight-map="5"] :is(#startScreen,:where(#rwWindow.is-gold) #rwSpinBtn:where(.no-spins)){--accent:#ffcb82;--orange:#fd6d09;--mid:#ff8819;--light:#ffb64b;--purple:#ba5bea}
+html[data-flight-map="0"] :is(#startScreen,#diffCard){--accent:#d1a2ff;--orange:#fe7600;--mid:#ff8c1a;--light:#ffb054;--purple:#a855f7}
+html[data-flight-map="1"] :is(#startScreen,#diffCard){--accent:#ffade7;--orange:#fc711f;--mid:#ff8735;--light:#ffb377;--purple:#b061f5}
+html[data-flight-map="2"] :is(#startScreen,#diffCard){--accent:#78f3e8;--orange:#ed782f;--mid:#f99447;--light:#ffc08a;--purple:#986aff}
+html[data-flight-map="3"] :is(#startScreen,#diffCard){--accent:#b4dcff;--orange:#ef7521;--mid:#fa8b38;--light:#ffb87c;--purple:#a166fc}
+html[data-flight-map="4"] :is(#startScreen,#diffCard){--accent:#74ffce;--orange:#f67c13;--mid:#ff9632;--light:#ffc068;--purple:#9764ee}
+html[data-flight-map="5"] :is(#startScreen,#diffCard){--accent:#ffcb82;--orange:#fd6d09;--mid:#ff8819;--light:#ffb64b;--purple:#ba5bea}
 
 html[data-flight-map="0"], .city-card[data-city="0"]{--scene-shade:linear-gradient(105deg,#200d3b 15%,#1a0835 55%,#140625 100%);--scene-base:#1b0c32}
 html[data-flight-map="1"], .city-card[data-city="1"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.061 282) 15%,oklch(from #1a0835 l 0.061 282) 55%,oklch(from #140625 l 0.061 282) 100%);--scene-base:#121331}
