@@ -13,6 +13,7 @@ function waterPipeWet() { return WATERFX.wetT > 0 ? Math.min(0.85, WATERFX.wetT 
 
 // значок взят: включаем эффект
 function registerWater() {
+    if (!cityPipesActive()) return null;
     waterTime = WATERFX.SEC * 60; WATERFX.id++;
     try { AudioFX.playStarCollect(); AudioFX.playWaterStart(); Haptics.powerup(); } catch (e) {}
     return { target: 'other', text: `Водонапор ${WATERFX.SEC}с`, color: WATERFX.COLOR, icon: 'fa-droplet' };
@@ -467,6 +468,7 @@ const SNOWJET = { SEC: 10, FREEZE_SEC: 5, MAX_FREEZE_SEC: 10 };
 let snowJetTime = 0;
 
 function registerSnowJet() {
+    if (!cityPipesActive()) return null;
     snowJetTime = SNOWJET.SEC * 60;
     const token = CATEGORIES.snowjet;
     try { AudioFX.playStarCollect(); AudioFX.playSnowJetStart(); Haptics.powerup(); } catch (e) {}

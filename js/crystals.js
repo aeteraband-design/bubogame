@@ -8,26 +8,20 @@ const CRYSTAL = { SEC: 10, GAP: [[80, 140], [65, 120], [55, 100], [45, 85], [36,
     COLOR: '#FF4A3D', HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 3, 3], id: 0 };
 let crystalTime = 0;          // сколько кадров ещё идёт эффект
 let crystals = [];            // огненные шары
-let crystalPending = false;   // следующий подходящий значок на пути запускает один из двух эффектов труб
+let crystalPending = false;   // следующий подходящий значок на пути запускает один из трёх эффектов труб
 let crystalRedK = 0;          // 0..1 — насколько покраснели трубы (плавно)
 
-// Огонь чередуется со снегом в горах и с водой на остальных картах.
-const PIPE_HAZARDS = {
-    city:    ['crystal','water'],
-    harbour: ['water','crystal'],
-    north:   ['snowjet','crystal'],
-    forest:  ['crystal','water'],
-    jungle:  ['water','crystal'],
-    desert:  ['crystal','water']
-};
+// Все три эффекта принадлежат обычным городским трубам. Погода от них независима.
+const PIPE_HAZARDS = ['crystal','water','snowjet'];
+function cityPipesActive() { return !tutorialSession && CITIES[route.current].id==='city'; }
 function crystalPlanBuild() {
+    if (!cityPipesActive()) return [];
     const total = TOTAL_THEMES, f = ADMIN_CFG.crystalFreq | 0;
     const flight = topicFlight(), cached = flight.hazard;
-    const cycle = PIPE_HAZARDS[CITIES[route.current].id] || PIPE_HAZARDS.city;
-    const kind = i => cycle[(i + flight.wins) % cycle.length];
-    const oldKey = total + '|' + f, key = oldKey + '|climate|' + CITIES[route.current].id;
+    const kind = i => PIPE_HAZARDS[(i + flight.wins) % PIPE_HAZARDS.length];
+    const oldKey = total + '|' + f, key = oldKey + '|city-trio';
     if (cached?.key === key) return cached.plan;
-    if (cached?.key === oldKey || cached?.key === oldKey + '|snow') {
+    if (cached?.key === oldKey || cached?.key === oldKey + '|snow' || cached?.key === oldKey + '|climate|city') {
         // У начатой темы оставляем прежние точки и отметки о пройденных событиях.
         cached.plan.forEach((point, i) => { if (!point.done) point.kind = kind(i); });
         cached.key = key;
@@ -49,6 +43,7 @@ function crystalPlanBuild() {
     return plan;
 }
 function crystalOnTheme() {
+    if (!cityPipesActive()) { crystalPending=false; return; }
     const n = getTotalCollectedThemes();
     const point = crystalPlanBuild().find(p => !p.done && p.at === n);
     if (point) {
@@ -60,6 +55,7 @@ function crystalReset() { crystalTime = 0; crystals.length = 0; crystalRedK = 0;
 
 // значок взят: включаем эффект
 function registerCrystal() {
+    if (!cityPipesActive()) return null;
     crystalTime = CRYSTAL.SEC * 60; CRYSTAL.id++;
     try { AudioFX.playStarCollect(); AudioFX.playPipesHeat(); Haptics.powerup(); } catch (e) {}
     return { target: 'other', text: `Опасные трубы ${CRYSTAL.SEC}с`, color: CRYSTAL.COLOR, icon: 'fa-fire' };

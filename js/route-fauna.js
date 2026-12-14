@@ -3,7 +3,8 @@ const routeFauna = (() => {
     const clamp = v => Math.max(0, Math.min(1, v));
     const smooth = v => { const p=clamp(v); return p*p*(3-2*p); };
     const {sin, cos, PI} = Math;
-    const silkTime = 96;
+    const silkTime = 96, minStretch = 70, recoveryTime = 29;
+    let recoil=0;
     let trap = null, toss = null, flash = null, stoneHits = 0;
     const held = () => !!trap && gameActive && !tutorialSession && route.current===3 && !quizActive();
     const count = () => held() ? trap.left : 0;
@@ -34,9 +35,10 @@ const routeFauna = (() => {
         strings.out.gain.setTargetAtTime(.019+.022*u+.014*trap.strain,t,.024);
     }
     function reset(newFlight=true) {
+        recoil=0;
         if(newFlight)stoneHits=0;
         silence();
-        if (trap) snap(trap.pipe,trap.life);
+        if (trap) { snap(trap.pipe,trap.life); if(!newFlight)cue('break'); }
         trap=toss=flash=null;
     }
     function cue(name, n=0) {
@@ -70,14 +72,20 @@ const routeFauna = (() => {
             crystalTime>0 || waterTime>0 || compressionTime>0 || speedBoostTime>0 ||
             routeEffects.active() || drunkTime>0 || overeatTime>0 || freezeTime>0 || deathFreeze>0;
     }
+
     function snap(pipe,l) {
         l.done=true;l.snapped=1;l.shock=1;
         l.breakY=Math.max(pipe.top+18,Math.min(pipe.top+pipe.gap-18,owl.y));
     }
     function release() {
         const {pipe,life:l}=trap;
+        if(shieldTime>0){
+            shieldTouch(0,.98);
+            shieldWob=Math.max(shieldWob,.64);
+            shieldDent*=.25;
+        }
         snap(pipe,l);
-        silence();trap=null;
+        silence();trap=null;recoil=shazamBusy()?0:recoveryTime;
         // Даем время вернуть управление. Высоту последнего взмаха ограничивает верхний пень.
         const margin=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel()+owl.radius;
         const clearance=Math.max(0,owl.y-pipe.top-margin-5);
@@ -85,26 +93,33 @@ const routeFauna = (() => {
         owl.vy=-Math.min(Math.sqrt(2*owl.gravity*clearance),.4+4.4*Math.sqrt(position));
         owl.wing=1;
         cue('break');flash={left:21,color:'#C2F6FF'};
-        updateBuffHUD();
     }
     function tug() {
         if(!held())return false;
+        if(!trap.left){owl.wing=1;return true;}
         trap.left--;trap.strain=1;
         Haptics.flap();owl.wing=1;
-        if(!trap.left)release();
-        else {cue('tug',3-trap.left);updateBuffHUD();}
+        if(shieldTime>0){
+            shieldTouch(0,.9);
+            shieldWob=Math.max(shieldWob,.43);
+        }
+        cue('tug',3-trap.left);
         return true;
     }
-    // Нить натягивается, пока мир продолжает двигаться в замедлении.
-    // Срок на освобождение измеряем до замедления и только в активном полёте.
+    // Отсчёт идёт по времени активного полёта до замедления.
+    // Быстрые тапы засчитываем сразу, рвём лишь после видимого натяжения.
     function pull(dt) {
-        if(!held())return dt;
+        if(!held()){
+            if(!recoil || !gameActive || tutorialSession || route.current!==3 || quizActive())return dt;
+            recoil=Math.max(0,recoil-dt);
+            return dt*(1-(1-webSpeed)*smooth(recoil/recoveryTime));
+        }
         trap.age+=dt;
+        trap.life.catchAge=trap.age;
         owl.wing=Math.max(0,owl.wing-.079*dt);
         trap.strain=Math.max(0,trap.strain-dt/12);
-        // При первом касании клюв проходит между боковыми нитями.
-        // Взмахи подают сову вперёд до узла. После рывка она плавно возвращается.
-        if(protectedNow() || !pipes.includes(trap.pipe) || trap.age>=silkTime)release();
+        const taut=!trap.left && trap.age>=minStretch && trap.life.silk.pressure>=38;
+        if(shazamBusy() || !pipes.includes(trap.pipe) || trap.age>=silkTime || taut)release();
         else {
             const advance=16*(1-Math.exp(-trap.age/9))+(3-trap.left)*4+trap.strain*2.5;
             owl.x+=(getOwlStartX()+advance-owl.x)*(1-Math.exp(-.4*dt));
@@ -115,6 +130,10 @@ const routeFauna = (() => {
     // Подвес между спилами. Нагрузка идёт от клюва на соседние участки нити.
     // Моделируем горизонтальные смещения, оба конца закреплены на дереве.
     const rows=40, webSpeed=.235, nose=21.7, hub=-6;
+    // Сфера встречает нить раньше клюва. Её радиус учитывает рост щита и сытость.
+    function shieldReach() {
+        return shieldTime>0 ? Math.max(nose,(OWL_CX+owlShieldRadius())*owlBodyScale()) : nose;
+    }
     function slackX(l,u,v) {
         return sin(l.phase)*2+u+sin(PI*v)*(1.55*sin(routeClock*2+l.phase+v*3)-u*.06);
     }
@@ -130,13 +149,23 @@ const routeFauna = (() => {
     }
     function flex(l,d,top,bottom,elapsed) {
         const {offset,velocity,contact}=l.silk;
-        const h=bottom-top+30, center=owl.y-1-top+15;
-        const pressure=nose-2-d-slackX(l,hub,clamp(center/h));
+        const reach=shieldReach(), shielded=reach>nose;
+        const cy=shielded?OWL_CY*owlBodyScale():-1;
+        const h=bottom-top+30, center=owl.y+cy-top+15;
+        const push=reach-d-slackX(l,hub,clamp(center/h));
+        if(shielded){
+            // Мягкое вдавливание и блик в точке давления без штрафа за удар.
+            const load=smooth((push+19)/48);
+            shieldDentAng=0;
+            shieldDent=Math.max(shieldDent,.045+.115*load+.06*trap.strain);
+        }
+        const pressure=push-(shielded?1+.5*shieldDent*owlShieldRadius()*owlBodyScale():2);
+        l.silk.cy=cy;
+        l.silk.pressure=pressure;
         l.silk.load=smooth((pressure+15)/29);
         for(let i=1;i<rows;i++){
             const v=i/rows, dy=v*h-center;
-            // Мягкая контактная дуга касается самого кончика клюва.
-            contact[i]=Math.max(0,pressure-dy*dy/53);
+            contact[i]=Math.max(0,pressure-dy*dy/(shielded?2*reach:53));
         }
         const steps=Math.max(1,Math.ceil(elapsed*3)), dt=elapsed*2.15/steps;
         const damping=Math.pow(.915,dt);
@@ -153,15 +182,18 @@ const routeFauna = (() => {
         }
     }
     function web(p,l,d,top,bottom,dt) {
-        if(l.done || trap || d>55)return;
+        if(l.done || trap || d>74)return;
         const v=clamp((owl.y-1-top+15)/(bottom-top+30));
-        if(d+leftEdge(l,v)>nose)return;
-        if(d< -20 || p.touched || protectedNow()) {snap(p,l);cue('break');return;}
+        if(d+leftEdge(l,v)>shieldReach())return;
+        // После отскока в щите ждём, пока сова действительно войдёт в проём.
+        if(shieldTime>0 && !shazamBusy() && (owl.y-owl.radius<top || owl.y+owl.radius>bottom))return;
+        if(d< -20 || (p.touched && shieldTime<=0) || shazamBusy()) {snap(p,l);cue('break');return;}
         trap={pipe:p,life:l,left:3,age:0,strain:0};
         l.silk={offset:new Float32Array(rows+1),velocity:new Float32Array(rows+1),contact:new Float32Array(rows+1)};
         owl.vy=0;owl.rotation=0;
+        if(shieldTime>0){ shieldTouch(0,.85);shieldWob=Math.max(shieldWob,.38); }
         flex(l,d,top,bottom,dt);
-        cue('web');tension();updateBuffHUD();
+        cue('web');tension();
     }
     // Геометрия замаха общая для отрисовки кисти и точки выпуска.
     function monkeyPose(l,t) {
@@ -323,7 +355,7 @@ const routeFauna = (() => {
         let contactY=hit;
         for(let i=0;i<2;i++){
             const tilt=topTilt*(1-contactY)+bottomTilt*contactY;
-            contactY=clamp(hit-(1+slackX(l,hub,contactY)*tilt)/h);
+            contactY=clamp(hit+((l.silk?.cy??-1)-slackX(l,hub,contactY)*tilt)/h);
         }
         const center=[hub,rest+(contactY-rest)*load];
         const point=(u,v)=>{

@@ -595,17 +595,16 @@ let lastBuffSig = -1;
 function updateBuffHUD() {
     const bar = document.getElementById('buffBar');
     if (!bar) return;
-    if (!routeFauna.held() && !routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
+    if (!routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
         compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
         freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && snowJetTime<=0 && !shazamBusy()) return;
     const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
-                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + '|' + routeFauna.count();
+                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status;
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
     // (при продлении эффекта секунда подскакивает вверх — это тоже смена, проверка ниже сработает сразу)
     lastBuffSig = sig;
 
     const activeBuffs = [];
-    if (routeFauna.held()) activeBuffs.push({key:"web",left:1,text:"Порви паутину · "+routeFauna.count(),icon:"fa-spider",color:"#C1F4FF"});
     if (routeEffects.active()) activeBuffs.push(routeEffects.buff());
     if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
     if (shieldTime > 0) {

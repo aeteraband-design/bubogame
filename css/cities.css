@@ -80,8 +80,12 @@
 }
 @media(max-height:495px){#cityWindow .city-compass{display:none}}
 
-.city-card{--card-inset:14px;display:block;color:white;opacity:1;background:#130727}
-.city-card[aria-pressed=true]{border-color:var(--city);box-shadow:0 0 10px color-mix(in srgb,var(--city) 29%,transparent)}
+.city-card{--card-inset:14px;display:block;position:relative;color:white;opacity:1;background:#130727;transition:opacity .17s,border-color .17s,box-shadow .17s}
+.city-card[aria-pressed=false]{opacity:.74;border-color:color-mix(in srgb,var(--city) 24%,transparent)}
+.city-card[aria-pressed=true]{border-color:var(--city);box-shadow:0 0 0 1.5px var(--city),0 0 14px color-mix(in srgb,var(--city) 42%,transparent)}
+.city-card[aria-pressed=true] .city-info{background:color-mix(in srgb,var(--city) 10%,#130727)}
+@media (hover:hover){.city-card[aria-pressed=false]:hover{opacity:.94}}
+.city-card:focus-visible{outline:2px solid white;outline-offset:3px}
 .city-scene{position:relative;display:flex;align-items:center;min-height:84px;padding:11px var(--card-inset);background:linear-gradient(105deg,#200d3b 15%,#1a0835 55%,#140625)}
 .city-scene img{right:0;width:60%;object-fit:cover;mask-image:linear-gradient(90deg,transparent 17%,#0003 35%,#000 65%)}
 .city-caption b{text-shadow:0 1px 5px #140528}
@@ -126,11 +130,19 @@
     font-size:12px; line-height:1;
 }
 .city-actions{display:flex;gap:10px;width:100%;margin-top:14px;flex-shrink:0}
-#cityTopicsBtn{flex:0 0 32%;border-radius:15px;background:#281644;border:1px solid #6f4891;color:#e5d6ff;font:900 12px Onest,sans-serif;text-transform:uppercase}
-#cityTopicsBtn i{margin-right:6px}
+#cityTopicsBtn{flex:0 0 41%;border-radius:15px;background:#281644;border:1px solid #6f4891;color:#e5d6ff;font:900 13px Onest,sans-serif;text-transform:uppercase}
+#cityTopicsBtn i{margin-right:7px}
 #cityTopicsBtn[hidden]{display:none}
-#cityContinue small{display:block;font:800 11px/1.2 Onest,sans-serif;text-transform:none;margin-top:1px}
-#cityContinue{flex:1;min-width:0;min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;font:900 13px Onest,sans-serif;text-transform:uppercase;border-radius:15px}
+#cityContinue{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font:900 15px/1 Onest,sans-serif;letter-spacing:.05em;text-transform:uppercase;border-radius:15px}
+#cityContinue i{font-size:13px}
+/* У треугольника и заглавных букв одна базовая линия и высота. */
+#cityContinue .city-play-label{display:block;white-space:nowrap;line-height:1;margin-left:.05em;text-rendering:geometricPrecision;transform:translateY(.055em)}
+#cityContinue .city-play-icon{display:inline-block;height:.715em;width:.647em;vertical-align:baseline;transform:translateY(.018em);margin-right:.47em;animation:cityPlay 2.8s ease-in-out infinite}
+@supports(text-box:trim-both cap alphabetic){
+    #cityContinue .city-play-label{text-box:trim-both cap alphabetic;transform:none}
+}
+@keyframes cityPlay{0%,55%,100%{filter:none}27%{filter:drop-shadow(0 0 4px #fffd)}}
+@media(prefers-reduced-motion:reduce){#cityWindow #cityContinue,#cityWindow #cityContinue::after,#cityContinue .city-play-icon{animation:none}}
 @media(max-width:365px){#cityWindow{padding:12px}.city-card{--card-inset:12px}.city-topics span{font-size:10.5px;gap:4px}.city-topics i{font-size:11px;flex-basis:14px}.city-scene .city-caption b{font-size:16px}#cityButton .city-caption b{font-size:14px}}
 @media(max-height:700px){.city-scene{min-height:70px;padding-block:7px}.city-topics{padding-block:7px}#cityWindow{padding-block:12px}#cityButton{height:51px}}
 
@@ -331,17 +343,18 @@ html:not(.tutorial-flight) #topHud #homeBtn i {font-size:calc(17px * var(--tb,1)
 }
 /* Оптический центр силуэта в меню и в полёте. Кольцо остаётся неподвижным. */
 .fa-solid.bubo-aya::before {content:"АЯ";font:900 .78em/1 Onest,sans-serif;letter-spacing:.015em}
-.topic-ring > i::before {transform:translate(var(--dx,0),var(--dy,.035em))}
-.topic-ring .bubo-aya {--dy:.065em}
-.topic-ring .fa-puzzle-piece {--dx:.057em;--dy:-.025em}
-.topic-ring .fa-clapperboard,.topic-ring .fa-landmark,.topic-ring .fa-paw {--dy:.005em}
-.topic-ring .fa-hat-wizard {--dx:-.018em;--dy:-.04em}
-.topic-ring .fa-flask,.topic-ring .fa-shapes {--dy:-.035em}
-.topic-ring .fa-music {--dx:-.05em}
-.topic-ring .fa-rocket,.topic-ring .fa-feather-pointed {--dx:-.03em;--dy:.065em}
-.topic-ring .fa-palette {--dx:.03em;--dy:.055em}
-.topic-ring .fa-face-laugh-squint,.topic-ring .fa-face-grin-squint-tears {--dy:.045em}
-.topic-ring .fa-hippo {--dx:.02em}
+/* Подгоняем видимый контур глифа в круге с учётом метрик шрифта. */
+.topic-ring > i::before {transform:translate(var(--dx,0),var(--dy,.034em))}
+.topic-ring .bubo-aya {--dy:.065em;--dx:.018em}
+.topic-ring .fa-puzzle-piece {--dx:.026em;--dy:.002em}
+.topic-ring .fa-clapperboard,.topic-ring .fa-landmark,.topic-ring .fa-paw {--dy:.012em}
+.topic-ring .fa-hat-wizard {--dx:-.012em;--dy:-.019em}
+.topic-ring .fa-flask,.topic-ring .fa-shapes {--dy:-.012em}
+.topic-ring .fa-music {--dx:-.031em}
+.topic-ring .fa-rocket,.topic-ring .fa-feather-pointed {--dx:-.022em;--dy:.038em}
+.topic-ring .fa-palette {--dx:.02em;--dy:.04em}
+.topic-ring .fa-face-laugh-squint,.topic-ring .fa-face-grin-squint-tears {--dy:.015em}
+.topic-ring .fa-hippo {--dx:.014em}
 #flightTopic .topic-value strong {font-size:inherit}
 .topic-panel .topic-value,.topic-panel .topic-value > * {line-height:1}
 .topic-panel .flight-count > i {transform:translateY(-.04em)}

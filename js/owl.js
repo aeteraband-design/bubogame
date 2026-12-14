@@ -103,6 +103,14 @@ function mkGrad(kind, a, stops) {
 }
 const DRUNK_EYE_ORBIT_SPEED = 0.17;
 let tutorialDrunkEyePhase = 0;
+// Центр рисунка и радиус щита общие для отрисовки и контакта с паутиной.
+const OWL_CX = -1.1, OWL_CY = 2.7;
+function owlBodyScale(shz) {
+    return 1.29 * (1 + 0.16 * easeFactor(currentOvereatFactor)) * (shz ? (1 - 0.2 * shz.depthBack + 0.06 * shz.depthFront) : 1);
+}
+function owlShieldRadius() {
+    return 2.5 + 25 * (1 - .9 * Math.max(0, shieldAppearAnim) / 12);
+}
 const owl = {
     x: 90,
     y: 260,
@@ -203,10 +211,7 @@ const owl = {
             this.lean = (this.lean || 0) + (leanT - (this.lean || 0)) * Math.min(1, (relax && leanT < this.lean ? relax : 0.05) * dtMult);
             this.boostK = (this.boostK || 0) + (boostOn - (this.boostK || 0)) * Math.min(1, (relax && boostOn < this.boostK ? relax : 0.07) * dtMult);
         }
-        const bodyScale = 1.29 * (1 + 0.16 * easeFactor(currentOvereatFactor)) * (shz ? (1 - 0.2 * shz.depthBack + 0.06 * shz.depthFront) : 1);   // за трубой сова «отдаляется», перед трубой — чуть ближе   // сова немного меньше (было 1.36)
-        // Визуальный центр совы (в единицах тела): по замеру рисунка (центр габаритов и центр «массы»). Вокруг него сова вращается,
-        // в нём же центрируются щит и свечение пера — сова внутри них по центру, а кувыркание при заморозке без «перекоса»
-        const OWL_CX = -1.1, OWL_CY = 2.7;
+        const bodyScale = owlBodyScale(shz);
         ctx.translate(OWL_CX * bodyScale, OWL_CY * bodyScale);
         const sandLean=gameActive && citySand() && shieldTime<=0 && currentFreezeFactor<.01
             ? stormSmooth(.12,1,stormCover)*(.105+.044*Math.sin(routeClock*2.7)+.018*Math.sin(routeClock*13)) : 0;
@@ -235,12 +240,6 @@ const owl = {
             ctx.translate(OWL_CX, OWL_CY); // щит по визуальному центру совы
             ctx.globalAlpha = auraAlpha;
 
-            let scaleAnim = 1.0;
-            if (shieldAppearAnim > 0) {
-                scaleAnim = 0.1 + 0.9 * (1 - (shieldAppearAnim / 12));
-            }
-
-            const shieldRadius = 25.0 * scaleAnim;
             const shTsec = Math.max(0, (ADMIN_CFG.shieldSec * 60 - shieldTime) / 60);
             const numNotches = 14;
             const notchAngle = (Math.PI * 2) / numNotches;
@@ -248,7 +247,7 @@ const owl = {
             const arcMax = notchAngle * 0.50 + 0.02, arcMin = notchAngle * 0.50 - 0.07;   // штрихи плавно короче — длиннее   // сжимаются до точки (круглые концы дают точку) и раскрываются обратно
             const notchArc = arcMin + (arcMax - arcMin) * (0.5 + 0.5 * Math.sin(shTsec * Math.PI * 2 / 2.4));
             const rotAngle = frame * 0.028 * (1 + (shz ? 2.2 * shz.shieldK : 0));
-            const notchRadius = shieldRadius + 2.5;
+            const notchRadius = owlShieldRadius();
 
             const shK = (shz && shz.shieldK > 0.01) ? shz.shieldK : 0;
             const shCol = shK ? shazamShieldColor() : '#22C55E';   // в ШАЗАМе щит рыжеет

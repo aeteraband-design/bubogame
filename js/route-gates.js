@@ -1,5 +1,8 @@
 // Рисунок привязан к фактическим кромкам проёма. Статика хранится отдельно от персонажей.
 const routeGates=(()=>{
+// Прозрачные поля вокруг обоих торцов для света и кончиков листьев.
+// Держим спилы в одной текстуре, но не даём ореолам заходить друг на друга.
+const bleed=34, upperEnd=330, lowerEnd=upperEnd+bleed*2+4, sheetHeight=lowerEnd+upperEnd
 function paint(g,idx,c,y1,y2,variant,live,time,life){
  const varV=variant, friends=life?.monkey
  const TAU=2*Math.PI,C=Math.cos,S=Math.sin,P=Math.PI,R=cityRng(1647+idx*937+(idx===1||idx===3?variant*73:0)),ink='#120F2A';
@@ -103,7 +106,7 @@ function ice(){
  })
 
  g.globalCompositeOperation='source-atop'
- box(0,0,172,680,grad(0,0,0,680,[0,'#090E395A'],[.21,'#070C3C55'],[.33,'#070F3326'],[.56,'#09144336'],[.67,'#090B4058'],[1,'#02082D75']))
+ box(0,0,172,sheetHeight,grad(0,0,0,sheetHeight,[0,'#090E395A'],[.21,'#070C3C55'],[.33,'#070F3326'],[.56,'#09144336'],[.67,'#090B4058'],[1,'#02082D75']))
  g=parent;g.save();g.resetTransform();g.drawImage(iceSheet,0,0);g.restore()
 }
 
@@ -329,7 +332,8 @@ function pine(){
      sx=ox+4*S(t);sy=base+6*C(t*1.4);tilt=.22*S(t*1.3)
    }
    const holding=routeFauna.holding(life),shock=life.shock||0
-   const happy=holding || (!shock&&S(t*2.7)>.76)
+   const delight=holding&&life.catchAge>7
+   const happy=delight || (!life.action&&!shock&&S(t*2.7)>.76)
    if(life.action){
      sx=side*(28+4*S(t*2.6)+shock*6)
      sy=(upper?y1-22:y2+22)+(upper?-1:1)*(9*shock+S(t*4)*2+1.6*holding*S(frame*1.6))
@@ -349,7 +353,7 @@ function pine(){
         path('M-3 -8L0 -11L3 -8L0 -5Z','#F0976B')
         oval(0,3,8.9,7.7,grad(0,-3,0,10,'#69508A','#231935'),legs,1.5)
         for(let v of [-1,1]){
-          if(holding || (!shock&&(t%3.4)<.115)){
+          if(delight || (!shock&&(t%3.4)<.115)){
              at(3.55*v,1.5,()=>line(holding?'M-2.3 1Q0 -3 2.3 1':'M-2 0Q0 2 2 0','#FFFADE',1.45))
           }else{
              circle(3.55*v,1.25,3.01+shock*.5,'#FFF5E3')
@@ -358,7 +362,7 @@ function pine(){
           }
           oval(6.6*v,4.7,1.34,.83,holding?'#FF7F85':'#C17388')
           at(0,0,()=>{
-             const r=holding?S(frame*2.3)*v:0
+             const r=holding?S(life.catchAge*.39)*v:0
              const ax=holding?1.45+r*.71:shock?16:11,ay=holding?11.2+r*1.3:shock?-5:12
              const d='M6 5Q'+(holding?11:12)+' '+(holding?14:shock?7:6)+' '+ax+' '+ay
              line(d,'#9D789B',3.25);line(d,legs,2.4);circle(ax,ay,1.83,'#604576',legs,.85)
@@ -1095,10 +1099,10 @@ function draw(pipe,top,bottom,menu,mirage=false){
  let sprite=cache.get(variant)
  if(!sprite){
    sprite=document.createElement('canvas')
-   sprite.width=172*scale;sprite.height=680*scale
+   sprite.width=172*scale;sprite.height=sheetHeight*scale
    const g=sprite.getContext('2d')
    g.scale(scale,scale)
-   paint(g,idx,86,330,350,variant,false,0,0)
+   paint(g,idx,86,upperEnd,lowerEnd,variant,false,0,0)
    cache.set(variant,sprite)
  }
  const c=pipe.width/2
@@ -1106,12 +1110,13 @@ function draw(pipe,top,bottom,menu,mirage=false){
  // Продлеваем стволы до края на вытянутых экранах, не растягивая кромки.
  for(const upper of [true,false]){
    const edge=upper?top:bottom,len=upper?edge:height-edge
-   if(len<-8)continue
-   const full=len+30, h=full>300?158:full
-   ctx.drawImage(sprite,0,(upper?330-h:350)*scale,sprite.width,h*scale,c-86,upper?edge-h:edge,172,h)
+   if(len<=-bleed)continue
+   const full=Math.max(0,len+30), h=full>300?158:full
+   const sy=upper?upperEnd-h:lowerEnd-bleed
+   ctx.drawImage(sprite,0,sy*scale,sprite.width,(h+bleed)*scale,c-86,upper?edge-h:edge-bleed,172,h+bleed)
    if(full>300){
      const extra=full-h
-     ctx.drawImage(sprite,0,(upper?30:350+h)*scale,sprite.width,(300-h)*scale,c-86,upper?edge-full:edge+h,172,extra)
+     ctx.drawImage(sprite,0,(upper?upperEnd-300:lowerEnd+h)*scale,sprite.width,(300-h)*scale,c-86,upper?edge-full:edge+h,172,extra)
    }
  }
  if(city===2){
@@ -1150,19 +1155,6 @@ function draw(pipe,top,bottom,menu,mirage=false){
     }
     ctx.restore()
  }
- const heat=typeof crystalRedK==='number'?crystalRedK:0
- if(heat>.01){
-    ctx.save()
-    ctx.globalAlpha*=heat
-    for(const dir of [1,-1]){
-      const y=dir===1?top:bottom
-      const f=ctx.createLinearGradient(0,y-dir*32,0,y+dir*14)
-      f.addColorStop(0,'#ff432000');f.addColorStop(.64,'#ff4023bb');f.addColorStop(1,'#ff511000')
-      ctx.fillStyle=f;ctx.fillRect(-3,y-dir*32,pipe.width+6,dir*46)
-    }
-    ctx.restore()
- }
- if(city===2&&snowJetTime>0)drawJetIce(pipe,-5,top-19,bottom,pipe.width+10,19,heat)
  if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
 }
 return {draw,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}

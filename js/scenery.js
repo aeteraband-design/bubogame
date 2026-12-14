@@ -1181,7 +1181,7 @@ function drawPipe(pipe) {
     const effectiveTop = pipe.top + activeSqueeze;
     const effectiveBottom = pipe.bottom + activeSqueeze;
 
-    if(!tutorialSession && route.current && !window.__booting){
+    if(!tutorialSession && route.current){
         routeEffects.mirage(pipe,effectiveTop,height-effectiveBottom);
         routeGates.draw(pipe,effectiveTop,height-effectiveBottom,!gameActive);
         ctx.restore();
@@ -1283,10 +1283,7 @@ function drawPipe(pipe) {
         ctx.globalAlpha = 1;
     }
 
-    if (citySnow()) {
-        drawPipeSnow(pipe,capX,topCapY,bottomY,capW,redK);
-        if (snowJetTime > 0) drawJetIce(pipe,capX,topCapY,bottomY,capW,capH,redK);
-    }
+    if (snowJetTime > 0 && cityPipesActive()) drawJetIce(pipe,capX,topCapY,bottomY,capW,capH,redK);
     // капельки дождя на верхней грани обеих шляпок (у верхней трубы шляпка перевёрнута — капли всё равно сверху)
     if ((!citySnow() && STORM.wet > 0.03) || pipe._wet > 0.03 || (typeof waterPipeWet === 'function' && waterPipeWet() > 0.03) || (pipe._w && (pipe._w.beads.length || pipe._w.sp.length || pipe._w.drip))) pipeWater(pipe, effectiveTop, topCapY, bottomY, capX, capW);
 

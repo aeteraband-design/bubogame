@@ -394,7 +394,7 @@ function gameLoop(timestamp) {
         }
     }
 
-    if(routeFauna.held())dtMult=routeFauna.pull(dtMult);
+    dtMult=routeFauna.pull(dtMult);
     if(routeEffects.locked()){routeEffects.refreeze(dtMult);dtMult=0;}
     update();
     if (tutorialDrunkEyePhase && currentDrunkFactor <= 0) tutorialDrunkEyePhase = 0;

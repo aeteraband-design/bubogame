@@ -13,7 +13,7 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
     <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><p id="cityHint"></p>
     <div id="cityList" aria-label="Карты" role="group"></div>
     <div class="city-actions">
-        <button id="cityTopicsBtn" type="button"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Темы</button>
+        <button id="cityTopicsBtn" type="button"><i class="fa-solid fa-house" aria-hidden="true"></i>В меню</button>
         <button id="cityContinue" type="button" class="btn-bubo"></button>
     </div>
 </section>`;
@@ -150,14 +150,13 @@ function cityUnlockHint(i) {
 }
 function renderCities() {
     cityList.innerHTML=CITIES.map((c,i)=>{
-        const locked=i>route.unlocked, done=route.records[i].best>0;
-        const n=c.topics.filter(topicAvailable).length;
+        const locked=i>route.unlocked;
+        const n=c.topics.filter(id=>route.flights[id].wins>0).length;
         const status=locked ? (route.pending && i===route.unlocked+1 ? 'Заверши получение награды' : 'Пройди «'+CITIES[i-1].name+'»') :
-            'Открыто тем '+n+' из '+c.topics.length;
+            'Пройдено '+n+' из '+c.topics.length+' тем';
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${flightColor(t)}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
-        const mark=done?'circle-check':i===route.current?'location-dot':'circle';
         const stars=FlightScore.city(c).stars;
-        const badge=stars && !locked ? '<span class="city-star-count"><i class="fa-solid fa-star"></i>'+stars+' / 12</span>' : locked?'':'<i class="fa-solid fa-'+mark+'"></i>';
+        const badge=stars && !locked ? '<span class="city-star-count"><i class="fa-solid fa-star"></i>'+stars+' / 12</span>' : '';
         return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
             <small>КАРТА ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
@@ -190,7 +189,7 @@ function syncCityChoice(){
     const action=document.getElementById('cityContinue');
     document.getElementById('cityTopicsBtn').hidden=route.pending;
     action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
-        '<i class="fa-solid fa-play" aria-hidden="true"></i><span>Играть<small>'+qzTheme(selectedTopic(cityChoice)).name+'</small></span>';
+        '<span class="city-play-label font-black"><svg class="city-play-icon" aria-hidden="true" viewBox="0 0 19 21"><path fill="currentColor" d="M.6 2.45C.6.54 2.46-.49 4.12.45L17.58 8.44C19.2 9.38 19.2 11.62 17.58 12.56L4.12 20.55C2.46 21.49.6 20.46.6 18.55Z"/></svg>Играть</span>';
 }
 cityButton.addEventListener('click',e=>{ e.stopPropagation();openCities(); });
 for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event,e=>e.stopPropagation());
@@ -209,11 +208,20 @@ cityModal.addEventListener('click',e=>{
         }
         return;
     }
-    if(card && !card.disabled) { cityChoice=Number(card.dataset.city);syncCityChoice();return; }
+    if(card && !card.disabled) {
+        cityChoice=Number(card.dataset.city);syncCityChoice();
+        const margin=Math.min(58,cityList.clientHeight*.14);
+        const top=card.offsetTop-cityList.scrollTop;
+        if(top<margin || top+card.offsetHeight>cityList.clientHeight-margin){
+            stopCityScroll();
+            cityList.scrollTo({top:card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2,
+                behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+        }
+        return; }
     if(e.target.closest('#cityTopicsBtn') && !route.pending) {
         chooseCity(cityChoice);
         syncCityMenu();
-        if(restoreFocus)topicChoices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+        if(restoreFocus)cityButton.focus({preventScroll:true});
         return;
     }
     if(e.target.closest('#cityContinue')) {

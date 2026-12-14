@@ -1054,7 +1054,8 @@ function rollPipeItemType() {
         collected.coins[tier]++;
     }
     // Дождаться обычного проёма, не подменять тему, монету или спасительную подпитку.
-    if (!tutorialSession && crystalPending && crystalTime <= 0 && waterTime <= 0 && snowJetTime <= 0 && stamina >= 30 &&
+    if (crystalPending && !cityPipesActive()) crystalPending=false;
+    if (crystalPending && crystalTime <= 0 && waterTime <= 0 && snowJetTime <= 0 && stamina >= 30 &&
         itemType !== 'secret' && itemType !== 'coin' && !CATEGORIES[itemType]?.count &&
         !shazamBlockedType(crystalPending)) {
         itemType = crystalPending;
@@ -1065,6 +1066,7 @@ function rollPipeItemType() {
 }
 
 function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
+    if (PIPE_HAZARDS.includes(itemType) && !cityPipesActive()) return;
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     lastSpawnedItemType = itemType;
     if (itemType === 'apple') appleCooldown = APPLE_GAP;

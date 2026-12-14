@@ -80,7 +80,7 @@ html[data-flight-map]:not([data-flight-map="0"]){
  filter:none;
 }
 #startScreen #topicChoices [aria-pressed=true] .city-stars i:not(.earned){
- color:color-mix(in srgb,var(--map-text,#E1D2FF) 51%,var(--map-deep,#190D2D));
+ color:color-mix(in srgb,var(--topic) 50%,var(--map-surface,#291443));
 }
 #startScreen #topicChoices button[aria-pressed=true]{
  --edge:var(--topic);--edge-end:var(--topic);

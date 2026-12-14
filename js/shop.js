@@ -213,10 +213,20 @@ function renderAttemptExit() {
 #shWin .sh-ic{
     position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
     font-size:19px;color:#fff;
-    background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 64%,#fff),var(--c) 60%,color-mix(in srgb,var(--c) 70%,#000));
+    background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 78%,#fff),color-mix(in srgb,var(--c) 82%,#000) 62%,color-mix(in srgb,var(--c) 55%,#000));
+    box-shadow:0 0 10px color-mix(in srgb,var(--c) 47%,transparent);
 }
-#shWin [data-it="spin"] .sh-ic>i{transform:translateX(-1px)}
-#shWin :is([data-it="spin"],[data-it="speed"]) .sh-ic>i{color:#603406}
+#shWin .sh-ic>i{color:white;line-height:1}
+#shWin [data-it="spin"] .sh-ic:not(:has(.sh-toast)){
+    background:radial-gradient(circle at 32% 21%,#FFE695,#D58A16 42%,#9F5006 77%) padding-box,
+      linear-gradient(135deg,#F1AA22,#FFF6BE 26%,#E99D16 55%,#FFF0A4 81%,#F2A21A) border-box;
+    border:2px solid transparent;
+    box-shadow:0 0 11px #ffb71c85,inset 0 0 0 1px #8A490BA8;
+}
+#shWin [data-it="spin"] .sh-ic>i{transform:translateX(-.6px);text-shadow:0 1px 2px #8b3c0477}
+#shWin [data-it="spin"] .sh-ic:not(:has(.sh-toast))::after{
+    content:"✦";position:absolute;right:-2px;top:-5px;color:#FFF7BB;font:900 13px/1 Onest,sans-serif;text-shadow:0 0 5px #FFC125;
+}
 #shWin .sh-buy{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border-radius:11px;font-weight:900;font-size:12.5px;cursor:pointer;
  color:#4A2600;background:linear-gradient(180deg,#FFD66B,#FFB020);border:1px solid rgba(255,240,190,.8);box-shadow:0 0 10px rgba(255,197,61,.35);transition:transform .12s}
 #shWin .sh-buy .sh-coin{width:16px;height:16px;font-size:7.5px}

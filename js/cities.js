@@ -193,6 +193,7 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
     if (route.pending || gameActive || !CITIES[i]?.topics.includes(topic) || i>route.unlocked) return;
     if (i!==route.current || topic!==selectedTopic()) {
         crystalPending=false;
+        crystalReset();waterReset();
         if (i!==route.current) cityOffset=0;
         route.current=i;
         route.selected[i]=topic;
