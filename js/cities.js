@@ -16,12 +16,12 @@ CITY_CATALOG.forest = {id:'forest', name:'Ночной лес', scene:'forest', 
 CITY_CATALOG.jungle = {id:'jungle', name:'Ночные джунгли', scene:'jungle', color:'#74FFCE', shade:'#087D76', icon:'leaf', rate:.8};
 CITY_CATALOG.desert = {id:'desert', name:'Ночная пустыня', scene:'desert', color:'#FFCB82', shade:'#A74827', icon:'mountain-sun', rate:.8};
 const CITIES = [
-    {...CITY_CATALOG.city, topics:['kino','series','hp','logic']},
-    {...CITY_CATALOG.harbour, topics:['music','food','humor','transport']},
+    {...CITY_CATALOG.city, topics:['kino','series','music','transport']},
+    {...CITY_CATALOG.harbour, park:true, name:'Парк будущего', color:'#D5BAFF', topics:['cartoons','games','memes','humor']},
     {...CITY_CATALOG.north, topics:['space','phys','chem','math']},
-    {...CITY_CATALOG.forest, topics:['history','lit','art','russian']},
-    {...CITY_CATALOG.jungle, topics:['nature','geo','sport','myth']},
-    {...CITY_CATALOG.desert, topics:['cartoons','games','memes','geometry']}
+    {...CITY_CATALOG.forest, topics:['lit','russian','art','hp']},
+    {...CITY_CATALOG.jungle, topics:['nature','geo','sport','food']},
+    {...CITY_CATALOG.desert, topics:['history','myth','geometry','logic']}
 ];
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
 function freshRoute() {
@@ -137,12 +137,21 @@ function loadRoute(data) {
     if (route.pending && !route.gold.pending && !route.prize && !route.draw) rouletteSpins=Math.max(1,rouletteSpins);
     if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
 }
+// Палитра маршрута не меняет оформление отдельных викторин.
+const FLIGHT_COLORS = {
+    series:'#FF637B', space:'#43B9FF', phys:'#B58AFF', chem:'#36E3BF', math:'#FF8BC6',
+    lit:'#FF8A49', russian:'#3BE1CF', art:'#FF82C5', hp:'#B693FF',
+    nature:'#60E47E', geo:'#42CAFF', sport:'#FF7479', food:'#FFBE51',
+    history:'#FFDB59', myth:'#CB8AFF', geometry:'#46D9ED', logic:'#FF8297'
+};
+function flightColor(topic){return FLIGHT_COLORS[topic.id] || topic.col}
 function applyCityTopics() {
     if (tutorialSession) return;
+    document.documentElement.dataset.flightMap=String(route.current);
     const topic=qzTheme(selectedTopic());
     // Цвет темы объединяет знак на пути, свечение, эффект подбора и счётчик.
-    CATEGORIES.question.color=topic.col;
-    document.getElementById('flightTopic').style.setProperty('--topic',topic.col);
+    CATEGORIES.question.color=flightColor(topic);
+    document.getElementById('flightTopic').style.setProperty('--topic',flightColor(topic));
     document.getElementById('flightTopicName').textContent=topic.name;
     document.getElementById('flightTopicIcon').className='fa-solid '+topic.icon;
     document.getElementById('flightGoal').textContent=FLIGHT_GOAL;

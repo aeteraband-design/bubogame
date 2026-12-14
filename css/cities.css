@@ -210,7 +210,7 @@
 #topicChoices .topic-value strong {font-size:inherit}
 #menuDiffCard,#diffCard {font-size:11px;line-height:1.3}
 #diffCard {grid-column:1/-1}
-#flightTopic.levelup {animation:diffCardFlash 1.4s ease-out}
+#flightTopic.levelup .diff-track {animation:diffCardFlash 1.4s ease-out}
 html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn,#staminaBadge,#livesContainer){height:calc(42px * var(--hk,1))!important}
 html:not(.tutorial-flight) #topHud :is(#homeBtn,#musicToggleBtn){width:calc(42px * var(--hk,1))!important}
 /* Отступ до первого и последнего сердца равен свободному месту сверху.

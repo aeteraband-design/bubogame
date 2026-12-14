@@ -1,8 +1,9 @@
 // Панорамы для карты и полёта. Рисуем один раз, в игре прокручиваем готовый слой.
 const cityPictures = new Map();
+const NORTH_SKY=['#060F34','#102F53','#194366'];
 const PORT_SKY = ['#141040','#622F75','#F47F6E'];
 // Тени нужны только при ясном небе. В непогоду фон уже тонирует stormGrade.
-const NIGHT_SHADE = {harbour:.12, north:.11, forest:.08, jungle:.115};
+const NIGHT_SHADE = {harbour:.17, north:.21, forest:.08, jungle:.32, desert:.13};
 function shadeRouteBackground(g,index,w,h,cover) {
     const shade=NIGHT_SHADE[CITIES[index]?.id];
     if (!shade || cover>=1) return;
@@ -12,13 +13,25 @@ function shadeRouteBackground(g,index,w,h,cover) {
     g.fillRect(0,0,w,h);
     g.restore();
 }
-const PIER_TOP = 192; // самый верхний луч маяка вместе с ореолом начинается с y=199
+const PIER_TOP=192, NORTH_TOP=180;
+const NORTH_HOMES=[[45,.78],[115,1],[157,.7],[303,.86],[440,.75],[508,1.12],[559,.7],[646,.9],[822,1.08],[931,.7]];
+const PORT_TOWERS=[295,708];
+// Число физических пикселей на единицу рисунка. Ограничиваем ширину текстуры на телефоне.
+function routeDetail(span,extent) {
+    const dpi=height*viewScale*WORLD_K*renderScale/extent;
+    const cap=gfxQuality==='high'?4:gfxQuality==='medium'?2:1.5;
+    return Math.min(cap,4000/span,Math.max(1,Math.ceil(dpi*2)/2));
+}
+let routeClock=0;
 let portGradient, portHeight, portColors;
 function cityPicture(index, preview=false, mountains=false) {
     const key = index + ':' + preview + ':' + mountains;
-    if (cityPictures.has(key)) return cityPictures.get(key);
+    const k=mountains?routeDetail(1000,540):1;
+    const cached=cityPictures.get(key);
+    if(cached?.width===1000*k) return cached;
     const c = document.createElement('canvas'), g = c.getContext('2d');
-    c.width = 1000; c.height = 540;
+    c.width=1000*k;c.height=(540-(mountains?NORTH_TOP:0))*k;
+    if(mountains){g.scale(k,k);g.translate(0,-NORTH_TOP)}
     const random = cityRng(658 + index * 121), north = index===2, port = index===1;
     function gradient(y,h,...colors) {
         const a=g.createLinearGradient(0,y,0,y+h);
@@ -35,7 +48,7 @@ function cityPicture(index, preview=false, mountains=false) {
     }
     function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h);}
     const scene=CITIES[index].scene;
-    const sky = scene ? NIGHT_SCENES[scene].sky : north ? ['#060F34','#125475','#3FC0BC'] : port ? PORT_SKY : ['#170D47','#692AB0','#E87AAE'];
+    const sky = scene ? NIGHT_SCENES[scene].sky : north ? NORTH_SKY : port ? (CITIES[index].park?nightPark.sky:PORT_SKY) : ['#170D47','#692AB0','#E87AAE'];
     if (!mountains) rect(0,0,1000,540,gradient(0,444,...sky));
     if(north && !mountains) {
         for(let x=0;x<1000;x+=2) {
@@ -62,11 +75,11 @@ function cityPicture(index, preview=false, mountains=false) {
                 const x=n*125+55, peak=peaks[(n+8)%8], foot=426, d=foot-peak;
                 const left=x-145, right=x+155;
                 const ridge=[[x,peak],[x+10,peak+d*.16],[x+4,peak+d*.24],[x+32,peak+d*.45],[x+26,peak+d*.52],[x+65,foot]];
-                poly([[left,foot],[x,peak],[right,foot]],gradient(peak,d,layer?'#21496C':'#36638A','#0F193E'));
+                poly([[left,foot],[x,peak],[right,foot]],gradient(peak,d,layer?'#152F53':'#224563','#0F193E'));
                 poly([...ridge,[right,foot]],gradient(peak,d,layer?'#132951':'#1A375F','#0C1236'));
                 poly([[x-40.6,peak+d*.28],[x,peak],[x+10,peak+d*.16],[x+4,peak+d*.24],[x+18,peak+d*.345],
-                    [x-2,peak+d*.195],[x-8,peak+d*.25],[x-9,peak+d*.12]],layer?'#69A1BB':'#91D4DD');
-                poly([[x,peak],[x+34.1,peak+d*.22],[x+15,peak+d*.14],[x+17,peak+d*.22],[x+10,peak+d*.16]],'#5387A8');
+                    [x-2,peak+d*.195],[x-8,peak+d*.25],[x-9,peak+d*.12]],layer?'#467197':'#6395AC');
+                poly([[x,peak],[x+34.1,peak+d*.22],[x+15,peak+d*.14],[x+17,peak+d*.22],[x+10,peak+d*.16]],'#375E81');
             }
         }
         // Два плана елового леса, тёплые окна у озера. Рисуем только при сборке снимка.
@@ -78,26 +91,36 @@ function cityPicture(index, preview=false, mountains=false) {
                 const h=12+forest()*24+10*Math.sin(x*.025), w=h*.25;
                 for(let j=0;j<3;j++){
                     const y=ground-h+j*h*.23,d=w*(.6+j*.2);
-                    poly([[x-d,y+h*.57],[x,y],[x+d,y+h*.57]],band?'#0C1934':'#193658');
+                    const branch=u=>poly([[u-d,y+h*.57],[u,y],[u+d,y+h*.57]],band?'#0C1934':'#193658');
+                    branch(x);
+                    if(x<d)branch(x+1000);
+                    if(x+d>1000)branch(x-1000);
                 }
             }
         }
-        rect(0,393,1000,147,gradient(393,147,'#164968','#0D2243','#0A1531'));
+        rect(0,393,1000,147,gradient(393,147,'#0D2B47','#0B1935','#0A1531'));
         rect(0,392,1000,1.3,'#9ADCDD');
-        for(let j=0;j<680;j++)rect(forest()*990,394+forest()*135,1+forest()*11,.8,'#75F8DD25');
-        for(const [x,k] of [[45,.78],[115,1],[157,.7],[303,.86],[440,.75],[508,1.12],[559,.7],[646,.9],[822,1.08],[931,.7]]){
+        for(let j=0;j<(preview?680:240);j++)rect(forest()*990,394+forest()*135,1+forest()*8,.6,'#75F8DD1A');
+        for(const [x,k] of NORTH_HOMES){
             g.save();g.translate(x,391);g.scale(k,k);
-            rect(-18,-16,35,16,'#412A44');rect(3,-16,14,16,'#201E39');rect(-10,-29,4,11,'#17243C');
+            poly([[-31,2],[-17,-2],[16,-3],[31,2],[15,4],[-14,4]],'#10213C');
+            rect(-18,-1,35,3,'#201E39');
+            rect(-18,-16,35,16,'#412A44');rect(3,-16,14,16,'#201E39');
             poly([[-21,-15],[-9,-29],[8,-15]],'#38233C');
             poly([[-9,-29],[9,-29],[21,-15],[5,-15]],'#6799B6');
             poly([[-22,-16],[-10,-31],[10,-31],[22,-15],[17,-16],[7,-28],[-9,-28],[-18,-15]],'#C0F4FA');
-            for(const u of [-15,-6,7]){glow(u+2,-8,9,'#FFB76476');rect(u,-11,4,6,'#FFD794')}
-            for(let j=0;j<32;j++){const v=forest()*43;rect((forest()-.5)*(10+v*.45)-3,4+v,1+forest()*8,.8,'#FFCA7566')}
+            rect(6,-35,4,5,'#1F2742');rect(5,-36,6,1.5,'#A7D8EC');
+            for(const u of [-15,-6,7]){
+                glow(u+2,-8,9,'#FFB76476');rect(u,-11,4,6,'#FFD794');
+                rect(u,-9,4,.65,'#995557');rect(u+1.75,-11,.55,6,'#995557');
+            }
+            if(preview)for(let j=0;j<32;j++){const v=forest()*43;rect((forest()-.5)*(10+v*.45)-3,4+v,1+forest()*8,.8,'#FFCA7566')}
             g.restore();
         }
     }
     if(preview && scene) g.drawImage(nightPanorama(scene,true),0,NIGHT_TOP,1000,NIGHT_BOTTOM-NIGHT_TOP);
-    if(preview && port) g.drawImage(harbourSprite(),0,PIER_TOP,1000,540-PIER_TOP);
+    if(preview && CITIES[index].park) nightPark.draw(g,1000,540,true);
+    else if(preview && port) g.drawImage(harbourSprite(true),0,PIER_TOP,1000,540-PIER_TOP);
     if(preview && !index) {
         // Только первая карта использует исходные два слоя многоэтажек.
         for(const far of [true,false]){
@@ -118,11 +141,11 @@ function cityPicture(index, preview=false, mountains=false) {
 }
 // Рисуем непрерывный узор. Полупрозрачные края соседних копий не накладываются.
 const routePatterns = new WeakMap();
-function tileRouteLayer(c,off,w,top=0) {
+function tileRouteLayer(c,off,w,top=0,h=height-top) {
     // Без стыка достаточно одного видимого фрагмента. На стыке оставляем непрерывный узор.
     const scale=w/c.width;
     if (off+width <= w) {
-        ctx.drawImage(c,off/scale,0,width/scale,c.height,0,top,width,height-top);
+        ctx.drawImage(c,off/scale,0,width/scale,c.height,0,top,width,h);
         return;
     }
     let pattern=routePatterns.get(c);
@@ -130,17 +153,17 @@ function tileRouteLayer(c,off,w,top=0) {
         pattern=ctx.createPattern(c,'repeat-x');
         routePatterns.set(c,pattern);
     }
-    ctx.translate(-off,top);
-    ctx.scale(scale,(height-top)/c.height);
+    ctx.save();ctx.translate(-off,top);
+    ctx.scale(scale,h/c.height);
     ctx.fillStyle=pattern;
-    ctx.fillRect(off/scale,0,width/scale,c.height);
+    ctx.fillRect(off/scale,0,width/scale,c.height);ctx.restore();
 }
 function drawRouteSky(mountains=false) {
     const i=route.current;
     if (!i || tutorialSession) return;
     const scene=CITIES[i].scene;
-    if (i===1 || scene) {
-        const colors=scene ? NIGHT_SCENES[scene].sky : PORT_SKY;
+    if(!mountains){
+        const colors=scene ? NIGHT_SCENES[scene].sky : i===2 ? NORTH_SKY : CITIES[i].park ? nightPark.sky : PORT_SKY;
         if (portHeight!==height || portColors!==colors) {
             portHeight=height;
             portColors=colors;
@@ -151,21 +174,21 @@ function drawRouteSky(mountains=false) {
         ctx.globalAlpha=.8*(1-.82*stormCover);
         ctx.fillStyle=portGradient;
         ctx.fillRect(0,0,width,height);
+        if(i===2){ctx.globalAlpha*=.50;routeMotion.aurora()}
         ctx.restore();
         return;
     }
-    const c=cityPicture(i,false,mountains), w=height*1000/540;
+    const unit=height/540, w=unit*1000;
     const off=((cityOffset*.045+.58*w)%w+w)%w;
-    ctx.save();
-    ctx.globalAlpha=mountains?1:.8*(1-.82*stormCover);
-    tileRouteLayer(c,off,w);
-    ctx.restore();
+    tileRouteLayer(cityPicture(i,false,true),off,w,unit*NORTH_TOP);
+    routeMotion.shore('north',off,unit,1000);
 }
 
-function harbourSprite(){
-    if (cityPictures.has('pier')) return cityPictures.get('pier');
+function harbourSprite(preview=false){
+    const k=preview?1:routeDetail(1000,540);
+    if (!preview && cityPictures.get('pier')?.width===1000*k) return cityPictures.get('pier');
     const c=document.createElement('canvas'), g=c.getContext('2d');
-    c.width=2000; c.height=(540-PIER_TOP)*2;g.scale(2,2);g.translate(0,-PIER_TOP);
+    c.width=1000*k; c.height=(540-PIER_TOP)*k;g.scale(k,k);g.translate(0,-PIER_TOP);
     const ink='#170D2E';
     function line(x,y,ex,ey,w,col){
         g.lineCap='round';g.lineWidth=w;g.strokeStyle=col;g.beginPath();g.moveTo(x,y);g.lineTo(ex,ey);g.stroke();
@@ -206,15 +229,15 @@ function harbourSprite(){
     water.addColorStop(0,'#452246');water.addColorStop(.5,'#281338');water.addColorStop(1,ink);
     box(0,386,1000,154,water);
     const rand=cityRng(735);
-    for(let j=0;j<800;j++){
+    for(let j=0;j<(preview?800:270);j++){
         const x=rand()*991,y=386+rand()*123;
-        box(x,y,2+rand()*7,1,Math.abs(x-711)<23?'#FFBF6966':'#E886D728');
+        box(x,y,2+rand()*7,1,preview && Math.abs(x-711)<23?'#FFBF6966':'#E886D728');
     }
-    for(const x of [82,295,332,582,708,832])for(let n=0;n<58;n++){
+    if(preview)for(const x of [82,295,332,582,708,832])for(let n=0;n<58;n++){
         const d=coast()*84;
         box(x+(coast()-.5)*(11+d*.56)-4,390+d,3+coast()*8,.5+coast(),d<35?'#FFBF6977':'#FFAF7044');
     }
-    for(const x of [295,708]) {
+    for(const x of PORT_TOWERS) {
         g.save();g.translate(x,0);
         const stripe=g.createLinearGradient(-18,0,18,0);
         stripe.addColorStop(0,'#2B163C');stripe.addColorStop(.5,'#5F3054');stripe.addColorStop(1,'#BD6971');
@@ -224,16 +247,18 @@ function harbourSprite(){
         for(let y=276;y<370;y+=40)box(3,y,3,6,'#FFD297');
         g.restore();
         box(-26,379,52,10,ink);box(-16,261,32,7,ink);box(-14,240,28,21,ink);
-        const beam=g.createLinearGradient(-165,0,0,0);
-        beam.addColorStop(0,'#FFE9A800');beam.addColorStop(1,'#FFD58862');
-        g.fillStyle=beam;g.beginPath();g.moveTo(0,250);g.lineTo(-165,210);g.lineTo(-165,263);g.fill();
+        if(preview){
+            const beam=g.createLinearGradient(-165,0,0,0);
+            beam.addColorStop(0,'#FFE9A800');beam.addColorStop(1,'#FFD58862');
+            g.fillStyle=beam;g.beginPath();g.moveTo(0,250);g.lineTo(-165,210);g.lineTo(-165,263);g.fill();
+        }
         box(-10,243,20,15,'#FFD28B');box(-6,244,10,14,'#FFF5B8');
         line(-6,242,-6,259,1.3,ink);line(7,242,7,259,1.3,ink);
         g.beginPath();g.moveTo(-18,241);g.lineTo(0,227);g.lineTo(18,241);g.fillStyle=ink;g.fill();
         line(0,227,0,220,1.6,ink);glow(0,250,51,'#FFAF5599');glow(0,250,24,'#FFF59A88');
         g.restore();
     }
-    cityPictures.set('pier',c);
+    if(!preview)cityPictures.set('pier',c);
     return c;
 }
 function drawRouteLandmark(i) {
@@ -241,19 +266,33 @@ function drawRouteLandmark(i) {
     if (scene) {
         // На широком экране оставляем одну главную достопримечательность в поле зрения.
         const extent=NIGHT_BOTTOM+60, unit=height/extent;
-        const span=1000*Math.min(4,Math.ceil((width/unit+190)/1000));
+        const span=scene==='desert'?2000:1000*Math.min(4,Math.ceil((width/unit+190)/1000));
         const w=span*unit;
         const anchor=scene==='istanbul' && width<height ? .69 : scene==='petersburg' ? .50 : .55;
         const off=((cityOffset*.15+720*unit-anchor*width)%w+w)%w;
         ctx.save();ctx.globalAlpha=1-stormCover*.28;
-        tileRouteLayer(nightPanorama(scene,false,span),off,w,height*(NIGHT_TOP+60)/extent);
+        const layer=nightPanorama(scene,false,span);
+        if(scene==='forest'||scene==='jungle')routeMotion.lagoon(scene,off,unit);
+        if(scene==='desert'){
+            const step=w/2, half=layer.height/2;
+            // Округляем общую границу один раз для обеих половин.
+            const px=ctx.getTransform().a;
+            for(let j=Math.floor(off/step);j*step-off<width;j++){
+                const left=Math.round((j*step-off)*px)/px;
+                const right=Math.round(((j+1)*step-off)*px)/px;
+                ctx.drawImage(layer,0,(j%2)*half,layer.width,half,left,300*unit,right-left,360*unit);
+            }
+        }else tileRouteLayer(layer,off,w,height*(NIGHT_TOP+60)/extent);
+        routeMotion.shore(scene,off,unit,span);
         ctx.restore();
         return;
     }
     if(i!==1) return;
+    if(CITIES[i].park){nightPark.draw(ctx,width,height);return;}
     const w=height*1000/540;
     const off=((cityOffset*.15+.708*w-.76*width)%w+w)%w;
     ctx.save();ctx.globalAlpha=1-stormCover*.35;
     tileRouteLayer(harbourSprite(),off,w,height*PIER_TOP/540);
+    routeMotion.shore('harbour',off,height/540,1000);
     ctx.restore();
 }

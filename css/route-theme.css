@@ -1,0 +1,75 @@
+#topicChoices .topic-ring,#flightTopic .topic-ring{
+ position:relative;
+ --ring-track:color-mix(in srgb,var(--topic) 39%,var(--map-surface,#291742));
+ background:conic-gradient(currentColor var(--flight-progress),var(--ring-track) 0);
+}
+#topicChoices [aria-pressed=false] .topic-ring{opacity:.9}
+:is(#topicChoices,#flightTopic) .topic-ring::after{
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:radial-gradient(circle at 50% 1.5px,currentColor 1.29px,transparent 1.63px);
+ transform:rotate(calc(var(--ring-share,0) * 1turn));
+ opacity:clamp(0,calc(var(--ring-share,0) * 100),1);
+}
+@property --ring-share { syntax:"<number>"; inherits:true; initial-value:0; }
+@media (prefers-reduced-motion:no-preference){ #flightTopic{transition:--flight-progress .42s ease-out,--ring-share .42s ease-out} }
+html[data-flight-map="0"]{--map-surface:#291443;--map-deep:#1E0933;--map-edge:#7943AE;--map-text:#E1D2FF;}
+#bottomHud #flightTopic{
+ --edge:color-mix(in srgb,var(--topic) calc(74% + var(--flight-progress) * .26),var(--map-surface));
+ --panel-start:color-mix(in srgb,var(--topic) calc(8% + var(--flight-progress) * .1),var(--map-deep));
+ border-color:transparent;
+ background:
+  radial-gradient(ellipse 42% 125% at 8% 30%,color-mix(in srgb,var(--topic) 10%,transparent),transparent) padding-box,
+  linear-gradient(105deg,var(--panel-start) 5%,var(--map-deep) 46%,var(--map-surface) 120%) padding-box,
+  linear-gradient(90deg,var(--edge) 14%,var(--map-edge) 78%) border-box;
+ box-shadow:0 8px 26px color-mix(in srgb,var(--map-deep) 40%,transparent);
+}
+#bottomHud #flightTopic .topic-ring>i{
+ background:radial-gradient(circle,color-mix(in srgb,var(--topic) calc(10% + var(--flight-progress) * .13),var(--map-deep)),var(--map-deep));
+}
+html[data-flight-map="1"]{--map-surface:#23204B;--map-deep:#14142E;--map-edge:#785297;--map-text:#E1D2FF;}
+html[data-flight-map="2"]{--map-surface:#152C49;--map-deep:#0C1933;--map-edge:#397597;--map-text:#C6E5F8;}
+html[data-flight-map="3"]{--map-surface:#202341;--map-deep:#151630;--map-edge:#62618D;--map-text:#D8D6F1;}
+html[data-flight-map="4"]{--map-surface:#102F39;--map-deep:#0C1C30;--map-edge:#367C78;--map-text:#C2E8DF;}
+html[data-flight-map="5"]{--map-surface:#34203B;--map-deep:#211328;--map-edge:#A56553;--map-text:#F1D4BD;}
+html[data-flight-map]:not([data-flight-map="0"]){
+ #startScreen{background-color:color-mix(in srgb,var(--map-deep) 25%,transparent)!important}
+ #startScreen :is(#profPlate,#statsCard,#cityButton,#menuCoins){
+ background:linear-gradient(115deg,color-mix(in srgb,var(--map-surface) 98%,transparent),color-mix(in srgb,var(--map-deep) 93%,transparent))!important;border-color:var(--map-edge)!important;box-shadow:0 6px 16px color-mix(in srgb,var(--map-deep) 33%,transparent)!important}
+ #startScreen #topicChoices button{--panel-start:var(--map-surface);--panel-end:var(--map-deep);--edge:color-mix(in srgb,var(--map-edge) 67%,transparent);--edge-end:color-mix(in srgb,var(--map-edge) 40%,transparent)}
+ #startScreen #topicChoices [aria-pressed=true]{--panel-start:color-mix(in srgb,var(--topic) 22%,var(--map-surface));--panel-end:color-mix(in srgb,var(--topic) 9%,var(--map-deep))}
+ #startScreen #topicChoices .topic-ring i{background:radial-gradient(circle,color-mix(in srgb,var(--topic) 15%,var(--map-surface)),var(--map-deep))}
+ #startScreen .diff-track{background:var(--map-deep)}
+ #startScreen .diff-track::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--map-edge) 73%,transparent)}
+ #topHud :is(#livesContainer,#staminaBadge){background-color:color-mix(in srgb,rgba(29,9,54,.82) 54%,color-mix(in srgb,var(--map-surface) 82%,transparent))!important;}
+ #topHud :is(#homeBtn,#musicToggleBtn,#scoreBadge){
+ background:linear-gradient(120deg,color-mix(in srgb,var(--map-surface) 93%,transparent),color-mix(in srgb,var(--map-deep) 90%,transparent))!important;box-shadow:0 4px 12px color-mix(in srgb,var(--map-deep) 33%,transparent)!important;}
+ #topHud :is(#homeBtn,#musicToggleBtn,#scoreBadge){border-color:var(--map-edge)!important;color:var(--map-text)!important}
+
+ #flightTopic #attemptsBadge{border-color:color-mix(in srgb,var(--map-edge) 68%,transparent)}
+
+ #flightTopic .diff-track{background:color-mix(in srgb,var(--map-deep),black 40%)}
+ #flightTopic .diff-track::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--map-edge) 60%,transparent)}
+}
+#startScreen #topicChoices button[aria-pressed=false] {
+ --edge:color-mix(in srgb,var(--map-edge,#70518F) 42%,var(--map-deep,#190D2D));
+ --edge-end:color-mix(in srgb,var(--map-edge,#70518F) 29%,var(--map-deep,#190D2D));
+}
+#startScreen #topicChoices .city-stars i:not(.earned){
+ color:color-mix(in srgb,var(--map-text,#E1D2FF) 41%,var(--map-deep,#190D2D));
+ filter:none;
+}
+#startScreen #topicChoices [aria-pressed=true] .city-stars i:not(.earned){
+ color:color-mix(in srgb,var(--map-text,#E1D2FF) 51%,var(--map-deep,#190D2D));
+}
+#startScreen #topicChoices button[aria-pressed=true]{
+ --edge:var(--topic);--edge-end:var(--topic);
+ box-shadow:inset 0 0 0 .65px var(--topic),0 0 12px color-mix(in srgb,var(--topic) 19%,transparent);
+}
+#topicChoices [aria-pressed=true]::after{
+ content:"";position:absolute;right:4px;top:5px;width:11px;height:9px;
+ background:var(--topic);clip-path:polygon(0 46%,15% 30%,39% 54%,84% 0,100% 16%,40% 94%);
+ pointer-events:none;
+}
+@media (hover:hover){
+ #startScreen #topicChoices button[aria-pressed=false]:enabled:hover{--edge:color-mix(in srgb,var(--topic) 60%,var(--map-deep,#190D2D))}
+}

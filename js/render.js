@@ -120,6 +120,7 @@ function drawScene(preview) {
     if (!preview) stormUpdate();
     ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
 
+    if(!tutorialSession && route.current) routeClock+=dtMult/60;
     drawRouteSky();
     if (!window.__starGlow) {
         const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -167,6 +168,7 @@ function drawScene(preview) {
     // воду и огонь повторно в отдельных холстах поверх затемнения.
     const detailedStorm=gfxQuality==='high' && stormGradeK()>=.02;
     if(!detailedStorm) stormGrade();
+    if(!tutorialSession && (route.current===2 || route.current===3))routeMotion.windows(CITIES[route.current].id);
     shazamDrawStreaks();
 
     if (gameActive || waitingFirstTap || isStartMenuOpen || isGameOverOpen) {

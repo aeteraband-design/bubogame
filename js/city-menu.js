@@ -43,7 +43,7 @@ function renderTopicChoices(c) {
     topicChoices.dataset.state=key;
     topicChoices.innerHTML=c.topics.map(id=>{
         const t=qzTheme(id), f=route.flights[id];
-        return `<button type="button" data-topic="${id}" style="--topic:${t.col};--flight-progress:${100*f.question/FLIGHT_GOAL}%" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
+        return `<button type="button" data-topic="${id}" style="--topic:${flightColor(t)};--flight-progress:${100*f.question/FLIGHT_GOAL}%;--ring-share:${f.question/FLIGHT_GOAL}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
             ${cityStars(f.best)}
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
@@ -151,7 +151,7 @@ function renderCities() {
         const n=c.topics.filter(topicAvailable).length;
         const status=locked ? (route.pending && i===route.unlocked+1 ? 'Заверши получение награды' : 'Пройди «'+CITIES[i-1].name+'»') :
             'Открыто тем '+n+' из '+c.topics.length;
-        const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${t.col}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
+        const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${flightColor(t)}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const mark=done?'circle-check':i===route.current?'location-dot':'circle';
         const stars=FlightScore.city(c).stars;
         const badge=stars && !locked ? '<span class="city-star-count"><i class="fa-solid fa-star"></i>'+stars+' / 12</span>' : locked?'':'<i class="fa-solid fa-'+mark+'"></i>';

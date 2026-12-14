@@ -106,7 +106,7 @@ function syncPinnedTabs(panel) {
     const SVG_COMPRESS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v7.5m-4-3.5L12 9.5l4-3.5M12 22v-7.5m-4 3.5L12 14.5l4 3.5"/></svg>';
     function glyph(icon) {
         if (icon === 'compress') return SVG_COMPRESS;
-        if (icon === 'inf') return '<i class="fa-solid fa-feather-pointed"></i><span class="ru-inf">∞</span>';
+        if (icon === 'inf') return infiniteFeatherIcon(18);
         return `<i class="fa-solid ${icon}"></i>`;
     }
     const ball = (icon, c) => `<span class="ru-ic" style="--c:${c}">${glyph(icon)}</span>`;
@@ -261,8 +261,9 @@ function syncPinnedTabs(panel) {
             + sec('fa-dice', '#FB923C', 'Как чередуются опасности',
                 p(`На карте «Северное сияние» огонь чередуется со снегом, на остальных пяти — с водой. Всего ${plan}.`))
             + sec('fa-cloud-bolt', '#A5B4FC', 'Дождь и снег',
-                row('fa-cloud-showers-heavy', '#A5B4FC', 'Погода', `иногда собираются тучи и 30–45 секунд идёт дождь — от мороси до ливня с молниями.${stormNone}`)
+                row('fa-cloud-showers-heavy', '#A5B4FC', 'Погода', `непогода длится 30–45 секунд. В городе, парке и лесу дождь бывает от мороси до грозы, а в джунглях часто льёт стеной.${stormNone}`)
                 + row('fa-snowflake', '#91E9EB', 'Северное сияние', 'в горах вместо дождя идёт снег. Молний и грома здесь нет.')
+                + row('fa-wind', '#FFBB74', 'Пустыня', 'ветер поднимает песчаную бурю. Сова остаётся сухой.')
                 + row('fa-umbrella', '#7DD3FC', 'Дождь и снег', 'сами по себе не отнимают сердца. Сова быстрее трезвеет, а при заморозке покрывается льдом и тяжелеет.'));
     }
 

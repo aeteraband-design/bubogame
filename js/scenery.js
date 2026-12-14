@@ -372,6 +372,13 @@ function cityBuildingLayer(i,far,tileW,h,S) {
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
     const i = tutorialSession ? 0 : route.current;
+    if(drawCity.sceneIndex!==i){
+        drawCity.sceneIndex=i;
+        if(activeNight && activeNight.id!==CITIES[i].scene) activeNight=null;
+        if(i!==1){cityPictures.delete('pier');nightPark.release()}
+        if(!i)routeGates.release();
+        if(i!==2) cityPictures.delete('2:false:true');
+    }
     if(i) {
         // У панорам уже есть своя застройка и вода. Не строим поверх них
         // старый город и не тратим кадр на подсветку невидимых окон.
@@ -764,7 +771,7 @@ function drawClouds() {
         const k = cl.scale;
         // Обычные облака уходят за грозовой слой и плавно возвращаются при прояснении.
         const dx = cl.x - CLOUD_OX * k, dy = cl.y - CLOUD_OY * k, dw = CLOUD_W * k, dh = CLOUD_H * k;
-        if (sk < 0.999) { ctx.globalAlpha = 1 - sk; ctx.drawImage(cloudSprite, dx, dy, dw, dh); }
+        if (sk < 0.999) { ctx.globalAlpha = (1 - sk)*(tutorialSession?1:[1,.28,.62,.56,.54,.56][route.current]); ctx.drawImage(cloudSprite, dx, dy, dw, dh); }
     });
     ctx.globalAlpha = 1;
 }
@@ -1171,6 +1178,11 @@ function drawPipe(pipe) {
     const effectiveTop = pipe.top + activeSqueeze;
     const effectiveBottom = pipe.bottom + activeSqueeze;
 
+    if(!tutorialSession && route.current && !window.__booting){
+        routeGates.draw(pipe,effectiveTop,height-effectiveBottom,!gameActive);
+        ctx.restore();
+        return;
+    }
     const capH = 19;
     const overhang = 5;
     const capX = -overhang;
@@ -1283,8 +1295,8 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
     // мокрость: от дождя — всё; от «Водонапора» — только нижняя шляпка (верхняя, откуда льётся, сухая) и капель снизу после струи
     if (pipe._wet > 0) pipe._wet = Math.max(0, pipe._wet - 0.0012 * dtMult);
     const gw = typeof waterPipeWet === 'function' ? waterPipeWet() : 0;   // после «Водонапора» мокрые все трубы, как после дождя
-    const rainWet = citySnow() ? 0 : STORM.wet;
-    const wet = Math.max(rainWet, gw, pipe._wFlow ? 0 : (pipe._wet || 0)), wetE = [rainWet, Math.max(rainWet, gw, pipe._wet || 0)]   /* верх шляпки верхней трубы мокнет только от дождя */, rk = citySnow() ? 0 : stormRainK(Math.max(0, stormIntensity)), dt = dtMult;
+    const rainWet = citySnow() || citySand() ? 0 : STORM.wet;
+    const wet = Math.max(rainWet, gw, pipe._wFlow ? 0 : (pipe._wet || 0)), wetE = [rainWet, Math.max(rainWet, gw, pipe._wet || 0)]   /* верх шляпки верхней трубы мокнет только от дождя */, rk = citySnow() || citySand() ? 0 : stormRainK(Math.max(0, stormIntensity)), dt = dtMult;
     const edges = [topCapY, bottomY];
     const splash = (x, y, n, power) => {
         for (let i = 0; i < n; i++) W.sp.push({ x: x + (Math.random() - 0.5) * 4, y, vx: (Math.random() - 0.5) * 2.4 * power, vy: -(1.2 + Math.random() * 2.2) * power, l: 0, life: 16 + Math.random() * 14, r: 0.6 + Math.random() * 0.6 });
@@ -1422,7 +1434,7 @@ function drawMenuPipes() {
         if (LD.from == null) LD.from = MENU_PIPE.cy != null ? MENU_PIPE.cy : fin;
         MENU_PIPE.cy = LD.from + (fin - LD.from) * (LD.kp || 0);
     } else {
-        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc;   // на загрузке — по сове, в меню — плавно переезжает к логотипу
+        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc + (tutorialSession?0:Math.min(10,height*.014));   // на загрузке — по сове, в меню — плавно переезжает к логотипу
         if (MENU_PIPE.cy == null || glide) MENU_PIPE.cy = tgt; else MENU_PIPE.cy += (tgt - MENU_PIPE.cy) * Math.min(1, 0.07 * dtMult);
     }
     const ia = MENU_PIPE.t0 ? Math.min(1, (performance.now() - MENU_PIPE.t0) / 380) : 1, off = (1 - (1 - Math.pow(1 - ia, 3))) * height * 0.6;   // выезд труб

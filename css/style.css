@@ -771,18 +771,14 @@
         @keyframes rlFlow2 { 0% { transform: translate3d(-4%, -3%, 0) rotate(0deg); } 100% { transform: translate3d(4%, 3%, 0) rotate(12deg); } }
         .rl-viewport::after { background: linear-gradient(90deg, #0a0319 0, rgba(10, 3, 25, 0.55) 9%, rgba(10, 3, 25, 0) 26%, rgba(10, 3, 25, 0) 74%, rgba(10, 3, 25, 0.55) 91%, #0a0319 100%) !important; }
         @media (max-width: 900px), (pointer: coarse) { #victoryModal > .glass-panel::after, .rl-frame::before { animation: none !important; } }
-        /* ===== Знак бесконечности у волшебного пера: на телефоне мельче, на компьютере крупнее ===== */
-        .inf-sign { font-size: 8px !important; }
-        @media (min-width: 900px) { .inf-sign { } }
         /* ===== Плитки тем, подсказки, рулетка: финальные подгонки ===== */
         .fly-label-tag, .flying-orb { scale: var(--fx, 1); }
         /* Таймеры и подсказки масштабируются ОДИНАКОВО: обе плашки имеют одну и ту же вёрстку (features.css: шрифт, отступы, рамка, иконки в обычных px),
            а увеличение — один и тот же transform scale(--fx). Не zoom (на iPhone он считается иначе) и не пересчёт размеров шрифта (рамка и иконки не росли бы вместе с ним).
            Поэтому подсказка, долетая до таймера, не меняет размер, на любом телефоне и в любом браузере */
         #buffBar { zoom: 1; transform: scale(var(--fx, 1)); }
-        /* ===== Таймеры под панелью жизней: отступ как положено на компьютере и на телефоне; знак ∞ крупнее на компьютере ===== */
+        /* ===== Таймеры под панелью жизней: отступ как положено на компьютере и на телефоне ===== */
         #buffBar { top: calc(3.5rem * var(--ui-zoom, 1) + 8px) !important; }
-        @media (min-width: 900px) { .inf-sign { font-size: 14px !important; } }
         @keyframes buffTagIntro { 0% { opacity: 0; transform: translate3d(0, 6px, 0); } 26% { opacity: 1; transform: translate3d(0, 0, 0); } 100% { opacity: 1; transform: translate3d(0, 0, 0); } }   /* появляется так же, как обычные подсказки, и стоит на месте — не наезжает на соседнюю */
         #buffBar { position: absolute; display: flex !important; flex-direction: column; gap: 4px; }
         #buffBar > * { margin: 0 !important; }

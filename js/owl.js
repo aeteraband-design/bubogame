@@ -206,7 +206,9 @@ const owl = {
         // в нём же центрируются щит и свечение пера — сова внутри них по центру, а кувыркание при заморозке без «перекоса»
         const OWL_CX = -1.1, OWL_CY = 2.7;
         ctx.translate(OWL_CX * bodyScale, OWL_CY * bodyScale);
-        ctx.rotate(this.rotation + this.lean);
+        const sandLean=gameActive && citySand() && shieldTime<=0 && currentFreezeFactor<.01
+            ? stormSmooth(.12,1,stormCover)*(.105+.044*Math.sin(routeClock*2.7)+.018*Math.sin(routeClock*13)) : 0;
+        ctx.rotate(this.rotation + this.lean + sandLean);
         ctx.translate(-OWL_CX * bodyScale, -OWL_CY * bodyScale);
         ctx.scale(bodyScale, bodyScale);
 
@@ -426,7 +428,7 @@ const owl = {
         ctx.save();
         ctx.translate(-4.0, 1.5);
         const wingAng = 0.52 * Math.max(0, this.wing) + (waitingFirstTap ? Math.sin(hoverAngle * 2) * 0.05 : 0) - 0.16 * (this.boostK || 0);   // при ускорении крыло машет под углом, отведено назад
-        ctx.rotate(wingAng);
+        ctx.rotate(wingAng + sandLean*(.68+Math.sin(routeClock*19)));
         ctx.translate(5.0, -1.0); ctx.rotate(-0.1); ctx.translate(-5.0, 1.0);   // крыло чуть опущено слева (естественнее): поворот вокруг плеча
 
         const wingGrad = OWL_G.wing || (OWL_G.wing = mkGrad('l', [6, -4, -22, 4], [[0, '#7C2CE8'], [0.5, '#5216AC'], [1, '#2E0868']]));

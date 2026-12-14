@@ -100,22 +100,28 @@ const SHZ_TOKEN = { name: 'ШАЗАМ', color: '#FF7A00', iconCode: '\ue0b7', fa
 const TUTORIAL_FINISH_TOKEN = { color: CATEGORIES.question.color, iconCode: '\uf11e' };
 const TOKEN_OPTICAL = { crystal: [0, 0.3], water: [0, 0.6], music: [0.49, 0.03], logic: [-0.02, 0.16], kino: [-0.01, 0.07], series: [-0.07, 0.46], cartoons: [-0.08, 0.35], fun: [0.13, 0.92], secret: [-0.06, 0.38], shield: [-0.39, -0.2], stamina: [0.46, -0.31], drink: [-0.19, -0.36], mocktail: [0.25, -0.02], icecream: [-0.06, -0.47], heart: [-0.06, -0.15], apple: [0, 1.15], pizza: [-1.25, 1.22], burger: [-0.06, 0.22], hotdog: [-0.07, 0.07], speedup: [-0.06, 0.07], slowmo: [-0.06, 0.19], question: [-0.02, 0.14] };
 
-// Геометрия таймера из updateBuffHUD в масштабе 2:1, вместе со знаком в правом нижнем углу.
-const wideFeather = window.matchMedia('(min-width: 900px)');
-function drawInfiniteFeather(g, color, size, glow) {
+// У жетона, таймера, подсказок и правил одна система координат 16 × 15.
+// У знака ∞ свой контур, поэтому его положение не зависит от шрифта телефона.
+const featherLoop = 'M11.22 12C10.55 11.08 10.2 10.37 9.35 10.37C7.45 10.37 7.45 13.63 9.35 13.63C10.75 13.63 11.68 10.37 13.08 10.37C14.98 10.37 14.98 13.63 13.08 13.63C12.23 13.63 11.88 12.92 11.22 12Z';
+const featherLoopPath = new Path2D(featherLoop);
+function infiniteFeatherIcon(w = 15) {
+    return `<svg class="magic-feather" aria-hidden="true" width="${w}" height="${w*15/16}" viewBox="0 0 16 15" style="flex:none;display:block">
+        <text x="0" y="10.9" style="font:900 11px 'Font Awesome 6 Free';fill:${CATEGORIES.infinite.color}">${CATEGORIES.stamina.iconCode}</text>
+        <path d="${featherLoop}" fill="none" stroke="#fff" stroke-width="1.1"/></svg>`;
+}
+function drawInfiniteFeather(g, color, glow) {
     g.scale(2, 2);
+    g.translate(-7.25, -7.25);
     if (glow) { g.shadowBlur = 7; g.shadowColor = color; }
     g.fillStyle = color;
-    g.font = '900 11.5px "Font Awesome 6 Free"';
-    g.textBaseline = 'middle';
-    g.fillText(CATEGORIES.stamina.iconCode, -7.5, 0);
-    g.font = '900 ' + size + 'px Onest, sans-serif';
-    g.textAlign = 'right';
+    g.font = '900 11px "Font Awesome 6 Free"';
     g.textBaseline = 'alphabetic';
-    g.shadowColor = '#000';
-    g.shadowBlur = 4;
-    g.fillStyle = '#fff';
-    g.fillText('∞', 8.5, size === 8 ? 8 : 7);
+    g.textAlign = 'left';
+    g.fillText(CATEGORIES.stamina.iconCode, 0, 10.9);
+    g.shadowBlur = 0;
+    g.strokeStyle = '#fff';
+    g.lineWidth = 1.1;
+    g.stroke(featherLoopPath);
 }
 
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
@@ -229,13 +235,12 @@ function drawToken(item) {
 
         ctx.restore();
     } else if (item.type === 'infinite') {
-        const size = wideFeather.matches ? 14 : 8;
         ctx.shadowBlur = 0;
         if (tokFontsReady()) {
-            const spr = tokSprite(`inf|${size}|${devR}|${lowQ}`, devR, 26, 26,
-                g => drawInfiniteFeather(g, col, size, !lowQ));
+            const spr = tokSprite(`inf|${devR}|${lowQ}`, devR, 26, 26,
+                g => drawInfiniteFeather(g, col, !lowQ));
             ctx.drawImage(spr.c, spr.x, spr.y, spr.w, spr.h);
-        } else drawInfiniteFeather(ctx, col, size, false);
+        } else drawInfiniteFeather(ctx, col, false);
     } else {
         const oc = TOKEN_OPTICAL[item.type];
         ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));

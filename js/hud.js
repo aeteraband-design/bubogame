@@ -432,7 +432,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     } else if (faIcon === 'svg-crystal') {
         iconHtml = `<svg class="w-3 h-3 inline-block shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${color}" opacity="0.35"/><circle cx="12" cy="12" r="7" fill="${color}"/><circle cx="10" cy="10" r="2.6" fill="#FFE4E6"/></svg>`;
     } else if (faIcon === 'svg-infinite-feather') {
-        iconHtml = `<div style="position:relative;display:inline-flex;align-items:center;justify-content:flex-start;width:15px;height:14px;margin-right:0;color:${color};flex-shrink:0"><i class="fa-solid fa-feather-pointed" style="font-size:11px"></i><span class="inf-sign" style="position:absolute;right:-1px;bottom:-2px;font-weight:900;color:#fff;line-height:1;text-shadow:0 0 2px #000,0 0 4px #000">∞</span></div>`;
+        iconHtml = infiniteFeatherIcon();
     }
 
     if (textLabel) {
@@ -493,7 +493,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     } else if (faIcon === 'svg-crystal') {
         orb.innerHTML = `<svg class="w-2.5 h-2.5 inline-block shrink-0" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="${color}" opacity="0.35"/><circle cx="12" cy="12" r="7" fill="${color}"/><circle cx="10" cy="10" r="2.6" fill="#FFE4E6"/></svg>`;
     } else if (faIcon === 'svg-infinite-feather') {
-        orb.innerHTML = `<div class="relative flex items-center justify-center w-3 h-3" style="color:${color}"><i class="fa-solid fa-feather-pointed text-[9px]"></i><span class="absolute -bottom-1 -right-1 text-[7px] font-black" style="color:#fff;text-shadow:0 0 3px #000">∞</span></div>`;
+        orb.innerHTML = infiniteFeatherIcon(14);
     } else {
         orb.innerHTML = `<i class="fa-solid ${faIcon} text-[9px]" style="color:${color}"></i>`;
     }
@@ -807,6 +807,7 @@ function renderCollectionHUD() {
     const n=collected.question;
     document.getElementById('flightCollected').textContent=n;
     document.getElementById('flightTopic').style.setProperty('--flight-progress', (100*n/FLIGHT_GOAL)+'%');
+    document.getElementById("flightTopic").style.setProperty("--ring-share", n/FLIGHT_GOAL);
     updateDifficultyHUD();
 }
 

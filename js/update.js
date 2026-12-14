@@ -613,7 +613,7 @@ function updateBuffHUD() {
         activeBuffs.push({
             key: 'infinite', left: infiniteStaminaTime, text: `МАКС. СИЛЫ: ${Math.ceil(infiniteStaminaTime / 60)}с`,
             color: '#00F0FF',
-            svgIcon: `<div style="position:relative;display:inline-flex;align-items:center;justify-content:flex-start;width:15px;height:14px;margin-right:0;color:#00F0FF;flex-shrink:0"><i class="fa-solid fa-feather-pointed" style="font-size:11px"></i><span class="inf-sign" style="position:absolute;right:-1px;bottom:-2px;font-weight:900;color:#fff;line-height:1;text-shadow:0 0 2px #000,0 0 4px #000">∞</span></div>`
+            svgIcon: infiniteFeatherIcon()
         });
     }
     if (compressionTime > 0) {

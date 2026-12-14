@@ -454,7 +454,7 @@ renderRulesGoal();
 let collected = tutorialSession ? {question:0} : topicFlight();
 
 const StorageManager = {
-    LOCAL_KEY: 'bubo_owl_flight_progress_v3',
+    LOCAL_KEY: 'bubo_owl_flight_progress_v4',
     db: null,
     auth: null,
     userId: null,
@@ -463,8 +463,14 @@ const StorageManager = {
     loadLocal() {
         try {
             const raw = BuboStorage.getItem(this.LOCAL_KEY);
-            if (raw) {
-                const data = JSON.parse(raw);
+            if (!raw && !tutorialSession) {
+                // Переносим только пользовательские настройки, без старого маршрута.
+                const settings = JSON.parse(BuboStorage.getItem('bubo_owl_flight_progress_v3') || 'null')?.settings;
+                if (settings) BuboStorage.setItem(this.LOCAL_KEY, JSON.stringify({settings}));
+            }
+            const current = raw || BuboStorage.getItem(this.LOCAL_KEY);
+            if (current) {
+                const data = JSON.parse(current);
                 if (typeof data.attempts === 'number') attempts = Math.max(0, Math.min(99, data.attempts));
                 if (typeof data.score === 'number') score = data.score;
                 if (typeof data.lives === 'number') lives = data.lives;
@@ -531,7 +537,7 @@ const StorageManager = {
 
                 this.userId = this.auth.currentUser?.uid;
                 if (this.userId) {
-                    const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state');
+                    const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v4');
                     const snap = await getDoc(progressRef);
                     if (snap.exists()) {
                         const data = snap.data();
@@ -586,7 +592,7 @@ const StorageManager = {
         if (!this.db || !this.userId) return;
         try {
             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-            const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state');
+            const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v4');
             await setDoc(progressRef, {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, playDay,
                 route: saveRoute(),
