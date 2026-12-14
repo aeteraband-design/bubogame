@@ -45,6 +45,8 @@ const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p]
 // В обычной рулетке освободившиеся 0,1% уходят в монеты.
 NORMAL_WEIGHTS.coins150+=100;
 let RL_PATTERN=Object.keys(NORMAL_WEIGHTS);
+// Сам финиш не блокирует просмотр другой рулетки.
+function rwModeLocked(){return !!(rw.spinning || rw.prize || route.draw || route.prize);}
 function rwBalance(){return rw.gold?goldCount():rouletteSpins;}
 function rwMode(gold){
     rwUnflip();
@@ -77,7 +79,7 @@ function rwUpdateUI() {
     for(const mode of document.querySelectorAll('[data-wheel]')){
         const gold=mode.dataset.wheel==='gold';
         mode.setAttribute('aria-pressed',String(gold===!!rw.gold));
-        mode.disabled=!!(route.pending||rw.spinning||route.draw);
+        mode.disabled=rwModeLocked();
     }
     const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(n);
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', n > 0);
@@ -320,8 +322,10 @@ function spinRoulette() {
         if(!route.gold.pending)route.gold.stock--;
         goldMonth().spent++;
     }else rouletteSpins--;
-    if (route.pending) route.prize = prizeKey;
-    route.draw = {key:prizeKey,at:Date.now(),city:route.pendingId,gold:rw.gold};
+    // Вращение из другого запаса не забирает награду за финиш.
+    const forFinish = route.pending && rw.gold===route.gold.pending;
+    if (forFinish) route.prize = prizeKey;
+    route.draw = {key:prizeKey,at:Date.now(),city:forFinish ? route.pendingId : null,gold:rw.gold};
     StorageManager.saveLocal();
     StorageManager.save();
     rwUnflip();
@@ -496,7 +500,7 @@ function initRouletteUI() {
     on('rwLaterBtn', ()=>goldCanSave()?goldSave():closeRoulette());
     rwEl('wheelModes').onclick=e=>{
         const b=e.target.closest('button');
-        if(!b||rw.spinning||rw.prize||route.pending||route.draw)return;
+        if(!b||rwModeLocked())return;
         rwMode(b.dataset.wheel==='gold');
         rwLayout();
     };

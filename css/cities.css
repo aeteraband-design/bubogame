@@ -17,7 +17,7 @@
 #cityModal{position:absolute;inset:0;z-index:45;padding:12px;background:#10042188;backdrop-filter:blur(7px);display:flex;justify-content:center;align-items:center}
 #cityWindow{position:relative;zoom:var(--city-zoom,var(--menu-zoom,1));width:100%;max-width:390px;max-height:calc((100dvh - 24px) / var(--city-zoom,var(--menu-zoom,1)));padding:16px;border:1px solid #ae82f87a;border-radius:24px;overflow-y:auto;scrollbar-width:none;background:radial-gradient(ellipse 75% 180px at 50% 0,#482777,#220d40 90%,#190731);font-family:Onest,sans-serif;color:white;text-align:center}
 @media(min-width:521px){#cityWindow{--city-zoom:min(var(--menu-zoom,1),1.2)}}
-#closeCitiesBtn{position:absolute;right:11px;top:11px;width:32px;height:32px;border-radius:11px;color:#dab9ff;background:#b473ff18;border:1px solid #c582ff66;font-size:14px}
+#closeCitiesBtn,.goals-close{position:absolute;right:11px;top:11px;width:32px;height:32px;border-radius:11px;color:#dab9ff;background:#b473ff18;border:1px solid #c582ff66;font-size:14px}
 /* Та же анимация эмблемы, что в «Правилах», в цветах ночного маршрута. */
 .city-compass {
     position:relative; width:92px; height:92px; display:grid; place-items:center;
@@ -49,7 +49,7 @@
 @media(prefers-reduced-motion:reduce) {
     .city-compass :is(i,span),.city-compass::before,.city-compass::after {animation:none}
 }
-#cityTitle{font:900 24px/1.1 Onest,sans-serif;background:linear-gradient(100deg,#91e8ff,#efeaff,#dfa3ff);background-clip:text;color:transparent}
+#cityTitle,.goals-kicker{font:900 24px/1.1 Onest,sans-serif;background:linear-gradient(100deg,#91e8ff,#efeaff,#dfa3ff);background-clip:text;color:transparent}
 #cityHint:empty{height:0;margin:0 auto 14px}
 #cityHint{white-space:pre-line;text-wrap:balance;font:600 12px/1.4 Onest,sans-serif;margin:7px auto 14px;max-width:316px;color:#d9c8f7}
 #cityList{position:relative;display:grid;grid-auto-rows:max-content;gap:10px;touch-action:pan-y;scroll-padding-block:var(--halo-space)}
@@ -380,16 +380,8 @@ html:not(.tutorial-flight) #topHud #homeBtn i.fa-house {font-size:calc(11px * va
 @media(max-width:360px){#bottomHud #flightTopic{--flight-ring-size:47px;gap:14px 9px;padding:12px 8px}#flightTopic #attemptsBadge{padding-left:12px}}
 #startScreen #topicChoices button{position:relative}
 #topicChoices .menu-goals{position:absolute;right:7px;top:7px;font-size:12px;color:var(--topic)}
-#goalsDialog{margin:auto;box-sizing:border-box;width:min(360px,94vw);max-height:94dvh;padding:21px 18px 16px;overflow:auto;overscroll-behavior:contain;color:#fff;text-align:center;border-radius:26px;border:1px solid color-mix(in srgb,var(--tone) 65%,#341855);background:radial-gradient(ellipse at 50% 72%,#52278c66,transparent 58%),linear-gradient(145deg,#24113e,#15092e);font:600 14px/1.36 Onest,sans-serif;box-shadow:0 12px 50px #090214aa}
+#goalsDialog{margin:auto;box-sizing:border-box;width:min(360px,94vw);max-height:94dvh;padding:21px 18px 16px;overflow:auto;overscroll-behavior:contain;color:#fff;text-align:center;border-radius:24px;border:1px solid #ae82f87a;background:radial-gradient(ellipse 75% 180px at 50% 0,#35205a,#180b31 90%,#100720);font:600 14px/1.36 Onest,sans-serif;box-shadow:0 12px 50px #090214aa}
 #goalsDialog::backdrop{background:#09031aba;backdrop-filter:blur(6px)}
-.goal-target{position:relative;display:grid;place-items:center;aspect-ratio:1;margin:0 auto;color:var(--tone);background:radial-gradient(closest-side,color-mix(in srgb,var(--tone) 19%,transparent),transparent)}
-.goal-target::before{content:"";position:absolute;inset:5.66%;border-radius:50%;background:conic-gradient(from var(--goA),transparent,#fff6cd 70deg,var(--tone) 140deg,transparent 210deg);mask:radial-gradient(closest-side,transparent calc(100% - 1.6px),black calc(100% - 1px));animation:goRing 3.6s linear infinite}
-.goal-target i{background:linear-gradient(90deg,var(--tone),#fffce1 22%,var(--tone) 45%,color-mix(in srgb,var(--tone),white) 70%,var(--tone)) 0 0/200% 100%;background-clip:text;color:transparent;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--tone) 50%,transparent));animation:seamFlow 4.5s linear infinite,goBeat 2.4s ease-in-out infinite}
-.goal-target span{position:absolute;line-height:1;color:#fff4ce;font-size:.38em;text-shadow:0 0 6px var(--tone);animation:qzTw 2.4s ease-in-out infinite}
-.goal-target span:nth-of-type(1){top:9%;left:5%}
-.goal-target span:nth-of-type(2){right:-5%;top:36%;font-size:.32em;animation-delay:-.8s}
-.goal-target span:nth-of-type(3){bottom:5%;left:14%;font-size:.27em;animation-delay:-1.6s}
-.goals-kicker{font-size:25px;line-height:1.15;font-weight:900;background:linear-gradient(100deg,var(--tone),white 47%,#ffe4b9);background-clip:text;color:transparent}
 #goalsTitle{font-weight:800;font-size:17px;margin:3px 0 12px;color:color-mix(in srgb,var(--tone) 55%,white)}
 .goals-pair b span{font-size:.84em;color:#baa9cf}
 .goals-pair{display:flex;gap:10px}
@@ -403,7 +395,7 @@ html:not(.tutorial-flight) #topHud #homeBtn i.fa-house {font-size:calc(11px * va
 #goalsDialog h3{display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;font-weight:900}
 #goalsDialog h3 b{color:#ffdc88;font-size:15px}
 .relic-grid{position:relative;width:100%;aspect-ratio:1;margin:13px auto 0;isolation:isolate;container-type:inline-size}
-.relic-grid::before{content:"";position:absolute;inset:10% 9% 14%;background:radial-gradient(closest-side,#8d53ca44,#54348c26 72%,transparent)}
+.relic-grid::before{content:"";position:absolute;inset:10% 9% 14%;background:radial-gradient(closest-side,#623aad29,transparent)}
 .relic-track{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ebbe8d73;stroke-width:.35;stroke-dasharray:1.35 1.15}
 .relic-grid .piece{position:absolute;left:var(--x);top:var(--y);width:21%;height:21%;transform:translate(-50%,-50%)}
 .relic-grid .piece canvas{display:block;width:100%;height:auto;margin-bottom:-8%;filter:grayscale(1) brightness(.77)}
@@ -411,18 +403,17 @@ html:not(.tutorial-flight) #topHud #homeBtn i.fa-house {font-size:calc(11px * va
 .relic-grid .piece span{display:block;width:max-content;position:relative;left:50%;transform:translateX(-50%) skewX(-7deg);font:900 clamp(10px,3.9cqw,12.5px)/1.2 Onest,sans-serif;text-transform:uppercase;letter-spacing:-.04em;color:#d4cae7;text-shadow:0 1.4px #51406e,0 2px 2px #10051d}
 .relic-grid .piece.found span{color:#ffce62;text-shadow:0 1.4px #873d29,0 2px 2px #10051d}
 .hat-reward{position:absolute;top:47.5%;left:50%;transform:translate(-50%,-50%);width:45%;display:grid;justify-items:center}
-.hat-reward canvas{width:100%;height:auto;filter:drop-shadow(0 0 10px #e6a5ff88);background:radial-gradient(ellipse,#f3b2ff48,transparent 70%)}
+.hat-reward canvas{width:100%;height:auto;filter:drop-shadow(0 0 10px #c481ff66);background:radial-gradient(ellipse,#f3b2ff48,transparent 70%)}
 .hat-reward svg{width:84%;transform:translateY(-21%);height:auto;overflow:visible;filter:drop-shadow(0 2px 1px #0e0429)}
-@media(prefers-reduced-motion:reduce){
- .goal-target::before,.goal-target i,.goal-target span{animation:none}
-}
+
 #goalsDialog canvas{touch-action:pan-y}
-#goalsDialog button{font-weight:900;width:100%;margin-top:12px;padding:13px 0;border-radius:14px;color:#fff}
+#goalsDialog>.btn-bubo{font-weight:900;width:100%;margin-top:12px;padding:13px 0;border-radius:14px;color:#fff}
 #goalsDialog[open]{display:flex;flex-direction:column;overflow:hidden;padding:0 0 16px}
-.flight-goals-scroll{min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#916ad3 transparent;padding:14px 18px 4px;mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent)}
+.flight-goals-scroll{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#916ad3 transparent;padding:14px 18px 4px;mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent)}
 .flight-goals-scroll.more{--fade:34px}
-#goalsDialog button{flex:none;align-self:center;width:calc(100% - 36px)}
-.goal-target{width:90px;font-size:38px;margin-bottom:1px}
+#goalsDialog>.btn-bubo{flex:none;align-self:center;width:calc(100% - 36px)}
+#goalsDialog{--section-emblem:94px}
+#goalsDialog .goals-close{display:grid;place-items:center;cursor:pointer}
 #goalsDialog h3::before,#goalsDialog h3::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,transparent,#ddbbff9c)}
 #goalsDialog h3::after{transform:rotate(180deg)}
 #goalsDialog h3 b{display:flex;align-items:center;gap:6px;line-height:1.2;padding:3px 9px;border:1px solid #ffc45866;background:#ffb12b15;border-radius:20px;font-variant-numeric:tabular-nums}

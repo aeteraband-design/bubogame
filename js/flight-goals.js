@@ -130,9 +130,13 @@ function showFlightGoals(first=false) {
     if (hp && amount===7) grantWizardHat();
     goalsDialog.style.setProperty('--tone',flightColor(topic));
     goalsDialog.innerHTML=`
-        <div class="flight-goals-scroll"><div class="goal-target" aria-hidden="true">
+        <div class="flight-goals-scroll">
+        <button type="button" class="goals-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
+        <div class="city-compass" aria-hidden="true">
             <i class="fa-solid fa-bullseye"></i>
-            <span>✦</span><span>✦</span><span>✦</span>
+            <span style="left:2%;top:33%;--s:8px;--d:0s">✦</span>
+            <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
+            <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
         </div><div class="goals-kicker">ЦЕЛЬ ПОЛЁТА</div>
         <h2 id="goalsTitle">${topic.name}</h2>
         <div class="goals-pair">
@@ -145,7 +149,7 @@ function showFlightGoals(first=false) {
         <div class="relic-grid">${relicOrbit(f.relics)}
         <div class="hat-reward"><canvas width="320" height="256"></canvas>${wizardLettering()}</div></div></section>`:''}
         </div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
-    goalsDialog.querySelector('button').onclick=()=>goalsDialog.close();
+    goalsDialog.querySelectorAll('button').forEach(button=>button.onclick=()=>goalsDialog.close());
     goalsDialog.showModal();
     const body=goalsDialog.querySelector('.flight-goals-scroll');
     const syncFade=()=>body.classList.toggle('more',body.scrollHeight-body.scrollTop-body.clientHeight>1);

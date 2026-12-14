@@ -3,16 +3,16 @@
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#settingsModal>.glass-panel,#adminModal .adm-panel){
     border-radius:24px!important;
 }
-:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#winWindow,#settingsModal,#adminModal)
-:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back){
+:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goalsDialog,#goWin,#winWindow,#settingsModal,#adminModal)
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.goals-close,.win-x,#closeSettingsBtn,#admClose,.win-back){
     top:var(--win-edge)!important;right:var(--win-right,var(--win-edge))!important;box-sizing:border-box!important;
     width:var(--win-control)!important;height:var(--win-control)!important;min-width:var(--win-control);min-height:var(--win-control);
     border-radius:13px!important;padding:0!important;margin:0!important;
     align-items:center!important;justify-content:center!important;line-height:1!important;
     font-size:var(--win-symbol)!important;
 }
-:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goWin,#winWindow,#settingsModal,#adminModal)
-:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back)>i{
+:is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goalsDialog,#goWin,#winWindow,#settingsModal,#adminModal)
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.goals-close,.win-x,#closeSettingsBtn,#admClose,.win-back)>i{
     line-height:1!important;font-size:var(--win-symbol)!important;display:grid;place-items:center;translate:0 .04em;
 }
 /* Заголовок занимает ту же строку, что и две симметричные кнопки. */
