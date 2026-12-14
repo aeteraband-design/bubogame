@@ -292,14 +292,14 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
     border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); }
 .sk-t.max { border-color: color-mix(in srgb, var(--c) 75%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 30%, transparent); }
 .sk-ring { position: relative; width: 66px; height: 66px; }
-.sk-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sk-ring svg { overflow: visible; position: absolute; inset: 0; width: 100%; height: 100%; }
 .sk-ring .sk-ic { position: absolute; inset: 11px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 18px; color: #fff;
     background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--c) 55%, #fff), var(--c) 60%, color-mix(in srgb, var(--c) 65%, #000)); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent), inset 0 -3px 0 rgba(0, 0, 0, .2); }
 .sk-t:not(.has) .sk-ic { filter: saturate(.55) brightness(.85); }
 .sk-rk { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 2px 6px; border-radius: 7px; font: 900 9.5px/1.1 Onest, sans-serif; color: #fff; white-space: nowrap;
     background: var(--pf-rank,#1d0936); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
 .sk-n { margin-top: 3px; font-weight: 900; font-size: 12.5px; line-height: 1.15; }
-.sk-d { font-weight: 600; font-size: 10.5px; line-height: 1.25; color: var(--pf-caption,rgba(221, 214, 254, .72)); min-height: 26px; display: flex; align-items: center; }
+.sk-d { text-wrap:balance; font-weight: 600; font-size: 10.5px; line-height: 1.25; color: var(--pf-caption,rgba(221, 214, 254, .72)); min-height: 26px; display: flex; align-items: center; }
 .sk-info {position:absolute;top:0;right:0;width:38px;height:38px;display:grid;place-items:center;z-index:1;font-size:16px;color:var(--pf-label,#dfcafa)}
 .sk-info:hover,.sk-info:focus-visible {color:white}
 .sk-value {color:var(--pf-muted,#c1b2de);font-size:10px;font-weight:650;line-height:1.35}

@@ -70,14 +70,14 @@ function syncCityMenu() {
     if (tutorialSession) return;
     const c=CITIES[route.current], count=getTotalCollectedThemes();
     renderTopicChoices(c);
-    const status=route.pending ? (route.prize?'К призу':'Рулетка') : route.records[route.current].best ? 'Пройдена' : 'Карты';
+    const status=route.pending ? (route.prize?'К призу':'Рулетка') : '';
     const key=[route.current,status].join('|');
     if(cityButton.dataset.route!==key) {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);
         cityButton.innerHTML=`<img alt="" width="300" height="162">
             <span class="city-caption"><small>КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
-            <span class="city-score">${status}</span><i class="fa-solid fa-chevron-right"></i>`;
+            ${status ? `<span class="city-score">${status}</span>` : ''}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>`;
         cityPreview(cityButton,route.current);
     }
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');

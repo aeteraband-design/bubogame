@@ -1064,6 +1064,23 @@ function triggerOwlFeatherExplosion() {
 
 function handleRunFailure(reason, opts) {
     if (!gameActive || tutorialSession) return;
+    if (runHelp.breath==='ready') {
+        runHelp.breath='used';
+        cityMarkDamage();
+        lives=maxLives;
+        if (stamina<=0) stamina=maxStamina;
+        invulnerableTime=130;
+        owl.vy=-3.8;
+        updateLivesHUD();
+        updateStaminaHUD();
+        StorageManager.saveLocal();
+        StorageManager.save();
+        triggerTopHUDPop('heart');
+        showFlightBanner('Второе дыхание · '+lives+'/'+maxLives,'fa-heart-pulse','#ff88a5');
+        Haptics.powerup();
+        return;
+    }
+    runHelp=restoreRunHelp({seeker:runHelp.seeker && selectedTopic()!=='hp'});
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;

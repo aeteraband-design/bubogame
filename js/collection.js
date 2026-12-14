@@ -100,6 +100,7 @@ function qzOpenCollection() {
         return `<span class="qc-meter"><i style="width:${n * 100 / total}%"></i></span>`;
     }
     function overview() {
+        root.style.removeProperty('--topic-ink');
         topic = null;
         root.innerHTML = header('Моя коллекция', 'К выбору темы')
             + (played ? `<div class="qc-stats">
@@ -122,11 +123,15 @@ function qzOpenCollection() {
         const lv = qzLevel(q.lvl);
         const text = `<small style="color:${lv.col}">${lv.name}</small>${q.question}${qzPhoto(q,true)}`;
         return `<details><summary>${text}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
-            <div class="qc-answer">${icon('fa-check')} ${q.options[q.correct]}</div>${qzWhy(q)}</details>`;
+            <div class="qc-solution">
+                <div class="qc-answer">${icon('fa-check')}<span>${q.options[q.correct]}</span></div>
+                ${qzWhy(q)}
+            </div></details>`;
     }
 
     function detail() {
         const t = topic;
+        root.style.setProperty('--topic-ink',t.col);
         const rows = t.played;
         const shown = filter ? rows.filter(q => q.lvl === filter) : rows;
         const levels = t.levels.filter(lv => rows.some(q => q.lvl === lv.id));

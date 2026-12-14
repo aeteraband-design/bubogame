@@ -232,7 +232,14 @@ let lives = 3.0;
 let maxLives = ADMIN_CFG.maxLives;
 let startLives = 3.0;   // старые покупки со стартом в 4 сердца действуют до смены дня
 let sixHeartRun = false;   // бонус лавки или рулетки переходит между городами до гибели
+// Помощь действует до потери попытки. Спасение нельзя купить повторно в той же попытке.
+function restoreRunHelp(raw) {
+    return {wings:raw?.wings===true, seeker:raw?.seeker===true,
+        breath:['ready','used'].includes(raw?.breath) ? raw.breath : null};
+}
+let runHelp=restoreRunHelp();
 function loadFlightBonuses(data) {
+    runHelp=restoreRunHelp(data.runHelp);
     if (typeof data.maxStamina === 'number') maxStamina = Math.max(100, data.maxStamina);
     if (typeof data.magicFeathersCaught === 'number') magicFeathersCaught = Math.max(0, data.magicFeathersCaught);
     if (typeof data.featherMaxBonus === 'number') featherMaxBonus = Math.max(0, data.featherMaxBonus);
@@ -270,7 +277,11 @@ function resetRunStamina() {
 }
 // Чем выше сложность, тем быстрее тратятся силы (на Харде — в 2 раза быстрее)
 const STAMINA_DRAIN_BY_LEVEL = [1.0, 1.25, 1.5, 1.75, 2.15, 2.4];   // чем выше сложность, тем быстрее уходят силы (чуть сильнее, чем было)
-function staminaDrainMult() { try { return STAMINA_DRAIN_BY_LEVEL[getDifficultyIndex()] || 1; } catch (e) { return 1; } }
+function staminaDrainMult() {
+    const factor=runHelp.wings && !tutorialSession ? .8 : 1;
+    try { return factor * (STAMINA_DRAIN_BY_LEVEL[getDifficultyIndex()] || 1); }
+    catch (e) { return factor; }
+}
 let invulnerableTime = 0;
 let shieldTime = 0;
 let shieldAppearAnim = 0;
@@ -504,7 +515,7 @@ const StorageManager = {
     saveLocal() {
         try {
             const payload = {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
+                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
@@ -603,7 +614,7 @@ const StorageManager = {
             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
             const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v4');
             await setDoc(progressRef, {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
+                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,

@@ -602,7 +602,7 @@ function resetEntireGame(opts) {
     const o = opts || {};
     attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = failedTopic = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
     if (o.keepCity) stamina = maxStamina;
-    else resetRunStamina();
+    else { resetRunStamina(); runHelp=restoreRunHelp(); }
     sixHeartRun = o.hearts > 0;
     if (sixHeartRun) { maxLives = Math.max(maxLives, 6); lives = o.hearts; }
     else if (o.extraLives > 0) lives = Math.min(maxLives, startLives + o.extraLives);

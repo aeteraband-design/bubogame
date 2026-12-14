@@ -458,9 +458,10 @@ html.menu-pc #startScreen > .menu-logo-wrap {
     html.menu-pc #startScreen > .menu-logo-wrap { padding-block: 38px 0; min-height: 124px; }
 }
 
-/* v0.13.37: лавка листается целиком, как вопросы */
-#shWin { overflow-y: auto !important; overflow-x: hidden !important; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-#shWin::-webkit-scrollbar { display: none; }
+/* Содержимое лавки прокручивается отдельно от нижней кнопки. */
+#shScroll {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:60px 24px}
+#shScroll.more {mask-image:linear-gradient(black calc(100% - 24px),transparent)}
+#shScroll:has(.fit-tabs){scroll-padding-top:108px}
 #shWin .sh-grid { overflow: visible !important; flex: 0 0 auto !important; min-height: auto !important; }
 
 #resetProgressBtn, #restartFromGameOverBtn { display: none !important; }
@@ -612,18 +613,20 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 }
 .attempt-deal .deal-heading, .attempt-deal .deal-deadline {justify-content:space-between}
 .attempt-deal .deal-heading {font-size:17px;font-weight:900}
+.attempt-deal .deal-title {font:900 17px/1.2 Onest,sans-serif;color:#fff}
 .attempt-deal .deal-title i {color:#ffac43;font-size:16px}
-.attempt-deal .deal-heading strong {
+.attempt-deal{position:relative}
+:is(#shWin,#qzWin) .attempt-deal .sh-info{position:absolute;right:2px;top:2px;display:grid;place-items:center;width:34px;height:34px;color:#ffda95;font-size:16px;border-radius:50%;cursor:pointer}
+.attempt-deal .deal-prices strong {
     padding:5px 10px; background:linear-gradient(115deg,#ff4b78,#f44527); border-radius:9px;
     color:white; font-size:16px; font-weight:900; box-shadow:0 3px 12px #fb354b4a,inset 0 1px #ffffff42;
 }
-.attempt-deal .deal-prices {justify-content:center;gap:14px}
-.attempt-deal .deal-prices s {font-size:19px;color:#dac2dc;text-decoration:line-through 2px #ff8092}
-.attempt-deal .deal-prices > i {color:#d698c0;font-size:14px}
+.attempt-deal .deal-prices {justify-content:center;gap:clamp(10px,3.8vw,16px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.attempt-deal .deal-prices s {font-size:19px;color:#d4a9d8;text-decoration:line-through 2px #e6b9db}
 .attempt-deal .deal-prices b {font-weight:900;font-size:30px;color:#ffda69;gap:6px;line-height:1.04}
 .attempt-deal .deal-prices b i {font-size:20px;filter:drop-shadow(0 0 6px #ffa02866)}
 .attempt-deal .deal-deadline {
-    padding-top:9px;border-top:1px solid #ffffff21;color:#f4dff8;font-size:12px;font-weight:650;
+    padding-top:9px;border-top:1px solid #ffffff21;color:#fff;font-size:12px;font-weight:700;
 }
 .attempt-deal .deal-deadline span {color:#ffcb7a;font-size:14px;font-weight:900;gap:6px}
 .attempt-deal .deal-deadline time {min-width:4.7em;text-align:right}

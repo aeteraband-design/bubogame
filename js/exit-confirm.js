@@ -107,7 +107,7 @@
     const quizTrap = () => typeof qzLocksBack === 'function' && qzLocksBack();
 
     function onBack() {
-        const dialog=document.querySelector('dialog.gold-dialog[open]');
+        const dialog=document.querySelector('dialog.gold-dialog[open],dialog.shop-info-modal[open]');
         if(dialog){dialog.close();arm();return;}
         if (window.BuboTutorial?.back()) { arm(); return; }
         // идёт вопрос — назад не работает (js/quiz.js сам возвращает запись)
@@ -138,7 +138,7 @@
 
     // Esc на компьютере — то же, что «назад», только без ухода со страницы
     window.addEventListener('keydown', (e) => {
-        if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog.gold-dialog[open]')) return;
+        if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog.gold-dialog[open],dialog.shop-info-modal[open]')) return;
         if (window.BuboTutorial?.back()) return;
         if (isExitOpen()) { closeExit(true); return; }
         for (const [id, close] of WINDOWS) { if (vis(id)) { if (id === 'quizModal' && quizTrap()) return; try { close(); } catch (er) {} return; } }

@@ -39,9 +39,12 @@ const SHOP_ITEMS = [
     { key: 'hearts', name: '6 жизней', desc: 'До конца попытки', icon: 'fa-heart', col: '#F43F5E', price: 250,
       can() { return canGrantSixHearts() ? '' : 'Уже есть'; },
       buy() { grantHeartBonus('hearts'); } },
-    { key: 'stamina', name: '+20 к запасу сил', desc: 'До конца попытки', icon: 'fa-bolt', col: '#00F0FF', price: 180,
-      can() { return maxStamina < 200 ? '' : 'Максимум'; },
-      buy() { maxStamina = Math.min(200, maxStamina + 20); stamina = maxStamina; } },
+    { key:'wings', name:'Лёгкие крылья', desc:'−20% к расходу сил', icon:'fa-feather', col:'#69DEFF', price:220, help:true,
+      can(){return runHelp.wings?'Активно':'';}, buy(){runHelp.wings=true;} },
+    { key:'seeker', name:'Искатель сокровищ', desc:'Шанс находки ×2', icon:'fa-compass', col:'#FFC652', price:150, help:true,
+      can(){return route.flights.hp.relics===127?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
+    { key:'breath', name:'Второе дыхание', desc:'Вернёт все сердца', icon:'fa-heart-pulse', col:'#CA8AFF', price:420, help:true,
+      can(){return runHelp.breath==='ready'?'Активно':runHelp.breath==='used'?'Уже спасло':'';}, buy(){runHelp.breath='ready';} },
     // эффекты в запас (до 3 каждого): в полёте — кнопкой сбоку, когда нужно
     { key: 'shield', name: 'Щит', desc: 'В запас — включишь в полёте', icon: 'fa-shield-halved', col: '#4ADE80', price: 120, inv: true,
       can() { return invCount('shield') >= INV_MAX ? 'Запас полон' : ''; } },
@@ -97,12 +100,12 @@ function attemptDeal(price, button = '') {
     return `<div class="attempt-deal" data-it="a1" data-price="${price}">
         <div class="deal-heading">
             <span class="deal-title"><i class="fa-solid fa-rotate-right"></i>+1 попытка</span>
-            <strong>−${discount}%</strong>
+            ${shopInfoButton(attemptItem())}
         </div>
         <div class="deal-prices" aria-label="Было ${full}, сейчас ${attemptCostText(price)}">
-            <s>${full}</s><i class="fa-solid fa-arrow-right"></i><b><i class="fa-solid fa-coins"></i>${price}</b>
+            <b>${price}<i class="fa-solid fa-coins"></i></b><strong>−${discount}%</strong><s>${full}</s>
         </div>
-        <div class="deal-deadline">До конца скидки <span><i class="fa-regular fa-clock"></i><time role="timer"></time></span></div>
+        <div class="deal-deadline">До&nbsp;конца скидки <span><i class="fa-regular fa-clock"></i><time role="timer"></time></span></div>
         ${button}
     </div>`;
 }
@@ -112,6 +115,8 @@ function showAttemptClock(root) {
     clearTimeout(attemptClock);
     const el = root.querySelector('.attempt-deal time');
     if (!el) return;
+    const info=el.closest('.attempt-deal').querySelector('.sh-info');
+    info.onclick=e=>{e.stopPropagation();showShopInfo('a1');};
     const end = new Date().setHours(24,0,0,0);
     const tick = () => {
         if (!el.isConnected) return;
@@ -150,7 +155,7 @@ function renderAttemptExit() {
 #openShopBtn.rw-menu-btn.has-c{color:#FFC53D!important;border-color:#FFC53D!important;box-shadow:0 0 12px rgba(255,197,61,.45)!important}
 #shopModal{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(20,3,38,.25);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
 #shopModal.hidden{display:none}
-#shWin{position:relative;width:100%;max-width:380px;max-height:100%;overflow:hidden;border-radius:28px;padding:18px 16px;display:flex;flex-direction:column;gap:16px;font-family:Onest,sans-serif;color:#fff;
+#shWin{position:relative;width:100%;max-width:380px;max-height:100%;overflow:hidden;border-radius:28px;padding:0 0 18px;display:flex;flex-direction:column;gap:12px;font-family:Onest,sans-serif;color:#fff;
  background:radial-gradient(110% 45% at 50% -8%,rgba(255,197,61,.2),transparent 62%),radial-gradient(80% 40% at 0% 105%,rgba(45,212,191,.13),transparent 60%),rgba(29,9,54,.97);border:1.5px solid rgba(255,197,61,.35);box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #shWin .sh-top{display:grid;grid-template-columns:1fr;justify-items:center;align-items:start;gap:6px}
 :is(#shWin,#qzWin) .sh-coins{justify-self:start;position:relative;overflow:hidden;height:40px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 13px 0 11px;border-radius:13px;line-height:1;background:rgba(29,9,54,.78);border:1px solid rgba(255,197,61,.6);box-shadow:0 0 12px rgba(255,197,61,.25),0 6px 14px rgba(0,0,0,.3);font:900 16px/1 Onest,sans-serif;color:#FFD66B}
@@ -189,9 +194,27 @@ function renderAttemptExit() {
 #shWin #shGrid .sh-it{grid-column:span 2;min-width:0;padding:13px 7px 7px;gap:5px}
 #shWin #shGrid .sh-it:nth-child(3n+1):last-child{grid-column:3/span 2}
 #shWin #shGrid .sh-it:nth-child(3n+1):nth-last-child(2){grid-column:2/span 2}
-#shWin #shGrid.help:has(.attempt-deal){grid-auto-rows:auto}
+#shWin #shGrid.help{grid-auto-rows:auto}
+#shWin .sh-info{position:absolute;right:0;top:0;width:26px;height:26px;display:grid;place-items:center;z-index:2;color:color-mix(in srgb,var(--c,#bf99ff) 55%,white);font-size:13px;cursor:pointer;border-radius:50%}
+#shWin .sh-info:active{transform:scale(.92)}
+#shWin .sh-buy.no{overflow-wrap:anywhere}
+#shWin .fit-entry{position:relative;display:grid;min-width:0}
+#shWin .fit-entry .sh-info{top:auto;bottom:0;width:23px;height:23px;font-size:12px}
+#shWin .fit-entry .fit-item span{padding-right:14px}
+.shop-info-modal{box-sizing:border-box;margin:auto;width:min(330px,92vw);max-height:92dvh;overflow:hidden;padding:0 18px 16px;border:1px solid #ae82f87a;border-radius:24px;color:white;text-align:center;background:radial-gradient(ellipse 85% 140px at 50% 0,color-mix(in srgb,var(--tone) 23%,#190731),#190731);font-family:Onest,sans-serif}
+.shop-info-modal::backdrop{background:#09031aba;backdrop-filter:blur(6px)}
+.shop-info-modal[open]{display:flex;flex-direction:column;--section-emblem:106px;--accent:color-mix(in srgb,var(--tone) 64%,white)}
+.shop-info-modal .sh-info-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 0 2px;scrollbar-width:thin}
+.shop-info-modal .sh-info-body.more{mask-image:linear-gradient(black calc(100% - 28px),transparent)}
+.shop-info-modal .city-compass span{color:var(--accent);text-shadow:0 0 7px var(--tone)}
+.shop-info-modal h2{margin:4px 0 8px;font-size:20px;font-weight:900}
+.shop-info-modal p{font-size:14px;line-height:1.5;color:#e5dbff;font-weight:600;text-wrap:pretty}
+.shop-info-modal button{flex:none;width:100%;margin-top:16px;padding:12px;border-radius:14px;font-weight:900}
 #shWin #shGrid.help .attempt-deal{grid-column:1/-1}
-#shWin #shGrid.help:has(.attempt-deal) .sh-it{grid-column:span 2}
+#shWin #shGrid.help:has(.attempt-deal) .sh-it{padding-top:9px;gap:3px}
+#shWin #shGrid.help:has(.attempt-deal) .sh-summary{min-height:54px}
+#shScroll{position:relative;display:flex;flex-direction:column;gap:12px;padding:18px 16px 12px;margin-bottom:-12px}
+#shWin #shGrid.help:has(.attempt-deal) .sh-it:nth-last-child(2){grid-column:2/span 2}
 #shWin .sh-summary{display:grid;align-content:center;min-height:59px;gap:4px;text-wrap:balance}
 #shWin .sh-nm{font:900 12px/1.2 Onest,sans-serif}
 #shWin .sh-ds{font:600 10.5px/1.25 Onest,sans-serif;color:rgba(221,214,254,.8)}
@@ -208,10 +231,10 @@ function renderAttemptExit() {
  #shWin #shGrid .sh-ds b span{display:block}
  #shWin #shGrid .sh-buy{font-size:11px}
 }
-#shWin>*:not(.sh-grid){flex-shrink:0}
+#shScroll>*{flex-shrink:0}
 #shWin .sh-earn.gone{display:none}
 #shWin .sh-earn b{color:#ff9f31;font-weight:850}
-#shWin .sh-earn .sh-ex{position:absolute;top:-8px;right:-8px;width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#2a0f4d;border:1px solid rgba(255,255,255,.14);color:rgba(233,213,255,.75);font-size:10px;cursor:pointer}
+#shWin .sh-earn .sh-ex{position:absolute;top:-8px;right:-8px;width:22px;height:22px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:50%;background:#182448;border:1px solid #38bdf87a;color:#99e1ff;font-size:10px;cursor:pointer}
 #shWin .sh-earn .sh-go i{margin-left:5px}
 @media(max-width:365px){
     #shWin #shEarn{gap:5px;padding-inline:6px}
@@ -246,6 +269,7 @@ function renderAttemptExit() {
 #shWin .sh-buy:active{transform:scale(.94)}
 #shWin .sh-buy.sure{background:linear-gradient(180deg,#4ADE80,#16A34A);color:#fff;border-color:#BBF7D0;box-shadow:0 0 12px rgba(34,197,94,.55)}
 #shWin .sh-buy.no{cursor:default;font-size:10.5px;color:rgba(255,255,255,.6);background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.15);box-shadow:none}
+#shWin .sh-buy.active-help{color:#a0f4ce;border-color:#50d49f5c;background:#12554761}
 #shWin .sh-buy.no .sh-coin{filter:grayscale(1);opacity:.6}
 #shWin .sh-buy.own{cursor:default;color:#BBF7D0;background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.5);box-shadow:none;font-size:10.5px}
 #shWin .sh-it.bought{animation:shBought .7s ease}
@@ -254,6 +278,7 @@ function renderAttemptExit() {
 #shWin .sh-earn>i{color:#38BDF8;font-size:18px;flex:0 0 22px;text-align:center}
 #shWin .sh-earn span{flex:1;min-width:0;font-weight:700;font-size:12px;line-height:1.3;color:#DDD6FE}
 #shWin .sh-earn .sh-go{flex:0 0 auto;display:flex;align-items:center;padding:9px 12px;border-radius:11px;font-weight:900;font-size:11px;letter-spacing:.04em;color:#fff;background:rgba(56,189,248,.24);border:1px solid rgba(56,189,248,.65);cursor:pointer;white-space:nowrap}
+#shWin .sh-foot{flex:none;padding-inline:16px}
 #shWin .sh-back{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;border-radius:16px;font-weight:900;font-size:12px;letter-spacing:.06em;color:#fff;cursor:pointer;background:rgba(45,14,82,.9);border:1px solid rgba(168,85,247,.5)}
 #shWin .sh-back i{color:#FE7600}
 #shWin .sh-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,0);margin-top:-15px;padding:0 6px;border-radius:12px;font:800 11px/28px Onest,sans-serif;white-space:nowrap;background:rgba(22,101,52,.95);border:1px solid #4ADE80;box-shadow:0 0 18px rgba(34,197,94,.5);pointer-events:none;animation:shToast 1.8s ease forwards;z-index:3}
@@ -266,31 +291,84 @@ function renderAttemptExit() {
 })();
 
 const SHOP_GROUPS = [
-    { name: 'Помощь', color: '#ff77ad', icon: 'fa-heart', keys: ['a1', 'life', 'hearts', 'stamina'] },
+    { name: 'Помощь', color: '#ff77ad', icon: 'fa-heart', keys: ['a1', 'life', 'hearts', 'wings', 'seeker', 'breath'] },
     { name: 'В запас', color: '#ffcf59', icon: 'fa-box-open', keys: ['spin', 'shield', 'speed', 'slow', 'shazam'] },
     { name: 'Облик', color: '#c084fc', icon: 'fa-shirt', fitting: true, keys: [] }
 ];
 let shRoot = null, shSure = null, shSureT = 0, shGroup = 0;
+const SHOP_INFO = {
+    a1:'Добавляет одну попытку на сегодня. Она пригодится, когда закончатся сердца.',
+    life:'Добавляет одно сердце, пока есть пустые. Между попытками добавляет сердце к стартовому запасу.',
+    hearts:'Заполняет все шесть сердец и повышает максимум до шести на эту попытку.',
+    wings:'На полёт и взмахи уходит на 20% меньше сил до конца попытки. Разовые штрафы за препятствия остаются прежними.',
+    seeker:'В теме «Гарри Поттер» вдвое повышает шанс встретить недостающий артефакт. Действует до потери попытки в этой теме или завершения коллекции. В других темах не расходуется.',
+    breath:'При потере последнего сердца восстановит все сердца. Ты продолжишь полёт с купленными усилениями и сохранишь попытку. Сработает один раз за попытку.',
+    spin:'Добавляет одно вращение в запас золотой рулетки. Открой рулетку в меню и выбери «Золотая».',
+    shield:'Защищает от урона на время действия. Щит не разрезает паутину.',
+    speed:'На время ускоряет полёт. Препятствия по-прежнему опасны.',
+    slow:'Ненадолго замедляет полёт, чтобы было проще пройти сложный участок.',
+    shazam:'Позволяет пролетать сквозь препятствия, разрезает паутину и притягивает значки. До конца действия вернись в проём.'
+};
+function shopInfoButton(it,look=false) {
+    return `<button type="button" class="sh-info" data-info="${look?'look:':''}${it.key||it.id}" aria-label="Подробнее о товаре «${it.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
+}
+function showShopInfo(key) {
+    const look=key.startsWith('look:');
+    const it=look ? LOOKS[fitSlot].find(item=>item.id===key.slice(5)) : SHOP_ITEMS.find(item=>item.key===key);
+    if (!it) return;
+    if (shSure) {clearTimeout(shSureT);shSure=null;shopRender();}
+    if (look && fitConfirm) {fitConfirm='';shopRender();}
+    const d=document.createElement('dialog');
+    d.className='shop-info-modal';
+    d.setAttribute('aria-labelledby','shopInfoTitle');
+    d.style.setProperty('--tone',it.col||it.colors?.[0]||'#cca6ff');
+    const note=look ? (ownsLook(pfGet(),it)?'Уже в гардеробе.':lookLock(it)||'После покупки останется в гардеробе навсегда.')+' Меняет внешний вид совы и не влияет на полёт.'
+        : SHOP_INFO[key]+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
+    d.innerHTML=`<div class="sh-info-body">${windowEmblem(look?LOOK_ICONS[fitSlot]:it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
+    d.querySelector('h2').textContent=shopText(it.name);
+    const offer=key==='a1' && attemptPrice()<it.price;
+    d.querySelector('p').textContent=shopText(note+(offer?' Скидка действует до полуночи. После покупки следующая скидка возможна через семь дней.':''));
+    d.querySelector('button').onclick=()=>d.close();
+    d.onpointerdown=e=>e.stopPropagation();
+    d.onkeydown=e=>e.stopPropagation();
+    d.onclick=e=>{e.stopPropagation();if(e.target===d)d.close();};
+    const body=d.querySelector(".sh-info-body");
+    const fade=()=>body.classList.toggle("more",body.scrollHeight-body.scrollTop-body.clientHeight>1);
+    const resize=new ResizeObserver(fade);
+    body.onscroll=fade;
+    d.onclose=()=>{resize.disconnect();d.remove();};
+    document.body.append(d);
+    d.showModal();
+    resize.observe(body);
+    fade();
+}
 function shopBuild() {
     if (shRoot) return shRoot;
     const host = document.getElementById('gameContainer') || document.body;
     shRoot = document.createElement('div'); shRoot.id = 'shopModal'; shRoot.className = 'hidden';
     const tw = [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="sh-tw" style="left:calc(${50 + x * 100 / 106}% - ${s / 2}px);top:calc(${50 + y * 100 / 106}% - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
-    shRoot.innerHTML = `<div id="shWin">
+    shRoot.innerHTML = `<div id="shWin"><div id="shScroll">
         <div class="sh-top">${coinBadge("shCoins")}
             <div class="sh-emb"><div class="sh-glow"></div><div class="sh-ring"></div><div class="sh-core"><i class="fa-solid fa-store"></i></div>${tw}</div></div>
         <button type="button" class="sh-x" data-sh="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
         <div class="sh-title"><b>ЛАВКА</b><span>Помощь в полёте и образы для совы</span></div>
         <div class="ru-nav"><div id="shTabs" class="sh-tabs ru-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" class="ru-tab" style="--c:${group.color}" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div></div>
         <div class="sh-grid" id="shGrid"></div>
-        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span><b>Заработать</b> монеты<br>за ответы на вопросы</span><button type="button" class="sh-go" data-sh="quiz">ПЕРЕЙТИ<i class="fa-solid fa-arrow-right"></i></button><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
-        <div class="sh-foot">
+        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span><b>Заработать</b> монеты<br>за&nbsp;ответы на&nbsp;вопросы</span><button type="button" class="sh-go" data-sh="quiz">ПЕРЕЙТИ<i class="fa-solid fa-arrow-right"></i></button><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
+        </div><div class="sh-foot">
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;
     host.appendChild(shRoot);
+    const scroll=shRoot.querySelector('#shScroll');
+    const syncFade=()=>scroll.classList.toggle('more',scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight>1);
+    scroll.addEventListener('scroll',syncFade,{passive:true});
+    const layout=new ResizeObserver(syncFade);
+    for(const node of [scroll,...scroll.children]) layout.observe(node);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => shRoot.addEventListener(ev, (e) => e.stopPropagation()));
     shRoot.addEventListener('click', (e) => {
         if (e.target === shRoot) { closeShop(); return; }
+        const info=e.target.closest('[data-info]');
+        if (info) {showShopInfo(info.dataset.info);return;}
         const tab = e.target.closest('[data-group]');
         if (tab) {
             clearTimeout(shSureT);
@@ -319,7 +397,7 @@ function shopBuild() {
 // окно на всю высоту, если товары не помещаются: тогда список листается, а скрыли подсказку — список дотягивается до низа
 function shopFit() {
     const w = document.getElementById('shWin'); if (!w || !shRoot) return;
-    w.classList.remove('full');   // листается всё окно целиком (как в вопросах): эмблема, монеты и крестик уезжают вверх
+    w.classList.remove('full');
 }
 function shopEarnVisibility() {
     const earn = document.getElementById('shEarn');
@@ -327,6 +405,10 @@ function shopEarnVisibility() {
     let hidden = false;
     try { hidden = BuboStorage.getItem('bubo_shop_earn_hidden') === '1'; } catch {}
     earn.classList.toggle('gone', hidden || !quizDayLeft());
+}
+// Для обычного текста карточек, до вставки разметки.
+function shopText(text) {
+    return text.replace(/(^|\s)(в|во|к|ко|о|об|от|до|за|на|по|с|со|у|из|для|под|над|без|при|про|через) +/gi,'$1$2\u00a0');
 }
 function shopRender() {
     clearTimeout(attemptClock);
@@ -347,7 +429,7 @@ function shopRender() {
         const why = it.can ? it.can() : (it.pend && pend[it.key] ? 'own' : '');
         let btn;
         if (why === 'own') btn = `<div class="sh-buy own"><i class="fa-solid fa-check"></i>Ждёт полёта</div>`;
-        else if (why) btn = `<div class="sh-buy no">${why}</div>`;
+        else if (why) btn = `<div class="sh-buy no${it.help && why==='Активно'?' active-help':''}">${why}</div>`;
         else if (c < price) btn = `<div class="sh-buy no"><i class="fa-solid fa-coins sh-cg"></i><span class="sh-price">${price}</span></div>`;
         else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}">КУПИТЬ?</button>`;
         else btn = `<button type="button" class="sh-buy" data-sh="${it.key}"><i class="fa-solid fa-coins sh-cg"></i><span class="sh-price">${price}</span></button>`;
@@ -357,9 +439,9 @@ function shopRender() {
             return attemptDeal(price, action);
         }
         const desc = it.key === 'life' && lives <= 0.5 ? 'К началу новой попытки' : it.desc;
-        const ds = it.inv ? `<b>В запасе <span>${invCount(it.key)} из ${INV_MAX}</span></b>`
-            : key === 'spin' ? `<b>В запасе <span>${goldCount()} из ${goldLimit()}</span></b>` : desc;
-        return `<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}"><div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${it.name}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
+        const ds = it.inv ? `<b>В&nbsp;запасе <span>${invCount(it.key)} из&nbsp;${INV_MAX}</span></b>`
+            : key === 'spin' ? `<b>В&nbsp;запасе <span>${goldCount()} из&nbsp;${goldLimit()}</span></b>` : shopText(desc);
+        return `<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}">${shopInfoButton(it)}<div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${shopText(it.name)}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
     }).join('');
     showAttemptClock(shRoot);
 }
@@ -394,6 +476,19 @@ function shopTap(key, button) {
             return;
         }
         shopSyncBtn();
+    } else if (it.help) {
+        const previous=restoreRunHelp(runHelp);
+        try {
+            BuboStorage.setItem(COINS_KEY,String(c-price));
+            it.buy();
+            if (!StorageManager.saveLocal()) throw new Error('Не удалось сохранить помощь');
+        } catch {
+            runHelp=previous;
+            coinsSet(c);
+            shopRender();
+            return;
+        }
+        shopSyncBtn();
     } else if (key === 'spin') {
         // Кошелёк и запас хранятся отдельно. При ошибке записи отменяем покупку.
         const stock = goldMonth().stock;
@@ -412,7 +507,7 @@ function shopTap(key, button) {
     } else coinsSet(c - price);
     if (it.inv) invAdd(it.key);
     else if (it.pend) { const p = shopPend(); p[it.key] = 1; shopSetPend(p); }
-    else if (key !== 'spin') { try { it.buy(); } catch (e) {} }
+    else if (key !== 'spin' && !it.help) { try { it.buy(); } catch (e) {} }
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     shopRender();
@@ -433,7 +528,7 @@ function openShop(e, group = 0) {
     if (e) e.stopPropagation();
     try { AudioFX.resume(); } catch (er) {}
     shopBuild(); clearTimeout(shSureT); shGroup = group; shSure = null; resetFitting(); shopRender();
-    try { const w = document.getElementById('shWin'); if (w) w.scrollTop = 0; } catch (er) {}
+    try { const w = document.getElementById('shScroll'); if (w) w.scrollTop = 0; } catch (er) {}
     shRoot.classList.remove('hidden');
     shopFit();
     try { AudioFX.setMode('shop', { fade: true }); } catch (er) {}

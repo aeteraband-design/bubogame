@@ -23,7 +23,7 @@ function flightGoalToken() {
     const queued = type=>items.some(it=>it.type===type && !it.collected && it.x>owl.x);
     if (collected.rounds<ROUND_GOAL && !queued('round') &&
         (collected.turnClock>=76 || collected.question===FLIGHT_GOAL && collected.turnClock>=7)) return 'round';
-    if (selectedTopic()==='hp' && collected.relics!==127 && relicClock>=52 && Math.random()<.045) {
+    if (selectedTopic()==='hp' && collected.relics!==127 && relicClock>=52 && Math.random()<(runHelp.seeker ? .09 : .045)) {
         const pool=flightRelics.map((_,i)=>i).filter(i=>!(collected.relics & (1<<i)) && !queued('relic'+i));
         if (pool.length) return 'relic'+pool[Math.floor(Math.random()*pool.length)];
     }
@@ -42,7 +42,7 @@ function collectFlightExtra(it) {
         const bit=1<<Number(it.type.slice(5));
         collected.relics|=bit;
         const full=collected.relics===127;
-        if (full) grantWizardHat();
+        if (full) { runHelp.seeker=false; grantWizardHat(); }
         it.pendingFX={target:'relic',text:'',color:cat.color,icon:'fa-gem'};
         showFlightBanner(full?'Волшебная шляпа в гардеробе':cat.name+' · '+relicCount(collected)+'/7',full?'fa-hat-wizard':cat.faClass,cat.color);
     }
@@ -122,29 +122,39 @@ function animateCollection(body) {
     paint(performance.now());
 }
 const goalsDialog=document.getElementById('goalsDialog');
+function windowEmblem(icon) {
+    return `<div class="city-compass" aria-hidden="true">
+            <i class="fa-solid ${icon}"></i>
+            <span style="left:2%;top:33%;--s:8px;--d:0s">✦</span>
+            <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
+            <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
+        </div>`;
+}
+function flightPrizeText(id) {
+    const n=qzBankReady ? qzCollectionData().topics.get(id)?.next : QUIZ_REWARD;
+    if (n===0) return 'Все вопросы по&nbsp;этой теме открыты';
+    if (!n) return 'После финиша откроются вопросы по&nbsp;этой теме';
+    const word=ruPlural(n,['вопрос','вопроса','вопросов']);
+    return `После финиша ${n===1?'откроется':'откроются'} ${n}&nbsp;${word} по&nbsp;этой теме`;
+}
 function showFlightGoals(first=false) {
     if (tutorialSession || goalsDialog.open) return;
     if (gameActive && !flightHeld) holdFlight(true);
     const f=topicFlight(), topic=qzTheme(selectedTopic()), hp=topic.id==='hp';
     const amount=relicCount(f);
     if (hp && amount===7) grantWizardHat();
+    goalsDialog.dataset.topic=topic.id;
     goalsDialog.style.setProperty('--tone',flightColor(topic));
     goalsDialog.innerHTML=`
         <div class="flight-goals-scroll">
         <button type="button" class="goals-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-        <div class="city-compass" aria-hidden="true">
-            <i class="fa-solid fa-bullseye"></i>
-            <span style="left:2%;top:33%;--s:8px;--d:0s">✦</span>
-            <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
-            <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
-        </div><div class="goals-kicker">ЦЕЛЬ ПОЛЁТА</div>
+        ${windowEmblem('fa-bullseye')}<div class="goals-kicker">ЦЕЛЬ ПОЛЁТА</div>
         <h2 id="goalsTitle">${topic.name}</h2>
         <div class="goals-pair">
             <div><i class="fa-solid ${topic.icon}"></i><b>${f.rounds}<span>/7</span></b>Туры</div>
             <div><i class="fa-solid fa-circle-question"></i><b>${f.question}<span>/70</span></b>Вопросы</div>
         </div>
-        <p>Собери 7&nbsp;значков темы с&nbsp;искрами и&nbsp;70&nbsp;знаков вопроса.</p>
-        <div class="goals-prize"><i class="fa-solid fa-comments"></i> До&nbsp;20 новых вопросов за&nbsp;финиш</div>
+        <div class="goals-prize"><i class="fa-solid fa-comments"></i> <span>${flightPrizeText(topic.id)}</span></div>
         ${hp?`<section><h3>Коллекция <b><i class="fa-solid fa-gem" aria-hidden="true"></i>${amount}/7</b></h3>
         <div class="relic-grid">${relicOrbit(f.relics)}
         <div class="hat-reward"><canvas width="320" height="256"></canvas>${wizardLettering()}</div></div></section>`:''}
@@ -158,6 +168,12 @@ function showFlightGoals(first=false) {
     resize.observe(body);
     syncFade();
     goalsDialog.addEventListener('close',()=>resize.disconnect(),{once:true});
+    if (!qzBankReady) qzLoadBank().then(()=>{
+        if (body.isConnected && goalsDialog.open) {
+            body.querySelector('.goals-prize span').innerHTML=flightPrizeText(topic.id);
+            syncFade();
+        }
+    }).catch(()=>{});
     if (hp) animateCollection(body);
     if (first) { f.goalsSeen=true; StorageManager.save(); }
 }

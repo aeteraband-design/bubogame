@@ -7,7 +7,7 @@
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#pwWin', c: '#FFC53D' },
         { s: '#pfWin', c: '#C084FC', themed:true },
-        { s: '#shWin', c: '#FFC53D' },
+        { s: '#shScroll', f: '#shWin', c: '#C799FF', fitBorder:true },
         { s: '#rlWin', c: '#FE7600', fitBorder: true },
         { s: '#rwWindow', c: '#F472B6', themed:true },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },

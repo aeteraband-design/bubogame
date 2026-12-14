@@ -58,12 +58,12 @@ const PF_SK_COST = {
 const PF_SHORTER = [0, 5, 10, 15, 20, 30];
 function pfExtraPortions(k, r) { return r < 3 ? 0 : (k === 'drunk' && r >= 5 ? 2 : 1); }
 const PF_SK = [
-    { k: 'cold', tier: 'minor', name: 'Стойкость', icon: 'fa-shield-heart', col: '#7DD3FC', short: 'Особые угощения всех карт', step: 'эффекты короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `эффекты −${PF_SHORTER[r]}%` },
-    { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Опьянение от напитков', step: 'опьянение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `опьянение −${PF_SHORTER[r]}%` },
+    { k: 'cold', tier: 'minor', name: 'Стойкость', icon: 'fa-shield-heart', col: '#7DD3FC', short: 'Особые угощения всех\u00a0карт', step: 'эффекты короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `эффекты −${PF_SHORTER[r]}%` },
+    { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Опьянение от\u00a0напитков', step: 'опьянение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `опьянение −${PF_SHORTER[r]}%` },
     { k: 'food', tier: 'minor', name: 'Крепкий желудок', icon: 'fa-burger', col: '#FB923C', short: 'Переедание', step: 'переедание короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `переедание −${PF_SHORTER[r]}%` },
     { k: 'stam', tier: 'major', name: 'Выносливость', icon: 'fa-feather-pointed', col: '#22D3EE', short: 'Силы тратятся медленнее', step: 'Силы в полёте тратятся на 4% медленнее за ступень.', fx: r => `расход сил −${r * 4}%` },
     { k: 'shield', tier: 'major', name: 'Крепкий щит', icon: 'fa-shield-halved', col: '#4ADE80', short: 'Щит держится дольше', step: 'Щит держится на 1 секунду дольше за ступень.', fx: r => `щит +${r} с` },
-    { k: 'coins', tier: 'major', name: 'Монетный нюх', icon: 'fa-coins', col: '#FFC53D', short: 'Больше монет в полёте', step: 'Каждая ступень даёт на 4% больше монет при подборе значка монет.', fx: r => `монеты +${r * 4}%` }
+    { k: 'coins', tier: 'major', name: 'Монетный нюх', icon: 'fa-coins', col: '#FFC53D', short: 'Больше монет в\u00a0полёте', step: 'Каждая ступень даёт на 4% больше монет при подборе значка монет.', fx: r => `монеты +${r * 4}%` }
 ];
 function pfSkCost(s, r) { const c = PF_SK_COST[s.tier]; return { level: c.levels[r], pts: c.pts[r], coins: c.coins[r] }; }
 // v4 сохраняет опыт, покупки и остаток очков. За новые уровни при переносе

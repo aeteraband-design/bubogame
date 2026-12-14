@@ -393,3 +393,9 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 @media(max-width:365px){
     #shWin #shTabs button,#pfWin #goalTabs button{font-size:11.5px;gap:4px}
 }
+
+/* Рамка и кнопки навигации на тёмном фоне лавки и вопросов. */
+#shopModal #shWin,#quizModal #qzWin{border-color:#a878f561!important}
+#shopModal #shWin .sh-x,#quizModal #qzWin :is(.qz-x,.win-back){
+    color:#e0cafa!important;background:#ffffff0e!important;border-color:#c49af843!important
+}

@@ -642,9 +642,9 @@ function renderFitting(g) {
         const owned = ownsLook(p,it);
         const status = owned ? (it.id===owlLook[fitSlot].id ? 'Надето' : 'Моё')
             : it.annual ? 'За год' : it.goal ? 'Награда' : coin + ' ' + pfFmt(it.price);
-        return `<button class="fit-item" data-fit="${it.id}" aria-pressed="${it.id===fitting[fitSlot].id}">
+        return `<div class="fit-entry"><button class="fit-item" data-fit="${it.id}" aria-pressed="${it.id===fitting[fitSlot].id}">
             ${!owned && lookLock(it) ? '<i class="fa-solid fa-lock"></i>' : ''}<canvas width="160" height="132"></canvas>
-            <b>${it.name}</b><span>${status}</span></button>`;
+            <b>${it.name}</b><span>${status}</span></button>${shopInfoButton(it,true)}</div>`;
     }).join('');
     g.innerHTML = `<div class="fit-stage" style="--glow:${fitting.plumage.colors[0]}55"><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="312" aria-label="Примерка"></canvas>
         <span>${Object.keys(fitting).filter(k=>k==='plumage'||fitting[k]!==WARDROBE[k][0]).map(k=>fitting[k].name).join(' · ')}</span></div>

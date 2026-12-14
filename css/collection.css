@@ -48,12 +48,18 @@
 .qc details {background:#0d072695;border:1px solid var(--line);border-radius:14px;line-height:1.45}
 .qc summary {padding:12px;list-style:none;border-radius:14px}
 .qc summary::-webkit-details-marker {display:none}
-.qc details small {display:block;font-weight:800;font-size:11px;margin-bottom:5px}
+.qc summary small {display:block;font-weight:800;font-size:11px;margin-bottom:5px}
 .qc-hint,.qc-answer {margin-top:8px;font-size:11px;color:var(--muted);font-weight:700}
 .qc-hint i,.qc-answer i {margin-right:3px}
 .qc summary .qc-hint {color:var(--blue)}
 .qc details[open] .qc-hint {display:none}
-.qc-answer {margin:0 12px 12px;padding-top:9px;border-top:1px solid var(--line);color:#89f1b3;font-size:13px}
+.qc details[open]{border-color:color-mix(in srgb,var(--topic-ink,#ac82fb) 43%,transparent)}
+.qc .qc-solution{margin:0 12px;padding:10px 0 13px;border-top:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+.qc .qc-answer{display:flex;align-items:baseline;gap:7px;margin:0;color:#89f1b3;font:800 14px/1.35 Onest,sans-serif}
+.qc .qc-answer i{margin:0;font-size:12px}
+.qc .qp-why{margin:6px 0 0;text-align:left;text-wrap:pretty;color:#e3daf5;font:550 13px/1.48 Onest,sans-serif}
+.qc .qp-why small{margin:9px 0 0;font-size:11px;line-height:1.4}
+.qc h2:has(span){color:color-mix(in srgb,var(--topic-ink,#b4cfff) 50%,white)}
 .qc-empty {text-wrap:balance;line-height:1.55;padding:22px 10px;border-radius:14px;text-align:center;color:var(--muted);background:#10072469}
 .qc-empty i {display:block;margin-bottom:12px;font-size:28px;color:var(--blue)}
 @media (hover:hover) {
