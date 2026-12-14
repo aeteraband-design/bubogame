@@ -40,7 +40,7 @@ const HAIR_COLORS = {
     ice:  ['Лёд','#19d9f4','#92faff','#2654cc','#042749'],
     lilac:['Сирень','#a166ff','#efd1ff','#5818ba','#270950'],
     rose: ['Роза','#ff61af','#ffcfed','#a1156e','#470e35'],
-    silver:['Серебро','#c6d6f7','#ffffff','#596295','#292929']
+    silver:['Серебро','#d2d2d2','#ffffff','#818181','#494949']
 };
 const WARDROBE = {
     hair:[
