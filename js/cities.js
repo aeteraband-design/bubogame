@@ -28,7 +28,7 @@ function freshRoute() {
     return {
         layout:3, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
-        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0]}])),
+        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,rounds:0,turnClock:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0]}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
@@ -109,7 +109,13 @@ function loadRoute(data) {
             if(f.sky && Number.isInteger(f.sky.wins) && typeof f.sky.zeppelin==='boolean'){
                 next.sky={wins:f.sky.wins,seen:f.sky.seen & ((1<<DIFF_LEVELS.length)-1),zeppelin:f.sky.zeppelin};
             }
-            next.question=Math.max(0,Math.min(FLIGHT_GOAL,f.question|0));
+            const legacy = f.rounds == null;
+            next.question=Math.max(0,Math.min(FLIGHT_GOAL,legacy ? Math.floor((f.question|0)*70/24) : f.question|0));
+            next.rounds=legacy ? Math.floor(next.question/10) : Math.max(0,Math.min(7,f.rounds|0));
+            next.turnClock=Math.min(90,Math.max(0,Number(f.turnClock)||0));
+            next.goalsSeen=!!f.goalsSeen;
+            next.relics=id==='hp' ? (f.relics|0)&127 : 0;
+            next.oldWins=legacy ? next.wins : Math.min(next.wins,Math.max(0,f.oldWins|0));
             next.run=[1,2,3].includes(f.run)?f.run:3;
             next.points=FlightScore.restore(f.points,next.question);
             next.bestScore=next.wins ? Math.min(FlightScore.max,Math.max(0,f.bestScore|0)) : 0;
@@ -117,7 +123,7 @@ function loadRoute(data) {
             next.newOutfit=!!(prev.pending && f.newOutfit);
             const h=f.hazard;
             if (Array.isArray(h?.plan) && h.plan.length<=12 && h.plan.every(p=>
-                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
+                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL+ROUND_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
         }
     } else migrateOldRoute(prev,data);
     route.gold=goldRestore(prev?.gold);
@@ -136,7 +142,7 @@ function loadRoute(data) {
     route.history=Array.isArray(prev?.history)?prev.history.map(parseWin).filter(Boolean):[];
     route.draw=parseWin(prev?.draw);
     collected=topicFlight();
-    hasWonGame=collected.question===FLIGHT_GOAL && collected.wins>0;
+    hasWonGame=flightComplete(collected) && collected.wins>0;
     if (route.pending && !route.gold.pending && !route.prize && !route.draw) rouletteSpins=Math.max(1,rouletteSpins);
     if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
 }
@@ -154,6 +160,7 @@ function applyCityTopics() {
     const topic=qzTheme(selectedTopic());
     // Цвет темы объединяет знак на пути, свечение, эффект подбора и счётчик.
     CATEGORIES.question.color=flightColor(topic);
+    configureFlightIcons(topic);
     document.getElementById('flightTopic').style.setProperty('--topic',flightColor(topic));
     document.getElementById('flightTopicName').textContent=topic.name;
     document.getElementById('flightTopicIcon').className='fa-solid '+topic.icon;
@@ -167,7 +174,7 @@ function cityMarkDamage(lostAttempt=false) {
     f.run=Math.min(f.run,lostAttempt?1:2);
 }
 function cityFinish() {
-    if (route.pending || hasWonGame || tutorialSession || collected.question!==FLIGHT_GOAL) return;
+    if (route.pending || hasWonGame || tutorialSession || !flightComplete(collected)) return;
     const f=topicFlight(), city=route.records[route.current];
     const {total,stars}=FlightScore.result(f);
     f.bestScore=Math.max(f.bestScore,total);
@@ -201,7 +208,7 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
         route.current=i;
         route.selected[i]=topic;
         collected=topicFlight();
-        hasWonGame=collected.question===FLIGHT_GOAL && collected.wins>0;
+        hasWonGame=flightComplete(collected) && collected.wins>0;
         isFlightPaused = false;
         pausedSnapshot = null;
         if (typeof STORM !== 'undefined') STORM.pausedWx = null;

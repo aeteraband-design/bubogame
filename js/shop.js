@@ -136,9 +136,9 @@ function renderAttemptExit() {
     button.querySelector('span').textContent = next.label;
     document.getElementById('gameOverSave').textContent = 'В 00:00 — две новые попытки';
     const nextDay = document.createElement('span');
-    nextDay.textContent = 'Если к полуночи попыток не останется, завтра эта тема начнётся заново.';
+    nextDay.textContent = 'Если в полночь попыток нет, тема начнётся заново.';
     document.getElementById('gameOverNext').replaceChildren(
-        'Сегодня можно продолжить полёт с дополнительной попыткой.', nextDay
+        'С дополнительной попыткой полёт можно продолжить сегодня.', nextDay
     );
 }
 

@@ -593,7 +593,7 @@ function qzDayInfo() {
     return `<div class="qd-info"><div class="qd-times">
         <div><i class="fa-solid fa-book-open"></i><span>На чтение<b>${QZ_READ} секунд</b></span></div>
         <div><i class="fa-solid fa-stopwatch"></i><span>На ответ<b>${qzSeconds('s')}–${qzSeconds('x')} секунд</b></span></div>
-        </div>В «Обо всём» на старте по 10 вопросов из каждой темы. Пройди тему в полёте, чтобы выбирать её отдельно и открыть <b>до 24 новых вопросов</b>.</div>`;
+        </div>В «Обо всём» на старте по 10 вопросов из каждой темы. Пройди тему в полёте, чтобы выбирать её отдельно и открыть <b>до 20 новых вопросов</b>.</div>`;
 }
 
 function qzRenderReady() {

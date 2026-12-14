@@ -57,6 +57,7 @@ function showCityResult() {
         paintFitting(notice.querySelector('canvas').getContext('2d'),
             {hat:set.hat,plumage:set.plumage,glasses:LOOKS.glasses[0]},120,110,343,10);
     } else notice.innerHTML='Тема '+(f.wins>1?'доступна':'открыта')+' в <b>«Вопросах дня»</b>';
+    notice.insertAdjacentHTML('beforeend',`<div>7/7 туров · 70/70 вопросов${selectedTopic()==='hp'?' · Коллекция '+relicCount(f)+'/7':''}</div><div>До 20 новых вопросов за финиш</div>`);
     const button=document.getElementById('flightScore');
     const [cash,experience]=win.querySelectorAll('.amount span');
     const value=button.querySelector('b');
@@ -98,7 +99,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
     const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
         role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
-     ['circle-question','Знаки вопроса','За каждый из 24 собранных знаков. Прогресс сохраняется между попытками.'],
+     ['circle-question','Знаки вопроса','За каждый из 70 собранных знаков. Прогресс сохраняется между попытками.'],
      ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
      ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
     ];
@@ -108,8 +109,8 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
      ['arrows-up-down','Реакция','Пройди суженный проём без касаний.'],
      ['heart','Выносливость','Не дай запасу сил упасть до нуля за весь этап.'],
      ['bolt','После ШАЗАМа','Чисто пройди первую пару труб после окончания ШАЗАМа.'],
-     ['layer-group','Серия','Возьми все четыре знака этапа с первого раза.'],
-     ['flag-checkered','Идеальный финиш','Собери последние четыре знака без пропусков, столкновений и урона.']
+     ['layer-group','Серия','Возьми все десять знаков этапа с первого раза.'],
+     ['flag-checkered','Идеальный финиш','Собери последние десять знаков без пропусков, столкновений и урона.']
     ];
     const row=([ico,label,help],[n,price])=>`
         <details class="stat-item${n?'':' empty'}">
@@ -146,7 +147,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             ${f.points.previous?'<div class="limit">За знаки до обновления учтены только базовые очки. Монеты и опыт показаны с момента обновления.</div>':''}
             ${basics.map((v,i)=>row(v,base[i])).join('')}
             ${group('Бонусы за мастерство',bonus,bonusMax)}
-            <div class="limit">Каждый бонус — раз за этап из 4 знаков. В зачёт идут первые 12 бонусов за тему.</div>
+            <div class="limit">Каждый бонус — раз за этап из 10 знаков. В зачёт идут первые 12 бонусов за тему.</div>
             ${bonuses.map((v,i)=>row(v,extra[i])).join('')}
             <details class="map-overview">
                 <summary><i class="fa-solid fa-map"></i>${c.name} <b>${fmt(city.total)} <span>/ ${fmt(c.topics.length*max)}</span></b><i class="fa-solid fa-chevron-down"></i></summary>

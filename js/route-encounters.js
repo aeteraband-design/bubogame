@@ -100,7 +100,7 @@ const encounters = (() => {
         const item=p.pickup;
         // Если впереди пусто, даём вору одну цель в свободном проёме.
         if(route.current===1 && drone?.kind==='thief' && drone.phase==='follow' &&
-            !item && !drone.fallback && !drone.stolen && stamina>35 && !shazamBusy() &&
+            !item && pickupAllowed('stamina') && !drone.fallback && !drone.stolen && stamina>35 && !shazamBusy() &&
             !items.some(it=>it.x>owl.x+90 && canSteal(it))){
             spawnPipeItem(p,'stamina');
             drone.fallback=true;

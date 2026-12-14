@@ -547,7 +547,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
     -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gc) 60%, transparent)); animation: qzFlow 4.5s linear infinite, goBeat 2.4s ease-in-out infinite; }
 @keyframes goBeat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.1); } 24% { transform: scale(.97); } 36% { transform: scale(1.05); } 50% { transform: scale(1); } }
 #goWin .go-tw { position: absolute; font-style: normal; font-size: var(--s); color: #fff; text-shadow: 0 0 8px var(--gc); animation: qzTw 2.4s ease-in-out infinite; animation-delay: var(--d); }
-#goWin .go-title { text-align: center; }
+#goWin .go-title { text-align: center; width:100%; container-type:inline-size; }
 #goWin .go-title b { display: block; font-weight: 900; font-size: 21px; letter-spacing: .02em; line-height: 1.05;
     background: linear-gradient(90deg, var(--gl), #fff 45%, var(--gl)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #goWin .go-title span { display:block; margin-top:8px; color:#E2D6F6; font-size:14px; line-height:1.35; font-weight:650; text-wrap:balance; }
@@ -562,17 +562,26 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 }
 #goWin .go-st i { color:var(--c); font-size:19px; line-height:1; margin-bottom:3px; filter:drop-shadow(0 0 7px color-mix(in srgb,var(--c) 32%,transparent)); }
 #goWin .go-st b { font-size:21px; font-weight:900; line-height:1.1; color:#fff; white-space:nowrap; }
+#goWin .go-title #gameOverTitle{font-size:7.45cqw;letter-spacing:0;line-height:1.12;white-space:nowrap}
+#gameOverModal.go-none #goWin #gameOverTitle{font-size:7.22cqw}
+#goWin .go-stats{padding:15px 0 10px}
+#goWin .go-st small{font-size:.84em;color:#a18ebd;font-weight:750}
+#goWin .go-st strong{font-weight:900;color:color-mix(in srgb,var(--c) 72%,white)}
+@media(max-height:630px){
+ #gameOverModal #goWin{padding-block:12px;gap:9px}
+ #gameOverModal #goWin .go-emb{width:72px;height:72px}
+ #gameOverModal #goWin .go-stats{padding-block:11px 8px}
+}
 #goWin .go-st span { font-size:12px; line-height:1.2; color:#D2C1EC; font-weight:700; }
 #goWin #gameOverInfo { text-align:center; font-size:14px; line-height:1.3; font-weight:850; }
 #goWin #gameOverInfo i { color:#6CE6B2; margin-right:7px; }
 #goWin #gameOverNext { display:block; margin-top:5px; font-weight:650; font-size:12.5px; color:#CCB9EB; }
 #gameOverModal.go-none #gameOverInfo {
-    margin:0; padding:11px 9px; border-radius:16px; border:1px solid #ffba5966;
-    color:#ffda8b; background:linear-gradient(115deg,#ff983624,#ffb8490d);
+    margin:3px 0; padding:0 6px; color:#ffda8b;
 }
 #gameOverModal.go-none #gameOverInfo i {color:#ffc453; margin-right:8px; font-size:16px}
-#gameOverModal.go-none #gameOverNext {text-wrap:balance; color:#fff1df; font-size:13.5px; line-height:1.34; margin-top:8px}
-#gameOverModal.go-none #gameOverNext span {display:block; margin-top:7px; color:#f0dff6; font-weight:550}
+#gameOverModal.go-none #gameOverNext {text-wrap:balance; color:#dfd1f1; font-size:13px; line-height:1.34; margin-top:8px}
+#gameOverModal.go-none #gameOverNext span {display:block; margin-top:4px; font-weight:550}
 #goWin .go-btns { display:flex; flex-direction:column; gap:9px; margin-top:5px; }
 #goWin .go-btns button { min-height:44px; }
 #goWin #continueAttemptBtn, #goWin #gameOverOkBtn { min-height:52px; }
@@ -582,8 +591,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
     #goWin .go-title b { font-size:19px; }
     #goWin #gameOverNext { font-size:12px; }
 }
-#goWin .go-shop { color: #fff; background: rgba(14, 60, 110, .55); border: 1px solid rgba(56, 189, 248, .7); box-shadow: 0 0 12px rgba(56, 189, 248, .3); }
-#goWin .go-shop i { color: #FFC53D; }
+#goWin #earnAttemptBtn i { color:#ffc166; }
 #goWin #earnAttemptBtn i.fa-comments {font-size:13px}
 #gameOverModal:not(.hidden) #goWin { animation: goIn .4s cubic-bezier(.34, 1.3, .64, 1) both; }
 @keyframes goIn { from { opacity: 0; transform: translateY(14px) scale(.94); } to { opacity: 1; transform: none; } }

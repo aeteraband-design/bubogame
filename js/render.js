@@ -326,7 +326,48 @@ let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительн
 const touchDisplay=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
 const sceneMenu=document.getElementById('startScreen');
 let backdropHeld=false;
+// В отличие от выхода в меню оставляем сцену и физику в памяти как есть.
+let flightHeld = false;
+let heldAt = 0;
+function holdFlight(on) {
+    if (flightHeld === on) return;
+    if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
+    flightHeld = on;
+    lastTime = 0;
+    if (on) {
+        heldAt = performance.now();
+        renderCollectionHUD();
+    }
+    else if (SHZ.state === 'armed') SHZ.armUntil += performance.now() - heldAt;
+    const prompt = document.getElementById('tapToStartMsg');
+    prompt.classList.toggle('hidden', !on);
+    prompt.classList.toggle('flight-held', on);
+    prompt.style.setProperty('--city',CITIES[route.current].color);
+    document.getElementById('tapToStartLabel').textContent = on
+        ? (touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить')
+        : 'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';
+    const button = document.getElementById('homeBtn');
+    button.setAttribute('aria-label',on ? 'В главное меню' : 'Пауза');
+    const icon = button.querySelector('i');
+    icon.classList.toggle('fa-house',on);
+    icon.classList.toggle('fa-pause',!on);
+    for (const control of document.querySelectorAll('#invBar,#shazamBtn')) control.inert = on;
+}
+function pauseOrHome() {
+    if (gameActive && !flightHeld && !tutorialSession) holdFlight(true);
+    else returnToHome();
+}
+
 function gameLoop(timestamp) {
+    if (flightHeld) {
+        if (canvas.__resized && !document.hidden) {
+            canvas.__resized = false;
+            dtMult = 0;
+            draw();
+        }
+        requestAnimationFrame(gameLoop);
+        return;
+    }
     // За окнами меню оставляем последний кадр. После поворота экрана
     // или смены качества один раз заполняем новый холст.
     const menu=!gameActive && !tutorialSession && !window.__booting && !sceneMenu.classList.contains('hidden');
@@ -524,6 +565,7 @@ function startOrResumeFlight(confirmed=false) {
     if (!tutorialSession && (!STORM.cloudSpr || STORM.palette!==cityCloudPalette())) requestAnimationFrame(() => {
         if (waitingFirstTap) stormBuildClouds();
     });
+    if (!tutorialSession && !collected.goalsSeen) showFlightGoals(true);
     if (typeof prewarmTokenSprites === 'function') prewarmTokenSprites();   // заготовки значков — заранее, пока сова ждёт первого касания
 }
 
@@ -537,7 +579,7 @@ function snapProgressVisuals() {
 }
 
 function resetTopicRun(flight) {
-    Object.assign(flight, {question:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0]});
+    Object.assign(flight, {question:0, rounds:0, turnClock:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0]});
 }
 
 function startNewQuestKeepScore() {
@@ -598,7 +640,7 @@ function checkDailyReset() {
     if (!fresh) {
         // Переключение карты после поражения не меняет потерянный полёт.
         const lost = attempts === 0 && route.flights[failedTopic];
-        if (lost && lost.question < FLIGHT_GOAL) resetTopicRun(lost);
+        if (lost && !flightComplete(lost)) resetTopicRun(lost);
         const hearts = sixHeartRun ? lives : 0;
         // Купленное после поражения сердце не должно пропасть, пока игрок ждёт завтрашних попыток.
         const extraLives = Math.max(0, lives - startLives);
@@ -641,6 +683,7 @@ function cutGameSfx() {
     } catch (e) {}
 }
 function returnToHome() {
+    holdFlight(false);
     if (tutorialSession) { tutorialSession.exit(); return; }
     const pausing = !!gameActive;   // пауза посреди полёта; иначе игра закончилась (победа, поражение) — в следующую ничего не переносим
     try { if (!pausing && typeof STORM !== 'undefined') STORM.pausedWx = null; } catch (e) {}

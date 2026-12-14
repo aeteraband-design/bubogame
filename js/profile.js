@@ -823,7 +823,7 @@ function pfRenderPane() {
     let h = '';
     if (pfTab === 'owl') {
         let lv = 3, ml = 3, st = 100, ms = 100, at = 0, sc = 0, th = 0, tt = 120;
-        try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = getTotalCollectedThemes(); tt = TOTAL_THEMES; } catch (e) {}
+        try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = collected.question; tt = FLIGHT_GOAL; } catch (e) {}
         const lvTxt = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
         h += `<button type="button" class="look-link${newClothes(p).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button>`
             + `<div class="pf-cards">`

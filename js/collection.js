@@ -50,10 +50,15 @@ function qzCollectionData() {
         t.open = topicAvailable(id);
         t.city = CITIES[cityForTopic(id)];
         t.played.sort((a, b) => seen.get(b.id) - seen.get(a.id));
-        t.next = 0;
-        for (const lv of t.levels) {
-            const n = Math.min(lv.pool.length, starter[lv.id]+wins*6);
+        // Остаток награды переносим в доступные уровни, сохраняя выданные карточки.
+        const quota=wins*(QUIZ_REWARD/4)+(route.flights[id]?.oldWins||0);
+        const groups=t.levels.map(lv=>{
             const cards=lv.pool.filter(q=>awarded.has(q.id));
+            return {lv,cards,n:Math.max(cards.length,Math.min(lv.pool.length,starter[lv.id]+quota))};
+        });
+        let left=Math.min(t.total,10+4*quota)-groups.reduce((sum,g)=>sum+g.n,0);
+        while(left>0) for(const g of groups) if(left>0 && g.n<g.lv.pool.length){g.n++;left--}
+        for (const {lv,cards,n} of groups) {
             const free=lv.pool.filter(q=>!awarded.has(q.id));
             // Перемешиваем типы заданий, чтобы иллюстрации попадались с самого начала.
             const photos=free.filter(q=>q.photo), texts=free.filter(q=>!q.photo);
@@ -63,8 +68,8 @@ function qzCollectionData() {
             }
             t.cards.push(...cards);
             keep.push(...cards.map(q => q.id));
-            t.next += Math.min(6, lv.pool.length - cards.length);
         }
+        t.next = Math.min(QUIZ_REWARD,t.total-t.cards.length);
     }
     const next = JSON.stringify(keep);
     if (next !== saved && (keep.length || saved)) {

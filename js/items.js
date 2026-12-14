@@ -124,8 +124,9 @@ function drawInfiniteFeather(g, color, glow) {
     g.stroke(featherLoopPath);
 }
 
-const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
-function drawToken(item) {
+const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'round']);
+function drawToken(item) { paintToken(ctx,item); }
+function paintToken(ctx,item) {
     if (item.collected && item.type==='icecream' && routeEffects.locked()) return;
     ctx.save();
     ctx.translate(item.x, item.y);
@@ -202,9 +203,11 @@ function drawToken(item) {
 
     ctx.save();
     if (!item.collected) routeEffects.warning(col,item.floatOffset||0,item.type);
-    tiApplyGentle(ctx, item);   // иконка и её эффекты слегка покачиваются вместе
+    if (!item.preview) tiApplyGentle(ctx, item);   // иконка и её эффекты слегка покачиваются вместе
     if (cat.id && (item.type==='drink'||item.type==='mocktail'||cat.id==='volt')) routeFood.drinkMotion(cat,frame+(item.floatOffset||0)*60);
-    if (cat.paths) {
+    if (item.type.startsWith('relic')) {
+        drawRelicToken(ctx,Number(item.type.slice(5)),item.radius,item.preview ? (item.phase ?? .18) : frame/60);
+    } else if (cat.paths) {
         const spr = tokSprite('food|'+cat.id+'|'+devR+'|'+lowQ,devR,23,23,g=>{
             if (!lowQ) { g.shadowBlur=8; g.shadowColor=col; }
             routeFood.paint(g,cat);
@@ -262,6 +265,10 @@ function drawToken(item) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (item.type === 'secret') drawSecretStar(ctx, frame / 60, item.floatOffset || 0);
+        else if (item.type==='round' && cat.faClass==='bubo-aya') {
+            ctx.font='900 18px Onest,sans-serif';
+            ctx.fillText('АЯ',0,1);
+        }
         else if (tokFontsReady()) {
             // иконка со свечением — из заготовки (шрифт уже загружен)
             const code = cat.iconCode, pad = 16 + (lowQ ? 1 : 24 / devR), gk = (lowQ ? -devR : devR) + code + col;

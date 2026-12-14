@@ -44,19 +44,20 @@ topicChoices.addEventListener('click',e=>{
     e.stopPropagation();
     const btn=e.target.closest('[data-topic]');
     if (!btn || route.pending) return;
+    if (btn.dataset.topic===selectedTopic()) { showFlightGoals(); return; }
     chooseCity(route.current,false,btn.dataset.topic);
     if (!e.detail) topicChoices.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
 function renderTopicChoices(c) {
     const month=goldMonth();
     document.querySelector('#monthBtn b').textContent=month.topics.length+'/24';
-    const key=[route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].best)].join('|');
+    const key=[route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].rounds+'-'+route.flights[id].best)].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
     topicChoices.innerHTML=c.topics.map(id=>{
         const t=qzTheme(id), f=route.flights[id];
-        return `<button type="button" data-topic="${id}" style="--topic:${flightColor(t)};--flight-progress:${100*f.question/FLIGHT_GOAL}%;--ring-share:${f.question/FLIGHT_GOAL}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
-            ${cityStars(f.best)}
+        return `<button type="button" data-topic="${id}" style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
+            ${cityStars(f.best)}${selectedTopic()===id?'<i class="fa-solid fa-circle-info menu-goals"></i>':''}
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
             <span class="flight-count"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>
@@ -82,7 +83,7 @@ function syncCityMenu() {
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
     if(!hasWonGame && count===TOTAL_THEMES) {
         label.textContent='ЗАВЕРШИТЬ ТЕМУ';
-        sub.textContent='24 ИЗ 24';
+        sub.textContent='7 ТУРОВ · 70 ВОПРОСОВ';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';

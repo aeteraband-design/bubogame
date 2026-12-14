@@ -382,6 +382,9 @@ function update() {
             } else if (shzBlock) {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
+            } else if (it.type==='round' || it.type.startsWith('relic')) {
+                collectFlightExtra(it);
+                if (checkVictoryCondition()) return;
             } else if (it.type === 'question') {
                 AudioFX.playThemeCollect();
                 collectFlightQuestion();
@@ -1106,13 +1109,10 @@ function handleRunFailure(reason, opts) {
 // Экран смерти: понятная причина и что будет с попытками и прогрессом
 function showGameOverScreen(reason) {
     const $ = (id) => document.getElementById(id);
-    const totalItems = getTotalCollectedThemes();
-    if ($('finalScore')) $('finalScore').innerText = score;
-    if ($('finalTokens')) $('finalTokens').innerText = `${totalItems}/${TOTAL_THEMES}`;   // без пробелов — влезает и 120/120
+    $('finalTokens').textContent = collected.question;
+    $('finalRounds').textContent = collected.rounds;
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
-    $('finalAttemptsLabel').textContent = ruPlural(attempts, ['попытка', 'попытки', 'попыток']);
-    $('finalTokensLabel').textContent = 'в теме';
-    $('finalScoreLabel').textContent = 'за день';
+    $('finalAttemptsLabel').textContent = ruPlural(attempts, ['Попытка', 'Попытки', 'Попыток']);
     $('gameOverReason').textContent = reason;
     const lvlName = getDifficultyMultipliers().level;
     const has = attempts > 0;

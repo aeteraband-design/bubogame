@@ -1,19 +1,19 @@
-#topicChoices .topic-ring,#flightTopic .topic-ring{
+#topicChoices .topic-ring{
  position:relative;
  --ring-track:color-mix(in srgb,var(--topic) 39%,var(--map-surface,#291742));
  background:conic-gradient(currentColor var(--flight-progress),var(--ring-track) 0);
 }
 #topicChoices [aria-pressed=false] .topic-ring{opacity:.9}
-:is(#topicChoices,#flightTopic) .topic-ring::before,
-:is(#topicChoices,#flightTopic) .topic-ring::after{
+#topicChoices .topic-ring::before,
+#topicChoices .topic-ring::after{
  content:"";position:absolute;inset:0;pointer-events:none;
  background:radial-gradient(circle at 50% 1.5px,currentColor 1.29px,transparent 1.63px);
  z-index:1;
  opacity:clamp(0,calc(var(--ring-share,0) * 100),1);
 }
-:is(#topicChoices,#flightTopic) .topic-ring::after{transform:rotate(calc(var(--ring-share,0) * 1turn))}
+#topicChoices .topic-ring::after{transform:rotate(calc(var(--ring-share,0) * 1turn))}
 @property --ring-share { syntax:"<number>"; inherits:true; initial-value:0; }
-@media (prefers-reduced-motion:no-preference){ #flightTopic{transition:--flight-progress .42s ease-out,--ring-share .42s ease-out} }
+@media (prefers-reduced-motion:no-preference){ #flightTopic{transition:--flight-progress .42s ease-out} }
 html[data-flight-map="0"]{--map-surface:#291443;--map-deep:#1E0933;--map-edge:#7943AE;--map-text:#E1D2FF;}
 #bottomHud #flightTopic{
  --edge:color-mix(in srgb,var(--topic) calc(74% + var(--flight-progress) * .26),var(--map-surface));
@@ -25,8 +25,10 @@ html[data-flight-map="0"]{--map-surface:#291443;--map-deep:#1E0933;--map-edge:#7
   linear-gradient(90deg,var(--edge) 14%,var(--map-edge) 78%) border-box;
  box-shadow:0 8px 26px color-mix(in srgb,var(--map-deep) 40%,transparent);
 }
+#bottomHud #flightTopic .topic-ring{background:linear-gradient(145deg,color-mix(in srgb,var(--topic) 74%,white),color-mix(in srgb,var(--topic) 64%,#291438));box-shadow:0 0 11px color-mix(in srgb,var(--topic) 22%,transparent)}
 #bottomHud #flightTopic .topic-ring>i{
- background:radial-gradient(circle,color-mix(in srgb,var(--topic) calc(10% + var(--flight-progress) * .13),var(--map-deep)),var(--map-deep));
+ width:calc(var(--flight-ring-size) - 4px);height:calc(var(--flight-ring-size) - 4px);
+ background:radial-gradient(circle,color-mix(in srgb,var(--topic) 18%,var(--map-deep)),var(--map-deep));
 }
 html[data-flight-map="1"]{--map-surface:#23204B;--map-deep:#14142E;--map-edge:#785297;--map-text:#E1D2FF;}
 html[data-flight-map="2"]{--map-surface:#152C49;--map-deep:#0C1933;--map-edge:#397597;--map-text:#C6E5F8;}
@@ -95,3 +97,7 @@ html[data-flight-map] #tapToStartMsg > .glass-panel{
  box-shadow:0 4px 12px #08051c70,0 0 18px color-mix(in srgb,var(--city) 30%,transparent);
 }
 html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}
+
+#tapToStartMsg.flight-held #flightCity{display:none}
+#tapToStartMsg.flight-held .glass-panel{max-width:94%;text-align:center;padding-inline:16px;animation:none}
+#tapToStartMsg.flight-held #tapToStartLabel{line-height:1.35;white-space:nowrap;font-size:clamp(10px,3.2vw,12px)!important;letter-spacing:.025em}

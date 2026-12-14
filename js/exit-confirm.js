@@ -88,6 +88,7 @@
     const call = (fn, fb) => () => { try { if (typeof window[fn] === 'function') { window[fn](); return; } } catch (e) {} if (fb) fb(); };
     const hide = (id) => () => { const el = document.getElementById(id); if (el) el.classList.add('hidden'); };
     const WINDOWS = [
+        ['goalsDialog', () => document.getElementById('goalsDialog').close()],
         ['authModal', () => {}],   // регистрация обязательна — «назад» её не закрывает
         ['profModal', () => { if (!personalWardrobe.back()) closeProfile(); }],
         ['resetConfirmModal', click('resetNoBtn')],
@@ -118,7 +119,7 @@
         const ss = document.getElementById('startScreen');
         const inMenu = ss && !ss.classList.contains('hidden');
         if (!inMenu) {   // полёт (или экран «тапни, чтобы начать») — пауза и в главное меню
-            try { returnToHome(); } catch (e) {}
+            try { pauseOrHome(); } catch (e) {}
             arm(); return;
         }
         openExit();      // главное меню: запись не возвращаем, пока не ответят «Нет»

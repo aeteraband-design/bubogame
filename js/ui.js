@@ -19,7 +19,7 @@ function pauseIfHidden() {
     if (tutorialSession?.lesson) { tutorialSession.lesson.freeze(); return; }
     let active = false;
     try { active = gameActive; } catch (e) {}
-    if (active) returnToHome();
+    if (active) holdFlight(true);
 }
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) { pauseIfHidden(); AudioFX.onHidden(); }
@@ -91,7 +91,7 @@ AudioFX.init();
 AudioFX.updateMusicUI();
 
 const homeBtn = document.getElementById('homeBtn');
-if (homeBtn) homeBtn.addEventListener('click', (e) => { e.stopPropagation(); returnToHome(); });
+if (homeBtn) homeBtn.addEventListener('click', (e) => { e.stopPropagation(); pauseOrHome(); });
 
 const musicToggleBtn = document.getElementById('musicToggleBtn');
 if (musicToggleBtn) {
@@ -307,7 +307,7 @@ function openResetConfirm() {
         const total = getTotalCollectedThemes();
         const rows = [];
         if (maxStamina > 100) rows.push(['fa-feather-pointed', '#67E8F9', `Сила: +${Math.round(maxStamina - 100)}% к стартовым 100%`]);
-        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Вопросы в теме: ${total} / ${TOTAL_THEMES}`]);
+        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Туры ${collected.rounds}/7 · Вопросы ${collected.question}/70`]);
         if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Вопросы за день: ${score} шт.`]);
         list.innerHTML = rows.map(r => `<li><i class="fa-solid ${r[0]}" style="color:${r[1]}"></i><span>${r[2]}</span></li>`).join('');
         list.classList.toggle('hidden', rows.length === 0);

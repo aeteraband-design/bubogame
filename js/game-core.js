@@ -100,7 +100,7 @@ function restartClass(el, removeList, addCls) {
 
 // ===== Отложенное обновление цифр на плашках =====
 // Игра засчитывает подбор сразу, и цифры на плашках тоже меняются сразу (шарик-иконка долетает отдельно).
-const HUD_THEME_KEYS = ['question'];
+const HUD_THEME_KEYS = ['question','round','relic'];
 const hudPending = { score: 0, stamina: 0, heart: 0, theme: 0 };
 const hudDirty = {};
 function hudGroup(t) { return HUD_THEME_KEYS.includes(t) ? 'theme' : t; }
@@ -410,12 +410,11 @@ function shieldBump(ang, power) {
 }
 let pipesSinceIceCream = 0;
 const APPLE_GAP = 8;   // минимум восемь других проёмов между яблоками
-let appleCooldown = 0;
 let pipesSinceTheme = 0;   // сколько труб прошло с последней темы
 // момент (в кадрах игры, 60 = 1 с) последнего выпадения сжатия / ускорения / замедления / щита — чтобы между ними проходило время
 let lastSpeedSpawnTime = -99999, lastSlowSpawnTime = -99999, lastShieldSpawnTime = -99999;
 // при новой игре отсчёт времени между эффектами начинается заново (первое сжатие — не сразу)
-function resetSpecialTimers() { appleCooldown = 0; lastCompressSpawnTime = frame; lastSpeedSpawnTime = frame; lastSlowSpawnTime = frame; lastShieldSpawnTime = frame; }
+function resetSpecialTimers() { resetPickupHistory(); lastCompressSpawnTime = frame; lastSpeedSpawnTime = frame; lastSlowSpawnTime = frame; lastShieldSpawnTime = frame; }
 
 const CATEGORIES = {
     music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 20, weight: 1 },
@@ -447,9 +446,9 @@ const CATEGORIES = {
 for (const k of Object.keys(ADMIN_DEFAULTS.themes)) delete CATEGORIES[k].count;
 CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
-const TOTAL_THEMES = FLIGHT_GOAL;
+const TOTAL_THEMES = FLIGHT_GOAL + ROUND_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из четырёх тем. Собери <b>24 знака вопроса</b> и забери приз в рулетке, чтобы открыть следующую карту.';
+    const html = 'Выбери одну из четырёх тем. Собери <b>7 значков темы и 70 знаков вопроса</b> и забери приз в рулетке, чтобы открыть следующую карту.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }

@@ -56,7 +56,7 @@ const WARDROBE = {
             shine:new Path2D('M-9.6 -15.8 Q-6 -15 -3 -15 Q.4 -14.8 2.5 -12.8 M-10.7 -12.8 L-8.7 -12.4')}
     ],
     plumage:LOOKS.plumage.concat(MAP_LOOKS.map(set=>set.plumage),{id:'diamond',name:'Алмазное',exclusive:true,ink:'#061b4c',spot:'#267bc0',colors:['#efffff','#62ddfc','#3848ca','#bdfbff']}),
-    hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat),{id:'royal',name:'Золотая корона',exclusive:true}),
+    hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat),{id:'royal',name:'Золотая корона',exclusive:true},{id:'wizard',name:'Волшебная шляпа',exclusive:true}),
     glasses:LOOKS.glasses.concat({id:'bullion',name:'Золотые',exclusive:true}),
     trail:[{id:'plain',name:'Классика'},...['Искры','Звёзды','Мята','Роза','Комета'].map((name,i)=>({name,id:['sparks','starsGold','mint','rose','comet'][i],exclusive:true}))]
 };
@@ -160,7 +160,7 @@ function drawOwlHair(g, hair) {
 
 const hatPaths = new Map();
 // Рисуем в координатах головы, чтобы украшения повторяли наклон совы.
-function drawOwlHat(g, id, standalone=false, previewTone) {
+function drawOwlHat(g, id, standalone=false, previewTone, time) {
     if (id === 'bare') return;
     g.save();
     g.lineJoin = g.lineCap = 'round';
@@ -291,6 +291,43 @@ function drawOwlHat(g, id, standalone=false, previewTone) {
         dot(-8.5,-20.9,1.15,'#fff',null);
         path('M-11.9 -9 Q-7.4 -15 .9 -16.3 Q3.4 -16.6 3.8 -12.1 Q-3.1 -12.5 -10.6 -6.2 Q-12.4 -6.2 -11.9 -9Z',shade('#fffaf6','#fc8cbd',-15,8));
         path('M-8.5 -12.3 L-6.1 -13.8 L-4.9 -10.45 L-7 -9.1 Z','#fc417b',ink,.42);
+    } else if (id==='wizard') {
+        const t=goalMotion.matches ? 0 : time ?? (standalone ? 0 : performance.now()/1000);
+        const gold=shade('#fff7ab','#ff952b',-17,6);
+        // Изогнутый кончик, складки бархата и золотой кант.
+        path('M-13 -10 Q-11 -17 -7 -22 Q-6 -25 -13 -23 Q-5 -32 -.6 -25 Q1 -21 2 -20 L1 -19 Q4 -18 6 -13Z',shade('#d9a8ff','#4415ad',-28,15));
+        path('M-12 -23.8 Q-5 -30 -2 -25 Q-6 -27 -12 -23.8 M-11 -14 Q-10 -18 -6 -22 Q-8 -18 -7 -17 L-4 -18 Q-9 -16 -11 -14Z','#e7c4ff',null);
+        path('M-3 -26 Q1 -21 -3 -20 Q-1 -20 1 -20 Q0 -19 -2 -18 Q2 -19 4 -15 L-1 -14 Q1 -16 -3 -17 Q-1 -19 -4 -20 Q-1 -22 -3 -26Z','#421286',null);
+        path('M-12 -13 Q-5 -17 4 -16 L6 -12 -13 -9Z',gold,ink,.55);
+        path('M-12 -11.8 Q-5 -16 4.6 -15 L5 -14 Q-5 -14 -12 -10Z','#9a3719',null);
+        path('M-15.5 -8.3 C-12 -12.8 -4 -14.1 5 -14 Q14.6 -14.3 12.5 -12.7 Q10.8 -11.6 6 -11.8 C-3 -11.8 -10 -8 -14 -7.3 Q-16.8 -6.8 -15.5 -8.3Z',shade('#be82ff','#45118f',-14,8));
+        path('M-15 -7.8 Q-5 -13.1 12 -12.95 C7 -11.2 1 -13 -14 -7.6Z','#30125b',null);
+        path('M-15 -7.85 Q-5 -13.1 12 -12.95',null,gold,.52);
+        // Месяц с подвеской и гранёный камень в оправе.
+        path('M-3 -24 Q-5 -20 -.6 -21 Q-4 -17 -5.2 -21 Q-5.6 -23 -3 -24Z','#fff298',null);
+        path('M-10 -24.8 Q-6 -27.6 -3.4 -25.8 M-9 -17.8 Q-8.6 -19 -7 -20.6',null,'#fceaff',.24);
+        path('M-14 -9.3 Q-11 -11.6 -6 -12.6 M1 -13.35 Q5 -13.8 9 -13.3',null,'#efbcff',.31);
+        g.save();
+        g.translate(-12.5,-23.5);
+        g.rotate(.36*Math.sin(3.9*t)+.07*Math.sin(7.8*t));
+        g.translate(12.5,23.5);
+        path('M-12.5 -23.5V-20',null,'#ffd56b',.26);
+        dot(-12.5,-23.5,.41,'#ffe58f',null);
+        dot(-12.5,-22.3,.27,'#fffada',null);
+        path('M-12.5 -22 L-12 -20.5 -10.6 -20 -12 -19.5 -12.5 -18 -13 -19.5 -14.4 -20 -13 -20.5Z','#ffeb7b',null);
+        dot(-12.5,-20,.52,'#fffdef',null);
+        g.restore();
+        g.save();
+        g.translate(2.5,-.4);
+        path('M-3.4 -18.3 L.5 -15 -2.4 -10.5 -6.5 -13.6Z',gold,ink,.45);
+        path('M-3.3 -17.3 L-.6 -14.9 -2.6 -11.6 -5.4 -13.8Z',shade('#bfffff','#2074ff',-17,5),null);
+        path('M-3.3 -17.3 L-3.7 -14.5 -5.4 -13.8Z','white',null);
+        path('M-5.4 -13.8 L-3.7 -14.5 -2.6 -11.6Z','#70dfff',null);
+        path('M-3.7 -14.5 L-.6 -14.9 -2.6 -11.6Z','#385ced',null);
+        path('M-3.3 -17.3 L-.6 -14.9 -3.7 -14.5Z','#b7ffff',null);
+        dot(-3.7,-14.5,.32+.14*Math.sin(t*4),'white',null);
+        g.restore();
+        dot(-.8,-22.6,.47,'white',null);dot(-5.3,-14.9,.42,'#fffada',null);dot(3.5,-14.6,.42,'#fffada',null);
     } else if (id==='royal') {
         g.translate(-2,-11.5);g.rotate(-.16);
         path('M-10 -8 L-5 -5 L-4 -10 L0 -6 L4 -11 L5 -5 L10 -9 L7 1 Q0 -1 -7 1 Z',shade('#fff392','#fa8417',-9,10));
@@ -485,7 +522,7 @@ function paintWardrobeItem(canvas,slot,item,look) {
         shape('M-1 13 Q1 4 .3 -8',null,'#fffae8',1.22);
     } else if (slot==='hat') {
         const pos={
-            royal:[1.9,17,1.3],cap:[4.35,14.45,1.57],crown:[2,16.1,1.53],dj:[5.25,8.22,1.67],
+            wizard:[1.5,17,1.06],royal:[1.9,17,1.3],cap:[4.35,14.45,1.57],crown:[2,16.1,1.53],dj:[5.25,8.22,1.67],
             'hat-city':[.65,14,1.03],'hat-harbour':[-.35,14.3,1.09],
             'hat-north':[1.95,15,1.29],'hat-forest':[5.5,14.6,1.18],
             'hat-jungle':[2.7,15.2,1.35],'hat-desert':[1.9,11.7,1.14]
@@ -519,6 +556,7 @@ function ownsLook(p,it) {
     return !(it.price || it.goal || it.annual || it.exclusive);
 }
 function lookLock(it) {
+    if (it.id==='wizard') return 'Собери 7 артефактов в теме «Гарри Поттер»';
     if (it.exclusive) return 'Приз золотой рулетки';
     if (it.annual) return 'Корона за годовую подписку · Пока только примерка';
     if (it.goal && PS[it.goal] < it.count) return it.reward + ' · ' + PS[it.goal] + ' из ' + it.count;
