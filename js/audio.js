@@ -696,11 +696,24 @@ const AudioFX = {
         }
     },
 
+    // Планировщик играет с опережением. Для анимации нужна доля, слышимая сейчас.
+    flightNotes: [],
+    flightBeat() {
+        if (this.mode !== 'game' || this.isMusicMuted || !this.musicVolume || this.ctx?.state !== 'running') return null;
+        const now = this.ctx.currentTime;
+        for (let i = this.flightNotes.length - 1; i >= 0; i--) {
+            const {start, duration, step} = this.flightNotes[i];
+            if (start <= now && now < start + duration) return (step + (now - start) / duration) / 4;
+        }
+        return null;
+    },
+
     startMusicLoop() {
         if (typeof tutorialSession !== 'undefined' && tutorialSession) return;
         if (this._pendMode) return;   // идёт музыкальный переход — новая музыка вступит сама после связки
         if (window.__musicHold && document.getElementById('bootLoader')) return;   // экран загрузки ещё на месте — музыка не играет, она начнётся только в меню
         this.stopMusic();
+        this.flightNotes.length = 0;
         this.nextNoteTime = (this._nextStartAt && this.ctx && this._nextStartAt > this.ctx.currentTime) ? this._nextStartAt : 0;   // после связки — точно в долю
         this._nextStartAt = 0;
         const pump = () => {
@@ -720,6 +733,10 @@ const AudioFX = {
                             const diff = getDifficultyMultipliers();
                             if (diff.musicTempoMult) d /= (this._tmS || diff.musicTempoMult);
                             d /= this.updateSpeedFactor();
+                        }
+                        if (this.mode === 'game' && !this.isMusicMuted) {
+                            this.flightNotes.push({start:this.nextNoteTime, duration:d, step:this.step - 1});
+                            if (this.flightNotes.length > 10) this.flightNotes.shift();
                         }
                         this.nextNoteTime += d;
                     }

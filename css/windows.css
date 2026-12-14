@@ -229,7 +229,8 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 .gd-stock i{margin-right:5px}
 .gd-bar{background:#1b092b;border-radius:8px;overflow:hidden;height:6px;margin-top:6px}
 .gd-bar div{background:linear-gradient(90deg,#ff8e1e,#ffdb60);height:100%;border-radius:8px}
-.gd-calendar p{font-size:12.5px;line-height:1.45;margin:12px 0 15px;text-align:left}
+.gd-calendar p,.gd-calendar .gd-note{font-size:12.5px;line-height:1.45;text-align:left}
+.gd-calendar p{margin:12px 0 15px}
 .gd-map{position:relative;isolation:isolate;overflow:hidden;border:1px solid #9564c5;border-radius:16px;background:#180931;display:flex;align-items:center;justify-content:space-between;padding:15px 9px}
 .gd-map img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 75%;z-index:-1;opacity:.65}
 .gd-map div{text-shadow:0 2px 5px #09001e;line-height:1.2}
@@ -247,12 +248,13 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 .gd-list em.got{color:color-mix(in srgb,var(--ink) 64%,white)}
 .gd-list em.got i{color:var(--ink)}
 .gd-list em.locked{color:#baa7d5}
-.gd-note{font-size:11.5px;color:#d4b8ed;margin-top:9px}
+.gd-note{color:#d4b8ed;margin-top:4px}
 .gd-main i{margin-right:5px}
 @media(max-height:715px){
  .gold-dialog.gd-calendar{padding:15px}
  .gd-calendar h2{margin:3px 0 12px;font-size:17px}
- .gd-calendar p{margin:8px 0;font-size:11.5px}
+ .gd-calendar p,.gd-calendar .gd-note{font-size:11.5px}
+ .gd-calendar p{margin:8px 0}
  .gd-map{padding:9px 6px}.gd-map b{font-size:14px}
  .gd-list button{padding:5px 0;gap:6px}.gd-list b{font-size:12px}
  .gd-list{margin:4px 0 7px}.gd-note{margin-top:5px}

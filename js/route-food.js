@@ -71,17 +71,15 @@ const routeFood = (() => {
     g.strokeStyle='#12092773';g.lineWidth=1.38;g.stroke(a.paths[1]);
  }
  function drinkMotion(a,t){
-    if(!['mint','wine','cocoa','volt','lemon','punch','shake'].includes(a.id))return;
-    const hot=['mint','wine','cocoa'].includes(a.id);
-    const x=a.id==='coco'?-3:a.id==='lemon'?2:0;
-    ctx.save();ctx.shadowBlur=0;ctx.lineCap='round';ctx.lineWidth=.85;ctx.strokeStyle=a.color;
-    for(let i=0;i<(hot?2:4);i++){
-       const v=(t*(hot?.009:.016)+i*(hot?.5:.25))%1;
-       ctx.globalAlpha=(hot?.48:.73)*Math.sin(v*Math.PI);
-       const y=hot?-8-v*8:-9-v*15,dx=x+2.35*Math.sin(v*5+i*4);
+    // На кружке пар уже есть. У остальных горячих напитков оставляем только сам рисунок.
+    if(!['volt','lemon','punch','shake'].includes(a.id))return;
+    const x=a.id==='lemon'?2:0;
+    ctx.save();ctx.shadowBlur=0;ctx.lineWidth=.85;ctx.strokeStyle=a.color;
+    for(let i=0;i<4;i++){
+       const v=(t*.016+i*.25)%1;
+       ctx.globalAlpha=.73*Math.sin(v*Math.PI);
        ctx.beginPath();
-       if(hot){ctx.moveTo(dx,y);ctx.bezierCurveTo(dx+2,y-1.6,dx-2,y-2.4,dx,y-4)}
-       else ctx.arc(dx,y,.62+.7*v,0,Math.PI*2);
+       ctx.arc(x+2.35*Math.sin(v*5+i*4),-9-v*15,.62+.7*v,0,Math.PI*2);
        ctx.stroke();
     }
     ctx.restore();

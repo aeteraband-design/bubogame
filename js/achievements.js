@@ -152,6 +152,7 @@ const pfAwards = (() => {
         pane.querySelector('.goals-nav').onclick = e => {
             const button = e.target.closest('[data-goals]');
             if (!button || section === button.dataset.goals) return;
+            pfFeedback();
             render(pane, button.dataset.goals);
             pane.closest('#pfWin').scrollTop = 0;
             pane.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
@@ -185,6 +186,7 @@ const pfAwards = (() => {
             } catch {
                 error = 'Не удалось сохранить награду';
             }
+            if (message) pfFeedback(true);
             if (!body.isConnected) return;
             const scroll = pane.closest('#pfWin').scrollTop;
             pfRenderTabs();

@@ -3,6 +3,97 @@ const routeGates=(()=>{
 // Прозрачные поля вокруг обоих торцов для света и кончиков листьев.
 // Держим спилы в одной текстуре, но не даём ореолам заходить друг на друга.
 const bleed=34, upperEnd=330, lowerEnd=upperEnd+bleed*2+4, sheetHeight=lowerEnd+upperEnd
+// Геометрия льда общая для отрисовки и столкновений.
+function bladePoints(x,y,w,l,skew){
+    const lft=x-w/2,rt=x+w/2,base=x+skew
+    const verts=[lft,y+l,lft+w*.08,y+l*.55,x-w*.18,y+l*.29,x,y,rt-w*.16,y+l*.32,rt,y+l*.76,rt,y+l]
+    verts.splice(verts.length-2,2,x+w*.24,y+l*.84,x+w*.12,y+l*.73,base,y+l*1.14,lft+w*.3,y+l*.85,lft,y+l)
+    return verts
+}
+function iceShapes(varV,visit){
+ const d=varV===1?1:varV===2?-1:0
+ for(const up of [true,false]){
+  const ridge='M-39 420L-46 244L-40 217L-47 191L-43 156L-48 103L-37 69L-40 49L-28 33L-10 48L1 19L13 38L29 37L44 65L41 95L48 132L42 173L45 227L39 330L44 420Z'
+  const rock=up?'M-42 430L-47 197L-41 169L-46 141L-45 82L-31 60L-24 67L-12 47L-2 75L10 51L19 74L28 55L40 61L46 90L38 122L48 155L42 207L40 430Z':ridge
+  const blades=up?[
+    [-33+d,23+7*d,21,115,-5,false],[31,35-7*d,23,130,0,true],[6-5*d,1,37-2*d,158,-6,true],
+    [-13-3*d,39-5*d,19,96,0,false],[22-2*d,16+6*d,13,70,-3,true],[-12,46,16,45,3,true],[22,40,18,37,-3,true]
+  ]:[[-28+d,17-6*d,32,68,-4,false],[26-d,22+7*d,32,91,-4,true],[4*d,1,43+d,90,-8,true]]
+  visit(up,rock,blades)
+ }
+}
+// Маска строится один раз из тех же граней, что и рисунок. Сияние и снежная пыль в неё не входят.
+const iceMasks=[]
+function iceProfile(variant){
+ if(iceMasks[variant])return iceMasks[variant]
+ const canvas=document.createElement('canvas')
+ canvas.width=104;canvas.height=600
+ const mask=canvas.getContext('2d',{willReadFrequently:true})
+ // Основание скалы длиннее 300 пикселей. Ограничиваем каждый торец своей половиной.
+ iceShapes(variant,(upper,rock,blades)=>{
+   mask.save()
+   mask.translate(52,upper?0:300)
+   mask.beginPath();mask.rect(-52,0,104,300);mask.clip()
+   mask.fill(new Path2D(rock))
+   for(const args of blades){
+     const blade=bladePoints(...args)
+     mask.beginPath()
+     for(let i=0;i<blade.length;i+=2)mask.lineTo(blade[i],blade[i+1])
+     mask.closePath();mask.fill()
+   }
+   mask.restore()
+ })
+ const rgba=mask.getImageData(0,0,104,600).data,solid=new Uint8Array(104*600)
+ for(let i=0;i<solid.length;i++)solid[i]=rgba[4*i+3]>=128?1:0
+ return iceMasks[variant]=solid
+}
+function iceContact(p,squeeze,shield){
+ const cx=p.x+p.width/2, dx=owl.x-cx
+ const top=p.top+squeeze,bottom=height-p.bottom-squeeze
+ if(Math.abs(dx)>95 || (owl.y>top+48 && owl.y<bottom-48))return null
+ const upper=owl.y<(top+bottom)/2, sign=upper?-1:1,edge=upper?top:bottom
+ if(p.artVariant==null)p.artVariant=serial++%kinds[2].length
+ const mask=iceProfile(p.artVariant%3),start=upper?0:31200
+ // Длинная часть растягивается от 158-й строки ровно как в draw().
+ const length=(upper?top:height-bottom)+30
+ const row=y=>Math.min(299,Math.floor(y<158||length<=300?y:158+(y-158)*142/(length-158)))
+ const scale=owlBodyScale(), x0=dx+OWL_CX*scale, y0=owl.y+OWL_CY*scale
+ if(shield){
+    const r=Math.max(owl.radius,owlShieldRadius()*scale), depth=(y0-edge)*sign
+    let shift=0,back=0
+    // Балансируем отскок по ближайшей грани, сохраняя пустые карманы между зубцами.
+    for(let y=Math.max(0,Math.floor(depth-r));y<depth+r;y++){
+       const gap=Math.max(0,Math.abs(y+.5-depth)-.5)
+       const reach=Math.sqrt(Math.max(0,r*r-gap*gap)), offset=start+row(y)*104
+       for(let x=Math.max(-52,Math.floor(x0-reach));x<Math.min(52,x0+reach);x++){
+          if(!mask[offset+52+x])continue
+          const h=Math.max(0,Math.abs(x+.5-x0)-.5)
+          shift=Math.max(shift,depth-y+Math.sqrt(Math.max(0,r*r-h*h)))
+          back=Math.max(back,x0+reach-x)
+       }
+    }
+    return shift>0?{upper,shift,back}:null
+ }
+ const a=owl.rotation+(owl.lean||0), puff=easeFactor(currentOvereatFactor)
+ const co=Math.cos(a)*scale,si=Math.sin(a)*scale
+ function touches(x,y){
+    x=x+(x+3)*.08*puff-OWL_CX
+    y=y+(y-3)*.04*puff-OWL_CY
+    const ix=Math.floor(x0+x*co-y*si)+52
+    if(ix<0||ix>=104)return false
+    const depth=(y0+x*si+y*co-edge)*sign
+    return depth>=0 && mask[start+row(depth)*104+ix]
+ }
+ // Перья и костюмы не увеличивают область урона.
+ for(const pt of OWL_BODY_PTS.p)if(touches(pt[0],pt[1]))return {upper}
+ for(let i=0;i<=12;i++){
+    const angle=(i-10)*Math.PI/16
+    if(touches(5.2+7.25*Math.cos(angle),-4+7.25*Math.sin(angle)))return {upper}
+ }
+ const boost=owl.boostK||0
+ if(touches(16.6,-.7)||touches(14,-2)||touches(14,.6)||touches(1.4-3*boost,19.1-2.6*boost))return {upper}
+ return null
+}
 function paint(g,idx,c,y1,y2,variant,live,time,life){
  const varV=variant, friends=life?.monkey
  const TAU=2*Math.PI,C=Math.cos,S=Math.sin,P=Math.PI,R=cityRng(1647+idx*937+(idx===1||idx===3?variant*73:0)),ink='#120F2A';
@@ -31,20 +122,16 @@ function paint(g,idx,c,y1,y2,variant,live,time,life){
 
 
 function ice(){
- // У всех вариантов один силуэт. Смещаем только вершины и боковые грани.
- const d=varV===1?1:varV===2?-1:0
- const topX=6-5*d, bottomX=4*d
  const parent=g, iceSheet=document.createElement('canvas')
  iceSheet.width=parent.canvas.width;iceSheet.height=parent.canvas.height
  g=iceSheet.getContext('2d');g.setTransform(parent.getTransform());g.lineJoin=g.lineCap='round'
- onSides((up,L)=>{
+ iceShapes(varV,(up,rock,blades)=>at(c,up?y1:y2,()=>{
   const outline='#0D284C', frosty='#E6FFFC'
   const frost=across('#233D80','#455EAF','#58BCD7','#408CC1','#49C6DF','#B6FFF5')
   const blade=(x,y,w,l,skew,light)=>{
     const lft=x-w/2,rt=x+w/2,base=x+skew
-    const verts=[lft,y+l,lft+w*.08,y+l*.55,x-w*.18,y+l*.29,x,y,rt-w*.16,y+l*.32,rt,y+l*.76,rt,y+l]
+    const verts=bladePoints(x,y,w,l,skew)
     const edge='M'+lft+' '+(y+l)+'L'+(lft+w*.08)+' '+(y+l*.55)+'L'+(x-w*.18)+' '+(y+l*.29)+'L'+x+' '+y+'L'+(rt-w*.16)+' '+(y+l*.32)+'L'+rt+' '+(y+l*.76)
-    verts.splice(verts.length-2,2,x+w*.24,y+l*.84,x+w*.12,y+l*.73,base,y+l*1.14,lft+w*.3,y+l*.85,lft,y+l)
     line(edge,'#377DA7',1.15)
     poly(verts,grad(x,y,x,y+l,light?'#D8FFFA':'#99E5EE',light?'#49CDE0':'#3A99CC','#23438380'))
     poly([x,y,x-w*.18,y+l*.29,lft+w*.08,y+l*.55,lft,y+l,base,y+l*.7],grad(x,y,x,y+l,'#4294C8','#365DAB','#2B427D66'))
@@ -65,14 +152,7 @@ function ice(){
     }
     line('M'+x+' '+y+'l'+w*.34+' '+l*.32+' '+w*.16+' '+l*.43,light?'#EBFFF9':'#8ADBFF',light?1.5:1)
   }
-  const ridge='M-39 420L-46 244L-40 217L-47 191L-43 156L-48 103L-37 69L-40 49L-28 33L-10 48L1 19L13 38L29 37L44 65L41 95L48 132L42 173L45 227L39 330L44 420Z'
-  if(up) {
-     blade(-33+d,23+7*d,21,115,-5,false);blade(31,35-7*d,23,130,0,true)
-     blade(topX,1,37-2*d,158,-6,true)
-     blade(-13-3*d,39-5*d,19,96,0,false)
-     blade(22-2*d,16+6*d,13,70,-3,true)
-  }
-  const rock=up?'M-42 430L-47 197L-41 169L-46 141L-45 82L-31 60L-24 67L-12 47L-2 75L10 51L19 74L28 55L40 61L46 90L38 122L48 155L42 207L40 430Z':ridge
+  if(up)for(let i=0;i<5;i++)blade(...blades[i])
   path(rock,frost,up?'#3977A4':outline,up?1.15:2.1)
   cut(rock,()=>{
    path('M-54 24L-16 51L-28 146L-12 225L-27 352L-47 405Z',down(300,'#90F4FA','#3370B3','#192960'))
@@ -91,19 +171,18 @@ function ice(){
   })
   if(up){
    path('M-46 102L-33 86L-28 77L-26 93L-6 79L12 88L29 65L42 75L38 61L24 54L18 73L10 51L-2 74L-12 47L-25 66L-32 60L-45 82Z',across('#6AACF1','#84F3EE','#C0F9FF'))
-   blade(-12,46,16,45,3,true);blade(22,40,18,37,-3,true)
+   blade(...blades[5]);blade(...blades[6])
    line('M-45 82L-32 60L-24 67M-3 73L8 54M27 56L39 61L45 86','#DBFFFD',1.9)
    glow(34,80,50,106,'#5BF8EB',.31)
   }else{
-   blade(-28+d,17-6*d,32,68,-4,false);blade(26-d,22+7*d,32,91,-4,true)
-   blade(bottomX,1,43+d,90,-8,true)
+   for(const args of blades)blade(...args)
    path('M-44 66L-42 54L-33 47L-27 53L-18 51L-13 57L0 47L6 55L-1 54L-9 65L-13 63L-21 75L-22 60L-31 70L-34 61Z',grad(0,43,0,72,'#9ADCFD','#70C9EC','#5A95D79C'))
    line('M42 115L47 132','#CAFFF2',1.6)
 
    glow(20,46,65,57,'#73FFF8',.22)
   }
 
- })
+ },1,up?-1:1))
 
  g.globalCompositeOperation='source-atop'
  box(0,0,172,sheetHeight,grad(0,0,0,sheetHeight,[0,'#090E395A'],[.21,'#070C3C55'],[.33,'#070F3326'],[.56,'#09144336'],[.67,'#090B4058'],[1,'#02082D75']))
@@ -1210,5 +1289,5 @@ function draw(pipe,top,bottom,menu,mirage=false){
  }
  if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
 }
-return {draw,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
+return {draw,iceContact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
 })()

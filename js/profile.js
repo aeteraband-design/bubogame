@@ -667,6 +667,7 @@ function pfBuild() {
         if (e.target === pfRoot) { closeProfile(); return; }
         const b = e.target.closest('[data-pf]'); if (!b) return;
         const a = b.dataset.pf;
+        if (a.startsWith('info:') || a === 'skills-back' || (a.startsWith('tab:') && a.slice(4) !== pfTab)) pfFeedback();
         if (a === 'close') closeProfile();
         else if (a === 'settings') { closeProfile(); const s = document.getElementById('openSettingsBtn'); if (s) s.click(); }
         else if (a.startsWith('tab:')) pfShowTab(a.slice(4));
@@ -697,6 +698,11 @@ function pfBuild() {
         if (id === 'pfNick') pfSaveNick(); else if (id === 'pfMail') pfSaveMail(); else pfSavePass();
     });
     return pfRoot;
+}
+function pfFeedback(reward = false) {
+    try { reward ? AudioFX.playAttemptBonus() : AudioFX.playRouletteTick(); } catch {}
+    if (reward) Haptics.powerup();
+    else Haptics.vibrate(18);
 }
 function pfRenderHero() {
     const h = document.getElementById('pfHero'); const p = pfGet(); if (!h || !p) return;
@@ -911,11 +917,11 @@ function pfSkTap(k) {
     const r = skRank(k); if (r >= PF_SK_MAX) return;
     const kc = pfSkCost(s, r), np = kc.pts, nc = kc.coins;
     if (PG.lvl < kc.level || PG.pts < np || coinsGet() < nc) { pfRenderPane(); return; }
-    if (pfSure !== k) { pfSure = k; clearTimeout(pfSureT); pfSureT = setTimeout(() => { pfSure = null; if (pfTab === 'skills') pfRenderPane(); }, 3000); pfRenderPane(); try { Haptics.flap(); } catch (e) {} return; }
+    if (pfSure !== k) { pfSure = k; clearTimeout(pfSureT); pfSureT = setTimeout(() => { pfSure = null; if (pfTab === 'skills') pfRenderPane(); }, 3000); pfRenderPane(); pfFeedback(); return; }
     pfSure = null; clearTimeout(pfSureT);
     PG.pts -= np; PG.sk[k] = r + 1; pfSaveProg();
     coinsSet(coinsGet() - nc);
-    try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
+    pfFeedback(true);
     pfRenderHero(); pfRenderPane(); pfPlateSync();
     const card = document.querySelector(`#pfPane .sk-t[data-sk="${k}"]`); if (card) card.classList.add('up');
     pfToast(document.getElementById('pfWin'), `${s.name}: ступень ${r + 1}`);

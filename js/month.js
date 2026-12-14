@@ -62,7 +62,7 @@ function goldDialog(html){
 }
 function goldHint(){
     const cap=goldLimit();
-    return GOLD_LEVELS[cap]?'Запас на '+GOLD_LEVELS[cap]+'-м уровне — '+(cap+1)+' '+ruPlural(cap+1,['вращение','вращения','вращений'])+'.':'Запас максимального размера.';
+    return GOLD_LEVELS[cap]?'С '+GOLD_LEVELS[cap]+'-го уровня можно хранить '+(cap+1)+' '+ruPlural(cap+1,['вращение','вращения','вращений'])+'.':'Достигнут максимальный запас.';
 }
 function goldWarn(){
     const g=goldMonth();
@@ -90,8 +90,8 @@ function goldCalendar(){
         </div>
         <div class="gd-list"></div>
         <div class="gd-stock"><span><i class="fa-solid fa-dice"></i> В запасе</span><strong>${g.stock} из ${goldLimit()}</strong></div>
-        <button class="gd-main"><i class="fa-solid fa-dice"></i> К рулетке</button>
-        <div class="gd-note">${goldHint()}</div>`);
+        <div class="gd-note">${goldHint()}</div>
+        <button class="gd-main"><i class="fa-solid fa-dice"></i> К рулетке</button>`);
     d.classList.add('gd-calendar');
     if(route.pending){
         d.querySelector('p').textContent='Заверши получение награды в рулетке, чтобы выбрать следующую тему.';

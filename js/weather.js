@@ -183,9 +183,12 @@ function stormUpdate() {
         const on = (gameActive || (typeof waitingFirstTap !== 'undefined' && waitingFirstTap)) && !document.hidden;
         // звук затихает вместе с видимым дождём: почти нет капель — звука нет совсем
         const dropsK = citySand()?1:Math.min(1, (citySnow()?STORM.snow:STORM.drops).length / 40);
-        const r = on && !citySnow() && !citySand() ? rainK * dropsK : 0, w = on ? stormSmooth(0.2, 1, si) * Math.min(1, dropsK + (si > 0.5 ? 1 : 0)) : 0;
+        const r = on && !citySnow() && !citySand() ? rainK * dropsK : 0;
+        // Тихий снег без шума, только в метель слышны приглушённые порывы.
+        const wind = citySnow() ? .23 * stormSmooth(.72, 1, si) : stormSmooth(.2, 1, si);
+        const w = on ? wind * Math.min(1, dropsK + (si > .5 ? 1 : 0)) : 0;
         const sand = on && citySand() ? sandStrength() : 0;
-        if (sand || STORM.sndSand || Math.abs(r - STORM.sndRain) > 0.002 || Math.abs(w - STORM.sndWind) > 0.002 || (r === 0 && STORM.sndRain !== 0)) {
+        if (sand || STORM.sndSand || Math.abs(r - STORM.sndRain) > 0.002 || Math.abs(w - STORM.sndWind) > 0.002 || (r === 0 && STORM.sndRain !== 0) || (!w && STORM.sndWind)) {
             STORM.sndSand = sand; STORM.sndRain = r; STORM.sndWind = w;
             try { AudioFX.weatherSet(r, w, STORM.sndFast && (r > 0 || w > 0), false, sand, sand ? sandPulse() : 0); if (r > 0 || w > 0) STORM.sndFast = false; } catch (e) {}
         }
