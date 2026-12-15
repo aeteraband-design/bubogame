@@ -33,7 +33,8 @@ function createRouteEffects(preview=false){
  const attacks=[];
  function beeAngle(i,t){return t*(2.8+.15*i)+i*2*PI/swarmSize+.21*sin(i+t*2)}
  function planSwarm(level=getDifficultyIndex()){
-    const count=5+level;
+    level=flightIntensity(level);
+    const count=5+Math.round(level);
     swarmSize=6+Math.floor(level/2);
     stingForce=(1.52+.09*level)*1.12;
     bites=0;
@@ -151,7 +152,7 @@ function createRouteEffects(preview=false){
     const k=active();
     if(k===1){
        // Новый тап заменяет незавершённый дополнительный взмах.
-       const chance=(.20+.05*getDifficultyIndex())*(master()?.6:1);
+       const chance=(.20+.05*flightIntensity())*(master()?.6:1);
        kick=rng()<chance?15:0;
     }
     if(k===4)owl.vy*=1+(master()?.22:.35)*sin(age()*3.05);

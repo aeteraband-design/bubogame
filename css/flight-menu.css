@@ -21,33 +21,38 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel{margin:0;font-size:min(15p
 #startScreen #menuDiffCard .diff-mask{inset:0 auto 0 0;height:auto}
 #startScreen #topicChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px 12px}
 #startScreen #statsCard{padding:9px 10px 11px}
-#startScreen #topicChoices button{height:60px;align-items:center;justify-items:start;gap:4px 8px;grid-template-columns:38px auto minmax(0,1fr);grid-template-rows:17px 15px;--flight-ring-size:34px;--light-y:24px;--light-x:24px;padding:0 8px;border-radius:13px;font-variant-numeric:tabular-nums}
-#startScreen #topicChoices .topic-ring{grid-area:1/1/3/2;justify-self:center;transform:translateY(-4px)}
+#startScreen #topicChoices button{height:60px;align-items:center;justify-items:start;gap:4px 8px;grid-template-columns:38px 52px minmax(0,1fr);grid-template-rows:17px 15px;--flight-ring-size:34px;--light-y:24px;--light-x:24px;padding:0 8px;border-radius:13px;font-variant-numeric:tabular-nums}
+#startScreen #topicChoices .topic-ring{grid-area:1/1/3/2;justify-self:center;transform:none}
 #startScreen #topicChoices .topic-ring i{font-size:15px}
-#startScreen #topicChoices button .topic-name{grid-area:1/2/2/-1;font:900 12px/16px Onest,sans-serif;letter-spacing:-.012em;transform:none;max-width:100%}
-#startScreen #topicChoices .flight-count{grid-area:2/2;gap:3px;justify-self:start}
-#startScreen #topicChoices .flight-count+.flight-count{grid-column:3}
-#startScreen #topicChoices button[aria-pressed=true] .topic-name{max-width:calc(100% - 13px)}
+#startScreen #topicChoices button .topic-name{grid-area:1/2/2/-1;font:900 12px/16px Onest,sans-serif;letter-spacing:-.012em;transform:none;max-width:calc(100% - 15px)}
+#startScreen #topicChoices .flight-count{grid-area:2/2;gap:3px;justify-self:start;width:calc(100% + 8px)}
 #startScreen #topicChoices .topic-value{font-size:11.5px;gap:1px}
-#startScreen #topicChoices .city-stars{grid-area:1/1/3/2;justify-self:center;gap:1px;position:relative;margin:0;padding:0 1px;height:12px;transform:translateY(14px)}
+#startScreen #topicChoices .city-stars{grid-area:2/3;justify-self:start;gap:2px;position:relative;margin:0;padding:0;height:15px;transform:translateY(-2px)}
+#startScreen #topicChoices .flight-count::after{content:"";margin:0 auto;transform:translate(-1px,-1px);flex:none;width:3px;height:3px;border-radius:50%;background:var(--map-text);opacity:.5}
+#startScreen #topicChoices .city-stars svg{width:13px;height:13px}
 @media(max-width:319px){
 html:not(.needs-tutorial) #startScreen .flight-actions{grid-template-columns:52px minmax(0,1fr) 52px}
 html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesBtn,#openSettingsBtn){height:52px}
 #startScreen #statsCard{padding:8px 9px 9px}
 #startScreen #topicChoices{margin-block:6px 11.5px;gap:5px}
-#startScreen #topicChoices button{gap:3px 6px;padding-inline:6px;grid-template-columns:33px auto minmax(0,1fr);--flight-ring-size:31px}
+#startScreen #topicChoices button{gap:3px 6px;padding-inline:6px;grid-template-columns:33px 46px minmax(0,1fr);--flight-ring-size:31px}
 #startScreen #topicChoices button .topic-name{font-size:11.7px}
 #startScreen #topicChoices .flight-count{gap:3px}
 #startScreen #topicChoices .topic-value{font-size:11px}
 #startScreen #topicChoices .city-stars svg{width:8px;height:8px}
 }
-#startScreen #topicChoices .flight-count>i{transform:translateY(.02em)}
+#startScreen #topicChoices .flight-count>i{transform:translateY(-.08em)}
 #startScreen #startBtn>div>i{font-size:min(13px,5.7cqw)}
 #startScreen #startBtnLabel,#startScreen #startBtnSub{text-align:center}
 
-#startScreen #topicChoices .menu-goals{top:4px;right:4px;font-size:11px;line-height:1}
+#startScreen #topicChoices .menu-goals{top:7px;right:7px;font-size:11px;line-height:1}
+#startScreen #topicChoices [aria-pressed=false] .menu-goals{opacity:.23;pointer-events:none}
 
-#startScreen #cityButton .city-caption{gap:7px;transform:translateY(.5px)}
+/* Совмещаем две рамки на один пиксель, сохраняя скругления обеих панелей. */
+#startScreen #cityButton{height:69px}
+#startScreen #cityButton + #statsCard{margin-top:calc(-.5rem - 1px)}
+#startScreen #cityButton .city-caption{gap:7px;transform:translateY(-1px)}
+#cityButton>.fa-chevron-right,.win-collection .fa-chevron-right{font-size:11px;line-height:1;transform:translateY(.5px)}
 #startScreen #cityButton .city-caption :is(small,b){text-box:trim-both cap alphabetic}
 #startScreen #topicChoices button[aria-pressed=true]{border-width:1px;padding-inline:8px;box-shadow:inset 0 0 0 1px var(--topic),0 0 12px color-mix(in srgb,var(--topic) 19%,transparent)}
 @media(max-width:319px){#startScreen #topicChoices button[aria-pressed=true]{padding-inline:6px}}
@@ -60,6 +65,10 @@ html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn){backgroun
 #startScreen #openSettingsBtn{--icon:var(--purple)}
 html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn) i{color:var(--icon)!important}
 #startScreen #menuAttempts i:before{color:var(--mid);background:none}
+.diff-card .tour-caption{gap:6px;align-items:baseline}
+.diff-card .tour-caption :is(strong,.tour-total){color:var(--tour-ink)}
+.diff-card .tour-total{opacity:.76}
+.diff-card .tour-caption i{line-height:1;transform:translateY(.18em)}
 :is(#menuDiffCard,#diffCard) :is(.text-cyan-400,.diff-percent){color:var(--accent,var(--map-text,#E1D2FF))}
 
 html[data-flight-map="0"] :is(#startScreen,#diffCard){--accent:#d1a2ff;--orange:#fe7600;--mid:#ff8c1a;--light:#ffb054;--purple:#a855f7}

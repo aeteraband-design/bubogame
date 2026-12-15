@@ -187,7 +187,7 @@ const encounters = (() => {
             if(d.left>0)return;
             if(d.age>465 || stamina<15 || routeFauna.protectedNow())return;
             // Не целимся, если к моменту атаки сова будет в узком проходе.
-            const flight=36-getDifficultyIndex()*2.6;
+            const flight=36-flightIntensity()*2.6;
             const arrival=d.ram?61:34+flight;
             if(pipes.some(p=>Math.abs(p.x+p.width/2-owl.x-speed*arrival)<p.width/2+42 && p.gap-2*sq<185))return;
             d.phase='aim';d.left=d.ram?47:34;d.flight=flight;d.aim=owl.y;d.readyX=d.x;d.hit=false;sound('aim');return;

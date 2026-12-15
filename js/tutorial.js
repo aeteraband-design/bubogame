@@ -158,7 +158,7 @@
                         pfXpAdd(PF_XP.tutorial);
                         this.reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins };
                     }
-                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Лови значки темы с искрами и знаки вопроса.' };
+                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Лови знаки вопроса с искрами.' };
                 }
             },
             playFinishSound() {
@@ -257,7 +257,7 @@ function startLesson() {
     const pickups = {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
         // Сохраняем ключ шага для продолжения начатого урока.
-        music: { itemType:'question', intro:'Лови знак вопроса! Собери 70 вопросиков и 7 значков темы. После финиша откроется следующая карта.', retry:'Лови следующий знак вопроса!' },
+        music: { itemType:'question', intro:'Лови знак вопроса! Собери по 11 знаков с искрами в каждом из 7 туров. После финиша откроется следующая карта.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Лови следующий бургер!' },

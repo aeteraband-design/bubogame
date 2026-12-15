@@ -321,7 +321,7 @@ function openResetConfirm() {
         const total = getTotalCollectedThemes();
         const rows = [];
         if (maxStamina > 100) rows.push(['fa-feather-pointed', '#67E8F9', `Сила: +${Math.round(maxStamina - 100)}% к стартовым 100%`]);
-        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Значки темы ${collected.rounds}/7 · Вопросы ${collected.question}/70`]);
+        if (total > 0) rows.push(['fa-flag-checkered', '#A855F7', `Туры ${completedRounds(collected)}/${ROUND_GOAL} · Вопросы ${collected.question}/${FLIGHT_GOAL}`]);
         if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Вопросы за день: ${score} шт.`]);
         list.innerHTML = rows.map(r => `<li><i class="fa-solid ${r[0]}" style="color:${r[1]}"></i><span>${r[2]}</span></li>`).join('');
         list.classList.toggle('hidden', rows.length === 0);

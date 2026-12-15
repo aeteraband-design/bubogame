@@ -164,7 +164,7 @@ function fwMix(hex, t) {   // смешивает цвет с белым (t = 0..
     return `rgb(${m(r)},${m(g2)},${m(b)})`;
 }
 function launchFireworkShow(levelColor, count) {
-    // count — сколько фейерверков: Лайт — 2, Медиум — 3 … Хард+ — 6
+    // count — сколько фейерверков: по номеру тура, от 1 до 7
     const base = levelColor || '#FFD166';
     const palette = [[fwMix(base, 0), fwMix(base, 0.1)], [fwMix(base, 0.03), fwMix(base, 0.12)], [fwMix(base, 0.02), fwMix(base, 0.08)]];   // цвет уровня, почти без белого
     const n = Math.max(1, count || 3);
@@ -1426,12 +1426,19 @@ function menuLogoBox() {   // центр и высота логотипа в м�
     if (!c.height || !a.height) return;
     MENU_PIPE.lc = ((a.top + a.height / 2) - c.top) / c.height * height;
     MENU_PIPE.lh = a.height / c.height * height;
+    // Ограничиваем проём с двух сторон одинаково. На коротком экране
+    // шляпки труб и кромки льдин должны оставаться над кнопкой тарифов.
+    const top = document.getElementById('profPlate')?.getBoundingClientRect();
+    const bottom = document.getElementById('accessBtn')?.getBoundingClientRect();
+    const center = a.top + a.height / 2;
+    const room = top?.height && bottom?.height ? Math.min(center-top.bottom, bottom.top-center) : Infinity;
+    MENU_PIPE.maxGap = Math.max(MENU_PIPE.lh + 48, 2 * room * height / c.height - 60);
 }
 function menuPipeGap() {
     const wide = width > height * 1.15;
     const gap = Math.max(wide ? 190 : 210, MENU_PIPE.lh + (wide ? 105 : 150));
-    // Одинаковый проём на загрузке и в меню всех карт.
-    return tutorialSession ? gap : gap - (wide ? 24 : 48);
+    if (tutorialSession) return gap;
+    return Math.min(gap - (wide ? 24 : 48), MENU_PIPE.maxGap ?? Infinity);
 }
 function menuPipeMake(x) {
     const p = { x, width: MENU_PIPE.w, passed: true };
@@ -1457,7 +1464,10 @@ function menuPipesBootStart() {   // тап на загрузке: пока со
 }
 function drawMenuPipes() {
     const glide = performance.now() < (window.__logoGlideUntil || 0);   // логотип плавно переезжает — проём труб едет точно вместе с ним
-    if (++MENU_PIPE.t % 15 === 1 || !MENU_PIPE.lh || glide) menuLogoBox();
+    if (++MENU_PIPE.t % 15 === 1 || !MENU_PIPE.lh || glide || MENU_PIPE.viewport !== height) {
+        menuLogoBox();
+        MENU_PIPE.viewport = height;
+    }
     if (!MENU_PIPE.lh) return;
     const LD = window.__logoDrop;
     if (LD && !window.__booting) {   // логотип опускается в конце перехода: проём труб едет от совы к логотипу синхронно с ним
@@ -1467,8 +1477,8 @@ function drawMenuPipes() {
         if (LD.from == null) LD.from = MENU_PIPE.cy != null ? MENU_PIPE.cy : fin;
         MENU_PIPE.cy = LD.from + (fin - LD.from) * (LD.kp || 0);
     } else {
-        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc;   // на загрузке — по сове, в меню — плавно переезжает к логотипу
-        if (MENU_PIPE.cy == null || glide) MENU_PIPE.cy = tgt; else MENU_PIPE.cy += (tgt - MENU_PIPE.cy) * Math.min(1, 0.07 * dtMult);
+        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc;   // на загрузке — по сове, в меню — точно по логотипу
+        MENU_PIPE.cy = tgt;
     }
     const ia = MENU_PIPE.t0 ? Math.min(1, (performance.now() - MENU_PIPE.t0) / 380) : 1, off = (1 - (1 - Math.pow(1 - ia, 3))) * height * 0.6;   // выезд труб
     const v = MENU_PIPE.speed * dtMult * (window.__bgSpeed || 1);

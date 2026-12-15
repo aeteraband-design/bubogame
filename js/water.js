@@ -250,7 +250,7 @@ function waterUpdate(speed, squeeze) {
     const dt = dtMult, shz = typeof shazamBusy === 'function' && shazamBusy();
     let lv0 = 0; try { lv0 = getDifficultyIndex(); } catch (e) {}
     // сила по ступеням: Суперлайт/Лайт — слабый напор, Медиум/Медиум+ — средний, Хард/Хард+ — сильный (внутри ступени чуть растёт)
-    const lv = [0, 0.8, 1.8, 2.8, 4, 5][Math.max(0, Math.min(5, lv0))];
+    const lv = [0, .67, 1.47, 2.3, 3.2, 4.17, 5][lv0];
     if (waterTime > 0) {
         waterTime -= dt;
         if (waterTime <= 0) { WATERFX.wetT = 900; if (!shz) { try { AudioFX.playWaterEnd(); } catch (e) {} } }   // после «Водонапора» трубы ещё ~15 с мокрые, как после дождя
@@ -489,7 +489,7 @@ function snowJetUpdate(squeeze) {
         try { AudioFX.playSnowJetEnd(); } catch (e) {}
     }
     if (!snowJetTime || !gameActive || immune || tutorialSession) return;
-    const level = getDifficultyIndex(), strength = snowJetStrength();
+    const level = flightIntensity(), strength = snowJetStrength();
     if (!strength) return;
     for (const p of pipes) {
         const half = snowJetWidth(p, level) / 2;
@@ -516,7 +516,7 @@ function snowJetUpdate(squeeze) {
 function drawSnowJet(squeeze) {
     if (snowJetTime <= 0 || tutorialSession) return;
     prepareSnow();
-    const age = SNOWJET.SEC * 60 - snowJetTime, level = getDifficultyIndex();
+    const age = SNOWJET.SEC * 60 - snowJetTime, level = flightIntensity();
     const alpha = Math.min(1, age / 12, snowJetTime / 16);
     const mist = waterMistSprite(), low = gfxQuality === 'low';
     ctx.save();

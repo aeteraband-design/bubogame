@@ -206,7 +206,7 @@ const routeFauna = (() => {
         if(owl.y-owl.radius<top || owl.y+owl.radius>bottom)return;
         // Дальше летим сквозь проём, сохраняя запас до следующего препятствия.
         const pace=Math.min(.49,.71/Math.max(1,speed));
-        const level=getDifficultyIndex(),total=2+Math.floor(level/2);
+        const level=Math.round(flightIntensity()),total=2+Math.floor(level/2);
         trap={pipe:p,life:l,total,left:total,age:0,strain:0,pace,
             minStretch:76+level*6,limit:103+level*6,pressure:59+level*4};
         l.silk={offset:new Float32Array(rows+1),velocity:new Float32Array(rows+1),contact:new Float32Array(rows+1)};
@@ -233,7 +233,7 @@ const routeFauna = (() => {
         if(l.done||toss||d>274)return;
         if(!l.aim){
             if(d<206){l.done=true;return;}
-            l.aim={elapsed:0, level:getDifficultyIndex()};
+            l.aim={elapsed:0, level:Math.round(flightIntensity())};
         }
         l.aim.elapsed+=dt;
         const remaining=(d-64)/speed-51;

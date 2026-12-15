@@ -71,11 +71,10 @@ html[data-flight-map]:not([data-flight-map="0"]){
 
 }
 /* Одинаковая дорожка в меню и в полёте, включая Ночной город. */
-:is(#startScreen #menuDiffCard,#flightTopic) .diff-track{background:color-mix(in srgb,var(--map-deep),black 40%)}
-:is(#startScreen #menuDiffCard,#flightTopic) .diff-track::after{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--map-edge) 72%,transparent)}
+:is(#startScreen #menuDiffCard,#flightTopic) .diff-track{background:color-mix(in srgb,var(--map-deep),black 40%);box-shadow:0 0 0 1px color-mix(in srgb,var(--map-edge) 72%,transparent)}
 #startScreen #topicChoices button[aria-pressed=false] {
- --edge:color-mix(in srgb,var(--map-edge,#70518F) 42%,var(--map-deep,#190D2D));
- --edge-end:color-mix(in srgb,var(--map-edge,#70518F) 29%,var(--map-deep,#190D2D));
+ --edge:color-mix(in srgb,var(--topic) 34%,var(--map-deep,#190D2D));
+ --edge-end:color-mix(in srgb,var(--topic) 26%,var(--map-deep,#190D2D));
 }
 #startScreen #topicChoices button[aria-pressed=true]{
  --edge:var(--topic);--edge-end:var(--topic);

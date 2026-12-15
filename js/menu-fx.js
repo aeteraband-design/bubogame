@@ -45,7 +45,7 @@ function menuFxLogoRect() {
 const MFX_COLORS = ['#22C55E', '#84CC16', '#FACC15', '#FB923C', '#EF4444', '#E11D48', '#38BDF8', '#A855F7', '#F472B6', '#2DD4BF'];
 function menuFxFireworks() {
     if (typeof launchFireworkShow !== 'function') return;
-    const n = 1 + Math.floor(Math.random() * 6);   // от 1 до 6 ракет, как в игре
+    const n = 1 + Math.floor(Math.random() * ROUND_GOAL);   // от 1 до 7 ракет, как в игре
     const before = fireworks.length;
     launchFireworkShow(MFX_COLORS[0], n);
     const pool = MFX_COLORS.slice();

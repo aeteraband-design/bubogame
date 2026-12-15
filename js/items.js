@@ -124,7 +124,7 @@ function drawInfiniteFeather(g, color, glow) {
     g.stroke(featherLoopPath);
 }
 
-const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'round']);
+const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) { paintToken(ctx,item); }
 function paintToken(ctx,item) {
     if (item.collected && item.type==='icecream' && routeEffects.locked()) return;
@@ -265,10 +265,6 @@ function paintToken(ctx,item) {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         if (item.type === 'secret') drawSecretStar(ctx, frame / 60, item.floatOffset || 0);
-        else if (item.type==='round' && cat.faClass==='bubo-aya') {
-            ctx.font='900 18px Onest,sans-serif';
-            ctx.fillText('АЯ',0,1);
-        }
         else if (tokFontsReady()) {
             // иконка со свечением — из заготовки (шрифт уже загружен)
             const code = cat.iconCode, pad = 16 + (lowQ ? 1 : 24 / devR), gk = (lowQ ? -devR : devR) + code + col;

@@ -51,15 +51,15 @@ const routeMotion=(()=>{
     function aurora(){
         const k=ctx.globalAlpha,time=routeClock,unit=height/540;
         const level=getDifficultyIndex();
-        const p=level/5;
+        const p=level/(ROUND_GOAL-1);
         ctx.save();ctx.scale(unit,unit);
         ctx.globalCompositeOperation='screen';
         for(let i=1;i>=0;i--){
             const key='aurora'+level+'-'+i;
             const beam=sprite(key,24,360,(g,w,h)=>{
                 const f=g.createLinearGradient(0,0,0,h);
-                const colors=i?['#8556FC','#B167FF','#F189FF','#C756FF','#FF467C','#FF364D']:['#54FFB3','#59FBD5','#6EFBE7','#70FFC0','#90FFC7','#97FFF2'];
-                f.addColorStop(0,'#1D285500');f.addColorStop(.33,(level>=4?'#FC2E58':i?'#735FFF':'#148CC4')+'33');
+                const colors=i?['#8556FC','#B167FF','#F189FF','#DD70FF','#C756FF','#FF467C','#FF364D']:['#54FFB3','#59FBD5','#6EFBE7','#6EFFD2','#70FFC0','#90FFC7','#97FFF2'];
+                f.addColorStop(0,'#1D285500');f.addColorStop(.33,(level>=5?'#FC2E58':i?'#735FFF':'#148CC4')+'33');
                 f.addColorStop(.67,colors[level]+'AA');f.addColorStop(.83,colors[level]+'F5');
                 f.addColorStop(.86,!i&&level>=2?'#FF79E8BE':colors[level]+'BE');
                 f.addColorStop(.91,colors[level]+'32');f.addColorStop(1,'#12368800');

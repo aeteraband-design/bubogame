@@ -13,7 +13,7 @@
 .city-caption small{font-weight:900;color:var(--city);font-size:10px;letter-spacing:.09em}
 .city-caption b{font-size:16px;font-weight:900}
 #cityButton .city-score{font:800 12px Onest,sans-serif;color:var(--city);white-space:nowrap}
-#cityButton>i{color:var(--city);font-size:11px}
+#cityButton>i{color:var(--city)}
 #cityModal{position:absolute;inset:0;z-index:45;padding:12px;background:#10042188;backdrop-filter:blur(7px);display:flex;justify-content:center;align-items:center}
 #cityWindow,#goalsDialog{
     background:radial-gradient(ellipse 75% 180px at 50% 0,var(--night-top,#482777),var(--night-mid,#220d40) 90%,var(--night-base,#190731));
@@ -213,14 +213,14 @@
 @media (prefers-reduced-motion:no-preference) {
     #topicChoices button {transition:--topic-highlight .16s ease-out}
 }
-#topicChoices .city-stars {
-    z-index:2;border-radius:8px;background:var(--map-deep,#1b0c32);
-    border:1px solid color-mix(in srgb,var(--topic) 48%,#261339)
-}
-#topicChoices .city-stars svg{display:block;width:9px;height:9px;--tone:var(--topic)}
-#topicChoices .city-stars .star-socket{transform:scale(.94)}
-#topicChoices .city-stars .star-socket path:last-child{stroke:color-mix(in srgb,var(--topic) 55%,#80689f);stroke-width:10}
-#topicChoices .city-stars .star-socket path:first-of-type{transform:translateY(10px);opacity:.6}
+#topicChoices .city-stars svg{display:block;--tone:color-mix(in srgb,var(--panel-start,var(--map-surface)) 76%,white)}
+#topicChoices .star-socket stop:first-child{stop-color:color-mix(in srgb,var(--panel-end,var(--map-deep)) 84%,white)}
+#topicChoices .star-socket stop:last-child{stop-color:color-mix(in srgb,var(--panel-start,var(--map-surface)) 74%,white)}
+#topicChoices .star-socket path:nth-of-type(2){fill:var(--panel-end,var(--map-deep));stroke:var(--panel-end,var(--map-deep))}
+#topicChoices .shine linearGradient:first-child stop:nth-child(2){stop-color:#ffbf55}
+#topicChoices .shine linearGradient:first-child stop:nth-child(3){stop-color:#ff901e}
+#topicChoices .shine linearGradient:first-child stop:last-child{stop-color:#f6690e}
+#topicChoices .shine>path:nth-of-type(2){stroke:#ffb14b}
 #topicChoices [aria-pressed=false] .topic-ring {opacity:.78}
 #topicChoices [aria-pressed=true] .topic-name {color:white}
 #topicChoices .topic-name {font-size:clamp(10px,3.55cqw,14px); font-weight:900;max-width:100%}
@@ -400,7 +400,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 .goals-prize{
     flex:none;display:flex;align-items:center;justify-content:center;gap:8px;
     width:calc(100% - 10px);margin:4px auto 0;text-wrap-style:auto;
-    color:#ffdc91;font:800 14px/1.26 Onest,sans-serif;text-shadow:0 1px 3px #09031e
+    color:#ffdc91;font:800 14px/1.26 Onest,sans-serif;text-shadow:0 1px 3px var(--letter-edge)
 }
 .goals-prize span{max-width:85%}
 .goals-prize span:has(strong){width:100%;max-width:100%}
@@ -419,19 +419,21 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 }
 .album .album-stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
 #goalsDialog.album .flight-goals-scroll{width:100%;container-type:inline-size;padding-block:0 16px;overflow-x:hidden;scrollbar-width:none;--fade:0px;isolation:isolate;
-    mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent);
+    mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent calc(100% - var(--clear,0px)));
 }
 #goalsDialog.album .btn-bubo{flex:none;width:calc(100% - 46px);margin:0 auto;box-shadow:0 3px 14px #ff8a002e}
 #goalsDialog.album .piece:not(.found) canvas{filter:url(#goalTint) drop-shadow(0 2px 3px #03010f)}
-#goalsDialog.album .piece:not(.found) span{color:color-mix(in srgb,var(--tone) 40%,#bbb8cb);text-shadow:0 2px 2px #03010d,0 0 5px #010013}
+#goalsDialog.album .piece:not(.found) span{color:color-mix(in srgb,var(--tone) 40%,#d1d1d1);text-shadow:0 1.5px 2px var(--letter-edge),0 0 4px color-mix(in srgb,var(--letter-edge) 76%,transparent)}
+#goalsDialog[data-topic="lit"] .hat-reward{top:calc(47.5% + 5px)}
+#goalsDialog.album[data-topic="lit"]{--night:color-mix(in srgb,var(--tone) 9%,#0b0706)}
 #goalsDialog.album .relic-note{position:relative;margin:32px 0 0;min-height:2.72em;display:grid;align-content:center;color:#fff;text-shadow:none}
-.album .relic-note:before{
+.album .album-landscape:before{
     content:"";position:absolute;inset:auto -18px 0;aspect-ratio:704/640;z-index:-1;pointer-events:none;
     mask:var(--view) center bottom/100% 100% no-repeat;
     mask-mode:luminance;
     background:var(--tone);
 }
-.album .relic-note:after{
+.album .album-landscape:after{
     content:"";position:absolute;bottom:calc(35cqw + 6px);right:6%;width:clamp(20px,7cqw,24px);aspect-ratio:1;
     z-index:-1;pointer-events:none;border-radius:50%;
     background:radial-gradient(circle at 66% 64%,#21153020 0 11%,transparent 13%),
@@ -440,9 +442,9 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     box-shadow:0 0 10px color-mix(in srgb,var(--tone) 30%,transparent),0 0 26px color-mix(in srgb,var(--tone) 28%,transparent);
 }
 
-.album .relic-note:is([data-scene="jungle"],[data-scene="forest"]):after{bottom:calc(35cqw + 17px)}
+.album .album-landscape:is([data-scene="jungle"],[data-scene="forest"]):after{bottom:calc(35cqw + 17px)}
 /* На тёмных локациях сохраняем огни на переднем плане. */
-.album .relic-note[data-scene="forest"]:before,.album .relic-note[data-scene="desert"]:before,.album .relic-note[data-scene="jungle"]:before{
+.album .album-landscape[data-scene="forest"]:before,.album .album-landscape[data-scene="desert"]:before,.album .album-landscape[data-scene="jungle"]:before{
     mask-image:var(--view),var(--view);
 }
 
@@ -452,14 +454,13 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 #goalsDialog.album .goals-kicker{flex:none;display:grid;place-items:center;margin-top:var(--win-edge);height:var(--win-control);padding-top:2px;font:900 15px/1.3 Onest,sans-serif;letter-spacing:.1em;padding-left:.1em;text-align:center}
 
 #goalsDialog.briefing #goalsTitle.collection-title{margin:5px auto 18px;width:89%}
-#goalsDialog.briefing .goals-pair div{padding:6px 0;line-height:1.2;grid-template-columns:32px 78px;justify-content:center;column-gap:10px}
+#goalsDialog.briefing .goals-pair div{padding:6px 0;line-height:1.2;grid-template-columns:32px max-content;justify-content:center;column-gap:10px}
 #goalsDialog.briefing .goals-pair i{font-size:29px}
 #goalsDialog.briefing section{margin-top:14px}
 #goalsDialog.briefing .relic-help{margin:6px auto 0;font:700 clamp(12px,4.6cqw,14px)/1.32 Onest,sans-serif;text-align:center;text-wrap-style:pretty;color:#fff}
 #goalsDialog.briefing .relic-help span{color:var(--accent)}
 @container (max-width:289px){
-    #goalsDialog.briefing .goal-detail{display:none}
-    #goalsDialog.briefing .goals-pair div{column-gap:7px;grid-template-columns:27px 53px}
+    #goalsDialog.briefing .goals-pair div{column-gap:7px;grid-template-columns:27px max-content}
     #goalsDialog.briefing .goals-pair i{font-size:25px}
 }
 @media(min-width:391px) and (max-height:740px){
@@ -467,14 +468,18 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     #goalsDialog.briefing section{margin-top:10px}
 }
 #goalsDialog.briefing .relic-grid{width:clamp(min(100%,264px),calc(94dvh - 465px),100%)}
-#goalsDialog.briefing .relic-note{min-height:0;margin-top:clamp(12px,calc(94dvh - 764px),48px)}
-#goalsDialog.briefing .relic-note:after{bottom:calc(30cqw - 23px)}
-#goalsDialog.briefing .relic-note:is([data-scene="forest"],[data-scene="jungle"]):after{bottom:calc(30cqw - 9px)}
-.album .relic-note[data-scene="park"]:after{bottom:calc(35cqw + 22px)}
-#goalsDialog.briefing .relic-note[data-scene="park"]:after{bottom:calc(30cqw - 5px)}
-#goalsDialog.briefing .relic-note:before{mask-position:center 38px}
+#goalsDialog.briefing .flight-goals-scroll{padding-bottom:29px}
+#goalsDialog.briefing .album-landscape{position:relative;flex:none;height:0;margin:0 18px;pointer-events:none;z-index:-1}
+#goalsDialog.briefing .goals-prize{width:calc(100% - 46px);margin:4px auto 16px}
+#goalsDialog.briefing .album-landscape:after{bottom:87px;right:2%;width:20px}
+#goalsDialog.briefing .flight-goals-scroll:is(.more,.scrolled) + .album-landscape:after{opacity:.22}
+#goalsDialog.briefing .album-landscape:is([data-scene="forest"],[data-scene="jungle"]):after{bottom:89px}
+.album .album-landscape[data-scene="park"]:after{bottom:calc(35cqw + 22px)}
+#goalsDialog.briefing .album-landscape[data-scene="park"]:after{bottom:91px}
+#goalsDialog.briefing .album-landscape:before{bottom:-9px;opacity:.8}
 #goalsDialog.album .flight-goals-scroll.more{--fade:32px}
-#goalsDialog.album .flight-goals-scroll.scrolled{mask-image:linear-gradient(transparent,black 14px,black calc(100% - var(--fade)),transparent)}
+#goalsDialog.briefing .flight-goals-scroll.more{--fade:40px;--clear:7px}
+#goalsDialog.album .flight-goals-scroll.scrolled{mask-image:linear-gradient(transparent,black 14px,black calc(100% - var(--fade)),transparent calc(100% - var(--clear,0px)))}
 @media(min-width:391px) and (max-height:760px){
     #goalsDialog.briefing .goals-prize{margin-top:7px}
 }
@@ -496,7 +501,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 .relic-grid .piece.found span{color:#ffce62;text-shadow:0 1.4px #873d29,0 2px 2px #10051d}
 .hat-reward{position:absolute;top:47.5%;left:50%;transform:translate(-50%,-50%);width:45%;display:grid;justify-items:center}
 .hat-reward canvas{width:100%;height:auto;filter:drop-shadow(0 0 10px #c481ff66);background:radial-gradient(ellipse,#f3b2ff20,transparent 70%)}
-.hat-reward svg{width:84%;transform:translateY(var(--caption-y,-30%));height:auto;overflow:visible;filter:drop-shadow(0 2px 1px #0e0429)}
+.hat-reward svg{width:84%;transform:translateY(var(--caption-y,-30%));height:auto;overflow:visible;filter:drop-shadow(0 2px 1px var(--letter-edge))}
 
 #goalsDialog canvas{touch-action:pan-y}
 #goalsDialog .btn-bubo{font-weight:900;display:block;margin-top:16px;padding:13px 0;border-radius:14px;color:#fff}
@@ -526,9 +531,9 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     }
 }
 #goalsDialog:not([data-topic="hp"]) .hat-reward canvas{background:none;filter:drop-shadow(0 0 9px color-mix(in srgb,var(--tone) 25%,transparent))}
-#goalsDialog:not([data-topic="hp"]) .piece:not(.found) span{color:color-mix(in srgb,var(--tone) 40%,#bbb8cb);text-shadow:0 2px 2px #060e16}
+
 #goalsDialog:not([data-topic="hp"]) .relic-note{color:color-mix(in srgb,var(--tone) 22%,white)}
-#goalsDialog .piece.found span{color:var(--accent);text-shadow:0 1.4px color-mix(in srgb,var(--tone) 35%,#070917),0 2px 2px #030913}
+#goalsDialog .piece.found span{color:var(--accent);text-shadow:0 1.4px color-mix(in srgb,var(--tone) 35%,var(--letter-edge)),0 2px 3px var(--letter-edge)}
 #goalsDialog .flight-goals-scroll{scrollbar-color:color-mix(in srgb,var(--tone) 55%,#111227) transparent}
 
 #goalsDialog:not([data-topic="hp"]) .goals-kicker{background-image:linear-gradient(100deg,var(--accent),white,var(--tone))}
@@ -541,6 +546,6 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 @media(max-width:390px){
     #goalsDialog.album[open]{zoom:var(--window-scale,1);width:356px;max-width:none;max-height:calc(94dvh / var(--window-scale,1))}
     #goalsDialog.briefing .relic-grid{width:100%}
-    #goalsDialog.briefing .relic-note{margin-top:29px}
+
     #goalsDialog .goals-prize strong{font-size:18px}
 }

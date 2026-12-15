@@ -385,7 +385,7 @@ function update() {
             } else if (shzBlock) {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
-            } else if (it.type==='round' || it.type.startsWith('relic')) {
+            } else if (it.type.startsWith('relic')) {
                 collectFlightExtra(it);
                 if (checkVictoryCondition()) return;
             } else if (it.type === 'question') {
@@ -1115,18 +1115,17 @@ function showGameOverScreen(reason) {
     clearBonusBanners();
     const $ = (id) => document.getElementById(id);
     $('finalTokens').textContent = collected.question;
-    $('finalRounds').textContent = collected.rounds;
+    $('finalRounds').textContent = completedRounds(collected);
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
     $('finalAttemptsLabel').textContent = ruPlural(attempts, ['Попытка', 'Попытки', 'Попыток']);
     $('gameOverReason').textContent = reason;
-    const lvlName = getDifficultyMultipliers().level;
     const has = attempts > 0;
     if ($('gameOverTitle')) $('gameOverTitle').innerText = has ? 'ПОПЫТКА ПОТЕРЯНА' : 'ПОПЫТКИ ЗАКОНЧИЛИСЬ';
     const modalEl = $('gameOverModal');
     if (modalEl) modalEl.classList.toggle('go-none', !has);
     if ($('goIcon')) $('goIcon').className = 'fa-solid ' + (has ? 'fa-heart-crack' : 'fa-hourglass-end');
     $('gameOverNext').textContent = has
-        ? `Сложность «${lvlName}» · Силы 100%`
+        ? `Тур ${getDifficultyIndex()+1} из ${ROUND_GOAL} · Силы 100%`
         : 'Новые попытки появятся завтра';
     const contBtn = $('continueAttemptBtn'), restartBtn = $('restartFromGameOverBtn'), homeBtn = $('gameOverHomeBtn'), okBtn = $('gameOverOkBtn');
     if (contBtn) contBtn.classList.toggle('hidden', !has);

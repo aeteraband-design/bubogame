@@ -588,8 +588,8 @@ function startOrResumeFlight() {
         lastKnownDiffIdx = getDifficultyIndex();
         pausedSnapshot = null;
         speedStars = [];
+        frame = 0;
         pipesSinceTheme = 0; resetSpecialTimers();
-        frame = 0; 
         pipeDistanceTracker = 0;
         owl.visible = true;
         owl.x = getOwlStartX(); 
@@ -646,7 +646,7 @@ function snapProgressVisuals() {
 
 function resetTopicRun(flight) {
     delete flight.relicLuck;
-    Object.assign(flight, {question:0, rounds:0, turnClock:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0], pathCoins:0});
+    Object.assign(flight, {question:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});
 }
 
 function startNewQuestKeepScore() {

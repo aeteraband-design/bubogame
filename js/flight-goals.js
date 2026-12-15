@@ -11,10 +11,6 @@ const wizardRelics = [
 let flightRelics=wizardRelics;
 function relicCount(f) { return flightRelics.filter((_,i)=>f.relics & (1<<i)).length; }
 function configureFlightIcons(topic) {
-    const node=document.getElementById('flightTopicIcon');
-    node.className='fa-solid '+topic.icon;
-    const glyph=getComputedStyle(node,'::before').content.replace(/["']/g,'');
-    CATEGORIES.round={name:'Значок темы',iconCode:glyph,faClass:topic.icon,color:flightColor(topic)};
     flightRelics=topic.id==='hp'?wizardRelics:collectionGear.sets[topic.id].map(([name,color],i)=>{
         collectionGear.sprite(topic.id,i);
         return [name,'gem','\uf3a5',color];
@@ -26,8 +22,6 @@ function configureFlightIcons(topic) {
 function flightGoalToken() {
     // Интервал измеряется в секундах движения, чтобы скорость карты не меняла длительность темы.
     const queued = type=>items.some(it=>it.type===type && !it.collected && it.x>owl.x);
-    if (collected.rounds<ROUND_GOAL && !queued('round') &&
-        (collected.turnClock>=76 || collected.question===FLIGHT_GOAL && collected.turnClock>=7)) return 'round';
     if (collected.relics!==127 && relicClock>=52) {
         // Для каждого прохождения своя частота. Каждая встреча разыгрывается отдельно.
         collected.relicLuck ??= Math.random();
@@ -44,18 +38,12 @@ let questionClock=0, relicClock=0;
 function collectFlightExtra(it) {
     const cat=CATEGORIES[it.type];
     AudioFX.playThemeCollect();
-    if (it.type==='round') {
-        collected.rounds=Math.min(ROUND_GOAL,collected.rounds+1);
-        crystalOnTheme();
-        it.pendingFX={target:'round',text:'Значок темы '+collected.rounds+'/7',color:cat.color,icon:cat.faClass};
-    } else {
-        const bit=1<<Number(it.type.slice(5));
-        collected.relics|=bit;
-        const full=collected.relics===127;
-        if (full) { runHelp.seeker=false; collectionGear.award(selectedTopic()); }
-        it.pendingFX={target:'relic',text:'',color:cat.color,icon:'fa-gem'};
-        showRelicCue(it.type,cat.name,relicCount(collected));
-    }
+    const bit=1<<Number(it.type.slice(5));
+    collected.relics|=bit;
+    const full=collected.relics===127;
+    if (full) { runHelp.seeker=false; collectionGear.award(selectedTopic()); }
+    it.pendingFX={target:'relic',text:'',color:cat.color,icon:'fa-gem'};
+    showRelicCue(it.type,cat.name,relicCount(collected));
     updateCollectionHUD();
     StorageManager.save();
 }
@@ -76,7 +64,6 @@ function showRelicCue(type,name,count) {
 }
 function syncFlightGoals() {
     if (tutorialSession) return;
-    document.getElementById('roundValue').textContent=collected.rounds;
     document.getElementById('relicBadge').hidden=false;
     document.getElementById('relicValue').textContent=relicCount(collected);
 }
@@ -98,7 +85,7 @@ function topicLettering(name,key) {
             <text id="${key}Words" transform="translate(${mid} 39) skewX(-7)" x="-2" text-anchor="middle" font-family="Onest,sans-serif" font-weight="900" font-size="41" letter-spacing="1" textLength="${w}" lengthAdjust="spacingAndGlyphs">${title}</text>
         </defs>
         <g stroke-linejoin="round">
-            <use href="#${key}Words" stroke="#18092f" stroke-width="8" y="2"/>
+            <use href="#${key}Words" stroke="var(--letter-edge)" stroke-width="8" y="2"/>
             <use href="#${key}Words" fill="var(--relief)" stroke="var(--relief)" stroke-width="3" y="3"/>
             <use href="#${key}Words" fill="url(#${key}Face)" stroke="url(#${key}Face)" stroke-width="1.85"/>
         </g>
@@ -133,8 +120,8 @@ function rewardLettering() {
             </g>
         </defs>
         <g stroke-linejoin="round">
-            <use href="#wizardWords" stroke="#1b072c" stroke-width="6" y="2"/>
-            <use href="#wizardWords" fill="color-mix(in srgb,var(--tone) 45%,#120923)" stroke="color-mix(in srgb,var(--tone) 45%,#120923)" stroke-width="1.5" y="2.4"/>
+            <use href="#wizardWords" stroke="var(--letter-edge)" stroke-width="6" y="2"/>
+            <use href="#wizardWords" fill="color-mix(in srgb,var(--tone) 45%,var(--letter-edge))" stroke="color-mix(in srgb,var(--tone) 45%,var(--letter-edge))" stroke-width="1.5" y="2.4"/>
             <use href="#wizardWords" fill="url(#rewardTone)" stroke="url(#rewardTone)" stroke-width=".45"/>
         </g>
     </svg>`;
@@ -235,8 +222,9 @@ function flightCollection(f, briefing) {
 // Силуэты для витрины рисуются один раз на карту. Луна и звёзды вынесены
 // из миниатюры, чтобы не обрезать их градиентом у названий артефактов.
 const albumViews=new Map();
-function albumView(index) {
-    if(albumViews.has(index))return albumViews.get(index);
+function albumView(index,briefing) {
+    const key=index+":"+briefing;
+    if(albumViews.has(key))return albumViews.get(key);
     const image=cityPicture(index,'album');
     const [focus,top,h]=cityFrames[index],w=h*2.2;
     const left=Math.max(0,Math.min(image.width-w,focus-w*.64));
@@ -244,18 +232,21 @@ function albumView(index) {
     c.width=704;c.height=640;
     g.imageSmoothingQuality='high';
     if(index)g.filter='brightness(1.24)';
-    g.drawImage(image,left,top,w,h,0,320,704,320);
+    // На Севере оставляем под домиками полосу воды с отражениями.
+    const viewTop=briefing && CITIES[index].id==='north' ? top+14 : top;
+    g.drawImage(image,left,viewTop,w,h,0,320,704,320);
     g.filter='none';
     cityPictures.delete(index+':album:false');
 
     // Верхнюю часть кадра растушёвываем в длинное небо. Нижняя затухает до текста.
     const fade=g.createLinearGradient(0,320,0,640);
-    for(const [y,a] of [[0,0],[.12,.12],[.28,.65],[.42,1],[.55,1],[.68,.22],[.79,0]])
+    const lower=briefing?[[.79,1],[.92,.56],[1,0]]:[[.55,1],[.68,.22],[.79,0]];
+    for(const [y,a] of [[0,0],[.12,.12],[.28,.65],[.42,1],...lower])
         fade.addColorStop(y,'rgba(255,255,255,'+a+')');
     g.globalCompositeOperation='destination-in';
     g.fillStyle=fade;g.fillRect(0,0,c.width,c.height);
     g.globalCompositeOperation='destination-over';
-    const sky=g.createLinearGradient(0,0,0,510);
+    const sky=g.createLinearGradient(0,0,0,briefing?620:510);
     for(const [y,a] of [[0,0],[.3,.018],[.55,.064],[.76,.14],[.9,.18],[1,0]])
         sky.addColorStop(y,'rgba(255,255,255,'+a+')');
     g.fillStyle=sky;g.fillRect(0,0,c.width,c.height);
@@ -269,11 +260,11 @@ function albumView(index) {
         g.beginPath();g.arc(x,y,.58+random()*1.25,0,Math.PI*2);g.fill();
     }
     const url=c.toDataURL();
-    albumViews.set(index,url);
+    albumViews.set(key,url);
     return url;
 }
 
-// Рамка закреплена на окне, пейзаж прокручивается вместе с подсказкой.
+// Звёзды закреплены на окне независимо от прокрутки.
 function collectionSky() {
     const random=cityRng(819+route.current);
     const stars=Array.from({length:104},()=>{
@@ -303,20 +294,20 @@ function showFlightGoals(first=false,collectionOnly=false) {
         <h2 id="goalsTitle" class="collection-title">${topicLettering(topic.name,'album')}</h2>
         ${collectionOnly?'':`
         <div class="goals-pair">
-            <div><i class="fa-solid ${topic.icon}"></i><b>${f.rounds}<span>/7</span></b><span>Значки<span class="goal-detail"> темы</span></span></div>
-            <div><i class="fa-solid fa-circle-question"></i><b>${f.question}<span>/70</span></b>Вопросы</div>
+            <div><i class="fa-solid fa-flag-checkered"></i><b>${completedRounds(f)}<span>/${ROUND_GOAL}</span></b>Туры</div>
+            <div><i class="fa-solid fa-circle-question"></i><b>${f.question}<span>/${FLIGHT_GOAL}</span></b>Вопросы</div>
         </div>
         `}
         ${flightCollection(f,!collectionOnly)}
-        <div class="relic-note">${collectionOnly
-            ? (amount===7?'Награда уже в&nbsp;гардеробе':'Находки сохраняются. Сыграй&nbsp;ещё раз, чтобы найти '+(amount===6?'последний артефакт':'остальные артефакты'))
-            : ''}</div>
-        ${collectionOnly?'':`<div class="goals-prize"><span>${flightPrizeText(topic.id)}</span></div>`}
-        </div><button class="btn-bubo" type="button">${collectionOnly?'К ИТОГАМ':'ПОНЯТНО'}</button>`;
+        ${collectionOnly ? `<div class="relic-note album-landscape">${amount===7?'Награда уже в&nbsp;гардеробе':'Находки сохраняются. Сыграй&nbsp;ещё раз, чтобы найти '+(amount===6?'последний артефакт':'остальные артефакты')}</div>` : ''}
+        </div>
+        ${collectionOnly?'':`<div class="album-landscape" aria-hidden="true"></div>
+        <div class="goals-prize"><span>${flightPrizeText(topic.id)}</span></div>`}
+        <button class="btn-bubo" type="button">${collectionOnly?'К ИТОГАМ':first?'ПОНЯТНО, В ПУТЬ!':'ПОНЯТНО'}</button>`;
     goalsDialog.querySelectorAll('.btn-bubo,.win-x').forEach(button=>button.onclick=()=>goalsDialog.close());
-    const note=goalsDialog.querySelector('.relic-note');
+    const note=goalsDialog.querySelector('.album-landscape');
     note.dataset.scene=CITIES[route.current].park?'park':CITIES[route.current].scene||'';
-    note.style.setProperty('--view',`url("${albumView(route.current)}")`);
+    note.style.setProperty('--view',`url("${albumView(route.current,!collectionOnly)}")`);
     goalsDialog.showModal();
     const body=goalsDialog.querySelector('.flight-goals-scroll');
     const syncFade=()=>{

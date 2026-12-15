@@ -24,12 +24,12 @@ const CITIES = [
     {...CITY_CATALOG.desert, topics:['history','myth','geometry','logic']}
 ];
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
-const PATH_COIN_LIMIT=Math.floor(FLIGHT_GOAL/4);
+const COINS_PER_ROUND = 4;
 function freshRoute() {
     return {
-        layout:3, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
+        layout:3, questionsPerRound:QUESTIONS_PER_ROUND, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
-        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,rounds:0,turnClock:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0],pathCoins:0}])),
+        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
@@ -106,18 +106,25 @@ function loadRoute(data) {
         for (const id of FLIGHT_TOPICS) {
             const f=prev.flights?.[id], next=route.flights[id];
             if (!f) continue;
-            next.coins=next.coins.map((_,i)=>Math.min(4,Math.max(0,f.coins?.[i]|0)));
             next.wins=Math.max(0,f.wins|0);
             if(f.sky && Number.isInteger(f.sky.wins) && typeof f.sky.zeppelin==='boolean'){
                 next.sky={wins:f.sky.wins,seen:f.sky.seen & ((1<<DIFF_LEVELS.length)-1),zeppelin:f.sky.zeppelin};
             }
-            const legacy = f.rounds == null;
-            next.question=Math.max(0,Math.min(FLIGHT_GOAL,legacy ? Math.floor((f.question|0)*70/24) : f.question|0));
-            // В старых сохранениях каждая четвёрка уже оплачивалась автоматически.
-            next.pathCoins=f.pathCoins==null ? Math.floor(next.question/4) :
-                Math.min(PATH_COIN_LIMIT,Math.max(0,f.pathCoins|0));
-            next.rounds=legacy ? Math.floor(next.question/10) : Math.max(0,Math.min(7,f.rounds|0));
-            next.turnClock=Math.min(90,Math.max(0,Number(f.turnClock)||0));
+            // До перехода к турам прогресс складывался из вопросов и значков темы.
+            const converted = prev.questionsPerRound === QUESTIONS_PER_ROUND;
+            const legacy = !converted && f.rounds == null;
+            const questions = Math.max(0,Math.min(converted ? FLIGHT_GOAL : 70,
+                legacy ? Math.floor((f.question|0)*70/24) : f.question|0));
+            const badges = converted ? 0 : legacy ? Math.floor(questions/10) : Math.max(0,Math.min(7,f.rounds|0));
+            next.question = questions + badges;
+            if (converted) {
+                next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,f.coins?.[i]|0)));
+            } else {
+                // Уже выданные монеты текущего отрезка не выдаём повторно при обновлении.
+                const shown = [0,1,2].reduce((n,i)=>n+Math.min(4,Math.max(0,f.coins?.[i]|0)),
+                    f.pathCoins==null ? Math.floor(questions/4) : Math.min(17,Math.max(0,f.pathCoins|0)));
+                next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,shown-i*COINS_PER_ROUND)));
+            }
             next.goalsSeen=!!f.goalsSeen;
             if(Number.isFinite(f.relicLuck) && f.relicLuck>=0 && f.relicLuck<1) next.relicLuck=f.relicLuck;
             next.relics=(f.relics|0)&127;
@@ -128,8 +135,8 @@ function loadRoute(data) {
             next.best=Math.max(FlightScore.stars(next.bestScore,false),Math.min(3,f.best|0));
             next.newOutfit=!!(prev.pending && f.newOutfit);
             const h=f.hazard;
-            if (Array.isArray(h?.plan) && h.plan.length<=12 && h.plan.every(p=>
-                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL+ROUND_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
+            if (Array.isArray(h?.plan) && h.plan.length<=2*ROUND_GOAL && h.plan.every(p=>
+                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
         }
     } else migrateOldRoute(prev,data);
     route.gold=goldRestore(prev?.gold);

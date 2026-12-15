@@ -1,12 +1,13 @@
 // Очки за прохождение одной темы. Дневной счёт, опыт и кошелёк живут отдельно.
-const FLIGHT_GOAL = 70, ROUND_GOAL = 7, QUIZ_REWARD = 20;
-function flightComplete(f) { return f.question===FLIGHT_GOAL && f.rounds===ROUND_GOAL; }
-function flightShare(f) { return (f.question+(f.rounds||0))/(FLIGHT_GOAL+ROUND_GOAL); }
+const ROUND_GOAL = 7, QUESTIONS_PER_ROUND = 11, FLIGHT_GOAL = ROUND_GOAL * QUESTIONS_PER_ROUND, QUIZ_REWARD = 20;
+function completedRounds(f) { return Math.floor(f.question / QUESTIONS_PER_ROUND); }
+function flightComplete(f) { return f.question === FLIGHT_GOAL; }
+function flightShare(f) { return f.question / FLIGHT_GOAL; }
 const FlightScore = (() => {
-    const prices = [25, 17, 26], stageSize = 10, limit = 12, unit = 100;
+    const prices = [25, 17, 26], stageSize = QUESTIONS_PER_ROUND, limit = 12, unit = 100;
     const baseMax = FLIGHT_GOAL * prices.reduce((a,b)=>a+b), bonusMax = limit * unit;
     const max = baseMax + bonusMax;
-    const thresholds = [1800, 4200, 5800];
+    const thresholds = [1950, 4550, 6250];
     // Рекорд очков сам по себе не подтверждает прохождение без поражений.
     const stars = (points, noLoss) => points >= thresholds[2] && noLoss ? 3 :
         points >= thresholds[1] ? 2 : points >= thresholds[0] ? 1 : 0;

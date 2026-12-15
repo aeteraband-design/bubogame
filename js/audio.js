@@ -1094,11 +1094,11 @@ const AudioFX = {
             const bar = Math.floor(this.step / 8), i8 = this.step % 8, c4 = bar % 4, pass = Math.floor(bar / 4) % 2;
             const phrase=routeScore.phrase(this.step), harmony=phrase?.chord||this.menuChords[c4];
             let arpArr = phrase?.lead||this._cityBar(this.step), bassArr = phrase?.bass||this.gameBass4[c4], aMul = 1, lead = false, dark = false, warn = false;
-            if (lvl === 4) {
+            if (lvl === 5) {
                 if (c4 === 1 && i8 >= 6) aMul = 2;                       // ответ фразы — окончание на октаву выше
                 if (c4 >= 2) lead = true;                                // вторая половина — верхний голос
                 if (c4 === 3 && i8 >= 6 && pass) aMul = 2;               // через раз конец фразы взлетает
-            } else if (lvl >= 5) {
+            } else if (lvl >= 6) {
                 // Хард+: тот же мотив, что на Хард (4 такта фразы), — но вторая половина восьмёрки не уходит в чужую мелодию:
                 // те же ноты, верхний голос в концах фраз и тревожный низкий гул («опасность») поверх
                 const c = bar % 8;
@@ -1151,14 +1151,14 @@ const AudioFX = {
             // Бас — исходный; на Хард+ становится плотнее и грубее
             const oscB = this.ctx.createOscillator();
             const gainB = this.ctx.createGain();
-            oscB.type = lvl >= 5 ? 'sawtooth' : 'triangle';
+            oscB.type = lvl >= 6 ? 'sawtooth' : 'triangle';
             oscB.frequency.value = bFreq; oscB.frequency.setValueAtTime(bFreq, now);
             gainB.gain.value = 0.0001; gainB.gain.setValueAtTime(0.0001, now);
             const gate=phrase ? phrase.gates[i8]+(1-phrase.gates[i8])*.48*W(3) : 1;
-            gainB.gain.linearRampToValueAtTime((lvl >= 5 ? 0.22 : 0.3)*gate, now + 0.006);
+            gainB.gain.linearRampToValueAtTime((lvl >= 6 ? 0.22 : 0.3)*gate, now + 0.006);
             gainB.gain.exponentialRampToValueAtTime(0.001, now + 0.18 * len);
             gainB.gain.linearRampToValueAtTime(0, now + 0.19 * len);
-            if (lvl >= 5) {
+            if (lvl >= 6) {
                 const lp = this.ctx.createBiquadFilter();
                 lp.type = 'lowpass'; lp.frequency.value = 700; lp.frequency.setValueAtTime(700, now);   // бас Хард+ — темнее, без жужжания
                 oscB.connect(lp); lp.connect(gainB);
@@ -1219,7 +1219,7 @@ const AudioFX = {
                     const up = bar % 2;
                     const FAN = { 0: [ch[0], 0.42], 3: [ch[2], 0.14], 4: [up ? ch[0] * 2 : ch[1] * 2, 0.5], 6: [ch[2], 0.14], 7: [up ? ch[1] * 2 : ch[0] * 2, 0.16] };
                     const fn = FAN[s8];
-                    if (fn) { const v = (lvl >= 4 ? 0.05 : 0.04) * k; brass(fn[0], v, fn[1] * len); if (s8 === 0 || s8 === 4) brass(fn[0] * 1.498, v * 0.6, fn[1] * len); }   // на сильных долях — с квинтой, звучит мощно
+                    if (fn) { const v = (lvl >= 5 ? 0.05 : 0.04) * k; brass(fn[0], v, fn[1] * len); if (s8 === 0 || s8 === 4) brass(fn[0] * 1.498, v * 0.6, fn[1] * len); }   // на сильных долях — с квинтой, звучит мощно
                     // скачущий бас: корень — октава выше, восьмыми
                     tone('triangle', s8 % 2 ? ch[0] : ch[0] / 2, 0.07 * k, 0.12 * len);
                     // марш: «малый барабан» на 2 и 4 долю, в конце чётного такта — короткая дробь
@@ -1229,7 +1229,7 @@ const AudioFX = {
                     if (s8 === 7 && bar % 2 === 1) this._crackle(now, 0.22 * len, 5200, 1200, 0.07 * k, 1.4);
                     if (s8 === 0 && bar % 4 === 0) this._noiseBand(now, 0.5 * len, 300, 2400, 1.1, 0.04 * k, 0.2);
                     // Хард и выше: глухой силовой удар в начале такта
-                    if (lvl >= 4 && s8 === 0) noise('lowpass', 220, 0.12 * k, 0.25 * len);
+                    if (lvl >= 5 && s8 === 0) noise('lowpass', 220, 0.12 * k, 0.25 * len);
                 }
             }
 
@@ -1241,24 +1241,24 @@ const AudioFX = {
             }
 
             // ===== «Весёлые» нотки из музыки меню: с Медиум — лёгкие аккорды-чопы, с Медиум+ — колокольчик в начале такта =====
-            if (W(2) > 0.01 && !dark && this.step % 4 === 2) harmony.forEach((f) => tone('square', rm(f) * pitchMultiplier, (lvl >= 4 ? 0.02 : 0.016) * W(2), 0.07 * len));
-            if (W(3) > 0.01 && !dark && this.step % 8 === 0 && (pass || lvl >= 4)) tone('sine', aFreq * 4, 0.035 * W(3), 0.35 * len);
-            if (lvl >= 5 && warn && this.step % 8 === 0) tone('sawtooth', aFreq / 4, 0.04, 0.6 * len, aFreq / 4 * 0.94);
+            if (W(2) > 0.01 && !dark && this.step % 4 === 2) harmony.forEach((f) => tone('square', rm(f) * pitchMultiplier, (lvl >= 5 ? 0.02 : 0.016) * W(2), 0.07 * len));
+            if (W(3) > 0.01 && !dark && this.step % 8 === 0 && (pass || lvl >= 5)) tone('sine', aFreq * 4, 0.035 * W(3), 0.35 * len);
+            if (lvl >= 6 && warn && this.step % 8 === 0) tone('sawtooth', aFreq / 4, 0.04, 0.6 * len, aFreq / 4 * 0.94);
             // Хард+: та же музыка, что на Хард, плюс «опасность»: низкий гул во второй половине восьмёрки и в самом её конце —
             // короткий хроматический подъём баса на полтона за шаг («сейчас что-то будет»), после чего фраза начинается снова
-            if (lvl >= 5 && bar % 8 === 7 && s8 >= 5) tone('triangle', bFreq * 2 * Math.pow(1.0595, s8 - 4), 0.06, 0.13 * len);
+            if (lvl >= 6 && bar % 8 === 7 && s8 >= 5) tone('triangle', bFreq * 2 * Math.pow(1.0595, s8 - 4), 0.06, 0.13 * len);
 
             // ===== Барабаны: с каждым уровнем больше =====
             if (W(1) > 0.01 && this.step % 2 === 1) hat(0.1 * W(1));                              // Лайт: хай-хэт «цик» на слабые доли
-            if (W(2) > 0.01 && this.step % 4 === 0) kick((lvl >= 5 ? 0.62 : 0.55) * W(2));          // Медиум: бочка
+            if (W(2) > 0.01 && this.step % 4 === 0) kick((lvl >= 6 ? 0.62 : 0.55) * W(2));          // Медиум: бочка
             if (W(3) > 0.01 && this.step % 8 === 4) noise('bandpass', 1200, 0.12 * W(3), 0.06, 1.2); // Медиум+: «хлопок» вместе с рабочим
             if (W(4) > 0.01 && this.step % 4 === 2) tone('square', bFreq * 2, 0.05 * W(4), 0.08);    // Хард: короткий щипок баса
-            if (W(3) > 0.01 && this.step % 8 === 4) snare((lvl >= 5 ? 0.32 : 0.28) * W(3));
+            if (W(3) > 0.01 && this.step % 8 === 4) snare((lvl >= 6 ? 0.32 : 0.28) * W(3));
             // Лайт: лёгкий шейкер на доли; Медиум+: прыгающий бас на октаву выше, как в музыке меню
-            if (W(1) > 0.01 && this.step % 2 === 0) noise('highpass', 6000, 0.03 * W(1) * (lvl >= 5 ? 0.5 : 1), 0.04);
+            if (W(1) > 0.01 && this.step % 2 === 0) noise('highpass', 6000, 0.03 * W(1) * (lvl >= 6 ? 0.5 : 1), 0.04);
             if (W(3) > 0.01 && this.step % 4 === 3) tone('triangle', bFreq * 2, 0.07 * W(3), 0.09 * len);         // Медиум+: малый (рабочий) барабан
-            if (lvl === 4 && W(4) > 0.01 && this.step % 8 === 6) hat(0.05 * W(4), 0.12);                       // Хард: лёгкий открытый хай-хэт из Хард+
-            const w5 = W(5);
+            if (lvl === 5 && W(4) > 0.01 && this.step % 8 === 6) hat(0.05 * W(5), 0.12);                       // Хард: лёгкий открытый хай-хэт из Хард+
+            const w5 = W(6);
             if (w5 > 0.01) {                                                             // Хард+: хай-хэт на каждый шаг
                 if (this.step % 2 === 0) hat(0.08 * w5);
                 if (this.step % 8 === 6) hat(0.07 * w5, 0.16);                           // + открытый хай-хэт

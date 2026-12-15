@@ -98,7 +98,7 @@ function showCityResult() {
             <b>${pfFmt(total)}</b><span>очков</span><i class="fa-solid fa-circle-info"></i>
         </button>
         <div class="win-gains">
-          ${stat('fa-layer-group',f.rounds+'<small>/'+ROUND_GOAL+'</small>','Значки','var(--pale)')}
+          ${stat('fa-flag-checkered',completedRounds(f)+'<small>/'+ROUND_GOAL+'</small>','Туры','var(--pale)')}
           ${stat('fa-circle-question',f.question+'<small>/'+FLIGHT_GOAL+'</small>','Вопросы','var(--pale)')}
           ${stat('fa-coins','+'+coins,'Монеты','#ffda72')}
           ${stat('fa-graduation-cap','+'+xp,'Опыт','#8ee7ff')}
@@ -108,7 +108,7 @@ function showCityResult() {
     renderWinQuiz(notice.firstElementChild,id,f.wins===1&&!route.previousTopics.includes(id));
     if(flightRelics.length){
         notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть артефакты, собрано ${relicCount(f)} из 7">
-          <span><i class="fa-solid fa-gem"></i> Артефакты <b>${relicCount(f)}/7</b><i class="fa-solid fa-chevron-right"></i></span>
+          <span><i class="fa-solid fa-gem"></i> Артефакты <b>${relicCount(f)}<small>/7</small></b><i class="fa-solid fa-chevron-right"></i></span>
           ${relicTint("finishTint",meta)}<span class="win-pieces">${flightRelics.map(([name],j)=>`<canvas width="96" height="96" aria-label="${name}" class="${f.relics&(1<<j)?'found':''}"></canvas>`).join('')}</span>
         </button>`);
         const open=notice.querySelector('.win-collection');
@@ -158,7 +158,7 @@ function showCityResult() {
         const k=1-Math.max(0,1-t/duration)**2;
         const score=Math.round(total*k);
         value.textContent=pfFmt(score);
-        set(rounds.firstChild,String(Math.round(f.rounds*k)));
+        set(rounds.firstChild,String(Math.round(completedRounds(f)*k)));
         set(questions.firstChild,String(Math.round(f.question*k)));
         set(cash.firstChild,'+'+Math.round(coins*k));
         set(experience.firstChild,'+'+Math.round(xp*k));
@@ -183,7 +183,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
     const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
         role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
-     ['circle-question','Знаки вопроса','За каждый из 70 собранных знаков. Прогресс сохраняется между попытками.'],
+     ['circle-question','Знаки вопроса','За каждый из 77 собранных знаков. Прогресс сохраняется между попытками.'],
      ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
      ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
     ];
@@ -191,10 +191,10 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
      ['fire','Опасные трубы','Пройди трубы с огнём, водой или снегом без столкновений и потери здоровья.'],
      ['snowflake','Хладнокровие','Продержись до конца эффекта особого угощения, заморозки или опьянения без столкновений и урона.'],
      ['arrows-up-down','Реакция','Пройди суженный проём без касаний.'],
-     ['heart','Выносливость','Не дай запасу сил упасть до нуля за весь этап.'],
+     ['heart','Выносливость','Не дай запасу сил упасть до нуля за весь тур.'],
      ['bolt','После ШАЗАМа','Чисто пройди первую пару труб после окончания ШАЗАМа.'],
-     ['layer-group','Серия','Возьми все десять знаков этапа с первого раза.'],
-     ['flag-checkered','Идеальный финиш','Собери последние десять знаков без пропусков, столкновений и урона.']
+     ['layer-group','Серия','Возьми все 11 знаков тура с первого раза.'],
+     ['flag-checkered','Идеальный финиш','Собери последние 11 знаков без пропусков, столкновений и урона.']
     ];
     const row=([ico,label,help],[n,price])=>`
         <details class="stat-item${n?'':' empty'}">
@@ -231,7 +231,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             ${f.points.previous?'<div class="limit">За знаки до обновления учтены только базовые очки. Монеты и опыт показаны с момента обновления.</div>':''}
             ${basics.map((v,i)=>row(v,base[i])).join('')}
             ${group('Бонусы за мастерство',bonus,bonusMax)}
-            <div class="limit">Каждый бонус — раз за этап из 10 знаков. В зачёт идут первые 12 бонусов за тему.</div>
+            <div class="limit">Каждый бонус — раз за тур из 11 знаков. В зачёт идут первые 12 бонусов за тему.</div>
             ${bonuses.map((v,i)=>row(v,extra[i])).join('')}
             <details class="map-overview">
                 <summary><i class="fa-solid fa-map"></i>${c.name} <b>${fmt(city.total)} <span>/ ${fmt(c.topics.length*max)}</span></b><i class="fa-solid fa-chevron-down"></i></summary>

@@ -1,5 +1,5 @@
 // монеты на пути по уровням сложности — мелкие, но попадаются чаще (экономика: монеты копят)
-const COIN_PATH_VALUES = [3, 5, 8, 10, 12, 15];
+const COIN_PATH_VALUES = [3, 4, 5, 6, 8, 10, 12];
 let pipes = [];
 let items = [];
 let particles = [];
@@ -74,7 +74,7 @@ window.addEventListener('resize', resize);
 resize();
 
 function getTotalCollectedThemes() {
-    return collected.question + (collected.rounds || 0);
+    return collected.question;
 }
 
 function getDifficultyIndex() {
@@ -188,8 +188,6 @@ function updateDifficultyHUD() {
     const info = getDifficultyMultipliers();
     // сила свечения плавно растёт вместе с заполнением шкалы (а значит и с каждым уровнем)
     const g = Math.pow(p / 100, 0.85);
-    const rgb = [244, 63, 94]; // правый край заполнения всегда розово-красный
-    const edge = `rgb(${rgb[0]},${rgb[1]},${rgb[2]})`;
 
     ['', 'menu'].forEach(prefix => {
         const label = document.getElementById(dId(prefix, 'Label'));
@@ -197,20 +195,21 @@ function updateDifficultyHUD() {
         const mask = document.getElementById(dId(prefix, 'Mask'));
         const glow = document.getElementById(dId(prefix, 'Glow'));
         const card = document.getElementById(dId(prefix, 'Card'));
-        if (label) { label.innerText = info.level; label.style.color = info.color; }
+        if (label) label.textContent = info.idx + 1;
         if (pct) pct.textContent=percent+'%';
         if (mask) mask.style.width = `${p}%`;
         if (card) {
             card.style.setProperty('--lvl', info.color);
+            card.style.setProperty('--tour-ink', DIFF_LEVELS[info.idx].ink);
             card.querySelectorAll('.diff-tick').forEach(t => t.classList.toggle('lit', info.idx >= parseInt(t.dataset.k, 10)));
         }
         if (glow) {
             glow.style.left = `${p}%`;
             glow.style.width = `min(46px, ${p}%)`;
             glow.style.opacity = p < 1 ? '0' : String((0.3 + 0.7 * g).toFixed(2));
-            glow.style.setProperty('--glow-color', edge);
+            glow.style.setProperty('--glow-color', info.color);
             glow.style.setProperty('--glow-dur', `${(2.6 - 1.8 * g).toFixed(2)}s`);
-            glow.style.boxShadow = `0 0 ${(3 + 15 * g).toFixed(1)}px ${(0.5 + 3 * g).toFixed(1)}px rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(0.45 + 0.5 * g).toFixed(2)})`;
+            glow.style.boxShadow = `0 0 ${(3 + 15 * g).toFixed(1)}px ${(0.5 + 3 * g).toFixed(1)}px color-mix(in srgb,${info.color} ${Math.round(45+50*g)}%,transparent)`;
         }
     });
 
@@ -1003,12 +1002,12 @@ function spawnPipe(startX) {
             const extra=fillFlightGap();
             if (extra) spawnPipeItem(pipe,extra);
         }
-        recordPickup(pipe.pickup?.type || null, pipe.pickup?.pathCoin);
+        recordPickup(pipe.pickup?.type || null);
     }
 }
 
 const pickupGaps = {
-    secret:4, infinite:5, heart:3, apple:APPLE_GAP,
+    coin:3, secret:4, infinite:5, heart:3, apple:APPLE_GAP,
     pizza:2, burger:2, hotdog:2, drink:2, mocktail:2, icecream:2
 };
 const healingItems = ['heart','apple','pizza','burger','hotdog'];
@@ -1030,7 +1029,7 @@ function pickupAllowed(type) {
 }
 
 // Учитываем реальный проём после добавления событий карты, включая пустые.
-function recordPickup(type,pathCoin=false) {
+function recordPickup(type) {
     const h = pickupHistory;
     h.recent.unshift(type);
     if (h.recent.length > APPLE_GAP) h.recent.pop();
@@ -1042,26 +1041,30 @@ function recordPickup(type,pathCoin=false) {
     else h.dry++;
     pipesSinceIceCream = type === 'icecream' ? 0 : pipesSinceIceCream + 1;
     if (type === 'question') questionClock=0;
-    if (type === 'round') collected.turnClock=0;
     if (type?.startsWith('relic')) relicClock=0;
     if (type === 'compress') lastCompressSpawnTime = frame;
     if (type === 'speedup') lastSpeedSpawnTime = frame;
     if (type === 'slowmo') lastSlowSpawnTime = frame;
     if (type === 'shield') lastShieldSpawnTime = frame;
-    if (pathCoin) collected.pathCoins++;
-    else if (type === 'coin') collected.coins[Math.floor(getDifficultyIndex()/2)]++;
+    if (type === 'coin') collected.coins[getDifficultyIndex()]++;
     if (type && type === crystalPending) crystalPending = false;
 }
 
 const specialKeys=['compress','speedup','slowmo','shield'];
+// Четыре окна за тур. Сначала даём место лечению, вопросам и опасностям карты.
+function coinDue(lv) {
+    const n=collected.coins[lv];
+    return n<COINS_PER_ROUND && collected.question%QUESTIONS_PER_ROUND >= 1+Math.round(n*QUESTIONS_PER_ROUND/COINS_PER_ROUND)
+        && pickupAllowed('coin');
+}
 function availableSpecials(lv) {
     const pickLv = arr => arr[Math.min(arr.length-1,lv)];
     const sec = s => s*60;
     return [
-        { t: 'compress', since: frame - lastCompressSpawnTime, gap: sec(pickLv([30, 33, 36, 40, 44, 48])), p: 0.25 },
-        { t: 'speedup', since: frame - lastSpeedSpawnTime, gap: sec(pickLv([12, 13, 14, 15, 16, 17])), p: 0.2 },
-        { t: 'slowmo', since: frame - lastSlowSpawnTime, gap: sec(pickLv([16, 17, 18, 19, 20, 21])), p: 0.2 },
-        { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([22, 24, 26, 28, 30, 32])), p: 0.15 }
+        { t: 'compress', since: frame - lastCompressSpawnTime, gap: sec(pickLv([30, 33, 35, 38, 41, 45, 48])), p: 0.25 },
+        { t: 'speedup', since: frame - lastSpeedSpawnTime, gap: sec(pickLv([12, 12.8, 13.7, 14.5, 15.3, 16.2, 17])), p: 0.2 },
+        { t: 'slowmo', since: frame - lastSlowSpawnTime, gap: sec(pickLv([16, 16.8, 17.7, 18.5, 19.3, 20.2, 21])), p: 0.2 },
+        { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([22, 23.7, 25.3, 27, 28.7, 30.3, 32])), p: 0.15 }
     ];
 }
 // Сначала разрешаем событию карты занять свободный проём.
@@ -1070,7 +1073,6 @@ function fillFlightGap() {
     const canAsk=collected.question<FLIGHT_GOAL && pickupAllowed('question') &&
         !items.some(it=>it.type==='question' && !it.collected && it.x>owl.x);
     if (canAsk && questionClock>=6.8) return 'question';
-    if (collected.rounds<ROUND_GOAL && collected.turnClock>=70 && pickupAllowed('round')) return 'round';
     const lv=getDifficultyIndex();
     if (!specialKeys.includes(lastSpawnedItemType)) {
         const ready=availableSpecials(lv).filter(s=>s.since>=s.gap && pickupAllowed(s.t));
@@ -1080,7 +1082,7 @@ function fillFlightGap() {
     const feather=pickupAllowed('stamina') && !items.some(it=>!it.collected && it.x>owl.x &&
         (it.type==='stamina' || it.type==='infinite'));
     if (feather && stamina<65 && infiniteStaminaTime<=0) return 'stamina';
-    if (collected.coins[Math.floor(lv/2)]<4 && !recent.includes('coin') && pickupAllowed('coin')) return 'coin';
+    if (coinDue(lv)) return 'coin';
     if (lives<maxLives && pickupHistory.dry>=4 && pickupAllowed('heart')) return 'heart';
     if (canAsk && questionClock>=6.5) return 'question';
     if (feather && !recent.slice(0,4).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
@@ -1107,7 +1109,6 @@ function rollPipeItemType() {
     // Два взмаха в секунду. Учитываем задержку до следующей трубы и подлёт пера.
     const speed = FLIGHT_BASE_SPEED * DIFF_LEVELS[lv].speedMult * Math.max(.7,gameSpeedFactor);
     const seconds=FLIGHT_PIPE_STEP/(60*speed);
-    collected.turnClock+=seconds;
     questionClock+=seconds;
     relicClock+=seconds;
     const rate = staminaDrainMult() * (60*.0462*(window.skStamMul ? skStamMul() : 1)
@@ -1135,10 +1136,7 @@ function rollPipeItemType() {
 
     if (!pendingFeather && infiniteStaminaTime<=0 && stamina<60 &&
         pickupAllowed('stamina') && Math.random() < (stamina<40 ? .4 : .10)) return 'stamina';
-    // Даём шанс подобрать пятёрку после 2, 6, …, 66 знаков, с запасом до финиша.
-    // Цели полёта, срочное лечение и перья проверены выше.
-    if (collected.pathCoins<PATH_COIN_LIMIT && collected.question>=2+4*collected.pathCoins &&
-        pickupAllowed('coin')) return 'pathCoin';
+    if (coinDue(lv)) return 'coin';
     const specials=availableSpecials(lv);
     if (!specialKeys.includes(lastSpawnedItemType)) {
         const hit = specials.find(s=>s.since>=s.gap && pickupAllowed(s.t) && Math.random()<s.p);
@@ -1152,8 +1150,7 @@ function rollPipeItemType() {
     else if (r<.376 && injured) type=treatment();
     else if (r>=.87) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
     if (type && pickupAllowed(type) && !(pendingFeather && ['infinite','stamina'].includes(type))) return type;
-    if (pickupAllowed('icecream') && (pipesSinceIceCream>=44 || Math.random()<pickLv([.075,.075,.065,.05,.03,.02]))) return 'icecream';
-    if (pickupAllowed('coin') && collected.coins[Math.floor(lv/2)]<4 && Math.random()<.085) return 'coin';
+    if (pickupAllowed('icecream') && (pipesSinceIceCream>=44 || Math.random()<pickLv([.075,.075,.068,.058,.043,.028,.02]))) return 'icecream';
     return null;
 }
 
@@ -1161,9 +1158,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if (PIPE_HAZARDS.includes(itemType) && !cityPipesActive()) return;
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     const tokenRadius = 26;
-    const pathCoin=itemType==='pathCoin';
-    if (pathCoin) itemType='coin';
-    const coinVal=pathCoin ? 5 : itemType==='coin' ? COIN_PATH_VALUES[getDifficultyIndex()] : 0;
+    const coinVal=itemType==='coin' ? COIN_PATH_VALUES[getDifficultyIndex()] : 0;
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
@@ -1174,7 +1169,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     } else {
         items.push({
             x: px + pipeWidth / 2, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
-            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal, pathCoin
+            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
         });
     }
     if (!tutorialSession) pipe.pickup=items[items.length-1];

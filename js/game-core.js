@@ -48,20 +48,31 @@ let ADMIN_CFG = (function () { try { return normalizeAdminCfg(JSON.parse(BuboSto
 function ruPlural(n, f) { const a = Math.abs(n) % 100, b = a % 10; return (a > 10 && a < 20) ? f[2] : (b > 1 && b < 5) ? f[1] : (b === 1) ? f[0] : f[2]; }
 let MAX_ATTEMPTS = ADMIN_CFG.attempts; // сколько попыток в новой игре
 
-// Уровни сложности (шкала делится на 6 равных частей)
+// Семь туров. Интенсивность 0…5 сохраняет исходные пределы физических эффектов.
 const DIFF_LEVELS = [
-    { name: 'СУПЕРЛАЙТ', color: '#22C55E', speedMult: 0.92, targetSqueeze: 0,    musicTempoMult: 0.95, negChance: 0.20 },
-    { name: 'ЛАЙТ',      color: '#84CC16', speedMult: 1.00, targetSqueeze: 5,    musicTempoMult: 1.00, negChance: 0.32 },
-    { name: 'МЕДИУМ',    color: '#FACC15', speedMult: 1.08, targetSqueeze: 11,    musicTempoMult: 1.08, negChance: 0.44 },
-    { name: 'МЕДИУМ+',   color: '#FB923C', speedMult: 1.16, targetSqueeze: 16,   musicTempoMult: 1.16, negChance: 0.56 },
-    { name: 'ХАРД',      color: '#EF4444', speedMult: 1.24, targetSqueeze: 22,   musicTempoMult: 1.24, negChance: 0.68 },
-    { name: 'ХАРД+',     color: '#E11D48', speedMult: 1.32, targetSqueeze: 27,   musicTempoMult: 1.32, negChance: 0.80 }
-];
-// Сжатие от сложности растёт постепенно, но на Хард и Хард+ дополнительное сжатие от полёта (до 32 → 24) чуть слабее,
-// чтобы проём при максимальном сжатии оставался проходимым для совы (радиус 25)
-function compressionMaxForLevel() { return 32 - 1.6 * getDifficultyIndex(); }   // 32 → 24 плавно, по уровням
+    ['#22C55E', '#53E99A', .92,  0, .95, .20],
+    ['#84CC16', '#A9E951', .99,  5, .99, .30],
+    ['#D4DE19', '#DFED55', 1.05, 9, 1.05, .40],
+    ['#FACC15', '#FFD65A', 1.12,14, 1.12, .50],
+    ['#FB923C', '#FFA75E', 1.19,18, 1.19, .60],
+    ['#EF4444', '#FF8672', 1.25,23, 1.25, .70],
+    ['#E11D48', '#FF7199', 1.32,27, 1.32, .80]
+].map(([color,ink,speedMult,targetSqueeze,musicTempoMult,negChance],i)=>({
+    name: 'ТУР '+(i+1), color, ink, speedMult, targetSqueeze, musicTempoMult, negChance
+}));
+function flightIntensity(index=getDifficultyIndex()) { return index * 5 / (ROUND_GOAL - 1); }
+function compressionMaxForLevel() { return 32 - 1.6 * flightIntensity(); }
 // Цвет шкалы по мере заполнения: зелёный → салатовый → жёлтый → красный
 function dId(prefix, name) { return (prefix ? 'menuDiff' : 'diff') + name; }
+// Меняем параметры, пока частица за краем шкалы. В полёте работает только CSS.
+function scatterTourParticle(dot) {
+    const random = Math.random;
+    dot.style.setProperty('--travel', (105 + random()*55).toFixed(1)+'cqw');
+    dot.style.setProperty('--drift', (random()*1.4-.7).toFixed(2)+'px');
+    dot.style.top = (1 + random()*2.6).toFixed(2)+'px';
+    dot.style.opacity = (.19 + random()*.32).toFixed(2);
+    dot.style.setProperty('--size', (.95 + random()*.85).toFixed(2)+'px');
+}
 function buildDiffBars() {
     document.querySelectorAll('.diff-card[data-prefix]').forEach(card => {
         const prefix = card.dataset.prefix;
@@ -71,20 +82,30 @@ function buildDiffBars() {
         }
         card.innerHTML = `
             <div class="flex justify-between items-center font-black">
-                <div class="flex items-center space-x-1 text-cyan-400 uppercase tracking-tight">
-                    <i class="fa-solid fa-gauge-high" aria-hidden="true"></i>
-                    <span>СЛОЖНОСТЬ: <strong id="${dId(prefix, 'Label')}" class="diff-label font-black"></strong></span>
+                <div class="flex items-center tour-caption text-cyan-400 uppercase tracking-tight">
+                    <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
+                    <span>ТУР <strong id="${dId(prefix, 'Label')}" class="diff-label font-black"></strong> <b class="tour-total font-black">ИЗ ${ROUND_GOAL}</b></span>
                 </div>
                 <div id="${dId(prefix, 'Percent')}" class="diff-percent font-black"></div>
             </div>
             <div class="diff-bar">
                 <div class="diff-track">
-                    <div class="diff-mask" id="${dId(prefix, 'Mask')}"></div>
-                    <div class="diff-shine"></div>
+                    <div class="diff-mask" id="${dId(prefix, 'Mask')}"><div class="diff-shine"></div></div>
                 </div>
                 ${ticks}
                 <div class="diff-glow" id="${dId(prefix, 'Glow')}"></div>
             </div>`;
+        const mask=card.querySelector('.diff-mask');
+        for (let i=0; i<16; i++) {
+            const dot=document.createElement('span');
+            dot.className='tour-particle';
+            const seconds=8 + Math.random()*9;
+            dot.style.animationDuration=seconds+'s';
+            dot.style.animationDelay=-Math.random()*seconds+'s';
+            scatterTourParticle(dot);
+            dot.addEventListener('animationiteration',()=>scatterTourParticle(dot));
+            mask.appendChild(dot);
+        }
     });
 }
 buildDiffBars();
@@ -100,7 +121,7 @@ function restartClass(el, removeList, addCls) {
 
 // ===== Отложенное обновление цифр на плашках =====
 // Игра засчитывает подбор сразу, и цифры на плашках тоже меняются сразу (шарик-иконка долетает отдельно).
-const HUD_THEME_KEYS = ['question','round','relic'];
+const HUD_THEME_KEYS = ['question','relic'];
 const hudPending = { score: 0, stamina: 0, heart: 0, theme: 0 };
 const hudDirty = {};
 function hudGroup(t) { return HUD_THEME_KEYS.includes(t) ? 'theme' : t; }
@@ -130,6 +151,7 @@ function updateLivesHUD() { scheduleHud('heart'); }
 function collectFlightQuestion() {
     if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
     collected.question++;
+    if (collected.question===1 && gameActive) launchFireworkShow(DIFF_LEVELS[0].color,1);
     FlightScore.question();
     score++;
     pfOnFlightQuestion(collected.question);
@@ -275,8 +297,8 @@ function resetRunStamina() {
     maxStamina = 100;
     stamina = maxStamina;
 }
-// Чем выше сложность, тем быстрее тратятся силы (на Харде — в 2 раза быстрее)
-const STAMINA_DRAIN_BY_LEVEL = [1.0, 1.25, 1.5, 1.75, 2.15, 2.4];   // чем выше сложность, тем быстрее уходят силы (чуть сильнее, чем было)
+// Расход сил растёт от первого тура к седьмому.
+const STAMINA_DRAIN_BY_LEVEL = [1, 1.21, 1.42, 1.625, 1.88, 2.19, 2.4];   // чем выше сложность, тем быстрее уходят силы (чуть сильнее, чем было)
 function staminaDrainMult() {
     const factor=runHelp.wings && !tutorialSession ? .8 : 1;
     try { return factor * (STAMINA_DRAIN_BY_LEVEL[getDifficultyIndex()] || 1); }
@@ -457,9 +479,9 @@ const CATEGORIES = {
 for (const k of Object.keys(ADMIN_DEFAULTS.themes)) delete CATEGORIES[k].count;
 CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
-const TOTAL_THEMES = FLIGHT_GOAL + ROUND_GOAL;
+const TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из четырёх тем. Собери <b>7 значков темы и 70 знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
+    const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров по 11 знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }
