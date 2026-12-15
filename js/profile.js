@@ -866,7 +866,7 @@ function pfRenderPane() {
         const info = pfLvInfo(PG.xp), t = Math.round(PS.time || 0), hh = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60);
         const since = p.created ? new Date(p.created).toLocaleDateString('ru-RU') : '—';
         h += pfFlightRecords() + `<div class="pf-stats">`
-            + pfStatTile('fa-dice','#FFC53D','Золотых вращений в запасе',goldMonth().stock+' / '+goldLimit())
+            + pfStatTile('fa-dice','#FFC53D','Золотых вращений в запасе',String(goldCount()))
             + pfStatTile('fa-calendar','#FFC53D','Получено за месяц',route.gold.topics.length+' / 24')
             + pfStatTile('fa-dice','#FFC53D','Использовано за месяц',route.gold.spent)
             + pfStatTile('fa-layer-group','var(--pf-icon,#C084FC)','Моя подборка',PG.lvl>=10?'Доступна':'С 10-го уровня')

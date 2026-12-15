@@ -459,7 +459,7 @@ CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
 const TOTAL_THEMES = FLIGHT_GOAL + ROUND_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из четырёх тем. Собери <b>7 значков темы и 70 знаков вопроса</b> и забери приз в рулетке, чтобы открыть следующую карту.';
+    const html = 'Выбери одну из четырёх тем. Собери <b>7 значков темы и 70 знаков вопроса</b>, чтобы открыть следующую карту. Вращение можно использовать позже.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }
@@ -499,7 +499,7 @@ const StorageManager = {
                 loadFlightBonuses(data);
                 if (typeof data.heartOverflow === 'number') heartOverflow = Math.max(0, Math.min(1, data.heartOverflow));
                 loadAttemptDay(data);
-                if (typeof data.rouletteSpins === 'number') rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins));
+                if (typeof data.rouletteSpins === 'number') rouletteSpins = Math.max(0, data.rouletteSpins | 0);
                 loadRoute(data);
                 if (data.settings) {
                     if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
@@ -567,7 +567,7 @@ const StorageManager = {
                         hasWonGame = typeof data.hasWonGame === 'boolean' ? data.hasWonGame : hasWonGame;
                         loadFlightBonuses(data);
                         if (data.route) {
-                            rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins | 0));
+                            rouletteSpins = Math.max(0, data.rouletteSpins | 0);
                             loadRoute(data);
                         }
                         if (data.settings) {

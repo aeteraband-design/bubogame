@@ -33,6 +33,7 @@ function freshRoute() {
     };
 }
 let route = freshRoute();
+let finishIsGold=false;
 function cityForTopic(id) { return CITIES.findIndex(c=>c.topics.includes(id)); }
 function selectedTopic(i=route.current) { return route.selected[i]; }
 function topicFlight(i=route.current) { return route.flights[selectedTopic(i)]; }
@@ -144,7 +145,13 @@ function loadRoute(data) {
     route.draw=parseWin(prev?.draw);
     collected=topicFlight();
     hasWonGame=flightComplete(collected) && collected.wins>0;
-    if (route.pending && !route.gold.pending && !route.prize && !route.draw) rouletteSpins=Math.max(1,rouletteSpins);
+    // До 0.18.32 обычное вращение уже входило в баланс, золотое ждало подтверждения.
+    // Если крутили другую рулетку, её незабранный приз сохраняется отдельно.
+    if (route.pending && !route.prize && route.draw?.city == null) {
+        if (route.gold.pending) route.gold.stock++;
+        else rouletteSpins=Math.max(1,rouletteSpins);
+        cityClaimed();
+    }
     if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
 }
 // Палитра маршрута не меняет оформление отдельных викторин.
@@ -185,13 +192,14 @@ function cityFinish() {
     f.newOutfit=!!(!completed && hasMapLook(set) && grantMapLook(set));
     f.wins++;
     city.best=Math.max(city.best,stars);
-    route.pendingId=CITIES[route.current].id;
-    route.pending = true;
-    route.prize = null;
+    // Финиш сразу открывает карту. Вращение списывается только при запуске рулетки.
+    unlockAfterFinish(CITIES[route.current].id);
     const g=goldMonth();
-    g.pending=!g.topics.includes(selectedTopic());
-    if (g.pending) g.topics.push(selectedTopic());
-    else rouletteSpins++;
+    finishIsGold=!g.topics.includes(selectedTopic());
+    if (finishIsGold) {
+        g.topics.push(selectedTopic());
+        g.stock++;
+    } else rouletteSpins++;
     hasWonGame = true;
     stamina = maxStamina;
     lives = Math.max(startLives, lives);
@@ -229,10 +237,13 @@ function cityClaimed() {
     route.gold.pending=false;
     topicFlight().newOutfit=false;
     route.prize = null;
-    const completed=route.ids.indexOf(route.pendingId);
-    // Сохраняем переход со старой четвёртой карты и из Венеции в Токио.
-    const next=completed>=0 ? completed+1 : ({petersburg:4,venice:5}[route.pendingId]||0);
+    unlockAfterFinish(route.pendingId);
     route.pendingId=null;
-    route.unlocked=Math.min(CITIES.length-1,Math.max(route.unlocked,next));
     return true;
+}
+function unlockAfterFinish(id) {
+    const completed=route.ids.indexOf(id);
+    // Сохраняем переход со старой четвёртой карты и из Венеции в Токио.
+    const next=completed>=0 ? completed+1 : ({petersburg:4,venice:5}[id]||0);
+    route.unlocked=Math.min(CITIES.length-1,Math.max(route.unlocked,next));
 }

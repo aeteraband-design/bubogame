@@ -59,7 +59,7 @@ function rwMode(gold){
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
-        (route.gold.pending && !goldCanSave() && !route.draw?'Запас полон. Крути новое вращение.\nПризы на квиз и в бар — тестовые карточки.':'За первый финиш в теме за месяц или из лавки.\nПроходки и сертификаты тестовые.'):
+        'За первый финиш в теме за месяц или из лавки.\nПроходки и сертификаты тестовые.':
         'За повторные финиши в этом месяце.\nЗдесь только игровые бонусы.';
     rwBuildWheel();
     rwUpdateUI();
@@ -85,7 +85,6 @@ function rwUpdateUI() {
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', n > 0);
     const spin = rwEl('rwSpinBtn'), lbl = rwEl('rwSpinLabel'), sub = rwEl('rwSpinSub');
     if (spin && lbl && !rw.spinning) { spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ВРАЩЕНИЙ'; }
-    const later = rwEl('rwLaterLabel'); if (later) later.innerText = goldCanSave()?'СОХРАНИТЬ НА ПОТОМ':'В ГЛАВНОЕ МЕНЮ';
 }
 // Недоступный приз меняется на монеты до вращения. История и анимация показывают итог.
 function rwAvailablePrize(key) {
@@ -295,6 +294,7 @@ function openRoulette(opts) {
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     m.classList.remove('hidden');
     if (AudioFX.mode !== 'victory') AudioFX.setMode('victory', { fade: true });   // в рулетке — её музыка (и когда зашли из меню)
+    rw.finishCity=opts?.finishCity ?? null;
     rwMode(route.draw ? !!route.draw.gold : route.pending ? route.gold.pending : opts?.gold ?? (goldCount()>0||!rouletteSpins));
     rw.wave = null; rw.nextWave = performance.now() + 2500;
     if (!rw.pos) rw.pos = Math.random() * RL_PATTERN.length * rw.pitch;
@@ -319,13 +319,11 @@ function spinRoulette() {
     if(rw.gold && rw.month!==goldStamp())rwMode(true);
     const prizeKey = rwPickPrize();
     if(rw.gold){
-        if(!route.gold.pending)route.gold.stock--;
+        route.gold.stock--;
         goldMonth().spent++;
     }else rouletteSpins--;
-    // Вращение из другого запаса не забирает награду за финиш.
-    const forFinish = route.pending && rw.gold===route.gold.pending;
-    if (forFinish) route.prize = prizeKey;
-    route.draw = {key:prizeKey,at:Date.now(),city:forFinish ? route.pendingId : null,gold:rw.gold};
+    const city=rw.gold===finishIsGold ? rw.finishCity : null;
+    route.draw = {key:prizeKey,at:Date.now(),city,gold:rw.gold};
     StorageManager.saveLocal();
     StorageManager.save();
     rwUnflip();
@@ -480,7 +478,8 @@ function claimRoulettePrize() {
     const win = route.draw;
     if (win) route.history.unshift(win);
     route.draw = null;
-    const completedCity = win?.city != null && cityClaimed();
+    const completedCity = win?.city != null;
+    if (completedCity && route.pending) cityClaimed();
     StorageManager.save();
     rwEl('rwResult').classList.add('hidden');
     rwEl('rwWindow').inert = false;
@@ -497,7 +496,7 @@ function initRouletteUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
     on('openRouletteBtn', () => openRoulette({}));
     on('closeRouletteBtn', closeRoulette);
-    on('rwLaterBtn', ()=>goldCanSave()?goldSave():closeRoulette());
+    on('rwLaterBtn', closeRoulette);
     rwEl('wheelModes').onclick=e=>{
         const b=e.target.closest('button');
         if(!b||rwModeLocked())return;
@@ -587,11 +586,8 @@ function triggerVictory() {
 }
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
-    const n = route.gold.pending?goldCount():rouletteSpins, btn = rwEl('vicSpinBtn');
-    if (rwEl('vicSpinLabel')) rwEl('vicSpinLabel').innerText = route.gold.pending?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
-    const home=rwEl('vicHomeBtn');
-    home.querySelector('span').textContent=goldCanSave()?'СОХРАНИТЬ НА ПОТОМ':'В ГЛАВНОЕ МЕНЮ';
-    home.querySelector('i').className='fa-solid '+(goldCanSave()?'fa-bookmark':'fa-house');
+    const n = finishIsGold ? goldCount() : rouletteSpins, btn = rwEl('vicSpinBtn');
+    rwEl('vicSpinLabel').innerText = finishIsGold?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
     if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
 }
 function vicConfetti(on) {
@@ -625,10 +621,13 @@ function closeVictoryModal() {
 }
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };
-    on('vicSpinBtn', () => { if (!route.gold.pending && rouletteSpins <= 0) return; closeVictoryModal(); openRoulette({}); });
+    on('vicSpinBtn', () => {
+        if ((finishIsGold ? goldCount() : rouletteSpins)<=0) return;
+        closeVictoryModal();
+        openRoulette({gold:finishIsGold,finishCity:CITIES[route.current].id});
+    });
     on('vicNewGameBtn', () => { closeVictoryModal(); openCities(); });
     function leaveVictory() {
-        if (goldCanSave()) return goldSave();
         closeVictoryModal();
         if (AudioFX.mode === 'victory') AudioFX.setMode('menu');
         updateMenuVisibility();

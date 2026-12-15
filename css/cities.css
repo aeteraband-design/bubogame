@@ -216,7 +216,7 @@
     z-index:2;border-radius:8px;background:var(--map-deep,#1b0c32);
     border:1px solid color-mix(in srgb,var(--topic) 48%,#261339)
 }
-#topicChoices .city-stars svg{display:block;width:10px;height:10px;--tone:var(--topic)}
+#topicChoices .city-stars svg{display:block;width:9px;height:9px;--tone:var(--topic)}
 #topicChoices .city-stars .star-socket{transform:scale(.94)}
 #topicChoices .city-stars .star-socket path:last-child{stroke:color-mix(in srgb,var(--topic) 55%,#80689f);stroke-width:10}
 #topicChoices .city-stars .star-socket path:first-of-type{transform:translateY(10px);opacity:.6}

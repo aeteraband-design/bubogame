@@ -466,7 +466,7 @@ function initMenuScenery() {
     gameActive = false;
 }
 
-function startOrResumeFlight(confirmed=false) {
+function startOrResumeFlight() {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
     if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
@@ -479,7 +479,6 @@ function startOrResumeFlight(confirmed=false) {
         cityFinish(); triggerVictory(); return;
     }
     if (attempts <= 0) { returnToHome(); openAttemptNext(); return; }
-    if (!tutorialSession && !confirmed && !isFlightPaused && goldWarn()) return;
     if (hasWonGame) startNewQuestKeepScore();
     snapProgressVisuals();
     AudioFX.resume();

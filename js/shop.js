@@ -31,7 +31,7 @@ const SHOP_ITEMS = [
       can() { return attempts >= 99 ? 'Максимум' : ''; },
       buy() { attempts = Math.min(99, attempts + 1); zeroDay = failedTopic = ''; } },
     { key: 'spin', name: 'Золотое вращение', desc: 'В запас золотой рулетки', icon: 'fa-dice', col: '#FFBE35', price: 2500,
-      can() { return goldCount() >= goldLimit() ? 'Запас полон' : ''; },
+      can() { return goldCount() >= goldLimit() ? 'Лимит покупки' : ''; },
       buy() { goldMonth().stock++; } },
     { key: 'life', name: '+1 жизнь', desc: 'Ещё одно сердце', icon: 'fa-heart-circle-plus', col: '#EC4899', price: 80,
       can() { return lives < maxLives ? '' : 'Сердца полные'; },
@@ -303,7 +303,7 @@ const SHOP_INFO = {
     wings:'На полёт и взмахи уходит на 20% меньше сил до конца попытки. Разовые штрафы за препятствия остаются прежними.',
     seeker:'Вдвое повышает шанс встретить недостающий артефакт. Действует до потери попытки в теме с неполной коллекцией или до последней находки.',
     breath:'При потере последнего сердца восстановит все сердца. Ты продолжишь полёт с купленными усилениями и сохранишь попытку. Сработает один раз за попытку.',
-    spin:'Добавляет одно вращение в запас золотой рулетки. Открой рулетку в меню и выбери «Золотая».',
+    spin:'Вращения за финиш копятся без ограничений.',
     shield:'Защищает от урона на время действия. Щит не разрезает паутину.',
     speed:'На время ускоряет полёт. Препятствия по-прежнему опасны.',
     slow:'Ненадолго замедляет полёт, чтобы было проще пройти сложный участок.',
@@ -323,7 +323,7 @@ function showShopInfo(key) {
     d.setAttribute('aria-labelledby','shopInfoTitle');
     d.style.setProperty('--tone',it.col||it.colors?.[0]||'#cca6ff');
     const note=look ? (ownsLook(pfGet(),it)?'Уже в гардеробе.':lookLock(it)||'После покупки останется в гардеробе навсегда.')+' Меняет внешний вид совы и не влияет на полёт.'
-        : SHOP_INFO[key]+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
+        : SHOP_INFO[key]+(key==='spin'?' На твоём уровне купить вращение можно, пока в запасе меньше '+goldLimit()+'.':'')+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
     d.innerHTML=`<div class="sh-info-body">${windowEmblem(look?LOOK_ICONS[fitSlot]:it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
     d.querySelector('h2').textContent=shopText(it.name);
     const offer=key==='a1' && attemptPrice()<it.price;
@@ -440,7 +440,7 @@ function shopRender() {
         }
         const desc = it.key === 'life' && lives <= 0.5 ? 'К началу новой попытки' : it.desc;
         const ds = it.inv ? `<b>В&nbsp;запасе <span>${invCount(it.key)} из&nbsp;${INV_MAX}</span></b>`
-            : key === 'spin' ? `<b>В&nbsp;запасе <span>${goldCount()} из&nbsp;${goldLimit()}</span></b>` : shopText(desc);
+            : key === 'spin' ? `<b>В&nbsp;запасе <span>${goldCount()}</span></b>` : shopText(desc);
         return `<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}">${shopInfoButton(it)}<div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${shopText(it.name)}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
     }).join('');
     showAttemptClock(shRoot);

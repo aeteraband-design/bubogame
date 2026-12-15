@@ -161,7 +161,7 @@ function openCities(afterPrize=false) {
 }
 function cityUnlockHint(i) {
     if (route.pending) return '<b>Заверши получение награды.</b>После этого можно продолжить маршрут.';
-    return '<b>Пройди одну тему на карте «'+CITIES[i-1].name+'».</b>Забери приз или сохрани золотое вращение.';
+    return '<b>Пройди одну тему на карте «'+CITIES[i-1].name+'».</b>Следующая карта откроется сразу после финиша.';
 }
 function renderCities() {
     cityList.innerHTML=CITIES.map((c,i)=>{
@@ -197,7 +197,7 @@ function syncCityChoice(){
     hint.textContent=route.pending ? 'Заверши получение награды, чтобы продолжить.' :
         isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы сохранятся.' :
         route.unlocked===CITIES.length-1 ? '' :
-        'Пройди одну тему и забери приз\nили сохрани золотое вращение.';
+        'Пройди одну тему, чтобы открыть\nследующую карту.';
     for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){
         card.setAttribute('aria-pressed',String(Number(card.dataset.city)===cityChoice));
     }

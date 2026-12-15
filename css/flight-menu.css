@@ -39,7 +39,7 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesB
 #startScreen #topicChoices button .topic-name{font-size:11.7px}
 #startScreen #topicChoices .flight-count{gap:3px}
 #startScreen #topicChoices .topic-value{font-size:11px}
-#startScreen #topicChoices .city-stars svg{width:9px;height:9px}
+#startScreen #topicChoices .city-stars svg{width:8px;height:8px}
 }
 #startScreen #topicChoices .flight-count>i{transform:translateY(.02em)}
 #startScreen #startBtn>div>i{font-size:min(13px,5.7cqw)}
