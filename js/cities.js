@@ -114,7 +114,8 @@ function loadRoute(data) {
             next.rounds=legacy ? Math.floor(next.question/10) : Math.max(0,Math.min(7,f.rounds|0));
             next.turnClock=Math.min(90,Math.max(0,Number(f.turnClock)||0));
             next.goalsSeen=!!f.goalsSeen;
-            next.relics=id==='hp' ? (f.relics|0)&127 : 0;
+            if(Number.isFinite(f.relicLuck) && f.relicLuck>=0 && f.relicLuck<1) next.relicLuck=f.relicLuck;
+            next.relics=(f.relics|0)&127;
             next.oldWins=legacy ? next.wins : Math.min(next.wins,Math.max(0,f.oldWins|0));
             next.run=[1,2,3].includes(f.run)?f.run:3;
             next.points=FlightScore.restore(f.points,next.question);

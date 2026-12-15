@@ -152,7 +152,7 @@ function shazamAddStreak(burst) {
 
 // все таймерные эффекты — в ноль (в ШАЗАМе он один)
 function shazamClearEffects() {
-    routeEffects.reset();
+    routeEffects.cancelForShazam();
     routeFauna.reset(false);
     shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0;
     speedBoostTime = 0; slowMotionTime = 0; overeatTime = 0; drunkTime = 0; freezeTime = 0;   // «Опасные трубы» и «Водонапор» не сбрасываются: ШАЗАМ сбивает огоньки и прорезает воду

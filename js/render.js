@@ -258,7 +258,7 @@ function drawScene(preview) {
             if(!preview) stormDrawLitOwl(lk,camZoom);
         }
     }
-    if(owlInPlay && !preview && routeEffects.active()){
+    if(owlInPlay && !preview && (routeEffects.active() || routeEffects.scattering)){
         ctx.save();ctx.translate(width/2,height/2);ctx.scale(camZoom,camZoom);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
     }
     stormDrawRain();
@@ -329,6 +329,11 @@ let backdropHeld=false;
 // В отличие от выхода в меню оставляем сцену и физику в памяти как есть.
 let flightHeld = false;
 let heldAt = 0;
+function setFlightButton(showPause) {
+    const button = document.getElementById('homeBtn');
+    button.setAttribute('aria-label',showPause ? 'Пауза' : 'В главное меню');
+    button.classList.toggle('show-pause',showPause);
+}
 function holdFlight(on) {
     if (flightHeld === on) return;
     if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
@@ -346,11 +351,7 @@ function holdFlight(on) {
     document.getElementById('tapToStartLabel').textContent = on
         ? (touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить')
         : 'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';
-    const button = document.getElementById('homeBtn');
-    button.setAttribute('aria-label',on ? 'В главное меню' : 'Пауза');
-    const icon = button.querySelector('i');
-    icon.classList.toggle('fa-house',on);
-    icon.classList.toggle('fa-pause',!on);
+    setFlightButton(!on);
     for (const control of document.querySelectorAll('#invBar,#shazamBtn')) control.inert = on;
 }
 function pauseOrHome() {
@@ -562,6 +563,7 @@ function startOrResumeFlight(confirmed=false) {
     updateHUDAll(); StorageManager.save();
     gameActive = false;
     waitingFirstTap = true;
+    setFlightButton(false);
     if (!tutorialSession && (!STORM.cloudSpr || STORM.palette!==cityCloudPalette())) requestAnimationFrame(() => {
         if (waitingFirstTap) stormBuildClouds();
     });
@@ -579,6 +581,7 @@ function snapProgressVisuals() {
 }
 
 function resetTopicRun(flight) {
+    delete flight.relicLuck;
     Object.assign(flight, {question:0, rounds:0, turnClock:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0]});
 }
 

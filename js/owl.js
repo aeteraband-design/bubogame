@@ -477,7 +477,8 @@ const owl = {
         ctx.beginPath();
         ctx.moveTo(-0.8, 0.5); ctx.lineTo(-9.5, 2.0);
         ctx.moveTo(0.8, 2.3);  ctx.lineTo(-6.8, 3.2);
-        ctx.stroke();
+        if(owlLook.plumage.collection)collectionGear.wing(ctx,owlLook.plumage.collection);
+        else ctx.stroke();
         ctx.restore();
 
         // Клюв чуть меньше (масштаб от основания у лица)
@@ -515,7 +516,7 @@ const owl = {
         ctx.restore();
 
         if (hat === 'bare') drawOwlHair(ctx, owlLook.hair);
-        else if (hat !== 'dj') drawOwlHat(ctx, hat);
+        else if (hat !== 'dj' && hat !== 'treasure-music') drawOwlHat(ctx, hat);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
         // У профессора в логотипе своя оправа. Выбор игрока остаётся прежним.
         const glasses = hat === 'academic' ? 'professor' : owlLook.glasses.id;
@@ -556,7 +557,7 @@ const owl = {
         ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.
-        if (hat === 'dj') drawHeadphones(ctx, glasses, eyeS);
+        if (hat === 'dj'||hat === 'treasure-music') drawHeadphones(ctx, glasses, eyeS,hat);
         if (glasses !== 'clear') {
             ctx.save();
             ctx.translate(5.2, -4); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4);

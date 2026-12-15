@@ -226,9 +226,6 @@ function qzSizeForLevel(level = typeof PG === 'undefined' ? 1 : PG.lvl) {
     return 8 + 2 * QZ_BATCH_LEVELS.filter(l => level >= l).length;
 }
 function qzBatchDone(d) { return d.ids.length >= d.start + d.limit; }
-function qzDayLimit(d = quizDay()) {
-    return d.start ? d.start + d.limit : d.limit + qzSizeForLevel();
-}
 function quizDay(date = qzToday()) {
     let d = null; try { d = JSON.parse(BuboStorage.getItem(QUIZ_DAY_KEY)); } catch (e) {}
     if (!d || d.d !== date) d = { d: date, ids: [], res: [], earned: 0, cur: 0, ord: '', shown: false, theme: '', lvl: '' };

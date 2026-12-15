@@ -9,7 +9,7 @@ const QZ_THEMES = [
     { id: 'transport', name: 'Транспорт', icon: 'fa-car', col: '#67E8F9' },
     { id: 'math', name: 'Математика', icon: 'fa-calculator', col: '#F9A8D4' },
     { id: 'russian', name: 'Русский язык', icon: 'bubo-aya', col: '#5EEAD4' },
-    { id: 'myth', name: 'Мифология', icon: 'fa-feather-pointed', col: '#C4B5FD' },
+    { id: 'myth', name: 'Мифология', icon: 'fa-ankh', col: '#C4B5FD' },
     { id: 'geometry', name: 'Геометрия', icon: 'fa-shapes', col: '#FFAE73' },
     { id: 'music', name: 'Музыка', icon: 'fa-music', col: '#E056FD' },
     { id: 'kino', name: 'Кино', icon: 'fa-film', col: '#00D2FF' },

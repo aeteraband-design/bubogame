@@ -4,7 +4,7 @@
     border-radius:24px!important;
 }
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goalsDialog,#goWin,#winWindow,#settingsModal,#adminModal)
-:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.goals-close,.win-x,#closeSettingsBtn,#admClose,.win-back){
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back){
     top:var(--win-edge)!important;right:var(--win-right,var(--win-edge))!important;box-sizing:border-box!important;
     width:var(--win-control)!important;height:var(--win-control)!important;min-width:var(--win-control);min-height:var(--win-control);
     border-radius:13px!important;padding:0!important;margin:0!important;
@@ -12,7 +12,7 @@
     font-size:var(--win-symbol)!important;
 }
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goalsDialog,#goWin,#winWindow,#settingsModal,#adminModal)
-:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.goals-close,.win-x,#closeSettingsBtn,#admClose,.win-back)>i{
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back)>i{
     line-height:1!important;font-size:var(--win-symbol)!important;display:grid;place-items:center;translate:0 .04em;
 }
 /* Заголовок занимает ту же строку, что и две симметричные кнопки. */
@@ -212,7 +212,6 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     font-size:4em;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.25);line-height:1
 }
 #menuAttempts i:before,#rwHistoryBtn i:before{top:54%}
-#topicChoices [aria-pressed=true] .city-stars i:not(.earned){color:color-mix(in srgb,var(--topic) 58%,#231234)}
 @media(max-width:370px){#statsCard .topic-heading{font-size:11px;gap:3px}#monthBtn{padding:0 7px}}
 .gold-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(380px,94vw);max-height:94dvh;padding:24px 18px 18px;border:1px solid #8751bd;border-radius:26px;background:radial-gradient(ellipse at 25% 0%,#4a2362,transparent 58%),#1d0a35;color:white;text-align:center;font:650 13px/1.45 Onest,sans-serif;overflow:auto;touch-action:pan-y}
 .gold-dialog::backdrop{background:#100720b8;backdrop-filter:blur(6px)}

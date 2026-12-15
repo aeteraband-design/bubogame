@@ -77,7 +77,7 @@ function cityPicture(index, preview=false, mountains=false) {
         }
         g.globalAlpha=1;
     }
-    if(preview) {
+    if(preview && preview!=='album') {
         for(let i=0;i<130;i++)dot(random()*1000,random()*330,.8+random()*1.7,'#F7EDFFB0');
         const [,,,mx,my,r]=cityFrames[index];
         glow(mx,my,r*2.6,'#FFF5C488');dot(mx,my,r,north?'#D6FFFF':'#FFEBBD');

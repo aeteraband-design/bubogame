@@ -1080,7 +1080,7 @@ function handleRunFailure(reason, opts) {
         Haptics.powerup();
         return;
     }
-    runHelp=restoreRunHelp({seeker:runHelp.seeker && selectedTopic()!=='hp'});
+    runHelp=restoreRunHelp({seeker:runHelp.seeker && topicFlight().relics===127});
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;

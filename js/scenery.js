@@ -1427,7 +1427,12 @@ function menuLogoBox() {   // центр и высота логотипа в м�
     MENU_PIPE.lc = ((a.top + a.height / 2) - c.top) / c.height * height;
     MENU_PIPE.lh = a.height / c.height * height;
 }
-function menuPipeGap() { const wide = width > height * 1.15; return Math.max(wide ? 190 : 210, MENU_PIPE.lh + (wide ? 105 : 150)); }   // на ПК проём чуть уже — трубы не наезжают на нижнее меню
+function menuPipeGap() {
+    const wide = width > height * 1.15;
+    const gap = Math.max(wide ? 190 : 210, MENU_PIPE.lh + (wide ? 105 : 150));
+    // Одинаковый проём на загрузке и в меню всех карт.
+    return tutorialSession ? gap : gap - (wide ? 24 : 48);
+}
 function menuPipeMake(x) {
     const p = { x, width: MENU_PIPE.w, passed: true };
     menuPipeFit(p); return p;
@@ -1462,7 +1467,7 @@ function drawMenuPipes() {
         if (LD.from == null) LD.from = MENU_PIPE.cy != null ? MENU_PIPE.cy : fin;
         MENU_PIPE.cy = LD.from + (fin - LD.from) * (LD.kp || 0);
     } else {
-        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc + (tutorialSession?0:Math.min(10,height*.014));   // на загрузке — по сове, в меню — плавно переезжает к логотипу
+        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc;   // на загрузке — по сове, в меню — плавно переезжает к логотипу
         if (MENU_PIPE.cy == null || glide) MENU_PIPE.cy = tgt; else MENU_PIPE.cy += (tgt - MENU_PIPE.cy) * Math.min(1, 0.07 * dtMult);
     }
     const ia = MENU_PIPE.t0 ? Math.min(1, (performance.now() - MENU_PIPE.t0) / 380) : 1, off = (1 - (1 - Math.pow(1 - ia, 3))) * height * 0.6;   // выезд труб

@@ -1,19 +1,24 @@
 // Дополнительная коллекция живёт в сохранении темы, независимо от попыток.
-const flightRelics = [
+const wizardRelics = [
     ['Палочка','wand-magic-sparkles','\ue2ca','#ffd678'],
     ['Метла','broom','\uf51a','#ff9965'],
     ['Котёл','bowl-food','\ue4c6','#83e7b6'],
-    ['Книга','book-open','\uf518','#b89aff'],
-    ['Зелье','flask','\uf0c3','#f785d1'],
+    ['Шарф','gem','\uf3a5','#b89aff'],
+    ['Свеча','gem','\uf3a5','#f785d1'],
     ['Ключ','key','\uf084','#ffce58'],
     ['Письмо','envelope','\uf0e0','#8cdeff']
 ];
+let flightRelics=wizardRelics;
 function relicCount(f) { return flightRelics.filter((_,i)=>f.relics & (1<<i)).length; }
 function configureFlightIcons(topic) {
     const node=document.getElementById('flightTopicIcon');
     node.className='fa-solid '+topic.icon;
     const glyph=getComputedStyle(node,'::before').content.replace(/["']/g,'');
     CATEGORIES.round={name:'Тур',iconCode:glyph,faClass:topic.icon,color:flightColor(topic)};
+    flightRelics=topic.id==='hp'?wizardRelics:collectionGear.sets[topic.id].map(([name,color],i)=>{
+        collectionGear.sprite(topic.id,i);
+        return [name,'gem','\uf3a5',color];
+    });
     flightRelics.forEach(([name,icon,iconCode,color],i)=>{
         CATEGORIES['relic'+i]={name,faClass:'fa-'+icon,iconCode,color};
     });
@@ -23,9 +28,14 @@ function flightGoalToken() {
     const queued = type=>items.some(it=>it.type===type && !it.collected && it.x>owl.x);
     if (collected.rounds<ROUND_GOAL && !queued('round') &&
         (collected.turnClock>=76 || collected.question===FLIGHT_GOAL && collected.turnClock>=7)) return 'round';
-    if (selectedTopic()==='hp' && collected.relics!==127 && relicClock>=52 && Math.random()<(runHelp.seeker ? .09 : .045)) {
-        const pool=flightRelics.map((_,i)=>i).filter(i=>!(collected.relics & (1<<i)) && !queued('relic'+i));
-        if (pool.length) return 'relic'+pool[Math.floor(Math.random()*pool.length)];
+    if (collected.relics!==127 && relicClock>=52) {
+        // Для каждого прохождения своя частота. Каждая встреча разыгрывается отдельно.
+        collected.relicLuck ??= Math.random();
+        const chance=(.011+.017*collected.relicLuck)*(runHelp.seeker ? 2 : 1);
+        if (Math.random()<chance) {
+            const pool=flightRelics.map((_,i)=>i).filter(i=>!(collected.relics & (1<<i)) && !queued('relic'+i));
+            if (pool.length) return 'relic'+pool[Math.floor(Math.random()*pool.length)];
+        }
     }
     if (lastSpawnedItemType!=='question' && collected.question<FLIGHT_GOAL && !queued('question') && questionClock>=9) return 'question';
     return null;
@@ -42,40 +52,75 @@ function collectFlightExtra(it) {
         const bit=1<<Number(it.type.slice(5));
         collected.relics|=bit;
         const full=collected.relics===127;
-        if (full) { runHelp.seeker=false; grantWizardHat(); }
+        if (full) { runHelp.seeker=false; collectionGear.award(selectedTopic()); }
         it.pendingFX={target:'relic',text:'',color:cat.color,icon:'fa-gem'};
-        showFlightBanner(full?'Волшебная шляпа в гардеробе':cat.name+' · '+relicCount(collected)+'/7',full?'fa-hat-wizard':cat.faClass,cat.color);
+        showFlightBanner(full?collectionGear.get(selectedTopic()).name+' · В гардеробе':cat.name+' · '+relicCount(collected)+'/7',full?'fa-gem':cat.faClass,cat.color);
     }
     updateCollectionHUD();
     StorageManager.save();
 }
-function grantWizardHat() {
-    const p=pfGet();
-    if (p && receiveClothes(p,['wizard'])) { pfStore(PF_KEY,p); pfPlateSync(); }
-}
 function syncFlightGoals() {
     if (tutorialSession) return;
-    const hp=selectedTopic()==='hp';
     document.getElementById('roundValue').textContent=collected.rounds;
-    document.getElementById('relicBadge').hidden=!hp;
+    document.getElementById('relicBadge').hidden=false;
     document.getElementById('relicValue').textContent=relicCount(collected);
 }
-function wizardLettering() {
-    return `<svg viewBox="0 0 200 68" role="img" aria-label="Волшебная шляпа">
+// Одна надпись для итогов и коллекции. У каждого окна свои SVG-ссылки.
+function topicLettering(name,key) {
+    const title=name.toUpperCase();
+    const ctx=document.createElement('canvas').getContext('2d');
+    ctx.font='900 41px Onest,sans-serif';
+    const w=Math.min(298,Math.round(ctx.measureText(title).width*.96)), mid=w/2+9;
+    return `<svg class="topic-lettering" role="img" aria-label="${name}" viewBox="0 0 ${w+18} 66" width="${w+18}">
         <defs>
-            <linearGradient id="wizardGold" x2="0%" y2="100%">
-                <stop stop-color="#fffdec"/><stop offset=".42" stop-color="#fff1b1"/>
-                <stop offset=".72" stop-color="#ffbf48"/><stop offset="1" stop-color="#ffe599"/>
+            <linearGradient id="${key}Face" x2="0%" y2="100%">
+                <stop stop-color="#fff"/><stop offset=".46" stop-color="color-mix(in srgb,var(--tone) 12%,white)"/>
+                <stop offset=".52" stop-color="color-mix(in srgb,var(--tone) 32%,white)"/><stop offset="1" style="stop-color:color-mix(in srgb,var(--tone) 85%,white)"/>
+            </linearGradient>
+            <linearGradient id="${key}Line">
+                <stop stop-color="var(--tone)"/><stop offset=".45" stop-color="color-mix(in srgb,var(--tone) 48%,white)"/><stop offset="1" stop-color="var(--tone)"/>
+            </linearGradient>
+            <text id="${key}Words" transform="translate(${mid} 39) skewX(-7)" x="-2" text-anchor="middle" font-family="Onest,sans-serif" font-weight="900" font-size="41" letter-spacing="1" textLength="${w}" lengthAdjust="spacingAndGlyphs">${title}</text>
+        </defs>
+        <g stroke-linejoin="round">
+            <use href="#${key}Words" stroke="#18092f" stroke-width="8" y="2"/>
+            <use href="#${key}Words" fill="var(--relief)" stroke="var(--relief)" stroke-width="3" y="3"/>
+            <use href="#${key}Words" fill="url(#${key}Face)" stroke="url(#${key}Face)" stroke-width="1.85"/>
+        </g>
+        <path transform="translate(0 4)" d="M16 58 Q${mid*.82} 44 ${w+1} 52 Q${mid} 51 24 61 Z" fill="url(#${key}Line)"/>
+    </svg>`;
+}
+
+function rewardLettering() {
+    const name=collectionGear.get(selectedTopic()).name;
+    const words=name.toUpperCase().replace(/(^| )(С|В|И|ИЗ|НА|ДЛЯ|ОТ|ПО|ЗА|СО|К) /gu,'$1$2\u00a0').split(' ');
+    const split=words.length===1 ? 0 : words.slice(1).reduce((a,_,i)=>{
+        const diff=n=>Math.abs(words.slice(0,n).join(' ').length-words.slice(n).join(' ').length);
+        return diff(i+1)<diff(a)?i+1:a;
+    },1);
+    const top=words.slice(0,split).join(' '),bottom=words.slice(split).join(' ');
+    const ctx=document.createElement('canvas').getContext('2d');
+    const line=(text,y,cap)=>{
+        if(selectedTopic()==='transport')cap*=.91;
+        ctx.font='900 '+cap+'px Onest,sans-serif';
+        const width=selectedTopic()==='music'?184:text.length>=12?210:200;
+        const size=Math.min(cap,width*cap/Math.max(1,ctx.measureText(text).width));
+        return text?`<text x="${y>35?5:0}" y="${y}" font-size="${size}">${text}</text>`:'';
+    };
+    return `<svg viewBox="0 0 200 68" role="img" aria-label="${name}">
+        <defs>
+            <linearGradient id="rewardTone" x2="0%" y2="100%">
+                <stop stop-color="white"/><stop offset=".45" stop-color="color-mix(in srgb,var(--tone) 18%,white)"/>
+                <stop stop-color="var(--tone)" offset=".8"/><stop offset="1" stop-color="var(--accent)"/>
             </linearGradient>
             <g id="wizardWords" text-anchor="middle" font-family="Onest,sans-serif" font-weight="900" transform="translate(102.5 0) skewX(-9)">
-                <text textLength="184" lengthAdjust="spacingAndGlyphs" y="25" font-size="31">ВОЛШЕБНАЯ</text>
-                <text x="5" textLength="130" lengthAdjust="spacingAndGlyphs" y="61" font-size="37">ШЛЯПА</text>
+                ${line(top,25,31)}${line(bottom,top?61:32,37)}
             </g>
         </defs>
         <g stroke-linejoin="round">
             <use href="#wizardWords" stroke="#1b072c" stroke-width="6" y="2"/>
-            <use href="#wizardWords" fill="#6835ac" stroke="#6835ac" stroke-width="1.5" y="2.4"/>
-            <use href="#wizardWords" fill="url(#wizardGold)" stroke="url(#wizardGold)" stroke-width=".45"/>
+            <use href="#wizardWords" fill="color-mix(in srgb,var(--tone) 45%,#120923)" stroke="color-mix(in srgb,var(--tone) 45%,#120923)" stroke-width="1.5" y="2.4"/>
+            <use href="#wizardWords" fill="url(#rewardTone)" stroke="url(#rewardTone)" stroke-width=".45"/>
         </g>
     </svg>`;
 }
@@ -84,17 +129,37 @@ function wizardLettering() {
 function relicOrbit(mask) {
     const points=flightRelics.map((_,i)=>{
         const angle=i*2*Math.PI/flightRelics.length;
-        return [50+41*Math.sin(angle),i===0 ? 11 : 48-38*Math.cos(angle)];
+        return [50+38.5*Math.sin(angle),i===0 ? 11 : 48-38*Math.cos(angle)];
     });
-    const [top,right,,,,,left]=points;
+    const diamonds=Array.from({length:12},(_,i)=>
+        `<path transform="rotate(${i*30})" d="M-2.2-41 0-44.5 2.2-41 0-38Z M0-44.5V-46"/>`
+    ).join('');
     return `<svg class="relic-track" viewBox="0 0 100 100" aria-hidden="true">
-        <path d="M${top} C65 11 74 15 ${right} A41 38 0 1 1 ${left} C26 15 35 11 ${top}Z"/>
+        <g transform="translate(50 48) scale(.939024 .926829)">
+            <g class="relic-ring">
+                <circle r="41"/>
+                <circle r="39" pathLength="144" stroke-dasharray=".16 .84" stroke-width="1.25"/>
+                ${diamonds}
+            </g>
+        </g>
     </svg>`+flightRelics.map(([name],i)=>{
         const [x,y]=points[i];
         return `<div style="--x:${x}%;--y:${y}%" class="piece ${mask&(1<<i)?'found':''}"><canvas width="192" height="192"></canvas><span>${name}</span></div>`;
     }).join('');
 }
 const goalMotion=matchMedia('(prefers-reduced-motion: reduce)');
+// Несобранные медальоны рисуются один раз. Дождёмся их SVG даже при мгновенной смене карты.
+function whenRelicsReady(node,paint){
+    const topic=selectedTopic();
+    const sprites=flightRelics.map((_,i)=>relicImage(i));
+    const reward=collectionGear.get(topic).sprite;
+    if(reward)sprites.push(reward);
+    const loading=sprites.filter(im=>im instanceof Image && !im.naturalWidth);
+    if(!loading.length)return paint();
+    Promise.allSettled(loading.map(im=>im.decode())).then(()=>{
+        if(node.isConnected && selectedTopic()===topic)paint();
+    });
+}
 function animateCollection(body) {
     const pieces=[...body.querySelectorAll('.piece canvas')].map(el=>el.getContext('2d'));
     const hat=body.querySelector('.hat-reward canvas').getContext('2d');
@@ -111,15 +176,10 @@ function animateCollection(body) {
             g.clearRect(0,0,77,77);
             paintToken(g,{x:38.4,y:38.4,radius:26,scale:1,type:'relic'+i,floatOffset:0,preview:true,phase:found?t+i*.65:.18});
         });
-        hat.resetTransform();
-        hat.clearRect(0,0,320,256);
-        hat.translate(160,128);
-        hat.scale(8.2,8.2);
-        hat.translate(1.5,17);
-        drawOwlHat(hat,'wizard',true,null,t);
+        paintRewardIcon(hat.canvas,collectionGear.get(selectedTopic()),t);
         last=now;
     }
-    paint(performance.now());
+    whenRelicsReady(body,()=>paint(performance.now()));
 }
 const goalsDialog=document.getElementById('goalsDialog');
 function windowEmblem(icon) {
@@ -131,50 +191,159 @@ function windowEmblem(icon) {
         </div>`;
 }
 function flightPrizeText(id) {
+    const f=route.flights[id];
+    if(f.wins && flightComplete(f)){
+        if(!qzBankReady)return 'Тема открыта в&nbsp;«Вопросах дня»';
+        const n=qzCollectionData().topics.get(id)?.added;
+        return n ? 'За финиш добавлено '+n+'&nbsp;'+ruPlural(n,['вопрос','вопроса','вопросов']) : 'Все вопросы по&nbsp;этой теме открыты';
+    }
     const n=qzBankReady ? qzCollectionData().topics.get(id)?.next : QUIZ_REWARD;
     if (n===0) return 'Все вопросы по&nbsp;этой теме открыты';
     if (!n) return 'После финиша откроются вопросы по&nbsp;этой теме';
     const word=ruPlural(n,['вопрос','вопроса','вопросов']);
-    return `После финиша ${n===1?'откроется':'откроются'} ${n}&nbsp;${word} по&nbsp;этой теме`;
+    return `<small>После финиша ${n===1?'откроется':'откроются'}</small><strong>${n}&nbsp;${word} по&nbsp;этой теме</strong>`;
 }
-function showFlightGoals(first=false) {
+// Приводим яркость пустых медальонов к оттенку темы, сохраняя светотень и прозрачность.
+function relicTint(id,topic) {
+    const rows=flightColor(topic).slice(1).match(/../g).map(hex=>{
+        const scale=.43+.42*parseInt(hex,16)/255;
+        return [scale*.213,scale*.715,scale*.072,0,0].join(' ');
+    });
+    return `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <defs><filter id="${id}" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="${rows.join(' ')} 0 0 0 1 0"/>
+        </filter></defs>
+    </svg>`;
+}
+function flightCollection(f) {
+    return `<section><h3>Коллекция <b><i class="fa-solid fa-gem" aria-hidden="true"></i>${relicCount(f)}/7</b></h3>
+        <div class="relic-grid">${relicOrbit(f.relics)}
+        <div class="hat-reward"><canvas width="320" height="256"></canvas>${rewardLettering()}</div></div></section>`;
+}
+// Силуэты для витрины рисуются один раз на карту. Луна и звёзды вынесены
+// из миниатюры, чтобы не обрезать их градиентом у названий артефактов.
+const albumViews=new Map();
+function albumView(index) {
+    if(albumViews.has(index))return albumViews.get(index);
+    const image=cityPicture(index,'album');
+    const [focus,top,h]=cityFrames[index],w=h*2.2;
+    const left=Math.max(0,Math.min(image.width-w,focus-w*.64));
+    const c=document.createElement('canvas'),g=c.getContext('2d');
+    c.width=704;c.height=640;
+    g.imageSmoothingQuality='high';
+    if(index)g.filter='brightness(1.24)';
+    g.drawImage(image,left,top,w,h,0,320,704,320);
+    g.filter='none';
+    cityPictures.delete(index+':album:false');
+
+    // Верхнюю часть кадра растушёвываем в длинное небо. Нижняя затухает до текста.
+    const fade=g.createLinearGradient(0,320,0,640);
+    for(const [y,a] of [[0,0],[.12,.12],[.28,.65],[.42,1],[.55,1],[.68,.22],[.79,0]])
+        fade.addColorStop(y,'rgba(255,255,255,'+a+')');
+    g.globalCompositeOperation='destination-in';
+    g.fillStyle=fade;g.fillRect(0,0,c.width,c.height);
+    g.globalCompositeOperation='destination-over';
+    const sky=g.createLinearGradient(0,0,0,510);
+    for(const [y,a] of [[0,0],[.3,.018],[.55,.064],[.76,.14],[.9,.18],[1,0]])
+        sky.addColorStop(y,'rgba(255,255,255,'+a+')');
+    g.fillStyle=sky;g.fillRect(0,0,c.width,c.height);
+
+    g.globalCompositeOperation='source-over';
+    const random=cityRng(658+index*121);
+    for(let i=0;i<148;i++){
+        const x=random()*704,y=random()*456;
+        const alpha=Math.min(1,y/140,(456-y)/60)*(.18+.65*random());
+        g.fillStyle='rgba(255,255,255,'+alpha+')';
+        g.beginPath();g.arc(x,y,.58+random()*1.25,0,Math.PI*2);g.fill();
+    }
+    const url=c.toDataURL();
+    albumViews.set(index,url);
+    return url;
+}
+
+// Рамка закреплена на окне, пейзаж прокручивается вместе с подсказкой.
+function collectionFrame() {
+    const random=cityRng(819+route.current);
+    const stars=Array.from({length:104},()=>{
+        const x=14+random()*332,y=12+random()*335;
+        return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.35+random()*.55).toFixed(2)}" opacity="${((.24+.52*random())*Math.min(1,(347-y)/95)).toFixed(2)}"/>`;
+    }).join('');
+    const corners=[1,-1].flatMap(x=>[1,-1].map(y=>`
+        <g transform="translate(${x<0?360:0} ${y<0?612:0}) scale(${x} ${y})">
+            <path fill="none" stroke="url(#rimGold)" d="M7 108V37Q7 7 37 7H109${y>0?'M12 46V41Q12 30 20 24Q30 12 41 12H46':''}"/>
+            <path fill="url(#rimGold)" d="M7 126L5.5 98 7 88 8.5 98ZM126 7L98 5.5 88 7 98 8.5Z"/>
+            <g transform="translate(${y>0?'18 18':'14 13'}) rotate(-45) scale(${y>0?1:.91})">
+                <path d="M0 -10L6 0 0 10 -6 0Z" fill="var(--tone)" stroke="url(#rimGold)" stroke-width="1.5"/>
+                <path fill="#fff" opacity=".8" d="M0 -9L-5 0 0 -2Z"/><path fill="#190c49" opacity=".52" d="M0 -2L5 0 0 8Z"/>
+                <path class="rim-spark" fill="#ffffec" style="animation-delay:${x+y*2-3}s" d="M-3 -10L-2 -5 2 -4 -2 -3 -3 2 -4 -3 -8 -4 -4 -5Z"/>
+            </g>
+        </g>`)).join('');
+    return `<svg class="album-stars" viewBox="0 0 360 612" preserveAspectRatio="none" aria-hidden="true" fill="var(--tone)">${stars}</svg>
+    <svg class="collection-frame" viewBox="0 0 360 612" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="rimGold" x2="1" y2=".27">
+            <stop stop-color="#fff3c6"/><stop offset=".19" stop-color="#c88e46"/><stop offset=".42" stop-color="#ffebae"/>
+            <stop offset=".8" stop-color="#92634d"/><stop offset="1" stop-color="#ffe4a4"/>
+        </linearGradient></defs>
+        <rect x="7" y="7" rx="18" width="346" height="598" stroke="url(#rimGold)" opacity=".53" fill="none" stroke-width=".8"/>
+        ${corners}
+        <g id="rimJewel"><path d="M119 7Q158 6 169 10L180 18 191 10Q202 6 241 7" stroke="url(#rimGold)" fill="none"/>
+        <path d="M171 8L180 3 189 8 180 15Z" fill="var(--tone)" stroke="url(#rimGold)"/>
+        <path d="M172 8L180 4 178 8Z" fill="white"/><path d="M178 8L188 8 180 14Z" fill="#28193b" opacity=".54"/></g>
+        <use href="#rimJewel" transform="translate(0 612) scale(1 -1)"/>
+    </svg>`;
+}
+
+function showFlightGoals(first=false,collectionOnly=false) {
     if (tutorialSession || goalsDialog.open) return;
     if (gameActive && !flightHeld) holdFlight(true);
-    const f=topicFlight(), topic=qzTheme(selectedTopic()), hp=topic.id==='hp';
+    const f=topicFlight(), topic=qzTheme(selectedTopic());
     const amount=relicCount(f);
-    if (hp && amount===7) grantWizardHat();
+    if (amount===7) collectionGear.award(topic.id);
     goalsDialog.dataset.topic=topic.id;
     goalsDialog.style.setProperty('--tone',flightColor(topic));
+    goalsDialog.classList.add('album');
+    goalsDialog.classList.toggle('briefing',!collectionOnly);
     goalsDialog.innerHTML=`
+        ${collectionFrame()}
+        ${relicTint("goalTint",topic)}
         <div class="flight-goals-scroll">
-        <button type="button" class="goals-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-        ${windowEmblem('fa-bullseye')}<div class="goals-kicker">ЦЕЛЬ ПОЛЁТА</div>
-        <h2 id="goalsTitle">${topic.name}</h2>
+        ${collectionOnly?'':'<div class="goals-kicker">ЦЕЛЬ ПОЛЁТА</div>'}
+        <h2 id="goalsTitle" class="collection-title">${topicLettering(topic.name,'album')}</h2>
+        ${collectionOnly?'':`
         <div class="goals-pair">
             <div><i class="fa-solid ${topic.icon}"></i><b>${f.rounds}<span>/7</span></b>Туры</div>
             <div><i class="fa-solid fa-circle-question"></i><b>${f.question}<span>/70</span></b>Вопросы</div>
         </div>
-        <div class="goals-prize"><i class="fa-solid fa-comments"></i> <span>${flightPrizeText(topic.id)}</span></div>
-        ${hp?`<section><h3>Коллекция <b><i class="fa-solid fa-gem" aria-hidden="true"></i>${amount}/7</b></h3>
-        <div class="relic-grid">${relicOrbit(f.relics)}
-        <div class="hat-reward"><canvas width="320" height="256"></canvas>${wizardLettering()}</div></div></section>`:''}
-        </div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
-    goalsDialog.querySelectorAll('button').forEach(button=>button.onclick=()=>goalsDialog.close());
+        `}
+        ${flightCollection(f)}
+        <div class="relic-note">${collectionOnly
+            ? (amount===7?'Награда уже в&nbsp;гардеробе':'Сыграй ещё раз, чтобы найти '+(amount===6?'последний артефакт':'остальные артефакты'))
+            : ''}</div>
+        </div>
+        ${collectionOnly?'':`<div class="goals-prize"><span>${flightPrizeText(topic.id)}</span></div>`}
+        <button class="btn-bubo" type="button">${collectionOnly?'К ИТОГАМ':'ПОНЯТНО'}</button>`;
+    goalsDialog.querySelector('.btn-bubo').onclick=()=>goalsDialog.close();
+    const note=goalsDialog.querySelector('.relic-note');
+    note.dataset.scene=CITIES[route.current].park?'park':CITIES[route.current].scene||'';
+    note.style.setProperty('--view',`url("${albumView(route.current)}")`);
     goalsDialog.showModal();
     const body=goalsDialog.querySelector('.flight-goals-scroll');
-    const syncFade=()=>body.classList.toggle('more',body.scrollHeight-body.scrollTop-body.clientHeight>1);
+    const syncFade=()=>{
+        body.classList.toggle('more',body.scrollHeight-body.scrollTop-body.clientHeight>1);
+        body.classList.toggle('scrolled',body.scrollTop>1);
+    };
     body.onscroll=syncFade;
     const resize=new ResizeObserver(syncFade);
     resize.observe(body);
     syncFade();
     goalsDialog.addEventListener('close',()=>resize.disconnect(),{once:true});
-    if (!qzBankReady) qzLoadBank().then(()=>{
+    if (!collectionOnly && !qzBankReady) qzLoadBank().then(()=>{
         if (body.isConnected && goalsDialog.open) {
-            body.querySelector('.goals-prize span').innerHTML=flightPrizeText(topic.id);
+            goalsDialog.querySelector('.goals-prize span').innerHTML=flightPrizeText(topic.id);
             syncFade();
         }
     }).catch(()=>{});
-    if (hp) animateCollection(body);
+    animateCollection(body);
     if (first) { f.goalsSeen=true; StorageManager.save(); }
 }
 goalsDialog.addEventListener('pointerdown',e=>e.stopPropagation());
@@ -184,6 +353,7 @@ document.getElementById('goalInfo').onclick=()=>showFlightGoals();
 // Значки коллекции в координатах 48×48. Рисуем один раз, в полёте двигается только свет.
 const relicArt=new Map();
 function relicImage(index) {
+    if(selectedTopic()!=='hp')return collectionGear.sprite(selectedTopic(),index);
     if (relicArt.has(index)) return relicArt.get(index);
     const canvas=document.createElement('canvas');
     canvas.width=canvas.height=192;
@@ -228,19 +398,18 @@ function relicImage(index) {
         line('M12 24Q10 30 15 33','#c6bdff',2.4);star(26,31,5);
         for(const [x,y,r] of [[15,10,3],[24,5,3],[31,10,2]]){g.beginPath();g.arc(x,y,r,0,7);g.fillStyle='#73ffd1';g.fill();line('M'+x+' '+(y-1)+'h.5')}
     }else if(index===3){
-        path('M6 9L33 6 42 12V39L14 43 6 37Z','#6830a8');
-        path('M7 10L32 7 39 11 15 15Z','#fff2c6');
-        path('M14 15L41 11V39L14 43Z',grad('#a676ff','#5421a0'));
-        line('M18 18L38 15V35L18 39Z',gold);
-        path('M7 17L14 21V25L7 21ZM7 29L14 33V37L7 33Z',gold,null);
-        path('M32 20Q23 30 35 30A8 8 0 1 1 32 20Z',light,null);
-        star(33,24,3,shine);path('M21 11L26 10 26 20 23 18 21 21Z','#ff6375',null);
+        path('M10 15L21 12L27 38L16 41Z',grad('#ac8aff','#5320a8'));
+        line('M15 24L22 22M17 33L24 31M18 41L19 44M22 40L23 43M26 39L27 42',gold,2.4);
+        path('M24 13H36V42H24Z',grad('#ce8bff','#6828c2'));
+        line('M25 29H35M25 37H35M26 43V45M30 43V45M34 43V45',gold,2.3);
+        path('M6 9Q22 2 40 9V20Q25 28 6 20Z',grad('#e6adff','#6823a9'));
+        line('M14 9V21M23 7V22M32 8V21',gold,3);star(38,11,5,shine);
     }else if(index===4){
-        path('M17 5H31L29 14H19Z','#dc9050');
-        path('M17 11H31V19Q47 27 37 39Q33 45 15 42Q-3 31 17 19Z',grad('#cefcff','#8173ff'));
-        path('M11 27Q17 23 25 27Q32 29 36 25Q44 41 24 41Q6 41 11 27Z',grad('#ff96f1','#c51c81'),null);
-        path('M15 10H33V15H15Z',gold);
-        line('M19 18V21Q10 26 14 34',shine,2.8);star(29,33,5);star(37,18,3);
+        path('M17 16Q12 11 24 2Q24 7 30 10Q35 18 24 21Z',grad('#fff278','#f55322'));
+        star(23,14,4,shine);
+        path('M15 19H33V39H15Z',grad('#fff9ec','#fa61ba'));
+        path('M15 19Q24 16 33 19V26Q31 30 28 25V23Q24 21 24 29Q21 34 19 29V24H15Z',shine,ink,1.2);
+        path('M7 36H41L36 42H12Z',gold);star(39,14,4);
     }else if(index===5){
         // Крылья с переливом от белого к голубому.
         g.save();g.translate(24,22);g.rotate(.39);
@@ -271,13 +440,37 @@ function relicImage(index) {
     relicArt.set(index,canvas);
     return canvas;
 }
+// Радиус видимого контура не больше 20.3 при радиусе ободка 26.
+// Проверяем один раз для каждого SVG. Пустые углы картинки не влияют на масштаб.
+const relicSizes=new WeakMap();
+function relicSize(sprite) {
+    if(relicSizes.has(sprite))return relicSizes.get(sprite);
+    const c=document.createElement('canvas');
+    c.width=c.height=128;
+    const g=c.getContext('2d',{willReadFrequently:true});
+    g.drawImage(sprite,0,0,128,128);
+    const data=g.getImageData(0,0,128,128).data;
+    let radius2=0;
+    for(let n=0;n<128*128;n++){
+        if(data[n*4+3]<36)continue;
+        const x=n%128-63.5,y=(n>>7)-63.5;
+        radius2=Math.max(radius2,x*x+y*y);
+    }
+    const size=Math.min(40,20.3*128/Math.sqrt(radius2));
+    relicSizes.set(sprite,size);
+    return size;
+}
+
 function drawRelicToken(g,i,r,time) {
     g.save();
     const col=flightRelics[i][3];
     g.scale(r/26,r/26);
     g.shadowBlur=0;
-    const size=i===5 ? 36 : 40;
-    g.drawImage(relicImage(i),-size/2,-size/2,size,size);
+    const sprite=relicImage(i);
+    if(sprite.width){
+        const size=selectedTopic()==='hp'?(i===5?36:40):relicSize(sprite);
+        g.drawImage(sprite,-size/2,-size/2,size,size);
+    }
     g.rotate(time*.95);
     g.strokeStyle='#ffce62';g.lineWidth=1.6;
     g.beginPath();g.arc(0,0,26,0,Math.PI*2);g.stroke();

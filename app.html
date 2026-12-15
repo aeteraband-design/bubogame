@@ -11,39 +11,39 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png?v=8">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>BUBOGAME v0.18.30</title>
+    <title>BUBOGAME v0.18.31</title>
     <!-- Font Awesome 6 Free -->
-    <link rel="stylesheet" href="css/fontawesome.css?v=0.18.30">
+    <link rel="stylesheet" href="css/fontawesome.css?v=0.18.31">
     <!-- Onest: локальные файлы -->
-    <link rel="stylesheet" href="css/fonts.css?v=0.18.30">
+    <link rel="stylesheet" href="css/fonts.css?v=0.18.31">
 
-    <script src="js/save-storage.js?v=0.18.30"></script>
-    <script src="js/music-hold.js?v=0.18.30"></script>
-    <link rel="stylesheet" href="css/style.css?v=0.18.30">
+    <script src="js/save-storage.js?v=0.18.31"></script>
+    <script src="js/music-hold.js?v=0.18.31"></script>
+    <link rel="stylesheet" href="css/style.css?v=0.18.31">
     
     
-<link rel="stylesheet" href="css/admin.css?v=0.18.30" id="adminStyle">
+<link rel="stylesheet" href="css/admin.css?v=0.18.31" id="adminStyle">
     <!-- Tailwind: готовый файл стилей вместо онлайн-компилятора (тот следил за каждым изменением страницы и пересобирал стили прямо во время игры) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=0.18.30">
+    <link rel="stylesheet" href="css/tailwind.css?v=0.18.31">
 </head>
 <body class="flex items-center justify-center h-full w-full">
     <!-- ЭКРАН ЗАГРУЗКИ: свои стили (не зависят от Tailwind); логотип ставится ровно на место логотипа главного меню -->
-    <link rel="stylesheet" href="css/boot.css?v=0.18.30">
-    <link rel="stylesheet" href="css/features.css?v=0.18.30">
-    <link rel="stylesheet" href="css/rules.css?v=0.18.30">
-    <link rel="stylesheet" href="css/settings.css?v=0.18.30">
-    <link rel="stylesheet" href="css/profile.css?v=0.18.30">
-    <link rel="stylesheet" href="css/tutorial.css?v=0.18.30">
-    <link rel="stylesheet" href="css/cities.css?v=0.18.30">
-    <link rel="stylesheet" href="css/route-theme.css?v=0.18.30">
-    <link rel="stylesheet" href="css/victory.css?v=0.18.30">
-    <link rel="stylesheet" href="css/access.css?v=0.18.30">
-    <link rel="stylesheet" href="css/wardrobe.css?v=0.18.30">
-    <link rel="stylesheet" href="css/windows.css?v=0.18.30">
-    <link rel="stylesheet" href="css/photo-quiz.css?v=0.18.30">
-    <link rel="stylesheet" href="css/collection.css?v=0.18.30">
-    <link rel="stylesheet" href="css/achievements.css?v=0.18.30">
-    <link rel="stylesheet" href="css/flight-menu.css?v=0.18.30">
+    <link rel="stylesheet" href="css/boot.css?v=0.18.31">
+    <link rel="stylesheet" href="css/features.css?v=0.18.31">
+    <link rel="stylesheet" href="css/rules.css?v=0.18.31">
+    <link rel="stylesheet" href="css/settings.css?v=0.18.31">
+    <link rel="stylesheet" href="css/profile.css?v=0.18.31">
+    <link rel="stylesheet" href="css/tutorial.css?v=0.18.31">
+    <link rel="stylesheet" href="css/cities.css?v=0.18.31">
+    <link rel="stylesheet" href="css/route-theme.css?v=0.18.31">
+    <link rel="stylesheet" href="css/victory.css?v=0.18.31">
+    <link rel="stylesheet" href="css/access.css?v=0.18.31">
+    <link rel="stylesheet" href="css/wardrobe.css?v=0.18.31">
+    <link rel="stylesheet" href="css/windows.css?v=0.18.31">
+    <link rel="stylesheet" href="css/photo-quiz.css?v=0.18.31">
+    <link rel="stylesheet" href="css/collection.css?v=0.18.31">
+    <link rel="stylesheet" href="css/achievements.css?v=0.18.31">
+    <link rel="stylesheet" href="css/flight-menu.css?v=0.18.31">
     <div id="bootLoader">
         <canvas class="bl-stars" id="blStars"></canvas>
         <div class="bl-haze"></div>
@@ -59,10 +59,10 @@
             </div>
             <div class="bl-tap" id="blGo">Тапни, чтобы продолжить</div>
         </div>
-        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.18.30</div>
+        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.18.31</div>
     </div>
     <div id="menuHalo"><div class="mh"></div></div>   <!-- свечение совы с экрана загрузки остаётся и в главном меню -->
-    <script src="js/boot.js?v=0.18.30"></script>
+    <script src="js/boot.js?v=0.18.31"></script>
     <div id="gameContainer" class="relative w-full h-full max-w-md max-h-[920px] aspect-[9/16] shadow-2xl overflow-hidden flex flex-col justify-between bg-[#140326]">
         <!-- СТАРТОВЫЙ ЭКРАН / ГЛАВНОЕ МЕНЮ -->
         <div id="startScreen" class="absolute inset-0 z-30 flex flex-col justify-between p-3 bg-[#140326]/20 overflow-y-auto custom-scroll">
@@ -148,8 +148,11 @@
         <!-- ИГРОВОЙ ХОД И ИГРОВОЙ ЭКРАН -->
         <div id="topHud" class="hidden absolute top-3 left-3.5 right-3.5 z-20 flex justify-between items-center pointer-events-none">
             <div class="flex items-center space-x-1.5 pointer-events-auto">
-                <button id="homeBtn" class="h-9 w-9 rounded-xl bg-[#1d0936]/90 border border-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center shadow-lg transition-all active:scale-95 shrink-0">
-                    <i class="fa-solid fa-pause text-[14px]"></i>
+                <button id="homeBtn" aria-label="В главное меню" class="h-9 w-9 rounded-xl bg-[#1d0936]/90 border border-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center shadow-lg transition-all active:scale-95 shrink-0">
+                    <svg viewBox="-6 -8 48 48" fill="currentColor" aria-hidden="true">
+                        <path class="hud-home" d="M16 0h4c.5 0 1 .3 1.6.8l13.5 12.1c1.9 1.8.7 5.1-1.9 5.1H32v10a4 4 0 0 1-4 4h-4a2 2 0 0 1-2-2v-7a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v7a2 2 0 0 1-2 2H8a4 4 0 0 1-4-4V18H2.8c-2.6 0-3.8-3.3-1.9-5.1L14.4.8Q15.3 0 16 0Z"/>
+                        <g class="hud-pause"><rect x="5" width="10" height="32" rx="3.6"/><rect x="21" width="10" height="32" rx="3.6"/></g>
+                    </svg>
                 </button>
                 <button id="musicToggleBtn" class="h-9 w-9 rounded-xl bg-[#1d0936]/90 border border-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center shadow-lg transition-all active:scale-95 relative shrink-0">
                     <i id="musicToggleIcon" class="fa-solid fa-music text-xs"></i>
@@ -217,13 +220,13 @@
 
         <div id="bottomHud" class="hidden absolute left-3.5 right-3.5 bottom-3.5 z-20">
             <div id="flightTopic" class="topic-panel glass-panel rounded-2xl shadow-2xl">
-                <div id="badge-round" class="topic-ring">
+                <div class="topic-ring">
                     <i id="flightTopicIcon" class="fa-solid"></i>
                 </div>
                 <div class="flight-details">
                     <div class="flight-name-row"><strong id="flightTopicName" class="topic-name"></strong><button id="goalInfo" type="button" aria-label="Цели и коллекция"><i class="fa-solid fa-circle-info"></i></button></div>
                     <div class="flight-count">
-                        <span><i class="fa-solid fa-layer-group" aria-label="Туры"></i><b><span id="roundValue"></span><span class="goal-max">/7</span></b></span>
+                        <span><i id="icon_round" class="fa-solid fa-layer-group" aria-label="Туры"></i><b><span id="roundValue"></span><span class="goal-max">/7</span></b></span>
                         <span><i id="icon_question" class="fa-solid fa-circle-question" aria-hidden="true"></i>
                         <span id="cnt_question" class="topic-value"><strong id="flightCollected"></strong><span class="goal-max">/<span id="flightGoal"></span></span></span></span>
                         <span id="relicBadge" hidden><i id="icon_relic" class="fa-solid fa-gem"></i> <b><span id="relicValue"></span><span class="goal-max">/7</span></b></span>
@@ -438,8 +441,10 @@
     <div id="winModal" class="hidden absolute inset-0 z-40 flex items-center justify-center p-3 bg-[#140326]/30 backdrop-blur-[7px] text-center">
         <div id="winWindow" class="glass-panel w-full max-w-sm rounded-3xl flex flex-col shadow-2xl relative">
             <div class="win-deco" aria-hidden="true"><div class="win-blob b1"></div><div class="win-blob b2"></div></div>
-            <div id="cityResult" role="status"></div>
-            <p class="win-text"></p>
+            <div class="win-scroll">
+                <div id="cityResult" role="status"></div>
+                <div class="win-text"></div>
+            </div>
             <div class="win-btns">
                 <button id="vicSpinBtn" class="btn-bubo win-spin w-full py-3.5 rounded-2xl text-[13px] uppercase tracking-wider flex items-center justify-center space-x-2 shadow-2xl font-black">
                     <i class="fa-solid fa-dice text-sm text-white"></i><span id="vicSpinLabel" class="font-black text-white">ВРАЩАТЬ РУЛЕТКУ</span>
@@ -522,87 +527,94 @@
         </div>
     </div>
 
-    <script src="js/route-score.js?v=0.18.30"></script>
-    <script src="js/audio.js?v=0.18.30"></script>
-    <script src="js/flight-score.js?v=0.18.30"></script>
-    <script src="js/month.js?v=0.18.30"></script>
-    <script src="js/cities.js?v=0.18.30"></script>
+    <script src="js/route-score.js?v=0.18.31"></script>
+    <script src="js/audio.js?v=0.18.31"></script>
+    <script src="js/flight-score.js?v=0.18.31"></script>
+    <script src="js/month.js?v=0.18.31"></script>
+    <script src="js/cities.js?v=0.18.31"></script>
     <dialog id="goalsDialog" aria-labelledby="goalsTitle"></dialog>
-    <script src="js/flight-goals.js?v=0.18.30"></script>
-    <script src="js/game-core.js?v=0.18.30"></script>
-    <script src="js/wardrobe.js?v=0.18.30"></script>
-    <script src="js/owl.js?v=0.18.30"></script>
-    <script src="js/hud.js?v=0.18.30"></script>
-    <script src="js/scenery.js?v=0.18.30"></script>
-    <script src="js/route-food.js?v=0.18.30"></script>
-    <script src="js/route-effects.js?v=0.18.30"></script>
-    <script src="js/items.js?v=0.18.30"></script>
-    <script src="js/shazam.js?v=0.18.30"></script>
-    <script src="js/crystals.js?v=0.18.30"></script>
-    <script src="js/water.js?v=0.18.30"></script>
-    <script src="js/menu-fx.js?v=0.18.30"></script>
-    <script src="js/quiz.js?v=0.18.30"></script>
-    <script src="js/quiz-bank.js?v=0.18.30"></script>
+    <script src="js/relics-city-park.js?v=0.18.31"></script>
+    <script src="js/relics-north-forest.js?v=0.18.31"></script>
+    <script src="js/relics-jungle-desert.js?v=0.18.31"></script>
+    <script src="js/looks-city-park.js?v=0.18.31"></script>
+    <script src="js/looks-north-forest.js?v=0.18.31"></script>
+    <script src="js/looks-jungle-desert.js?v=0.18.31"></script>
+    <script src="js/collection-art.js?v=0.18.31"></script>
+    <script src="js/flight-goals.js?v=0.18.31"></script>
+    <script src="js/game-core.js?v=0.18.31"></script>
+    <script src="js/wardrobe.js?v=0.18.31"></script>
+    <script src="js/owl.js?v=0.18.31"></script>
+    <script src="js/hud.js?v=0.18.31"></script>
+    <script src="js/scenery.js?v=0.18.31"></script>
+    <script src="js/route-food.js?v=0.18.31"></script>
+    <script src="js/route-effects.js?v=0.18.31"></script>
+    <script src="js/items.js?v=0.18.31"></script>
+    <script src="js/shazam.js?v=0.18.31"></script>
+    <script src="js/crystals.js?v=0.18.31"></script>
+    <script src="js/water.js?v=0.18.31"></script>
+    <script src="js/menu-fx.js?v=0.18.31"></script>
+    <script src="js/quiz.js?v=0.18.31"></script>
+    <script src="js/quiz-bank.js?v=0.18.31"></script>
     <template id="qzSources">
-    <script src="quiz-new/music.js?v=0.18.30"></script>
-    <script src="quiz-new/kino.js?v=0.18.30"></script>
-    <script src="quiz-new/series.js?v=0.18.30"></script>
-    <script src="quiz-new/cartoons.js?v=0.18.30"></script>
-    <script src="quiz-new/games.js?v=0.18.30"></script>
-    <script src="quiz-new/memes.js?v=0.18.30"></script>
-    <script src="quiz-new/hp.js?v=0.18.30"></script>
-    <script src="quiz-new/lit.js?v=0.18.30"></script>
-    <script src="quiz-new/history.js?v=0.18.30"></script>
-    <script src="quiz-new/geo.js?v=0.18.30"></script>
-    <script src="quiz-new/chem.js?v=0.18.30"></script>
-    <script src="quiz-new/phys.js?v=0.18.30"></script>
-    <script src="quiz-new/space.js?v=0.18.30"></script>
-    <script src="quiz-new/nature.js?v=0.18.30"></script>
-    <script src="quiz-new/sport.js?v=0.18.30"></script>
-    <script src="quiz-new/food.js?v=0.18.30"></script>
-    <script src="quiz-new/art.js?v=0.18.30"></script>
-    <script src="quiz-new/humor.js?v=0.18.30"></script>
-    <script src="quiz-new/transport.js?v=0.18.30"></script>
-    <script src="quiz-new/logic.js?v=0.18.30"></script>
-    <script src="quiz-new/geometry.js?v=0.18.30"></script>
-    <script src="quiz-new/math.js?v=0.18.30"></script>
-    <script src="quiz-new/russian.js?v=0.18.30"></script>
-    <script src="quiz-new/myth.js?v=0.18.30"></script>
-    <script src="js/quiz-bank-build.js?v=0.18.30"></script>
-    <script src="js/photo-questions.js?v=0.18.30"></script>
-    <script src="js/brand-questions.js?v=0.18.30"></script>
+    <script src="quiz-new/music.js?v=0.18.31"></script>
+    <script src="quiz-new/kino.js?v=0.18.31"></script>
+    <script src="quiz-new/series.js?v=0.18.31"></script>
+    <script src="quiz-new/cartoons.js?v=0.18.31"></script>
+    <script src="quiz-new/games.js?v=0.18.31"></script>
+    <script src="quiz-new/memes.js?v=0.18.31"></script>
+    <script src="quiz-new/hp.js?v=0.18.31"></script>
+    <script src="quiz-new/lit.js?v=0.18.31"></script>
+    <script src="quiz-new/history.js?v=0.18.31"></script>
+    <script src="quiz-new/geo.js?v=0.18.31"></script>
+    <script src="quiz-new/chem.js?v=0.18.31"></script>
+    <script src="quiz-new/phys.js?v=0.18.31"></script>
+    <script src="quiz-new/space.js?v=0.18.31"></script>
+    <script src="quiz-new/nature.js?v=0.18.31"></script>
+    <script src="quiz-new/sport.js?v=0.18.31"></script>
+    <script src="quiz-new/food.js?v=0.18.31"></script>
+    <script src="quiz-new/art.js?v=0.18.31"></script>
+    <script src="quiz-new/humor.js?v=0.18.31"></script>
+    <script src="quiz-new/transport.js?v=0.18.31"></script>
+    <script src="quiz-new/logic.js?v=0.18.31"></script>
+    <script src="quiz-new/geometry.js?v=0.18.31"></script>
+    <script src="quiz-new/math.js?v=0.18.31"></script>
+    <script src="quiz-new/russian.js?v=0.18.31"></script>
+    <script src="quiz-new/myth.js?v=0.18.31"></script>
+    <script src="js/quiz-bank-build.js?v=0.18.31"></script>
+    <script src="js/photo-questions.js?v=0.18.31"></script>
+    <script src="js/brand-questions.js?v=0.18.31"></script>
     </template>
-    <script src="js/photo-quiz.js?v=0.18.30"></script>
-    <script src="js/collection.js?v=0.18.30"></script>
-    <script src="js/shop.js?v=0.18.30"></script>
-    <script src="js/weather.js?v=0.18.30"></script>
-    <script src="js/update.js?v=0.18.30"></script>
-    <script src="js/landmarks.js?v=0.18.30"></script>
-    <script src="js/city-art.js?v=0.18.30"></script>
-    <script src="js/route-motion.js?v=0.18.30"></script>
-    <script src="js/route-fauna.js?v=0.18.30"></script>
-    <script src="js/visitor-art.js?v=0.18.30"></script>
-    <script src="js/route-encounters.js?v=0.18.30"></script>
-    <script src="js/route-gates.js?v=0.18.30"></script>
-    <script src="js/night-park.js?v=0.18.30"></script>
-    <script src="js/render.js?v=0.18.30"></script>
-    <script src="js/wheel.js?v=0.18.30"></script>
-    <script src="js/ui.js?v=0.18.30"></script>
-    <script src="js/inventory.js?v=0.18.30"></script>
-    <script src="js/rules.js?v=0.18.30"></script>
-<script src="js/admin.js?v=0.18.30"></script>
-<script src="js/text-measure.js?v=0.18.30"></script>
-<script src="js/fullscreen.js?v=0.18.30"></script>
-<script src="js/settings-ui.js?v=0.18.30"></script>
-<script src="js/exit-confirm.js?v=0.18.30"></script>
-<script src="js/logo-anim.js?v=0.18.30"></script>
-<script src="js/vk-auth.js?v=0.18.30"></script>
-    <script src="js/achievements.js?v=0.18.30"></script>
-    <script src="js/profile.js?v=0.18.30"></script>
-<script src="js/victory.js?v=0.18.30"></script>
-<script src="js/city-menu.js?v=0.18.30"></script>
-<script src="js/access.js?v=0.18.30"></script>
-<script src="js/scrollbars.js?v=0.18.30"></script>
-<script src="js/tutorial.js?v=0.18.30"></script>
+    <script src="js/photo-quiz.js?v=0.18.31"></script>
+    <script src="js/collection.js?v=0.18.31"></script>
+    <script src="js/shop.js?v=0.18.31"></script>
+    <script src="js/weather.js?v=0.18.31"></script>
+    <script src="js/update.js?v=0.18.31"></script>
+    <script src="js/landmarks.js?v=0.18.31"></script>
+    <script src="js/city-art.js?v=0.18.31"></script>
+    <script src="js/route-motion.js?v=0.18.31"></script>
+    <script src="js/route-fauna.js?v=0.18.31"></script>
+    <script src="js/visitor-art.js?v=0.18.31"></script>
+    <script src="js/route-encounters.js?v=0.18.31"></script>
+    <script src="js/route-gates.js?v=0.18.31"></script>
+    <script src="js/night-park.js?v=0.18.31"></script>
+    <script src="js/render.js?v=0.18.31"></script>
+    <script src="js/wheel.js?v=0.18.31"></script>
+    <script src="js/ui.js?v=0.18.31"></script>
+    <script src="js/inventory.js?v=0.18.31"></script>
+    <script src="js/rules.js?v=0.18.31"></script>
+<script src="js/admin.js?v=0.18.31"></script>
+<script src="js/text-measure.js?v=0.18.31"></script>
+<script src="js/fullscreen.js?v=0.18.31"></script>
+<script src="js/settings-ui.js?v=0.18.31"></script>
+<script src="js/exit-confirm.js?v=0.18.31"></script>
+<script src="js/logo-anim.js?v=0.18.31"></script>
+<script src="js/vk-auth.js?v=0.18.31"></script>
+    <script src="js/achievements.js?v=0.18.31"></script>
+    <script src="js/profile.js?v=0.18.31"></script>
+<script src="js/victory.js?v=0.18.31"></script>
+<script src="js/city-menu.js?v=0.18.31"></script>
+<script src="js/access.js?v=0.18.31"></script>
+<script src="js/scrollbars.js?v=0.18.31"></script>
+<script src="js/tutorial.js?v=0.18.31"></script>
 </body>
 </html>

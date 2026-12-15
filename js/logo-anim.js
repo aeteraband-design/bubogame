@@ -396,7 +396,7 @@
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
         { id:'star', text:'Секретная звезда может дать бонус, а может и отнять сердце!' },
         { id:'food', state:'fat', text:'Еда вернёт полсердца. Три дуги вокруг неё? Я переем!' },
-        { id:'coin', text:() => `За каждые ${PF_THEME_BONUS.every} знака вопроса — ${PF_THEME_BONUS.coins} монет. До ${PF_THEME_BONUS.dailyLimit} монет в день!` },
+        { id:'coin', text:() => `За каждые ${PF_THEME_BONUS.every} знака вопроса — ${PF_THEME_BONUS.coins} монет!` },
         { id:'qatt', text:'Ещё одну попытку можно купить в лавке или выиграть в рулетке.' },
         { id:'paus', text:'Пауза сохранится, пока открыта вкладка и выбрана та же тема.' },
         { id:'rule', text:'Что делают значки в полёте? Загляни в «Правила» в главном меню.' },
@@ -468,7 +468,7 @@
         if (next.afford) tips.push({id:'na-shop', text:`На попытку хватает! В лавке она стоит ${attemptCostText(next.price)}.`});
         if (next.quiz) tips.push({id:'na-quiz', text:'В «Вопросах дня» можно заработать монеты на попытку!'});
         if (rouletteSpins > 0 || goldCount()>0) tips.push({id:'na-spin', text:'Есть вращение! В рулетке можно выиграть попытку.'});
-        tips.push({id:'na-midnight', text:'В полночь будут новые попытки. Знаки останутся в теме!'});
+        tips.push({id:'na-midnight', text:'Если к полуночи попыток не останется, тему последнего поражения придётся начать заново.'});
         return tips.find(t => !recent.includes(t.id));
     }
     const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0; } catch (e) { return false; } };

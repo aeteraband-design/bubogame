@@ -243,7 +243,8 @@ const encounters = (() => {
         for(let i=flyers.length-1;i>=0;i--){
             const b=flyers[i];b.age+=dt;
             b.x+=(b.side*2.7-speed*.5)*dt;b.y-=dt*(1.25+Math.cos(b.age*.073));
-            if(b.age>90||b.x< -48||b.x>width+48)flyers.splice(i,1);
+            // При ускорении сова может догнать тукана. Оставляем запас под крылья и клюв.
+            if(b.x< -56||b.x>width+56||b.y< -56||b.y>height+56)flyers.splice(i,1);
         }
         for(let i=beetles.length-1;i>=0;i--){
             const b=beetles[i];

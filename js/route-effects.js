@@ -8,7 +8,9 @@ function createRouteEffects(preview=false){
  const master=()=>skRank('cold')===5;
  const active=()=>preview?id:gameActive && !tutorialSession && !quizActive() && id===route.current?id:0;
  const locked=()=>active()===2;
+ let fleeing=[],escapeFrame=0;
  function reset(){
+    fleeing.length=escapeFrame=0;
     idle=refill=0;
     left=id=total=taps=stings=kick=burst=pulse=0;
  }
@@ -65,7 +67,7 @@ function createRouteEffects(preview=false){
     orbitShield=shieldTime>0?1:Math.max(0,orbitShield-dt/14);
     while(stings<attacks.length && total-left>=attacks[stings].at){
        sting(elapsedBefore);
-       if(!preview){routeScore.accent(AudioFX,id);Haptics.flap()}
+       if(!preview){routeScore.accent(AudioFX,id,attacks[stings-1].blocked,bites);Haptics.flap()}
     }
  }
  function sting(elapsedBefore){
@@ -155,6 +157,7 @@ function createRouteEffects(preview=false){
     if(k===4)owl.vy*=1+(master()?.22:.35)*sin(age()*3.05);
  }
  function tick(dt){
+    if(fleeing.length && (escapeFrame+=dt)>=30)fleeing.length=0;
     if(!id||!active()||locked())return;
     const elapsed=total-left,before=elapsed/60;
     left=Math.max(0,left-dt);pulse=Math.max(0,pulse-dt);burst=Math.max(0,burst-dt);
@@ -203,12 +206,12 @@ function createRouteEffects(preview=false){
     }
     ctx.restore();
  }
- function drawBee(x,y,k,flip){
+ function drawBee(x,y,k,flip,t=age()){
     ctx.save();ctx.translate(x,y);ctx.scale(k*flip,k);
     function oval(x,y,w,h,c,r=0){
        ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,w,h,r,0,2*PI);ctx.fill();
     }
-    const f=sin(age()*43+x)*.44;
+    const f=sin(t*43+x)*.44;
     oval(-3,-5,2.4,4,'#B3EEFF',-.76+f);oval(1,-5,2.3,4,'#EEFAFF',.51-f);
     oval(0,0,7,5.2,'#241228');oval(0,0,6,4.2,'#FFB527');oval(-3,0,1.3,4,'#391837');
     oval(1,0,1.1,4.2,'#391837');oval(4,-1,1,1.2,'#241228');ctx.restore();
@@ -289,10 +292,31 @@ function createRouteEffects(preview=false){
     for(let i=0;i<82;i++)ctx.lineTo(.074*i*cos(.16*i),.074*i*sin(.16*i));
     ctx.stroke();ctx.restore();
  }
- function swarm(){
+ // Зарядка снимает урон сразу. Рой продолжает движение от места испуга.
+ function cancelForShazam(){
+    if(!id)return;
+    const bees=[];
+    if(active()===3)swarm(bees);
+    reset();
+    fleeing=bees;
+ }
+ function drawEscape(){
+    for(const b of fleeing){
+       const u=Math.min(1,escapeFrame/b.duration);
+       if(u>=1)continue;
+       const d=b.reach*u*(1.55-.55*u),swerve=12*sin(PI*u)*b.curve;
+       ctx.save();
+       ctx.globalAlpha*=b.alpha*Math.min(1,(1-u)*2.6);
+       drawBee(b.x+d*b.dx-swerve*b.dy,b.y+d*b.dy+swerve*b.dx,
+           b.size*(1-.38*u),b.dx<0?-1:1,b.t+escapeFrame/40);
+       ctx.restore();
+    }
+ }
+ function swarm(escape){
     const t=age(),elapsed=total-left;
     const spread=1+Math.max(0,1-t*2,left<40?1-left/40:0)*2;
-    ctx.globalAlpha*=Math.min(1,t*3,left/24);
+    const alpha=Math.min(1,t*3,left/24);
+    if(!escape)ctx.globalAlpha*=alpha;
     const scale=owlBodyScale(),shield=shieldTime>0?owlShieldRadius()*scale:0;
     const previous=attacks[stings-1],next=attacks[stings];
     for(let i=0;i<swarmSize;i++){
@@ -323,8 +347,14 @@ function createRouteEffects(preview=false){
           x+=(bite.x-x)*attack;
           y+=(-bite.dir*(bite.dir>0?16:21)-y)*attack;
        }
-       drawBee(x,y,.76+.12*sin(a)+attack*.16,x>0?-1:1);
+       const size=.76+.12*sin(a)+attack*.16;
+       if(escape){
+          const angle=Math.atan2(y,x);
+          escape.push({x:owl.x+x,y:owl.y+y,dx:cos(angle),dy:sin(angle),size,t,alpha,
+             reach:118+32*sin(i*7),duration:24+i%4*2,curve:sin(i*4+1)});
+       }else drawBee(x,y,size,x>0?-1:1);
     }
+    if(escape)return;
     if(pulse>0 && previous && !previous.blocked){
        ctx.save();ctx.translate(previous.x,previous.dir>0?-17:21);
        ctx.globalAlpha*=pulse/17;
@@ -374,6 +404,7 @@ function createRouteEffects(preview=false){
     ctx.restore();ctx.drawImage(echo,owl.x-48,owl.y-48,96,96);
  }
  function overlay(){
+    if(fleeing.length)drawEscape();
     const k=active();if(!k||k>3||!owl.visible)return;
     ctx.save();ctx.translate(owl.x,owl.y);
     if(k===1)sparks();else if(k===2)block();else swarm();
@@ -436,7 +467,7 @@ function createRouteEffects(preview=false){
     const k=sin((17-pulse)*PI/17);
     ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
  }
- return {show,applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0}
  };

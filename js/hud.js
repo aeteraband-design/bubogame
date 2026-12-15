@@ -391,7 +391,7 @@ function findArrivalTarget(targetType) {
     let isThemeBadge = false;
 
     // Шарик летит ровно в иконку: вопрос — в значок вопроса, силы/перо — в значок пера, жизнь — в то сердечко, которое наполняется,
-    // тема — в значок этой темы в нижней панели
+    // тур — в стопку, артефакт — в кристалл рядом со счётчиком.
     if (targetType === 'stamina') {
         targetElem = document.getElementById('staminaIcon') || document.getElementById('staminaBadge');
     } else if (targetType === 'heart') {
@@ -404,7 +404,7 @@ function findArrivalTarget(targetType) {
     } else if (targetType === 'attempts') {
         targetElem = document.getElementById('attemptsVal');
     } else if (THEME_KEYS_ALL.includes(targetType)) {
-        targetElem = document.getElementById(`icon_${targetType}`) || document.getElementById(`badge-${targetType}`);
+        targetElem = document.getElementById(`icon_${targetType}`);
         isThemeBadge = true;
     }
 
@@ -1198,15 +1198,15 @@ function createTapRipple(clientX, clientY) {
 }
 
 function handleTap(e) {
-    if (flightHeld && !container.inert) { holdFlight(false); return; }
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap()) return;
+    if (flightHeld) holdFlight(false);
     AudioFX.resume();
     if (e && e.clientX && e.clientY) {
         createTapRipple(e.clientX, e.clientY);
     }
 
     if (waitingFirstTap) {
-        document.getElementById('homeBtn').setAttribute('aria-label','Пауза');
+        setFlightButton(!tutorialSession);
         waitingFirstTap = false;
         gameActive = true;
         if (!tutorialSession) startTrial();

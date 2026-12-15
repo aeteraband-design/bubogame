@@ -12,54 +12,127 @@ function closeFlightDetails() {
     return true;
 }
 
+function renderWinQuiz(node,id,first) {
+    const label=first?'Тема открыта в&nbsp;«Вопросах дня»':'Вопросы дня';
+    function render(){
+        if(!node.isConnected)return;
+        const t=qzCollectionData().topics.get(id);
+        if(!t){node.textContent='Вопросов по этой теме пока нет';return}
+        const n=t.added;
+        const words=ruPlural(n,['новый вопрос','новых вопроса','новых вопросов']);
+        node.innerHTML=`<i class="fa-solid fa-comments"></i><div><span>${label}</span>
+            <strong>${n?'+'+n+'&nbsp;'+words:'Все вопросы открыты'}</strong></div>`;
+    }
+    function load(){
+        node.textContent='Загружаем вопросы…';
+        qzLoadBank().then(render).catch(()=>{
+            node.innerHTML='<button type="button">Загрузить вопросы ещё раз</button>';
+            node.querySelector('button').onclick=load;
+        });
+    }
+    if(qzBankReady)render();else load();
+}
+
+function resultStar(index,earned,compact=false) {
+    const k=(compact?'scoreStar':'vicStar')+index;
+    const d='M45 8 Q50 -1 55 8 L67 31 92 35 Q102 37 95 45 L77 63 81 88 Q82 98 73 94 L50 82 27 94 Q18 98 19 88 L23 63 5 45 Q-2 37 8 35 L33 31 Z';
+    const socket=`<svg viewBox="-4 -4 108 112" class="star-socket">
+      <defs><linearGradient id="${k}Well" x2=".22" y2="1">
+        <stop stop-color="#0c021c"/><stop offset="1" stop-color="color-mix(in srgb,var(--tone) 24%,#120725)"/>
+      </linearGradient></defs>
+      <path d="${d}" transform="translate(0 3)" fill="var(--tone)" opacity=".55"/>
+      <path d="${d}" fill="#0b0318" stroke="#0b0318" stroke-width="2"/>
+      <path d="${d}" fill="url(#${k}Well)" transform="translate(4 7) scale(.92)"/>
+    </svg>`;
+    if(!earned)return socket;
+    return (compact?'':socket)+`<svg class="shine" viewBox="-4 -4 108 112">
+      <defs>
+        <linearGradient id="${k}Sun" x1=".2" y1="0" x2=".64" y2="1">
+          <stop stop-color="#ffffca"/><stop offset=".32" stop-color="#ffe477"/>
+          <stop offset=".68" stop-color="#ffbf27"/><stop offset="1" stop-color="#ff8320"/>
+        </linearGradient>
+        <clipPath id="${k}Mask"><path d="${d}"/></clipPath>
+        <linearGradient id="${k}Flash"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+      </defs>
+      <path d="${d}" transform="translate(0 5)" fill="#b54a17" stroke="#8c330f" stroke-width="3"/>
+      <path d="${d}" fill="url(#${k}Sun)" stroke="#ffda50" stroke-width="2.5"/>
+      <g clip-path="url(#${k}Mask)">
+        <path d="M50 4 38 36 2 38 33 31Z M50 4 62 36 98 38 67 31Z" fill="#ffffdc" opacity=".8"/>
+        <path d="M1 38 29 62 19 96 23 63Z M98 38 71 61 81 94 77 63Z M19 96 50 74 81 96 50 83Z" fill="#e6760b" opacity=".85"/>
+        <path d="M1 38 38 36 50 4 62 36 99 38 Q57 38 23 65Z" fill="#fffada" opacity=".28"/>
+        <path d="M12 40 36 36 45 18" fill="none" stroke="#fffee6" stroke-width="4" stroke-linecap="round"/>
+        <path d="M23 88 28 66 M76 88 73 71" fill="none" stroke="#ffdf58" stroke-width="3" stroke-linecap="round"/>
+        <path class="star-sweep" d="M-25 0 H10 L-25 100 H-60Z" fill="url(#${k}Flash)"/>
+      </g>
+    </svg>`+(compact?'':'<span class="glint">✦</span><span class="glint last">✦</span>');
+}
+
 function showCityResult() {
     const win=document.getElementById('winWindow'), result=document.getElementById('cityResult');
-    const i=route.current, c=CITIES[i], f=topicFlight(), topic=qzTheme(selectedTopic()).name;
+    const i=route.current, c=CITIES[i], f=topicFlight(), id=selectedTopic(), meta=qzTheme(id), topic=meta.name;
     const data=FlightScore.result(f), {total,stars}=data;
     const {coins,xp}=f.points;
-    const delay=t=>Math.round(160+960*t/total);
+    const duration=1500;
+    // Начинаем замах заранее, чтобы звезда встала на место в момент достижения порога.
+    const impact=t=>Math.round(duration*(1-Math.sqrt(Math.max(0,1-t/Math.max(1,total)))));
+    const delay=t=>Math.max(0,impact(t)-265);
     win.classList.remove('returned','show-details');
-    win.scrollTop=0;
+    const scroll=win.querySelector('.win-scroll');
+    scroll.scrollTop=0;
     win.querySelector('#resultsSheet')?.remove();
-    win.querySelector('.win-gains')?.remove();
-    result.style.setProperty('--city',c.color);
+    win.style.setProperty('--tone',flightColor(meta));
+    const stat=(icon,n,label,ink)=>`<div class="earn" style="--ink:${ink}">
+        <i class="fa-solid ${icon}"></i><div><span class="amount">${n}</span><div class="kind">${label}</div></div></div>`;
     result.innerHTML=`
-        <div class="vic-kicker">КАРТА ${i+1} ИЗ ${CITIES.length} · ${c.name.toUpperCase()}</div>
-        <div class="win-title">${topic}</div>
+        <div class="vic-kicker">${c.name} · Карта ${i+1} из ${CITIES.length}</div>
+        <h2 class="finish-title">${topicLettering(topic,'finish')}</h2>
         <div class="flight-stars" role="img" aria-label="${stars} из 3 звёзд">
             ${FlightScore.thresholds.map((t,j)=>`
                 <div class="flight-star" style="--delay:${delay(t)}ms" aria-hidden="true">
-                    <div class="star-wrap">
-                        <i class="fa-solid fa-star"></i>
-                        ${j<stars?'<i class="fa-solid fa-star shine"></i><span class="glint">✦</span><span class="glint last">✦</span>':''}
+                    <div class="star-wrap${j<stars?' earned':''}">
+                        ${resultStar(j,j<stars)}
                     </div>
                 </div>`).join('')}
         </div>
         <button id="flightScore" aria-expanded="false" aria-controls="resultsSheet" title="Как начислены очки" aria-label="${pfFmt(total)} очков. Посмотреть расчёт">
             <b>${pfFmt(total)}</b><span>очков</span><i class="fa-solid fa-circle-info"></i>
-        </button>`;
-    result.insertAdjacentHTML('afterend',`
+        </button>
         <div class="win-gains">
-            <div class="earn" style="--ink:#ffd25d;--shine:#ffb42655">
-                <div class="amount"><i class="fa-solid fa-coins"></i><span>+${coins}</span></div><div class="kind">Монеты</div>
-            </div>
-            <div class="divider"></div>
-            <div class="earn" style="--ink:#c79aff;--shine:#aa65ff66">
-                <div class="amount"><i class="fa-solid fa-graduation-cap"></i><span>+${xp}</span></div><div class="kind">Опыт</div>
-            </div>
-        </div>`);
+          ${stat('fa-layer-group',f.rounds+'<small>/'+ROUND_GOAL+'</small>','Туры','var(--pale)')}
+          ${stat('fa-circle-question',f.question+'<small>/'+FLIGHT_GOAL+'</small>','Вопросы','var(--pale)')}
+          ${stat('fa-coins','+'+coins,'Монеты','#ffda72')}
+          ${stat('fa-graduation-cap','+'+xp,'Опыт','#8ee7ff')}
+        </div>`;
     const notice=win.querySelector('.win-text');
+    notice.innerHTML='<div class="win-quiz" role="status"></div>';
+    renderWinQuiz(notice.firstElementChild,id,f.wins===1&&!route.previousTopics.includes(id));
+    if(flightRelics.length){
+        notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть коллекцию, собрано ${relicCount(f)} из 7">
+          <span><i class="fa-solid fa-gem"></i> Коллекция <b>${relicCount(f)}/7</b><i class="fa-solid fa-chevron-right"></i></span>
+          ${relicTint("finishTint",meta)}<span class="win-pieces">${flightRelics.map(([name],j)=>`<canvas width="96" height="96" aria-label="${name}" class="${f.relics&(1<<j)?'found':''}"></canvas>`).join('')}</span>
+        </button>`);
+        const open=notice.querySelector('.win-collection');
+        whenRelicsReady(open,()=>open.querySelectorAll('canvas').forEach((el,j)=>{
+            const g=el.getContext('2d');
+            paintToken(g,{x:48,y:48,radius:36,scale:1,type:'relic'+j,floatOffset:0,preview:true,phase:.18});
+        }));
+        open.onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals(false,true)};
+    }
     if (f.newOutfit) {
         const set=MAP_LOOKS.find(entry=>entry.city===c);
-        notice.innerHTML=`<div class="won-look"><canvas width="240" height="220" aria-hidden="true"></canvas>
+        notice.insertAdjacentHTML("beforeend",`<div class="won-look"><canvas width="240" height="220" aria-hidden="true"></canvas>
             <div><span>Новый образ</span><b>${set.name}</b><span>Уже в гардеробе</span></div>
-            <strong aria-label="12 звёзд из 12"><i class="fa-solid fa-star" aria-hidden="true"></i> 12/12</strong></div>`;
-        paintFitting(notice.querySelector('canvas').getContext('2d'),
+            <strong aria-label="12 звёзд из 12"><i class="fa-solid fa-star" aria-hidden="true"></i> 12/12</strong></div>`);
+        paintFitting(notice.querySelector('.won-look canvas').getContext('2d'),
             {hat:set.hat,plumage:set.plumage,glasses:LOOKS.glasses[0]},120,110,343,10);
-    } else notice.innerHTML='Тема '+(f.wins>1?'доступна':'открыта')+' в <b>«Вопросах дня»</b>';
-    notice.insertAdjacentHTML('beforeend',`<div>7/7 туров · 70/70 вопросов${selectedTopic()==='hp'?' · Коллекция '+relicCount(f)+'/7':''}</div><div>До 20 новых вопросов за финиш</div>`);
+    }
+    const sync=()=>scroll.classList.toggle('more',scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>1);
+    scroll.onscroll=sync;
+    scroll.resizeObserver?.disconnect();
+    scroll.resizeObserver=new ResizeObserver(sync);
+    for(const node of [scroll,result,notice])scroll.resizeObserver.observe(node);
     const button=document.getElementById('flightScore');
-    const [cash,experience]=win.querySelectorAll('.amount span');
+    const [rounds,questions,cash,experience]=result.querySelectorAll('.amount');
     const value=button.querySelector('b');
     button.onclick=()=>{
         if (performance.now()<rwEl('winModal').__lockUntil) return;
@@ -77,23 +150,34 @@ function showCityResult() {
     };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const start=performance.now();
+    let sounded=0;
+    const set=(node,text)=>{if(node.data!==text) node.data=text};
     function animate(now) {
         if (!button.isConnected || rwEl('winModal').classList.contains('hidden')) return;
-        const t=now-start;
-        const k=Math.max(0,Math.min(1,(t-160)/960));
-        const gain=1-Math.pow(1-Math.max(0,Math.min(1,(t-1490)/475)),3);
-        value.textContent=pfFmt(Math.round(total*k/5)*5);
-        cash.textContent='+'+Math.round(coins*gain);
-        experience.textContent='+'+Math.round(xp*gain);
-        if (gain<1) requestAnimationFrame(animate);
+        const t=Math.max(0,now-start);
+        const k=1-Math.max(0,1-t/duration)**2;
+        const score=Math.round(total*k);
+        value.textContent=pfFmt(score);
+        set(rounds.firstChild,String(Math.round(f.rounds*k)));
+        set(questions.firstChild,String(Math.round(f.question*k)));
+        set(cash.firstChild,'+'+Math.round(coins*k));
+        set(experience.firstChild,'+'+Math.round(xp*k));
+        while(sounded<stars && score>=FlightScore.thresholds[sounded]){
+            if(!document.hidden && !win.classList.contains('show-details') && t-impact(FlightScore.thresholds[sounded])<180)
+                AudioFX.playFinishStar(sounded);
+            sounded++;
+        }
+        if (k<1) requestAnimationFrame(animate);
     }
-    requestAnimationFrame(animate);
+    animate(start);
 }
 
 function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic,f) {
     const {thresholds,max,baseMax,bonusMax}=FlightScore;
     const city=FlightScore.city(c), fmt=pfFmt;
     const percent=total*100/max;
+    // Шкала звёзд заканчивается на последнем пороге. Процент выше считается от максимума очков.
+    const lastThreshold=thresholds[thresholds.length-1];
     const hint=stars===3?'Все три звезды твои!':stars===1?
         `До второй звезды ещё <strong>${fmt(thresholds[1]-total)}</strong> очков`:'Для третьей звезды';
     const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
@@ -131,9 +215,9 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             <div class="sheet-score"><b>${fmt(total)}</b><span>из ${fmt(max)} очков</span>
                 <strong>${String(Math.floor(percent*10)/10).replace('.',',')}%</strong>
             </div>
-            <div class="track" style="--pct:${percent}%"><div class="fill"></div>
-                ${thresholds.map((t,i)=>`<div class="mark ${i<stars?'on':''}" style="left:${100*t/max}%">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 15.4 8.5 22.5 9.6 17.4 14.7 18.5 22 12 18.5 5.5 22 6.6 14.7 1.5 9.6 8.6 8.5Z"/></svg><span>${fmt(t)}</span></div>`).join('')}
+            <div class="track" style="--pct:${100*Math.min(total,lastThreshold)/lastThreshold}%"><div class="fill"></div>
+                ${thresholds.map((t,i)=>`<div class="mark ${i<stars?'on':''}" style="left:${100*t/lastThreshold}%">
+                    <div class="marker-art" aria-hidden="true">${resultStar(i,i<stars,true)}</div><span>${fmt(t)}</span></div>`).join('')}
             </div>
             <div class="hint">${hint}</div>
             ${stars===1?'<div class="hint third-goal">Для третьей звезды</div>':''}

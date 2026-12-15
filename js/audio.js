@@ -1413,6 +1413,23 @@ const AudioFX = {
             });
         } catch(e) {}
     },
+    playFinishStar(index) {
+        const ctx=this.ctx;
+        if(!ctx || ctx.state!=='running' || !this.sfxGain) return;
+        const root=[523.25,659.26,783.99][index], now=ctx.currentTime;
+        // Короткий удар, звон и тихий верхний призвук. Третья звезда завершает аккорд.
+        const notes=[[.5,.07,.14,0],[1,.14,.42,0],[2,.06,.36,.025],[3,.024,.24,.055]];
+        if(index===2)notes.push([4/3,.095,.58,.095],[8/3,.045,.36,.12]);
+        for(const [ratio,volume,length,offset] of notes){
+            const o=ctx.createOscillator(), gain=ctx.createGain(), t=now+offset;
+            o.type=ratio===1?'triangle':'sine';
+            o.frequency.setValueAtTime(root*ratio,t);
+            gain.gain.setValueAtTime(0,t);
+            gain.gain.linearRampToValueAtTime(volume,t+.008);
+            gain.gain.exponentialRampToValueAtTime(.0001,t+length);
+            o.connect(gain);gain.connect(this.sfxGain);o.start(t);o.stop(t+length+.01);
+        }
+    },
     playStarCollect() {
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;

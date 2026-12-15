@@ -43,8 +43,9 @@ const topicChoices=document.getElementById('topicChoices');
 topicChoices.addEventListener('click',e=>{
     e.stopPropagation();
     const btn=e.target.closest('[data-topic]');
-    if (!btn || route.pending) return;
+    if (!btn) return;
     if (btn.dataset.topic===selectedTopic()) { showFlightGoals(); return; }
+    if (route.pending) return;
     chooseCity(route.current,false,btn.dataset.topic);
     if (!e.detail) topicChoices.querySelector('[aria-pressed=true]').focus({preventScroll:true});
 });
@@ -56,11 +57,15 @@ function renderTopicChoices(c) {
     topicChoices.dataset.state=key;
     topicChoices.innerHTML=c.topics.map(id=>{
         const t=qzTheme(id), f=route.flights[id];
-        return `<button type="button" data-topic="${id}" style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending?'disabled':''}>
-            ${cityStars(f.best)}${selectedTopic()===id?'<i class="fa-solid fa-circle-info menu-goals"></i>':''}
+        return `<button type="button" data-topic="${id}" style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
+            ${selectedTopic()===id?'<i class="fa-solid fa-circle-info menu-goals" aria-label="Цели и коллекция"></i>':''}
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
+            ${cityStars(f.best,id)}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>
+            <span class="flight-count"><i class="fa-solid fa-layer-group" aria-label="Туры"></i>
+                <span class="topic-value"><strong>${f.rounds}</strong>/<span>${ROUND_GOAL}</span></span>
+            </span>
+            <span class="flight-count"><i class="fa-solid fa-circle-question" aria-label="Вопросы"></i>
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
             </span>
             </button>`;
@@ -92,8 +97,8 @@ function syncCityMenu() {
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
     else if (!count && !isFlightPaused && attempts>0) label.textContent='НАЧАТЬ ПОЛЁТ';
 }
-function cityStars(n) {
-    return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[1,2,3].map(i=>`<i class="fa-solid fa-star${i<=n?' earned':''}" aria-hidden="true"></i>`).join('')}</span>`;
+function cityStars(n,id) {
+    return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[0,1,2].map(i=>resultStar(id+i,i<n,true)).join('')}</span>`;
 }
 function closeCities(restoreFocus = false){
     stopCityScroll();

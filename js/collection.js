@@ -56,7 +56,10 @@ function qzCollectionData() {
             const cards=lv.pool.filter(q=>awarded.has(q.id));
             return {lv,cards,n:Math.max(cards.length,Math.min(lv.pool.length,starter[lv.id]+quota))};
         });
-        let left=Math.min(t.total,10+4*quota)-groups.reduce((sum,g)=>sum+g.n,0);
+        const unlocked=q=>Math.min(t.total,10+4*q);
+        // Для итогов сравниваем квоты до и после финиша, даже если банк загрузился позже.
+        t.added=wins ? unlocked(quota)-unlocked(quota-QUIZ_REWARD/4) : 0;
+        let left=unlocked(quota)-groups.reduce((sum,g)=>sum+g.n,0);
         while(left>0) for(const g of groups) if(left>0 && g.n<g.lv.pool.length){g.n++;left--}
         for (const {lv,cards,n} of groups) {
             const free=lv.pool.filter(q=>!awarded.has(q.id));

@@ -31,14 +31,13 @@ if (!PG.sk || typeof PG.sk !== 'object') PG.sk = {};
 // ---- уровень: каждый следующий требует больше опыта ----
 const PF_LV_MAX = 99;
 const PF_XP = {
-    question: 2, firstWin: 60, win: 30, flightLimit: 342,
+    question: 2, firstWin: 60, win: 30,
     tutorial: 50, tutorialCoins: 50,
     quiz: { s: 3, l: 4, m: 6, x: 8 }
 };
-function pfQuizLimit() { return qzDayLimit() * Math.max(...Object.values(PF_XP.quiz)); }
 // Первые четыре перехода +60, дальше +20. Поздние уровни остаются достижимыми.
 function pfNeed(L) { return Math.min(900, 100 + 60 * Math.min(L - 1, 4) + 20 * Math.max(0, L - 5)); }
-const PF_THEME_BONUS = { every: 4, coins: 5, dailyLimit: 120 };
+const PF_THEME_BONUS = { every: 4, coins: 5 };
 function pfLvInfo(xp) {
     let L = 1, r = Math.max(0, Math.floor(xp || 0));
     while (L < PF_LV_MAX && r >= pfNeed(L)) { r -= pfNeed(L); L++; }
@@ -180,14 +179,14 @@ function pfTodayXp() {
         PG.daily = { day, flightXp: 0, wins: 0, bonusCoins: 0, quiz: 0 };
     } else if (old.flightXp === undefined) {
         // В день обновления засчитываем уже полученные награды по прежним ставкам.
-        // Суммарный опыт, кошелёк и отдельный лимит викторины не меняем.
+        // Суммарный опыт и кошелёк не меняем.
         const { q = 0, theme = 0, win = 0, extra = 0, previousThemes = 0, quiz = 0 } = old;
         const earned = q + 3 * theme - previousThemes + 100 * win + extra;
         const bonuses = 15 * (Math.floor(theme / 10) + Math.floor(q / 50));
         PG.daily = {
             day, wins: win, quiz,
-            flightXp: Math.min(earned, PF_XP.flightLimit),
-            bonusCoins: Math.min(bonuses, PF_THEME_BONUS.dailyLimit)
+            flightXp: Math.max(0, earned),
+            bonusCoins: bonuses
         };
     }
     // До появления испытаний отдельного счётчика полёта не было.
@@ -198,8 +197,7 @@ function pfTodayXp() {
     }
     return d;
 }
-function pfGrantFlightXp(daily, amount) {
-    const xp = Math.min(amount, PF_XP.flightLimit - daily.flightXp);
+function pfGrantFlightXp(daily, xp) {
     if (xp <= 0) return;
     daily.flightXp += xp;
     topicFlight().points.xp += xp;
@@ -224,12 +222,9 @@ function pfOnFlightQuestion(progress) {
         streaks[id] = { progress, count };
         daily.bestClean = Math.max(daily.bestClean || 0, count);
     }
-    if (daily.flightXp >= PF_XP.flightLimit) pfProgDirty = true;
     pfGrantFlightXp(daily, PF_XP.question);
-    // Ступень относится к выбранной теме, лимит монет общий для всех карт.
-    const { every, coins, dailyLimit } = PF_THEME_BONUS;
-    if (progress % every !== 0 || daily.bonusCoins >= dailyLimit) return;
-    const reward = Math.min(coins, dailyLimit - daily.bonusCoins);
+    const { every, coins: reward } = PF_THEME_BONUS;
+    if (progress % every !== 0) return;
     daily.bonusCoins += reward;
     topicFlight().points.coins += reward;
     coinsAdd(reward);
@@ -249,7 +244,7 @@ function profOnQuiz(ok, level) {
     if (!ok) return 0;
     pfStat('qzOk', 1);
     const d = pfTodayXp();
-    const xp = Math.min(PF_XP.quiz[level] || 0, Math.max(0, pfQuizLimit() - d.quiz));
+    const xp = PF_XP.quiz[level] || 0;
     d.quiz += xp;
     pfXpAdd(xp);
     return xp;
@@ -766,7 +761,7 @@ function pfFlightRecords() {
             }).join('')}</details>`;
     }).join('');
     return `<div class="pf-sec" style="--c:#FFD164"><i class="fa-solid fa-star"></i>Рекорды по картам</div>
-        <div class="pf-records">${maps}<p>До 6 000 очков за тему и 24 000 за карту. Нажми на карту, чтобы увидеть темы.${FLIGHT_TOPICS.some(id=>route.flights[id].best && !route.flights[id].bestScore)?' Звёзды за старые победы сохранены. Очки считаются с обновления.':''}</p></div>`;
+        <div class="pf-records">${maps}<p>До ${pfFmt(FlightScore.max)} очков за тему и ${pfFmt(FlightScore.max * CITIES[0].topics.length)} за карту. Нажми на карту, чтобы увидеть темы.${FLIGHT_TOPICS.some(id=>route.flights[id].best && !route.flights[id].bestScore)?' Звёзды за старые победы сохранены. Очки считаются с обновления.':''}</p></div>`;
 }
 function pfStatTile(icon, c, lbl, val) { return `<div class="pf-st" style="--c:${c}"><span><i class="fa-solid ${icon}"></i>${lbl}</span><b>${val}</b></div>`; }
 function pfSkillValue(s, rank) {
@@ -877,9 +872,9 @@ function pfRenderPane() {
             + pfStatTile('fa-layer-group','var(--pf-icon,#C084FC)','Моя подборка',PG.lvl>=10?'Доступна':'С 10-го уровня')
             + pfStatTile('fa-clock','#38BDF8','Перерыв в викторине',PG.lvl>=20?'2 часа':'3 часа<small class="pf-break-note">С 20-го уровня — 2 ч</small>')
             + pfStatTile('fa-bolt', 'var(--pf-icon,#C084FC)', 'Опыта всего', pfFmt(PG.xp))
-            + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp) + ' / ' + PF_XP.flightLimit)
-            + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz) + ' / ' + pfQuizLimit())
-            + pfStatTile('fa-coins', '#FFC53D', 'Монеты за знаки вопроса сегодня', daily.bonusCoins + ' / ' + PF_THEME_BONUS.dailyLimit)
+            + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp))
+            + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz))
+            + pfStatTile('fa-coins', '#FFC53D', 'Монеты за знаки вопроса сегодня', pfFmt(daily.bonusCoins))
             + pfStatTile('fa-circle-question', '#FE7600', 'Вопросов собрано', pfFmt(PS.q))
             + pfStatTile('fa-trophy', '#FACC15', 'Рекорд знаков за день', pfFmt(PS.best))
             + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Открыто тем', FLIGHT_TOPICS.filter(topicAvailable).length+' / '+FLIGHT_TOPICS.length)

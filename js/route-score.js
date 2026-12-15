@@ -123,12 +123,48 @@ const routeScore=(()=>{
        sweep(.13,.74,440,466.16,.045);
     }
  }
- function accent(a,id){
+ // Короткое «ой» с переходом между гласными. Меняем высоту при каждом укусе.
+ let voiceContext,voiceWave;
+ function owlYelp(a,t,bites){
+    const c=a.ctx,ratio=[1,.87,1.08][(bites-1)%3];
+    if(voiceContext!==c){
+       const harmonics=new Float32Array(14);
+       for(let n=1;n<harmonics.length;n++)harmonics[n]=1/Math.pow(n,1.23);
+       voiceWave=c.createPeriodicWave(new Float32Array(14),harmonics);
+       voiceContext=c;
+    }
+    const o=c.createOscillator(),g=c.createGain();
+    o.setPeriodicWave(voiceWave);
+    o.connect(g);
+    o.frequency.setValueAtTime(344*ratio,t);
+    for(const [x,hz] of [[.037,640],[.071,605],[.138,446],[.20,374],[.245,398]])
+       o.frequency.exponentialRampToValueAtTime(hz*ratio,t+x);
+    g.gain.setValueAtTime(0,t);
+    for(const [x,k] of [[.015,.11],[.054,.104],[.105,.082],[.175,.064],[.22,.026],[.265,0]])
+       g.gain.linearRampToValueAtTime(k*.52,t+x);
+    const dry=c.createGain();
+    dry.gain.value=.42;
+    g.connect(dry).connect(a.sfxGain);
+    for(const [from,to,q,volume] of [[606,369,3,.6],[1080,2410,5,1.12],[2850,3180,5,.36]]){
+       const f=c.createBiquadFilter(),gain=c.createGain();
+       f.type='bandpass';f.Q.value=q;
+       f.frequency.setValueAtTime(from,t+.07);
+       f.frequency.setValueAtTime(from,t);
+       f.frequency.exponentialRampToValueAtTime(to,t+.198);
+       gain.gain.value=volume;
+       g.connect(f).connect(gain).connect(a.sfxGain);
+    }
+    o.start(t);o.stop(t+.28);
+ }
+ function accent(a,id,blocked=false,bites=1){
     if(!a.ctx||!a.sfxGain||a.isSfxMuted)return;
     const t=a.ctx.currentTime;
     if(id===3){
-       a._buzz(t,.28,262,180,.06,1100);
-       a._glide(t+.095,.085,690,240,.052,'triangle');
+       a._buzz(t,.152,226,392,.042,1280);
+       if(blocked){
+          a._glide(t+.065,.15,780,1420,.049,'sine');
+          a._glide(t+.076,.18,1370,1720,.017,'sine');
+       }else owlYelp(a,t+.064,bites);
     }
     if(id===4){
        a._glide(t,.58,440,329.63,.028,'sine');
