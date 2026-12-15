@@ -45,7 +45,7 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesB
 #startScreen #startBtn>div>i{font-size:min(13px,5.7cqw)}
 #startScreen #startBtnLabel,#startScreen #startBtnSub{text-align:center}
 
-#startScreen #topicChoices .menu-goals{top:7px;right:5px;font-size:11px}
+#startScreen #topicChoices .menu-goals{top:4px;right:4px;font-size:11px;line-height:1}
 
 #startScreen #cityButton .city-caption{gap:7px;transform:translateY(.5px)}
 #startScreen #cityButton .city-caption :is(small,b){text-box:trim-both cap alphabetic}
