@@ -4,7 +4,7 @@ const routeFood = (() => {
  const menu=[
    [],
    ['pop','donut','candy','shake','lemon','volt'],
-   ['fish','steak','bun','wine','cocoa','frost'],
+   [null,'steak','bun','wine','cocoa'],
    ['berry','nut','berry','mead','juice','comb'],
    ['banana','pine','mango','punch','coco','cap'],
    ['dates','bread','fig','mint','water','pear']
@@ -27,12 +27,10 @@ const routeFood = (() => {
  add('shake','Молочный коктейль','#FF95C1','M7 11Q5 7 10 7Q11 2 17 4Q21 4 22 7Q27 8 25 11ZM20 5L23 0H30V3H25L23 7ZM5 13H27L23 28Q22 31 16 31T9 28Z','M13 17L14 26M19 17L18 26',-.5,.2);
  add('lemon','Лимонад','#C7F04B','M2 14A8 8 0 1 1 15 7H4L5 14ZM17 7L20 1L28 0L29 3L22 4L20 7ZM6 9H27L23 29Q16 31 10 29Z','M8 15Q12 13 16 15T26 15',1.25,1.15);
  add('volt','Энергетик','#54F5FC','M9 1H23A1.5 1.5 0 0 1 23 4H9A1.5 1.5 0 0 1 9 1ZM9 5.5H23L25 8Q26 9 26 11V27Q26 31 22 31H10Q6 31 6 27V11Q6 9 7 8Z M18 9Q20 8 19.5 10L17.6 15.8H22Q23 15.8 22 17L13 27Q11.5 28 12 26.3L14 20H10Q8.5 20 10 18.5Z','',0,-.55);
- glyph('fish','Рыбка','#66DFEA','fish',0xf578);
  add('steak','Стейк','#FF806F','M2 20C2 12 10 13 13 8C17 -2 32 3 30 14C29 20 23 19 20 25C16 34 1 31 2 20Z'+disk(22,10,3.3),'M6 22Q12 29 18 22Q20 18 25 17');
  add('bun','Булочка с корицей','#FFB755','M2 14C3 1 28 1 30 14V21C28 31 4 31 2 21Z','M3 16C7 24 27 23 27 14S6 6 7 14C8 19 22 18 21 14Q20 12 15 13',0,-.8);
  glyph('cocoa','Горячий шоколад','#FFAF79','mug-hot',0xf7b6);
  glyph('wine','Глинтвейн','#FF789B','wine-glass',0xf4e3);
- add('frost','Замороженная рыбка','#90E6FF','M1 14L7 9L12 13H20L25 9L31 14V24L25 30H7L1 24Z M6 16L11 19Q20 11 27 21Q19 30 11 23L6 26Z'+disk(22,20,1.4)+'M15 0H17V4L21 2L22 4L18 6L22 8L21 10L17 8V12H15V8L11 10L10 8L14 6L10 4L11 2L15 4Z','',0,-1.7);
  add('berry','Лесные ягоды','#FF619C','M16 8Q7 9 5 2Q12 1 16 8Q20 1 27 2Q25 9 16 8Z'+disk(8,13,3.8)+disk(16,12,3.8)+disk(24,13,3.8)+disk(12,19,3.8)+disk(20,19,3.8)+disk(16,26,3.75),'',0,1.4);
  add('nut','Орехи','#FFB95D','M5 15Q13 11 26 15Q27 26 16 31Q4 26 5 15ZM2 12Q2 6 13 5L12 1H16L18 5Q29 5 29 12Q16 9 2 12Z','M10 18Q10 22 14 25');
  add('mead','Медовуха','#FFC04A','M11 1H21Q22 1 22 2V4Q22 5 21 5H11Q10 5 10 4V2Q10 1 11 1ZM11 6.5H21V10C21 13 27 12 27 19V26Q27 30 23 30H9Q5 30 5 26V19C5 12 11 13 11 10Z M13 16H19L22 21L19 26H13L10 21Z','',0,-1);
@@ -61,7 +59,7 @@ const routeFood = (() => {
     return '<svg aria-hidden="true" width="'+w+'" height="'+w+'" viewBox="0 0 32 32" style="flex:none;display:block" stroke-linecap="round" stroke-linejoin="round"><g transform="translate('+a.x+','+a.y+')"><path d="'+a.body+'" fill="'+a.color+'" fill-rule="evenodd"/><path d="'+a.cut+'" fill="none" stroke="#1b102d" opacity=".45" stroke-width="1.38"/>'+(a.id==="cap"?'<path fill="#fff0d7" d="'+spots+'"/>':'')+'</g></svg>';
  }
  function paint(g,a){
-    const k=({berry:.86,comb:.87,pine:.85,candy:.85,banana:.85,pear:.85,fig:.83,mango:.84,volt:.79,frost:.8})[a.id]||.81;
+    const k=({berry:.86,comb:.87,pine:.85,candy:.85,banana:.85,pear:.85,fig:.83,mango:.84,volt:.79})[a.id]||.81;
     g.scale(k,k);g.translate(a.x-16,a.y-16);
     g.lineJoin=g.lineCap='round';
     g.fillStyle=a.color;g.fill(a.paths[0],'evenodd');g.shadowBlur=0;

@@ -118,3 +118,14 @@
 #lessonChapter span{margin-left:auto;font-size:12px;letter-spacing:.04em}
 #lessonChapter i{width:18px;text-align:center}
 #tutorialOverlay .lg-say-b>span{font:inherit;color:inherit}
+
+@media (max-width:390px){
+    #tutorialControls {
+        zoom: var(--window-scale, 1);
+        padding-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--window-scale, 1));
+    }
+    #tutorialControls :is(#tutorialContinue, #tutorialStartFlight) {
+        min-height: max(52px, calc(44px / var(--window-scale, 1)));
+    }
+    #tutorialControls #tutorialHome { min-height: calc(44px / var(--window-scale, 1)); }
+}

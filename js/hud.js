@@ -888,6 +888,7 @@ function pipeVerticalBounds(gap) {
 // Нижняя труба отсчитывается от низа экрана, поэтому её высоту нужно вычислить заново.
 function fitFlightToScreen(oldWidth,oldHeight) {
     if (tutorialSession || !oldHeight || (width===oldWidth && height===oldHeight)) return;
+    if (route.current===2) measureHudBounds();
     const dx=width===oldWidth ? 0 : getOwlStartX()-owl.x;
     const k=height/oldHeight;
     let owlShift=owl.y*(k-1);
@@ -978,6 +979,7 @@ function resetPickupHistory() {
 }
 
 function pickupAllowed(type) {
+    if ((type==='icecream'||type==='pizza') && routeFood.city()===2) return false;
     if (type === lastSpawnedItemType || shazamBlockedType(type)) return false;
     if (pickupHistory.risky >= 2 && riskyItems.includes(type)) return false;
     const ago = pickupHistory.recent.indexOf(type);
@@ -1173,7 +1175,7 @@ function handleTap(e) {
         if(reading){AudioFX.resume();return;}
     }
     AudioFX.resume();
-    if (e && e.clientX && e.clientY) {
+    if (e && e.clientX && e.clientY && !routeEffects.locked()) {
         createTapRipple(e.clientX, e.clientY);
     }
 
@@ -1189,11 +1191,11 @@ function handleTap(e) {
         if (pipes.length === 0) spawnInitialPipes();
         if (typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
 
-        if (!routeEffects.chip() && !routeFauna.tug()) owl.flap();
+        if (!routeEffects.chip(e) && !routeFauna.tug()) owl.flap();
         return;
     }
     if (!gameActive) return;
-    if (routeEffects.chip()) return;
+    if (routeEffects.chip(e)) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
     if (typeof quizActive === 'function' && quizActive() && QZ.phase === 'read') return;   // в другом мире пока читаешь вопрос — сова парит сама
     if (!routeFauna.tug()) owl.flap();

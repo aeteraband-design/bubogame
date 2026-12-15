@@ -71,7 +71,7 @@ const owl = {
         this.vy = this.jump * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.9 : 1);   // в ШАЗАМе взмах мягче — управлять приятнее на скорости
         if (currentFreezeFactor > 0) {
             // замёрзшие крылья слушаются с трудом: взмах слабее и непредсказуемее, сова раскручивается
-            const weak = (Math.random() < 0.3 ? 0.55 : 0.75) + (!tutorialSession && !route.current && skRank('cold')===5 ? .12 : 0);
+            const weak = (Math.random() < 0.3 ? 0.55 : 0.75) + (!tutorialSession && (route.current===0 || route.current===2) && skRank('cold')===5 ? .12 : 0);
             this.vy = this.jump * (1 - (1 - weak) * currentFreezeFactor);
             this.spinVel = Math.max(-0.2, Math.min(0.2, (this.spinVel || 0) + ((Math.random() - 0.5) * 0.14 + 0.03 * Math.sign(this.spinVel || 1)) * currentFreezeFactor));
         }

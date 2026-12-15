@@ -96,10 +96,11 @@ html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}
 
 #tapToStartMsg.flight-held #flightCity{display:none}
 #tapToStartMsg.hazard-hint .glass-panel{position:absolute;top:var(--hint-tap);transform:translateY(-50%)}
+#gameContainer #iceHint{z-index:24;zoom:1}
 #gameContainer #tapToStartMsg #hazardHint{z-index:1;zoom:1}
-#gameContainer #hazardHint .lg-say-b{max-width:min(222px,86vw);padding:7px 10px;text-wrap:pretty}
-#gameContainer #hazardHint.below .lg-say-b::after{top:-8px;bottom:auto;transform:scaleY(-1)}
-#gameContainer #hazardHint.below .lg-say-b{transform-origin:var(--tx) -8px}
+#gameContainer :is(#hazardHint,#iceHint) .lg-say-b{max-width:min(222px,86vw);padding:7px 10px;text-wrap:pretty}
+#gameContainer :is(#hazardHint,#iceHint).below .lg-say-b::after{top:-8px;bottom:auto;transform:scaleY(-1)}
+#gameContainer :is(#hazardHint,#iceHint).below .lg-say-b{transform-origin:var(--tx) -8px}
 #tapToStartMsg.flight-held .glass-panel{max-width:94%;text-align:center;padding-inline:16px;animation:none}
 @media(prefers-reduced-motion:no-preference){
     #tapToStartMsg.flight-held #tapToStartLabel{animation:blTapPulse 2s ease-in-out infinite}

@@ -505,7 +505,8 @@
         return hint?.resolve ? hint.resolve() : hint || null;
     }
     const sst = document.createElement('style');
-    const Q = ':is(#startScreen > .menu-logo-wrap, #tutorialOverlay, #tapToStartMsg) ';
+    document.getElementById('iceHint')?.style.setProperty('--sc',speakers.get('freeze').line);
+    const Q = ':is(#startScreen > .menu-logo-wrap, #tutorialOverlay, #gameContainer) ';
     sst.textContent = '#startScreen > .menu-logo-wrap{isolation:isolate}'
         // облачко живёт ЗА плиткой логотипа: вылетает из-за неё и прячется обратно
         + Q + '.lg-say{position:absolute;z-index:-1;pointer-events:none;width:0;height:0}'

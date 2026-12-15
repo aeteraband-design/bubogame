@@ -241,10 +241,18 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
         <div class="sheet-footer"><button id="backScore"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;
     sheet.querySelector('#exitSheet').onclick=sheet.querySelector('#backScore').onclick=closeFlightDetails;
     const scroll=sheet.querySelector('.sheet-scroll');
+    const updateFade=()=>{
+        scroll.style.setProperty('--fade-top',scroll.scrollTop>1?'14px':'0px');
+        scroll.style.setProperty('--fade-bottom',scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>1?'18px':'0px');
+    };
+    scroll.addEventListener('scroll',updateFade,{passive:true});
+    const observer=new ResizeObserver(updateFade);
+    observer.observe(scroll);
+    for (const d of sheet.querySelectorAll('details')) observer.observe(d);
     for (const d of sheet.querySelectorAll('details')) d.addEventListener('toggle',()=>{
         if (!d.open) return;
         for (const other of sheet.querySelectorAll('details[open]')) if (other!==d) other.open=false;
-        const bottom=d.offsetTop+d.offsetHeight-scroll.scrollTop-scroll.clientHeight;
+        const bottom=d.offsetTop+d.offsetHeight-scroll.scrollTop-scroll.clientHeight+18;
         if (bottom>0) scroll.scrollTop+=bottom+5;
         if (d.offsetTop<scroll.scrollTop) scroll.scrollTop=d.offsetTop;
     });

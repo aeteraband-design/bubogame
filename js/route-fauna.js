@@ -38,6 +38,7 @@ const routeFauna = (() => {
     function reset(newFlight=true) {
         recoil=0;
         if(newFlight)stoneHits=0;
+        forestLife.reset(newFlight);
         silence();
         if (trap) { snap(trap.pipe,trap.life); if(!newFlight)cue('break'); }
         trap=toss=flash=null;
@@ -317,11 +318,13 @@ const routeFauna = (() => {
         if(tutorialSession || !gameActive || quizActive() || dt<=0)return;
         if(flash && (flash.left-=dt)<=0)flash=null;
         if(route.current<3)return;
+        if(route.current===3)forestLife.tick(squeeze,dt);
         moveToss(dt);
         for(const p of pipes){
             const l=p.life;
             if(!l || p.lifeCity!==route.current)continue;
             const c=p.x+p.width/2,d=c-owl.x;
+            if(l.hive || l.squirrel)continue;
             if(l.birds)birds(p,l,d,squeeze,dt);
             if(!l.warnChecked && l.monkey){
                 const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);

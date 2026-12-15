@@ -369,52 +369,204 @@ const visitorArt=(()=>{
             else helicopter(t,dx,dy);
         },size);
     }
-    function penguin(x,size,face,t,beat,paired=false){
+    function penguin(x,size,face,t,beat,paired=false,pose=null,type=0){
         oval(x,-7,19*size,4,'#28599069');
-        const dance=beat!=null, tilt=dance?cos(beat*PI)*face:sin(t*2.7);
-        const wave=dance?.5+.5*tilt:Math.max(0,sin(t*1.7))**4;
-        const bounce=dance?2*(1-cos(beat*2*PI)):0;
-        at(x,-8,size*face,(dance?.155:.055)*tilt,()=>{
-            for(const s of [-1,1])oval(7*s,-Math.max(0,s*tilt)*bounce,7,3,'#ffb047',ink,1.3,s*.12);
-            ctx.translate(0,-bounce*.65);
+        const tilt=cos(beat*PI)*face, step=.5-.5*cos(beat*2*PI);
+        const chat=paired?easeLocal((t-3.1)/.4)-easeLocal((t-6.1)/.45):0;
+        const talk=chat*Math.max(0,sin(t*4))*Math.abs(sin(t*15));
+        const wave=.5+.5*tilt, march=paired?0:easeLocal((t-4)/.6)-easeLocal((t-8)/.5);
+        const bounce=pose?0:4*step*(1-chat);
+        at(x+march*14*sin(beat*.25*PI),pose?pose.y:-8,size*face,pose?pose.lean:.15*tilt*(1-chat)+.15*chat,()=>{
+            for(const s of [-1,1])oval(7*s+march*3*sin(beat*PI)*s,-Math.max(0,s*tilt)*bounce*(1.6+march*1.4),7,3,grad(-3,6,'#ffd267','#f8952b'),'#99491c',.75,s*.12);
+            if(!pose)ctx.translate(0,-bounce*.65);
             const coat=grad(-45,40,'#162040','#304778','#102044');
             const inner=paired?.22+.19*(1-wave):.55+.45*(1-wave);
-            for(const s of [-1,1])at(s*12,-27,s,-s*(s===-1?.47+wave*1.36:inner),()=>{
-                shape('M-4 -1C0 -8 6 -4 7 6Q8 16 3 21C0 23 -4 12 -4 -1Z',grad(0,21,'#385884','#192945','#10162f'),ink,1.6);
-                shape('M3 -1Q8 9 3 18',null,'#7197c4',1.45);
-                shape('M-3 5L2 19Q-3 16 -3 5','#9ebddd');
-            },1);
+            function wings(){
+                for(const s of [-1,1]){
+                    const a=pose?(s<0?pose.left:pose.right):
+                        s===-1?.47+wave*(paired?.63:1.55)+chat*.48:inner+talk*.48;
+                    at(s*12,-27+(pose?pose.dy:0),s,-s*a,()=>{
+                        shape('M-4 -1C0 -8 6 -4 7 6Q8 16 3 21C0 23 -4 12 -4 -1Z',grad(0,21,'#446396','#2f4979','#16213f'),ink,1.35);
+                    },1);
+                }
+            }
+            if(!pose)wings();
+            ctx.save();if(pose)ctx.scale(1,1-pose.dy/36);
             shape('M-14 -29C-24 3 -8 0 2 0Q25 1 14 -30Q0 -47 -14 -29Z',coat,ink);
             oval(2,-16,12,15,grad(-30,29,'#ffe7a4','#fff','#bedaef'));
-            at(1,-39+2*tilt,1,tilt*.13,()=>{
-                oval(0,0,17,16,coat,ink);
-                shape('M2 -3C-10 -19 -20 11 1 14C20 15 18 -15 2 -3', '#f3fcff');
-                shape('M-12 -7Q-8 -14 0 -13',null,'#648abc',1.4);
-                for(const s of [-1,1]){
-                    const blink=sin(t*3)>.98;
-                    oval(2+s*6,-.3,2.7,blink?.5:3.5,ink);
-                    if(!blink)oval(2.6+s*6,-1.6,1,1,'white');
-                    oval(2+s*9,5,2.7,1.4,'#ffb0ac');
-                }
-                shape('M-3 4Q2 -1 8 4Q6 8 3 8Q0 8 -3 4Z','#f28733','#502436',1.1);
-                shape('M-3 4Q2 -1 8 4L3 5.5Z','#ffcc57','#683433',.75);
-                oval(1,3.2,1.3,.55,'#fff6b4');
+            ctx.restore();
+            if(pose)wings();
+            at(pose?-1:1,-39+(pose?pose.dy:2*tilt+talk*2),1,pose?pose.nod:tilt*.13,()=>{
+                const joy=pose?.joy??0, sorrow=pose?.down??0, anger=pose?1-joy-sorrow:0;
+                const gaze=pose?.gaze??0, turn=pose?cos(gaze)*(1-sorrow):.7;
+                const blink=pose&&t<3?0:easeLocal((sin(t*3.23)-.97)/.03)*(1-.9*joy);
+                // Силуэт хохолка и радужка отличают троих даже без аксессуаров.
+                const plumage=grad(-19,34,'#567db1','#243c6a','#101c38','#284875');
+                const crest=pose?'Q-6 -19 -10 -20Q-2 -22 3 -17Q6 -21 11 -20L7 -15':
+                    type===0?'Q-8 -22 -14 -21Q-4 -26 3 -18Q8 -20 11 -18L7 -15':
+                    type===1?'Q-6 -20 -4 -24L0 -20Q1 -24 6 -26L5 -19Q9 -22 12 -21L7 -15':
+                    'C-13 -23 5 -28 6 -20Q6 -17 2 -18Q5 -21 0 -21Q-3 -18 7 -15';
+                shape('M-16 5C-21 -10 -10 -18 -3 -16'+crest+'C21 -10 23 10 8 14Q-9 20 -16 5Z',plumage,ink,1.45);
+                shape('M-14 -6Q-12 -13 -4 -14Q-11 -10 -14 -6','#88b3dc');
+                shape(pose?'M-6 -19Q-1 -19 1 -16Z':type===0?'M-9 -21Q-3 -22 0 -17Z':
+                    type===1?'M1 -17Q1 -21 4 -23Z':'M-4 -18Q-5 -23 1 -23Q-3 -22 -4 -18','#88b3dc');
+                const iris=type===0?'#149aff':type===1?'#1bd778':'#ff9820';
+                at(1.7*turn,0,1,0,()=>{
+                    shape('M0 -5C-4 -14 -14 -8 -14 2Q-13 13 0 14Q14 13 14 2C14 -8 4 -14 0 -5Z',
+                        grad(-9,23,'#c7e4ff','#fff','#f8fbff','#b5d6f1'));
+                    for(const s of [-1,1]){
+                        oval(s*10,5,2.95,1.35+.4*joy,'#f9938d',null,0,-s*.2);
+                        const eyeHeight=1-.91*blink-.11*anger;
+                        at(s*6.28+.89*turn,.65+(pose?sin(gaze):0)+sorrow,1,0,()=>{
+                            oval(0,0,pose?3.8:4.35,pose?4.7:5,pose?grad(-4,9,'#070d26','#11224c','#4488b9'):grad(-5,10,'#23345a',iris,iris),ink,.85);
+                            oval(0,-.55,pose?3:2.15,pose?3.55:2.72,'#080d20');
+                            if(blink<.6){
+                                oval(-1.1,-1.9,1.43,1.56,'#fff');
+                                oval(1.45,1.18,.79,.79,'#c8f7ff');
+                            }
+                        },eyeHeight);
+                        if(pose){
+                            // Сердитый излом брови мягко расправляется при попадании.
+                            at(s*6.75,-6.4+1.9*anger-.53*joy,s,s*(.42*sorrow-.54*anger),()=>{
+                                shape('M-5 0Q-4 -3 1 -2L6 -1Q2 -.5 -2 1Q-5 2 -5 0Z',ink,'#a6cbeb',.66);
+                            },1-.47*joy);
+                        }
+                    }
+                    // Нижняя створка клюва движется вокруг основания, без отдельного рта.
+                    at(0,5.6,1,0,()=>{
+                        shape('M-4.8 0L0 1L4.8 0Q1 7 0 6Q-2 6 -4.8 0Z','#e47121','#582837',1.1);
+                    },.62+.23*joy+.33*talk);
+                    shape('M-5.6 5.6Q0 -.45 5.6 5.6Q3.5 7.3 0 8.55Q-3.5 7.3 -5.6 5.6Z',
+                        grad(2,7,'#fff69c','#ffbe3c','#ff8326'),'#502736',1.05);
+                    oval(-1.3,4.8,1.42,.65,'#fffad1',null,0,-.36);
+                });
             });
         },size);
     }
+    // Часы озера идут только в активном полёте. Рисование (в том числе
+    // повторное во время паузы) не запускает бросок и не меняет исход.
+    let lakeScene=null, lakeTime=0, lakeIndex=0;
+    const releaseTime=5.5;
+    function nextLakeScene(){
+        const flight=topicFlight();
+        if(flight.hazard?.key!=='north-1'){
+            const kinds=['snow','snow','ice','snow','ice','snow'];
+            flight.hazard={key:'north-1',plan:flightHazardPlan([1,2,3],i=>kinds[i])};
+        }
+        const point=flight.hazard.plan.find(p=>!p.done && p.at<=flight.question);
+        const roll=Math.random();
+        const role=point?'bully':roll<.32?'seal':roll<.38?'empty':
+            ['solo','pair','group'][Math.floor(Math.random()*3)];
+        const near=role==='bully'||Math.random()<.58;
+        const kind=point?point.kind:
+            role==='seal'&&near&&Math.random()<.72?(Math.random()<.12?'gold':'fish'):null;
+        return {role,kind,point,near,shape:lakeIndex%3,dir:role==='seal'||Math.random()<.5?-1:1,
+            feint:Math.random()<.32, wave:!near&&Math.random()<.26};
+    }
+    function resetLake(){
+        lakeTime=lakeIndex=0;
+        lakeScene=null;
+    }
+    function floe(scene,t,index=lakeIndex){
+        const scale=Math.min(height/710,width/333,1);
+        const depth=(scene.near?.85:.19)+.13*sin(t*.4+index*2.37);
+        const k=scale*(.44+.42*depth);
+        const x=width/2+scene.dir*(width+160*scale)*(t/12-.5);
+        // Между берегом и панелью на коротком экране остаётся узкая полоса воды.
+        const limit=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height)-7*k;
+        const y=Math.min(height*(.768+.045*depth),limit)+sin(2*t)*2*k-northLift();
+        return {x,y,k,angle:.025*sin(t*2)};
+    }
+    function bullyPose(scene,t){
+        const age=t-(scene.resultTime??t);
+        const joy=scene.hit===true?easeLocal(age/.14)-easeLocal((age-1.6)/.65):0;
+        const down=scene.hit===false?easeLocal(age/.38)-easeLocal((age-1.78)/.74):0;
+        // Два прыжка, с коротким приседом перед отрывом и амортизацией посадки.
+        const jump=u=>u>0&&u<1?4*u*(1-u):0;
+        const cheer=joy*(jump((age-.15)/.48)+.72*jump((age-.82)/.43));
+        const compress=joy*(jump(age/.15)+jump((age-.63)/.19)+.7*jump((age-1.25)/.17));
+        const scoop=easeLocal((t-2.4)/.55)-easeLocal((t-3.54)/.62);
+        const feint=scene.feint?easeLocal((t-4.39)/.26)-easeLocal((t-4.65)/.35):0;
+        const load=easeLocal((t-3.68)/.7)-easeLocal((t-5.26)/.28);
+        const throwArm=easeLocal((t-5.27)/.26)-easeLocal((t-5.55)/.52);
+        const pack=scoop*sin(22*t), flap=joy*(.64+.24*sin(9*age)+1.2*cheer);
+        const base=floe(scene,t);
+        return {gaze:Math.atan2(owl.y-base.y+47*base.k,owl.x-base.x),
+            y:-8-12*cheer, lean:.2*load-.17*feint-.27*throwArm+.16*joy*sin(7*age)-.08*down,
+            dy:11*scoop+7*down+4*compress, nod:.24*down+.12*scoop+.12*load-.08*throwArm-.1*joy*sin(7*age),
+            left:.36-1.11*scoop+.15*pack+1.23*load+.87*feint+2.16*throwArm+flap-.38*down,
+            right:.43-1.18*scoop-.15*pack+.58*throwArm+flap-.38*down,
+            joy,down};
+    }
+    function sealFin(t){
+        return .7+.45*sin((t-3.5)*7)-.5*easeLocal((t-4.95)/.28)
+            +1.88*easeLocal((t-5.24)/.28)-1.4*easeLocal((t-5.58)/.44);
+    }
+    // Локальные центры предметов на ласте относительно льдины. Один и тот
+    // же расчёт для рисунка до выпуска и первого кадра свободного полёта.
+    function held(scene,t){
+        if(scene.role==='seal'){
+            const a=sealFin(t);
+            return {x:-6-5*cos(a)-15*sin(a),y:-23-5*sin(a)+15*cos(a),
+                angle:a-.85,scale:.91*easeLocal((t-3.58)/.3)};
+        }
+        const {y,lean,dy,left}=bullyPose(scene,t);
+        const hx=-12-3*cos(left)-21*sin(left),hy=dy-27-3*sin(left)+21*cos(left);
+        return {x:hx*cos(lean)-hy*sin(lean),y:y+hx*sin(lean)+hy*cos(lean),
+            angle:lean+left*.54,scale:.85*easeLocal((t-2.85)/(scene.kind==='snow'?.87:.42))};
+    }
+    // Если замах придётся на ворота, чуть растягиваем подготовку до просвета.
+    function releasePace(scene,speed){
+        const {x}=floe(scene,releaseTime);
+        const center=width/2+(x-width/2)/camZoom;
+        const lead=(releaseTime-lakeTime)*60;
+        for(const p of pipes){
+            const dx=p.x+p.width/2-speed*lead-center;
+            if(dx> -p.width/2-48 && dx<p.width/2+35){
+                const wait=(dx+p.width/2+54)/speed;
+                const prep=(5.24-lakeTime)*60;
+                return prep/(prep+wait);
+            }
+        }
+        return 1;
+    }
+    function tickLake(dt,speed){
+        if(tutorialSession||route.current!==2)return;
+        if(speed>0 && lakeScene?.kind && lakeTime>=4.5 && lakeTime<5.24){
+            lakeScene.pace??=releasePace(lakeScene,speed);
+            dt*=lakeScene.pace;
+        }
+        lakeTime+=dt/60;
+        if(lakeTime>=12){
+            lakeTime%=12;
+            lakeIndex++;
+            lakeScene=null;
+        }
+        const scene=lakeScene??=nextLakeScene();
+        if(!scene.kind)scene.beat=AudioFX.flightBeat()??lakeTime*1.82;
+        if(!scene.kind||lakeTime<releaseTime||scene.released!==undefined)return;
+        const {x,y,k,angle}=floe(scene,releaseTime),h=held(scene,releaseTime);
+        scene.released=NorthShots.launch({kind:scene.kind,x:x+k*(h.x*cos(angle)-h.y*sin(angle)),
+            y:y+k*(h.y*cos(angle)+h.x*sin(angle)),angle:angle+h.angle,scale:k*h.scale,
+            onResult(hit){scene.hit=hit;scene.resultTime=lakeTime}});
+        if(scene.released && scene.point){
+            scene.point.done=true;
+            StorageManager.save();
+        }
+    }
     function lake(){
         if(tutorialSession||route.current!==2)return;
-        const t=routeClock,visit=Math.floor(t/38),phase=t%38;
-        if(phase>19)return;
-        // Дуга на воде. Размер и удаление от берега меняются вместе, скорость по X постоянна.
-        const depth=.5+.46*sin(phase*.29+visit*2.37);
-        const scale=Math.min(height/710,width/333,1);
-        const k=scale*(.37+.21*depth);
-        const dir=visit%4<2?1:-1, distance=(width+120*scale)*phase/19-60*scale;
-        const y=height*(.783+.033*depth)+sin(2*t)*1.6*k;
-        at(dir>0?distance:width-distance,y,k,0,()=>{
+        // В меню озеро продолжает жить отдельно от остановленной попытки.
+        const menu=drawScene.__wasMenu;
+        if(!menu&&!lakeScene)return;
+        const index=menu?Math.floor(routeClock/12):lakeIndex;
+        const scene=menu?{role:['pair','seal','group','solo','seal'][index%5],
+            dir:-1,near:index%3===0,shape:index%3,wave:index%5===4}:lakeScene;
+        const t=menu?routeClock%12:lakeTime,visit=scene.shape;
+        const {x,y,k,angle}=floe(scene,t,index);
+        at(x,y,k,0,()=>{
             for(let i=0;i<3;i++)oval(0,4+i*4,68+i*10+sin(2*t+i)*4,5+i*2,null,'#8bdafa55',1.2);
-            at(0,0,1,.022*sin(t*2),()=>{
+            at(0,0,1,angle,()=>{
                 const ice=grad(-16,25,'#f1ffff','#99dbff','#367abb');
                 if(visit%3===0){
                     shape('M-67 -4L-48 -14L29 -16L65 -8L59 3L43 8L-35 9L-61 5Z',ice,'#438ebe');
@@ -428,33 +580,52 @@ const visitorArt=(()=>{
                 }
                 shape('M-46 -7L-24 -13L19 -14L36 -11L-26 -6Z','#fff');
                 shape('M-35 0L-21 1L-30 8M23 -1L31 -1L26 7','#67adce');
-                if(visit%2===0)seal(t,phase,Math.floor(visit/2));
-                else {
-                    const beat=visit%6===1?AudioFX.flightBeat():null;
-                    if(visit%4===1){
-                        penguin(-26,1,1,t,beat,true);
-                        penguin(26,.8,-1,t+.85,beat,true);
-                    }else penguin(0,1.05,1,t,beat);
+                if(scene.role==='seal'){
+                    // Сначала показываем свободную льдину. Шкала прежнего
+                    // жонглирования растянута между приземлением и нырком.
+                    const phase=t<3.35?5.04+(t-3.35)*1.6:
+                        t<8.3?5.04+(t-3.35)*5.7/4.95:10.74+(t-8.3)*1.35;
+                    seal(t,phase,scene,index);
+                }else if(scene.role==='bully'){
+                    penguin(0,1,1,t,null,false,bullyPose(scene,t));
+                }else if(scene.role!=='empty'){
+                    const beat=scene.beat??t*1.82;
+                    if(scene.role==='pair'){
+                        penguin(-26,1,1,t,beat,true,null,index%3);
+                        penguin(26,.8,-1,t+.85,beat,true,null,(index+1)%3);
+                    }else if(scene.role==='group'){
+                        // Ласты высокого пингвина проходят за головами соседей.
+                        penguin(0,.92,1,t+1,beat,true,null,1);
+                        penguin(-41,.73,1,t,beat,true);
+                        penguin(41,.73,-1,t+.47,beat,true,null,2);
+                    }else penguin(0,1.05,1,t,beat,false,null,index%3);
+                }
+                if(scene.kind&&!scene.released&&t<releaseTime+.25){
+                    const h=held(scene,t);
+                    if(t>releaseTime)h.scale*=1-easeLocal((t-releaseTime)/.25);
+                    if(h.scale>.01)NorthShots.draw(ctx,scene.kind,h.x,h.y,h.angle,h.scale);
                 }
             });
         },k);
     }
-    function seal(t,phase,visit){
-            const scene=visit%5,fish=scene===0||scene===3, gold=fish && visit%3===0 && visit!==0;
-            const jump=scene===2||scene===3, wave=scene===1||scene===2;
-            if(jump && phase<3.6)return;
-            const enter=jump?Math.min(1,(phase-3.6)/1.44):1;
-            const land=sin(enter*PI),greet=wave?easeLocal((phase-5.3)/.55)-easeLocal((phase-8.5)/.5):0;
+    function seal(t,phase,scene,index){
+            const fish=!scene.kind&&!scene.wave, gold=fish&&index%7===2;
+            if(phase<3.6)return;
+            const enter=Math.min(1,(phase-3.6)/1.44);
+            const land=sin(enter*PI),greet=scene.wave?easeLocal((phase-5.3)/.55)-easeLocal((phase-8.5)/.5):0;
             if(phase>12.85)return;
             const play=(phase-5.8)/1.24,arc=Math.max(0,Math.min(3,play))%1;
             const lift=fish?easeLocal((phase-5)/.65)-easeLocal((play-3.1)/.4):0;
             const bite=fish?easeLocal((play-2.78)/.19)-easeLocal((play-3.06)/.15):0;
             const dive=easeLocal((phase-10.74)/1.35),leap=sin(dive*PI);
-            const bounce=(1-lift)*1.2*sin(t*3)+lift*(3*cos(arc*2*PI+.58)-1);
-            const edge='#25395f',clap=phase>9.9&&phase<10.7?sin((phase-9.9)*5*PI)*.5:0;
+            const settle=phase>5.04?Math.exp(-8*(phase-5.04))*sin(16*(phase-5.04)):0;
+            const bounce=5*settle+(1-lift)*1.2*sin(t*3)+lift*(3*cos(arc*2*PI+.58)-1);
+            const caught=scene.hit&&t-scene.resultTime<1.1;
+            const edge='#25395f',clap=caught?.52*sin((t-scene.resultTime)*18):
+                phase>9.9&&phase<10.7?sin((phase-9.9)*5*PI)*.5:0;
             oval(0,-7,42*(1-dive)**3*enter,4,'#38587959');
-            ctx.save();ctx.beginPath();ctx.rect(-148,-170,296,175);ctx.clip();
-            at(-3+87*dive-106*(1-enter),-10+96*dive*dive-31*leap+58*(1-enter)**3-30*land,1,1.27*dive-.55*land*cos(enter*PI),()=>{
+            ctx.save();ctx.beginPath();ctx.rect(-193,-170,386,175);ctx.clip();
+            at(-3+124*dive-125*(1-easeLocal(enter)),-10+96*dive**3-34*leap+63*(1-enter)**4-37*land,1,1.27*dive-.55*land*cos(enter*PI),()=>{
                 const fur=grad(-41,42,'#e1f3ff','#abcbe0','#668bb8');
                 at(-25,-7,1,.15*sin(t*4),()=>{
                     shape('M6 -3Q-7 -16 -18 -14Q-25 -9 -12 -3C-26 -2 -27 8 -14 6Q-3 6 6 2','#88acd2',edge,1.6);
@@ -466,7 +637,7 @@ const visitorArt=(()=>{
                 shape('M-32 -10C-14 -8 -9 -23 -1 -30Q15 -43 26 -24C32 0 11 5 -11 1Q-23 0 -32 -6',fur,edge,1.6);
                 shape('M-16 -1Q3 0 7 -19L23 -21Q28 -1 9 1Q-2 2 -16 -1','#e3f3ff');
                 for(let i=0;i<5;i++)oval(-22+i*5,-7-i*1.6,1.8,1.25,'#537eab');
-                const finAngle=u=>!fish?-.28+greet*(2.45+.4*sin(t*9)):.83+.09*sin(u*3)-.32*easeLocal((u-4.28)/.36)
+                const finAngle=u=>scene.kind?sealFin(t):!fish?-.28+greet*(2.45+.4*sin(t*9)):.83+.09*sin(u*3)-.32*easeLocal((u-4.28)/.36)
                     +1.24*easeLocal((u-4.64)/.30)-2.03*easeLocal((u-4.94)/.65);
                 const tilt=.07*sin(t*3);
                 at(-3,-13,1,finAngle(phase)-clap,()=>{
@@ -516,13 +687,20 @@ const visitorArt=(()=>{
                 }
             });
             ctx.restore();
-            const r=(phase-11.53)/1.28;
+            const splash=(phase-3.6)/.88;
+            if(splash<1){
+                ctx.save();ctx.globalAlpha*=1-splash;
+                oval(-122,5,11+30*splash,3+5*splash,null,'#bdfaff',1.5);
+                for(let i=0;i<8;i++)oval(-122+sin(i*7)*35*splash,4-(16+i*3)*4*splash*(1-splash),2,3,'#bdfaff');
+                ctx.restore();
+            }
+            const r=(phase-11.56)/1.28;
             if(r>0&&r<1){
                 ctx.globalAlpha*=1-r;
-                oval(93,5,12+45*r,3+5*r,null,'#bdfaff',1.5);
-                for(let i=0;i<12;i++)oval(93+sin(i*7)*42*r,4-(20+i*2)*4*r*(1-r),2,3,'#bdfaff');
+                oval(106,5,12+45*r,3+5*r,null,'#bdfaff',1.5);
+                for(let i=0;i<12;i++)oval(106+sin(i*7)*42*r,4-(20+i*2)*4*r*(1-r),2,3,'#bdfaff');
             }
     }
     function easeLocal(v){v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
-    return {sky,repair,scarab,lake,dock,branch,toucan,patrol,sand};
+    return {sky,repair,scarab,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand};
 })();

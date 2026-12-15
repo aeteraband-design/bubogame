@@ -287,6 +287,12 @@ function update() {
 
     routeFauna.tick(currentSpeed,activeSqueeze,dtMult);
     encounters.tick(currentSpeed,activeSqueeze,dtMult);
+    if (gameActive && !tutorialSession && route.current===2 && !quizActive() && !deathFreeze) {
+        NorthShots.tick(dtMult);
+        if (flightHeld || routeEffects.locked() || deathFreeze || !gameActive) return;
+        visitorArt.tickLake(dtMult,currentSpeed);
+        if (flightHeld) return;
+    }
     if (!gameActive) return;
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
     if (!gameActive) return;
@@ -617,7 +623,8 @@ function updateBuffHUD() {
     lastBuffSig = sig;
 
     const activeBuffs = [];
-    if (routeEffects.active()) activeBuffs.push(routeEffects.buff());
+    const special = routeEffects.buff();
+    if (special) activeBuffs.push(special);
     if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
     if (shieldTime > 0) {
         activeBuffs.push({
@@ -831,6 +838,8 @@ function registerDrink(tutorialDemo = false) {
 function resetOvereatDrunk() {
     routeEffects.reset();
     routeFauna.reset();
+    NorthShots.reset();
+    visitorArt.resetLake();
     encounters.reset();
     foodPortions = 0; drinkCount = 0;
     overeatTime = 0; drunkTime = 0;

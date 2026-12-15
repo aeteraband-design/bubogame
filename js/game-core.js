@@ -333,6 +333,7 @@ let freezeTime = 0;
 let currentFreezeFactor = 0.0;
 function registerIceCream(tutorialDemo = false) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
+    if (!tutorialSession && route.current === 3) return null; // Соты только восстанавливают силы.
     const threshold = FREEZE_TRIGGER + (window.skTrig ? skTrig('cold') : 0);
     const demo = tutorialSession && tutorialDemo;
     if (demo) iceCreamCount = threshold - 1;

@@ -509,3 +509,15 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 }
 
 #rwList{mask-image:linear-gradient(transparent,#000 var(--fade-top,0px),#000 calc(100% - var(--fade-bottom,0px)),transparent)}
+
+/* Вход и регистрация используют тот же ритм шапки, что и остальные разделы. */
+#authWin{border-radius:24px;--section-emblem:94px}
+#authWin .au-emb{width:var(--section-emblem);height:var(--section-emblem);margin-bottom:-6px}
+#authWin .au-emb .pf-ring{inset:5.66%}
+#authWin .pf-title b{font-size:24px;line-height:1.08;letter-spacing:0;padding:0;margin:0}
+#authWin .pf-title span{margin-top:6px;text-wrap:pretty}
+#authWin .pf-or{color:#c4b5fd}
+@media(min-width:391px) and (max-width:700px){
+    #authWin{--section-emblem:calc(clamp(78px,24vw,96px) / var(--menu-zoom,1))}
+    #authWin .pf-title b{font-size:calc(24px / var(--menu-zoom,1))}
+}

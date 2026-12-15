@@ -91,7 +91,7 @@ const routeMotion=(()=>{
         moon=lo+(pos?pos[0]+pos[2]*.5:width*.8)/unit;
         moonLight=(.31+.69*Math.max(0,moonPhase))*(1-stormCover*.9);
         ctx.save();
-        ctx.translate(-off,(id==='forest'||id==='jungle'||id==='desert')?60*unit:0);
+        ctx.translate(-off,id==='north'?-northLift():(id==='forest'||id==='jungle'||id==='desert')?60*unit:0);
         ctx.scale(unit,unit);
     }
     // Дорожка расходится к зрителю. Всплески колеблются в обе стороны вокруг источника.

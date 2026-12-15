@@ -2,6 +2,16 @@
 const routeGates=(()=>{
 // Прозрачные поля вокруг обоих торцов для света и кончиков листьев.
 // Держим спилы в одной текстуре, но не даём ореолам заходить друг на друга.
+// Координаты спила сучка общие для рисунка, опоры белки и подвеса улья.
+const boughs=[
+ [[54,34,6.1],[53,26,5.9],[54,50,5.6],[52,49,6.35]],
+ [[51,39,6.3],[53,60,6.1],[50,78,6.3],[54,58,5.8]]
+]
+function bough(upper,style){
+ const [x,y,r]=boughs[upper?0:1][style]
+ const side=upper?(style===0||style===2?-1:1):(style%2?-1:1)
+ return {x,y,side,r,angle:Math.atan2([24,27,19,17][style],x-30)}
+}
 const bleed=34, upperEnd=330, lowerEnd=upperEnd+bleed*2+4, sheetHeight=lowerEnd+upperEnd
 // Вершины ледяных выступов.
 function bladePoints(x,y,w,l,skew){
@@ -257,7 +267,7 @@ function pine(){
    const dy=(upper?[41,0,9,24]:[0,21,39,12])[style]
    at(c,upper?y1:y2,()=>{
      // Контур коры и овал спила строятся по одной оси и общему диаметру.
-     const [bx,by,r]=upper?[[54,34,6.1],[53,26,5.9],[54,50,5.6],[52,49,6.35]][style]:[[51,39,6.3],[53,60,6.1],[50,78,6.3],[54,58,5.8]][style]
+     const [bx,by,r]=boughs[upper?0:1][style]
      const sign=upper && style===0?-1:1, rise=[24,27,19,17][style]
      const rot=Math.atan2(-rise,bx-30),nx=-S(rot)*r,ny=C(rot)*r
      // Плавная развилка и один контур для древесины, волокон и тени.
@@ -1133,10 +1143,10 @@ const kinds=[[],[8,9,10],[2,2,2],[3,3,1,3],[4,4,7],[5,6,6]]
 const dice=cityRng(Date.now()), pick=n=>Math.floor(dice()*n)
 const flying=[]
 // Интервалы в проёмах. Отдельная пауза между любыми двумя лесными встречами.
-let birdsIn, spiderIn, monkeyIn, snakeIn, webIn, quiet
+let birdsIn, spiderIn, monkeyIn, snakeIn, quiet
 function resetWildlife(){
  flying.length=0
- quiet=0;birdsIn=7+pick(10);spiderIn=12+pick(13);monkeyIn=9+pick(12);snakeIn=9+pick(12);webIn=16+pick(16)
+ quiet=0;birdsIn=7+pick(10);spiderIn=12+pick(13);monkeyIn=9+pick(12);snakeIn=9+pick(12)
 }
 resetWildlife()
 function visitor(city,p){
@@ -1151,17 +1161,13 @@ function visitor(city,p){
    const action=dice()<.72, grumpy=dice()<.42
    return {monkey:true,action,reach:action||dice()<.5,grumpy,side:action?1:dice()<.5?-1:1,phase:dice()*6}
  }
- birdsIn--;spiderIn--;webIn--
+ const guest=forestLife.visit(p)
+ if(guest){quiet=4;return guest}
+ birdsIn--;spiderIn--
  if(quiet>0){quiet--;return {}}
  const side=dice()<.5?1:-1
  if(spiderIn<=0){
-   // Паутину плетём только между свободными пнями, ничего не подменяем.
-   if(webIn<=0 && p.pickup)return {}
    quiet=6+pick(4);spiderIn=19+pick(14)
-   if(webIn<=0){
-      webIn=37+pick(19)
-      return {spider:3,action:true,upper:dice()<.5,side,flank:dice()<.4,phase:dice()*6}
-   }
    return {spider:1+pick(3),upper:dice()<.5,side,phase:dice()*6}
  }
  if(birdsIn<=0){
@@ -1277,6 +1283,7 @@ function draw(pipe,top,bottom,menu,mirage=false){
     const life=pipe.life
     life.cx=pipe.x+c
     life.menu=decor
+    if(city===3 && !decor)forestLife.draw(life,c,top,bottom)
     paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,life)
  }
  if(city===5 && !mirage && pipe.life?.snake && pipe.lifeCity===5){
@@ -1305,5 +1312,5 @@ function draw(pipe,top,bottom,menu,mirage=false){
  }
  if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
 }
-return {draw,contact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
+return {bough,draw,contact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
 })()

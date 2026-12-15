@@ -29,7 +29,13 @@ function crystalPlanBuild() {
     }
     // Одна, две и три опасности по третям полёта.
     const counts = f <= 0 ? [1, 2, 3] : Array(ROUND_GOAL).fill(f === 1 ? 1 : 2);
-    const plan = [], now = getTotalCollectedThemes();
+    const plan = flightHazardPlan(counts,kind);
+    flight.hazard = { key, plan };
+    return plan;
+}
+// Разброс внутри каждого отрезка сохраняет расстояние между событиями.
+function flightHazardPlan(counts,kind) {
+    const total = TOTAL_THEMES, plan = [], now = getTotalCollectedThemes();
     counts.forEach((count, group) => {
         const length = total / counts.length / count;
         for (let j = 0; j < count; j++) {
@@ -39,7 +45,6 @@ function crystalPlanBuild() {
             plan.push({ at, done: at < now, kind: kind(plan.length) });
         }
     });
-    flight.hazard = { key, plan };
     return plan;
 }
 function crystalOnTheme() {

@@ -1,4 +1,4 @@
-// Особые продукты используют общий счётчик. Обычная еда, напитки и снежная струя независимы.
+// Особые продукты используют общий счётчик. На Севере эффекты запускают броски. Обычная еда, напитки и снежная струя независимы.
 function createRouteEffects(preview=false){
  const names=['Замерзание','Гиперактивность','Ледяной плен','Пчелиный переполох','Галлюцинации','Мираж'];
  const rng=cityRng(Date.now()^731);
@@ -11,7 +11,9 @@ function createRouteEffects(preview=false){
  let fleeing=[],escapeFrame=0;
  function reset(){
     fleeing.length=escapeFrame=0;
-    idle=refill=0;
+    idle=refill=iceClock=0;
+    iceMatrix=null;chips.length=0;reading=false;
+    hideIceHint();clearHeartbeat();
     left=id=total=taps=stings=kick=burst=pulse=0;
  }
  function sound(sequence){
@@ -28,14 +30,14 @@ function createRouteEffects(preview=false){
        osc.connect(gain);gain.connect(AudioFX.sfxGain);osc.start(now);osc.stop(now+.19);
     });
  }
- // Фиксируем сложность на момент подбора сот. Одна очередь задаёт и полёт пчёл, и толчки.
+ // Фиксируем сложность на момент касания улья. Одна очередь задаёт и полёт пчёл, и толчки.
  let swarmSize=6,stingForce=1.52,bites=0,orbitShield=0;
  const attacks=[];
  function beeAngle(i,t){return t*(2.8+.15*i)+i*2*PI/swarmSize+.21*sin(i+t*2)}
- function planSwarm(level=getDifficultyIndex()){
+ function planSwarm(level=getDifficultyIndex(),size){
     level=flightIntensity(level);
     const count=5+Math.round(level);
-    swarmSize=6+Math.floor(level/2);
+    swarmSize=size ?? (6+Math.floor(level/2)); // В предпросмотре нет конкретного улья.
     stingForce=(1.52+.09*level)*1.12;
     bites=0;
     orbitShield=shieldTime>0?1:0;
@@ -55,10 +57,10 @@ function createRouteEffects(preview=false){
        attacks.push({at,dir,bee,x:(rng()-.5)*16});
     }
  }
- function prepare(effect,level){
+ function prepare(effect,level,size){
     reset();id=effect;clean=true;
     total=left=ADMIN_CFG.freezeSec*60*skDur('cold');
-    if(id===3)planSwarm(level);
+    if(id===3)planSwarm(level,size);
     illusion=Math.floor(rng()*3);
     if(id===2)taps=master()?3:5;
  }
@@ -87,7 +89,7 @@ function createRouteEffects(preview=false){
     bites++;
     if(preview)return;
     owl.vy+=bite.dir*stingForce;
-    // Только реальные укусы текущего роя. Остаток не переносится на следующие соты.
+    // Только реальные укусы текущего роя. Остаток не переносится на следующий улей.
     if(bites%5===0&&!master()&&lives>.5){
        lives=Math.max(.5,lives-.5);cityMarkDamage();
        updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
@@ -98,7 +100,8 @@ function createRouteEffects(preview=false){
     if(effect!==id||(!left&&effect))prepare(effect,level);
     if(!id)return;
     if(id===2){
-       if(tap&&taps)taps--;
+       advanceIce(dt);
+       if(tap&&taps)strike(0,0);
        if(!taps && (idle+=dt)>48)reset();
        return;
     }
@@ -107,9 +110,12 @@ function createRouteEffects(preview=false){
     if(id===1)kick=tap?15:Math.max(0,kick-dt);
     advanceSwarm(total-left-dt,dt);
  }
- function start(){
-    prepare(route.current);
+ let hiveOrigin=null;
+ function start(origin=null){
+    prepare(route.current,undefined,origin?.swarm);
+    hiveOrigin=id===3?origin:null;
     if(id===2){
+       reading=!preview && !pfGet()?.hazardsSeen?.iceBlock;
        owl.vy=0;AudioFX.playFreeze();Haptics.hit();
     }else routeScore.cue(AudioFX,id);
     Haptics.powerup();updateBuffHUD();
@@ -119,34 +125,132 @@ function createRouteEffects(preview=false){
     if(clean)FlightScore.event('cool');
     reset();updateBuffHUD();
  }
- // Время ожидания идёт отдельно от остановленного игрового мира.
- let idle=0,refill=0;
- function refreeze(dt){
-    if(!locked()||taps>=(master()?3:5))return;
-    const prev=idle;idle+=dt;
-    refill+=Math.max(0,idle-Math.max(prev,27))/30;
-    if(refill>=1-1e-8){
-       taps++;refill=Math.max(0,refill-1);
-       if(taps===(master()?3:5))refill=0;
+ // В плену мир не движется. Отдельные часы льда идут только при активном полёте.
+ const chips=[];
+ let idle=0,refill=0,iceClock=0,iceMatrix=null;
+ const warnAt=90,hurtAt=150;
+ let reading=false,heart=null;
+ const hint=preview?null:document.getElementById('iceHint');
+ function hideIceHint(){
+    if(!hint || hint.hidden)return;
+    hint.hidden=true;
+    hint.firstElementChild.classList.remove('v');
+ }
+ function placeIceHint(m){
+    if(!reading || flightHeld)return;
+    const body=hint.firstElementChild;
+    if(hint.hidden){
+       body.querySelector('span').textContent=formatOwlSpeech('Помоги мне! Быстро жми на лёд, чтобы разбить глыбу!');
+       hint.hidden=false;
+       body.classList.add('v');
+    }
+    const scale=container.clientWidth/canvas.width;
+    const x=m.e*scale,y=m.f*container.clientHeight/canvas.height,r=Math.hypot(m.a,m.b)*scale;
+    const left=Math.max(8,Math.min(x-25,container.clientWidth-8-body.offsetWidth));
+    const above=y-32*r-16,below=above-body.offsetHeight<104;
+    hint.classList.toggle('below',below);
+    hint.style.left=left+'px';
+    hint.style.top=(below?y+44*r+16+body.offsetHeight:above)+'px';
+    body.style.setProperty('--tx',(x-left)+'px');
+ }
+ function clearHeartbeat(){
+    if(!heart)return;
+    heart.style.scale=heart.style.filter='';
+    heart=null;
+ }
+ function heartbeat(prev){
+    const t=idle-warnAt;
+    if(t<0)return;
+    const slot=document.getElementById('livesContainer').children[Math.ceil(lives)-1];
+    if(slot!==heart){clearHeartbeat();heart=slot}
+    if(prev<warnAt)Haptics.vibrate([28,95,36]);
+    const beat=warnAt+Math.floor(t/30)*30+(t%30>=11?11:0);
+    if(prev<beat)AudioFX.playIceHeartbeat();
+    if(heart){
+       const pulse=Math.max(0,1-(idle-beat)/10);
+       heart.style.scale=1+.38*pulse;
+       heart.style.filter='drop-shadow(0 0 '+(2+4*pulse)+'px #ff143c) brightness('+(1+.35*pulse)+')';
+    }
+ }
+ function loseHalf(reason){
+    AudioFX.playHit();Haptics.hit();
+    if(lives<=.5){handleRunFailure(reason);return false}
+    cityMarkDamage();lives-=.5;
+    updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
+    spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack');
+    return true;
+ }
+ function northHit(kind){
+    if(kind==='ice')start();
+    else if(kind==='snow' && loseHalf('В сову попал снежок')){
+       invulnerableTime=70;
+       applyFreeze(300);
        updateBuffHUD();
     }
  }
- function chip(){
+ function advanceIce(dt){
+    iceClock+=dt;
+    while(chips.length && iceClock-chips[0].born>22)chips.shift();
+ }
+ function refreeze(dt){
+    if(!locked())return;
+    advanceIce(dt);
+    if(reading)return;
+    const prev=idle;idle+=dt;
+    if(idle>=hurtAt){
+       idle=0;clearHeartbeat();
+       loseHalf('Сова замёрзла в ледяной глыбе');
+       return;
+    }
+    heartbeat(prev);
+    const limit=master()?3:5;
+    if(taps>=limit)return;
+    refill+=Math.max(0,idle-Math.max(prev,27))/30;
+    if(refill>=1-1e-8){
+       taps++;refill=taps===limit?0:Math.max(0,refill-1);
+       updateBuffHUD();
+    }
+ }
+ function strike(x,y){
+    taps--;idle=refill=0;
+    for(let i=0;i<6;i++){
+       const a=i*PI/3+rng()*.6,v=1.2+1.6*rng();
+       chips.push({born:iceClock,x,y,vx:v*cos(a),vy:v*sin(a)-1,a});
+    }
+ }
+ function chip(e){
     if(!locked())return false;
-    Haptics.flap();taps--;idle=refill=0;
+    // Матрица последнего кадра учитывает зум, качание камеры и масштаб дисплея.
+    if(!iceMatrix || !Number.isFinite(e?.clientX))return true;
+    const rect=canvas.getBoundingClientRect();
+    const p=iceMatrix.transformPoint({x:(e.clientX-rect.left)*canvas.width/rect.width,
+                                      y:(e.clientY-rect.top)*canvas.height/rect.height});
+    ctx.save();ctx.resetTransform();
+    const hit=ctx.isPointInPath(ice[0],p.x,p.y);
+    ctx.restore();
+    if(!hit)return true;
+    if(reading){
+       reading=false;hideIceHint();
+       const profile=pfGet();
+       if(profile){
+          profile.hazardsSeen={...profile.hazardsSeen,iceBlock:true};
+          pfStore(PF_KEY,profile);
+       }
+    }
+    clearHeartbeat();
+    Haptics.flap();AudioFX.playIceChip();strike(p.x,p.y);
     if(!taps){
        spawnIceBurst('thaw');AudioFX.playFreezeEnd();
-       owl.vy=-1.65;owl.wing=1;finish();
+       finish();
     }else{
-       sound([800+145*taps,1500+155*taps]);
        updateBuffHUD();
     }
     return true;
  }
  function buff(){
-    if(!id)return null;
+    if(!active() || id===2)return null;
     const a=routeFood.get('icecream',id);
-    return {key:'special',left,text:id===2?'Расколи лёд · '+taps:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
+    return {key:'special',left,text:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
  }
  function flap(){
     const k=active();
@@ -181,6 +285,7 @@ function createRouteEffects(preview=false){
  // Оцениваем именно следующий предмет: две половинки еды дают порцию.
  function warningStage(type){
     if(tutorialSession || shazamBusy())return 0;
+    if((route.current===2 || route.current===3) && type==='icecream')return 0;
     let count,limit,portion=1;
     if(type==='icecream'){
        count=iceCreamCount;limit=FREEZE_TRIGGER+skTrig('cold');
@@ -224,18 +329,39 @@ function createRouteEffects(preview=false){
  const cracks=['M-22 23L-12 11L-12 5L-3 -1M-12 11L-3 15','M-8 -32L-1 -22L-4 -14L-3 -1M-4 -14L-16 -15','M24 21L18 8L6 5L-3 -1M18 8L26 4','M18 -26L11 -17L18 -12L-3 -1M-31 6L-19 0L-3 -1'].map(d=>new Path2D(d));
  const ice=facets.map(d=>new Path2D(d));
  function block(){
+    if(!preview){
+       const m=ctx.getTransform();
+       iceMatrix=m.inverse();placeIceHint(m);
+    }
+    const wave=.5+.5*sin(iceClock*.12);
+    const accent='#B9F4FF';
     ctx.lineJoin='round';
     for(let j=0;j<ice.length;j++){
        ctx.fillStyle=['#7FCFFF58','#AAECFFAB','#E4FBFF99','#FFFFFFCC'][j];ctx.fill(ice[j]);
     }
-    ctx.strokeStyle='#B9F4FF';ctx.lineWidth=1.7;ctx.stroke(ice[0]);
-    const n=master()?(3-taps)*2:5-taps;
+    ctx.strokeStyle=accent;ctx.lineWidth=1.7;ctx.stroke(ice[0]);
+    const n=Math.min(cracks.length,master()?(3-taps)*2:5-taps);
     for(let j=0;j<n;j++){
        ctx.globalAlpha=(j>=n-(master()?2:1))?1-refill:1;
        ctx.lineWidth=2.6;ctx.strokeStyle='#204578';ctx.stroke(cracks[j]);
        ctx.lineWidth=1.1;ctx.strokeStyle='#F0FFFF';ctx.stroke(cracks[j]);
     }
     ctx.globalAlpha=1;
+    if(taps){
+       // Центр между крайними вершинами глыбы.
+       ctx.save();ctx.translate(-.5,-.5);
+       ctx.beginPath();ctx.arc(0,0,8+5*wave,0,2*PI);
+       ctx.strokeStyle='#164379B0';ctx.lineWidth=4;ctx.stroke();
+       ctx.strokeStyle='#E5FFFF';ctx.lineWidth=2;ctx.stroke();
+       ctx.restore();
+    }
+    for(const c of chips){
+       const t=iceClock-c.born;
+       ctx.save();ctx.translate(c.x+t*c.vx,c.y+t*c.vy+.07*t*t);ctx.rotate(c.a+.18*t);
+       ctx.globalAlpha=Math.max(0,1-t/22);
+       ctx.beginPath();ctx.moveTo(-2,-3);ctx.lineTo(3,-1);ctx.lineTo(-1,4);ctx.closePath();
+       ctx.fillStyle='#A2ECFF';ctx.fill();ctx.strokeStyle='#F4FFFF';ctx.lineWidth=.85;ctx.stroke();ctx.restore();
+    }
     const count=master()?3:5;
     for(let j=0;j<count;j++){
        ctx.beginPath();ctx.arc(8*(j-(count-1)/2),40,2.65,0,2*PI);
@@ -316,7 +442,7 @@ function createRouteEffects(preview=false){
  function swarm(escape){
     const t=age(),elapsed=total-left;
     const spread=1+Math.max(0,1-t*2,left<40?1-left/40:0)*2;
-    const alpha=Math.min(1,t*3,left/24);
+    const alpha=Math.min(1,hiveOrigin?1:t*3,left/24);
     if(!escape)ctx.globalAlpha*=alpha;
     const scale=owlBodyScale(),shield=shieldTime>0?owlShieldRadius()*scale:0;
     const previous=attacks[stings-1],next=attacks[stings];
@@ -347,6 +473,11 @@ function createRouteEffects(preview=false){
           attack=k*k*(3-2*k);
           x+=(bite.x-x)*attack;
           y+=(-bite.dir*(bite.dir>0?16:21)-y)*attack;
+       }
+       if(hiveOrigin){
+          const u=Math.min(1,t/(.38+i*.024)),v=u*u*(3-2*u);
+          x=x*v+(hiveOrigin.x-owl.x)*(1-v);
+          y=y*v+(hiveOrigin.y-owl.y)*(1-v)+sin(PI*u)*sin(i*4)*25;
        }
        const size=.76+.12*sin(a)+attack*.16;
        if(escape){
@@ -468,7 +599,7 @@ function createRouteEffects(preview=false){
     const k=sin((17-pulse)*PI/17);
     ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
  }
- return {show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0}
  };

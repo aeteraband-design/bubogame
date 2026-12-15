@@ -235,12 +235,14 @@ function drawScene(preview) {
 
     if(owlInPlay && !preview) encounters.draw();
     drawParticleList(particles);
+    if (owlInPlay && !preview && route.current===2 && !tutorialSession) NorthShots.overlay(ctx);
 
     if (!owlBehind && !booting && owlInPlay) {   // сова видна только в игре — на фоне меню и окон её нет
         drawSpeedStars();
         if (!preview) drawFlightOwl();
     }
     if (owlInPlay && !preview) routeFauna.overlay();
+    if (owlInPlay && !preview && route.current===3 && !tutorialSession) forestLife.overlay();
     if (typeof drawShieldBubbles === 'function') drawShieldBubbles();   // пузырьки от щита
     shazamDrawFx();
     drawIceShards();
@@ -257,6 +259,7 @@ function drawScene(preview) {
     if(owlInPlay && !preview && (routeEffects.active() || routeEffects.scattering)){
         ctx.save();ctx.translate(width/2,height/2);ctx.scale(camZoom,camZoom);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
     }
+    if(!preview && !routeEffects.locked())routeEffects.hideIceHint();
     stormDrawRain();
     routeEffects.waves();
 }
@@ -333,6 +336,7 @@ function setFlightButton(showPause) {
 const hazardWarnings={
     laser:'Возьмёшь значок — появится красный дрон. Он стреляет лазером — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
     ram:'Возьмёшь значок — появится жёлтый дрон. Он идёт на таран — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
+    hive:'Осторожно, улей! Облети его и пчёл, иначе за мной погонится рой!',
     web:'Паутина задержит тебя. Быстро взмахивай крыльями, чтобы выбраться!',
     monkey:'Одни обезьянки бросают бананы, другие — камни. Лови бананы, уклоняйся от камней!',
     cobra:'Кобра создаёт иллюзии. Не всем значкам можно доверять!',
@@ -396,6 +400,7 @@ function holdFlight(on) {
     flightHeld = on;
     lastTime = 0;
     if (on) {
+        routeEffects.hideIceHint();
         heldAt = performance.now();
         renderCollectionHUD();
     }

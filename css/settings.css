@@ -114,7 +114,7 @@ html body #settingsModal > #stWin {
     background: radial-gradient(110% 50% at 50% -10%, rgba(244, 114, 182, .2), transparent 62%), radial-gradient(80% 40% at 0% 105%, rgba(168, 85, 247, .16), transparent 60%), rgba(29, 9, 54, .97);
     border: 1.5px solid rgba(168, 85, 247, .45); box-shadow: 0 10px 40px rgba(0, 0, 0, .5); animation: exPop .26s cubic-bezier(.2, .9, .3, 1.2); }
 @keyframes exPop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
-#exWin .ex-emb { position: relative; width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; }
+#exWin .ex-emb { position: relative; width: 94px; height: 94px; display: flex; align-items: center; justify-content: center; }
 #exWin .ex-glow { position: absolute; inset: 12px; border-radius: 50%; background: radial-gradient(circle, rgba(244, 114, 182, .3), rgba(168, 85, 247, .12) 55%, transparent 72%); animation: stPulse 3.2s ease-in-out infinite; }
 #exWin .ex-ring { position: absolute; inset: 5px; border-radius: 50%; padding: 1.5px;
     background: conic-gradient(from var(--exA), rgba(244, 114, 182, 0) 0deg, #FBCFE8 70deg, #A855F7 140deg, rgba(168, 85, 247, 0) 200deg, rgba(244, 114, 182, 0) 360deg);
@@ -128,9 +128,11 @@ html body #settingsModal > #stWin {
 #exWin .ex-title { margin-top: -6px; font-weight: 900; font-size: 24px; line-height: 1.1; letter-spacing: .02em;
     background: linear-gradient(90deg, #F9A8D4, #FDF4FF 45%, #C4A1FF); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #exWin .ex-text { margin-top: -6px; font-weight: 600; font-size: 13px; line-height: 1.35; color: #C4B5FD; max-width: 270px; }
-#exWin .ex-btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 2px; }
+#exWin .ex-btns { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 #exWin .ex-btn { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 13px 8px; border-radius: 16px; font-weight: 900; font-size: 13px;
     letter-spacing: .06em; color: #fff; cursor: pointer; transition: transform .12s, filter .2s; }
+#exWin .ex-btn i { display: grid; place-items: center; width: 16px; height: 16px; font-size: 14px; }
+#exWin .ex-no i::before { font-size: 21px; line-height: 16px; }
 #exWin .ex-btn:active { transform: scale(.96); }
 #exWin .ex-yes { background: rgba(34, 197, 94, .08); border: 1.5px solid #22C55E; color: #BBF7D0; }
 #exWin .ex-yes i { color: #4ADE80; }

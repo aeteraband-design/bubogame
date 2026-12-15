@@ -486,14 +486,14 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 #goWin { position: relative; width: 100%; max-width: 340px; border-radius: 24px; padding: 20px 16px 16px; display: flex; flex-direction: column; gap: 12px; font-family: Onest, sans-serif; color: #fff; text-align: left;
     background: radial-gradient(120% 55% at 50% -10%, color-mix(in srgb, var(--gc) 22%, transparent), transparent 62%), radial-gradient(90% 45% at 100% 110%, rgba(168, 85, 247, 0.14), transparent 60%), rgba(29, 9, 54, 0.97);
     border: 1.5px solid color-mix(in srgb, var(--gc) 50%, transparent); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5), 0 0 30px color-mix(in srgb, var(--gc) 16%, transparent); }
-#goWin .go-top { display: flex; flex-direction: column; align-items: center; gap: 6px; }
-#goWin .go-emb { position: relative; width: 92px; height: 92px; display: flex; align-items: center; justify-content: center; }
+#goWin .go-top { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+#goWin .go-emb { position: relative; width: 94px; height: 94px; display: flex; align-items: center; justify-content: center; }
 #goWin .go-glow { position: absolute; inset: 12px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--gc) 36%, transparent), color-mix(in srgb, var(--gc2) 12%, transparent) 55%, transparent 72%); animation: qzPulse 3.2s ease-in-out infinite; }
-#goWin .go-ring { position: absolute; inset: 5px; border-radius: 50%; padding: 1.5px; background: conic-gradient(from var(--goA), transparent 0deg, var(--gl) 70deg, var(--gc2) 140deg, transparent 200deg, transparent 360deg);
+#goWin .go-ring { position: absolute; inset: 5.66%; border-radius: 50%; padding: 1.5px; background: conic-gradient(from var(--goA), transparent 0deg, var(--gl) 70deg, var(--gc2) 140deg, transparent 200deg, transparent 360deg);
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); mask-composite: exclude; animation: goRing 3.6s linear infinite; }
 @keyframes goRing { to { --goA: 360deg; } }
 #goWin .go-core { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-#goWin .go-core i { font-size: 38px; background: linear-gradient(110deg, var(--gc) 0%, var(--gl) 25%, var(--gc) 45%, var(--gc2) 65%, var(--gc) 85%, var(--gl) 100%); background-size: 250% 100%;
+#goWin .go-core i { font-size: 39px; background: linear-gradient(110deg, var(--gc) 0%, var(--gl) 25%, var(--gc) 45%, var(--gc2) 65%, var(--gc) 85%, var(--gl) 100%); background-size: 250% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 7px color-mix(in srgb, var(--gc) 60%, transparent)); animation: qzFlow 4.5s linear infinite, goBeat 2.4s ease-in-out infinite; }
 @keyframes goBeat { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.1); } 24% { transform: scale(.97); } 36% { transform: scale(1.05); } 50% { transform: scale(1); } }
 #goWin .go-tw { position: absolute; font-style: normal; font-size: var(--s); color: #fff; text-shadow: 0 0 8px var(--gc); animation: qzTw 2.4s ease-in-out infinite; animation-delay: var(--d); }

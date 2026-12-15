@@ -215,7 +215,7 @@
             </div>`;
         }
         h += rows.map(rowHtml).join('');
-        if (tab==='cold') h+='<p class="adm-note">Особые угощения на всех картах. Длительность не влияет на ледяной плен — лёд нужно расколоть тапами.</p>';
+        if (tab==='cold') h+='<p class="adm-note">Настройки особых угощений не действуют на «Северном сиянии». Там замораживают броски пингвина.</p>';
         if (tab === 'game') h += `<div class="adm-actions"><button data-g="out"><i class="fa-solid fa-right-from-bracket"></i>Выйти из админки</button></div>`;
         body.innerHTML = h;
         if (tab === 'game') renderStats();

@@ -430,7 +430,7 @@ function qzShuffleOrd() { const a = QZ_LETTERS.slice(); for (let i = 3; i > 0; i
 #qzWin .qz-lv span{display:flex;align-items:center;gap:4px;font-weight:900;font-size:13px;color:#FFD66B}
 #qzWin .qz-lv .qz-coin{font-size:13px}
 #qzWin .qz-lv:not(.on){opacity:.5;filter:saturate(.6)}
-#qzWin .qz-lv.on{border-color:var(--lc);box-shadow:0 0 16px var(--lcA),0 0 4px var(--lc),inset 0 0 12px var(--lcA);background:linear-gradient(180deg,var(--lcA),rgba(20,3,38,.55));transform:scale(1.04)}
+#qzWin .qz-lv.on{border-color:var(--lc);background:linear-gradient(145deg,color-mix(in srgb,var(--lc) 20%,#140326),color-mix(in srgb,var(--lc) 6%,#140326));box-shadow:0 0 12px color-mix(in srgb,var(--lc) 14%,transparent)}
 #qzWin .qz-themes:has(.on) .qz-th:not(.on){opacity:.62;filter:saturate(.75)}
 #qzWin .qz-lv:active{transform:scale(.95)}
 #qzWin .qz-btn[disabled]{opacity:.45;pointer-events:none;filter:saturate(.5)}
@@ -448,7 +448,7 @@ function qzShuffleOrd() { const a = QZ_LETTERS.slice(); for (let i = 3; i > 0; i
 #qzWin .qz-chg{flex:0 0 auto;padding:7px 10px;border-radius:10px;font:800 11px Onest,sans-serif;color:#fff;background:color-mix(in srgb,var(--tc,#782CE9) 28%,transparent);border:1px solid color-mix(in srgb,var(--tc,#A878F5) 60%,transparent);cursor:pointer}
 /* Доступ к сложности зависит от уровня совы. */
 #qzWin .qz-lv{position:relative}
-#qzWin .qz-lv .qz-lk{position:absolute;top:-6px;right:-5px;width:17px;height:17px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;color:#FFD66B;background:#2a0f4d;border:1px solid rgba(255,214,107,.6);box-shadow:0 0 6px rgba(255,197,61,.35)}
+#qzWin .qz-lv .qz-lk{position:absolute;top:5px;right:5px;font-size:8px;color:#FFD66B;filter:drop-shadow(0 0 4px rgba(255,197,61,.5))}
 #qzWin .qz-lv:not(.on) .qz-lk{opacity:1}
 #qzWin .qz-thl{position:absolute;top:6px;right:8px;font-size:9.5px;color:#FFD66B;opacity:.9;filter:drop-shadow(0 0 4px rgba(255,197,61,.5))}
 #qzWin .qz-btn.gold i{color:#7C4A00}
@@ -465,7 +465,7 @@ const QZ_COIN = '<i class="fa-solid fa-coins qz-coin"></i>';   // монетки
 const QS = { phase: 'idle', t0: 0, raf: 0, pick: null, autoT: 0 };   // phase: ready / pick / read / answer / submitting / reveal / done
 let qzRoot = null, qzPrevMusic = null;
 function qzUpdateEdge() {
-    const footer = qzRoot.querySelector('.qz-stick');
+    const footer = qzRoot.querySelector('.qz-stick, .qc');
     if (!footer) return;
     const win = qzRoot.querySelector('#qzWin');
     footer.classList.toggle('has-more', win.scrollHeight - win.clientHeight - win.scrollTop > 1);
@@ -628,7 +628,7 @@ function qzRenderSummary(d) {
     const dailyOnly = second && !Number.isFinite(d.firstEarned);
     const earned = d.earned - (second && !dailyOnly ? d.firstEarned : 0);
     const deal = qzSummaryDeal(d);
-    const row = (start,limit,number) => qzProg({...d,start,limit},-1,number,d.limit > 12);
+    const row = (start,limit,number) => qzProg({...d,start,limit},-1,number,Math.max(d.start,d.limit) > 12);
     const stats = [
         ['circle-check','#52edbb',`${correct}<small>/${d.limit}</small>`,second?'За подход':'Верно'],
         ['coins','#ffd358','+'+d.earned,'За день'],

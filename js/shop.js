@@ -224,12 +224,14 @@ function renderAttemptExit() {
 #shWin .fit-entry .fit-item span{padding-right:14px}
 .shop-info-modal{box-sizing:border-box;margin:auto;width:min(330px,92vw);max-height:92dvh;overflow:hidden;padding:0 18px 16px;border:1px solid #ae82f87a;border-radius:24px;color:white;text-align:center;background:radial-gradient(ellipse 85% 140px at 50% 0,color-mix(in srgb,var(--tone) 23%,#190731),#190731);font-family:Onest,sans-serif}
 .shop-info-modal::backdrop{background:#09031aba;backdrop-filter:blur(6px)}
-.shop-info-modal[open]{display:flex;flex-direction:column;--section-emblem:106px;--accent:color-mix(in srgb,var(--tone) 64%,white)}
+.shop-info-modal[open]{display:flex;flex-direction:column;--section-emblem:94px;border-color:color-mix(in srgb,var(--tone) 44%,transparent);--accent:color-mix(in srgb,var(--tone) 64%,white)}
 .shop-info-modal .sh-info-body{min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px 0 2px;scrollbar-width:thin}
 .shop-info-modal .sh-info-body.more{mask-image:linear-gradient(black calc(100% - 28px),transparent)}
 .shop-info-modal .city-compass span{color:var(--accent);text-shadow:0 0 7px var(--tone)}
-.shop-info-modal h2{margin:4px 0 8px;font-size:20px;font-weight:900}
+.shop-info-modal .city-compass{margin-bottom:8px}
+.shop-info-modal h2{margin:0 0 12px;font:900 24px/1.08 Onest,sans-serif}
 .shop-info-modal p{font-size:14px;line-height:1.5;color:#e5dbff;font-weight:600;text-wrap:pretty}
+.shop-info-modal p+p{margin-top:12px}
 .shop-info-modal button{flex:none;width:100%;margin-top:16px;padding:12px;border-radius:14px;font-weight:900}
 #shWin #shGrid.help .attempt-deal{grid-column:1/-1}
 #shScroll{position:relative;display:flex;flex-direction:column;gap:12px;padding:18px 16px 12px;margin-bottom:-12px}
@@ -320,14 +322,20 @@ function showShopInfo(key) {
     d.innerHTML=`<div class="sh-info-body">${windowEmblem(look?LOOK_ICONS[fitSlot]:it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
     d.querySelector('h2').textContent=shopText(it.name);
     const stock = shopStock();
-    let extra = '';
+    let extra = '', offer = '';
     if (!look) {
         extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
         if (it.inv) extra += ` В запасе ${invCount(key)}.`;
         if (beginnerShop() && key==='life' && !stock.heartUsed) extra += ' Первое сердце за 30 монет до конца 3-го уровня.';
-        if (beginnerShop() && key==='a1' && !stock.attemptUsed) extra += ' До конца 3-го уровня можно один раз купить попытку за 60 монет. Для этого потрать все попытки без побед за день и набери 4 верных ответа в завершённых подходах «Вопросов дня» сегодня.';
+        if (beginnerShop() && key==='a1' && !stock.attemptUsed) offer = 'До конца 3-го уровня можно один раз купить попытку за 60 монет. Для этого потрать все попытки без побед за день и набери 4 верных ответа в завершённых подходах «Вопросов дня» сегодня.';
     }
-    d.querySelector('p').textContent=shopText(note+extra);
+    const description=d.querySelector('p');
+    description.textContent=formatItemDescription(note+extra);
+    if (offer) {
+        const terms=document.createElement('p');
+        terms.textContent=formatItemDescription(offer);
+        description.after(terms);
+    }
     d.querySelector('button').onclick=()=>d.close();
     d.onpointerdown=e=>e.stopPropagation();
     d.onkeydown=e=>e.stopPropagation();
@@ -410,6 +418,12 @@ function shopEarnVisibility() {
 // Для обычного текста карточек, до вставки разметки.
 function shopText(text) {
     return text.replace(/(^|\s)(в|во|к|ко|о|об|от|до|за|на|по|с|со|у|из|для|под|над|без|при|про|через) +/gi,'$1$2\u00a0');
+}
+function formatItemDescription(text) {
+    return shopText(text)
+        .replace(/(осталось|запасе) (\d+)/gi,'$1\u00a0$2')
+        .replace(/([.!?] +\S+?) +/g,'$1\u00a0')
+        .replace(/ +(\S+)$/,'\u00a0$1');
 }
 function shopRender() {
     const g = document.getElementById('shGrid'); if (!g) return;

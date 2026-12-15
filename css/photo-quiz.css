@@ -266,3 +266,5 @@ button.qp-shot{cursor:zoom-in}
 .moreQ .pricon{border-radius:50%;background:radial-gradient(closest-side,#261741 84%,transparent 86%),conic-gradient(#ffca54 var(--pct),#654a80 0);border:0;font-size:18px}
 .moreQ small{font-size:12px}
 .offerbox:not(.moreQ){color:#fff;gap:10px}
+#quizModal #qzWin .sumCard .stack:has(.qz-cnl){padding-block:8.25px 12.75px!important}
+#qzWin .qz-nav .qz-btn i{width:13px;text-align:center}

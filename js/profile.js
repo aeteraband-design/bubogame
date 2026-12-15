@@ -56,7 +56,7 @@ const PF_SK_COST = {
 const PF_SHORTER = [0, 5, 10, 15, 20, 30];
 function pfExtraPortions(k, r) { return r < 3 ? 0 : (k === 'drunk' && r >= 5 ? 2 : 1); }
 const PF_SK = [
-    { k: 'cold', tier: 'minor', name: 'Стойкость', icon: 'fa-shield-heart', col: '#7DD3FC', short: 'Особые угощения всех\u00a0карт', step: 'эффекты короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `эффекты −${PF_SHORTER[r]}%` },
+    { k: 'cold', tier: 'minor', name: 'Стойкость', icon: 'fa-shield-heart', col: '#7DD3FC', short: 'Особые угощения и лёд', step: 'эффекты короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `эффекты −${PF_SHORTER[r]}%` },
     { k: 'drunk', tier: 'minor', name: 'Крепкая голова', icon: 'fa-martini-glass-citrus', col: '#2DD4BF', short: 'Опьянение от\u00a0напитков', step: 'опьянение короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 напиток, с 5-й +2 напитка.', topS: 'напиток', fx: r => `опьянение −${PF_SHORTER[r]}%` },
     { k: 'food', tier: 'minor', name: 'Крепкий желудок', icon: 'fa-burger', col: '#FB923C', short: 'Переедание', step: 'переедание короче на 5, 10, 15, 20 и 30% по ступеням.', top: 'С 3-й ступени +1 порция.', topS: 'порция', fx: r => `переедание −${PF_SHORTER[r]}%` },
     { k: 'stam', tier: 'major', name: 'Выносливость', icon: 'fa-feather-pointed', col: '#22D3EE', short: 'Силы тратятся медленнее', step: 'Силы в полёте тратятся на 4% медленнее за ступень.', fx: r => `расход сил −${r * 4}%` },
@@ -760,7 +760,7 @@ function pfSkillValue(s, rank) {
     const effect = {drunk:'drunk', cold:'freeze', food:'overeat'}[s.k];
     const trigger = ADMIN_CFG[effect+'Every'] + pfExtraPortions(s.k, rank);
     const seconds = ADMIN_CFG[effect+'Sec'] * (100 - PF_SHORTER[rank]) / 100;
-    if(s.k==='cold' && route.current===2)return trigger+'-я порция · '+(rank===5?'3 тапа':'5 тапов');
+    if(s.k==='cold' && route.current===2)return rank===5?'Лёд · 3 тапа':'Лёд · 5 тапов';
     return trigger + (s.k === 'drunk' ? '-й напиток' : '-я порция') + ' · ' + seconds.toLocaleString('ru-RU') + ' с';
 }
 function pfSkillInfo(key) {
@@ -769,7 +769,7 @@ function pfSkillInfo(key) {
     clearTimeout(pfSureT);
     pfSure = null;
     const desc = {
-        cold:'Защищает от особых угощений всех шести карт. С третьей ступени до эффекта можно взять ещё одну порцию. На пятой взмахи на морозе сильнее, двойные взмахи реже, пчёлы не отнимают сердце, галлюцинации слабее, а миражи исчезают раньше. Лёд раскалывается за три тапа вместо пяти.',
+        cold:'Защищает от особых угощений и помогает разбить лёд. С третьей ступени до эффекта можно взять ещё одну порцию. На пятой взмахи на морозе сильнее, двойные взмахи реже, пчёлы не отнимают сердце, галлюцинации слабее, а миражи исчезают раньше. Лёд раскалывается за три тапа вместо пяти.',
         drunk:'Обычные напитки складываются. В таблице показано, после какого напитка наступит опьянение и на сколько секунд. Дождь и снег ускоряют восстановление.',
         food:'Обычная еда даёт одну порцию, яблоко — половину. В таблице показано, после какой порции начнётся переедание и как долго оно продлится.',
         stam:'Сова медленнее теряет силы в полёте. Стоимость одного взмаха остаётся прежней.',
@@ -781,7 +781,7 @@ function pfSkillInfo(key) {
     el.dataset.skill = key;
     el.innerHTML = `<div class="sk-details" style="--c:${s.col}">
         <h3><i class="fa-solid ${s.icon}"></i>${s.name}</h3>
-        <p>${desc[key]}</p>
+        <p>${formatItemDescription(desc[key])}</p>
         <div class="sk-now">Сейчас <b>${pfSkillValue(s,r)}</b></div>
         ${Array.from({length:PF_SK_MAX}, (_, i) => {
             const cost = pfSkCost(s,i), locked = PG.lvl < cost.level;

@@ -226,6 +226,8 @@ function tileRouteLayer(c,off,w,top=0,h=height-top) {
     ctx.fillStyle=pattern;
     ctx.fillRect(off/scale,0,width/scale,c.height);ctx.restore();
 }
+// Низкий месяц иногда скрывается за вершинами. Небо остаётся на месте.
+function northLift(){return height*.048}
 function drawRouteSky(mountains=false) {
     const i=route.current;
     if (!i || tutorialSession) return;
@@ -246,11 +248,19 @@ function drawRouteSky(mountains=false) {
         ctx.restore();
         return;
     }
-    const unit=height/540, w=unit*1000;
+    // Оставляем воду между берегом и нижней панелью даже при открытой панели браузера.
+    const bottom=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height);
+    const unit=Math.min(height/540,Math.max(height/700,(bottom-26)/394)), w=unit*1000;
     const off=((cityOffset*.045+.58*w)%w+w)%w;
-    tileRouteLayer(cityPicture(i,false,true),off,w,unit*NORTH_TOP);
+    const lift=northLift();
+    if(unit*540-lift<height){
+        ctx.fillStyle='#0A1531';
+        ctx.fillRect(0,unit*540-lift-1,width,height-unit*540+lift+1);
+    }
+    tileRouteLayer(cityPicture(i,false,true),off,w,unit*NORTH_TOP-lift,unit*(540-NORTH_TOP));
     routeMotion.shore('north',off,unit,1000);
     visitorArt.lake();
+    if (gameActive && i===2) NorthShots.background(ctx);
 }
 
 function harbourSprite(preview=false){

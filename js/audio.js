@@ -631,6 +631,17 @@ const AudioFX = {
             this._toneSweep(t + 0.32, 0.5, 784, 784, 3000, 1800, 0.028, 'triangle', 0.08);
         } catch (e) {}
     },
+    playIceChip() {
+        if (this.ctx?.state !== 'running' || this.isSfxMuted) return;
+        const t = this.ctx.currentTime;
+        this._noiseBand(t,.045,4100,850,1,.32,.025);
+        this._noiseBand(t+.032,.055,6200,2200,2,.17,.04);
+        this._toneSweep(t,.07,1700,940,3800,1700,.042,'triangle',.02);
+    },
+    playIceHeartbeat() {
+        if (this.ctx?.state !== 'running' || this.isSfxMuted) return;
+        this._toneSweep(this.ctx.currentTime,.13,175,70,480,165,.23,'triangle',.06);
+    },
     playSnowJetStart() {
         if (!this.ctx || this.ctx.state !== 'running') return;
         const t = this.ctx.currentTime + 0.02;

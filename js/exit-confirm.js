@@ -23,10 +23,10 @@
         root.innerHTML = '<div id="exWin">'
             + '<div class="ex-emb"><div class="ex-glow"></div><div class="ex-ring"></div><div class="ex-core"><i class="fa-solid fa-face-sad-tear"></i></div>'
             + '<i class="ex-tw" style="left:2px;top:18px;--s:9px;--d:0s">✦</i><i class="ex-tw" style="right:0;top:32px;--s:7px;--d:.9s">✦</i><i class="ex-tw" style="right:16px;top:0;--s:6px;--d:1.7s">✦</i></div>'
-            + '<div class="ex-title">ВЫ ТОЧНО ХОТИТЕ ВЫЙТИ?</div>'
-            + '<div class="ex-text">Сова будет скучать. Возвращайся скорее!</div>'
-            + '<div class="ex-btns"><button type="button" class="ex-btn ex-yes" data-ex="yes"><i class="fa-solid fa-door-open"></i>ДА</button>'
-            + '<button type="button" class="ex-btn ex-no" data-ex="no">НЕТ</button></div></div>';
+            + '<div class="ex-title">ВЫ ТОЧНО ХОТИТЕ&nbsp;ВЫЙТИ?</div>'
+            + '<div class="ex-text">Сова будет скучать. Возвращайся&nbsp;скорее!</div>'
+            + '<div class="ex-btns"><button type="button" class="ex-btn ex-yes" data-ex="yes"><i class="fa-solid fa-door-open" aria-hidden="true"></i>ДА</button>'
+            + '<button type="button" class="ex-btn ex-no" data-ex="no"><i class="fa-solid fa-xmark" aria-hidden="true"></i>НЕТ</button></div></div>';
         host.appendChild(root);
         ['click', 'pointerdown', 'touchstart'].forEach((ev) => root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
         root.addEventListener('click', (e) => {

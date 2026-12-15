@@ -171,7 +171,6 @@
 #rlWin .ru-hint [data-icon="fa-mountain"] {--size:31px;transform:translateY(-1.5px)}
 #rlWin .ru-hint [data-icon="fa-ice-cream"] {transform:translateY(1px)}
 #rlWin .ru-hint [data-icon="meal-comb"] {--size:36px}
-#rlWin .ru-hint [data-icon="meal-frost"] {--size:32px}
 #rlWin .ru-hint [data-icon="meal-cap"] {--size:32px}
 #rlWin .ru-hint :is([data-icon="meal-volt"],[data-icon="meal-pear"]) {--size:34px}
 #rlWin [data-rule="danger"] .ru-hint {row-gap:7px;align-items:center}

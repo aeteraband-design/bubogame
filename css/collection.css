@@ -72,3 +72,9 @@
     .qc-name {gap:5px}
     .qc-name>i {width:16px;font-size:14px}
 }
+
+/* Список продолжается под нижним краем. Конечную карточку показываем целиком. */
+#qzWin .qc.has-more::after {
+    content:"";position:sticky;bottom:-14px;flex:none;height:36px;margin:-48px -14px 0;
+    background:linear-gradient(transparent,#15072bee 90%);pointer-events:none
+}

@@ -136,7 +136,7 @@ function loadRoute(data) {
             next.newOutfit=!!(prev.pending && f.newOutfit);
             const h=f.hazard;
             if (Array.isArray(h?.plan) && h.plan.length<=2*ROUND_GOAL && h.plan.every(p=>
-                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && ['water','crystal','snowjet'].includes(p.kind))) next.hazard=h;
+                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && (h.key==='forest-1' ? ['hive','web'] : h.key==='north-1' ? ['snow','ice'] : ['water','crystal','snowjet']).includes(p.kind))) next.hazard=h;
         }
     } else migrateOldRoute(prev,data);
     route.gold=goldRestore(prev?.gold);
