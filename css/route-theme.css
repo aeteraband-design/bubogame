@@ -97,4 +97,7 @@ html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}
 #gameContainer #hazardHint.below .lg-say-b::after{top:-8px;bottom:auto;transform:scaleY(-1)}
 #gameContainer #hazardHint.below .lg-say-b{transform-origin:var(--tx) -8px}
 #tapToStartMsg.flight-held .glass-panel{max-width:94%;text-align:center;padding-inline:16px;animation:none}
+@media(prefers-reduced-motion:no-preference){
+    #tapToStartMsg.flight-held #tapToStartLabel{animation:blTapPulse 2s ease-in-out infinite}
+}
 #tapToStartMsg.flight-held #tapToStartLabel{line-height:1.35;white-space:nowrap;font-size:clamp(10px,3.2vw,12px)!important;letter-spacing:.025em}

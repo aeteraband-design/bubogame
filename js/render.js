@@ -356,17 +356,17 @@ function placeHazardHint(){
     hint.style.left=left+'px';
     hint.style.top=bottom+'px';
     body.style.setProperty('--tx',(x-left)+'px');
-    // Выбираем свободное место между верхними таймерами и нижней панелью.
-    const top=Math.min(y-28*scale,bottom-body.offsetHeight);
-    const end=Math.max(y+28*scale,bottom);
-    const iy=warnedItem.y*scale, gap=36*scale+28;
-    const free=t=>(t<top-34 || t>end+34) && Math.abs(iy-t)>gap;
+    // Как на паузе. Учитываем высоту облачка до анимации, хвост и запас на покачивание.
+    const half=prompt.querySelector('.glass-panel').getBoundingClientRect().height/2;
+    const top=bottom-body.offsetHeight-(below?10:0);
+    const end=bottom+(below?0:10);
+    const margin=half+14;
     let tap=h/2;
-    for(let d=0;d<h;d+=4){
-        const t=[h/2+d,h/2-d].find(v=>v>96 && v<h-146 && free(v));
-        if(t!==undefined){tap=t;break;}
+    if(tap+margin>top && tap-margin<end){
+        const limit=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
+        const lower=Math.max(end+margin,y+28*scale+margin);
+        tap=lower+half+8<=limit ? lower : end+margin+half+8<=limit ? end+margin : top-margin;
     }
-    if(!free(tap))tap=end+65<h-145?end+48:top-48;
     prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
 }
 // Предупреждаем до контакта, когда значок или сама опасность видны целиком.
@@ -530,10 +530,10 @@ function initMenuScenery() {
     gameActive = false;
 }
 
-function startOrResumeFlight() {
+function startOrResumeFlight(briefedTopic=null) {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
     if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
-    if (!tutorialSession && goldChoice(startOrResumeFlight)) return;
+    if (!tutorialSession && goldChoice(()=>startOrResumeFlight(briefedTopic))) return;
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры
@@ -624,6 +624,7 @@ function startOrResumeFlight() {
     }
 
     lastTime = 0;
+    if (briefedTopic && briefedTopic===selectedTopic()) collected.goalsSeen=true;
     updateHUDAll(); StorageManager.save();
     gameActive = false;
     waitingFirstTap = true;
@@ -631,7 +632,7 @@ function startOrResumeFlight() {
     if (!tutorialSession && (!STORM.cloudSpr || STORM.palette!==cityCloudPalette())) requestAnimationFrame(() => {
         if (waitingFirstTap) stormBuildClouds();
     });
-    if (!tutorialSession && !collected.goalsSeen) showFlightGoals(true);
+    if (!tutorialSession && !collected.goalsSeen) showFlightGoals('start');
     if (typeof prewarmTokenSprites === 'function') prewarmTokenSprites();   // заготовки значков — заранее, пока сова ждёт первого касания
 }
 

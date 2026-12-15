@@ -138,7 +138,7 @@ function clearBonusBanners() {
     flightCueTimer=null;
     flightCues.length=0;
     document.getElementById('flightCue').classList.remove('visible');
-    fxLayer?.querySelector('.coin-pickup')?.remove();
+    fxLayer?.querySelectorAll('.coin-pickup').forEach(el=>el.remove());
 }
 
 function showAttemptBanner() {
@@ -252,84 +252,53 @@ function spawnCollectionStarBurst(x, y, color) {
 }
 
 // ===== Раскладка подсказок =====
-// Подсказка всплывает над совой (над местом подбора): левый край чуть левее её центра, сама плашка тянется вправо — не уходит влево на таймеры
-// и не улетает далеко вправо. Если подсказок сразу несколько (подобрали + возник эффект / попытка / рост силы) — они встают столбиком,
-// с таким же зазором, как у таймеров: снизу то, что подобрали, над ним — следствие (бонус).
-function layoutHintTag(tag, sx, sy, isBonus, toTimer, targetType) {
-    const z = uiFx();
-    const cw = container.clientWidth, nowT = performance.now();
-    const gap = 4 * z;
-    // Подсказка остаётся в стопке до начала перелёта в таймер.
-    window.__tags = (window.__tags || []).filter(q => q.el.parentNode && nowT - q.t < (q.timer ? 510 : q.el.classList.contains("coin-pickup") ? 1200 : 700));
-    const grp = window.__tags.filter(q => Math.abs(q.ax - sx) < 90 && Math.abs(q.ay - sy) < 90);
-    const rec = { el: tag, t: nowT, ax: sx, ay: sy, bonus: isBonus, timer: toTimer, tgt: targetType };
-    window.__tags.push(rec);
-    grp.push(rec);
-    // опорная точка группы — первая подсказка: столбик по центру над кружком подобранного (радиус кружка ≈ 26 единиц мира) с небольшим зазором
-    const base = grp[0];
-    const SK = viewScale * (typeof WORLD_K === 'number' ? WORLD_K : 1) * ((typeof camZoom === 'number') ? camZoom : 1);
-    // низ столбика — выше и кружка подобранного, и головы совы (верх совы ≈ 24 единицы мира над её центром)
-    const cz0 = (typeof camZoom === 'number') ? camZoom : 1, SK0 = viewScale * (typeof WORLD_K === 'number' ? WORLD_K : 1);
-    const owlTop = ((owl.y - 24 * (1 + 0.16 * (currentOvereatFactor || 0)) - height / 2) * cz0 + height / 2) * SK0;
-    const owlX = ((owl.x - width / 2) * cz0 + width / 2) * SK0;
-    // подсказки всплывают высоко над совой, как раньше: низ столбика примерно на 80 px выше центра совы (и выше кружка подобранного)
-    const owlCY0 = ((owl.y - height / 2) * cz0 + height / 2) * SK0;
-    let bottom0 = base.ay - (26 * SK + 6 * z) * 2.2;   // заметно выше кружка (ещё +30%)
-    // всегда ровно над кружком подобранного (без привязки к сове)
-    // ширина столбика — по самой широкой плашке; не уходим за правый край
-    const widths = grp.map(q => q.el.offsetWidth * z);
-    const maxW = Math.max(...widths);
-    let left = Math.max(8, Math.min(cw - maxW - 8, base.ax - maxW / 2));
-    // порядок по направлению: чья цель ниже на экране — та ниже в столбике (попытка летит вниз к «ПОПЫТКИ»),
-    // чья выше — та выше (силы, жизни, вопросы — к верхней панели; таймеры — между ними). При равенстве: подобранное ниже следствия
-    const tgtRank = (q) => {
-        if (q.timer) return 3;                                                      // улетающая в таймер — всегда сверху столбика
-        if (q.tgt === 'attempts' || THEME_KEYS_ALL.includes(q.tgt)) return 0;   // нижняя панель
-        if (q.tgt === 'stamina' || q.tgt === 'heart') return 2;  // верхняя панель
-        return 1;
-    };
-    let order = grp.slice().sort((a2, c2) => (tgtRank(a2) - tgtRank(c2)) || ((a2.bonus ? 1 : 0) - (c2.bonus ? 1 : 0)));
-    // столбик целиком
-    let heights = order.map(q => q.el.offsetHeight * z);
-    const totalH = heights.reduce((s2, h) => s2 + h, 0) + gap * (order.length - 1);
-    let top = bottom0 - totalH;
-    // сова высоко и столбик залезает под верхнюю панель — ставим подсказки под совой (не налезая на нижнюю панель)
-    try {
-        const cr = container.getBoundingClientRect();
-        const th = document.getElementById('topHud'), bh = document.getElementById('bottomHud');
-        const hudTop = th && !th.classList.contains('hidden') ? th.getBoundingClientRect().bottom - cr.top + 6 : 8;
-        const hudBot = bh && !bh.classList.contains('hidden') ? bh.getBoundingClientRect().top - cr.top - 6 : cr.height - 8;
-        if (top < hudTop) {
-            // сова у самого верха — над ней места нет: ставим столбик справа от совы, на уровне её центра (не под ней — иначе
-            // подсказка, улетающая в таймер, пересекала бы сову и соседнюю подсказку)
-            // кружок у самого верха — над ним места нет: столбик справа от кружка, на его уровне
-            left = Math.min(cw - maxW - 8, Math.max(left, base.ax + 26 * SK + 6 * z));
-            top = Math.min(Math.max(hudTop, base.ay - totalH / 2), hudBot - totalH);
+// Только один подбор может дать пару «предмет + эффект». Остальные
+// подписи занимают свои места до исчезновения, даже если сова рядом.
+function layoutHintTag(tag, sx, sy, pair) {
+    const z=uiFx(), gap=4*z, frame=container.getBoundingClientRect();
+    const scale=viewScale*WORLD_K*camZoom;
+    const group=pair || [];
+    group.unshift(tag);
+    const w=Math.max(...group.map(el=>el.offsetWidth*z));
+    const h=group.reduce((sum,el)=>sum+el.offsetHeight*z+gap,-gap);
+    const topHud=document.getElementById('topHud'), bottomHud=document.getElementById('bottomHud');
+    const minY=topHud.offsetHeight ? topHud.getBoundingClientRect().bottom-frame.top+6 : 8;
+    const maxY=(bottomHud.offsetHeight ? bottomHud.getBoundingClientRect().top-frame.top-6 : frame.height-8)-h;
+    const maxX=frame.width-w-8;
+    const blocked=[];
+    for(const el of document.querySelectorAll('#buffBar .buff-tag, #hudFxLayer .fly-label-tag')){
+        if(group.includes(el))continue;
+        if(el.classList.contains('fly-label-tag')){
+            // Резервируем также путь короткого всплытия при исчезновении.
+            const x=parseFloat(el.style.left),y=parseFloat(el.style.top);
+            blocked.push({left:x,right:x+el.offsetWidth*z,top:y-12*z,bottom:y+el.offsetHeight*z});
+        }else{
+            const r=el.getBoundingClientRect();
+            if(r.width)blocked.push({left:r.left-frame.left,right:r.right-frame.left,top:r.top-frame.top,bottom:r.bottom-frame.top});
         }
-    } catch (e) {}
-    if (top < 8) top = 8;
-    // Обходим таймеры с внутренней стороны экрана при любом расположении панели.
-    try {
-        const cr = container.getBoundingClientRect(), bot = top + totalH;
-        const tags = [...document.querySelectorAll('#buffBar .buff-tag')].map(t => t.getBoundingClientRect()).filter(r => r.width > 0);
-        const hit = tags.filter(r => (r.left - cr.left) < left + maxW + 4 && (r.right - cr.left) > left - 4 && (r.bottom - cr.top) > top - 4 && (r.top - cr.top) < bot + 4);
-        if (hit.length) {
-            const edgeL=Math.min(...hit.map(r=>r.left-cr.left));
-            const edgeR=Math.max(...hit.map(r=>r.right-cr.left));
-            left=edgeL+edgeR<cw ? edgeR+8 : edgeL-8-maxW;
-        }
-        left = Math.max(8, Math.min(left, cw - maxW - 8));
-    } catch (e) {}
-    let y = top;
-    // сверху вниз: верхние — бонусы, нижние — подобранное
-    const topDown = order.slice().reverse();
-    const hTD = heights.slice().reverse();
-    topDown.forEach((q, i) => {
-        if (q.timer) { if (i > 0) q.el.__holdUntil = q.t + 860; else delete q.el.__holdUntil; }   // не верхняя: летит в таймер, только когда верхняя подсказка уже исчезла
-        q.el.style.left = left + 'px';
-        q.el.style.top = y + 'px';
-        y += hTD[i] + gap;
-    });
+    }
+    const distance=26*scale+6*z;
+    const above=sy-distance*2.2-h;
+    const x0=above<minY ? sx+distance : sx-w/2;
+    const y0=above<minY ? sy-h/2 : above;
+    const xs=[x0,sx+distance], ys=[y0];
+    for(const r of blocked){
+        xs.push(r.right+gap,r.left-gap-w);
+        ys.push(r.top-gap-h-6*z,r.bottom+gap);
+    }
+    let best=Infinity,left=8,top=minY;
+    for(const x of xs)for(const y of ys){
+        const l=Math.max(8,Math.min(x,maxX)), t=Math.max(minY,Math.min(y,maxY));
+        const hits=blocked.filter(r=>l<r.right+gap && l+w>r.left-gap && t<r.bottom+gap && t+h+6*z>r.top-gap).length;
+        const coversPickup=l<sx+distance && l+w>sx-distance && t<sy+distance && t+h>sy-distance;
+        const cost=hits*10000+(coversPickup?1000:0)+Math.abs(t-y0)+1.4*Math.abs(l-x0);
+        if(cost<best){best=cost;left=l;top=t;}
+    }
+    for(const el of group){
+        el.style.left=left+'px';
+        el.style.top=top+'px';
+        top+=el.offsetHeight*z+gap;
+    }
 }
 
 // «Щит 10с», «Макс. силы 10с»: первая буква заглавная, остальные строчные
@@ -373,12 +342,12 @@ function buffTxtSet(el, text) {
     const st = document.createElement('style');
     st.textContent = '.buff-txt:has(.bt-t),.fly-label-tag span:has(>.bt-t){display:inline-flex!important;align-items:center;line-height:1;font-weight:900!important}'
         + '.bt-l{margin-right:.32em;font-weight:900}'
-        + '.bt-t{display:inline-flex;align-items:center}'
-        + '.bt-c{position:relative;display:inline-block;overflow:hidden;width:.69em;text-align:center;height:1.15em;line-height:1.15em;font-weight:900}'
+        + '.bt-t{display:inline-flex;align-items:center;justify-content:center;min-width:1.38em}'
+        + '.bt-c{position:relative;display:inline-block;clip-path:inset(0 -.3em);text-align:center;height:1.15em;line-height:1.15em;font-weight:900}'
         + '.bt-c>b{display:block;font-weight:900}'
         + '.bt-s{font-weight:900;margin-left:.05em}'
         + '.bt-c>b.in{animation:btIn .26s cubic-bezier(.2,.8,.3,1)}'
-        + '.bt-c>b.out{position:absolute;left:0;top:0;width:100%;animation:btOut .26s ease-in forwards}'
+        + '.bt-c>b.out{position:absolute;right:0;top:0;animation:btOut .26s ease-in forwards}'
         + '@keyframes btIn{from{transform:translateY(-100%);opacity:0}to{transform:none;opacity:1}}'
         + '@keyframes btOut{from{transform:none;opacity:1}to{transform:translateY(100%);opacity:0}}';
     document.head.appendChild(st);
@@ -407,7 +376,7 @@ function findArrivalTarget(targetType) {
 
     return { targetElem, isThemeBadge };
 }
-function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, isBonus) {
+function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, pair) {
     if (!fxLayer) return;
     if (tutorialSession && targetType === 'question') targetType = 'other';
     // координаты мира → экран: учитываем увеличение мира и приближение камеры, иначе подсказка и шарик появляются левее и выше нужного места
@@ -435,24 +404,11 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
 
     if (textLabel) {
         const coin=faIcon==='fa-coins' && targetType==='other';
-        if (coin) {
-            const previous=fxLayer.querySelector('.coin-pickup');
-            if (previous) {
-                textLabel='+'+(Number(textLabel)+Number(previous.dataset.amount));
-                previous.remove();
-            }
-        }
         const tag = document.createElement('div');
         tag.className = 'fly-label-tag text-[10px] font-black py-0.5 rounded-xl shadow-lg flex items-center border';
-        if (coin) {
-            tag.classList.add('coin-pickup');
-            tag.dataset.amount=textLabel;
-            tag.style.animationDuration='1.5s';
-        }
+        if (coin) tag.classList.add('coin-pickup');
         tag.style.padding = '3px 6px 3px 6px';
         tag.style.gap = '3px';
-        tag.style.left = `${Math.min(container.clientWidth - 95, Math.max(12, startX - 45))}px`;
-        tag.style.top = `${startY - 62}px`;
         tag.style.backgroundColor = 'rgba(20, 3, 38, 0.95)';
         tag.style.color = color;
         tag.style.border = `1.5px solid ${color}`;
@@ -461,20 +417,20 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         fxLayer.appendChild(tag);
         tag.style.justifyContent = 'flex-start';
         tag.style.textAlign = 'left';
-        const bKey0 = buffKeyForLabel(textLabel);
-        if (bKey0) tag.dataset.key = bKey0;   // улетающая подсказка в том же стиле, что и её таймер (вода, огонь)
-        const timerEl0 = bKey0 && document.querySelector(`#buffBar [data-key="${bKey0}"]:not([data-leaving])`);
-        const refreshing = !!(bKey0 && ((buffRefreshed[bKey0] && performance.now() < buffRefreshed[bKey0]) || (timerEl0 && timerEl0.style.opacity !== '0' && !timerEl0.dataset.leaving)));
-        layoutHintTag(tag, startX, startY, !!isBonus, !!bKey0 && !refreshing, targetType);
-
         const bKey = buffKeyForLabel(textLabel);
+        if (bKey) tag.dataset.key = bKey;   // улетающая подсказка в том же стиле, что и её таймер (вода, огонь)
+        const timerEl0 = bKey && document.querySelector(`#buffBar [data-key="${bKey}"]:not([data-leaving])`);
+        const refreshing = !!(bKey && ((buffRefreshed[bKey] && performance.now() < buffRefreshed[bKey]) || (timerEl0 && timerEl0.style.opacity !== '0' && !timerEl0.dataset.leaving)));
+        if (!bKey) tag.style.animationDuration='0.9s';
+        layoutHintTag(tag, startX, startY, pair);
+
         if (bKey && refreshing) {   // таймер уже есть: он просто обновляется (и вздрагивает), а подсказка показывается и тает на месте, никуда не улетая
             delete buffRefreshed[bKey]; delete buffRefreshed[bKey + ':p'];
             try { pulseBuff(bKey); } catch (e) {}
         } else if (bKey) sendTagToTimer(tag, bKey);
         setTimeout(() => {
             if (!tag.__toTimer && tag.parentNode) tag.parentNode.removeChild(tag);
-        }, coin ? 1500 : 880);
+        }, bKey ? 880 : 940);
     }
 
     if (targetType === 'other' || !targetType) return;

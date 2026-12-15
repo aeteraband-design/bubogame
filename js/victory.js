@@ -116,7 +116,7 @@ function showCityResult() {
             const g=el.getContext('2d');
             paintToken(g,{x:48,y:48,radius:36,scale:1,type:'relic'+j,floatOffset:0,preview:true,phase:.18});
         }));
-        open.onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals(false,true)};
+        open.onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
     }
     if (f.newOutfit) {
         const set=MAP_LOOKS.find(entry=>entry.city===c);

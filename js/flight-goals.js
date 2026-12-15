@@ -213,9 +213,9 @@ function relicTint(id,topic) {
 }
 function flightCollection(f, briefing) {
     return `<section><h3>Артефакты <b>${relicCount(f)}/7</b></h3>
-        ${briefing ? '<p class="relic-help">'+(f.relics===127
+        ${briefing ? '<p class="relic-help'+(f.relics===127?'':' relic-invite')+'">'+(f.relics===127
             ? 'Все 7 собраны! Награда уже в гардеробе.'
-            : 'Собери 7 артефактов в полёте и получи уникальный аксессуар для совы!<br><span>Для финиша они не нужны.</span>')+'</p>' : ''}
+            : 'Собери 7 артефактов в полёте и получи уникальный аксессуар для совы!')+'</p>' : ''}
         <div class="relic-grid">${relicOrbit(f.relics)}
         <div class="hat-reward"><canvas width="320" height="256"></canvas>${rewardLettering()}</div></div></section>`;
 }
@@ -275,7 +275,8 @@ function collectionSky() {
     return sky;
 }
 
-function showFlightGoals(first=false,collectionOnly=false) {
+function showFlightGoals(source='info') {
+    const fromMenu=source==='menu', first=source==='start', collectionOnly=source==='collection';
     if (tutorialSession || goalsDialog.open) return;
     if (gameActive && !flightHeld) holdFlight(true);
     const f=topicFlight(), topic=qzTheme(selectedTopic());
@@ -303,8 +304,12 @@ function showFlightGoals(first=false,collectionOnly=false) {
         </div>
         ${collectionOnly?'':`<div class="album-landscape" aria-hidden="true"></div>
         <div class="goals-prize"><span>${flightPrizeText(topic.id)}</span></div>`}
-        <button class="btn-bubo" type="button">${collectionOnly?'К ИТОГАМ':first?'ПОНЯТНО, В ПУТЬ!':'ПОНЯТНО'}</button>`;
-    goalsDialog.querySelectorAll('.btn-bubo,.win-x').forEach(button=>button.onclick=()=>goalsDialog.close());
+        <button class="btn-bubo" type="button">${collectionOnly?'К ИТОГАМ':(first || fromMenu)?'ПОНЯТНО, В ПОЛЁТ!':'ПОНЯТНО'}</button>`;
+    goalsDialog.querySelector('.win-x').onclick=()=>goalsDialog.close();
+    goalsDialog.querySelector('.btn-bubo').onclick=()=>{
+        goalsDialog.close();
+        if(fromMenu)startOrResumeFlight(topic.id);
+    };
     const note=goalsDialog.querySelector('.album-landscape');
     note.dataset.scene=CITIES[route.current].park?'park':CITIES[route.current].scene||'';
     note.style.setProperty('--view',`url("${albumView(route.current,!collectionOnly)}")`);

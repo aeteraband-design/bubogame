@@ -458,7 +458,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 #goalsDialog.briefing .goals-pair i{font-size:29px}
 #goalsDialog.briefing section{margin-top:14px}
 #goalsDialog.briefing .relic-help{margin:6px auto 0;font:700 clamp(12px,4.6cqw,14px)/1.32 Onest,sans-serif;text-align:center;text-wrap-style:pretty;color:#fff}
-#goalsDialog.briefing .relic-help span{color:var(--accent)}
+#goalsDialog.briefing .relic-help.relic-invite{color:var(--accent)}
 @container (max-width:289px){
     #goalsDialog.briefing .goals-pair div{column-gap:7px;grid-template-columns:27px max-content}
     #goalsDialog.briefing .goals-pair i{font-size:25px}

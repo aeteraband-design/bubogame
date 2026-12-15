@@ -319,9 +319,10 @@ function update() {
                 spawnCollectionStarBurst(burstX, burstY, itemCat.color);
 
                 if (it.pendingFX) {
-                    spawnFlyingArrivalFX(burstX, burstY, it.pendingFX.target, it.pendingFX.text, it.pendingFX.color, it.pendingFX.icon);
+                    const pair=it.extraFX ? [] : null;
+                    spawnFlyingArrivalFX(burstX, burstY, it.pendingFX.target, it.pendingFX.text, it.pendingFX.color, it.pendingFX.icon, pair);
                     if (it.pendingFX.preHeld) hudPending[it.pendingFX.preHeld] = Math.max(0, (hudPending[it.pendingFX.preHeld] || 0) - 1);
-                    if (it.extraFX) { spawnFlyingArrivalFX(burstX, burstY, it.extraFX.target, it.extraFX.text, it.extraFX.color, it.extraFX.icon, true); if (it.extraFX.onShow) it.extraFX.onShow(); }
+                    if (it.extraFX) { spawnFlyingArrivalFX(burstX, burstY, it.extraFX.target, it.extraFX.text, it.extraFX.color, it.extraFX.icon, pair); if (it.extraFX.onShow) it.extraFX.onShow(); }
                 }
 
                 items.splice(i, 1);
@@ -570,8 +571,6 @@ function sendTagToTimer(tag, key) {
     const fly = () => {
         // При паузе, замене эффекта или повторном подборе не трогаем новый таймер.
         if (buffArrive[key] !== pending) { tag.remove(); return; }
-        const hold = (tag.__holdUntil || 0) - performance.now();
-        if (hold > 0) { setTimeout(() => requestAnimationFrame(fly), hold); return; }
         delete buffArrive[key];
         if (!timer?.isConnected || timer.dataset.leaving) { tag.remove(); return; }
 

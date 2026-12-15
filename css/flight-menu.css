@@ -65,10 +65,11 @@ html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn){backgroun
 #startScreen #openSettingsBtn{--icon:var(--purple)}
 html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn) i{color:var(--icon)!important}
 #startScreen #menuAttempts i:before{color:var(--mid);background:none}
-.diff-card .tour-caption{gap:6px;align-items:baseline}
+.diff-card .tour-caption{gap:6px;align-items:center}
 .diff-card .tour-caption :is(strong,.tour-total){color:var(--tour-ink)}
-.diff-card .tour-total{opacity:.76}
-.diff-card .tour-caption i{line-height:1;transform:translateY(.18em)}
+.diff-card .tour-total{opacity:.62}
+.diff-card .tour-caption i{line-height:1;transform:translateY(.09em)}
+#flightTopic #diffCard .tour-caption{color:var(--topic)}
 :is(#menuDiffCard,#diffCard) :is(.text-cyan-400,.diff-percent){color:var(--accent,var(--map-text,#E1D2FF))}
 
 html[data-flight-map="0"] :is(#startScreen,#diffCard){--accent:#d1a2ff;--orange:#fe7600;--mid:#ff8c1a;--light:#ffb054;--purple:#a855f7}

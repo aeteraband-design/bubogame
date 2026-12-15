@@ -44,7 +44,7 @@ topicChoices.addEventListener('click',e=>{
     e.stopPropagation();
     const btn=e.target.closest('[data-topic]');
     if (!btn) return;
-    if (btn.dataset.topic===selectedTopic()) { showFlightGoals(); return; }
+    if (btn.dataset.topic===selectedTopic()) { showFlightGoals('menu'); return; }
     if (route.pending) return;
     chooseCity(route.current,false,btn.dataset.topic);
     if (!e.detail) topicChoices.querySelector('[aria-pressed=true]').focus({preventScroll:true});
