@@ -1,5 +1,4 @@
 #shopModal #shWin{gap:12px}
-#shopModal.fitting .sh-earn{display:none!important}
 #shopModal.fitting #shWin #shGrid{display:flex;flex-direction:column;gap:10px}
 #shopModal.fitting #shWin .sh-foot{padding-top:4px}
 .fit-stage{position:relative;overflow:hidden;border:1px solid #a477ff66;border-radius:20px;background:radial-gradient(ellipse at 50% 43%,var(--glow),transparent 64%),linear-gradient(150deg,#291054,#13052a)}
@@ -10,13 +9,13 @@
 .fit-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #shGrid [data-fit]:not(.ru-tab){font:800 11px/1.2 Onest,sans-serif;color:#d4beff;border-radius:13px;border:1px solid #7946ae66;background:#15052dc9;min-height:34px}
 #shGrid [data-fit]:not(.ru-tab)[aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#8045c6aa,#512294aa);border-color:#c38aff}
-.fit-stage span{padding:0 6px;line-height:1.18;text-wrap:balance}
+.fit-stage span{padding:0 6px;line-height:1.18;text-wrap-style:auto}
 #shGrid .fit-item{display:grid;position:relative;align-items:center;grid-template-columns:43% 1fr;grid-template-rows:1fr 1fr;gap:2px 5px;padding:5px 8px 5px 5px;text-align:left;font-size:10px}
 #shGrid .fit-item[aria-pressed=true]{background:linear-gradient(160deg,#ffc53d35,#310f48);border-color:#ffcf61;box-shadow:0 0 12px #ffc53d30}
 .fit-item canvas{grid-row:1/3;width:100%;height:auto;aspect-ratio:160/132;object-fit:contain}
 .fit-item b{align-self:end}
 .fit-item span{align-self:start;color:#ffda81}
-@media(max-height:700px){.fit-item canvas{max-height:42px}}
+@media(min-width:391px) and (max-height:700px){.fit-item canvas{max-height:42px}}
 html.menu-pc .fit-item canvas{max-height:42px}
 .fit-item>.fa-lock{position:absolute;top:6px;right:6px;color:#ffdc81;font-size:8px}
 #fitNote{font-size:11px;line-height:1.28;text-align:center;color:#e3d2fd;font-weight:700;min-height:29px;display:grid;place-items:center}
@@ -37,7 +36,7 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-stage:has(img[hidden]):before,.closet-stage:has(img[hidden]):after{content:"✦";position:absolute;left:16%;top:38%;color:#fff0bf;font-size:10px;text-shadow:31px -32px 1px #e1ccff88,-18px 34px #e1ccff80,63px -15px 2px #ffffff5e,-23px -52px #ffffff40}
 .closet-stage:has(img[hidden]):after{left:auto;right:18%;top:42%;transform:rotate(180deg);color:#e1ccff}
 .closet-stage canvas{display:block;width:100%;height:clamp(112px,20dvh,185px);object-fit:contain;position:relative;z-index:1}
-.closet-stage strong{z-index:1;text-shadow:0 2px 6px #160927;font:850 14px/1.26 Onest,sans-serif;text-wrap:balance}
+.closet-stage strong{z-index:1;text-shadow:0 2px 6px #160927;font:850 14px/1.26 Onest,sans-serif;text-wrap-style:auto}
 .closet footer button,.closet-grid button{color:var(--pf-soft,#d8bfef);background:var(--pf-closet,#321354);border:1px solid var(--pf-trim,#7541a9);border-radius:12px;min-height:37px;font:750 11px/1.25 Onest,sans-serif}
 .closet-grid{grid-auto-rows:max-content;flex:1 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:8px;padding:1px}
 .closet-grid button{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px 10px;background:var(--pf-item,#1a092e);border-radius:16px;border-color:var(--pf-frame,#593473);color:var(--pf-label,#f7edff)}
@@ -47,14 +46,14 @@ html.menu-pc .fit-item canvas{max-height:42px}
 }
 .closet-grid canvas{width:min(100%,108px);height:clamp(62px,10.6dvh,94px);object-fit:contain}
 .closet-grid .fa-lock{position:absolute;right:8px;top:8px;font-size:10px;color:var(--pf-muted,#c3a7db)}
-.closet-grid b{padding-inline:4px;font-size:11.5px;line-height:1.14;font-weight:800;min-height:2.28em;display:grid;place-items:center;text-wrap:balance}
+.closet-grid b{padding-inline:4px;font-size:11.5px;line-height:1.14;font-weight:800;min-height:2.28em;display:grid;place-items:center;text-wrap-style:auto}
 .closet-grid small{font-size:10.5px;color:#ffd46b}
 .closet-grid:not(.sets) button{padding:10px 4px 12px;gap:6px}
 .closet-grid:not(.sets) canvas{height:clamp(62px,9dvh,84px);width:min(93%,96px)}
 .closet-grid:not(.sets) b{min-height:1.28em}
 .closet-grid.few,.closet-grid.hair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .closet-grid.hair button{padding-block:5px 8px;gap:3px}
-@media(max-height:650px){
+@media(min-width:391px) and (max-height:650px){
     .closet-grid.hair{gap:5px}
     .closet-grid.hair button{padding-block:3px 5px;gap:1px}
     .closet-grid.hair canvas{height:52px}
@@ -67,7 +66,7 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-grid.compact:not(.sets) button{padding:10px 3px 9px;gap:3px}
 .closet-grid.compact:not(.sets) canvas{height:clamp(64px,9dvh,84px);width:min(96%,102px)}
 .closet-grid.compact b{font-size:11.5px;padding-inline:1px;line-height:1.15;min-height:2.3em}
-@media(max-height:650px){.closet-grid.compact{gap:5px}.closet-grid.compact:not(.sets) button{padding:5px 1px 3px;gap:1px}.closet-grid.compact:not(.sets) canvas{height:61px}.closet-grid.compact b{font-size:9.5px}}
+@media(min-width:391px) and (max-height:650px){.closet-grid.compact{gap:5px}.closet-grid.compact:not(.sets) button{padding:5px 1px 3px;gap:1px}.closet-grid.compact:not(.sets) canvas{height:61px}.closet-grid.compact b{font-size:9.5px}}
 .dyes button[aria-pressed=true]:not([data-tone=auto]):before,
 .closet-grid:not(.sets) small.wearing{
     position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;
@@ -83,14 +82,14 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-grid.sets button{justify-content:center;gap:6px}
 .closet-grid small.owned{color:var(--pf-muted,#bd9cdb)}
 .closet-grid.sets small.wearing{color:var(--pick)}
-.closet-note{font:600 12px/1.38 Onest,sans-serif;color:var(--pf-soft,#d4bee9);min-height:2.76em;display:grid;place-items:center;text-wrap:balance}
+.closet-note{font:600 12px/1.38 Onest,sans-serif;color:var(--pf-soft,#d4bee9);min-height:2.76em;display:grid;place-items:center;text-wrap-style:pretty}
 .closet footer{display:grid;grid-template-columns:42px 1fr 1fr;gap:8px}
 .closet footer button{font-weight:900;font-size:clamp(10px,3vw,12px);padding:0 3px;min-height:44px;text-transform:uppercase}
 .closet footer button:disabled{opacity:.68}
 .closet footer button:last-child:enabled{color:white;background:linear-gradient(110deg,#ff7600,#ff982e);border-color:#ffc368}
 .closet button:enabled:active{transform:scale(.97)}
-@media(max-width:365px){.closet-grid small{font-size:10px}.closet-grid b{font-size:10.5px}.closet-stage strong{font-size:12px}}
-@media(max-height:740px){#pfWin>.closet{--closet-gap:9px}.closet-stage canvas{height:116px}.closet-grid canvas{height:64px}.closet-grid button{padding-block:3px 6px;gap:2px}}
+@media(max-width:319px){.closet-grid small{font-size:10px}.closet-grid b{font-size:10.5px}.closet-stage strong{font-size:12px}}
+@media(min-width:391px) and (max-height:740px){#pfWin>.closet{--closet-gap:9px}.closet-stage canvas{height:116px}.closet-grid canvas{height:64px}.closet-grid button{padding-block:3px 6px;gap:2px}}
 html.menu-pc #pfWin>.closet{display:grid;grid-template-areas:"head head" "stage tabs" "stage items" "note items" "actions items";grid-template-rows:auto auto 1fr auto auto;grid-template-columns:.87fr 1.13fr;--closet-gap:12px}
 html.menu-pc .closet header{grid-area:head}
 html.menu-pc .closet-stage{grid-area:stage;align-content:center;min-height:0}
@@ -115,7 +114,7 @@ html.menu-pc .closet footer{grid-area:actions;grid-template-columns:38px 1.15fr 
 html.menu-pc .closet footer button{font-size:10px}
 @media(max-height:490px){.closet-stage canvas{height:78px}.closet-note{display:none}.closet footer button{min-height:32px}}
 
-@media(max-width:360px){#shGrid .fit-item{font-size:9px}#shGrid .fit-acts button{font-size:11px}}
+@media(max-width:319px){#shGrid .fit-item{font-size:9px}#shGrid .fit-acts button{font-size:11px}}
 
 html.menu-pc #shopModal.fitting #shWin #shGrid{display:grid;grid-template-columns:38% 1fr!important;grid-template-rows:auto auto auto auto;gap:8px}
 html.menu-pc .fit-stage{grid-row:1/5;display:grid;align-items:center}
@@ -138,7 +137,7 @@ html.menu-pc #shGrid .fit-item{font-size:9px}
 .outfit-dialog input{box-sizing:border-box;width:100%;padding:12px 10px;background:#14072a;border:1px solid #9460bf;border-radius:13px;color:white;font:700 16px Onest,sans-serif;text-align:center;user-select:text}
 .outfit-dialog input::placeholder{color:#b69aca}
 .outfit-dialog input:focus{outline:2px solid #ffbd67;outline-offset:1px}
-.outfit-dialog p{font:650 13px/1.35 Onest,sans-serif;color:#ffd299;margin:0;text-wrap:balance}
+.outfit-dialog p{font:650 13px/1.35 Onest,sans-serif;color:#ffd299;margin:0;text-wrap-style:pretty}
 .outfit-dialog p:empty,.outfit-dialog [hidden]{display:none}
 .outfit-dialog button{min-height:42px;border-radius:13px;border:1px solid #7944af;color:#ecd9ff;background:#36165b;font:800 14px Onest,sans-serif}
 .outfit-dialog button[type=submit]{color:#fff;background:linear-gradient(105deg,#ff7400,#ff982e);border-color:#ffbf61}
@@ -166,7 +165,7 @@ html.menu-pc .closet-palette{padding:9px}
 html.menu-pc .closet-palette>div{font-size:11px}
 html.menu-pc .closet-palette span{font-size:10px}
 html.menu-pc .dyes button{width:29px;font-size:12px}
-@media(max-height:650px){.closet-palette{padding:7px 10px}.closet-palette .dyes{margin-top:6px}.dyes button{width:29px}}
+@media(min-width:391px) and (max-height:650px){.closet-palette{padding:7px 10px}.closet-palette .dyes{margin-top:6px}.dyes button{width:29px}}
 @media(max-height:490px){.closet-palette>div:first-child{display:none}.closet-palette .dyes{margin:0}}
 .closet-sky{position:absolute;inset:0;z-index:-1;background:
     radial-gradient(ellipse at 50% 48%,var(--glow),transparent 51%),
@@ -189,7 +188,7 @@ html.menu-pc .dyes button{width:29px;font-size:12px}
 .fit-stage span{text-shadow:0 1px 5px #1a0a37}
 html:not(.menu-pc) #pfWin.in-closet:has(.short-list){height:min(calc((100dvh - 24px) / var(--menu-zoom,1)),755px)}
 html:not(.menu-pc) .short-list .closet-stage canvas{height:clamp(112px,24dvh,202px)}
-@media(max-height:740px){html:not(.menu-pc) .short-list .closet-stage canvas{height:116px}}
+@media(min-width:391px) and (max-height:740px){html:not(.menu-pc) .short-list .closet-stage canvas{height:116px}}
 @media(max-height:490px){html:not(.menu-pc) .short-list .closet-stage canvas{height:78px}}
 
 .closet-grid:has(.look-new) button{justify-content:center}
@@ -202,7 +201,7 @@ html:not(.menu-pc) .short-list .closet-stage canvas{height:clamp(112px,24dvh,202
 .closet-grid:not(.sets):has(.look-new) button{padding-top:25px}
 .closet-grid.sets small{display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:14px;font-size:11.5px}
 .closet-grid.sets small .fa-star{font-size:13px;color:#ffd45e;filter:drop-shadow(0 1px 0 #d56516)}
-@media(max-height:650px){.closet-grid .look-new{top:6px}.closet-grid.sets:has(.look-new) button{padding-block:21px 7px}}
+@media(min-width:391px) and (max-height:650px){.closet-grid .look-new{top:6px}.closet-grid.sets:has(.look-new) button{padding-block:21px 7px}}
 #pfWin .closet-grid button{scroll-margin-top:68px}
 
 /* Только фон примерочной. Иллюстрация карты, сова и вещи сохраняют свои цвета. */
@@ -237,7 +236,6 @@ html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage strong{
 .closet-scroll:has(.treasures) .closet-stage img{opacity:.82}
 .closet-scroll:has(.treasures) .closet-stage[data-scene="jungle"] img{object-position:100% center}
 html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-tools{margin-block:auto}
-html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-note{text-wrap:balance}
 .closet-scroll:has(.treasures) .closet-stage:before{
     background:linear-gradient(transparent 54%,#100720e8 98%),radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--maplight) 44%,transparent),transparent 63%)
 }
@@ -296,10 +294,10 @@ html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-note{text-wrap:
     #pfWin .treasures .reward-tile span{gap:4px}
     #pfWin .treasures .reward-tile b{font-size:9.6px}
 }
-@media(max-height:740px){
+@media(min-width:391px) and (max-height:740px){
     html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:clamp(110px,21dvh,154px)}
 }
-@media(max-height:690px){
+@media(min-width:391px) and (max-height:690px){
     html:not(.menu-pc) #pfWin .closet:has(.treasures){--closet-gap:7px}
     html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:104px}
     .closet-scroll:has(.treasures) .closet-stage{padding-bottom:8px}

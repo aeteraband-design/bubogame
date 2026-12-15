@@ -92,19 +92,12 @@ const encounters = (() => {
         }
         nextDecor=7+decorPick(7);
     }
-    const lootTypes=new Set(['shield','slowmo','infinite','heart','coin','pizza','burger','hotdog','question']);
+    const lootTypes=new Set(['shield','slowmo','speedup','infinite','heart','coin','apple','pizza','burger','hotdog','question']);
     function canSteal(it){
         return !it.collected && (lootTypes.has(it.type) || it.type==='stamina' && stamina>35);
     }
     function plan(p){
         const item=p.pickup;
-        // Если впереди пусто, даём вору одну цель в свободном проёме.
-        if(route.current===1 && drone?.kind==='thief' && drone.phase==='follow' &&
-            !item && pickupAllowed('stamina') && !drone.fallback && !drone.stolen && stamina>35 && !shazamBusy() &&
-            !items.some(it=>it.x>owl.x+90 && canSteal(it))){
-            spawnPipeItem(p,'stamina');
-            drone.fallback=true;
-        }
         if(route.current===1 && !drone){
             // Отсчёт между активациями идёт только вне погони. Предметы не заменяем.
             nextActivation--;
@@ -146,15 +139,15 @@ const encounters = (() => {
         if(!p||!p.dock||drone||shazamBusy())return;
         p.dock.away=true;
         const kind=p.dock.kind;
-        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:kind==='thief'?24:85,
-            loot:1+Math.floor(getDifficultyIndex()/2),above:p.dock.upper?-1:1,offset:pick(29)-14};
+        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:85,
+            intercept:pick(3)===0,above:p.dock.upper?-1:1,offset:pick(29)-14};
         sound('wake');
     }
     function leave(d){d.phase='leave';d.left=42;d.target=null}
     function hit(d){
         if(!d.hit && stamina>=15 && !routeFauna.protectedNow()){
             d.hit=true;
-            if(d.ram){routeFauna.energy(-5,'fa-robot');return}
+            if(d.ram){routeFauna.energy(-5,'fa-robot',true);return}
             AudioFX.playHit();Haptics.hit();
             if(lives<=.5){handleRunFailure('В сову попал лазер дрона');return}
             cityMarkDamage();lives-=.5;invulnerableTime=70;
@@ -176,17 +169,22 @@ const encounters = (() => {
         // Начатый рывок и выстрел доигрываем. Защиту проверяем при попадании.
         if(d.phase==='follow'){
             const k=1-Math.pow(.94,dt);
-            d.x+=(Math.min(width-45,owl.x+184+d.offset+(d.kind==='thief'?18*Math.sin(d.age*.038):0))-d.x)*k;
+            d.x+=(Math.min(width-45,owl.x+184+d.offset)-d.x)*k;
             d.y+=(Math.min(height-78,Math.max(84,owl.y+d.above*(d.ram?68:96)+23*Math.sin(d.age*.047)))-d.y)*k;
-            if(d.left>0 || d.x<owl.x+65)return;
-            if(d.kind==='thief'){
-                const target=items.find(it=>canSteal(it) && it.x<Math.min(width-12,owl.x+340)
-                    && it.x>owl.x+owl.radius+it.radius+33*(speed+(it.speedX||0)));
-                if(target){
-                    d.target=target;d.phase='lift';d.left=32;sound('steal');
+            if(d.x<owl.x+65)return;
+            // Не подменяем предметы и не забираем их за краем экрана.
+            // Один перехват заменяет атаку, если есть время подлететь до касания совы.
+            if(d.intercept && d.age>=20 && !routeFauna.protectedNow()){
+                for(const it of items){
+                    if(!canSteal(it) || it.x+it.radius>width || it.y<it.radius || it.y>height-it.radius)continue;
+                    const travel=(it.x-owl.x-owl.radius-it.radius-16)/(speed+(it.speedX||0));
+                    if(travel<16 || travel>38)continue;
+                    d.fromX=d.x;d.fromY=d.y;
+                    d.target=it;d.phase='lift';d.left=d.liftFrames=travel;
+                    return;
                 }
-                return;
             }
+            if(d.left>0)return;
             if(d.age>465 || stamina<15 || routeFauna.protectedNow())return;
             // Не целимся, если к моменту атаки сова будет в узком проходе.
             const flight=36-getDifficultyIndex()*2.6;
@@ -196,13 +194,17 @@ const encounters = (() => {
         }
         if(d.phase==='lift'){
             const it=d.target;
-            if(!items.includes(it)||!canSteal(it)){d.target=null;d.phase='follow';d.left=0;return}
+            if(!items.includes(it) || !canSteal(it) || routeFauna.protectedNow() ||
+                it.x<=owl.x+owl.radius+it.radius || it.x+it.radius>width){
+                d.target=null;d.phase='follow';d.left=45;return;
+            }
+            const u=ease(1-d.left/d.liftFrames);
+            d.x=d.fromX+(it.x-d.fromX)*u;
+            d.y=d.fromY+(it.y-d.fromY)*u-28*Math.sin(Math.PI*u);
             if(d.left<=0){
                 items.splice(items.indexOf(it),1);
-                d.stolen=true;
-                d.target=null;
-                if(--d.loot===0){leave(d);return}
-                d.phase='follow';d.left=45;
+                sound('steal');
+                leave(d);
             }
             return;
         }
@@ -267,6 +269,10 @@ const encounters = (() => {
             if(p.life?.spell && !p.life.lit && dx<Math.min(280,width-owl.x-18) && stormCover<.8 && !shazamBusy()){
                 p.life.lit=true;sound('spell');
             }
+            if(p.life?.spell && p.life.lit && !p.life.warnChecked && stormCover<.8){
+                const edge=p.life.upper?p.top+sq-21:height-p.bottom-sq+21;
+                warnHazard('cobra',p.life,x+43*p.life.side,edge);
+            }
             if(!p.toucans)continue;
             p.toucans.forEach((b,i)=>{
                 if(!b.called && dx<214-i*64){b.called=true;b.sing=23;sound(b.call)}
@@ -280,7 +286,7 @@ const encounters = (() => {
     function crumble(it){dust={x:it.x,y:it.y,left:27};sound('dust')}
     function drawPickup(it){
         if(drone?.target===it){
-            const u=ease(1-drone.left/32);
+            const u=ease(1-drone.left/9);
             drawToken({...it,x:it.x+(drone.x-it.x)*u,y:it.y+(drone.y-it.y)*u,scale:1-.93*u});
             return;
         }

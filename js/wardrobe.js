@@ -58,7 +58,6 @@ const WARDROBE = {
     plumage:LOOKS.plumage.concat(MAP_LOOKS.map(set=>set.plumage),{id:'diamond',name:'Алмазное',exclusive:true,ink:'#061b4c',spot:'#267bc0',colors:['#efffff','#62ddfc','#3848ca','#bdfbff']}),
     hat:LOOKS.hat.concat(MAP_LOOKS.map(set=>set.hat),{id:'royal',name:'Золотая корона',exclusive:true},{id:'wizard',name:'Волшебная шляпа',exclusive:true}),
     glasses:LOOKS.glasses.concat({id:'bullion',name:'Золотые',exclusive:true}),
-    trail:[{id:'plain',name:'Классика'},...['Искры','Звёзды','Мята','Роза','Комета'].map((name,i)=>({name,id:['sparks','starsGold','mint','rose','comet'][i],exclusive:true}))]
 };
 collectionGear.register(WARDROBE);
 // Цвет остаётся частью образа. Отсутствие цвета у наушников означает подбор под оправу.
@@ -79,7 +78,7 @@ function tintItem(it,tone) {
     return Object.hasOwn(ACCESSORY_COLORS,tone) && tone!==defaultRim[it.id] ? {...base,tone}:base;
 }
 function lookIds(look) {
-    return {trail:look.trail?.id||'plain',hat:look.hat.id,glasses:look.glasses.id,plumage:look.plumage.id,
+    return {hat:look.hat.id,glasses:look.glasses.id,plumage:look.plumage.id,
         hair:look.hair.id, hairTone:look.hair.tone, rim:look.glasses.tone, cup:look.hat.tone};
 }
 const samePiece=(a,b)=>a.id===b.id && a.tone===b.tone;
@@ -667,9 +666,7 @@ function paintWardrobeItem(canvas,slot,item,look) {
         colors.forEach((v,i)=>t.addColorStop(i/(colors.length-1),v));
         return t;
     };
-    if(slot==='trail'){
-        paintFlapSample(g,item,0,0,1,.6,look.plumage);
-    } else if (item.id==='bare'||item.id==='clear') {
+    if (item.id==='bare'||item.id==='clear') {
         const line=canvas.closest('#pfWin[data-tinted]') ? getComputedStyle(canvas).color : '#c7a6eb';
         const k=item.id==='bare' ? .94 : .99;
         g.scale(k,k);
@@ -714,7 +711,7 @@ function paintWardrobeItem(canvas,slot,item,look) {
     g.restore();
 }
 
-const LOOK_ICONS = {treasures:'fa-gem',sets:'fa-shirt',hair:'fa-scissors',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses',trail:'fa-star'};
+const LOOK_ICONS = {treasures:'fa-gem',sets:'fa-shirt',hair:'fa-scissors',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses'};
 function lookTabLabel(slot, name) {
     return `<i class="fa-solid ${LOOK_ICONS[slot]}"></i>${name}`;
 }
@@ -733,7 +730,7 @@ function ownsLook(p,it) {
 }
 function lookLock(it) {
     if (it.id==='wizard') return 'Собери 7 артефактов в теме «Гарри Поттер»';
-    if (it.exclusive) return 'Приз золотой рулетки';
+    if (it.exclusive) return 'Редкая вещь';
     if (it.annual) return 'Корона за годовую подписку · Пока только примерка';
     if (it.goal && PS[it.goal] < it.count) return it.reward + ' · ' + PS[it.goal] + ' из ' + it.count;
     if (it.level > PG.lvl) return it.name + ' откроется на ' + it.level + '-м уровне совы';
@@ -770,7 +767,6 @@ function fitAction(value) {
             return;
         }
         receiveClothes(p,buy.map(it=>it.id));
-        // Сохраняем прежний цвет искр, если он уже был выбран до обновления.
         p.look = {...p.look, ...lookIds(fitting)};
         try {
             if (total) BuboStorage.setItem(COINS_KEY,String(balance - total));
@@ -842,6 +838,7 @@ function renderFitting(g) {
             ctx.clearRect(0,0,640,312);
             const y = 127 + Math.sin(t*.003)*4;
             paintFitting(ctx,fitting,320,y,385,t);
+
         }
         fitFrame = requestAnimationFrame(frame);
     }
@@ -850,16 +847,16 @@ function renderFitting(g) {
 // Личная коллекция. До нажатия «Надеть» примерка меняет только локальный черновик.
 const personalWardrobe = (() => {
     let root, draft, slot, frameId, owner, editing, newAtOpen, scrollObserver;
-    const tabs = {sets:'Образы',treasures:'Коллекции',plumage:'Оперение',hair:'Причёски',hat:'Шапки',glasses:'Очки',trail:'Взмах'};
+    const tabs = {sets:'Образы',treasures:'Коллекции',plumage:'Оперение',hair:'Причёски',hat:'Шапки',glasses:'Очки'};
     const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
     const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
-    const matches = (a,b)=>same(a,b) && samePiece(a.hair,b.hair) && samePiece(a.glasses,b.glasses) && a.trail.id===b.trail.id;
+    const matches = (a,b)=>same(a,b) && samePiece(a.hair,b.hair) && samePiece(a.glasses,b.glasses);
     function outfits(p) {
         if (!Array.isArray(p.outfits)) return [];
         return p.outfits.flatMap((entry,index)=>{
             if (!entry?.look || typeof entry.name!=='string') return [];
             const look=savedLook({...p,look:entry.look});
-            if (!Object.keys(look).every(k=>look[k].id===(entry.look[k]??(k==='trail'?'plain':k==='hair'?'natural':undefined)))) return [];
+            if (!Object.keys(look).every(k=>look[k].id===(entry.look[k]??(k==='hair'?'natural':undefined)))) return [];
             return [{id:'custom-'+index,index,name:entry.name,look}];
         });
     }
@@ -930,7 +927,7 @@ const personalWardrobe = (() => {
                 last=t;
                 g.clearRect(0,0,640,360);
                 paintFitting(g,draft,320,182+Math.sin(t*.003)*4,473,t);
-                if(slot==='trail')paintFlapSample(g,draft.trail,203,231,4.6,(t%1000)/1000,draft.plumage);
+
             }
             frameId=requestAnimationFrame(paint);
         }
@@ -993,7 +990,7 @@ const personalWardrobe = (() => {
                 {name:'Классика',id:'classic',look:classic},
                 ...earned.map(set=>({
                     name:set.name,id:set.city.id,set,
-                    look:{hair:WARDROBE.hair[0],plumage:set.plumage,hat:set.hat,glasses:draft.glasses,trail:draft.trail}
+                    look:{hair:WARDROBE.hair[0],plumage:set.plumage,hat:set.hat,glasses:draft.glasses}
                 }))
             ];
         }
@@ -1213,9 +1210,9 @@ const personalWardrobe = (() => {
         note.textContent=msg || hint || (slot==='sets' ?
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
              selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :
-             'Собери свой образ или получи новый за 12 звёзд на одной карте.') :
+             'Собери свой образ или получи новый за 12 звёзд на одной карте.') :
             slot==='hair'?'Выбери причёску и её цвет. Под шапкой причёска скрыта.':
-            slot==='trail'?'Эффекты взмаха можно выиграть в золотой рулетке.':'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
+            'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
     }
     return {open,close,back};
 })();
@@ -1226,23 +1223,4 @@ function paintFitting(g,look,x,y,size,t) {
         owlLook = look;
         window.__owlPortrait(g,1,x,y,size,'normal',.5+.45*Math.sin(t*.005),false,t,0,0);
     } finally { owlLook = previous; }
-}
-
-function paintFlapSample(g,item,x,y,scale,t,plumage){
-    const preview=scale>1,spread=preview?1-(1-t)**3:1;
-    g.save();g.translate(x-(preview?t*67:0),y+(preview?t*43:0));g.scale(scale,scale);
-    if(preview)g.globalAlpha*=Math.min(1,t*8,(1-t)*3);
-    if(item.id==='starsGold'||item.id==='sparks'){
-        const sprite=flapSprite(item.id,plumage);
-        for(const [dx,dy,r,a] of flapLayout(item.id)){
-            drawFlapGlyph(g,sprite,dx*spread,dy*spread,r,a+(t-.6)*.5,1);
-        }
-    }else{
-        const colors=LEGACY_FLAP_COLORS.get(item.id)||DEFAULT_FLAP_COLORS;
-        [[-10,1],[0,-8],[10,-4],[4,8]].forEach(([dx,dy],i)=>{
-            g.beginPath();g.arc(dx*spread,dy*spread,i===0?2.4:3.1,0,2*Math.PI);
-            g.fillStyle=colors[i];g.fill();
-        });
-    }
-    g.restore();
 }

@@ -1,3 +1,14 @@
+// Облачка совы в меню, обучении и полёте. Не меняем авторские разрывы строк.
+function formatOwlSpeech(text) {
+    return text.split('\n').map(line=>{
+        const words=line.match(/[\p{L}\p{N}]+/gu);
+        if(!words)return line;
+        if(words.length>2)line=line.replace(/ +(?=\S+\s*$)/u,'\u00a0');
+        return line.replace(/ (—|-)(?=\s)/g,'\u00a0$1')
+            .replace(/(^|[^\p{L}\p{N}_])(а|и|в|во|к|ко|с|со|у|о|об|от|до|за|по|из|на|для|без|над|под|при|про|через|перед|между|после|из-за|из-под) +(?=[«„“"\p{L}\p{N}])/giu,'$1$2\u00a0');
+    }).join('\n');
+}
+
 // Слушаем ВСЕ такие события и пробуем включить звук, пока он реально не запустится.
 const AUDIO_UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'];
 let audioUnlockArmed = false;
@@ -80,8 +91,11 @@ function updateMenuZoom() {
     const cw = container.clientWidth, ch = container.clientHeight;
     let z = 1;
     if (cw >= 820 && ch >= 560) z = Math.max(1, Math.min(1.45, cw / 700, ch / 620));
+    else if (cw <= 390) z = cw / 390;
     else if (cw <= 520 && typeof phoneZoom === 'function') { const pg = (typeof pageZoomFactor === 'function') ? pageZoomFactor() : 1; z = phoneZoom(cw * pg, ch * pg); }   // на телефоне меню в том же масштабе, что и игра
     document.documentElement.style.setProperty('--menu-zoom', z.toFixed(3));
+    // Окна уменьшаются от эталонной ширины экрана. Высота ограничивает область прокрутки.
+    document.documentElement.style.setProperty('--window-scale', String(Math.min(1,cw/390)));
 }
 updateMenuZoom();
 window.addEventListener('resize', updateMenuZoom);
@@ -307,7 +321,7 @@ function openResetConfirm() {
         const total = getTotalCollectedThemes();
         const rows = [];
         if (maxStamina > 100) rows.push(['fa-feather-pointed', '#67E8F9', `Сила: +${Math.round(maxStamina - 100)}% к стартовым 100%`]);
-        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Туры ${collected.rounds}/7 · Вопросы ${collected.question}/70`]);
+        if (total > 0) rows.push(['fa-layer-group', '#A855F7', `Значки темы ${collected.rounds}/7 · Вопросы ${collected.question}/70`]);
         if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Вопросы за день: ${score} шт.`]);
         list.innerHTML = rows.map(r => `<li><i class="fa-solid ${r[0]}" style="color:${r[1]}"></i><span>${r[2]}</span></li>`).join('');
         list.classList.toggle('hidden', rows.length === 0);

@@ -77,11 +77,6 @@ const visitorArt=(()=>{
                     if(h>4)box(u-1.6,v-h/2+.8,2.8,1.6,.8,'#ffffff');
                 }
             }
-            if(d.ram||d.kind==='ram'){
-                shape('M-7 10L0 13L7 10',null,trim,2);
-            }else if(d.kind==='thief'){
-                for(let j=-1;j<=1;j++)oval(j*5,11,1.5,1.5,trim);
-            }else box(-5,10,10,2,1,trim);
         });
     }
     // Боковые двигатели совпадают с центрами болтов (±20, 50) у всех трёх башен.
@@ -108,14 +103,6 @@ const visitorArt=(()=>{
                 ctx.beginPath();ctx.moveTo(-length*.77,0);ctx.lineTo(0,0);paint(null,'#fff6ed',3.3);
                 glow(0,0,11,'#ff5876');oval(0,0,4,2.7,'#fff');
             });
-        }
-        if(d.target){
-            const u=1-easeLocal(1-d.left/32);
-            const x=d.x+(d.target.x-d.x)*u,y=d.y+(d.target.y-d.y)*u;
-            for(let i=0;i<8;i++){
-                const v=(t*2+i/8)%1;
-                oval(x+(d.x-x)*v+5*sin(v*15),y+(d.y-y)*v,2,2,col);
-            }
         }
         if(rush)at(d.x,d.y,1,Math.atan2(d.aim-d.fromY,owl.x-d.fromX),()=>{shape('M0 -10L-63 0L0 10Z',col+'99')});
         const look=d.target||owl;

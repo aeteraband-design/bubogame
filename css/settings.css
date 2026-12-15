@@ -93,7 +93,7 @@ html body #settingsModal > #stWin {
 #stWin .st-btn.sec i { color: #C4A1FF; }
 
 /* низкие экраны — шапка компактнее, чтобы пунктам оставалось место */
-@media (max-height: 700px) {
+@media (min-width:391px) and (max-height: 700px) {
     #stWin .st-emb { width: 84px; height: 84px; }
     #stWin .st-emb .st-ring { inset: 4px; }
     #stWin .st-core i { font-size: 34px; }

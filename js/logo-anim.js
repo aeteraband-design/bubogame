@@ -396,7 +396,7 @@
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
         { id:'star', text:'Секретная звезда может дать бонус, а может и отнять сердце!' },
         { id:'food', state:'fat', text:'Еда вернёт полсердца. Три дуги вокруг неё? Я переем!' },
-        { id:'coin', text:() => `За каждые ${PF_THEME_BONUS.every} знака вопроса — ${PF_THEME_BONUS.coins} монет!` },
+        { id:'coin', text:'Лови золотые монеты в полёте. Их можно потратить в лавке!' },
         { id:'qatt', text:'Ещё одну попытку можно купить в лавке или выиграть в рулетке.' },
         { id:'paus', text:'Пауза сохранится, пока открыта вкладка и выбрана та же тема.' },
         { id:'rule', text:'Что делают значки в полёте? Загляни в «Правила» в главном меню.' },
@@ -465,9 +465,9 @@
     function noAttemptHint() {
         const next = attemptNext();
         const tips = [];
-        if (next.afford) tips.push({id:'na-shop', text:`На попытку хватает! В лавке она стоит ${attemptCostText(next.price)}.`});
+        if (!next.sale && next.afford) tips.push({id:'na-shop', text:`На попытку хватает! В лавке она стоит ${attemptCostText(next.price)}.`});
         if (next.quiz) tips.push({id:'na-quiz', text:'В «Вопросах дня» можно заработать монеты на попытку!'});
-        if (rouletteSpins > 0 || goldCount()>0) tips.push({id:'na-spin', text:'Есть вращение! В рулетке можно выиграть попытку.'});
+        if (rouletteSpins > 0) tips.push({id:'na-spin', text:'Есть вращение! В рулетке можно выиграть попытку.'});
         tips.push({id:'na-midnight', text:'Если к полуночи попыток не останется, тему последнего поражения придётся начать заново.'});
         return tips.find(t => !recent.includes(t.id));
     }
@@ -505,7 +505,7 @@
         return hint?.resolve ? hint.resolve() : hint || null;
     }
     const sst = document.createElement('style');
-    const Q = ':is(#startScreen > .menu-logo-wrap, #tutorialOverlay) ';
+    const Q = ':is(#startScreen > .menu-logo-wrap, #tutorialOverlay, #tapToStartMsg) ';
     sst.textContent = '#startScreen > .menu-logo-wrap{isolation:isolate}'
         // облачко живёт ЗА плиткой логотипа: вылетает из-за неё и прячется обратно
         + Q + '.lg-say{position:absolute;z-index:-1;pointer-events:none;width:0;height:0}'
@@ -534,8 +534,9 @@
     const sayB = say.firstElementChild, sayT = sayB.querySelector('span'), dots = say.querySelectorAll('i'); let saySteps = [];
     const sayStep = (fn, ms) => saySteps.push(setTimeout(fn, ms));
     const sayClear = () => { saySteps.forEach(clearTimeout); saySteps = []; };
+    let lastAttemptGuide = null;
     function pickSay() {   // какую реплику скажет сова при этом появлении (или промолчит)
-        if (!noAttempts()) announcedEmpty = false;
+        if (!noAttempts()) { announcedEmpty = false; lastAttemptGuide = null; }
         if (!needsTutorial()) tutorialPromptShown = false;
         else if (!tutorialPromptShown || window.__owlSayNext?.id === 'welcome') {
             tutorialPromptShown = true;
@@ -545,6 +546,12 @@
             return TUTORIAL_START;
         }
         if (window.__owlSayNext) { const s = window.__owlSayNext; window.__owlSayNext = null; greetPending = false; lastShown = true; return s; }   // сказать сразу (приветствие после регистрации)
+        const guide = noAttempts() && attemptGuide();
+        if (guide && guide.id !== lastAttemptGuide) {
+            announcedEmpty = lastShown = true;
+            window.__saySoon = false;
+            return remember({...guide,shown(){ lastAttemptGuide=guide.id; }});
+        }
         if (!needsTutorial() && !route.pending && noAttempts() && !announcedEmpty) {
             announcedEmpty = true;
             window.__saySoon = false;
@@ -632,7 +639,7 @@
     function sayShow(h, L) {
         if (!h) return;
         sayClear();
-        sayNow = h; sayT.textContent = String(typeof h.text === 'function' ? h.text() : h.text).replace(/ (—|-) /g, '\u00A0$1 ').replace(/ (и|в|с|к|о|а) /g, ' $1\u00A0');   // без висячих тире и предлогов
+        sayNow = h; sayT.textContent = formatOwlSpeech(String(typeof h.text === 'function' ? h.text() : h.text));
         say.style.setProperty('--sc', (state && state.line) || '#C4A1FF');
         [sayB, ...dots].forEach(e => e.classList.remove('v', 'h'));
         say.style.display = '';

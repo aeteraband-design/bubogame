@@ -56,10 +56,11 @@ const routeFauna = (() => {
         }
     }
     // Ни одна встреча не забирает последнюю единицу сил и не меняет счётчик порций.
-    function energy(amount,icon) {
+    function energy(amount,icon,impact=false) {
         const diff=amount>0?Math.min(amount,maxStamina-stamina):-Math.min(-amount,Math.max(0,stamina-1));
         const good=amount>0, color=good?'#96FF99':'#FF9870';
         if(good)AudioFX.playCollect(true);
+        else if(impact){AudioFX.playHit();Haptics.hit();}
         else {cue('bump');Haptics.flap();}
         flash={left:25,color};
         if(!diff)return;
@@ -322,7 +323,12 @@ const routeFauna = (() => {
             if(!l || p.lifeCity!==route.current)continue;
             const c=p.x+p.width/2,d=c-owl.x;
             if(l.birds)birds(p,l,d,squeeze,dt);
+            if(!l.warnChecked && l.monkey){
+                const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);
+                warnHazard('monkey',l,c+pose.x*l.side,p.top+squeeze+pose.y);
+            }
             if(!l.action)continue;
+            if(l.spider && !l.done)warnHazard('web',l,c,p.top+p.gap/2);
             if(l.shock)l.shock=Math.max(0,l.shock-dt/48);
             if(l.snapped)l.snapped=Math.max(0,l.snapped-dt/23);
             if(l.follow)l.follow=Math.max(0,l.follow-dt/17);
@@ -477,17 +483,7 @@ const routeFauna = (() => {
         g.save();g.lineCap='round';g.lineJoin='round';
         if(toss) {
             const b=toss,u=b.age/b.frames,stone=b.l.grumpy;
-            g.save();
-            g.strokeStyle=stone?'#FF8960':'#E3FF72';
-            for(let i=1;i<=5;i++){
-                const v=Math.max(0,u-.037*i);
-                g.lineWidth=3.6-i*.54;g.globalAlpha=.72-i*.12;
-                g.beginPath();g.moveTo(b.x0+v*b.dx,b.y0+v*b.dy+94*v*(v-1));
-                const w=Math.min(v+.03,u);g.lineTo(b.x0+w*b.dx,b.y0+w*b.dy+94*w*(w-1));g.stroke();
-            }
-            g.globalAlpha=1;
-            g.shadowBlur=9;g.shadowColor=g.strokeStyle;
-            object(g,b.x,b.y,stone,b.angle-u*5,b.size);g.restore();
+            object(g,b.x,b.y,stone,b.angle-u*5,b.size);
         }
         g.translate(owl.x,owl.y);
         if(flash) {

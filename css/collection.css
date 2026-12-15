@@ -60,13 +60,13 @@
 .qc .qp-why{margin:6px 0 0;text-align:left;text-wrap:pretty;color:#e3daf5;font:550 13px/1.48 Onest,sans-serif}
 .qc .qp-why small{margin:9px 0 0;font-size:11px;line-height:1.4}
 .qc h2:has(span){color:color-mix(in srgb,var(--topic-ink,#b4cfff) 50%,white)}
-.qc-empty {text-wrap:balance;line-height:1.55;padding:22px 10px;border-radius:14px;text-align:center;color:var(--muted);background:#10072469}
+.qc-empty {text-wrap-style:pretty;line-height:1.55;padding:22px 10px;border-radius:14px;text-align:center;color:var(--muted);background:#10072469}
 .qc-empty i {display:block;margin-bottom:12px;font-size:28px;color:var(--blue)}
 @media (hover:hover) {
     #qzWin .qc-link:hover,.qc button:hover,.qc summary:hover {filter:brightness(1.2)}
     .qc-row:hover {border-color:var(--qc)}
 }
-@media (max-width:365px) {
+@media (max-width:319px) {
     .qc-cols,.qc-row {padding-inline:7px;column-gap:5px}
     .qc-row {font-size:12px}
     .qc-name {gap:5px}

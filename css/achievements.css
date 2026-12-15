@@ -30,7 +30,7 @@
 .goal-prize button:active {transform:scale(.97)}
 .goal-card.done .goal-prize small {display:flex;align-items:center;min-height:33px}
 .goal-card.done .goal-prize span {color:var(--pf-soft,#cebbe4)}
-@media (max-width:360px) {
+@media (max-width:319px) {
     .goal-card {grid-template-columns:30px minmax(0,1fr) 65px;gap:8px;padding:10px 7px}
     .goal-copy {font-size:11px}
     .goal-copy strong,.goal-prize {font-size:12px}

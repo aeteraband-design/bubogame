@@ -24,11 +24,12 @@ const CITIES = [
     {...CITY_CATALOG.desert, topics:['history','myth','geometry','logic']}
 ];
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
+const PATH_COIN_LIMIT=Math.floor(FLIGHT_GOAL/4);
 function freshRoute() {
     return {
         layout:3, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
-        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,rounds:0,turnClock:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0]}])),
+        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,rounds:0,turnClock:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:[0,0,0],pathCoins:0}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
@@ -112,6 +113,9 @@ function loadRoute(data) {
             }
             const legacy = f.rounds == null;
             next.question=Math.max(0,Math.min(FLIGHT_GOAL,legacy ? Math.floor((f.question|0)*70/24) : f.question|0));
+            // В старых сохранениях каждая четвёрка уже оплачивалась автоматически.
+            next.pathCoins=f.pathCoins==null ? Math.floor(next.question/4) :
+                Math.min(PATH_COIN_LIMIT,Math.max(0,f.pathCoins|0));
             next.rounds=legacy ? Math.floor(next.question/10) : Math.max(0,Math.min(7,f.rounds|0));
             next.turnClock=Math.min(90,Math.max(0,Number(f.turnClock)||0));
             next.goalsSeen=!!f.goalsSeen;
@@ -196,11 +200,11 @@ function cityFinish() {
     // Финиш сразу открывает карту. Вращение списывается только при запуске рулетки.
     unlockAfterFinish(CITIES[route.current].id);
     const g=goldMonth();
-    finishIsGold=!g.topics.includes(selectedTopic());
-    if (finishIsGold) {
-        g.topics.push(selectedTopic());
-        g.offer=true;
-    } else rouletteSpins++;
+    const id=selectedTopic(), first=!g.topics.includes(id);
+    if (first) g.topics.push(id);
+    finishIsGold=first && CITIES[route.current].topics.every(t=>g.topics.includes(t));
+    if (finishIsGold) g.offer=true;
+    else rouletteSpins++;
     hasWonGame = true;
     stamina = maxStamina;
     lives = Math.max(startLives, lives);

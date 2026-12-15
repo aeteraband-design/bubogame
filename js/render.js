@@ -62,10 +62,6 @@ function drawParticleList(list) {
             ctx.globalAlpha = 1;
             return;
         }
-        if(pt.sprite){
-            drawFlapGlyph(ctx,pt.sprite,pt.x,pt.y,pt.size,pt.angle+(.65-pt.alpha)*.42,pt.alpha);
-            return;
-        }
         if (pt.isRing) {
             ctx.save();
             ctx.globalAlpha = Math.max(0, pt.alpha);
@@ -334,6 +330,66 @@ function setFlightButton(showPause) {
     button.setAttribute('aria-label',showPause ? 'Пауза' : 'В главное меню');
     button.classList.toggle('show-pause',showPause);
 }
+const hazardWarnings={
+    laser:'Возьмёшь значок — появится красный дрон. Он стреляет лазером — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
+    ram:'Возьмёшь значок — появится жёлтый дрон. Он идёт на таран — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
+    web:'Паутина задержит тебя. Быстро взмахивай крыльями, чтобы выбраться!',
+    monkey:'Одни обезьянки бросают бананы, другие — камни. Лови бананы, уклоняйся от камней!',
+    cobra:'Кобра создаёт иллюзии. Не всем значкам можно доверять!',
+    crystal:'Подберёшь огонёк — из труб полетят шары. Каждый отнимает полсердца.',
+    water:'Подберёшь каплю — из труб хлынет вода. Струи сносят вниз.',
+    snowjet:'Подберёшь снежинку — из труб пойдёт снег. Он заморозит тебя и ослабит взмахи.'
+};
+let warnedItem=null;
+function placeHazardHint(){
+    const hint=document.getElementById('hazardHint');
+    if(hint.hidden)return;
+    const prompt=hint.parentElement, body=hint.firstElementChild;
+    const scale=prompt.clientWidth/width, h=prompt.clientHeight;
+    const x=(owl.x+4)*scale,y=owl.y*scale;
+    const edge=(warnedItem.x-36)*scale-8;
+    body.style.maxWidth=Math.min(226,Math.max(145,edge-10))+'px';
+    const left=Math.max(8,Math.min(x-25,edge-body.offsetWidth));
+    const below=y-25*scale-15-body.offsetHeight<104;
+    const bottom=below?y+25*scale+15+body.offsetHeight:y-25*scale-15;
+    hint.classList.toggle('below',below);
+    hint.style.left=left+'px';
+    hint.style.top=bottom+'px';
+    body.style.setProperty('--tx',(x-left)+'px');
+    // Выбираем свободное место между верхними таймерами и нижней панелью.
+    const top=Math.min(y-28*scale,bottom-body.offsetHeight);
+    const end=Math.max(y+28*scale,bottom);
+    const iy=warnedItem.y*scale, gap=36*scale+28;
+    const free=t=>(t<top-34 || t>end+34) && Math.abs(iy-t)>gap;
+    let tap=h/2;
+    for(let d=0;d<h;d+=4){
+        const t=[h/2+d,h/2-d].find(v=>v>96 && v<h-146 && free(v));
+        if(t!==undefined){tap=t;break;}
+    }
+    if(!free(tap))tap=end+65<h-145?end+48:top-48;
+    prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
+}
+// Предупреждаем до контакта, когда значок или сама опасность видны целиком.
+function warnHazard(key,source,x,y){
+    if(source.warnChecked || !Object.hasOwn(hazardWarnings,key) || flightHeld || deathFreeze ||
+        waitingFirstTap || !gameActive || tutorialSession || quizActive() || shazamBusy())return;
+    if(x>Math.min(width*.82,width-42))return;
+    source.warnChecked=true;
+    if(x-owl.x<owl.radius+46)return;
+    const p=pfGet();
+    if(!p || p.hazardsSeen?.[key] || (key==='crystal' && p.fireHintSeen))return;
+    holdFlight(true);
+    if(!flightHeld)return;
+    warnedItem={x,y};
+    const hint=document.getElementById('hazardHint');
+    hint.querySelector('span').textContent=formatOwlSpeech(hazardWarnings[key]);
+    hint.hidden=false;
+    hint.parentElement.classList.add('hazard-hint');
+    hint.firstElementChild.classList.add('v');
+    placeHazardHint();
+    p.hazardsSeen={...p.hazardsSeen,[key]:true};
+    pfStore(PF_KEY,p);
+}
 function holdFlight(on) {
     if (flightHeld === on) return;
     if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
@@ -347,6 +403,13 @@ function holdFlight(on) {
     const prompt = document.getElementById('tapToStartMsg');
     prompt.classList.toggle('hidden', !on);
     prompt.classList.toggle('flight-held', on);
+    if(!on && prompt.classList.contains('hazard-hint')){
+        prompt.classList.remove('hazard-hint');
+        const hint=document.getElementById('hazardHint');
+        warnedItem=null;
+        hint.hidden=true;
+        hint.firstElementChild.classList.remove('v');
+    }
     prompt.style.setProperty('--city',CITIES[route.current].color);
     document.getElementById('tapToStartLabel').textContent = on
         ? (touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить')
@@ -364,6 +427,7 @@ function gameLoop(timestamp) {
         if (canvas.__resized && !document.hidden) {
             canvas.__resized = false;
             dtMult = 0;
+            placeHazardHint();
             draw();
         }
         requestAnimationFrame(gameLoop);
@@ -582,7 +646,7 @@ function snapProgressVisuals() {
 
 function resetTopicRun(flight) {
     delete flight.relicLuck;
-    Object.assign(flight, {question:0, rounds:0, turnClock:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0]});
+    Object.assign(flight, {question:0, rounds:0, turnClock:0, run:3, points:FlightScore.restore(), hazard:null, coins:[0,0,0], pathCoins:0});
 }
 
 function startNewQuestKeepScore() {
@@ -605,7 +669,7 @@ function resetEntireGame(opts) {
     const o = opts || {};
     attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = failedTopic = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
     if (o.keepCity) stamina = maxStamina;
-    else { resetRunStamina(); runHelp=restoreRunHelp(); }
+    else { resetRunStamina(); runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null}); }
     sixHeartRun = o.hearts > 0;
     if (sixHeartRun) { maxLives = Math.max(maxLives, 6); lives = o.hearts; }
     else if (o.extraLives > 0) lives = Math.min(maxLives, startLives + o.extraLives);

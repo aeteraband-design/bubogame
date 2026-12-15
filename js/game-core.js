@@ -171,7 +171,7 @@ let height = 0;
 
 let lastTime = 0;
 let dtMult = 1.0;
-const DRONE_COLORS = {laser:'#FF4056', ram:'#FFCB37', thief:'#BB73FF'};
+const DRONE_COLORS = {laser:'#FF4056', ram:'#FFCB37'};
 const FLIGHT_BASE_SPEED = 2.24, FLIGHT_PIPE_STEP = 262;
 let pipeDistanceTracker = 0;
 let viewScale = 1;

@@ -9,9 +9,12 @@ const GOLD_ITEMS={
     sparks:['Взмах «Искры»','Искры','fa-wand-magic-sparkles','#ff9d59','эффект взмаха<br>крыльев'],
     starsGold:['Взмах «Звёзды»','Звёзды','fa-star','#ffe965','эффект взмаха<br>крыльев']
 };
-const GOLD_WEIGHTS={coins150:30000,shield:14000,pass:300,hearts:4000,royal:1000,stamina:9500,
-    bar:120,diamond:1000,coins:15000,pass4:50,sparks:1000,shazam:12000,discTeam:20,
-    bullion:1000,a1:10000,starsGold:1000,passTeam:10};
+// Веса на 100 000 исходов. Доли тестовых призов сохранены.
+const GOLD_WEIGHTS={coins500:60000,pass:300,coins1000:30000,bar:120,pass4:50,
+    coins2000:9500,discTeam:20,passTeam:10};
+function goldMaps(g=goldMonth()){
+    return CITIES.filter(c=>c.topics.every(id=>g.topics.includes(id))).length;
+}
 function goldFresh(){
     return {month:goldStamp(),topics:[],stock:0,spent:0,pending:false,offer:false};
 }
@@ -89,9 +92,9 @@ function goldCalendar(){
     const g=goldMonth(),date=new Date();
     let page=route.current;
     const d=goldDialog(`${goldEmblem('dice')}<h2>Золотые вращения</h2>
-        <div class="gd-summary"><b>${date.toLocaleString('ru',{month:'long'})}</b><span>${g.topics.length} из 24</span></div>
-        <div class="gd-bar"><div style="width:${100*g.topics.length/24}%"></div></div>
-        <p>Пройди тему впервые за месяц и получи золотое вращение. За повторы — обычные.</p>
+        <div class="gd-summary"><b>${date.toLocaleString('ru',{month:'long'})}</b><span>${goldMaps(g)} из ${CITIES.length} карт</span></div>
+        <div class="gd-bar"><div style="width:${100*goldMaps(g)/CITIES.length}%"></div></div>
+        <p>Пройди 4 темы одной карты за месяц. За первые три получишь обычные вращения, за четвёртую — золотое. За повторы — обычные.</p>
         <div class="gd-map"><img alt="">
             <button aria-label="Предыдущая карта"><i class="fa-solid fa-chevron-left"></i></button>
             <div aria-live="polite"></div>
@@ -112,7 +115,7 @@ function goldCalendar(){
         map.querySelector('div').innerHTML=`<small>Карта ${page+1} из ${CITIES.length}</small><b>${c.name}</b>`;
         list.innerHTML=c.topics.map(id=>{
             const t=qzTheme(id),done=g.topics.includes(id),locked=page>route.unlocked||route.pending;
-            const status=done?'Получено':locked?'Закрыто':'Выбрать';
+            const status=done?'Пройдено':locked?'Закрыто':'Выбрать';
             return `<button data-info="${id}" style="--ink:${t.col}" ${locked||done?'disabled':''}>
                 <span class="topic-ring"><i class="fa-solid ${t.icon}"></i></span>
                 <b>${t.name}</b><em class="${done?'got':locked?'locked':''}">${status}
@@ -126,7 +129,7 @@ function goldCalendar(){
         const b=e.target.closest('button');
         if(!b||b.disabled)return;
         if(isFlightPaused && selectedTopic()!==b.dataset.info){
-            const confirm=goldDialog('<h2>Сменить тему?</h2><p>Полёт на паузе завершится. Собранные знаки сохранятся.</p><button class="gd-main">Сменить тему</button>');
+            const confirm=goldDialog('<h2>Сменить тему?</h2><p>Полёт на паузе завершится. Собранные&nbsp;знаки сохранятся.</p><button class="gd-main">Сменить тему</button>');
             confirm.querySelector('.gd-main').onclick=()=>{confirm.close();d.close();chooseCity(page,false,b.dataset.info);};
         }else {d.close();chooseCity(page,false,b.dataset.info);}
     };

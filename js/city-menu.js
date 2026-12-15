@@ -51,7 +51,7 @@ topicChoices.addEventListener('click',e=>{
 });
 function renderTopicChoices(c) {
     const month=goldMonth();
-    document.querySelector('#monthBtn b').textContent=month.topics.length+'/24';
+    document.querySelector('#monthBtn b').textContent=goldMaps(month)+'/'+CITIES.length;
     const key=[route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].rounds+'-'+route.flights[id].best)].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
@@ -62,7 +62,7 @@ function renderTopicChoices(c) {
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
             ${cityStars(f.best,id)}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count"><i class="fa-solid fa-layer-group" aria-label="Туры"></i>
+            <span class="flight-count"><i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>
                 <span class="topic-value"><strong>${f.rounds}</strong>/<span>${ROUND_GOAL}</span></span>
             </span>
             <span class="flight-count"><i class="fa-solid fa-circle-question" aria-label="Вопросы"></i>
@@ -88,7 +88,7 @@ function syncCityMenu() {
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
     if(!hasWonGame && count===TOTAL_THEMES) {
         label.textContent='ЗАВЕРШИТЬ ТЕМУ';
-        sub.textContent='7 ТУРОВ · 70 ВОПРОСОВ';
+        sub.textContent='7 ЗНАЧКОВ ТЕМЫ · 70 ВОПРОСОВ';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
@@ -195,7 +195,7 @@ function renderCities() {
 function syncCityChoice(){
     const hint=document.getElementById('cityHint');
     hint.textContent=route.pending ? 'Заверши получение награды, чтобы продолжить.' :
-        isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы сохранятся.' :
+        isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Значки,\u00a0вопросы и артефакты\u00a0сохранятся.' :
         route.unlocked===CITIES.length-1 ? '' :
         'Пройди одну тему, чтобы открыть\nследующую карту.';
     for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){

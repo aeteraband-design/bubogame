@@ -158,7 +158,7 @@
                         pfXpAdd(PF_XP.tutorial);
                         this.reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins };
                     }
-                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Выбери тему и лови знаки вопроса.' };
+                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Лови значки темы с искрами и знаки вопроса.' };
                 }
             },
             playFinishSound() {
@@ -368,8 +368,7 @@ function startLesson() {
     function showSpeech(text, acknowledge) {
         hideCue();
         const speech = currentNotice ? bubbleText.textContent + ' ' + text : text;
-        const formatted = speech.replace(/(^|[^\p{L}\p{N}_])((?:(?:а|и|в|во|к|ко|с|со|у|о|об|от|до|за|по|из|на|для|без|над|под|при|про)(?: +|\u00a0))+)(?=[«„“"\p{L}\p{N}])/giu,
-            (_, delimiter, words) => delimiter + words.replace(/ +/g, '\u00a0'));
+        const formatted = formatOwlSpeech(speech);
         if (currentNotice) {
             bubbleText.textContent = formatted;
             if (acknowledge) currentNotice.acknowledge = acknowledge;

@@ -98,7 +98,7 @@ function showCityResult() {
             <b>${pfFmt(total)}</b><span>очков</span><i class="fa-solid fa-circle-info"></i>
         </button>
         <div class="win-gains">
-          ${stat('fa-layer-group',f.rounds+'<small>/'+ROUND_GOAL+'</small>','Туры','var(--pale)')}
+          ${stat('fa-layer-group',f.rounds+'<small>/'+ROUND_GOAL+'</small>','Значки','var(--pale)')}
           ${stat('fa-circle-question',f.question+'<small>/'+FLIGHT_GOAL+'</small>','Вопросы','var(--pale)')}
           ${stat('fa-coins','+'+coins,'Монеты','#ffda72')}
           ${stat('fa-graduation-cap','+'+xp,'Опыт','#8ee7ff')}
@@ -107,8 +107,8 @@ function showCityResult() {
     notice.innerHTML='<div class="win-quiz" role="status"></div>';
     renderWinQuiz(notice.firstElementChild,id,f.wins===1&&!route.previousTopics.includes(id));
     if(flightRelics.length){
-        notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть коллекцию, собрано ${relicCount(f)} из 7">
-          <span><i class="fa-solid fa-gem"></i> Коллекция <b>${relicCount(f)}/7</b><i class="fa-solid fa-chevron-right"></i></span>
+        notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть артефакты, собрано ${relicCount(f)} из 7">
+          <span><i class="fa-solid fa-gem"></i> Артефакты <b>${relicCount(f)}/7</b><i class="fa-solid fa-chevron-right"></i></span>
           ${relicTint("finishTint",meta)}<span class="win-pieces">${flightRelics.map(([name],j)=>`<canvas width="96" height="96" aria-label="${name}" class="${f.relics&(1<<j)?'found':''}"></canvas>`).join('')}</span>
         </button>`);
         const open=notice.querySelector('.win-collection');
@@ -235,7 +235,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             ${bonuses.map((v,i)=>row(v,extra[i])).join('')}
             <details class="map-overview">
                 <summary><i class="fa-solid fa-map"></i>${c.name} <b>${fmt(city.total)} <span>/ ${fmt(c.topics.length*max)}</span></b><i class="fa-solid fa-chevron-down"></i></summary>
-                <p>Звёзды карты — ${city.stars} из 12. В общий счёт идут рекорды четырёх тем. Лучший результат в теме «${topic}» — ${fmt(f.bestScore)} очков.</p>
+                <p>Звёзды карты — ${city.stars} из 12. За 12 звёзд откроется новый образ совы. За 4 коллекции артефактов — отдельная награда. В общий счёт идут рекорды четырёх тем. Лучший результат в теме «${topic}» — ${fmt(f.bestScore)} очков.</p>
             </details>
         </div>
         <div class="sheet-footer"><button id="backScore"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;

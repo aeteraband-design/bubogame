@@ -53,7 +53,7 @@ const BuboStorage = (() => {
     // гардероб и настройки не зависят от поколения кампании.
     const campaignKeys = new Set([
         'bubo_prog', 'bubo_stats', 'bubo_inv', 'bubo_achievements', 'bubo_award_notice',
-        'bubo_coins', 'bubo_attempt_offer', 'bubo_shop_pending', 'bubo_shop_earn_hidden',
+        'bubo_coins', 'bubo_attempt_offer', 'bubo_shop_stock', 'bubo_shop_pending', 'bubo_shop_earn_hidden',
         'bubo_last_prize', 'bubo_first_game_done', 'bubo_wx', 'bubo_quiz_day10',
         'bubo_quiz_collection', 'bubo_quiz_seen', 'bubo_quiz_mix', 'bubo_quiz_lvl',
         'bubo_quiz_prog', 'bubo_quiz_sub', 'bubo_quiz_theme', 'bubo_quiz_lv5'

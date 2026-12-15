@@ -102,55 +102,49 @@ function triggerMaxStaminaUp() {
 
 // Плашки полёта живут только вместе с игровыми индикаторами.
 // В частности, отложенная награда за уровень может прийти уже в меню.
-function showFlightBanner(text, icon, color) {
-    if (!document.getElementById('topHud')?.offsetParent ||
-        document.querySelector('#profModal:not(.hidden), #quizModal:not(.hidden), #gameOverModal:not(.hidden), #rouletteModal:not(.hidden)')) return;
-    showGoldBanner(text, icon, color);
+function flightHudVisible() {
+    return document.getElementById('topHud')?.offsetParent &&
+        !document.querySelector('#profModal:not(.hidden), #quizModal:not(.hidden), #gameOverModal:not(.hidden), #rouletteModal:not(.hidden), #winModal:not(.hidden)');
+}
+const flightCues=[];
+let flightCueTimer;
+function showFlightCue(event) {
+    if (!flightHudVisible()) return;
+    flightCues.push(event);
+    if (!flightCueTimer) nextFlightCue();
+}
+function nextFlightCue() {
+    flightCueTimer=null;
+    if (!flightCues.length) return;
+    if (!flightHudVisible()) { flightCues.length=0; return; }
+    const {title,detail,icon,color,paint,duration=2400}=flightCues.shift();
+    const cue=document.getElementById('flightCue');
+    const canvas=cue.querySelector('canvas'), symbol=cue.querySelector('i');
+    canvas.hidden=!paint;
+    symbol.hidden=!!paint;
+    if (paint) paint(canvas);
+    else symbol.className='fa-solid '+icon;
+    cue.style.setProperty('--accent',color);
+    cue.querySelector('strong').textContent=title;
+    cue.querySelector('span').textContent=detail;
+    cue.classList.add('visible');
+    flightCueTimer=setTimeout(()=>{
+        cue.classList.remove('visible');
+        flightCueTimer=setTimeout(nextFlightCue,240);
+    },duration);
 }
 function clearBonusBanners() {
-    fxLayer?.querySelectorAll('.bonus-tag').forEach(el => el.remove());
+    clearTimeout(flightCueTimer);
+    flightCueTimer=null;
+    flightCues.length=0;
+    document.getElementById('flightCue').classList.remove('visible');
+    fxLayer?.querySelector('.coin-pickup')?.remove();
 }
 
-// Золотая плашка с билетиком и надписью в одну строку: вспыхивает, разлетаются звёздочки, и она тает
-function showGoldBanner(text, icon, color) {
-    if (!fxLayer) return;
-    const c = color || '#FFC53D';
-    // уведомление о бонусе — в верхнем углу напротив таймеров (там, где пауза): жизни слева — справа, и наоборот
-    const right = document.documentElement.classList.contains('hud-ll');
-    const el = document.createElement('div');
-    // у каждого вида бонуса свой лёгкий эффект: монеты — блеск и искорки, попытка — оборот стрелки, сила — мягкая пульсация
-    const kind = icon === 'fa-coins' ? 'bt-coin' : icon === 'fa-rotate-right' ? 'bt-att' : (icon === 'fa-feather-pointed' ? 'bt-stam' : 'bt-gen');
-    el.className = 'bonus-tag ' + kind + ' ' + (right ? 'on-right' : 'on-left');
-    el.style.setProperty('--c', c);
-    el.style.setProperty('--bx', (right ? 18 : -18) + 'px');
-    el.innerHTML = `<i class="fa-solid ${icon} bt-ic"></i><span class="bt-tx">${/^[+\d]/.test(text) ? text.toLowerCase() : sentenceCase(text)}</span>`
-        + '<b class="bt-sp" style="left:5px;top:2px;--d:.3s">✦</b><b class="bt-sp" style="left:22px;top:20px;--d:.8s">✦</b>'
-        + (kind === 'bt-coin' ? '<b class="bt-sp" style="left:70%;top:8%;--d:1.1s">✦</b>' : '');   // звёздочки поблёскивают у иконки, как у монет в меню
-    try {
-        const fr = fxLayer.getBoundingClientRect(), uz = uiFx();   // масштаб — как у таймеров
-        const th = document.getElementById('topHud'), bb = document.getElementById('buffBar');
-        let top = 56 * uz;
-        if (bb && bb.offsetParent) top = bb.getBoundingClientRect().top - fr.top;
-        else if (th && th.offsetParent) top = th.getBoundingClientRect().bottom - fr.top + 8 * uz;
-        const side = right ? 'on-right' : 'on-left';
-        const stack = () => {
-            let y = top;
-            for (const tag of fxLayer.querySelectorAll('.bonus-tag.' + side)) {
-                tag.style.top = y + 'px';
-                y += (tag.offsetHeight + 4) * uz;
-            }
-        };
-        el.style.transition = 'top .18s ease-out';
-        fxLayer.appendChild(el);
-        stack();
-        setTimeout(() => { if (el.isConnected) { el.remove(); stack(); } }, 2700);
-        el.style[right ? 'right' : 'left'] = (14 * uz) + 'px';
-    } catch (e) { el.remove(); }
-}
-function showAttemptBanner(n) {
+function showAttemptBanner() {
     AudioFX.playAttemptBonus();
     Haptics.powerup();
-    showGoldBanner(n > 1 ? `+${n} ПОПЫТКИ` : '+1 ПОПЫТКА', 'fa-rotate-right');
+    showFlightCue({title:'Ещё одна попытка!',detail:'В запасе · '+attempts,icon:'fa-rotate-right',color:'#FFAC55'});
 }
 
 function triggerDiffLevelUp(info) {
@@ -267,7 +261,7 @@ function layoutHintTag(tag, sx, sy, isBonus, toTimer, targetType) {
     const cw = container.clientWidth, nowT = performance.now();
     const gap = 4 * z;
     // Подсказка остаётся в стопке до начала перелёта в таймер.
-    window.__tags = (window.__tags || []).filter(q => q.el.parentNode && nowT - q.t < (q.timer ? 510 : 700));
+    window.__tags = (window.__tags || []).filter(q => q.el.parentNode && nowT - q.t < (q.timer ? 510 : q.el.classList.contains("coin-pickup") ? 1200 : 700));
     const grp = window.__tags.filter(q => Math.abs(q.ax - sx) < 90 && Math.abs(q.ay - sy) < 90);
     const rec = { el: tag, t: nowT, ax: sx, ay: sy, bonus: isBonus, timer: toTimer, tgt: targetType };
     window.__tags.push(rec);
@@ -315,12 +309,16 @@ function layoutHintTag(tag, sx, sy, isBonus, toTimer, targetType) {
         }
     } catch (e) {}
     if (top < 8) top = 8;
-    // не налезаем на таймеры эффектов справа (по итоговому месту столбика): если пересекаемся — сдвигаем столбик левее таймеров
+    // Обходим таймеры с внутренней стороны экрана при любом расположении панели.
     try {
         const cr = container.getBoundingClientRect(), bot = top + totalH;
         const tags = [...document.querySelectorAll('#buffBar .buff-tag')].map(t => t.getBoundingClientRect()).filter(r => r.width > 0);
         const hit = tags.filter(r => (r.left - cr.left) < left + maxW + 4 && (r.right - cr.left) > left - 4 && (r.bottom - cr.top) > top - 4 && (r.top - cr.top) < bot + 4);
-        if (hit.length) left = Math.min(left, Math.min(...hit.map(r => r.left - cr.left)) - 6 - maxW);
+        if (hit.length) {
+            const edgeL=Math.min(...hit.map(r=>r.left-cr.left));
+            const edgeR=Math.max(...hit.map(r=>r.right-cr.left));
+            left=edgeL+edgeR<cw ? edgeR+8 : edgeL-8-maxW;
+        }
         left = Math.max(8, Math.min(left, cw - maxW - 8));
     } catch (e) {}
     let y = top;
@@ -391,7 +389,7 @@ function findArrivalTarget(targetType) {
     let isThemeBadge = false;
 
     // Шарик летит ровно в иконку: вопрос — в значок вопроса, силы/перо — в значок пера, жизнь — в то сердечко, которое наполняется,
-    // тур — в стопку, артефакт — в кристалл рядом со счётчиком.
+    // значок темы — в стопку, артефакт — в кристалл рядом со счётчиком.
     if (targetType === 'stamina') {
         targetElem = document.getElementById('staminaIcon') || document.getElementById('staminaBadge');
     } else if (targetType === 'heart') {
@@ -437,8 +435,21 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
     }
 
     if (textLabel) {
+        const coin=faIcon==='fa-coins' && targetType==='other';
+        if (coin) {
+            const previous=fxLayer.querySelector('.coin-pickup');
+            if (previous) {
+                textLabel='+'+(Number(textLabel)+Number(previous.dataset.amount));
+                previous.remove();
+            }
+        }
         const tag = document.createElement('div');
         tag.className = 'fly-label-tag text-[10px] font-black py-0.5 rounded-xl shadow-lg flex items-center border';
+        if (coin) {
+            tag.classList.add('coin-pickup');
+            tag.dataset.amount=textLabel;
+            tag.style.animationDuration='1.5s';
+        }
         tag.style.padding = '3px 6px 3px 6px';
         tag.style.gap = '3px';
         tag.style.left = `${Math.min(container.clientWidth - 95, Math.max(12, startX - 45))}px`;
@@ -464,7 +475,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         } else if (bKey) sendTagToTimer(tag, bKey);
         setTimeout(() => {
             if (!tag.__toTimer && tag.parentNode) tag.parentNode.removeChild(tag);
-        }, 880);
+        }, coin ? 1500 : 880);
     }
 
     if (targetType === 'other' || !targetType) return;
@@ -992,7 +1003,7 @@ function spawnPipe(startX) {
             const extra=fillFlightGap();
             if (extra) spawnPipeItem(pipe,extra);
         }
-        recordPickup(pipe.pickup?.type || null);
+        recordPickup(pipe.pickup?.type || null, pipe.pickup?.pathCoin);
     }
 }
 
@@ -1019,7 +1030,7 @@ function pickupAllowed(type) {
 }
 
 // Учитываем реальный проём после добавления событий карты, включая пустые.
-function recordPickup(type) {
+function recordPickup(type,pathCoin=false) {
     const h = pickupHistory;
     h.recent.unshift(type);
     if (h.recent.length > APPLE_GAP) h.recent.pop();
@@ -1037,7 +1048,8 @@ function recordPickup(type) {
     if (type === 'speedup') lastSpeedSpawnTime = frame;
     if (type === 'slowmo') lastSlowSpawnTime = frame;
     if (type === 'shield') lastShieldSpawnTime = frame;
-    if (type === 'coin') collected.coins[Math.floor(getDifficultyIndex()/2)]++;
+    if (pathCoin) collected.pathCoins++;
+    else if (type === 'coin') collected.coins[Math.floor(getDifficultyIndex()/2)]++;
     if (type && type === crystalPending) crystalPending = false;
 }
 
@@ -1123,6 +1135,10 @@ function rollPipeItemType() {
 
     if (!pendingFeather && infiniteStaminaTime<=0 && stamina<60 &&
         pickupAllowed('stamina') && Math.random() < (stamina<40 ? .4 : .10)) return 'stamina';
+    // Даём шанс подобрать пятёрку после 2, 6, …, 66 знаков, с запасом до финиша.
+    // Цели полёта, срочное лечение и перья проверены выше.
+    if (collected.pathCoins<PATH_COIN_LIMIT && collected.question>=2+4*collected.pathCoins &&
+        pickupAllowed('coin')) return 'pathCoin';
     const specials=availableSpecials(lv);
     if (!specialKeys.includes(lastSpawnedItemType)) {
         const hit = specials.find(s=>s.since>=s.gap && pickupAllowed(s.t) && Math.random()<s.p);
@@ -1145,8 +1161,9 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if (PIPE_HAZARDS.includes(itemType) && !cityPipesActive()) return;
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     const tokenRadius = 26;
-    let coinVal = 0; if (itemType === 'coin') { let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {} coinVal = COIN_PATH_VALUES[Math.max(0, Math.min(5, lv))]; }
-
+    const pathCoin=itemType==='pathCoin';
+    if (pathCoin) itemType='coin';
+    const coinVal=pathCoin ? 5 : itemType==='coin' ? COIN_PATH_VALUES[getDifficultyIndex()] : 0;
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
@@ -1157,7 +1174,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     } else {
         items.push({
             x: px + pipeWidth / 2, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
-            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
+            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal, pathCoin
         });
     }
     if (!tutorialSession) pipe.pickup=items[items.length-1];
@@ -1199,7 +1216,11 @@ function createTapRipple(clientX, clientY) {
 
 function handleTap(e) {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap()) return;
-    if (flightHeld) holdFlight(false);
+    if (flightHeld) {
+        const reading=!document.getElementById('hazardHint').hidden;
+        holdFlight(false);
+        if(reading){AudioFX.resume();return;}
+    }
     AudioFX.resume();
     if (e && e.clientX && e.clientY) {
         createTapRipple(e.clientX, e.clientY);

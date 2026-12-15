@@ -1,57 +1,5 @@
-// Уже выбранные цвета взмаха продолжают работать у прежних владельцев.
-const DEFAULT_FLAP_COLORS = ['#A855F7','#C084FC','#E9D5FF','#782CE9'];
-const LEGACY_FLAP_COLORS = new Map([
-    ['sparks',['#ffea8c','#ff9217','#fff8dc','#ff6039']],
-    ['starsGold',['#fff799','#ffbe27','#fff5ba','#ffdc41']],
-    ['mint', ['#36FFCE','#1DE6FF','#E4FDFF','#17B7BC']],
-    ['rose', ['#F95AB9','#FF94C5','#FFF4FB','#E554FF']],
-    ['comet',['#FFFFB2','#FFC442','#FFF7DC','#FF8B25']]
-]);
-let flapColors = DEFAULT_FLAP_COLORS;
-function syncFlapColors(p) {
-    const id = p?.look?.trail;
-    flapColors = (p?.ownedLooks?.includes(id) && LEGACY_FLAP_COLORS.get(id)) || DEFAULT_FLAP_COLORS;
-}
+const flapColors = ['#A855F7','#C084FC','#E9D5FF','#782CE9'];
 
-const flapSprites=new Map();
-function flapLayout(effect){
-    return effect==='starsGold'
-        ? [[-5,-2,7,-.32],[6,5,4.6,.33],[7,-7,3,.18],[-9,7,1.8,.4]]
-        : [[-4,-2,9,.26],[7,4,5.6,.24],[8,-7,2.4,.28],[-10,7,2.8,.22]];
-}
-function flapSprite(effect,plumage){
-    const key=effect+':'+plumage?.id;
-    if(flapSprites.has(key))return flapSprites.get(key);
-    const c=document.createElement('canvas');
-    c.width=c.height=128;
-    const g=c.getContext('2d'),colors=plumage?.colors||['#fff','#d680ff','#9f43ff'];
-    g.translate(64,64);
-    const fill=g.createLinearGradient(-12,-38,12,42);
-    fill.addColorStop(0,'#fff');fill.addColorStop(.4,colors[0]);
-    fill.addColorStop(.72,colors[1]);fill.addColorStop(1,colors[2]);
-    g.beginPath();
-    if(effect==='starsGold'){
-        for(let i=0;i<10;i++){
-            const r=i%2?23:46,a=i*Math.PI/5;
-            g.lineTo(Math.sin(a)*r,-Math.cos(a)*r);
-        }
-    }else{
-        g.moveTo(0,-47);
-        for(let i=0;i<2;i++){
-            g.quadraticCurveTo(5,-6,36,0);g.quadraticCurveTo(5,6,0,47);
-            g.rotate(Math.PI);
-        }
-    }
-    g.closePath();g.lineWidth=5;g.lineJoin='round';g.strokeStyle='#fff9dc';
-    g.shadowColor=colors[1];g.shadowBlur=12;g.stroke();g.shadowBlur=0;
-    g.fillStyle=fill;g.fill();
-    g.fillStyle='white';g.beginPath();g.ellipse(-5,-9,4,9,.6,0,Math.PI*2);g.fill();
-    flapSprites.set(key,c);return c;
-}
-function drawFlapGlyph(g,sprite,x,y,r,angle,alpha){
-    g.save();g.translate(x,y);g.rotate(angle);g.globalAlpha*=alpha;
-    g.drawImage(sprite,-r*1.5,-r*1.5,3*r,3*r);g.restore();
-}
 function spawnFlapParticles(x, y, flapKind, list) {
     if (flapKind) {
         // 'both' — замёрзшая и пьяная одновременно: вылетают и снежинки, и пузырьки (по 3 каждого)
@@ -63,15 +11,6 @@ function spawnFlapParticles(x, y, flapKind, list) {
                     size: kd === 'snow' ? (3.4 + Math.random() * 2.8) : (2.4 + Math.random() * 2.8), grow: kd === 'bubble' ? 0.02 : 0,   // крупнее и разного размера
                     angle: Math.random() * Math.PI, vAngle: (Math.random() - 0.5) * 0.12 });
             }
-        }
-        return;
-    }
-    const effect=owlLook.trail?.id;
-    if(effect==='sparks'||effect==='starsGold'){
-        const sprite=flapSprite(effect,owlLook.plumage);
-        for(const [dx,dy,size,angle] of flapLayout(effect)){
-            list.push({sprite,x:x-16,y:y+9,vx:-1.6+dx*.115,vy:.6+dy*.105,
-                size:size*1.1,angle,alpha:1,decay:.045,grow:-.06});
         }
         return;
     }

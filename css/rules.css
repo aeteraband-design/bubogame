@@ -67,7 +67,7 @@
 #shWin,#pfWin {--ru-offset:-8px}
 #rlWin {--ru-offset:2px}
 /* Единый масштаб содержимого без изменения размеров окна и кнопки закрытия. */
-#rlWin :is(.ru-head,.ru-nav,.ru-pane,.ru-btns){zoom:.90}
+#rlWin :is(.ru-nav,.ru-pane){zoom:.90}
 #rlWin .ru-nav.pinned::before {inset:-21px -14px -24px;background:linear-gradient(#1d0936 calc(100% - 21px),transparent)}
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav {position:sticky;top:var(--ru-offset,0px);z-index:6;min-width:0;flex:none;background:transparent}
 :is(#pfWin .pf-pane,#shWin .sh-grid) .ru-nav{top:calc(var(--ru-offset) + 41px);z-index:5}
@@ -100,20 +100,17 @@
 }
 #rulesModal > #rlWin {padding:12px 14px 15px;gap:12px;scroll-padding-top:68px}
 #rlWin .ru-head {gap:8px}
-/* На коротких экранах для текста остаётся вся высота под вкладками. */
-@media(min-height:760px) {
-    #rulesModal > #rlWin {scroll-padding-bottom:74px}
-    #rlWin .ru-btns {
-        position:sticky;bottom:-15px;z-index:5;isolation:isolate;
-        margin:0 -14px -15px;padding:0 14px 15px;
-    }
-    #rlWin .ru-btns::before {
-        content:"";position:absolute;inset:-22px 0 -2px;z-index:-1;pointer-events:none;
-        background:linear-gradient(transparent,#210d39 17px,#260f41);
-        opacity:0;transition:opacity .18s ease;
-    }
-    #rlWin.has-more-below .ru-btns::before {opacity:1}
+#rulesModal > #rlWin {scroll-padding-bottom:74px}
+#rlWin .ru-btns {
+    position:sticky;bottom:-15px;z-index:5;isolation:isolate;
+    margin:0 -14px -15px;padding:0 14px 15px;
 }
+#rlWin .ru-btns::before {
+    content:"";position:absolute;inset:-22px 0 -2px;z-index:-1;pointer-events:none;
+    background:linear-gradient(transparent,#210d39 17px,#260f41);
+    opacity:0;transition:opacity .18s ease;
+}
+#rlWin.has-more-below .ru-btns::before {opacity:1}
 #rlWin .ru-pane {
     display:grid;grid-template-columns:minmax(0,1fr);gap:20px;
     font:500 16.5px/1.42 Onest,sans-serif;color:#eee5ff;overflow-wrap:anywhere;
@@ -143,7 +140,7 @@
 }
 #rlWin .ru-target h2,#rlWin .ru-section h3 {
     display:flex;align-items:center;gap:11px;margin:0 0 6px;
-    font-size:19.5px;line-height:1.24;font-weight:850;color:var(--tone);text-wrap:balance;
+    font-size:19.5px;line-height:1.24;font-weight:850;color:var(--tone);text-wrap-style:auto;
 }
 #rlWin .ru-target h2 {font-size:21px;margin-bottom:8px}
 #rlWin .ru-target p:first-of-type {color:#fff;font-size:18px;line-height:1.3;font-weight:800}
@@ -203,7 +200,7 @@
 #rlWin details[open] summary {color:#ffcf80}
 
 #rlWin .ru-btns .ru-btn.sec {font-size:13px;letter-spacing:0;padding:10px 3px;min-height:46px;gap:5px}
-@media(max-width:365px){
+@media(max-width:319px){
     #rlWin .ru-pane {font-size:17.5px}
     #rlWin .ru-hint p b {font-size:18.5px}
     #rlWin .ru-hint {gap:10px}

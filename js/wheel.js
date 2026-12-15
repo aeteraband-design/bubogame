@@ -18,9 +18,18 @@ const RL_PRIZES = {
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 4400, card: '+1', cardSub: 'жизнь',
                title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
-    coins100:rwCoins(100,19000),
-    coins150:rwCoins(150,17000),
+    coins100:rwCoins(100,13000),
+    coins150:rwCoins(150,11000),
     coins:rwCoins(300,6000),
+    coins500:rwCoins(500,0),
+    coins1000:rwCoins(1000,0),
+    coins2000:rwCoins(2000,0),
+    wings:{icon:'fa-feather',col:'#69DEFF',w:4000,card:'Лёгкие',cardSub:'крылья',title:'ЛЁГКИЕ КРЫЛЬЯ',sub:'Помощь',
+        desc:'Сова тратит на 20% меньше сил до потери попытки.'},
+    seeker:{icon:'fa-compass',col:'#FFC652',w:4000,card:'Искатель',cardSub:'сокровищ',title:'ИСКАТЕЛЬ СОКРОВИЩ',sub:'Помощь',
+        desc:'Шанс встретить недостающий артефакт удвоится до потери попытки или сбора коллекции.'},
+    breath:{icon:'fa-heart-pulse',col:'#FF89AC',w:4000,card:'Второе',cardSub:'дыхание',title:'ВТОРОЕ ДЫХАНИЕ',sub:'Помощь',
+        desc:'На паузе зайди через домик в лавку. Все сердца бесплатно.'},
     shield:rwStock('shield','Щит','fa-shield-halved','#4ADE80',12000),
     speed:rwStock('speed','Ускорение','fa-bolt','#FACC15',5000),
     slow:rwStock('slow','Замедление','fa-hourglass-half','#38BDF8',6000),
@@ -59,8 +68,8 @@ function rwMode(gold){
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
-        (route.gold.offer?'Новое вращение за финиш.\nВращения в запасе не потратятся.':'За первый финиш в теме за месяц или из лавки.\nПроходки и сертификаты тестовые.'):
-        'За повторные финиши в этом месяце.\nЗдесь только игровые бонусы.';
+        (route.gold.offer?'Новое вращение за финиш.\nВращения в запасе не потратятся.':'За все 4 темы карты за месяц.\nПроходки и сертификаты тестовые.'):
+        'За первые 3 темы карты и повторные финиши.\nЗдесь только игровые бонусы.';
     rwBuildWheel();
     rwUpdateUI();
 }
@@ -93,6 +102,7 @@ function rwAvailablePrize(key) {
     if (key === 'hearts' && !canGrantSixHearts()) return 'coins';
     if (key === 'a1' && attempts>=99) return 'coins';
     if (key === 'stamina' && maxStamina>=200) return 'coins150';
+    if (key==='wings' && runHelp.wings || key==='seeker' && runHelp.seeker || key==='breath' && runHelp.breath) return 'coins';
     if (p.inv && invCount(p.inv)>=INV_MAX) {
         return key==='shazam' ? 'coins' : key==='shield' ? 'coins150' : 'coins100';
     }
@@ -104,33 +114,38 @@ function rwPickPrize() {
     for(const [key,weight] of Object.entries(weights)){
         r-=weight;
         if(r>=0)continue;
-        if(rw.gold && ((rwPhysical(key)&&!goldRemaining(key)) || (RL_PRIZES[key].look&&pfGet()?.ownedLooks?.includes(key))))return 'coins';
+        if(rw.gold && rwPhysical(key) && !goldRemaining(key))return 'coins500';
         return rwAvailablePrize(key);
     }
-    return rw.gold?'coins':'coins100';
+    return rw.gold?'coins500':'coins100';
 }
 const rwDetails = {
+    wings:'Расход сил ниже на 20% до потери попытки.',
+    seeker:'Недостающие артефакты встречаются вдвое чаще.',
+    breath:'На паузе зайди через домик в лавку. Все сердца бесплатно.',
+    coins500:'500 монет на покупки в лавке и развитие навыков.',
+    coins1000:'1 000 монет на покупки в лавке и развитие навыков.',
+    coins2000:'2 000 монет на покупки в лавке и развитие навыков.',
     royal:'Корона останется в гардеробе. Надень её через «Сова» → «Гардероб».',
     diamond:'Выбери алмазное оперение на вкладке «Сова». Оно останется в гардеробе.',
     bullion:'В гардеробе можно надеть очки в золотой оправе.',
-    sparks:'Включи «Искры» на вкладке «Сова». При взмахе крыльев за совой полетят искры.',
-    starsGold:'Выбери «Звёзды» на вкладке «Сова». При взмахе крыльев появятся звёздочки.',
+
     bar:'Сертификат в бар на 1000 ₽.',
     pass:'Вход на квиз для одного игрока.',
     pass4:'Вход на квиз для четырёх игроков.',
     passTeam:'Вход на квиз для всей команды.',
     discTeam:'Скидка 50% на квиз для всей команды.',
-    shield:'Удар о трубу отбросит сову, но сердца останутся целы.',
+    shield:'При ударе о трубу щит защитит сердца.',
     speed:'Лети на 30% быстрее. Между трубами станет больше места.',
     slow:'Замедли полёт на 30%, чтобы точнее пройти узкий просвет.',
     shazam:'Пролетай сквозь трубы и притягивай значки на двойной скорости.',
-    life:'Восстанови одно сердце и продолжай полёт с запасом.',
-    hearts:'Начни с шестью сердцами. Остаток перейдёт на следующую карту.',
+    life:'Верни одно сердце.',
+    hearts:'6 полных сердец до потери попытки.',
     stamina:'Полный запас сил и ещё 20 до конца попытки.',
     a1:'Если разобьёшься, сможешь ещё раз взлететь сегодня.',
-    coins100:'Хватит на ускорение или замедление. Останется ещё 25 монет.',
-    coins150:'Из 150 монет можно потратить 120 на щит в лавке. Останется ещё 30.',
-    coins:'Из 300 монет можно потратить 240 на ШАЗАМ в лавке. Останется ещё 60.'
+    coins100:'Хватит на ускорение или замедление.',
+    coins150:'Хватит на щит. Останется 30 монет.',
+    coins:'Хватит на ШАЗАМ. Останется 60 монет.'
 };
 function rwCardInner(k) {
     const p = RL_PRIZES[k];
@@ -295,7 +310,7 @@ function openRoulette(opts) {
     m.classList.remove('hidden');
     if (AudioFX.mode !== 'victory') AudioFX.setMode('victory', { fade: true });   // в рулетке — её музыка (и когда зашли из меню)
     rw.finishCity=opts?.finishCity ?? null;
-    rwMode(route.draw ? !!route.draw.gold : route.pending ? route.gold.pending : opts?.gold ?? (goldCount()>0||!rouletteSpins));
+    rwMode(route.draw ? !!route.draw.gold : route.pending ? route.gold.pending : opts?.gold ?? false);
     rw.wave = null; rw.nextWave = performance.now() + 2500;
     if (!rw.pos) rw.pos = Math.random() * RL_PATTERN.length * rw.pitch;
     rwEl('rwWindow').inert=false;
@@ -389,6 +404,8 @@ const rwTitles = {
     pass:'Проходка на квиз для 1 человека', pass4:'Проходка на квиз для 4 человек', passTeam:'Проходка на всю команду',
     bar:'Сертификат в бар', discTeam:'Скидка для команды', life:'+1 жизнь', hearts:'6 жизней',
     shield:'Щит', speed:'Ускорение', slow:'Замедление', shazam:'ШАЗАМ',
+    wings:'Лёгкие крылья',seeker:'Искатель сокровищ',breath:'Второе дыхание',
+    coins500:'500 монет',coins1000:'1 000 монет',coins2000:'2 000 монет',
     coins100:'100 монет', coins150:'150 монет', coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
 };
 function rwDate(at) {
@@ -468,6 +485,8 @@ function claimRoulettePrize() {
     if (p.attempts && !gameActive) checkDailyReset();
     if (p.attempts) { attempts = Math.min(99,attempts+p.attempts); zeroDay=failedTopic=''; updateAttemptsHUD(); }
     if (p.inv) invAdd(p.inv);
+    if (key==='wings' || key==='seeker') runHelp[key]=true;
+    if (key==='breath') runHelp.breath='ready';
     if (p.extraSpin) rouletteSpins += p.extraSpin;
     if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
     if (key === 'hearts' || key === 'life') {
@@ -588,7 +607,7 @@ function triggerVictory() {
 }
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
-    const n = finishIsGold ? goldCount() : rouletteSpins, btn = rwEl('vicSpinBtn');
+    const n = finishIsGold ? (route.gold.offer?1:goldCount()) : rouletteSpins, btn = rwEl('vicSpinBtn');
     rwEl('vicHomeBtn').querySelector('span').textContent=route.gold.offer?'В МЕНЮ · ЗАПАС ПОЛОН':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНЕНО';
     rwEl('vicSpinLabel').innerText = finishIsGold?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
     if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
@@ -609,6 +628,7 @@ function vicConfetti(on) {
     }
 }
 function openVictoryModal() {
+    clearBonusBanners();
     const m = rwEl('winModal'); if (!m) return;
     m.classList.remove('hidden');
     vicUpdate(); vicConfetti(true);
@@ -625,7 +645,7 @@ function closeVictoryModal() {
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };
     on('vicSpinBtn', () => {
-        if ((finishIsGold ? goldCount() : rouletteSpins)<=0) return;
+        if ((finishIsGold ? (route.gold.offer?1:goldCount()) : rouletteSpins)<=0) return;
         closeVictoryModal();
         openRoulette({gold:finishIsGold,finishCity:CITIES[route.current].id});
     });

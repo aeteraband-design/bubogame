@@ -153,7 +153,7 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 #pfWin .pf-ptschip{display:inline-flex;align-items:center;gap:4px;padding:0;min-height:28px;font-size:11.5px;line-height:1.15;font-weight:800;cursor:pointer;color:white;background:none;border:0}
 #pfWin .pf-ptschip:before{content:'';height:3px;width:3px;background:currentColor;opacity:.46;border-radius:50%;margin-right:3px}
 #pfWin .pf-ptschip i{color:var(--pfL)}
-@media(max-width:365px){
+@media(max-width:319px){
     #pfWin .pf-hav{flex-basis:90px;width:90px;height:90px}
     #pfWin .pf-lvrow{gap:5px}
     #pfWin .pf-lvl,#pfWin .pf-xpn{font-size:10px}
@@ -175,6 +175,7 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 .pf-card > i { flex: 0 0 auto; font-size: 17px; color: var(--c); filter: drop-shadow(0 0 5px color-mix(in srgb, var(--c) 60%, transparent)); }
 .pf-card .pf-cv { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .pf-card .pf-cv b { font-weight: 900; font-size: 15px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media(max-width:319px){.pf-card:has(.fa-bolt) .pf-cv span{white-space:normal}}
 .pf-card .pf-cv span { font-weight: 700; font-size: 10px; line-height: 1.1; color: var(--pf-caption,rgba(221, 214, 254, .72)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pf-card .pf-plus { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 9px; display: flex; align-items: center; justify-content: center; cursor: pointer;
     font-size: 11px; color: #fff; background: color-mix(in srgb, var(--c) 35%, var(--pf-card,rgba(20, 3, 38, .6))); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
@@ -254,11 +255,11 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 .pf-meta { font-weight: 600; font-size: 11px; color: var(--pf-caption,rgba(221, 214, 254, .6)); text-align: center; }
 
 /* нижние кнопки окна профиля */
-#pfWin .pf-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+#pfWin .pf-foot { display: grid; grid-auto-flow:column; grid-auto-columns:1fr; gap: 8px; margin-top: 2px; }
 #pfWin .pf-fb { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px 8px; border-radius: 16px; cursor: pointer;
     font: 900 11.5px/1 Onest, sans-serif; letter-spacing: .05em; color: #fff; background: var(--pf-action,rgba(45, 14, 82, .9)); border: 1px solid var(--pf-outline,rgba(168, 85, 247, .5)); }
-#pfWin .pf-fb i { color: #FE7600; }
-#pfWin .pf-fb.st i { color: #A855F7; }
+#pfWin .pf-fb i { width:14px; text-align:center; font-size:13px; color: #FE7600; }
+#pfWin .pf-fb.st i { color: #c792ff; }
 #pfWin .pf-fb:active { transform: scale(.97); }
 
 /* ---- новый уровень в главном меню: карточка сверху ---- */
@@ -299,7 +300,7 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 .sk-rk { position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%); padding: 2px 6px; border-radius: 7px; font: 900 9.5px/1.1 Onest, sans-serif; color: #fff; white-space: nowrap;
     background: var(--pf-rank,#1d0936); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); }
 .sk-n { margin-top: 3px; font-weight: 900; font-size: 12.5px; line-height: 1.15; }
-.sk-d { text-wrap:balance; font-weight: 600; font-size: 10.5px; line-height: 1.25; color: var(--pf-caption,rgba(221, 214, 254, .72)); min-height: 26px; display: flex; align-items: center; }
+.sk-d { text-wrap-style:auto; font-weight: 600; font-size: 10.5px; line-height: 1.25; color: var(--pf-caption,rgba(221, 214, 254, .72)); min-height: 26px; display: flex; align-items: center; }
 .sk-info {position:absolute;top:0;right:0;width:38px;height:38px;display:grid;place-items:center;z-index:1;font-size:16px;color:var(--pf-label,#dfcafa)}
 .sk-info:hover,.sk-info:focus-visible {color:white}
 .sk-value {color:var(--pf-muted,#c1b2de);font-size:10px;font-weight:650;line-height:1.35}
@@ -321,7 +322,7 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 .sk-price {gap:9px}
 .sk-price .fa-graduation-cap {color:var(--pf-icon,#c4a0ff)}
 .sk-price .fa-coins {color:#ffcb54}
-@media(max-width:365px){.sk-row:not(.learned) .sk-price{flex-direction:column;align-items:flex-start;gap:2px}.sk-row{gap:6px;padding:8px}.sk-info{width:34px;height:34px}.sk-value b{font-size:11.5px}}
+@media(max-width:319px){.sk-row:not(.learned) .sk-price{flex-direction:column;align-items:flex-start;gap:2px}.sk-row{gap:6px;padding:8px}.sk-info{width:34px;height:34px}.sk-value b{font-size:11.5px}}
 .sk-buy { width: 100%; margin-top: auto; }
 .sk-level { margin: 0 0 6px; font-size: 10px; font-weight: 800; line-height: 1.25; color: var(--pf-soft,#D8B4FE); }
 .sk-level i { font-size: 9px; margin-right: 2px; }

@@ -356,6 +356,9 @@ function update() {
             }
             continue;
         }
+        if(!it.collected && (it.type==='drone' || (cityPipesActive() && PIPE_HAZARDS.includes(it.type)))){
+            warnHazard(it.type==='drone'?it.droneKind:it.type,it,it.x,it.y);
+        }
         if(it.type==='drone' && shazamBusy()){items.splice(i,1);continue}
         shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
 
@@ -409,7 +412,7 @@ function update() {
                 StorageManager.save();
                 Haptics.powerup();
                 it.pendingFX = { target: 'stamina', text: `Макс. силы ${ADMIN_CFG.infiniteSec}с`, color: '#00F0FF', icon: 'svg-infinite-feather' };
-                if (maxUp) setTimeout(() => showFlightBanner('Макс. сила +20%', 'fa-feather-pointed', '#38BDF8'), 900);   // уведомление внизу, над панелью тем
+                if (maxUp) setTimeout(() => showFlightCue({title:'Запас сил вырос!',detail:'+20% к максимуму',icon:'fa-feather-pointed',color:'#75F5B8'}), 900);   // уведомление внизу, над панелью тем
             } else if (it.type === 'drink') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 15.0);   // коктейль
@@ -425,13 +428,13 @@ function update() {
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
-                showFlightBanner(`+${n} монет`, 'fa-coins', '#FFC53D');   // в углу напротив таймеров
+                it.pendingFX = {target:'other',text:'+'+n,color:'#FFC53D',icon:'fa-coins'};
             } else if (it.type === 'snowjet') {
-                it.pendingFX = registerSnowJet();
+                registerSnowJet();
             } else if (it.type === 'water') {
-                it.pendingFX = registerWater();   // 10 с: из труб льётся вода
+                registerWater();   // 10 с: из труб льётся вода
             } else if (it.type === 'crystal') {
-                it.pendingFX = registerCrystal();   // 10 с: из труб падают светящиеся кристаллы
+                registerCrystal();
             } else if (it.type === 'icecream') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
@@ -1064,23 +1067,7 @@ function triggerOwlFeatherExplosion() {
 
 function handleRunFailure(reason, opts) {
     if (!gameActive || tutorialSession) return;
-    if (runHelp.breath==='ready') {
-        runHelp.breath='used';
-        cityMarkDamage();
-        lives=maxLives;
-        if (stamina<=0) stamina=maxStamina;
-        invulnerableTime=130;
-        owl.vy=-3.8;
-        updateLivesHUD();
-        updateStaminaHUD();
-        StorageManager.saveLocal();
-        StorageManager.save();
-        triggerTopHUDPop('heart');
-        showFlightBanner('Второе дыхание · '+lives+'/'+maxLives,'fa-heart-pulse','#ff88a5');
-        Haptics.powerup();
-        return;
-    }
-    runHelp=restoreRunHelp({seeker:runHelp.seeker && topicFlight().relics===127});
+    runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && topicFlight().relics===127});
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;
@@ -1125,6 +1112,7 @@ function handleRunFailure(reason, opts) {
 
 // Экран смерти: понятная причина и что будет с попытками и прогрессом
 function showGameOverScreen(reason) {
+    clearBonusBanners();
     const $ = (id) => document.getElementById(id);
     $('finalTokens').textContent = collected.question;
     $('finalRounds').textContent = collected.rounds;
@@ -1147,7 +1135,7 @@ function showGameOverScreen(reason) {
     if (okBtn) okBtn.classList.toggle('hidden', has);
     if ($('earnAttemptBtn')) $('earnAttemptBtn').classList.toggle('hidden', has);   // попыток нет — можно купить в лавке
     $('gameOverInfo').querySelector('i').className = 'fa-solid ' + (has ? 'fa-circle-check' : 'fa-triangle-exclamation');
-    if (has) $('gameOverSave').textContent = 'Прогресс сохранён';
+    if (has) $('gameOverSave').textContent = 'Значки, вопросы и артефакты сохранены';
     else renderAttemptExit();
     updateMenuVisibility();
     const modal = $('gameOverModal');

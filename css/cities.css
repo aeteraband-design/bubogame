@@ -54,7 +54,7 @@
 }
 #cityTitle,.goals-kicker{font:900 24px/1.1 Onest,sans-serif;background:linear-gradient(100deg,#91e8ff,#efeaff,#dfa3ff);background-clip:text;color:transparent}
 #cityHint:empty{height:0;margin:0 auto 14px}
-#cityHint{white-space:pre-line;text-wrap:balance;font:600 12px/1.4 Onest,sans-serif;margin:7px auto 14px;max-width:316px;color:#d9c8f7}
+#cityHint{white-space:pre-line;text-wrap-style:pretty;font:600 12px/1.4 Onest,sans-serif;margin:7px auto 14px;max-width:316px;color:#d9c8f7}
 #cityList{position:relative;display:grid;grid-auto-rows:max-content;gap:10px;touch-action:pan-y;scroll-padding-block:var(--halo-space)}
 #cityList{
     --fade-top:0px;
@@ -74,10 +74,10 @@
     margin:-9px calc(-1 * var(--halo-space)); padding:var(--halo-space);
     overscroll-behavior:contain; overflow-anchor:none;
 }
-@media(max-width:365px){#cityWindow #cityList{--halo-space:12px}}
+@media(max-width:319px){#cityWindow #cityList{--halo-space:12px}}
 @media(min-width:521px) and (max-height:900px){#cityWindow{--city-zoom:1}}
-@media(max-height:790px){#cityWindow .city-compass{height:68px;width:68px;font-size:27px}#cityHint{margin:5px auto 9px}#cityWindow .city-actions{margin-top:10px}}
-@media(max-height:630px){
+@media(min-width:391px) and (max-height:790px){#cityWindow .city-compass{height:68px;width:68px;font-size:27px}#cityHint{margin:5px auto 9px}#cityWindow .city-actions{margin-top:10px}}
+@media(min-width:391px) and (max-height:630px){
     #cityWindow .city-compass{height:50px;width:50px;font-size:20px}
     #cityTitle{font-size:21px}
 }
@@ -145,8 +145,8 @@
 }
 @keyframes cityPlay{0%,55%,100%{filter:none}27%{filter:drop-shadow(0 0 4px #fffd)}}
 @media(prefers-reduced-motion:reduce){#cityWindow #cityContinue,#cityWindow #cityContinue::after,#cityContinue .city-play-icon{animation:none}}
-@media(max-width:365px){#cityWindow{padding:12px}.city-card{--card-inset:12px}.city-topics span{font-size:10.5px;gap:4px}.city-topics i{font-size:11px;flex-basis:14px}.city-scene .city-caption b{font-size:16px}#cityButton .city-caption b{font-size:16px}}
-@media(max-height:700px){.city-scene{min-height:70px;padding-block:7px}.city-topics{padding-block:7px}#cityWindow{padding-block:12px}#cityButton{height:51px}}
+@media(max-width:319px){#cityWindow{padding:12px}.city-card{--card-inset:12px}.city-topics span{font-size:10.5px;gap:4px}.city-topics i{font-size:11px;flex-basis:14px}.city-scene .city-caption b{font-size:16px}#cityButton .city-caption b{font-size:16px}}
+@media(min-width:391px) and (max-height:700px){.city-scene{min-height:70px;padding-block:7px}.city-topics{padding-block:7px}#cityWindow{padding-block:12px}#cityButton{height:51px}}
 
 #flightCity{position:absolute;top:11.5%;width:min(82%,39dvh,350px);text-align:center;display:grid;place-items:center;gap:3px;pointer-events:none}
 #flightCity small{display:flex;align-items:center;gap:10px;font:900 clamp(9px,1.35dvh,13px)/1.3 Onest,sans-serif;letter-spacing:.14em;color:var(--city);text-shadow:0 2px 6px #100521,0 1px 14px #120326}
@@ -159,10 +159,11 @@
 @container (min-width:660px){#quizModal #qzWin .qz-th:not(.wide):not(.pair){grid-column:span 1}}
 #qzWin .qz-city{display:flex;align-items:center;gap:7px;grid-column:1/-1;margin:7px 0 2px;font:900 13px/1.25 Onest,sans-serif}
 #qzWin .qz-city span{margin-left:auto;font:700 10px Onest,sans-serif;color:#c7b1ea}
-#quizModal #qzWin .qz-th:has(.qz-thl) .qz-thn{padding-right:10px;white-space:normal;overflow-wrap:anywhere}
+#quizModal #qzWin .qz-th .qz-thl{top:6px;right:6px}
+#quizModal #qzWin .qz-th:has(.qz-thl) .qz-thn{padding-right:9px;white-space:normal;overflow-wrap:normal;letter-spacing:-.02em}
 #quizModal #qzWin .qz-th:has(.qz-thl) .qz-thc{color:#ffe0a2}
 #quizModal #qzWin .qz-themes:has(.on) .qz-th:not(.on){opacity:.82}
-@media(max-width:365px){#quizModal #qzWin .qz-th{padding:7px;gap:5px}#quizModal #qzWin .qz-thi{flex-basis:23px;width:23px;height:23px;font-size:12px}#quizModal #qzWin .qz-thn{font-size:10px}#quizModal #qzWin .qz-thl{top:4px;right:4px;font-size:8px}}
+@media(max-width:319px){#quizModal #qzWin .qz-th{padding:7px 5px 7px 6px;gap:4px}#quizModal #qzWin .qz-thi{flex-basis:23px;width:23px;height:23px;font-size:12px}#quizModal #qzWin .qz-thn{font-size:10px}#quizModal #qzWin .qz-thl{top:4px;right:4px;font-size:8px}}
 
 .needs-tutorial #statsCard{display:none!important}
 #statsCard {
@@ -263,7 +264,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     html:not(.tutorial-flight) #topHud #staminaIcon {font-size:calc(13.5px * var(--hk,1))!important}
     #bottomHud {width:max(37%,calc(460px / var(--hud-zoom,1)))}
 }
-@media(max-width:365px){
+@media(max-width:319px){
     #statsCard{padding:10px}
     #topicChoices{gap:5px;margin-block:8px}
     #statsCard .topic-heading{font-size:11px}
@@ -334,7 +335,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 #topicChoices .topic-name {font-size:clamp(10px,3.3cqw,14px)}
 #topicChoices .topic-name.long {font-size:clamp(9px,2.85cqw,13px);letter-spacing:-.03em}
 #topicChoices .topic-name {line-height:16px}
-@media(max-width:365px){
+@media(max-width:319px){
     #topicChoices .topic-name.long {transform:scaleX(.92);max-width:108%}
     #topicChoices .flight-count {gap:2px}
     #topicChoices .topic-value {font-size:11px;gap:1px}
@@ -385,7 +386,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 #goalInfo{position:relative;color:white;font-size:min(14px,7.65cqw);line-height:1;padding-right:2px}
 #goalInfo::before{content:"";position:absolute;inset:-10px}
 #flightTopic .topic-name{font-size:min(15px,9cqw)}
-@media(max-width:360px){#bottomHud #flightTopic{--flight-ring-size:47px;gap:14px 9px;padding:12px 8px}#flightTopic #attemptsBadge{padding-left:12px}}
+@media(max-width:319px){#bottomHud #flightTopic{--flight-ring-size:47px;gap:14px 9px;padding:12px 8px}#flightTopic #attemptsBadge{padding-left:12px}}
 #startScreen #topicChoices button{position:relative}
 #topicChoices .menu-goals{position:absolute;right:3px;top:4px;font-size:12px;color:var(--topic);z-index:2}
 #goalsDialog{margin:auto;box-sizing:border-box;width:min(360px,94vw);max-height:94dvh;padding:21px 18px 16px;overflow:auto;overscroll-behavior:contain;color:#fff;text-align:center;border-radius:24px;border:1px solid #ae82f87a;font:600 14px/1.36 Onest,sans-serif;box-shadow:0 12px 50px #090214aa}
@@ -398,42 +399,32 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 .goals-pair b{font-size:20px;color:white;font-weight:900}
 .goals-prize{
     flex:none;display:flex;align-items:center;justify-content:center;gap:8px;
-    width:calc(100% - 46px);margin:0 auto;text-wrap:balance;
+    width:calc(100% - 10px);margin:4px auto 0;text-wrap-style:auto;
     color:#ffdc91;font:800 14px/1.26 Onest,sans-serif;text-shadow:0 1px 3px #09031e
 }
-.goals-prize small:before,.goals-prize small:after{
-    content:"";height:8px;flex:1;background:linear-gradient(90deg,transparent,var(--accent));
-    clip-path:polygon(0 42%,calc(100% - 8px) 42%,calc(100% - 4px) 0,100% 50%,calc(100% - 4px) 100%,calc(100% - 8px) 58%,0 58%)
-}
-.goals-prize small:after{transform:rotate(180deg)}
 .goals-prize span{max-width:85%}
 .goals-prize span:has(strong){width:100%;max-width:100%}
-.goals-prize small{display:flex;align-items:center;gap:8px;max-width:264px;margin:auto;color:white;font:700 13px/1.35 Onest,sans-serif}
+.goals-prize small{display:block;max-width:264px;margin:auto;color:white;font:700 13px/1.35 Onest,sans-serif}
 .goals-prize strong{display:block;font:900 clamp(15px,4.6vw,18px)/1.3 Onest,sans-serif;color:var(--accent);color:oklch(from var(--tone) .9 .09 h)}
 #goalsDialog section{margin-top:18px}
 #goalsDialog h3{display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;font-weight:900}
 #goalsDialog h3 b{color:#ffdc88;font-size:15px}
 /* Витрина награды. Контур остаётся видимым при прокрутке. */
 #goalsDialog.album[open]{
-    isolation:isolate;padding-bottom:27px;border-color:color-mix(in srgb,var(--tone) 45%,#221438);
+    isolation:isolate;padding-bottom:18px;border-color:color-mix(in srgb,var(--tone) 45%,#221438);
     --night:color-mix(in srgb,var(--tone) 5%,#060819);
     --horizon:color-mix(in srgb,var(--tone) 16%,#030714);
     background:linear-gradient(color-mix(in srgb,var(--tone) 22%,#08091c),var(--night) 32%,var(--night) 55%,
         color-mix(in srgb,var(--tone) 9%,#050817) 69%,var(--horizon) 84%,color-mix(in srgb,var(--tone) 12%,#030714));
 }
 .album .album-stars{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:-1}
-.album .collection-frame{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
-@media(prefers-reduced-motion:no-preference){
-    .rim-spark{animation:rimLight 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+#goalsDialog.album .flight-goals-scroll{width:100%;container-type:inline-size;padding-block:0 16px;overflow-x:hidden;scrollbar-width:none;--fade:0px;isolation:isolate;
+    mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent);
 }
-@keyframes rimLight{0%,80%,100%{opacity:.24;transform:scale(.6)}40%{opacity:1;transform:scale(1.15)}}
-#goalsDialog.album .flight-goals-scroll{width:100%;container-type:inline-size;padding-top:27px;overflow-x:hidden;isolation:isolate;
-    mask-image:linear-gradient(transparent 25px,black 37px,black calc(100% - var(--fade,0px)),transparent);
-}
-#goalsDialog.album .btn-bubo{width:calc(100% - 46px);margin-inline:auto;box-shadow:0 3px 14px #ff8a002e}
+#goalsDialog.album .btn-bubo{flex:none;width:calc(100% - 46px);margin:0 auto;box-shadow:0 3px 14px #ff8a002e}
 #goalsDialog.album .piece:not(.found) canvas{filter:url(#goalTint) drop-shadow(0 2px 3px #03010f)}
 #goalsDialog.album .piece:not(.found) span{color:color-mix(in srgb,var(--tone) 40%,#bbb8cb);text-shadow:0 2px 2px #03010d,0 0 5px #010013}
-#goalsDialog.album .relic-note{position:relative;margin:74px 0 0;min-height:2.72em;display:grid;align-content:center;color:#fff;text-shadow:0 1px 3px #040415,0 0 7px #040415}
+#goalsDialog.album .relic-note{position:relative;margin:32px 0 0;min-height:2.72em;display:grid;align-content:center;color:#fff;text-shadow:none}
 .album .relic-note:before{
     content:"";position:absolute;inset:auto -18px 0;aspect-ratio:704/640;z-index:-1;pointer-events:none;
     mask:var(--view) center bottom/100% 100% no-repeat;
@@ -454,37 +445,53 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 .album .relic-note[data-scene="forest"]:before,.album .relic-note[data-scene="desert"]:before,.album .relic-note[data-scene="jungle"]:before{
     mask-image:var(--view),var(--view);
 }
-#goalsDialog.briefing .flight-goals-scroll{padding-top:43px;scrollbar-width:none;--fade:0px}
-#goalsDialog.briefing .goals-kicker{font:900 15px/1.3 Onest,sans-serif;letter-spacing:.1em;padding-left:.1em;text-align:center}
+
+
+#goalsDialog.album .win-x{position:absolute;z-index:2;display:flex;color:var(--accent);border:1px solid color-mix(in srgb,var(--tone) 32%,transparent);background:var(--night);cursor:pointer}
+#goalsDialog.album .win-x:active{transform:scale(.94)}
+#goalsDialog.album .goals-kicker{flex:none;display:grid;place-items:center;margin-top:var(--win-edge);height:var(--win-control);padding-top:2px;font:900 15px/1.3 Onest,sans-serif;letter-spacing:.1em;padding-left:.1em;text-align:center}
 
 #goalsDialog.briefing #goalsTitle.collection-title{margin:5px auto 18px;width:89%}
-#goalsDialog.briefing .goals-pair div{padding:6px 0;line-height:1.2;grid-template-columns:32px auto;justify-content:center;column-gap:11px}
+#goalsDialog.briefing .goals-pair div{padding:6px 0;line-height:1.2;grid-template-columns:32px 78px;justify-content:center;column-gap:10px}
 #goalsDialog.briefing .goals-pair i{font-size:29px}
-#goalsDialog.briefing section{margin-top:20px}
+#goalsDialog.briefing section{margin-top:14px}
+#goalsDialog.briefing .relic-help{margin:6px auto 0;font:700 clamp(12px,4.6cqw,14px)/1.32 Onest,sans-serif;text-align:center;text-wrap-style:pretty;color:#fff}
+#goalsDialog.briefing .relic-help span{color:var(--accent)}
+@container (max-width:289px){
+    #goalsDialog.briefing .goal-detail{display:none}
+    #goalsDialog.briefing .goals-pair div{column-gap:7px;grid-template-columns:27px 53px}
+    #goalsDialog.briefing .goals-pair i{font-size:25px}
+}
+@media(min-width:391px) and (max-height:740px){
+    #goalsDialog.briefing #goalsTitle.collection-title{margin:1px auto 8px;width:75%}
+    #goalsDialog.briefing section{margin-top:10px}
+}
 #goalsDialog.briefing .relic-grid{width:clamp(min(100%,264px),calc(94dvh - 465px),100%)}
-#goalsDialog.briefing .relic-note{min-height:0;margin-top:clamp(54px,calc(94dvh - 700px),74px)}
+#goalsDialog.briefing .relic-note{min-height:0;margin-top:clamp(12px,calc(94dvh - 764px),48px)}
 #goalsDialog.briefing .relic-note:after{bottom:calc(30cqw - 23px)}
 #goalsDialog.briefing .relic-note:is([data-scene="forest"],[data-scene="jungle"]):after{bottom:calc(30cqw - 9px)}
 .album .relic-note[data-scene="park"]:after{bottom:calc(35cqw + 22px)}
 #goalsDialog.briefing .relic-note[data-scene="park"]:after{bottom:calc(30cqw - 5px)}
 #goalsDialog.briefing .relic-note:before{mask-position:center 38px}
-#goalsDialog.briefing .flight-goals-scroll.more{--fade:9px}
-#goalsDialog.briefing .flight-goals-scroll.scrolled{mask-image:linear-gradient(transparent 46px,black 58px,black calc(100% - var(--fade)),transparent)}
-@media(max-height:760px){
+#goalsDialog.album .flight-goals-scroll.more{--fade:32px}
+#goalsDialog.album .flight-goals-scroll.scrolled{mask-image:linear-gradient(transparent,black 14px,black calc(100% - var(--fade)),transparent)}
+@media(min-width:391px) and (max-height:760px){
     #goalsDialog.briefing .goals-prize{margin-top:7px}
 }
 #goalsDialog.album .relic-grid:before{inset:-4%;opacity:.65}
 
 .relic-grid{position:relative;width:100%;aspect-ratio:1;margin:13px auto 0;isolation:isolate;container-type:inline-size}
 .relic-grid::before{content:"";position:absolute;inset:-8% -10% -3%;background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tone) 23%,transparent),color-mix(in srgb,var(--tone) 11%,transparent) 55%,transparent 100%);pointer-events:none}
-.relic-track{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#ffdb8d;stroke:color-mix(in oklab,#ffdb8d 30%,oklch(from var(--tone) .90 .09 h));opacity:.53;stroke-width:.26;pointer-events:none}
-@keyframes relicOrbitSpin{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:no-preference){
-    .relic-ring{transform-origin:0 0;animation:relicOrbitSpin 90s linear infinite}
+/* Прерываем пунктир под подписями двух боковых пар артефактов. */
+.relic-track{
+    position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--accent);stroke-width:.4;opacity:.4;pointer-events:none;
+    mask-image:linear-gradient(black 32%,transparent 33%,transparent 39%,black 40%,black 64%,transparent 65%,transparent 71%,black 72%);
 }
 .relic-grid .piece{position:absolute;left:var(--x);top:var(--y);width:21%;height:21%;transform:translate(-50%,-50%)}
-.relic-grid .piece canvas{display:block;width:100%;height:auto;margin-bottom:-8%;filter:grayscale(1) brightness(.77)}
+.relic-grid .piece canvas{display:block;width:100%;height:auto;margin-bottom:-2%;filter:grayscale(1) brightness(.77)}
 .relic-grid .piece.found canvas{filter:none}
+#goalsDialog.album h3 b{color:var(--accent);border-color:color-mix(in srgb,var(--tone) 35%,transparent);background:color-mix(in srgb,var(--tone) 10%,transparent)}
+
 .relic-grid .piece span{display:block;width:max-content;position:relative;left:50%;transform:translateX(-50%) skewX(-7deg);font:900 clamp(9.5px,3.7cqw,12px)/1.2 Onest,sans-serif;text-transform:uppercase;letter-spacing:-.04em;color:#d4cae7;text-shadow:0 1.4px #51406e,0 2px 2px #10051d}
 .relic-grid .piece.found span{color:#ffce62;text-shadow:0 1.4px #873d29,0 2px 2px #10051d}
 .hat-reward{position:absolute;top:47.5%;left:50%;transform:translate(-50%,-50%);width:45%;display:grid;justify-items:center}
@@ -492,11 +499,11 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 .hat-reward svg{width:84%;transform:translateY(var(--caption-y,-30%));height:auto;overflow:visible;filter:drop-shadow(0 2px 1px #0e0429)}
 
 #goalsDialog canvas{touch-action:pan-y}
-#goalsDialog>.btn-bubo{font-weight:900;width:100%;margin-top:12px;padding:13px 0;border-radius:14px;color:#fff}
+#goalsDialog .btn-bubo{font-weight:900;display:block;margin-top:16px;padding:13px 0;border-radius:14px;color:#fff}
 #goalsDialog[open]{display:flex;flex-direction:column;overflow:hidden;padding:0 0 16px}
-.flight-goals-scroll{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#916ad3 transparent;padding:14px 18px 4px;mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent)}
+.flight-goals-scroll{position:relative;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#916ad3 transparent;padding:14px 18px 18px;mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent)}
 .flight-goals-scroll.more{--fade:34px}
-#goalsDialog>.btn-bubo{flex:none;align-self:center;width:calc(100% - 36px)}
+
 #goalsDialog{--section-emblem:94px;--accent:color-mix(in srgb,var(--tone) 64%,white)}
 
 #goalsDialog h3 b{display:flex;align-items:center;gap:6px;line-height:1.2;padding:3px 9px;border:1px solid #ffc45866;background:#ffb12b15;border-radius:20px;font-variant-numeric:tabular-nums}
@@ -530,3 +537,10 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 :is(#goalsDialog:not([data-topic="hp"]),.shop-info-modal) .city-compass::after{background:conic-gradient(from var(--ruA),transparent,var(--accent) 70deg,var(--tone) 140deg,transparent 200deg)}
 #goalsDialog:not([data-topic="hp"]) :is(.goals-pair div,#goalsTitle){color:color-mix(in srgb,var(--tone) 23%,white)}
 #goalsDialog:not([data-topic="hp"]) .goals-pair b span{color:color-mix(in srgb,var(--accent) 78%,transparent)}
+
+@media(max-width:390px){
+    #goalsDialog.album[open]{zoom:var(--window-scale,1);width:356px;max-width:none;max-height:calc(94dvh / var(--window-scale,1))}
+    #goalsDialog.briefing .relic-grid{width:100%}
+    #goalsDialog.briefing .relic-note{margin-top:29px}
+    #goalsDialog .goals-prize strong{font-size:18px}
+}
