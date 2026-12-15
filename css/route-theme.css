@@ -37,7 +37,8 @@ html[data-flight-map="4"]{--map-surface:#102F39;--map-deep:#0C1C30;--map-edge:#3
 html[data-flight-map="5"]{--map-surface:#34203B;--map-deep:#211328;--map-edge:#A56553;--map-text:#F1D4BD;}
 /* На стыке панелей рисуем один непрозрачный контур в цвет карты. */
 html[data-flight-map="0"]{--menu-edge:color-mix(in srgb,#995ee2 46%,#201036)}
-#startScreen :is(#cityButton,#statsCard){border-color:var(--menu-edge,var(--map-edge))}
+#startScreen #statsCard{border-color:var(--menu-edge,var(--map-edge))}
+#startScreen #cityButton{border-color:transparent}
 html[data-flight-map]:not([data-flight-map="0"]){
  #startScreen :is(#openRulesBtn,#openSettingsBtn){
   background:linear-gradient(115deg,color-mix(in srgb,var(--map-surface) 94%,transparent),var(--map-deep))!important;

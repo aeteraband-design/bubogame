@@ -636,6 +636,12 @@ function paintRewardIcon(canvas,item,clock=0){
     const bottom=.864+shift;
     if(!tile && canvas.parentElement && canvas.rewardItem!==item){
         canvas.parentElement.style.setProperty('--caption-y',(-30+shift*280)+'%');
+        // Центрируем видимую группу по «Шлему пилота». Холст занимает 36% высоты
+        // кольца. Прежний сдвиг на .28 уже учтён в рисунке и подписи.
+        const oneLine=canvas.parentElement.querySelectorAll('svg text').length===1;
+        const offset=(ratio-.645)*(.5-.28)*36 + (oneLine ? 2.7 : 0)
+            - (item.collection==='history' ? .5 : 0);
+        canvas.parentElement.style.setProperty('--reward-offset',offset+'%');
         canvas.rewardItem=item;
     }
     g.translate(width/2,height*(tile ? .5 : bottom-ratio/2));

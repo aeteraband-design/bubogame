@@ -7,11 +7,11 @@
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#pwWin', c: '#FFC53D' },
         { s: '#pfWin', c: '#C084FC', themed:true },
-        { s: '#shScroll', f: '#shWin', c: '#C799FF', fitBorder:true },
-        { s: '#rlWin', c: '#FE7600', fitBorder: true },
+        { s: '#shScroll', f: '#shWin', c: '#C799FF' },
+        { s: '#rlWin', c: '#FE7600' },
         { s: '#rwWindow', c: '#F472B6', themed:true },
         { s: '#settingsModal .custom-scroll', f: '#settingsModal .glass-panel', c: '#A855F7' },
-        { s: '#cityList', f: '#cityWindow', c: '#C799FF', fitBorder:true },
+        { s: '#cityList', f: '#cityWindow', c: '#C799FF' },
         { s: '#adminModal .adm-panel', c: '#FE7600' },
         { s: '#startScreen', c: '#A855F7', edge: true }
     ];
@@ -22,7 +22,7 @@
     const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255].join(','); };
     const items = L.map(o => ({ o, t: 0, a: 0, g: 0, fr: null, rgb: rgb(o.c) }));
     const vis = (el) => el && el.offsetParent !== null && el.getClientRects().length > 0 && !el.closest('.hidden');
-    // добавляем окну слой фона: полоска 2px на линии обводки, концы плавно скруглены; при прокрутке ярче, в покое тускнее
+    // добавляем окну слой фона: полоска по ширине рамки на линии обводки, концы плавно скруглены; при прокрутке ярче, в покое тускнее
     function attach(it, fr) {
         if (it.fr === fr) return;
         it.fr = fr;
@@ -57,7 +57,7 @@
         const ratio = sc.clientHeight / Math.max(1, sc.scrollHeight), h = Math.max(22, len * ratio);
         const p = sc.scrollTop / Math.max(1, sc.scrollHeight - sc.clientHeight);
         // При дробном zoom браузер округляет рамку до целых физических пикселей.
-        if (it.o.fitBorder) fr.style.setProperty('--sbW', cs.borderRightWidth);
+        if (!it.o.edge) fr.style.setProperty('--sbW', cs.borderRightWidth);
         fr.style.setProperty('--sbX', it.o.edge ? '2px' : '0px');
         fr.style.setProperty('--sbY', (pad + (len - h) * Math.min(1, Math.max(0, p))).toFixed(1) + 'px');
         fr.style.setProperty('--sbH', h.toFixed(1) + 'px');

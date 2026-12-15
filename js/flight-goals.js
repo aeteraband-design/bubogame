@@ -279,6 +279,7 @@ function showFlightGoals(source='info') {
     const fromMenu=source==='menu', first=source==='start', collectionOnly=source==='collection';
     if (tutorialSession || goalsDialog.open) return;
     if (gameActive && !flightHeld) holdFlight(true);
+    const launch=first || fromMenu;
     const f=topicFlight(), topic=qzTheme(selectedTopic());
     const amount=relicCount(f);
     if (amount===7) collectionGear.award(topic.id);
@@ -304,7 +305,9 @@ function showFlightGoals(source='info') {
         </div>
         ${collectionOnly?'':`<div class="album-landscape" aria-hidden="true"></div>
         <div class="goals-prize"><span>${flightPrizeText(topic.id)}</span></div>`}
-        <button class="btn-bubo" type="button">${collectionOnly?'К ИТОГАМ':(first || fromMenu)?'ПОНЯТНО, В ПОЛЁТ!':'ПОНЯТНО'}</button>`;
+        <button class="btn-bubo${launch?' flight-launch':''}" type="button">${launch
+            ? '<div class="flex items-center justify-center"><i class="fa-solid fa-play" aria-hidden="true"></i><span class="font-black">ПОНЯТНО, В ПОЛЁТ!</span></div>'
+            : collectionOnly?'К ИТОГАМ':'ПОНЯТНО'}</button>`;
     goalsDialog.querySelector('.win-x').onclick=()=>goalsDialog.close();
     goalsDialog.querySelector('.btn-bubo').onclick=()=>{
         goalsDialog.close();

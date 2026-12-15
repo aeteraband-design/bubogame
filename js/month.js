@@ -103,7 +103,7 @@ function goldCalendar(){
         <div class="gd-list"></div>
         <div class="gd-stock"><span><i class="fa-solid fa-dice"></i> В запасе</span><strong>${g.stock} из ${goldLimit()}</strong></div>
         <div class="gd-note">${goldHint()}</div>
-        <button class="gd-main"><i class="fa-solid fa-dice"></i> К рулетке</button>`);
+        <div class="gd-footer"><button class="gd-main"><i class="fa-solid fa-dice"></i> К рулетке</button></div>`);
     d.classList.add('gd-calendar');
     if(route.pending){
         d.querySelector('p').textContent='Заверши получение награды в рулетке, чтобы выбрать следующую тему.';

@@ -455,6 +455,8 @@ function rwShowHistory() {
     rwEl('rwResult').classList.add('hidden');
     rwEl('rwWindow').inert = true;
     const box=rwEl('rwArchive'), list=rwEl('rwList');
+    const title=rwEl('rwLogTitle');
+    if (!title.previousElementSibling.matches('.gd-hero')) title.insertAdjacentHTML('beforebegin',goldEmblem('trophy'));
     route.history=route.history.filter(w=>Object.hasOwn(RL_PRIZES,w.key));
     list.innerHTML=route.history.map(({key,at},index)=>{
         const prize=RL_PRIZES[key];
@@ -525,6 +527,13 @@ function initRouletteUI() {
         rwLayout();
     };
     on('rwSpinBtn', spinRoulette);
+    const logList=rwEl('rwList');
+    const fadeHistory=()=>{
+        logList.style.setProperty('--fade-top',logList.scrollTop>1?'18px':'0px');
+        logList.style.setProperty('--fade-bottom',logList.scrollHeight-logList.clientHeight-logList.scrollTop>1?'22px':'0px');
+    };
+    logList.addEventListener('scroll',fadeHistory,{passive:true});
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fadeHistory).observe(logList);
     on('rwHistoryBtn',rwShowHistory);
     on('rwHistoryClose',rwHideHistory);
     on('rwLogBack',rwHideHistory);

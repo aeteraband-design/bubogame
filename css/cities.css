@@ -422,9 +422,10 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     mask-image:linear-gradient(black calc(100% - var(--fade,0px)),transparent calc(100% - var(--clear,0px)));
 }
 #goalsDialog.album .btn-bubo{flex:none;width:calc(100% - 46px);margin:0 auto;box-shadow:0 3px 14px #ff8a002e}
+#goalsDialog.album .flight-launch{container-type:inline-size;height:56px;padding:0 6px;border-radius:16px}
 #goalsDialog.album .piece:not(.found) canvas{filter:url(#goalTint) drop-shadow(0 2px 3px #03010f)}
 #goalsDialog.album .piece:not(.found) span{color:color-mix(in srgb,var(--tone) 40%,#d1d1d1);text-shadow:0 1.5px 2px var(--letter-edge),0 0 4px color-mix(in srgb,var(--letter-edge) 76%,transparent)}
-#goalsDialog[data-topic="lit"] .hat-reward{top:calc(47.5% + 5px)}
+
 #goalsDialog.album[data-topic="lit"]{--night:color-mix(in srgb,var(--tone) 9%,#0b0706)}
 #goalsDialog.album .relic-note{position:relative;margin:32px 0 0;min-height:2.72em;display:grid;align-content:center;color:#fff;text-shadow:none}
 .album .album-landscape:before{
@@ -449,8 +450,8 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 }
 
 
-#goalsDialog.album .win-x{position:absolute;z-index:2;display:flex;color:var(--accent);border:1px solid color-mix(in srgb,var(--tone) 32%,transparent);background:var(--night);cursor:pointer}
-#goalsDialog.album .win-x:active{transform:scale(.94)}
+#goalsDialog.album .win-x{position:absolute;z-index:2;display:flex;color:color-mix(in srgb,var(--tone) 55%,white);border:1px solid color-mix(in srgb,var(--accent) 26%,transparent);background:#ffffff0e;cursor:pointer}
+#goalsDialog.album .win-x:active{transform:scale(.92)}
 #goalsDialog.album .goals-kicker{flex:none;display:grid;place-items:center;margin-top:var(--win-edge);height:var(--win-control);padding-top:2px;font:900 15px/1.3 Onest,sans-serif;letter-spacing:.1em;padding-left:.1em;text-align:center}
 
 #goalsDialog.briefing #goalsTitle.collection-title{margin:5px auto 18px;width:89%}
@@ -499,7 +500,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 
 .relic-grid .piece span{display:block;width:max-content;position:relative;left:50%;transform:translateX(-50%) skewX(-7deg);font:900 clamp(9.5px,3.7cqw,12px)/1.2 Onest,sans-serif;text-transform:uppercase;letter-spacing:-.04em;color:#d4cae7;text-shadow:0 1.4px #51406e,0 2px 2px #10051d}
 .relic-grid .piece.found span{color:#ffce62;text-shadow:0 1.4px #873d29,0 2px 2px #10051d}
-.hat-reward{position:absolute;top:47.5%;left:50%;transform:translate(-50%,-50%);width:45%;display:grid;justify-items:center}
+.hat-reward{position:absolute;top:calc(47.5% + var(--reward-offset,0%));left:50%;transform:translate(-50%,-50%);width:45%;display:grid;justify-items:center}
 .hat-reward canvas{width:100%;height:auto;filter:drop-shadow(0 0 10px #c481ff66);background:radial-gradient(ellipse,#f3b2ff20,transparent 70%)}
 .hat-reward svg{width:84%;transform:translateY(var(--caption-y,-30%));height:auto;overflow:visible;filter:drop-shadow(0 2px 1px var(--letter-edge))}
 

@@ -207,7 +207,9 @@
                 el.style.opacity = '0';
                 setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 480);
             }
-            el.addEventListener('click', function (e) { e.stopPropagation(); dismiss(); });
+            el.addEventListener('click', function (e) { e.stopPropagation();
+                if (!ready && e.isTrusted && typeof Haptics !== 'undefined') Haptics.flap();
+                dismiss(); });
             (function tick() {
                 if (!el.parentNode) return;
                 var now = performance.now(), k = Math.min(3, Math.max(0.3, (now - lastT) / 16.7)); lastT = now;
@@ -218,7 +220,7 @@
                 if (shown > target) shown = target;
                 if (ep < 1 && shown > 16) shown = 16;   // пока сова летит к центру, состояния не начинаются
                 // движение: прилетает слева тремя прыжками, как в игре (взмах — подскок — снижение), и садится в центр
-                if (ep < 1) {
+                if (entryT0 && ep < 1) {
                     var ex = 1 - Math.pow(1 - ep, 1.6), hp = ep * 3, u = hp % 1, amp = 26 * (1 - ep * 0.55);
                     MV.x = -(MV.half + 50) * (1 - ex); MV.y = -Math.sin(u * Math.PI) * amp; MV.rot = -0.32 * Math.cos(u * Math.PI);
                     MV.wing = u < 0.22 ? 1 - u / 0.22 : 0;

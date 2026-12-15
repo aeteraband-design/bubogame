@@ -7,8 +7,8 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#openRulesBtn,#openSe
 html:not(.needs-tutorial) #startScreen .flight-actions :is(#openRulesBtn,#openSettingsBtn) span{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 html:not(.needs-tutorial) #startScreen .flight-actions :is(#openRulesBtn,#openSettingsBtn) i{font-size:23px}
 html:not(.needs-tutorial) #startScreen .flight-actions #openRulesBtn i{font-size:24px;transform:translateY(.35px)}
-html:not(.needs-tutorial) #startScreen .flight-actions #startBtn>div{line-height:1;gap:7px;white-space:nowrap}
-html:not(.needs-tutorial) #startScreen #startBtnLabel{margin:0;font-size:min(15px,6.68cqw);letter-spacing:.015em;line-height:1.1}
+html:not(.needs-tutorial) #startScreen .flight-actions #startBtn>div,#goalsDialog .flight-launch>div{line-height:1;gap:7px;white-space:nowrap}
+html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launch span{margin:0;font-size:min(15px,6.68cqw);letter-spacing:.015em;line-height:1.1}
 #startScreen #startBtnSub{margin:0;font-weight:800;font-size:min(11.5px,5.45cqw);font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
 #startScreen #startBtn.no-attempts{animation:none;filter:none}
 #startScreen #startBtn.no-attempts::after{display:none}
@@ -42,15 +42,20 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesB
 #startScreen #topicChoices .city-stars svg{width:8px;height:8px}
 }
 #startScreen #topicChoices .flight-count>i{transform:translateY(-.08em)}
-#startScreen #startBtn>div>i{font-size:min(13px,5.7cqw)}
+#startScreen #startBtn>div>i,#goalsDialog .flight-launch i{font-size:min(13px,5.7cqw)}
 #startScreen #startBtnLabel,#startScreen #startBtnSub{text-align:center}
 
 #startScreen #topicChoices .menu-goals{top:7px;right:7px;font-size:11px;line-height:1}
 #startScreen #topicChoices [aria-pressed=false] .menu-goals{opacity:.23;pointer-events:none}
 
-/* Совмещаем две рамки на один пиксель, сохраняя скругления обеих панелей. */
-#startScreen #cityButton{height:69px}
-#startScreen #cityButton + #statsCard{margin-top:calc(-.5rem - 1px)}
+/* Обе дуги рисуем поверх теней от одной границы панели тем. */
+#startScreen{--city-height:69px}
+#startScreen #cityButton{height:var(--city-height);border-radius:16px}
+#startScreen #cityButton + #statsCard{position:relative;margin-top:calc(-.5rem - 1px);border-radius:16px}
+#startScreen #cityButton + #statsCard::before{
+ content:"";position:absolute;pointer-events:none;bottom:100%;left:-1px;right:-1px;
+ height:var(--city-height);border:1px solid;border-color:inherit;border-radius:inherit
+}
 #startScreen #cityButton .city-caption{gap:7px;transform:translateY(-1px)}
 #cityButton>.fa-chevron-right,.win-collection .fa-chevron-right{font-size:11px;line-height:1;transform:translateY(.5px)}
 #startScreen #cityButton .city-caption :is(small,b){text-box:trim-both cap alphabetic}
