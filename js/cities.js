@@ -148,10 +148,11 @@ function loadRoute(data) {
     // До 0.18.32 обычное вращение уже входило в баланс, золотое ждало подтверждения.
     // Если крутили другую рулетку, её незабранный приз сохраняется отдельно.
     if (route.pending && !route.prize && route.draw?.city == null) {
-        if (route.gold.pending) route.gold.stock++;
+        if (route.gold.pending) route.gold.offer=true;
         else rouletteSpins=Math.max(1,rouletteSpins);
         cityClaimed();
     }
+    if (typeof PG !== 'undefined') bankFinishGold();
     if (typeof QZ_THEMES !== 'undefined') applyCityTopics();
 }
 // Палитра маршрута не меняет оформление отдельных викторин.
@@ -198,12 +199,13 @@ function cityFinish() {
     finishIsGold=!g.topics.includes(selectedTopic());
     if (finishIsGold) {
         g.topics.push(selectedTopic());
-        g.stock++;
+        g.offer=true;
     } else rouletteSpins++;
     hasWonGame = true;
     stamina = maxStamina;
     lives = Math.max(startLives, lives);
     pfOnFlightWin();
+    bankFinishGold();
     pfStore(PS_KEY, PS);
     pfSaveProg();
     StorageManager.saveLocal();

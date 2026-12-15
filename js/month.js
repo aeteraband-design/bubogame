@@ -1,4 +1,5 @@
-// Лимит уровня ограничивает покупку, награды за полёты сохраняются всегда.
+// Золотые вращения хранятся вместе с маршрутом. Награда за текущий финиш
+// учитывается отдельно от запаса, пока игрок не воспользуется им или не отложит.
 const GOLD_LEVELS=[1,3,5,8,11,14,17,20,25,30];
 const GOLD_FUND={pass:3,bar:1,pass4:1,discTeam:1,passTeam:1};
 const GOLD_ITEMS={
@@ -12,11 +13,13 @@ const GOLD_WEIGHTS={coins150:30000,shield:14000,pass:300,hearts:4000,royal:1000,
     bar:120,diamond:1000,coins:15000,pass4:50,sparks:1000,shazam:12000,discTeam:20,
     bullion:1000,a1:10000,starsGold:1000,passTeam:10};
 function goldFresh(){
-    return {month:goldStamp(),topics:[],stock:0,spent:0,pending:false};
+    return {month:goldStamp(),topics:[],stock:0,spent:0,pending:false,offer:false};
 }
 function goldRestore(raw){
     const g=goldFresh();
+    // Не списываем ранее выданные вращения при загрузке сохранения 0.18.32.
     g.stock=Number.isSafeInteger(raw?.stock) && raw.stock>0 ? raw.stock : 0;
+    g.offer=raw?.offer===true;
     if(raw?.month===g.month){
         g.topics=FLIGHT_TOPICS.filter(id=>Array.isArray(raw.topics)&&raw.topics.includes(id));
         g.spent=Math.max(0,raw.spent|0);
@@ -31,6 +34,37 @@ function goldMonth(){
 }
 function goldLimit(){return GOLD_LEVELS.filter(x=>x<=(typeof PG==="undefined"?1:PG.lvl)).length;}
 function goldCount(){return route.gold.stock;}
+// Предложение за последний финиш не занимает место в запасе.
+function bankFinishGold(){
+    const g=route.gold;
+    if(g.offer && g.stock<goldLimit()){
+        g.stock++;
+        g.offer=false;
+    }
+}
+function goldChoice(proceed){
+    if(!route.gold.offer)return false;
+    const d=goldDialog(`${goldEmblem('dice')}
+        <h2>Запас полон</h2><small>Золотые вращения · ${goldCount()} из ${goldLimit()}</small>
+        <p>Новое золотое вращение можно использовать сейчас. Если продолжишь без награды, оно сгорит. Весь запас останется у тебя.</p>
+        <div class="gd-up"><i class="fa-solid fa-graduation-cap"></i> ${goldHint()}</div>
+        <button class="gd-main"><i class="fa-solid fa-dice"></i> Крутить сейчас</button>
+        <button class="gd-alt">Продолжить без награды</button>`);
+    d.querySelector('.gd-main').onclick=()=>{
+        d.close();
+        closeVictoryModal();
+        openRoulette({gold:true});
+    };
+    d.querySelector('.gd-alt').onclick=()=>{
+        route.gold.offer=false;
+        StorageManager.saveLocal();
+        StorageManager.save();
+        d.close();
+        updateMenuVisibility();
+        proceed();
+    };
+    return true;
+}
 function goldEmblem(icon){
     return `<div class="city-compass gd-hero" aria-hidden="true"><i class="fa-solid fa-${icon}"></i>
         <span style="left:3%;top:32%;--s:8px;--d:0s">✦</span>
@@ -48,7 +82,8 @@ function goldDialog(html){
     return d;
 }
 function goldHint(){
-    return 'За финиш можно накопить сколько угодно. Покупка доступна, пока в запасе меньше '+goldLimit()+'.';
+    const cap=goldLimit();
+    return GOLD_LEVELS[cap]?'С '+GOLD_LEVELS[cap]+'-го уровня можно хранить '+(cap+1)+' '+ruPlural(cap+1,['вращение','вращения','вращений'])+'.':'Достигнут максимальный запас.';
 }
 function goldCalendar(){
     const g=goldMonth(),date=new Date();
@@ -63,7 +98,7 @@ function goldCalendar(){
             <button aria-label="Следующая карта"><i class="fa-solid fa-chevron-right"></i></button>
         </div>
         <div class="gd-list"></div>
-        <div class="gd-stock"><span><i class="fa-solid fa-dice"></i> В запасе</span><strong>${g.stock}</strong></div>
+        <div class="gd-stock"><span><i class="fa-solid fa-dice"></i> В запасе</span><strong>${g.stock} из ${goldLimit()}</strong></div>
         <div class="gd-note">${goldHint()}</div>
         <button class="gd-main"><i class="fa-solid fa-dice"></i> К рулетке</button>`);
     d.classList.add('gd-calendar');

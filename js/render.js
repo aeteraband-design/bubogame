@@ -469,6 +469,7 @@ function initMenuScenery() {
 function startOrResumeFlight() {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
     if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
+    if (!tutorialSession && goldChoice(startOrResumeFlight)) return;
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры

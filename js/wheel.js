@@ -47,7 +47,7 @@ NORMAL_WEIGHTS.coins150+=100;
 let RL_PATTERN=Object.keys(NORMAL_WEIGHTS);
 // Сам финиш не блокирует просмотр другой рулетки.
 function rwModeLocked(){return !!(rw.spinning || rw.prize || route.draw || route.prize);}
-function rwBalance(){return rw.gold?goldCount():rouletteSpins;}
+function rwBalance(){return rw.gold ? (route.gold.offer ? 1 : goldCount()) : rouletteSpins;}
 function rwMode(gold){
     rwUnflip();
     rw.gold=gold;
@@ -59,7 +59,7 @@ function rwMode(gold){
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
-        'За первый финиш в теме за месяц или из лавки.\nПроходки и сертификаты тестовые.':
+        (route.gold.offer?'Новое вращение за финиш.\nВращения в запасе не потратятся.':'За первый финиш в теме за месяц или из лавки.\nПроходки и сертификаты тестовые.'):
         'За повторные финиши в этом месяце.\nЗдесь только игровые бонусы.';
     rwBuildWheel();
     rwUpdateUI();
@@ -309,6 +309,7 @@ function openRoulette(opts) {
 function closeRoulette() {
     if (rw.spinning || rw.prize) return;
     if (rwEl('rwWindow').inert) { rwHideHistory(); return; }   // приз нужно забрать
+    if (goldChoice(closeRoulette)) return;
     const m = rwEl('rouletteModal'); if (m) m.classList.add('hidden');
     if (AudioFX.mode === 'victory' || AudioFX._pendMode === 'victory') AudioFX.setMode('menu', { fade: true });
 }
@@ -319,7 +320,8 @@ function spinRoulette() {
     if(rw.gold && rw.month!==goldStamp())rwMode(true);
     const prizeKey = rwPickPrize();
     if(rw.gold){
-        route.gold.stock--;
+        if(route.gold.offer)route.gold.offer=false;
+        else route.gold.stock--;
         goldMonth().spent++;
     }else rouletteSpins--;
     const city=rw.gold===finishIsGold ? rw.finishCity : null;
@@ -587,6 +589,7 @@ function triggerVictory() {
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
     const n = finishIsGold ? goldCount() : rouletteSpins, btn = rwEl('vicSpinBtn');
+    rwEl('vicHomeBtn').querySelector('span').textContent=route.gold.offer?'В МЕНЮ · ЗАПАС ПОЛОН':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНЕНО';
     rwEl('vicSpinLabel').innerText = finishIsGold?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
     if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
 }
@@ -628,6 +631,7 @@ function closeVictoryModal() {
     });
     on('vicNewGameBtn', () => { closeVictoryModal(); openCities(); });
     function leaveVictory() {
+        if (goldChoice(leaveVictory)) return;
         closeVictoryModal();
         if (AudioFX.mode === 'victory') AudioFX.setMode('menu');
         updateMenuVisibility();
