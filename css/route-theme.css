@@ -35,6 +35,9 @@ html[data-flight-map="2"]{--map-surface:#152C49;--map-deep:#0C1933;--map-edge:#3
 html[data-flight-map="3"]{--map-surface:#202341;--map-deep:#151630;--map-edge:#62618D;--map-text:#D8D6F1;}
 html[data-flight-map="4"]{--map-surface:#102F39;--map-deep:#0C1C30;--map-edge:#367C78;--map-text:#C2E8DF;}
 html[data-flight-map="5"]{--map-surface:#34203B;--map-deep:#211328;--map-edge:#A56553;--map-text:#F1D4BD;}
+/* На стыке панелей рисуем один непрозрачный контур в цвет карты. */
+html[data-flight-map="0"]{--menu-edge:color-mix(in srgb,#995ee2 46%,#201036)}
+#startScreen :is(#cityButton,#statsCard){border-color:var(--menu-edge,var(--map-edge))}
 html[data-flight-map]:not([data-flight-map="0"]){
  #startScreen :is(#openRulesBtn,#openSettingsBtn){
   background:linear-gradient(115deg,color-mix(in srgb,var(--map-surface) 94%,transparent),var(--map-deep))!important;
@@ -56,7 +59,7 @@ html[data-flight-map]:not([data-flight-map="0"]){
   box-shadow:0 0 10px color-mix(in srgb,var(--notice) 33%,transparent)!important;
  }
  #startScreen{background-color:color-mix(in srgb,var(--map-deep) 25%,transparent)!important}
- #startScreen #cityButton{border-color:var(--map-edge);box-shadow:0 6px 16px color-mix(in srgb,var(--map-deep) 33%,transparent)}
+ #startScreen #cityButton{box-shadow:0 6px 16px color-mix(in srgb,var(--map-deep) 33%,transparent)}
  #startScreen :is(#profPlate,#statsCard,#menuCoins){
  background:linear-gradient(115deg,color-mix(in srgb,var(--map-surface) 98%,transparent),color-mix(in srgb,var(--map-deep) 93%,transparent))!important;border-color:var(--map-edge)!important;box-shadow:0 6px 16px color-mix(in srgb,var(--map-deep) 33%,transparent)!important}
  #startScreen #topicChoices button{--panel-start:var(--map-surface);--panel-end:var(--map-deep);--edge:color-mix(in srgb,var(--map-edge) 67%,transparent);--edge-end:color-mix(in srgb,var(--map-edge) 40%,transparent)}
