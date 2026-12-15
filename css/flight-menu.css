@@ -74,5 +74,5 @@ html[data-flight-map="1"], .city-card[data-city="1"]{--scene-shade:linear-gradie
 html[data-flight-map="2"], .city-card[data-city="2"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.056 255) 15%,oklch(from #1a0835 l 0.056 255) 55%,oklch(from #140625 l 0.056 255) 100%);--scene-base:#071932}
 html[data-flight-map="3"], .city-card[data-city="3"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.064 278) 15%,oklch(from #1a0835 l 0.064 278) 55%,oklch(from #140625 l 0.064 278) 100%);--scene-base:#10142e}
 html[data-flight-map="4"], .city-card[data-city="4"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.039 184) 15%,oklch(from #1a0835 l 0.039 184) 55%,oklch(from #140625 l 0.039 184) 100%);--scene-base:#081f25}
-html[data-flight-map="5"], .city-card[data-city="5"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.061 32) 15%,oklch(from #1a0835 l 0.061 32) 55%,oklch(from #140625 l 0.061 32) 100%);--scene-base:#29111b}
+html[data-flight-map="5"], .city-card[data-city="5"]{--scene-shade:linear-gradient(105deg,#241939 15%,#1b1635 55%,#111631 100%);--scene-base:#17122f}
 html[data-flight-map] #startScreen #cityButton,.city-card .city-scene{background:var(--scene-shade)}

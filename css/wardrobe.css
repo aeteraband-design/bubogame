@@ -219,11 +219,16 @@ html:not(.menu-pc) #pfWin.in-closet:has(.treasures){height:min(calc((100dvh - 24
 html:not(.menu-pc) #pfWin .closet:has(.treasures){min-height:0;flex:1 1 auto}
 html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures){
     display:flex;flex-direction:column;gap:var(--closet-gap);min-height:0;flex:1;
-    overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;
+    overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:none;overflow-anchor:none;
     mask-image:linear-gradient(transparent,#000 var(--top-fade,0px),#000 calc(100% - var(--end-fade,0px)),transparent)
 }
 html:not(.menu-pc) .closet-scroll:has(.treasures)>*{flex-shrink:0}
-html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:160px}
+html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) #closetTabs{margin-inline:0;padding-inline:0}
+html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage{flex:0 1 auto;min-height:124px;container-type:inline-size}
+html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:160px;min-height:0;max-height:100%}
+html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage strong{
+    font-size:clamp(12px,4.85cqw,17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px
+}
 /* Коллекции. Панорама карты и карточки с прогрессом по темам. */
 .closet-scroll:has(.treasures) .closet-stage{
     border:0;border-radius:16px;box-shadow:none;padding-bottom:15px;
@@ -231,8 +236,6 @@ html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:16
 }
 .closet-scroll:has(.treasures) .closet-stage img{opacity:.82}
 .closet-scroll:has(.treasures) .closet-stage[data-scene="jungle"] img{object-position:100% center}
-.closet-scroll:has(.treasures) .closet-stage[data-scene="jungle"] canvas{transform:translateX(6%)}
-.closet-scroll:has(.treasures) .closet-stage[data-scene="city"] canvas{transform:translateX(-6%)}
 html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-tools{margin-block:auto}
 html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-note{text-wrap:balance}
 .closet-scroll:has(.treasures) .closet-stage:before{
@@ -246,9 +249,15 @@ html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-note{text-wrap:
 }
 #pfWin .closet-grid.treasures{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex-grow:0;container-type:inline-size}
 .treasures .reward-pager{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1}
-#pfWin .reward-pager button{width:38px;display:grid;place-items:center;padding:0;color:var(--maplight);font-size:15px}
+#pfWin .reward-pager button{
+    width:var(--win-control);height:var(--win-control);min-height:0;display:grid;place-items:center;
+    padding:0;border-radius:13px;font-size:var(--win-symbol);line-height:1;
+    color:var(--pf-caption,rgba(233,213,255,.8));background:#ffffff0d;border:1px solid #ffffff1a
+}
+#pfWin .reward-pager button i{translate:0 .04em}
+#pfWin .reward-pager button:active{transform:scale(.92)}
 .reward-pager small,.reward-pager strong{display:block}
-#pfWin .reward-pager small{font:900 10px/1.4 Onest;letter-spacing:.13em;color:var(--maplight)}
+#pfWin .reward-pager small{font:900 10px/1.4 Onest;letter-spacing:.13em;color:var(--pf-caption,rgba(233,213,255,.8))}
 .reward-pager strong{font:900 20px/1.25 Onest;color:white;letter-spacing:-.03em}
 #pfWin .treasures .reward-tile{
     --light:color-mix(in srgb,var(--shine) 60%,white);
@@ -290,7 +299,7 @@ html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-note{text-wrap:
 @media(max-height:740px){
     html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:clamp(110px,21dvh,154px)}
 }
-@media(max-height:620px){
+@media(max-height:690px){
     html:not(.menu-pc) #pfWin .closet:has(.treasures){--closet-gap:7px}
     html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:104px}
     .closet-scroll:has(.treasures) .closet-stage{padding-bottom:8px}

@@ -965,11 +965,10 @@ const personalWardrobe = (() => {
     }
     function renderTreasures(grid,list,current,fresh){
         const c=CITIES[rewardMap];
-        grid.style.setProperty('--maplight',c.color);
         grid.innerHTML=`<div class="reward-pager">
-          <button data-turn="-1" aria-label="Предыдущая карта"><i class="fa-solid fa-chevron-left"></i></button>
+          <button data-turn="-1" aria-label="Предыдущая карта"><i class="fa-solid fa-arrow-left"></i></button>
           <div><small>КАРТА ${rewardMap+1} ИЗ ${CITIES.length}</small><strong>${c.name}</strong></div>
-          <button data-turn="1" aria-label="Следующая карта"><i class="fa-solid fa-chevron-right"></i></button>
+          <button data-turn="1" aria-label="Следующая карта"><i class="fa-solid fa-arrow-right"></i></button>
         </div>`+list.map(({id,key,item,unlock,count,map,label})=>{
             const on=current[item.slot].id===id;
             const status=on?'Надето':fresh.includes(id)?'Новое':unlock?'Открыто':count+(map?'/4':'/7');
@@ -1092,7 +1091,8 @@ const personalWardrobe = (() => {
         } else if (pick) {
             const item=options(p).find(o=>o.id===pick);
             if (!item) return;
-            draft=slot==='treasures'&&!item.unlock?{...baseLook}:item.look;
+            // Примерка меняет только черновик. Сохранение и надевание проверяют владельца.
+            draft=item.look;
             if(slot==='treasures')previewKey=item.key;
             markLookSeen(p,item.set?[item.set.plumage.id,item.set.hat.id]:slot==='sets'?[]:[pick]);
             if (slot==='sets') editing=item.index!=null?item:null;
@@ -1163,7 +1163,11 @@ const personalWardrobe = (() => {
             b.setAttribute('aria-pressed',String(key===slot));
             b.classList.toggle('has-new',key==='treasures'?fresh.some(id=>id==='wizard'||id.startsWith('treasure-')):key==='sets'?MAP_LOOKS.some(isNew):WARDROBE[key].some(it=>fresh.includes(it.id)));
         });
-        syncSectionTabs(root.querySelector('#closetTabs'),true);
+        const tabsList=root.querySelector('#closetTabs');
+        if(tabsList.dataset.activeSlot!==slot){
+            tabsList.dataset.activeSlot=slot;
+            syncSectionTabs(tabsList,true);
+        }
         renderPalette(look);
         const grid=root.querySelector('.closet-grid'), list=options(p);
         grid.classList.toggle('sets',slot==='sets');
@@ -1205,7 +1209,7 @@ const personalWardrobe = (() => {
         root.querySelector('[data-dress="save"]').textContent=custom?'Изменить':'Сохранить';
         const note=root.querySelector('.closet-note');
         note.hidden=!msg && !root.querySelector('.closet-palette').hidden;
-        const hint=slot==='treasures'?(locked?(previewKey===CITIES[rewardMap].id?'Собери все четыре коллекции этой карты.':'Собери 7 артефактов в теме «'+qzTheme(previewKey).name+'».'):preview?'Можно сочетать с другими вещами.':'Собери 7 артефактов темы, чтобы открыть вещь. За все 4 коллекции получишь награду карты.'):'';
+        const hint=slot==='treasures'?(locked?(previewKey===CITIES[rewardMap].id?'Собери все четыре коллекции этой карты.':'Собери 7 артефактов в теме «'+qzTheme(previewKey).name+'».'):preview?'Можно сочетать с другими вещами.':'Нажми на вещь, чтобы примерить. Собери коллекцию, чтобы её открыть.'):'';
         note.textContent=msg || hint || (slot==='sets' ?
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
              selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :
