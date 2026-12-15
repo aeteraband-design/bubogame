@@ -338,32 +338,39 @@ const routeMotion=(()=>{
             }else if(id==='forest')for(const home of FOREST_HOMES)cabin(base,home);
             else if(id==='jungle')for(const x of FALLS)cascade(base+x);
         }
-        if(id==='jungle'){
+        if(id==='desert'){
+            // Освещённая кромка шпиля меняется при проходе под луной.
+            ctx.save();
+            ctx.strokeStyle='#FFD194';ctx.lineWidth=.85;ctx.lineCap='round';
+            for(const [u,h] of NILE_TOWERS){
+                const x=1008+(u+3)*.98,y=362-h*.98;
+                for(let a=x+Math.ceil((lo-5-x)/span)*span;a<hi+5;a+=span){
+                    const side=Math.tanh((moon-a)/38);
+                    ctx.globalAlpha=opacity*(.48+.38*moonLight)*Math.abs(side);
+                    ctx.beginPath();ctx.moveTo(a,y-9.8);ctx.lineTo(a+Math.sign(side)*2.94,y);ctx.stroke();
+                }
+            }
+            ctx.restore();
+            desertArt.moonlight(ctx,lo,hi,unit);
+            desertArt.sail(ctx,lo,hi,span,datePalmMotion.matches?0:t);
+        }
+        if(id==='jungle'||id==='desert'){
             ctx.globalAlpha=opacity;
             for(let base=Math.floor((lo-120)/span)*span;base<=hi+120;base+=span){
                 for(const p of activeNight.palms){
                     const x=base+p.x;
-                    if(x>=lo-110 && x<=hi+110)palmCrown(ctx,x,p.y,p.s,p.flip,t,p.x*.017);
+                    if(x<lo-110 || x>hi+110)continue;
+                    if(id==='desert')drawDatePalm(ctx,x,p,t);
+                    else palmCrown(ctx,x,p.y,p.s,p.flip,t,p.x*.017);
                 }
             }
         }
         if(id==='desert'){
-            ctx.strokeStyle=MOON_COL.y.glow;
-            ctx.lineWidth=1.15;
-            for(let base=Math.floor((lo-130)/span)*span;base<=hi+130;base+=span){
-                for(const [u,y,s] of DESERT_PYRAMIDS){
-                    const x=base+u;
-                    if(x<lo-120 || x>hi+120)continue;
-                    const side=Math.tanh((moon-x)/100);
-                    ctx.globalAlpha=opacity*moonLight*Math.abs(side)*.84;
-                    ctx.beginPath();ctx.moveTo(x,y-92*s);
-                    // Ограничиваем свет верхней частью грани, не задевая дюны.
-                    ctx.lineTo(x+(side>0?94:-108)*s*.68,y-92*s*.32);
-                    ctx.stroke();
-                }
-            }
+            lights(id,span);
+            ctx.globalAlpha=opacity;
+            desertArt.walk(ctx,lo,hi,span,datePalmMotion.matches?0:t,sandStrength());
         }
-        if(id==='forest'||id==='jungle'||id==='desert')lights(id,span);
+        if(id==='forest'||id==='jungle')lights(id,span);
         ctx.restore();
     }
     return {aurora,lagoon,shore,windows};

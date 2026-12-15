@@ -353,13 +353,14 @@ function drawRouteLandmark(i) {
         const layer=nightPanorama(scene,false,span);
         if(scene==='forest'||scene==='jungle')routeMotion.lagoon(scene,off,unit);
         if(scene==='desert'){
+            ctx.translate(0,-height*.045);
             const step=w/2, half=layer.height/2;
             // Округляем общую границу один раз для обеих половин.
             const px=ctx.getTransform().a;
             for(let j=Math.floor(off/step);j*step-off<width;j++){
                 const left=Math.round((j*step-off)*px)/px;
                 const right=Math.round(((j+1)*step-off)*px)/px;
-                ctx.drawImage(layer,0,(j%2)*half,layer.width,half,left,300*unit,right-left,360*unit);
+                ctx.drawImage(layer,0,(j%2)*half,layer.width,half,left,(DESERT_TOP+60)*unit,right-left,DESERT_DEPTH*unit);
             }
         }else tileRouteLayer(layer,off,w,height*(NIGHT_TOP+60)/extent);
         routeMotion.shore(scene,off,unit,span);

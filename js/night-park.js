@@ -254,7 +254,7 @@ function draw(g,w,h,preview=false){
  const k=preview?1:routeDetail(span,736)
  if(!cache||cache.k!==k){
     const c=document.createElement('canvas')
-    c.width=span*k;c.height=440*k
+    c.width=span*k;c.height=460*k
     const bg=c.getContext('2d');bg.scale(k,k);bg.translate(0,-300)
     layer(bg,false,0,0,span)
     cache={k,c}
@@ -262,11 +262,12 @@ function draw(g,w,h,preview=false){
  g.save()
  const unit=scale
  if(menu){g.fillStyle="#090C22";g.fillRect(0,h*.75,w,h*.25);g.translate(0,-h*.212)}
+ if(!menu&&!preview)g.translate(0,-h*.024)
  g.scale(unit,scale)
  const offset=preview?-340:menu?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
  for(let x=-((offset%span+span)%span);x<w/unit;x+=span){
     g.save();g.translate(x,0)
-    g.drawImage(cache.c,0,300,span,440)
+    g.drawImage(cache.c,0,300,span,460)
     layer(g,true,preview?0:routeClock,-x,w/unit-x,preview?null:AudioFX.flightBeat(),!preview && gameActive && shazamActive())
     g.restore()
  }
