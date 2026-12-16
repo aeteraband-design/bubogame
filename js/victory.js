@@ -238,7 +238,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
                 <p>Звёзды карты — ${city.stars} из 12. За 12 звёзд откроется новый образ совы. За 4 коллекции артефактов — отдельная награда. В общий счёт идут рекорды четырёх тем. Лучший результат в теме «${topic}» — ${fmt(f.bestScore)} очков.</p>
             </details>
         </div>
-        <div class="sheet-footer"><button id="backScore"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;
+        <div class="sheet-footer"><button id="backScore" class="btn-secondary"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;
     sheet.querySelector('#exitSheet').onclick=sheet.querySelector('#backScore').onclick=closeFlightDetails;
     const scroll=sheet.querySelector('.sheet-scroll');
     const updateFade=()=>{

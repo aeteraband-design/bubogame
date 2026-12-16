@@ -157,7 +157,7 @@ const owl = {
         const bodyScale = owlBodyScale(shz);
         ctx.translate(OWL_CX * bodyScale, OWL_CY * bodyScale);
         const sandLean=owlSandLean();
-        ctx.rotate(this.rotation + this.lean + sandLean);
+        ctx.rotate(this.rotation + this.lean + sandLean + (gameActive?routeEffects.sway():0));
         ctx.translate(-OWL_CX * bodyScale, -OWL_CY * bodyScale);
         ctx.scale(bodyScale, bodyScale);
 
@@ -170,19 +170,22 @@ const owl = {
             shazamDrawShieldBolts(22, 1, 0);   // молнии вокруг совы
             ctx.restore();
         }
-        if (shieldTime > 0) {
+        const fade=gameActive && SHZ.state==='intro' && SHZ.outgoing ? Math.max(0,1-SHZ.t/24) : 0;
+        const shieldVisual=shieldTime || (fade && SHZ.outgoing.shield);
+        const featherVisual=infiniteStaminaTime || (fade && SHZ.outgoing.feather);
+        if (shieldVisual > 0) {
             let auraAlpha = 1.0;
-            if (shieldTime <= 120) {
-                const fadeRatio = shieldTime / 120;
+            if (shieldVisual <= 120) {
+                const fadeRatio = shieldVisual / 120;
                 const blinkWave = 0.28 + 0.72 * Math.pow((Math.sin(frame * 0.26) + 1) / 2, 1.4);
                 auraAlpha = Math.max(0.06, fadeRatio * blinkWave);
             }
 
             ctx.save();
             ctx.translate(OWL_CX, OWL_CY); // щит по визуальному центру совы
-            ctx.globalAlpha = auraAlpha;
+            ctx.globalAlpha = auraAlpha*(shieldTime?1:fade);
 
-            const shTsec = Math.max(0, (ADMIN_CFG.shieldSec * 60 - shieldTime) / 60);
+            const shTsec = Math.max(0, (ADMIN_CFG.shieldSec * 60 - shieldVisual) / 60);
             const numNotches = 14;
             const notchAngle = (Math.PI * 2) / numNotches;
             // круг щита остаётся на месте, а штрихи плавно удлиняются и сжимаются (от коротких до чуть более длинных), цикл около 2.4 секунды
@@ -200,19 +203,19 @@ const owl = {
             ctx.globalAlpha = 0.4;
         }
 
-        if (infiniteStaminaTime > 0) {
+        if (featherVisual > 0) {
             ctx.save();
             ctx.translate(OWL_CX, OWL_CY); // свечение пера — по визуальному центру совы
             const totalFeatherTime = ADMIN_CFG.infiniteSec * 60;
-            const elapsedFeather = totalFeatherTime - infiniteStaminaTime;
+            const elapsedFeather = totalFeatherTime - featherVisual;
             let featherFadeMultiplier = 1.0;
             const fadeDuration = 30; // 0.5 секунды на появление и исчезновение
             if (elapsedFeather < fadeDuration) {
                 featherFadeMultiplier = elapsedFeather / fadeDuration;
-            } else if (infiniteStaminaTime < fadeDuration) {
-                featherFadeMultiplier = infiniteStaminaTime / fadeDuration;
+            } else if (featherVisual < fadeDuration) {
+                featherFadeMultiplier = featherVisual / fadeDuration;
             }
-            featherFadeMultiplier = Math.max(0, Math.min(1, featherFadeMultiplier));
+            featherFadeMultiplier = (infiniteStaminaTime?1:fade)*Math.max(0, Math.min(1, featherFadeMultiplier));
 
             const glowPulse = (Math.sin(frame * 0.12) + 1) / 2;
             const glowRadius = 24 + glowPulse * 6;

@@ -200,13 +200,13 @@ function updateDifficultyHUD() {
         if (mask) mask.style.width = `${p}%`;
         if (card) {
             card.style.setProperty('--lvl', info.color);
-            card.style.setProperty('--tour-ink', DIFF_LEVELS[info.idx].ink);
+            card.style.setProperty('--tour-ink', CATEGORIES.question.color);
             card.querySelectorAll('.diff-tick').forEach(t => t.classList.toggle('lit', info.idx >= parseInt(t.dataset.k, 10)));
         }
         if (glow) {
             glow.style.left = `${p}%`;
             glow.style.width = `min(46px, ${p}%)`;
-            glow.style.opacity = p < 1 ? '0' : String((0.3 + 0.7 * g).toFixed(2));
+            glow.style.opacity = p < 1 ? '0' : String((0.16 + 0.32 * g).toFixed(2));
             glow.style.setProperty('--glow-color', info.color);
             glow.style.setProperty('--glow-dur', `${(2.6 - 1.8 * g).toFixed(2)}s`);
             glow.style.boxShadow = `0 0 ${(3 + 15 * g).toFixed(1)}px ${(0.5 + 3 * g).toFixed(1)}px color-mix(in srgb,${info.color} ${Math.round(45+50*g)}%,transparent)`;
@@ -376,7 +376,7 @@ function findArrivalTarget(targetType) {
 
     return { targetElem, isThemeBadge };
 }
-function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, pair) {
+function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, pair, mealName) {
     if (!fxLayer) return;
     if (tutorialSession && targetType === 'question') targetType = 'other';
     // координаты мира → экран: учитываем увеличение мира и приближение камеры, иначе подсказка и шарик появляются левее и выше нужного места
@@ -421,8 +421,17 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         if (bKey) tag.dataset.key = bKey;   // улетающая подсказка в том же стиле, что и её таймер (вода, огонь)
         const timerEl0 = bKey && document.querySelector(`#buffBar [data-key="${bKey}"]:not([data-leaving])`);
         const refreshing = !!(bKey && ((buffRefreshed[bKey] && performance.now() < buffRefreshed[bKey]) || (timerEl0 && timerEl0.style.opacity !== '0' && !timerEl0.dataset.leaving)));
-        if (!bKey) tag.style.animationDuration='0.9s';
+        if (mealName) {
+            const label=tag.lastElementChild;
+            const name=document.createElement('span'),value=document.createElement('span');
+            name.textContent=mealName;value.append(...label.childNodes);
+            label.replaceChildren(name,value);
+            tag.classList.add('meal-arrival');
+            label.style.setProperty('--meal-from',name.offsetWidth+'px');
+            label.style.setProperty('--meal-to',value.offsetWidth+'px');
+        } else if (!bKey) tag.style.animationDuration='0.9s';
         layoutHintTag(tag, startX, startY, pair);
+        if(mealName)tag.classList.add('meal-sized');
 
         if (bKey && refreshing) {   // таймер уже есть: он просто обновляется (и вздрагивает), а подсказка показывается и тает на месте, никуда не улетая
             delete buffRefreshed[bKey]; delete buffRefreshed[bKey + ':p'];
@@ -430,7 +439,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         } else if (bKey) sendTagToTimer(tag, bKey);
         setTimeout(() => {
             if (!tag.__toTimer && tag.parentNode) tag.parentNode.removeChild(tag);
-        }, bKey ? 880 : 940);
+        }, mealName ? 1320 : bKey ? 880 : 940);
     }
 
     if (targetType === 'other' || !targetType) return;
@@ -1171,6 +1180,7 @@ function handleTap(e) {
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap()) return;
     if (flightHeld) {
         const reading=!document.getElementById('hazardHint').hidden;
+        if(reading && (performance.now()<hazardUnlockAt || document.getElementById('tapToStartMsg').classList.contains('reading')))return;
         holdFlight(false);
         if(reading){AudioFX.resume();return;}
     }
@@ -1183,7 +1193,10 @@ function handleTap(e) {
         setFlightButton(!tutorialSession);
         waitingFirstTap = false;
         gameActive = true;
-        if (!tutorialSession) startTrial();
+        if (!tutorialSession) {
+            startTrial();
+            if (frame === 0) launchFireworkShow(getDifficultyMultipliers().color, 1);
+        }
         lastTime = 0; 
         const tapMsg = document.getElementById('tapToStartMsg');
         if (tapMsg) tapMsg.classList.add('hidden');

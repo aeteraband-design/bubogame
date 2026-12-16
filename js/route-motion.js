@@ -311,6 +311,229 @@ const routeMotion=(()=>{
         }
         ctx.restore();
     }
+    const clamp01=v=>Math.min(1,Math.max(0,v));
+    function fade(v){v=clamp01(v);return v*v*(3-2*v)}
+    let lastCroak=-Infinity;
+    function croak(variant){
+        const a=AudioFX;
+        if(!gameActive||waitingFirstTap||flightHeld||tutorialSession||a.isSfxMuted||a.ctx?.state!=='running'||t-lastCroak<10)return;
+        lastCroak=t;
+        const pitch=[228,176,205][variant],now=a.ctx.currentTime;
+        for(let i=0;i<(variant===2?2:1);i++){
+            const start=now+i*.21,f=pitch*(1-i*.15);
+            for(let j=0;j<6;j++){
+                const v=sin((j+.5)*PI/6),hz=f*(.93+.26*v-j*.018);
+                a._toneSweep(start+j*.027,.049,hz,hz*.84,1250,520,.037*v,'triangle',.36);
+                a._toneSweep(start+j*.027,.042,hz*2.9,hz*2.35,1700,800,.012*v,'sine',.22);
+            }
+        }
+    }
+    function lilyFrog(g,age,puff){
+        const jump=clamp01(age/.52),arc=4*jump*(1-jump);
+        const ink='#061c30';
+        function oval(x,y,w,h,c,b){
+            g.beginPath();g.ellipse(x,y,w,h,0,0,tau);g.fillStyle=c;g.fill();
+            if(b){g.strokeStyle=b;g.lineWidth=.85;g.stroke()}
+        }
+        function paint(d,c,b,w=1){
+            const p=new Path2D(d);
+            if(c){g.fillStyle=c;g.fill(p)}
+            if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(p)}
+        }
+        g.save();
+        if(jump===1){
+            const v=clamp01((age-.52)/.84);
+            g.translate(-39,13);g.globalAlpha=opacity*(1-v);
+            g.strokeStyle='#78d8cd';g.lineWidth=.9;
+            g.beginPath();g.ellipse(0,0,3+v*20,1+v*4,0,0,tau);g.stroke();
+            for(let j=0;j<7;j++){
+                const u=clamp01(v*(1.5+j%3*.32));
+                oval((j-3)*6*u,-4*u*(1-u)*(6+j%3*3),1-u,1.8*(1-u),'#8edbd7');
+            }
+            g.restore();return;
+        }
+        const crouch=fade((age+.19)/.19)*(1-fade(jump*5));
+        g.beginPath();g.rect(-72,-80,120,93);g.clip();
+        g.translate(-41*jump,27*jump*jump-22*arc);
+        g.rotate(-.16*arc-1.08*fade((jump-.38)/.58));
+        g.scale(1+.1*crouch,1-.21*crouch+.08*sin(3*t)*.3);
+        g.lineCap='round';g.lineJoin='round';
+        for(const dir of [-1,1]){
+            g.save();g.scale(dir,1);
+            const stretch=fade(jump*5)*(1-fade((jump-.74)*4));
+            const kneeX=8+2*stretch,kneeY=-3+stretch*4;
+            const footX=9+stretch*7,footY=stretch*6;
+            const leg='M5 -4L'+kneeX+' '+kneeY+'L'+(footX-3)+' '+footY+'H'+footX;
+            if(dir<0)g.scale(1-stretch*.64,1);
+            oval(kneeX,kneeY,3.8,3.1,'#439358',ink);
+            paint(leg,null,ink,3.5);
+            paint(leg,null,'#81be5b',1.9);
+            g.restore();
+        }
+        oval(0,-5,7.3,5.3,'#37865a',ink);
+        oval(0,-4,4.6,3.8,'#ffde87');
+        for(const dir of [-1,1]){
+            g.save();g.scale(dir,1);
+            paint('M5 -6Q6 -4 3 0L5 0',null,ink,3.6);
+            paint('M5 -6Q6 -4 3 0L5 0',null,'#78bb59',2.1);
+            oval(7,-7,1.5+3*puff,2.4+2.6*puff,'#e6ce70',ink);
+            if(puff>.3)oval(8,-8,1.1*puff,.8*puff,'#fff6b8');
+            g.restore();
+        }
+        g.translate(0,-.7*puff);
+        paint('M-8 -8Q-10 -10 -8 -12Q-8 -19 -2 -15L2 -15Q8 -19 8 -12Q11 -9 7 -7Q0 -3 -8 -8Z','#62b957',ink,1.1);
+        paint('M-7 -9Q0 -6 7 -9Q1 -2 -7 -9Z','#ffedaa');
+        paint('M-6 -9Q0 -6 6 -9',null,ink,.86);
+        const open=fade(Math.abs((t+.6)%3.6-.3)*7);
+        for(const x of [-5,5]){
+            oval(x,-13,3.05,.44+open*2.7,'#fff5b4',ink);
+            oval(x+.55,-13,1.94,.38+open*1.94,ink);
+            oval(x,-14,open*.78,open*.78,'white');
+            oval(x*.24,-10.7,.45,.5,'#144533');
+        }
+        g.restore();
+    }
+    function swim(g,t,x,y,gape,asleep,cruising,alert){
+        const wave=Math.sin(t*2),phase=t*1.65;
+        g.save();g.translate(x,y);g.scale(.88,.88);g.lineCap='round';
+        const shape=(d,f,b,w=1)=>{const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}};
+        for(let j=0;j<4&&cruising;j++){
+            const u=(t*.46+j/4)%1;g.globalAlpha=opacity*(1-u)*.55;g.strokeStyle='#66bac0';g.lineWidth=.85;
+            g.beginPath();g.ellipse(32+21*u,2+2*u,12+18*u,1+3*u,0,0,Math.PI*1.45);g.stroke()
+        }
+        g.globalAlpha=opacity;
+        const dive=Math.min(1,Math.max(0,(t%14-8)/1.35),Math.max(0,(14-t%14)/1.55));
+        g.save();g.beginPath();g.rect(-60,-42,155,44);g.clip();
+        g.save();g.translate(0,wave*.6+17*dive*dive*(3-2*dive));
+        // Плавный силуэт от затылка до хвоста. Мелкие щитки лежат под контуром.
+        const back=u=>-7+.023*u+.00145*u*u+sin(phase-u*.09)*.48*Math.max(0,u)/60;
+        let contour='M-11 3L-10 -10Q-2 -7 5 '+back(5);
+        for(let u=10;u<=60;u+=5)contour+='L'+u+' '+back(u);
+        shape(contour+'Q63 1 64 5H-48Z','#245852','#071928',1.35);
+        shape('M-9 -3Q0 -7 21 -4Q43 -3 61 2L58 4H-6Z','#133c40');
+        for(let u=-3;u<53;u+=5){
+            const k=1-Math.max(0,u-22)*.012;
+            g.save();g.translate(u,back(u)+.5);g.rotate(.023+.0029*u);g.scale(1,k);
+            shape('M0 0L3 -1L5 1L2 3Z','#34645a','#143640',.65);
+            g.restore();
+        }
+        // При зевке из воды выходит и нижняя челюсть. Внутренний угол
+        // раскрывается за зубами, просвет между кончиками остаётся свободным.
+        g.save();
+        g.translate(0,-.8*gape);
+        if(gape>.01){
+            shape('M-32 -2Q-20 '+(-1-4*gape)+' -24 '+(-2-9*gape)+'Q-18 -6 -12 -4Q-16 -2 -29 -2Z','#642138');
+            shape('M-51 -1Q-32 -6 -14 -3L-19 -1L-48 1Z','#cc6361','#260e24',.86);
+            for(let j=0;j<5;j++){
+                const v=-48+j*6,h=(j%2?3.7:5.25)*gape;
+                shape('M'+v+' -1l2.05 '+(-h)+' 2.05 '+h+'Z','#ffeacd');
+            }
+        }
+        shape('M-53 0Q-48 -2 -38 -1Q-25 0 -12 -3L-7 4L-44 4Q-52 3 -53 0Z','#678966','#091d32',1.22);
+        shape('M-50 0Q-36 1 -24 0Q-37 3 -50 0Z','#b0ba7e');
+        g.save();g.translate(-5,-8);g.rotate(gape*.47);g.translate(5,8);
+        for(let j=0;j<5&&gape>.03;j++){
+            const h=1.6+gape*(j%2?3.9:5.7);
+            shape('M'+(-51+j*6)+' -1l2.2 '+h+' 2.2 '+(-h)+'Z','#fff3ce');
+        }
+        shape('M-54 0Q-56 -4 -52 -7Q-49 -10 -45 -6Q-39 -5 -31 -7L-25 -9Q-19 -19 -12 -12L-4 -9L-4 -2L-47 2Z','#245852');
+        shape('M-54 0Q-56 -4 -52 -7Q-49 -10 -45 -6Q-39 -5 -31 -7L-25 -9Q-19 -19 -12 -12Q-8 -10 -4 -8',null,'#071928',1.25);
+        shape('M-53 -5Q-51 -9 -46 -6L-48 -5L-51 -5L-53 -3ZM-43 -5Q-27 -6 -23 -10L-27 -6L-38 -4Z','#649d7e');
+        shape('M-54 -1Q-48 1 -42 -2Q-39 -4 -33 -2Q-29 0 -21 -3L-9 -5Q-18 3 -32 3L-53 2Z','#729275','#092833',.85);
+        shape('M-52 -5Q-50 -8 -48 -5L-50 -4Z M-25 -8Q-21 -14 -14 -11L-11 -10Q-15 -7 -21 -7Z','#081a29');
+        const blink=(1-asleep)*(alert?1:fade(Math.abs((t+.2)%3.8-.2)*10));
+
+        g.save();g.translate(-19,-9);g.scale(1,blink);
+        shape('M-3 -1Q0 -4 3 -1Q2 3 -2 1Z','#ffbd4f');
+        shape('M0 -2Q1.5 -1 0 2Q-1.6 0 0 -2','#18132b');
+        shape('M-2 -1H-1V0H-2Z','#fff2c4');g.restore();
+        shape('M-25 -9Q-20 -17 -14 -12L-9 -10L-15 -11Q-19 -13 -25 -9Z','#75a582');
+        if(blink<.5){
+            g.save();g.globalAlpha*=1-2*blink;
+            shape('M-25 -9Q-19 -14 -10 -10Q-16 -4 -24 -7Z','#366358');
+            shape('M-23 -9Q-20 -6 -14 -9',null,'#071928',1.22);
+            g.restore();
+        }
+        shape('M-15 -6L-9 -9L-4 -7L-8 -7Z M-8 -4L-4 -6L1 -4L-4 -3Z M-33 -5L-31 -6L-30 -4Z','#14383d');
+        if(!gape)shape('M-41 -2L-40 1L-39 -2ZM-30 -1L-29 1L-28 -1Z','#c7c78c');
+        g.restore();g.restore();g.restore();g.restore();
+        g.globalAlpha=opacity*(1-dive);
+        shape('M-59 1Q-37 3 -23 2T10 1M-19 4Q0 6 22 3M28 3L49 2M52 2Q58 1 67 2M-44 6L-30 6',null,'#438a9a',1);
+        g.restore()
+    }
+    function jungleRiver(){
+        // Один эпизод на всплытие. Смена места происходит под водой.
+        const cycle=Math.floor((t+3)/14),age=(t+3)%14;
+        const roll=(cycle*7+2)%20;
+        const cruising=roll<9, resting=roll>=14, yawning=roll>=18;
+        const pads=[613,765,223,348,888,73];
+        const target=pads[cycle%pads.length];
+        const snap=cruising&&roll%3===2;
+        const lunge=snap?fade((age-8.52)/.54):0;
+        const position=target+(cruising?201-14*age-25*lunge:128-12*Math.min(age,2));
+        const gape=yawning?fade((age-4)/.85)*(1-fade((age-5.45)/.75)):snap?fade((age-8.44)/.36)*(1-fade((age-8.95)/.18)):0;
+        // Не начинать моргание во время зевка и броска. Сон наступает после закрытия пасти.
+        const alert=yawning ? age>=3.75&&age<6.7 : snap&&age>=8.25&&age<9.35;
+        const asleep=resting?fade((age-(yawning?6.55:3))/.65)*(1-fade((age-10)/.7)):0;
+        ctx.save();ctx.globalAlpha=opacity;
+        for(let base=Math.floor((lo-80)/1000)*1000;base<=hi+80;base+=1000){
+            for(const [u,y,size] of [[35,425,.7],[185,412,1],[379,407,.64],[575,420,.82],[796,411,.95],[919,420,1.1]]){
+                if(base+u<lo-70||base+u>hi+70)continue;
+                ctx.save();ctx.translate(base+u,y);ctx.scale(size,size);
+                const fill=(d,c)=>{ctx.fillStyle=c;ctx.fill(new Path2D(d))};
+                for(const [x,k] of (u%3===1?[[0,.72],[11,.34]]:u%3?[[0,1],[-19,.48],[13,.65]]:[[-14,.45],[0,.65],[9,1.08],[24,.56]])){
+                    ctx.save();ctx.translate(x,Math.abs(x)*.17);ctx.scale(k,k);
+                    fill('M-17 1Q0 11 19 1Z','#0a1e35');
+                    fill('M-17 1L-10 -9L2 -12L12 -8L17 1Z','#09192e');
+                    fill('M-17 1L-10 -9L2 -12L12 -8L-4 -6Z','#234656');
+                    fill('M-4 -6L12 -8L4 0H-12Z','#112b42');
+                    ctx.restore();
+                }
+                ctx.fillStyle='#4b929895';ctx.fillRect(-28,3,14,1);ctx.fillRect(4,4,22,1);
+                const pad=u%3===1?-31:38;
+                ctx.translate(pad,8+sin(t*1.7+u)*.7);
+                const encounter=u+pad===target&&cruising;
+                const visitor=encounter||u===379||u===919;
+                const jump=encounter?age-8.65:-1;
+                const ripple=jump>0?sin(jump*17)*Math.exp(-jump*3):0;
+                ctx.save();
+                ctx.rotate(ripple*.27);
+                ctx.translate(0,ripple*3);
+                const main=visitor?1.55:1;
+
+                for(const [x,v,k] of [[0,0,main],[12,4,.72],[-9,6,.55]]){
+                    ctx.save();ctx.translate(x,v);ctx.scale(k,k);
+                    fill('M-9 0A9 3 0 1 0 9 0Z','#082534');
+                    fill('M0 0L-8 -1A9 2.8 0 1 1 -8 1Z','#227365');
+                    fill('M-7 -1Q0 -5 8 -1Q0 -3 -7 -1','#64ad91');
+                    ctx.restore();
+                }
+                ctx.restore();
+                if(visitor){
+                    // Сначала показывается из воды, после прыжка лист остаётся пустым.
+                    const resident=!encounter&&(u===379||u===919);
+                    const visibility=resident?1:fade((age-1)/.7);
+                    if(visibility>0&&jump<1.4){
+                        const call=(t+(encounter?0:u%11))%14-2.1;
+                        const puff=fade((call+.38)/.36)*(1-fade((call-.1)/.35));
+                        const screenX=base+u+pad;
+                        if(call>=0&&call<.15&&screenX>lo+10&&screenX<hi-10)croak((cycle+u)%3);
+                        ctx.save();ctx.globalAlpha=opacity*visibility;
+                        ctx.scale(1.05/size,1.05/size);
+                        lilyFrog(ctx,jump,puff);
+                        ctx.restore();
+                    }
+                }else if(u%3===1){
+                    fill('M0 0Q-6 -4 -5 -6L-2 -4L0 -9L2 -4L6 -6Q5 -1 0 0','#c78dbd');
+                    fill('M-3 -3L0 -1L4 -3Q0 3 -3 -3','#ffcf95');
+                }
+                ctx.restore();
+            }
+        }
+        for(let x=position+Math.floor((lo-position-80)/1000)*1000;x<hi+60;x+=1000)
+            if(x>lo-80)swim(ctx,t,x,443,gape,asleep,cruising,alert);
+        ctx.restore();
+    }
     function shore(id,off,unit,span){
         shoreOffset=off;shoreUnit=unit;
         frame(id,off,unit);
@@ -370,6 +593,7 @@ const routeMotion=(()=>{
             ctx.globalAlpha=opacity;
             desertArt.walk(ctx,lo,hi,span,datePalmMotion.matches?0:t,sandStrength());
         }
+        if(id==='jungle')jungleRiver();
         if(id==='forest'||id==='jungle')lights(id,span);
         ctx.restore();
     }

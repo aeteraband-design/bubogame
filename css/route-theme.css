@@ -17,12 +17,12 @@
 html[data-flight-map="0"]{--map-surface:#291443;--map-deep:#1E0933;--map-edge:#7943AE;--map-text:#E1D2FF;}
 #bottomHud #flightTopic{
  --edge:color-mix(in srgb,var(--topic) calc(74% + var(--flight-progress) * .26),var(--map-surface));
- --panel-start:color-mix(in srgb,var(--topic) calc(8% + var(--flight-progress) * .1),var(--map-deep));
+ --panel-start:color-mix(in srgb,var(--topic) calc(6% + var(--flight-progress) * .07),var(--map-deep));
  border-color:transparent;
  background:
-  radial-gradient(ellipse 42% 125% at 8% 30%,color-mix(in srgb,var(--topic) 10%,transparent),transparent) padding-box,
+  radial-gradient(ellipse 42% 125% at 8% 30%,color-mix(in srgb,var(--topic) 7%,transparent),transparent) padding-box,
   linear-gradient(105deg,var(--panel-start) 5%,var(--map-deep) 46%,var(--map-surface) 120%) padding-box,
-  linear-gradient(90deg,var(--edge) 14%,var(--map-edge) 78%) border-box;
+  linear-gradient(90deg,var(--topic) 3%,var(--map-edge) 78%) border-box;
  box-shadow:0 8px 26px color-mix(in srgb,var(--map-deep) 40%,transparent);
 }
 #bottomHud #flightTopic .topic-ring{background:linear-gradient(145deg,color-mix(in srgb,var(--topic) 74%,white),color-mix(in srgb,var(--topic) 64%,#291438));box-shadow:0 0 11px color-mix(in srgb,var(--topic) 22%,transparent)}
@@ -89,7 +89,8 @@ html[data-flight-map]:not([data-flight-map="0"]){
 }
 html[data-flight-map] #tapToStartMsg > .glass-panel{
  background:linear-gradient(115deg,var(--map-surface),var(--map-deep));
- border-color:color-mix(in srgb,var(--city) 54%,var(--map-edge));
+ --tap-edge:color-mix(in srgb,var(--city) 54%,var(--map-edge));
+ border-color:var(--tap-edge);
  box-shadow:0 4px 12px #08051c70,0 0 18px color-mix(in srgb,var(--city) 30%,transparent);
 }
 html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}

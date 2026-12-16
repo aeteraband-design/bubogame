@@ -85,6 +85,7 @@ const encounters = (() => {
         const upper=p.top>175 && (p.bottom<=175 || !!decorPick(2));
         if((upper?p.top:p.bottom)<160)return;
         p.visitor={upper,side:decorPick(2)?1:-1,phase:sceneryRandom()*6};
+        if(route.current===5)p.visitor.behavior=['rest','climb','watch','fly'][Math.floor(p.visitor.phase/1.5)];
         if(route.current===1){
             const r=decorPick(100);
             p.visitor.job=r<30?'inspect':r<55?'weld':r<75?'bolt':r<90?'enter':'exit';
@@ -258,7 +259,7 @@ const encounters = (() => {
         for(const p of pipes){
             const x=p.x+p.width/2,dx=x-owl.x;
             const v=p.visitor;
-            if(v && route.current===5 && !v.gone && dx<87){
+            if(v && route.current===5 && v.behavior==='fly' && !v.gone && dx<87){
                 const edge=v.upper?p.top+sq:height-p.bottom-sq;
                 v.gone=true;
                 beetles.push({...v,x:x+v.side*14,y:edge+(v.upper?-1:1)*126,age:0});
@@ -310,7 +311,10 @@ const encounters = (() => {
             if(route.current===1)visitorArt.repair(c,edge,v,dx);
             if(route.current===5){
                 const s=v.upper?-1:1,u=ease((dx-87)/158);
-                visitorArt.scarab(c+v.side*(14-22*u),edge+s*(126-43*u),v,0,ease((135-dx)/48));
+                const fly=v.behavior==='fly', climb=v.behavior==='climb';
+                const depth=fly?126-43*u:climb?81+47*u:96+12*Math.sin(v.phase);
+                const shift=fly?14-22*u:climb?7*Math.sin(5*u):v.behavior==='watch'?5*Math.tanh(dx/68):0;
+                visitorArt.scarab(c+v.side*shift,edge+s*depth,v,0,fly?ease((135-dx)/48):0);
             }
         }
         if(p.dock)visitorArt.dock(p,c,top,bottom);

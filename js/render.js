@@ -256,7 +256,7 @@ function drawScene(preview) {
             if(!preview) stormDrawLitOwl(lk,camZoom);
         }
     }
-    if(owlInPlay && !preview && (routeEffects.active() || routeEffects.scattering)){
+    if(owlInPlay && !preview && (routeEffects.visible() || routeEffects.scattering)){
         ctx.save();ctx.translate(width/2,height/2);ctx.scale(camZoom,camZoom);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
     }
     if(!preview && !routeEffects.locked())routeEffects.hideIceHint();
@@ -266,7 +266,7 @@ function drawScene(preview) {
 
 function drawFlightOwl() {
     if (currentFreezeFactor > 0.01 && owl.visible) drawFrozenOwl(tutorialIceShineOffset);
-    else if(routeEffects.active()===4)routeEffects.copies();
+    else if(routeEffects.visible()===4)routeEffects.copies();
     else {ctx.save();routeEffects.applyRecoil();owl.draw();ctx.restore();}
 }
 
@@ -344,7 +344,25 @@ const hazardWarnings={
     water:'Подберёшь каплю — из труб хлынет вода. Струи сносят вниз.',
     snowjet:'Подберёшь снежинку — из труб пойдёт снег. Он заморозит тебя и ослабит взмахи.'
 };
-let warnedItem=null;
+let warnedItem=null,hazardUnlockAt=0;
+function startHintRing(prompt){
+    const panel=prompt.querySelector('.glass-panel');
+    const ring=document.createElement('span');
+    ring.className='hint-ring';
+    ring.setAttribute('aria-hidden','true');
+    panel.append(ring);
+    // Вторая такая же рамка открывается от середины верхней грани по часовой стрелке.
+    const corners=['50% 0','100% 0','100% 100%','0 100%','0 0','50% 0'];
+    const w=panel.offsetWidth,h=panel.offsetHeight;
+    const offsets=[0,w/2,w/2+h,w*1.5+h,w*1.5+h*2,2*(w+h)];
+    const frames=corners.map((point,i)=>({
+        clipPath:'polygon(50% 50%,'+corners.map((p,j)=>j<i?p:point).join(',')+')',
+        offset:offsets[i]/offsets[5]
+    }));
+    const progress=ring.animate(frames,{duration:3000,fill:'both'});
+    hazardUnlockAt=performance.now()+3000;
+    progress.onfinish=()=>{if(ring.isConnected){prompt.classList.remove('reading');ring.remove()}};
+}
 function placeHazardHint(){
     const hint=document.getElementById('hazardHint');
     if(hint.hidden)return;
@@ -352,9 +370,13 @@ function placeHazardHint(){
     const scale=prompt.clientWidth/width, h=prompt.clientHeight;
     const x=(owl.x+4)*scale,y=owl.y*scale;
     const edge=(warnedItem.x-36)*scale-8;
-    body.style.maxWidth=Math.min(226,Math.max(145,edge-10))+'px';
-    const left=Math.max(8,Math.min(x-25,edge-body.offsetWidth));
-    const below=y-25*scale-15-body.offsetHeight<104;
+    const left=Math.max(16,x-25);
+    const room=prompt.clientWidth-left-16;
+    body.style.maxWidth=Math.min(room,226,Math.max(172,edge-left))+'px';
+    const offset=25*scale+15;
+    const near=left+body.offsetWidth>edge && warnedItem.y*scale<y && warnedItem.y*scale>y-offset-body.offsetHeight-40;
+    const floor=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
+    const below=y-offset-body.offsetHeight<104 || (near && y+offset+body.offsetHeight+12<floor);
     const bottom=below?y+25*scale+15+body.offsetHeight:y-25*scale-15;
     hint.classList.toggle('below',below);
     hint.style.left=left+'px';
@@ -388,7 +410,9 @@ function warnHazard(key,source,x,y){
     const hint=document.getElementById('hazardHint');
     hint.querySelector('span').textContent=formatOwlSpeech(hazardWarnings[key]);
     hint.hidden=false;
-    hint.parentElement.classList.add('hazard-hint');
+    const prompt=hint.parentElement;
+    prompt.classList.add('reading','hazard-hint');
+    startHintRing(prompt);
     hint.firstElementChild.classList.add('v');
     placeHazardHint();
     p.hazardsSeen={...p.hazardsSeen,[key]:true};
@@ -409,7 +433,8 @@ function holdFlight(on) {
     prompt.classList.toggle('hidden', !on);
     prompt.classList.toggle('flight-held', on);
     if(!on && prompt.classList.contains('hazard-hint')){
-        prompt.classList.remove('hazard-hint');
+        prompt.querySelector('.hint-ring')?.remove();hazardUnlockAt=0;
+        prompt.classList.remove('hazard-hint','reading');
         const hint=document.getElementById('hazardHint');
         warnedItem=null;
         hint.hidden=true;

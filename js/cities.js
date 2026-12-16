@@ -180,6 +180,7 @@ function applyCityTopics() {
     const topic=qzTheme(selectedTopic());
     // Цвет темы объединяет знак на пути, свечение, эффект подбора и счётчик.
     CATEGORIES.question.color=flightColor(topic);
+    for(const card of document.querySelectorAll('.diff-card'))card.style.setProperty('--tour-ink',flightColor(topic));
     configureFlightIcons(topic);
     document.getElementById('flightTopic').style.setProperty('--topic',flightColor(topic));
     document.getElementById('flightTopicName').textContent=topic.name;

@@ -49,11 +49,11 @@
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab { position:relative; flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; cursor: pointer;
     border: 1px solid rgba(120, 44, 233, 0.5); background: rgba(120, 44, 233, 0.2); color: #d8c4ff;
     font: 800 11.5px/1.1 Onest, sans-serif; white-space: nowrap; letter-spacing: .01em;
-    transition: background .2s, color .2s, box-shadow .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
+    isolation:isolate;transition: color .2s, box-shadow .2s, border-color .2s; -webkit-tap-highlight-color: transparent; }
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab span { font-weight: inherit !important; }
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab i { font-size: 12px; color: var(--c,#C4A1FF); transition: color .2s; }
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:active { transform: scale(.96); }
-:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true]) { background: linear-gradient(180deg, #FF9F1C, #FE7600); border-color: rgba(255, 214, 150, 0.85); color: #fff;
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true]) { border-color: rgba(255, 214, 150, 0.85); color: #fff;
     box-shadow: 0 0 0 1px rgba(255, 190, 110, 0.35), 0 0 9px rgba(254, 118, 0, 0.7); text-shadow: 0 0 6px rgba(255, 200, 120, 0.6); }
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true]) i { color: #fff; }
 /* Действия после правил */
@@ -218,3 +218,12 @@ html.menu-pc #rulesModal > #rlWin {--menu-zoom:1.05;max-width:620px!important}
     html.menu-pc #rlWin .ru-pane {gap:17px}
     html.menu-pc #rlWin summary {min-height:48px}
 }
+
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab::before{
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;
+    background:linear-gradient(180deg,#FF9F1C,#FE7600);opacity:0;transition:opacity .2s ease;
+}
+:is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true])::before{opacity:1}
+#rulesModal #ruPane{padding-bottom:8px}
+#shScroll #shGrid{padding-bottom:12px}
+#rouletteModal #rwWindow .rw-btns{margin-top:8px!important}

@@ -31,19 +31,35 @@
         looks[id]=[name,kind,'<defs>'+defs.filter((g,i)=>art.includes(Object.values(colors)[i])).join('')+'</defs><g stroke-linecap="round" stroke-linejoin="round">'+art+'</g>'];
     }
 
-    // Бархат, золотая строчка на кожаном околыше и брошь в виде кинохлопушки.
-    add('kino','Режиссёрский берет','hat',({red,black,gold,silver})=>
-        p('M14 69C9 55 18 42 46 37Q83 24 88 53L88 66Q51 64 18 89Z',black)+
-        l('M20 84Q49 62 85 61',gold,3)+
-        p('M15 78C-3 74 5 46 32 34C53 24 87 18 94 41Q99 58 79 57Q42 55 15 78Z',red)+
-        f('M10 58C15 39 48 31 68 33C38 37 29 44 25 52L23 45Z','#ffcf9c')+
-        f('M14 74Q23 60 41 58Q35 61 32 64Q49 54 62 51L53 51Q68 46 88 48L78 52Q40 55 14 74','#980f48')+
-        p('M44 30Q39 23 43 20L50 20 53 28Z',red,ink,2.4)+l('M48 22L49 25',silver,2)+
-        l('M28 40Q35 36 42 35M17 51L20 48','#fff2c7',2)+
-        rot(-12,box(50,41,27,17,2,black,ink,2)+box(50,40,27,6,1,gold,ink,1.8)+
-            row(3,i=>f('M'+(54+8*i)+' 41h4l-3 4h-4Z'))+
-            rot(-15,box(50,34,27,6,1,gold,ink,2)+row(3,i=>f('M'+(51+8*i)+' 35h4l3 4h-4Z')),50,40)+
-            f('M61 48L68 52 61 56Z',lemon)+dot(51,41,1.7),63,47)+shine(76,34,.76));
+    function popcornHat(profile){
+        const kernels=profile?[[20,42,.86],[34,30,1],[51,24,1.05],[70,26,.88],[79,36,.75],[60,37,.9],[42,41,1],[28,49,.7]]:[[31,31,1],[47,20,1],[64,27,1.1],[76,37,.9],[20,38,.85],[38,39,1],[57,36,.94],[68,45,.8]];
+        const crown=kernels.map(([x,y,k],i)=>'<g transform="translate('+x+' '+y+') scale('+k+') rotate('+(i*79)+')"><path d="M-11 0Q-16 -9 -6 -10C0 -18 10 -12 10 -6Q18 1 9 6Q6 16 -3 10Q-15 12 -11 0" fill="url(#cream)" stroke="#401539" stroke-width="2.7"/>'+
+            '<path d="M-4 3Q-7 -4 0 -2Q3 -6 6 0Q0 -2 -1 5Z" fill="#fcb337"/></g>').join('');
+        const defs='<defs><linearGradient id="red" x2="1" y2=".1"><stop stop-color="#a51547"/><stop offset=".45" stop-color="#ff5441"/><stop offset=".95" stop-color="#da133b"/></linearGradient><linearGradient id="cream" x2=".2" y2="1"><stop stop-color="#fff"/><stop offset=".65" stop-color="#fff3c9"/><stop offset="1" stop-color="#ffbe47"/></linearGradient></defs>';
+        const rim=profile?'<path d="M8 49Q32 21 85 34L86 46L17 61Z" fill="#9e233d" stroke="#200b37" stroke-width="3"/>':'<path fill="#9e233d" stroke="#200b37" stroke-width="3" d="M14 37Q50 22 86 37V53H14Z"/>';
+        const stripes=profile
+            ? '<path d="M7 51Q45 32 91 35L85 60Q85 64 81 64Q44 61 22 80Q17 84 15 77Z" fill="url(#red)"/>'+
+            '<path d="M15 49L23 45L30 74L23 79ZM35 42L47 39L52 65L43 68ZM61 38L72 37L72 63L63 64ZM82 36H88L83 63H79Z" fill="#fff3dc"/>'+
+            '<path d="M7 51Q45 32 91 35L85 60Q85 64 81 64Q44 61 22 80Q17 84 15 77Z" fill="none" stroke="#200b37" stroke-width="3.3"/>'+
+            '<path d="M6 48Q9 41 16 44Q21 46 25 40Q29 36 36 38Q42 40 46 34Q50 30 57 33Q62 36 68 31Q73 28 79 31Q84 34 92 30L91 38Q84 42 79 39Q73 36 68 40Q63 44 57 41Q51 38 47 42Q42 48 36 46Q30 44 26 49Q22 54 16 52Q11 50 8 56Z" stroke="#290f38" stroke-width="2.6" fill="#fff9ed"/>'+
+            '<path d="M15 74Q40 52 83 56C90 56 90 65 83 65Q45 61 21 81C15 86 9 78 15 74Z" fill="url(#red)" stroke="#200b37" stroke-width="3.3"/>'+
+            '<path d="M18 76Q34 63 58 60" fill="none" stroke="#ff9867" stroke-width="2"/>'
+            : '<path d="M13 40Q50 48 87 40L77 88Q50 95 23 88Z" fill="url(#red)"/>'+
+            '<path d="M21 41L30 43L37 91L30 90ZM43 43H55L54 92H45ZM68 43L78 42L70 90L62 91Z" fill="#fff3dc"/>'+
+            '<path d="M22 80Q50 87 78 80L77 88Q50 95 23 88Z" fill="#7d1548" opacity=".32"/>'+
+            '<path d="M13 40Q50 48 87 40L77 88Q50 95 23 88Z" fill="none" stroke="#200b37" stroke-width="3.6"/>'+
+            '<path d="M12 37Q18 31 25 38Q32 44 38 39Q44 34 50 40Q57 46 64 39Q70 34 76 38Q82 41 88 35L87 44Q81 50 75 46Q70 42 64 47Q57 53 50 48Q44 42 38 47Q31 52 24 46Q18 41 13 46Z" stroke="#290f38" stroke-width="2.4" fill="#fff9ed"/>';
+        const star='M-1 -13Q0 -15 1 -13L5 -6L13 -5Q15 -5 14 -3L8 3L9 12Q9 14 7 13L0 9L-7 13Q-9 14 -9 12L-8 3L-14 -3Q-15 -5 -13 -5L-5 -6Z';
+        const badge='<g transform="'+(profile?'translate(52 48.5) rotate(-12) scale(.99 1.04)':'translate(50 66)')+'">'+
+            f(star,'#ffcb36')+'<path fill="#fff6af" d="M0 -13L0 0L-5 -6ZM-13 -4L0 0L-8 3Z"/>'+
+            '<path fill="#ff9628" d="M0 0L13 -4L8 3L8 12L0 9L-8 12Z"/>'+
+            '<path fill="#ffbd29" d="M0 0L0 -13L5 -6L13 -4ZM0 0L-8 12L-8 3Z"/>'+
+            '<path fill="#fff193" d="M0 0L8 12L0 9Z"/>'+
+            '<path fill="#e9781f" d="M0 0L8 3L8 12Z"/>'+
+            l(star,'#51162c',3.1)+'</g>';
+        return defs+rim+crown+stripes+badge;
+    }
+    add('kino','Шляпа-попкорн','hat',()=>popcornHat(false));
 
     // Глубокие экраны с полосой цветной синхронизации, горизонтальными срывами и отражениями.
     const bars=['#e6fcff','#ffdb39','#3df4eb','#6eec68','#f450c8','#f3244c','#4551d3'];
@@ -210,23 +226,8 @@
             l('M66 33Q69 30 82 30',pearl,1.7),76,44)+
         dot(59,46,1.5,pearl)+'</g>');
     Object.assign(window.collectionFit ||= {},{transport:[-1.6,-13.3,25.2]});
-    // Сбоку кожаный околыш сходит на нет за макушкой и обнимает дугу над глазом.
-    // Мягкая тулья сдвинута назад. Хлопушка пришита у переднего залома.
-    side('kino',({black,red,gold,silver})=>
-        p('M11 68Q30 46 77 44Q87 45 84 60C61 58 38 65 17 81Q9 86 11 68Z',black,ink,3.2)+
-        l('M15 76Q43 54 81 56',gold,2.4)+l('M38 63Q51 57 62 57','#ffef91',1.25)+
-        p('M15 73C-3 79 1 56 13 44C30 29 61 19 77 26C91 31 97 41 90 47Q87 51 77 50Q47 49 15 73Z',red,ink,3.3)+
-        f('M8 57C16 39 40 30 64 31C39 33 33 42 27 47L28 42Q17 46 8 57Z','#ffcb92')+
-        f('M8 63Q14 71 29 59Q25 59 22 60Q36 51 49 51L42 54Q73 42 89 44Q86 48 78 48Q44 48 15 70Q9 70 8 63Z','#a50f46')+
-        l('M16 48Q20 44 24 43M35 37L43 34M78 32Q84 34 87 38','#fff1c8',1.9)+
-        p('M43 31Q39 25 39 22Q43 19 47 21L50 29Z',red,ink,2.5)+
-        l('M43 24L45 24 46 26',silver,1.8)+
-        l('M10 67Q20 61 29 59M36 58Q41 55 44 55','#f66a54',1.8)+
-        rot(-10,box(52,37,25,16,2,black,ink,2.2)+box(52,36,25,5.5,1,gold,ink,1.8)+
-            row(3,i=>f('M'+(56+7*i)+' 37h4l-3 4h-4Z'))+
-            rot(-15,box(52,30,25,6,1,gold,ink,2)+row(3,i=>f('M'+(53+7*i)+' 31h4l3 4h-4Z')),52,36)+
-            f('M62 43L70 47 62 51Z',lemon)+dot(53,37,1.6),64,42)+shine(75,29,.65));
-    Object.assign(window.collectionFit ||= {},{kino:[-1.45,-13.5,27]});
+    side('kino',()=>popcornHat(true));
+    Object.assign(window.collectionFit ||= {},{kino:[-2,-14.7,26]});
     // Запас слева для бубенца, с компенсацией 5% ширины в посадке.
     side('humor',colors=>'<g transform="translate(5 0)">'+jester(colors,true)+'</g>');
     Object.assign(window.collectionFit ||= {},{humor:[-2.8,-14.9,27]});

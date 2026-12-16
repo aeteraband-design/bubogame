@@ -26,18 +26,31 @@ function streamsAt(x){
     return x%1000===FALLS[0]?[[-34,63]]:[[-33,18],[-7,37]];
 }
 const fallLip=x=>x%1000===FALLS[0] ? 284 : 240;
-const frond=new Path2D('M0 0Q-22 -63 22 -95Q6 -78 8 -62L3 -68L7 -52L1 -58L6 -34L-1 -46L3 -26Z')
-const frondShadow=new Path2D('M0 0Q-22 -63 22 -95L4 -74L7 -84L-3 -63L-3 -71Q-14 -39 0 0')
+// Дуга листа и рассечённая тень под ней. У всех листьев общее основание.
+const jungleLeaf = {
+    back:new Path2D('M0 0C18 -43 73 -48 102 2Q90 -9 79 -11L73 -21L75 -10L64 -12L55 -25L59 -12L49 -13L43 -22L45 -12L33 -10L27 -17L29 -9Q15 -7 0 0Z'),
+    face:new Path2D('M0 0C17 -40 73 -49 102 2Q89 -16 74 -19L68 -26L70 -19L57 -22L52 -27L53 -22Q21 -23 0 0Z'),
+    vein:new Path2D('M1 -1C26 -31 71 -36 98 -2')
+};
+const jungleFans=[
+    [-1,-.82,.71], [1,-.66,.78], [-1,-.27,.91], [1,-.12,.88],
+    [-1,.24,.89],[1,.38,.84],[-1,.76,.61],[1,.94,.56]
+];
 function palmCrown(g,x,y,s,flip,t=0,phase=0){
     g.save();g.translate(x,y);g.scale(s*flip,s);
-    const wind=.061*Math.sin(t*1.65+phase)+.022*Math.sin(t*3.2+phase);
-    for(const a of [-1.22,-.72,-.18,.4,.91,1.33]){
-        g.save();g.rotate(a+flip*wind+.032*Math.sin(t*2.35+a*3+phase));
-        g.fillStyle='#063439';g.fill(frond);
-        g.strokeStyle='#0E665C';g.lineWidth=1.8;g.stroke(frond);
-        g.fillStyle='#071E32';g.fill(frondShadow);
+    const wind=.043*Math.sin(t*1.65+phase)+.019*Math.sin(t*3.2+phase);
+    for(const [dir,angle,length] of jungleFans){
+        const scale=length*(.92+.09*Math.sin(phase+angle*5));
+        g.save();g.scale(dir,1);
+        g.rotate(angle+dir*wind+.03*Math.sin(t*2.35+angle*3+phase));
+        g.scale(scale,scale*(.95+.13*Math.cos(phase+angle)));
+        g.fillStyle=angle<0?'#082D39':'#061E32';g.fill(jungleLeaf.back);
+        g.fillStyle=angle<0?'#10574F':'#0A4243';g.fill(jungleLeaf.face);
+        g.lineWidth=1.1;g.strokeStyle=angle<0?'#318875':'#176357';g.stroke(jungleLeaf.vein);
         g.restore();
     }
+    g.fillStyle='#092231';
+    for(const a of [-4,3]){g.beginPath();g.ellipse(a,4,4.2,5,.3,0,Math.PI*2);g.fill()}
     g.restore();
 }
 // Силуэт и его блик движутся вместе. Основание ствола остаётся в песке.
@@ -477,12 +490,41 @@ function nightPanorama(id, small=false, span=1000) {
                 ellipse(x+.8*r*Math.cos(a),y-.5*r*Math.sin(a),r*.4,r*.36,top);
             }
         }
-        for(const x of along([28,131,230,341,425,516,593,714,829,948])){
-            const y=188+rand()*83;
-            wrap(x,112,u=>at(u,y,1,()=>{
-                shape('M-110 200Q-37 108 -34 39Q-25 -5 0 0Q35 -5 44 72L103 200Z',grad(0,0,0,180,'#13334C','#236064'));
-                shape('M0 0Q35 -5 44 72L103 200H40L17 53Z','#1B3D55');
-            }));
+        // Склоны расходятся над водопадами. Профиль замыкается через 1000 единиц.
+        const slopes=[
+            [[0,214],[56,188],[135,233],[190,204],[220,162],[244,154],[270,173],[284,209],[340,225],[402,192],[480,214],[542,163],[572,177],[625,211],[681,189],[749,222],[824,179],[853,150],[881,163],[918,195],[960,206],[1000,214]],
+            [[0,244],[103,202],[168,234],[229,218],[321,267],[418,192],[449,186],[487,233],[558,216],[636,249],[706,268],[785,233],[836,208],[897,226],[953,195],[1000,244]],
+            [[0,263],[84,248],[134,211],[183,220],[252,286],[351,312],[425,262],[514,236],[578,198],[618,223],[646,254],[739,293],[822,264],[886,218],[946,252],[1000,263]]
+        ];
+        slopes.forEach((points,i)=>{
+            const rng=cityRng(421+i),edge=[];
+            for(let j=1;j<points.length;j++){
+                const [a,h]=points[j-1],[b,k]=points[j];
+                for(let x=a;x<b;x++){
+                    const f=(x-a)/(b-a);
+                    edge.push(h+(k-h)*f*f*(3-2*f)+
+                        2*sinusoid(x,27)+1.2*sinusoid(x,63)+rng()*(1+i));
+                }
+            }
+            function sinusoid(x,n){return Math.sin(x*Math.PI*2*n/1000)}
+            let path='M0 386';
+            for(let x=0;x<=span;x++)path+='L'+x+' '+edge[x%1000].toFixed(1);
+            shape(path+'V386Z',grad(0,160+i*28,0,110,...[
+                ['#182C49','#30546B'],['#153449','#30616E'],['#103342','#175063']
+            ][i]));
+        });
+        // Тонкие стволы и зонтичные кроны на ближнем склоне.
+        for(const x of along([83,167,206,425,458,547,595,623,814,902,925])){
+            const rng=cityRng(193+x%1000);
+            at(x,238+rng()*38,.55+rng()*.52,()=>{
+                shape('M-6 147Q1 55 -5 26L-25 8L-5 21L-9 0L-1 20L19 5L0 27L5 147Z','#0C2C3D');
+                for(const [u,v] of [[-20,6],[12,3],[-5,-6]]){
+                    at(u,v,.7+rng()*.4,()=>{
+                        shape('M-21 1Q-20 -6 -14 -5Q-11 -12 -3 -9Q6 -14 10 -7Q19 -7 20 1Q14 5 7 3Q1 8 -6 4Q-16 7 -21 1','#0D303D');
+                        shape('M-18 -3Q-14 -7 -12 -5Q-10 -11 -4 -9Q4 -14 10 -7L2 -8L-7 -5L-9 -6Z','#19474E');
+                    });
+                }
+            });
         }
         box(0,328,span,60,grad(0,328,0,60,'#15455B','#0E2E44'));
         for(let x=0;x<span;x+=15) {
@@ -507,15 +549,90 @@ function nightPanorama(id, small=false, span=1000) {
                 for(let j=0;j<12;j++)box(.04+rand()*.9,.02,.012+rand()*.035,.94,grad(0,0,0,1,'#E7FFF749','#7FF7FC10','#8DE6F250'));
                 if(small)for(let j=0;j<14;j++)box(rand()*.94,.08+rand()*.7,.04,.16,'#EEFFFF80');
             });
-            for(let j=0;j<12;j++){
-                const u=j%2?34+rand()*61:-45-rand()*60;
-                shape('M'+u+' '+y+'q-9 23 0 '+(12+rand()*56),null,'#093D39',2);
+            // Разделяем уступы и растительность, оставляя тень между полками.
+            const seed=cityRng(x%1000+433);
+            function foliage(x,y,s){
+                at(x,y,s,()=>{
+                    for(const angle of [-1.23,.9,-.51,.44,-.92,.1]){
+                        g.save();g.rotate(angle);g.scale(.84,.72+seed()*.5);
+                        shape('M0 0C-6 -15 -10 -27 4 -36Q11 -34 9 -26L5 -22L9 -24Q8 -12 0 0Z',grad(0,-36,0,36,angle<0?'#208474':'#186957','#092F38'));
+                        shape('M0 0Q-1 -22 4 -36Q1 -22 0 0','#47957D');
+                        g.restore();
+                    }
+                });
             }
-            for(const u of [-110,-94,-80,-66,-54,-44,39,52,68,84,94]) {
-                const r=12+rand()*10;
-                grove(u,y-1-rand()*14,r,'#09464A','#11705C');
-                grove(u+4,y+1,9+rand()*6,'#092F3A','#0A5248');
+            function fern(u,v,k,flip){
+                at(u,v,k,()=>{
+                    g.scale(flip,1);
+                    for(const a of [-.72,-.21,.26,.81,1.22]){
+                        g.save();g.rotate(a);
+                        shape('M0 0Q-5 -19 6 -29Q-1 -14 0 0Z','#20816B');
+                        for(let i=0;i<5;i++){
+                            const z=-4-4*i;
+                            at(.13*i*i-1,z,1-i*.1,()=>{
+                                shape('M0 0Q-6 -1 -7 -6Q-2 -6 0 0Z','#146054');
+                                shape('M0 0Q2 -6 8 -6Q6 -1 0 0Z','#1C705E');
+                            });
+                        }
+                        g.restore();
+                    }
+                });
             }
+            for(const dir of [-1,1])at(0,y,1,()=>{
+                g.scale(dir,1);
+                const edge=dir<0?37:34;
+                const end=386-y;
+                const step=dir<0?23:34;
+                at(edge,0,1,()=>{
+                    shape('M0 2L9 -6L49 -7L68 0L82 57L109 '+end+'H12L10 81L4 66L7 29Z',
+                        grad(0,0,0,end,'#184554','#103149','#091E37'));
+                    shape('M0 2L8 4L11 37L9 48L15 69L13 98L5 63L7 29Z','#216071');
+                    shape('M12 9L34 7L26 27L22 48L17 43L19 17Z','#0B263B');
+                    shape('M38 5L60 2L68 38L54 59L51 44L36 51L43 24Z','#123049');
+                    for(const [u,v,w] of [[6,step+21,28],[33,step,37],[17,step+57,48],[55,step+40,26]]){
+                        if(v>end-12)continue;
+                        at(u,v,w/34,()=>{
+                            shape('M-2 0L4 -4L30 -6L35 0L26 6L23 22L17 12L4 18Z','#0B243C');
+                            shape('M-2 0L4 -4L30 -6L35 0L16 2Z','#20525C');
+                            shape('M-2 0L16 2L9 10L7 20L3 10Z','#194356');
+                            if(seed()>.25){
+                                for(let j=0;j<5;j++)ellipse(j*5+4,-3-seed()*3,6,3+seed()*2,'#0B4645');
+                                fern(14,-4,.56,dir);
+                            }
+                        });
+                    }
+                    shape('M-3 0L2 -6L24 -8L40 -6L64 -9L76 -5L68 5L53 8L22 5L8 9Z','#082A37');
+                    shape('M-3 -1Q3 -10 14 -9L26 -12L45 -8L66 -13L76 -6L45 -1L22 -3L6 3Z','#136050');
+                    for(let j=0;j<10;j++){
+                        const u=3+j*7;
+                        ellipse(u,-7-seed()*5,6+seed()*3,3+seed()*4,j%3?'#105146':'#146252');
+                    }
+                    fern(12,-7,.6+seed()*.24,1);fern(53,-9,.82+seed()*.2,-1);
+                    for(const u of [13,40,58]){
+                        const length=15+seed()*39;
+                        at(u,-4,1,()=>{
+                            shape('M0 0q-6 '+length*.54+' 0 '+length,null,'#072B36',1.25);
+                            for(let a=5;a<length-3;a+=5){
+                                g.save();g.translate(-12*a/length*(1-a/length),a);g.scale(a%2?1:-1,1);
+                                shape('M0 0Q8 -1 5 7Q0 5 0 0Z',a%2?'#116052':'#0B483F');g.restore();
+                            }
+                        });
+                    }
+                    // Ступени у подножия уходят в воду по обе стороны струи.
+                    at(0,end,1,()=>{
+                        shape('M5 0L13 -12L25 -15L34 -31L49 -35L62 -60L88 -62L109 -26L123 1Z',grad(0,-62,0,62,'#123D4A','#061930'));
+                        shape('M13 -12L25 -15L34 -31L49 -35L80 -31L42 -26L34 -13L53 -11Z','#1A4553');
+                        shape('M53 0L67 -22L93 -27L109 -16L118 0Z','#08192E');
+                        shape('M60 -11L67 -22L93 -27L80 -21L73 -14Z','#193648');
+                        shape('M6 0L13 -10L31 -9L41 0Z','#0C2639');
+                        foliage(53,-32,dir<0?.69:.46);foliage(84,-57,dir<0?.68:.88);
+                        fern(67,-28,.54,-1);
+                    });
+                    foliage(dir>0?40:32,-8,dir>0?.92:.72);
+                    foliage(58,step-4,.42);
+                    if(dir<0)leaves(33,-7,.57,true);
+                });
+            });
             for(let i=1;i<channels.length;i++)at(channels[i][0]-4,y,1,()=>{
                 shape('M-8 0L-4 -5L2 -7L8 -3L5 3L1 7L-4 4Z','#10364B');
                 shape('M-8 0L-4 -5L2 -7L8 -3L3 -4L0 -2Z','#379084');
@@ -528,18 +645,51 @@ function nightPanorama(id, small=false, span=1000) {
         function palm(x,y,s,flip){
             at(x,y,s,()=>{
                 g.scale(flip,1);
-                shape('M-8 0Q-1 -94 36 -138Q5 -81 8 0Z','#06172C','#14454A',1);
-                shape('M2 -51Q9 -96 36 -138Q5 -81 8 0Z','#123E47');
-                ellipse(34,-132,5,5,'#063439');
+                shape('M-10 0Q-3 -86 32 -135L37 -132Q11 -84 8 0Z',grad(0,-132,0,132,'#104449','#102638','#070F27'));
+                shape('M36 -132Q10 -78 8 0L3 0Q5 -72 36 -132Z','#245258');
+                for(let j=1;j<10;j++){
+                    const u=j/10,w=8-5*u;
+                    at(34*u*u+1*u,-132*u,1,()=>shape('M-'+w+' -2 Q0 2 '+w+' -3 L'+(w-.4)+' 0 Q0 4 -'+w+' -2Z','#07172D99'));
+                }
                 if(small)palmCrown(g,34,-132,1,1);
                 else if(x>=0&&x<span)palms.push({x:x+34*s*flip,y:y-132*s,s,flip});
             });
         }
-        for(const a of along([100,502,920]))wrap(a,185,x=>{
+        // Низкие прибрежные листья с центральной прожилкой и редкими соцветиями.
+        function leaves(x,y,k,blossom){
+            at(x,y,k,()=>{
+                for(let j=-3;j<=3;j++){
+                    g.save();g.rotate(j*.4);
+                    const h=.68+.3*Math.cos(j*2.4+x);
+                    g.scale(h,h);
+                    shape('M0 0Q-14 -23 2 -38Q14 -16 0 0Z',j%2?'#0B4748':'#0A343C');
+                    shape('M0 0Q-9 -26 2 -38Q-2 -19 0 0Z',j%2?'#157066':'#14534E');
+                    g.restore();
+                }
+                if(blossom){
+                    stroke(0,0,6,-29,1.4,'#308779');
+                    shape('M4 -16Q-3 -19 -4 -26L5 -22L3 -33L8 -26L15 -30Q13 -21 4 -16Z','#B2576C');
+                    shape('M4 -23L3 -33L8 -26L14 -30L8 -22Z','#F3A362');
+                }
+            });
+        }
+        for(const a of along([100,502,920]))wrap(a,202,x=>{
             const y=392+rand()*18;
-            ellipse(x,y,114,10,'#07162B');
-            palm(x-32,y,.65+rand()*.36,1);palm(x+69,y,.5+rand()*.22,-1);
-            for(let j=-90;j<91;j+=12)grove(x+j,y-9-rand()*10,16+rand()*10,'#06182A','#073F40');
+            ellipse(x,y,109,9,'#06172B');
+            const local=cityRng(a%1000+408);
+            palm(x-40,y,.74+rand()*.21,1);palm(x+64,y,.47+rand()*.16,-1);
+            for(let j=-90;j<91;j+=12){
+                const h=10+rand()*10;
+                grove(x+j,y-5-rand()*7,h,'#06182A','#0A343A');
+                leaves(x+j,y-3,.35+local()*.64,j===-54||j===42);
+            }
+            for(let i=0;i<13;i++){
+                const u=x-99+16*i+local()*6,v=y-1+local()*5;
+                at(u,v,.53+local()*.66,()=>{
+                    shape('M-15 0L-8 -9L3 -12L10 -9L16 0Z','#081B31');
+                    shape('M-15 0L-8 -9L3 -12L10 -9L-4 -7Z','#193747');
+                });
+            }
             for(let j=0;j<26;j++)firefly(x+(rand()-.5)*200,y-12-rand()*71,.55+rand(),light);
         });
     }
@@ -687,10 +837,10 @@ function nightPanorama(id, small=false, span=1000) {
         for(let i=0;i<2;i++){
             let d='M0 370';
             for(let x=0;x<=span;x+=10){
-                const y=332+12*i+7*sin(x*PI/125+i*3)+8*cos(x*PI/100+i)+3*sin(x*PI/25);
-                d+='L'+x+' '+y+'l6 0';
+                const y=332+12*i+9*sin(x*PI/125+i*3)+6*cos(x*PI/100+i);
+                d+='L'+x+' '+y;
             }
-            shape(d+'V380H0Z',i?'#33254A':'#45355D');
+            shape(d+'V380H0Z',i?'#302243':'#352A4C');
         }
         // Сохраняем координаты источников, а не яркость всех пикселей берега.
         function glint(x,width,intensity){

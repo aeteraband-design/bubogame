@@ -116,7 +116,7 @@
             f('M50 60V69L43 66L48 66Z',snow)+'</g>'));
     const chef=toque('chef',false);
     const chefSide=toque('chef-worn',true);
-    Object.assign(window.collectionFit,{food:[-1.85,-14.6,16.3]});
+    Object.assign(window.collectionFit,{food:[-1.85,-16.3,16.3]});
     const galea=art('galea',
         p('M11 45C3 20 24 6 50 6S97 20 89 45L70 38H30Z','ruby')+
         mirror(l('M19 30L26 35M30 16L35 25M43 10L45 20','#a11e45',3))+

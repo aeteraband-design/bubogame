@@ -12,6 +12,10 @@ function buildCityLayer(tileW, H, opt, S, seed) {
     const c = document.createElement('canvas');
     c.width = Math.ceil(tileW * S); c.height = Math.ceil(H * S);
     const g = c.getContext('2d');
+    // После потери контекста браузер восстанавливает пустой холст. Пересобираем обе панорамы.
+    const invalidate = () => { if (citySprites?.some(layer => layer.canvas === c)) citySprites = null; };
+    c.addEventListener("contextlost", invalidate);
+    c.addEventListener("contextrestored", invalidate);
     g.scale(S, S);
     const r = cityRng(seed);
     // Раскладка домов по ленте: ни один дом не пересекает стык ленты и не накладывается на соседа,
@@ -49,6 +53,7 @@ function buildCityLayer(tileW, H, opt, S, seed) {
 
     const windows = [];
     const beacons = [];
+    const tallThr = bodies.map(b=>b.h).sort((a,b)=>b-a)[Math.min(4,bodies.length-1)];
     const drawBody = (b, ox, collect, prev) => {
         const bx = b.x + ox, by = H - b.h;
         const grd = g.createLinearGradient(0, by, 0, H);
@@ -57,74 +62,54 @@ function buildCityLayer(tileW, H, opt, S, seed) {
         grd.addColorStop(0, cityShade(opt.top, k)); grd.addColorStop(1, cityShade(opt.bottom, k));
         g.fillStyle = grd;
         g.fillRect(bx, by, b.w, b.h);
-        // ===== крыша: надстройки и шпили в том же стиле, что и дом (тот же цвет, тонкие грани) =====
-        const topCol = cityShade(opt.top, k);
-        const box = (x, y, w, h) => {
-            g.fillStyle = topCol; g.fillRect(x, y, w, h);
-            const ed = Math.max(1.5, w * 0.07);
-            g.fillStyle = 'rgba(6, 1, 18, 0.20)'; g.fillRect(x, y, ed, h);                 // слева темнее
-            g.fillStyle = 'rgba(200, 175, 255, 0.07)'; g.fillRect(x + w - ed, y, ed, h);   // справа светлее
-            g.fillStyle = 'rgba(200, 175, 255, 0.07)'; g.fillRect(x, y, w, 1.4);           // верхняя кромка
+        // Одна проекция для крыши, стен и надстройки. Торцы остаются глухими.
+        const side = b.depth = Math.min(opt.far ? 10 : 15, b.w * (opt.far ? .112 : .134));
+        const face = b.w - side;
+        const slab = (x, y, w, h, depth) => {
+            const rise = depth * .25;
+            g.fillStyle = opt.far ? '#221037' : '#28143d';
+            g.beginPath(); g.moveTo(x+w,y); g.lineTo(x+w+depth,y-rise);
+            g.lineTo(x+w+depth,y+h-rise); g.lineTo(x+w,y+h); g.fill();
+            g.fillStyle = opt.far ? '#29183d' : '#372350';
+            g.beginPath(); g.moveTo(x,y); g.lineTo(x+depth,y-rise);
+            g.lineTo(x+w+depth,y-rise); g.lineTo(x+w,y); g.fill();
         };
-        const tall = b.h > H * 0.6;
-        const maxBodyH = bodies.reduce((a2, q) => Math.max(a2, q.h), 0);
-        const isTallest = b.h >= maxBodyH - 0.5;       // самый высокий дом ленты
-        const rr = b.style;
-        const spire = (cx, hgt) => {
-            const sw = Math.max(9, b.w * 0.24);                                   // широкое основание
-            box(cx - sw / 2, by - 6, sw, 6);
-            g.fillStyle = topCol; g.fillRect(cx - 1, by - 6 - hgt, 2, hgt);        // невысокий шпиль
-            g.fillStyle = 'rgba(200, 175, 255, 0.10)'; g.fillRect(cx + 0.3, by - 6 - hgt, 0.7, hgt);
-            beacons.push({ x: cx, y: by - 6 - hgt, ph: (b.seed % 628) / 100 });   // красная лампа мигает отдельно и сидит ровно на верхушке шпиля
-        };
-        // Шпиль с красной лампой: чаще всего на самых высоких домах (особенно на дальнем плане), на низких — изредка.
-        // Остальные крыши простые: не больше двух ярусов, широкие невысокие надстройки, редкая невысокая антенна
-        const rr2 = cityRng((b.seed ^ 0x5bd1e995) >>> 0);
-        const topHs = bodies.map(q => q.h).sort((a2, c2) => c2 - a2), tallThr = topHs[Math.min(4, topHs.length - 1)];
-        const skyscraper = opt.far && b.h >= tallThr;   // лампа мигает только на пяти самых высоких небоскрёбах дальнего плана на ленту
-        if (skyscraper) {
-            spire(bx + b.w * (0.3 + rr2() * 0.4), 8 + rr2() * 6);
-        } else {
-            const kind = rr2();
-            const nBlocks = opt.far ? 0 : (kind < 0.5 ? 0 : 1);   // у дальних домов надстроек нет (их верх прикрывают ближние дома и торчат «обрезки»); у ближних — не больше одной
-            let cx0 = bx + b.w * (0.08 + rr2() * 0.2);
-            const limit = bx + b.w - Math.max(4, b.w * 0.08);
-            for (let i = 0; i < nBlocks; i++) {
-                const bw = b.w * (0.34 + rr2() * 0.34);                // не узкие, ширина разная
-                if (cx0 + bw > limit) break;
-                const bh = 4 + rr2() * (tall ? 8 : 6);                 // пониже
-                box(cx0, by - bh, bw, bh);
-                let topY = by - bh;
-                if (rr2() < 0.35) {   // второй ярус (всего на крыше не больше двух ярусов) — иногда, низкий и широкий
-                    const tw = bw * (0.6 + rr2() * 0.25), th = 3 + rr2() * 3;
-                    box(cx0 + (bw - tw) * rr2(), topY - th, tw, th);
-                    topY -= th;
+        slab(bx, by, face, b.h + side*.25, side);
+        const rng = cityRng((b.seed ^ 0x5bd1e995) >>> 0);
+        const beacon = opt.far && b.h >= tallThr;
+        b.flatRoof = !opt.far && rng() < .5;
+        if (!b.flatRoof && (beacon || !opt.far || rng() < .58)) {
+            const depth = side*.59, w = face*(.37 + rng()*.22);
+            const x = bx + (face-w)*(.18 + rng()*.64) + side*.18;
+            const bottom = by-side*.18*.25, h = (opt.far ? 6 : 9) + rng()*3;
+            const y = bottom-h;
+            g.fillStyle = cityShade(opt.top,k); g.fillRect(x,y,w,h);
+            slab(x,y,w,h,depth);
+            if (beacon || rng()<.67) {
+                const cx=x+w*(.27+.46*rng())+depth*.5, base=y-depth*.125;
+                const top=Math.max(3,base-8-rng()*6);
+                g.fillStyle=opt.far?'#342044':'#49305d';
+                g.fillRect(cx-.7,top,1.4,base-top);
+                if (beacon) {
+                    if (collect) beacons.push({x:cx,y:top,ph:(b.seed%628)/100});
+                } else {
+                    const bars=1+Math.floor(rng()*3);
+                    for(let j=0;j<bars;j++){
+                        const span=5-j*1.14;
+                        g.fillRect(cx-span,top+1+j*2.7,2*span,1);
+                    }
                 }
-                if (false) {                                        // отдельные антенны убраны
-                    const ax = cx0 + bw * (0.25 + rr2() * 0.5), al = 4 + rr2() * 5;
-                    g.fillStyle = topCol; g.fillRect(ax - 0.7, topY - al, 1.4, al);
-                }
-                cx0 += bw + b.w * (0.06 + rr2() * 0.1);
             }
         }
-        // ===== детали и объём (очень мягко, в тон дому) =====
-        // боковые грани: слева чуть темнее, справа чуть светлее (луна справа)
-        // тонкие боковые грани (дом остаётся квадратным): слева чуть темнее, справа чуть светлее
-        const edge = Math.max(3, b.w * 0.045);
-        g.fillStyle = 'rgba(6, 1, 18, 0.20)'; g.fillRect(bx, by, 2, H - by);   // слева тень всего в пару пикселей
-        g.fillStyle = 'rgba(200, 175, 255, 0.07)'; g.fillRect(bx + b.w - edge, by, edge, H - by);
-        // карниз: светлая полоска сверху и тень под ней
-        g.fillStyle = 'rgba(200, 175, 255, 0.07)'; g.fillRect(bx, by, b.w, 2);
-        g.fillStyle = 'rgba(6, 1, 18, 0.16)'; g.fillRect(bx, by + 2, b.w, 2.5);
         // цоколь внизу
         const pg = g.createLinearGradient(0, H - 14, 0, H);
         pg.addColorStop(0, 'rgba(6, 1, 18, 0)'); pg.addColorStop(1, 'rgba(6, 1, 18, 0.28)');
         g.fillStyle = pg; g.fillRect(bx, H - 14, b.w, 14);
         // окна ровной сеткой по центру фасада
         const margin = Math.max(6, b.w * 0.08);
-        const cols = Math.max(1, Math.floor((b.w - 2 * margin - opt.winW) / opt.stepX) + 1);
+        const cols = Math.max(1, Math.floor((face - 2 * margin - opt.winW) / opt.stepX) + 1);
         const gridW = (cols - 1) * opt.stepX + opt.winW;
-        const startX = bx + (b.w - gridW) / 2;
+        const startX = bx + (face - gridW) / 2;
         const wr = cityRng(b.seed);
         for (let wy = by + margin + 2; wy < H - 6; wy += opt.stepY) {
             for (let ci = 0; ci < cols; ci++) {
@@ -153,7 +138,9 @@ function buildCityLayer(tileW, H, opt, S, seed) {
     // окна домов, переехавших через край, переносим в начало ленты
     const wrapped = windows.filter(w => w.x + w.w > tileW).map(w => ({ ...w, x: w.x - tileW, twin: w }));
     for (const w of windows) w.a = w.on ? w.maxA : 0;
-    return { canvas: c, windows, wrapped, beacons, bodies };
+    // Одна свободная крыша на ленту. Выбор не меняет генерацию окон и самих домов.
+    const catRoof=opt.far?null:bodies.filter(b=>b.flatRoof && b.w>=90 && b.h>=H*.56).sort((a,b)=>b.h-a.h)[0];
+    return { canvas: c, windows, wrapped, beacons, bodies, catRoof };
 }
 
 // ===== Фейерверки над городом: изредка, пара залпов разного цвета =====
@@ -373,6 +360,77 @@ function cityBuildingLayer(i,far,tileW,h,S) {
     const H=h*(far ? .68 : .44);
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
+// Кошка на ближней крыше. Координаты лап относительно карниза, время в секундах.
+function drawRoofCat(g,x,y,t,progress){
+ const k=.38;
+
+ const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)},s=Math.sin,c=Math.cos;
+ // Движение привязано к проходу крыши, чтобы начало цикла не было видно.
+ const walk=2*Math.min(1,Math.max(0,(progress-.31)/.36));
+ const sit=1-ease((progress-.24)/.07)+ease((progress-.67)/.08);
+ const stride=walk*Math.PI*5,breath=s(t*3)*.6;
+ const dx=(1-walk)*54;
+ g.save();g.translate(x,y);g.globalAlpha*=.8;g.scale(k,k);g.lineCap='round';g.lineJoin='round';
+ const ink='#07051a',lit='color-mix(in srgb,'+MOON_COL.y.glow+' '+(100*(1-(window.__moonWhite||0)))+'%,'+MOON_COL.w.glow+')',violet='#493966';
+ function p(d,f,b,w=1){const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}}
+ function e(x,y,a,b,f){g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=f;g.fill()}
+ g.translate(dx,0);e(1,0,23-sit*6,1.8,'#080319a8');
+ const bob=1.1*s(stride*2)*(1-sit);
+ const hip=10-sit*3,hy=-19+sit*10+bob,shoulder=-11+sit*6,sy=-20-6*sit+bob+breath;
+ const wave=s(t*2.35),wave2=c(t*2.35-.8);
+ const tx=hip+18+sit*6+wave*4,ty=hy-17+sit*15+wave2*3;
+ const endX=tx+8+wave2*5+sit*4,endY=ty-8+sit*7+6*wave;
+ const tail='M'+hip+' '+hy+' C'+(hip+19)+' '+(hy+sit*14-4)+' '+(tx-8)+' '+(ty+10)+' '+tx+' '+ty+' S'+(endX+6)+' '+(endY+6)+' '+endX+' '+endY;
+ g.save();g.translate(0,-.8);p(tail,null,lit,5.45);g.restore();p(tail,null,ink,6.6);p(tail,null,'#211934',3.3);
+ function leg(back,far){
+  const u=(walk*2.5+(back ? .24:0)+(far ? .5:0))%1;
+  const step=u<.5?u*2:1-ease((u-.5)*2),lift=u<.5?0:s((u-.5)*2*Math.PI);
+  const a=back?hip:shoulder,b=back?hy:sy;
+  const fx=a+(step-.5)*13.2*(1-sit)+(far?-2:2)+sit*(back?-7:0);
+  const fy=-2-6*lift*ease(Math.abs(walk-Math.round(walk))*16);
+  const fill=far?'#090619':'#151027';
+  if(back && sit>.01){
+   g.save();g.globalAlpha*=1-sit;
+  }
+  const d=back?'M'+a+' '+b+' q-9 5 -4 9 L'+(fx+3)+' '+(fy-4)+' L'+fx+' '+fy:'M'+a+' '+b+' Q'+(a+3)+' '+(b*.5)+' '+fx+' '+fy;
+  p(d,null,ink,6);p(d,null,fill,4.2);e(fx-1,fy,3.8,2.4,ink);e(fx-1,fy-.35,3.15,1.72,fill);
+  if(back && sit>.01)g.restore();
+  if(!far && !back)p('M'+(fx-3.5)+' '+(fy-.5)+' q1 -1.7 3 -1.3',null,'#695385',.8)
+ }
+ leg(false,true);leg(true,true);
+ const d='M'+(shoulder-6)+' '+sy+' Q'+shoulder+' '+(sy-10)+' '+(shoulder+7)+' '+(sy-7)+' C'+(hip+2)+' '+(sy-4)+' '+(hip+12)+' '+(hy-12)+' '+(hip+10)+' '+(hy+2)+' Q'+(hip+9)+' '+(hy+10)+' '+(hip-4)+' '+(hy+8)+' Q'+shoulder+' '+(sy+12)+' '+(shoulder-6)+' '+sy+'Z';
+ const grad=g.createLinearGradient(0,sy-7,0,hy+7);grad.addColorStop(0,'#37294e');grad.addColorStop(.4,'#161129');grad.addColorStop(1,ink);
+ p(d,grad,ink,1.6);
+ p('M'+(shoulder+6)+' '+(sy-6.5)+' C'+(hip+2)+' '+(sy-4)+' '+(hip+10)+' '+(hy-12)+' '+(hip+10)+' '+hy,null,lit,.72);
+ leg(true,false);
+ e(hip-1,hy+.2,8.5,7.4,'#19132e');
+ if(sit){g.save();g.globalAlpha*=sit;p('M-3 -1 Q-2 -5 5 -4 Q12 -3 13 -7 Q14 0 7 0 H-3Z','#261b3b',ink,1);p('M-2 -1.6 Q-1 -3 1 -3',null,lit,.7);g.restore()}
+ p('M'+(hip-8)+' '+(hy+4)+' q-2 -10 8 -10',null,violet,1.1);
+ leg(false,false);
+ if(sit){g.save();g.globalAlpha*=sit;p('M-9 -16l4 4 1 -2 2 3 2 -5 -5 1Z','#46365a');g.restore()}
+ g.translate(shoulder-3+sit*3,sy-7-sit*2);
+ const look=sit*(.6+.4*c(t*1.6));
+ g.rotate(.05*s(t*4)-look*.14);
+ const twitch=2.6*Math.pow(Math.max(0,s(t*5)),18);
+ p('M-11 0 Q-13 -6 -12 -15 L-5 -10 Q0 -11 5 -9 L'+(13+twitch)+' -14 L12 -2 Q14 3 12 5 L14 5 Q10 10 2 11 L1 13 L-2 11 Q-10 10 -13 5 L-11 5 Q-13 3 -11 0Z',gradHead(),ink,1.5);
+ function gradHead(){let a=g.createLinearGradient(-5,9,7,-10);a.addColorStop(0,ink);a.addColorStop(.65,'#19132b');a.addColorStop(1,'#433459');return a}
+ p('M-12 -14 L-5 -9.5 Q0 -11 5 -9 L'+(13+twitch)+' -14 L12 -3 Q14 2 12 4',null,lit,.78);
+ p('M-10 -11 L-6 -7 L-10 -5Z M7 -6 L11 -10 L10 -4Z','#79445f');
+ g.translate(-2.8+2.7*look,-look*1.6);
+ const blinkTime=t%8;
+ const blink=1-Math.max(0,1-Math.abs(blinkTime-2.37)*10,1-Math.abs(blinkTime-5.7)*9,1-Math.abs(blinkTime-7.15)*11);
+ for(let side of [-1,1]){
+  g.save();g.translate(side*5.25,.1);g.rotate(-side*.16);g.scale(side<0 ? .85+look*.15:1,.08+.92*blink);
+  const glow=g.createRadialGradient(0,0,1,0,0,7);glow.addColorStop(0,'#ff162a63');glow.addColorStop(1,'#ff003300');e(0,0,7,7,glow);
+  p('M-4 -1Q-.3 -4 4 -1 Q2 5 -2 2 Q-4 1 -4 -1Z','#cb3544','#7f1029',.65);
+  p('M-3.4 -.8 Q-.4 -3.2 3.2 -.8 Q0 1 -3.4 -.8','#f37359');
+  e(-.6,-.1,.84,2.35,ink);e(.6,-1,.72,.72,'#ff9893');g.restore();
+ }
+ p('M-1.7 3Q0 2.4 1.7 3L0 4.5Z','#b77595');
+ p('M0 4.5q-1 2 -2.7 1M0 4.5q1 2 2.7 1M-6 4l-7 -.7M-6 5l-7 1.6M6 4l8 -1M6 5l8 1.6',null,'#89739f',.55);
+ g.restore()
+}
+
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
     const i = tutorialSession ? 0 : route.current;
@@ -487,34 +545,37 @@ function drawCity() {
                 }
             }
             ctx.globalAlpha = 1;
-            // светлые боковые грани домов (объём) реагируют на луну: пока луна низко у домов — грани вдали темнее,
-            // а рядом с луной заметно ярче (мягкое пятно); луна поднимается — свет ровнее и ярче везде. В дождь — свои засветы (weather.js)
-            // в дождь луна за тучами — пятно чуть слабее, но работает так же
-            const dryK = (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? 1 - 0.3 * stormSmooth(0.2, 1, stormCover) : 1;
-            if (L.bodies) {
-                const mp = window.__moonPos, mx = mp ? mp[0] + mp[2] / 2 : width * 0.66;
-                const low = 1 - moonLit, R = 150 + 260 * moonLit, far = li === 0 && citySprites.length > 1;
-                const lay = far ? 0.75 : 1;
-                const flc = (typeof STORM !== 'undefined' && STORM.cityF) || 0, flX = typeof STORM !== 'undefined' ? STORM.flashX : 0;   // вспышка молнии
-                for (let x = -off; x < width; x += L.tileW) {
-                    if (x > width) break;
-                    for (let bi = 0; bi < L.bodies.length; bi++) {
-                        const bd = L.bodies[bi], ew = Math.max(3, bd.w * 0.045), ex = x + bd.x + bd.w - ew;
-                        if (ex + ew < 0 || ex > width) continue;
-                        const dx = (ex + ew / 2 - mx) / R, spot = Math.exp(-dx * dx);
-                        const a = dryK * lay * (0.03 * moonLit + spot * (0.09 * low + 0.04 * moonLit) - 0.04 * low * (1 - spot));
-                        if (Math.abs(a) >= 0.004) {
-                            ctx.fillStyle = a > 0 ? `rgba(215, 195, 255, ${a.toFixed(4)})` : `rgba(6, 1, 18, ${(-a).toFixed(4)})`;
-                            ctx.fillRect(ex, y0 + (L.H - bd.h), ew, bd.h);
-                            ctx.fillRect(x + bd.x, y0 + (L.H - bd.h), bd.w, 2);   // светлый карниз сверху — так же
-                        }
-                        // молния: те же чёткие грани (правая стена и карниз) на миг вспыхивают холодным светом, без размытия; ближе к разряду — ярче
-                        if (flc > 0.01) {
-                            const fa = Math.min(0.55, flc * lay * (0.14 + 0.32 * Math.exp(-Math.abs(ex - flX) / 420)));
-                            ctx.fillStyle = `rgba(205, 225, 255, ${fa.toFixed(4)})`;
-                            ctx.fillRect(ex, y0 + (L.H - bd.h), ew, bd.h);
-                            ctx.fillRect(x + bd.x, y0 + (L.H - bd.h), bd.w, 2);
-                        }
+            // Облака рассеивают свет. Молния освещает те же плоскости, без второй линии карниза.
+            const mp=window.__moonPos, mx=mp ? mp[0]+mp[2]/2 : width*.66;
+            const layerLight = li===0 && citySprites.length>1 ? .75 : 1;
+            const cloud=stormSmooth(.1,.85,stormCover);
+            const flash=Math.max(STORM.cityF || 0, STORM.flash || 0);
+            const cold=Math.min(1,cloud+flash);
+            const tint=[249-55*cold,226-15*cold,194+61*cold].join(",");
+            for (let x=-off;x<width;x+=L.tileW) {
+                for (const bd of L.bodies) {
+                    const left=x+bd.x, right=left+bd.w, edge=right-bd.depth;
+                    // Учитываем полпикселя фильтрации края закешированного слоя.
+                    const rim=right+.55/k;
+                    if (right<0 || left>width) continue;
+                    const top=height-bd.h, rise=bd.depth*.25;
+                    const distance=(mx-edge)/(150+260*moonLit);
+                    const moon=Math.exp(-distance*distance)*Math.min(1,Math.max(0,(mx-edge+6)/70));
+                    const direct=moon*(.038+.037*moonLit)*(1-.83*cloud);
+                    const diffuse=cloud*(.036+.018*moon);
+                    const bolt=flash*(.10+.28*Math.exp(-Math.abs(edge-STORM.flashX)/250));
+                    const light=(direct+diffuse+bolt)*layerLight;
+                    if(light<.003)continue;
+                    const shade=ctx.createLinearGradient(0,top,0,top+Math.min(180,bd.h));
+                    shade.addColorStop(0,'rgba('+tint+','+light+')');
+                    shade.addColorStop(1,'rgba('+tint+','+(diffuse*.72+bolt*.78)*layerLight+')');
+                    ctx.fillStyle=shade;
+                    ctx.beginPath();ctx.moveTo(edge,top);ctx.lineTo(rim,top-rise);
+                    ctx.lineTo(rim,height);ctx.lineTo(edge,height);ctx.fill();
+                    if (bolt>.005) {
+                        ctx.fillStyle='rgba(205,225,255,'+bolt*layerLight+')';
+                        ctx.beginPath();ctx.moveTo(left,top);ctx.lineTo(left+bd.depth,top-rise);
+                        ctx.lineTo(right,top-rise);ctx.lineTo(edge,top);ctx.fill();
                     }
                 }
             }
@@ -581,6 +642,13 @@ function drawCity() {
             }
         }
         ctx.globalAlpha = 1;
+        if (L.catRoof && gameActive && !tutorialSession && stormRainK(Math.max(0,stormIntensity))===0) {
+            const b=L.catRoof;
+            for(let x=b.x-off;x<width;x+=L.tileW){
+                if(x+b.w<0)continue;
+                drawRoofCat(ctx,x+b.w/2-b.depth*.3,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w));
+            }
+        }
         if (li === citySprites.length - 2) updateDrawFireworks();   // фейерверки — за ближним городом
     });
     if (citySprites.length === 1) updateDrawFireworks();
@@ -615,7 +683,7 @@ function drawMoon() {
     const moonX = width > height * 1.15 ? width - 96 : Math.min(width - 64, Math.max(416, width * 2 / 3));   // на ПК — у самого края, как на телефоне, не наезжает на логотип
     // В полёте луна поднимается с ростом сложности.
     const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
-    const rise = height * (route.current === 2 ? .312 : route.current === 1 ? .33 : route.current>=3 ? .268 : .455);
+    const rise = height * .455;
     const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
         : Math.round(rise + (130 - rise) * re);
     const half = Math.ceil(moonRadius * 2.8) + 2;
@@ -737,7 +805,7 @@ const CITY_CLOUDS = [
     ['#8ECFFD70','#24589E36','#94B8D7','#44608D']
 ];
 const PARK_CLOUDS=['#ACAAFF7A','#674DD441','#A5A9F2','#655AA8','#312C60','#1F1A40'];
-const DESERT_CLOUDS=['#9B95D540','#3E559522','#8589BD','#414066'];
+const DESERT_CLOUDS=['#CF927D38','#93536920','#A57074','#593449'];
 const FOREST_CLOUDS=['#AFBFFF76','#473EAC39','#9B9BDB','#505497','#302D58','#201D40'];
 const JUNGLE_CLOUDS=['#76FDE66B','#1E738A35','#82C9CF','#466B84','#203D52','#142842'];
 function cityCloudPalette(){
@@ -1204,8 +1272,9 @@ function drawPipe(pipe) {
 
     const activeSqueeze = currentDifficultySqueeze + (currentCompressionFactor * compressionMaxForLevel());
 
-    const effectiveTop = pipe.top + activeSqueeze;
-    const effectiveBottom = pipe.bottom + activeSqueeze;
+    const introGap=waitingFirstTap && !tutorialSession && !gameActive ? 14 : 0;
+    const effectiveTop = pipe.top + activeSqueeze-introGap;
+    const effectiveBottom = pipe.bottom + activeSqueeze-introGap;
 
     if(!tutorialSession && route.current){
         routeEffects.mirage(pipe,effectiveTop,height-effectiveBottom);

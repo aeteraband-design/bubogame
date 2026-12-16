@@ -4,6 +4,7 @@
 // поэтому она всегда точно на линии обводки — на iPhone, Android и ПК, при любом масштабе окна.
 (function () {
     const L = [   // что листается, по чьей обводке едет полоска, цвет
+        { s: '#resultsSheet .sheet-scroll', f:'#resultsSheet', edge:true, c:'#C084FC' },
         { s: '#qzWin', c: '#38BDF8' },
         { s: '#pwWin', c: '#FFC53D' },
         { s: '#pfWin', c: '#C084FC', themed:true },

@@ -764,10 +764,10 @@ function serpent() {
        const body=new Path2D()
        body.moveTo(-r+9,base-3)
        body.bezierCurveTo(-r-11,base-3,-r-11,base+8,-r+1,base+10)
-       body.bezierCurveTo(-14,base+15,24,base+7,r+6,base-4)
+       body.bezierCurveTo(-14,base+13,r-4,base+7,r+5,base-4)
        // При испуге голова опускается к витку. Укорачиваем изгиб вместе с шеей.
        const bend=Math.min(1,Math.max(.18,(base-neck-5)/27))
-       body.bezierCurveTo(r+15,base-12,hx+12*bend,neck+16*bend,hx,neck)
+       body.bezierCurveTo(r+14,base-15,hx+8*bend,neck+13*bend,hx,neck)
        g.beginPath()
        // Вырез закрывает только дальнюю половину петли у левой кромки.
        g.moveTo(-88,-8);g.lineTo(-r,-8);g.lineTo(-r,base+3)
@@ -896,7 +896,7 @@ function sandGate(){
     },s,1)
     path('M-16 -2Q-4 -14 14 -2Q-1 8 -16 -2Z',gold,low,1.5)
     etched('M-15 -8Q-4 -16 16 -8M-5 2L-10 10M5 2Q10 10 5 10Q2 10 4 7','#F1B352',1.45)
-    circle(0,-3,5,'#153146');circle(1,-4,2,'#44CBBD')
+    circle(0,-3,5,'#153146')
  }
  at(c,y1,()=>{
     path('M-37 -362H37V-42H-37Z',rock,ink,2.4)
@@ -1285,6 +1285,11 @@ function draw(pipe,top,bottom,menu,mirage=false){
     life.menu=decor
     if(city===3 && !decor)forestLife.draw(life,c,top,bottom)
     paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,life)
+ }
+ if(city===5 && idx===6){
+    ctx.save();ctx.fillStyle='#44CBBD';ctx.beginPath()
+    const dx=menu||mirage?1:2*Math.tanh((owl.x-pipe.x-c)/90),dy=menu||mirage?-1:1.55*Math.tanh((owl.y-top+40)/80)
+    ctx.arc(c+dx,top-40+dy,2,0,2*Math.PI);ctx.fill();ctx.restore()
  }
  if(city===5 && !mirage && pipe.life?.snake && pipe.lifeCity===5){
     pipe.life.cx=pipe.x+c

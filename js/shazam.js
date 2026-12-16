@@ -107,6 +107,7 @@ function shazamDrawItemCharge(it) {
 }
 
 function shazamStart() {
+    SHZ.outgoing={shield:shieldTime,feather:infiniteStaminaTime,freeze:currentFreezeFactor,drunk:currentDrunkFactor,food:currentOvereatFactor};
     SHZ.state = 'intro'; SHZ.t = 0;
     shazamClearEffects();   // ШАЗАМ отменяет все текущие эффекты — их таймеры тают
     try { AudioFX.playShazamCharge(); Haptics.powerup(); } catch (e) {}

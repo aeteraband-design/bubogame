@@ -151,7 +151,6 @@ function updateLivesHUD() { scheduleHud('heart'); }
 function collectFlightQuestion() {
     if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
     collected.question++;
-    if (collected.question===1 && gameActive) launchFireworkShow(DIFF_LEVELS[0].color,1);
     FlightScore.question();
     score++;
     pfOnFlightQuestion(collected.question);

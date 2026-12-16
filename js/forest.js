@@ -87,7 +87,7 @@ const forestLife=(()=>{
           const gain=lives<maxLives,extra=registerFood(1);
           if(gain){
              lives=Math.min(maxLives,lives+.5);updateLivesHUD();StorageManager.save();
-             spawnFlyingArrivalFX(b.x,b.y,'heart','+½ сердца','#ffad69','fa-heart');
+             spawnFlyingArrivalFX(b.x,b.y,'heart','+½ сердца','#ffad69','fa-heart',null,'Шишка');
           }
           if(extra)spawnFlyingArrivalFX(b.x,b.y,extra.target,extra.text,extra.color,extra.icon);
        }else if(u>1.55 || b.y>height+16)cone=null;

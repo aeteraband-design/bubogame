@@ -6,6 +6,12 @@ function updateFlightEffectFactors(dt) {
     currentFreezeFactor += fDelta;
     currentOvereatFactor += oDelta;
     currentDrunkFactor += dDelta;
+    if(SHZ.state==='intro' && SHZ.outgoing){
+        const alpha=Math.max(0,1-SHZ.t/24);
+        currentFreezeFactor=SHZ.outgoing.freeze*alpha;
+        currentDrunkFactor=SHZ.outgoing.drunk*alpha;
+        currentOvereatFactor=SHZ.outgoing.food*alpha;
+    }
     return !!(fDelta || oDelta || dDelta);
 }
 
@@ -326,7 +332,7 @@ function update() {
 
                 if (it.pendingFX) {
                     const pair=it.extraFX ? [] : null;
-                    spawnFlyingArrivalFX(burstX, burstY, it.pendingFX.target, it.pendingFX.text, it.pendingFX.color, it.pendingFX.icon, pair);
+                    spawnFlyingArrivalFX(burstX, burstY, it.pendingFX.target, it.pendingFX.text, it.pendingFX.color, it.pendingFX.icon, pair, routeFood.roles.includes(it.type) ? itemCat.name : null);
                     if (it.pendingFX.preHeld) hudPending[it.pendingFX.preHeld] = Math.max(0, (hudPending[it.pendingFX.preHeld] || 0) - 1);
                     if (it.extraFX) { spawnFlyingArrivalFX(burstX, burstY, it.extraFX.target, it.extraFX.text, it.extraFX.color, it.extraFX.icon, pair); if (it.extraFX.onShow) it.extraFX.onShow(); }
                 }
@@ -600,9 +606,10 @@ function sendTagToTimer(tag, key) {
             { translate: `${dx}px ${dy}px`, scale: `${from.width / to.width} 1` },
             { translate: '0px 0px', scale: '1 1' }
         ], { delay: 20, fill: 'backwards', duration: 650, easing: 'cubic-bezier(.42,0,.22,1)' });
+        timer.classList.add('in-flight');
         timer.__arrival = arrival;
         arrival.onfinish = arrival.oncancel = () => {
-            if (timer.__arrival === arrival) timer.__arrival = null;
+            if (timer.__arrival === arrival) { timer.__arrival = null; timer.classList.remove('in-flight'); }
         };
     };
     // Один непрерывный перелёт вместо двух разгонов и смены координат посередине.
@@ -770,8 +777,8 @@ function renderBuffBar(bar, list) {
         el.style.transition = 'none'; el.style.position = 'absolute'; el.style.top = ot + 'px';
         if (lft) { el.style.left = ol + 'px'; el.style.right = 'auto'; } else { el.style.left = 'auto'; el.style.right = orr + 'px'; }
         void el.offsetWidth;
-        el.style.transition = 'opacity 0.22s ease'; el.style.opacity = '0';
-        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 270);
+        el.style.transition = shazamBusy()?'opacity .4s ease':'opacity 0.22s ease'; el.style.opacity = '0';
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, shazamBusy()?420:270);
     });
     // обновляем / добавляем в нужном порядке
     list.forEach((b, index) => {
@@ -819,6 +826,7 @@ function registerFood(portion, tutorialDemo = false) {
 }
 
 function registerDrink(tutorialDemo = false) {
+    if (!tutorialSession && route.current===5) return null;
     if (shazamBusy()) return null;   // в ШАЗАМе не пьянеем и не считаем
     const threshold = DRUNK_TRIGGER + (window.skTrig ? skTrig('drunk') : 0);
     const demo = tutorialSession && tutorialDemo;

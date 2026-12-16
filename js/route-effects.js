@@ -6,11 +6,15 @@ function createRouteEffects(preview=false){
  let id=0,left=0,total=0,taps=0,stings=0,kick=0,burst=0,pulse=0,illusion=0,clean=true;
  const age=()=>(total-left)/60;
  const master=()=>skRank('cold')===5;
- const active=()=>preview?id:gameActive && !tutorialSession && !quizActive() && id===route.current?id:0;
+ let fading=0;
+ const opacity=()=>fading?fading/24:1;
+ const visible=()=>preview?id:gameActive && !tutorialSession && !quizActive() && id===route.current?id:0;
+ const active=()=>fading?0:visible();
+ const sway=()=>visible()===5 ? .095*sin(age()*3.7)*Math.min(1,age()*2,left/30)*opacity():0;
  const locked=()=>active()===2;
  let fleeing=[],escapeFrame=0;
  function reset(){
-    fleeing.length=escapeFrame=0;
+    fading=0;fleeing.length=escapeFrame=0;
     idle=refill=iceClock=0;
     iceMatrix=null;chips.length=0;reading=false;
     hideIceHint();clearHeartbeat();
@@ -118,6 +122,7 @@ function createRouteEffects(preview=false){
        reading=!preview && !pfGet()?.hazardsSeen?.iceBlock;
        owl.vy=0;AudioFX.playFreeze();Haptics.hit();
     }else routeScore.cue(AudioFX,id);
+    if(id===5)sound([784,622,880,523]);
     Haptics.powerup();updateBuffHUD();
  }
  function finish(){
@@ -250,6 +255,7 @@ function createRouteEffects(preview=false){
  function buff(){
     if(!active() || id===2)return null;
     const a=routeFood.get('icecream',id);
+    if(id===5)return {key:'special',left,text:'Мираж: '+Math.ceil(left/60)+'с',color:'#FFC675',svgIcon:'<svg width="16" height="14" viewBox="0 0 24 20"><path fill="#FFE5AA" d="M1 17L9 3L17 17ZM15 9L18 5L24 17H20Z"/><path fill="#D88A48" d="M9 3L7 17H17ZM18 5L17 12L20 17H24Z"/></svg>'};
     return {key:'special',left,text:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
  }
  function flap(){
@@ -263,6 +269,11 @@ function createRouteEffects(preview=false){
  }
  function tick(dt){
     if(fleeing.length && (escapeFrame+=dt)>=30)fleeing.length=0;
+    if(fading){
+       total+=dt;fading=Math.max(0,fading-dt);
+       if(!fading)reset();
+       return;
+    }
     if(!id||!active()||locked())return;
     const elapsed=total-left,before=elapsed/60;
     left=Math.max(0,left-dt);pulse=Math.max(0,pulse-dt);burst=Math.max(0,burst-dt);
@@ -290,6 +301,7 @@ function createRouteEffects(preview=false){
     if(type==='icecream'){
        count=iceCreamCount;limit=FREEZE_TRIGGER+skTrig('cold');
     }else if(type==='drink'||type==='mocktail'){
+       if(route.current===5)return 0;
        count=drinkCount;limit=DRUNK_TRIGGER+skTrig('drunk');
     }else{
        portion=CATEGORIES[type]?.portion;
@@ -376,8 +388,8 @@ function createRouteEffects(preview=false){
  // Игровой мир уже отрисован. Один снимок кадра, без чтения пикселей с GPU.
  let scene,ghost;
  function waves(canvas=ctx.canvas,worldWidth=width){
-    if(active()!==4)return;
-    const t=age(),power=Math.min(1,t*1.7,left/42)*(master()?.72:1);
+    if(visible()!==4)return;
+    const t=age(),power=opacity()*Math.min(1,t*1.7,left/42)*(master()?.72:1);
     if(!power)return;
     const W=canvas.width,H=canvas.height,low=gfxQuality==='low';
     const scale=Math.min(1,(low?760:1440)/Math.max(W,H));
@@ -412,16 +424,17 @@ function createRouteEffects(preview=false){
     ctx.restore();
  }
  function spiral(x,y){
-    if(active()!==4)return;
-    ctx.save();ctx.translate(x,y);ctx.rotate(age()*5.6);
-    ctx.fillStyle='#FFF6D6';ctx.beginPath();ctx.arc(0,0,6.65,0,2*PI);ctx.fill();
+    if(visible()!==4 && visible()!==5)return;
+    ctx.save();ctx.globalAlpha*=opacity()*Math.min(1,left/24);ctx.translate(x,y);ctx.rotate(age()*5.6);
+    ctx.fillStyle=id===5?'#FFDF91':'#FFF6D6';ctx.beginPath();ctx.arc(0,0,6.65,0,2*PI);ctx.fill();
     ctx.strokeStyle='#250638';ctx.lineWidth=1.48;ctx.lineCap='round';ctx.beginPath();
     for(let i=0;i<82;i++)ctx.lineTo(.074*i*cos(.16*i),.074*i*sin(.16*i));
     ctx.stroke();ctx.restore();
  }
  // Зарядка снимает урон сразу. Рой продолжает движение от места испуга.
  function cancelForShazam(){
-    if(!id)return;
+    if(!id||fading)return;
+    if(id===1||id===4||id===5){fading=24;return}
     const bees=[];
     if(active()===3)swarm(bees);
     reset();
@@ -483,7 +496,7 @@ function createRouteEffects(preview=false){
        if(escape){
           const angle=Math.atan2(y,x);
           escape.push({x:owl.x+x,y:owl.y+y,dx:cos(angle),dy:sin(angle),size,t,alpha,
-             reach:118+32*sin(i*7),duration:24+i%4*2,curve:sin(i*4+1)});
+             reach:118+32*sin(i*7),duration:24,curve:sin(i*4+1)});
        }else drawBee(x,y,size,x>0?-1:1);
     }
     if(escape)return;
@@ -530,30 +543,30 @@ function createRouteEffects(preview=false){
     for(let j=3;j>=1;j--){
        layer.globalCompositeOperation='copy';layer.drawImage(echo,0,0);
        layer.globalCompositeOperation='source-atop';layer.fillStyle=['','#2CFFDDB3','#FF50EDB3','#9C70FFB3'][j];layer.fillRect(0,0,192,192);
-       ctx.globalAlpha=(.57-.1*j)*Math.min(1,left/28,t*3);
+       ctx.globalAlpha=opacity()*(.57-.1*j)*Math.min(1,left/28,t*3);
        ctx.drawImage(tint,owl.x-48-15*j,owl.y-48+sin(t*5-j)*j*4,96,96);
     }
     ctx.restore();ctx.drawImage(echo,owl.x-48,owl.y-48,96,96);
  }
  function overlay(){
     if(fleeing.length)drawEscape();
-    const k=active();if(!k||k>3||!owl.visible)return;
+    const k=visible();if(!k||k>3||!owl.visible)return;
     ctx.save();ctx.translate(owl.x,owl.y);
-    if(k===1)sparks();else if(k===2)block();else swarm();
+    if(k===1){ctx.globalAlpha*=opacity();sparks()}else if(k===2)block();else swarm();
     ctx.restore();
  }
  function bend(){
-    const k=active();
+    const k=visible();
     if(k!==4&&k!==5)return;
-    const t=age(),p=Math.min(1,t*2,left/30);
+    const t=age(),p=opacity()*Math.min(1,t*2,left/30);
     ctx.translate(width/2,height*.65);
     const s=k===4?.037:.011;
     ctx.transform(1+s*p*(1+sin(t*3)),0,s*p*sin(t*4),1+s*p*(1+cos(t*3)),0,0);
     ctx.translate(-width/2,-height*.65);
  }
  function vision(w=width,h=height){
-    const k=active();if(k!==4&&k!==5)return;
-    const t=age(),p=Math.min(1,t*1.6,left/42);
+    const k=visible();if(k!==4&&k!==5)return;
+    const t=age(),p=opacity()*Math.min(1,t*1.6,left/42);
     ctx.save();ctx.globalAlpha=p;ctx.globalCompositeOperation='screen';
     if(k===5){
        for(let j=0;j<6;j++){
@@ -571,10 +584,10 @@ function createRouteEffects(preview=false){
  }
  // Копии колонн не добавляются в массив столкновений. Ближний проход всегда чист.
  function mirage(pipe,top,bottom){
-    if(active()!==5)return;
+    if(visible()!==5)return;
     const d=preview?80:pipe.x-owl.x-(master()?124:84);
     if(d<=0||pipe.x>width+65)return;
-    const t=age(),p=Math.min(1,d/80,t*2,left/40);
+    const t=age(),p=opacity()*Math.min(1,d/80,t*2,left/40);
     ctx.save();ctx.globalAlpha*=.43*p;ctx.translate(-29+4*sin(4*t),42+9*sin(2*t));
     routeGates.draw(pipe,top,bottom,false,true);
     if(pipe.artVariant%2===0){
@@ -586,7 +599,7 @@ function createRouteEffects(preview=false){
     }
     ctx.restore();
     if(d<80){
-       ctx.save();ctx.fillStyle='#FFCD73';ctx.globalAlpha*=.8*sin(PI*d/80);
+       ctx.save();ctx.fillStyle='#FFCD73';ctx.globalAlpha*=opacity()*.8*sin(PI*d/80);
        for(let j=0;j<34;j++)ctx.fillRect(-28+cos(j*32+t)*54,((j%2)?top:bottom)+32+sin(t*2+j)*52,2,1.25);
        ctx.restore();
     }
@@ -599,7 +612,7 @@ function createRouteEffects(preview=false){
     const k=sin((17-pulse)*PI/17);
     ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
  }
- return {drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {visible,sway,drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0}
  };

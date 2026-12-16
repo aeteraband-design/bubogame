@@ -1,4 +1,4 @@
-.goals-nav button b {width:5px;height:5px;border-radius:50%;background:#ffc359;box-shadow:0 0 6px #ffac40;flex:none}
+.goals-nav button b {position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:#ffda60;box-shadow:0 0 0 1px #241338;pointer-events:none}
 .goals-body {display:flex;flex-direction:column;gap:9px}
 .goals-heading {display:flex;justify-content:space-between;align-items:center;margin:2px;color:var(--pf-soft,#d9c4ff);font:800 13px/1.25 Onest,sans-serif}
 .goals-heading b {font-weight:800;font-size:12px;color:#fff}
@@ -6,7 +6,7 @@
     display:grid;grid-template-columns:38px minmax(0,1fr) 76px;align-items:center;gap:11px;
     padding:13px 10px 13px 12px;border-radius:16px;border:1px solid #9966ed50;background:#110525a6;
     border-color:color-mix(in srgb,var(--ink) 32%,transparent);
-    background:linear-gradient(110deg,color-mix(in srgb,var(--ink) 13%,transparent),transparent 80%),var(--pf-goal,#110525a6);
+    background:linear-gradient(110deg,color-mix(in srgb,var(--ink) 16%,#120c20),color-mix(in srgb,var(--ink) 7%,#120c20) 90%);
 }
 .goal-icon {
     width:100%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;container-type:inline-size;

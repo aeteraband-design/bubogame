@@ -165,7 +165,7 @@ function paintToken(ctx,item) {
                 const r = Math.round((rgb >> 16) * k) + red;
                 const g = Math.round(((rgb >> 8) & 255) * k) + green;
                 const b = Math.round((rgb & 255) * k) + blue;
-                return `rgb(${r},${g},${b})`;
+                return `rgb(${Math.round(r*.9)},${Math.round(g*.9)},${Math.round(b*.9)})`;
             };
             const bgGrad = g.createRadialGradient(-rad * .28, -rad * .39, 0, 0, 0, rad);
             bgGrad.addColorStop(0, tone(.24, 6, 3, 18));

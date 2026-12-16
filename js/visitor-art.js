@@ -290,8 +290,8 @@ const visitorArt=(()=>{
         const g=ctx.createLinearGradient(cx-edge*ux,-edge*uy,cx+edge*ux,edge*uy);
         g.addColorStop(0,'#a997c000');
         g.addColorStop(.42,'#a997c024');
-        g.addColorStop(.8,'#c7add193');
-        g.addColorStop(1,'#ffe6c8d9');
+        g.addColorStop(.8,'#b39cd963');
+        g.addColorStop(1,'#e1bdee96');
         return g;
     }
     // Силуэт, заливка и отблеск используют один и тот же замкнутый путь.
@@ -303,7 +303,7 @@ const visitorArt=(()=>{
         ctx.clip(outline);
         details();
         ctx.strokeStyle=rim;
-        ctx.lineWidth=1.86;
+        ctx.lineWidth=1.15;
         ctx.stroke(outline);
         ctx.restore();
     }
@@ -317,7 +317,7 @@ const visitorArt=(()=>{
         shape(gear,null,'#221b36',2.2);
         shape(gear,null,rim,.72);
         const hull='M-48 -14H-44L-38 -6L-18 -4Q-16 -7 -13 -8V-10Q-13 -12 -10 -12H3Q6 -12 7 -9C14 -8 19 -3 21 2Q24 10 5 10H-6Q-14 10 -18 2L-45 -1Z';
-        moonHull(hull,grad(-13,23,'#302544','#1d1732','#120e23'),rim,()=>{
+        moonHull(hull,grad(-13,23,'#382254','#27183E','#190E2E'),rim,()=>{
             shape('M6 -7.5Q14 -6 18 2L8 1ZM3 -7.5L5 1L-6 0L-5 -7.5Z',grad(-8,10,'#4d4260','#302844','#1c1932'),edge,1);
             box(-14,-5,6,6,1.5,'#100d23');
             shape('M-10 -9H3M-35 -4L-21 -2.6',null,'#463553',.85);
@@ -343,7 +343,7 @@ const visitorArt=(()=>{
         moonHull(cabin,'#161127',rim,()=>{
             for(let i=0;i<5;i++)box(.6+i*3.35,15.7,2,1.9,.55,i===2?'#845b59':'#d69c70');
         });
-        moonHull(hull,grad(-15,30,'#302544','#1d1732','#120e23'),rim,()=>{
+        moonHull(hull,grad(-15,30,'#392357','#281645','#1A0F32'),rim,()=>{
             shape('M-43 0Q-12 -9 14 -8Q32 -8 39 0Q30 -5 14 -5Q-16 -5 -43 0','#2c2340');
             shape('M-43 0Q-15 7 15 7Q31 7 40 0M-29 -7Q-37 -3 -43 0Q-37 3 -29 7',null,'#120d26',1);
             shape('M-39 0H39',null,'#493651',.95);
@@ -363,7 +363,7 @@ const visitorArt=(()=>{
         const moon=window.__moonPos;
         const dx=moon?dir*(moon[0]+moon[2]*.5-px):0,dy=moon?moon[1]+moon[2]*.5-y:0;
         at(px,y,size*dir,0,()=>{
-            ctx.globalAlpha=1;
+            ctx.globalAlpha=zeppelin?.77:.86;
             ctx.globalCompositeOperation='source-over';
             if(zeppelin)airship(t,dx,dy);
             else helicopter(t,dx,dy);

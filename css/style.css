@@ -175,7 +175,7 @@
 
         .flying-orb {
             position: absolute;
-            z-index: 55;
+            z-index: 65;
             pointer-events: none;
             border-radius: 9999px;
             display: flex;
@@ -239,8 +239,8 @@
         .diff-card { --lvl: #22C55E; position: relative; }
         .diff-bar { position: relative; height: 12px; margin-inline: 1px; }
         .diff-track { position: absolute; left: 0; right: 0; top: 3px; height: 6px; border-radius: 9999px; overflow: hidden; background: #0d021a; box-shadow: 0 0 0 1px rgba(147, 51, 234, 0.35); }
-        .diff-mask { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 9999px; overflow:hidden; background:linear-gradient(180deg,#ffffff38,transparent 55%,#0002) var(--lvl); transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color .7s ease; z-index: 1; }
-        .diff-track { container-type:inline-size }
+        .diff-mask { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 9999px; overflow:hidden; background:linear-gradient(90deg, #34D399, #FBBF24, #F43F5E); transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1), background-color .7s ease; z-index: 1; }
+        .diff-track { container-type:inline-size;z-index:3 }
         .tour-particle {
             position:absolute; left:-2px; width:var(--size); height:var(--size);
             border-radius:50%; pointer-events:none; background:white;
@@ -1972,3 +1972,16 @@
 
 #startScreen > .menu-logo-wrap .tracking-tight { font-size: 32px; }
 @media (min-width: 640px) { #startScreen > .menu-logo-wrap .tracking-tight { font-size: 38px; } }
+
+.fly-label-tag.meal-arrival{animation:mealHold 1.3s linear forwards;overflow:hidden;width:max-content}
+.meal-arrival>span:last-child{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;flex:none;width:max(var(--meal-from),var(--meal-to));padding-block:1px}
+.meal-arrival.meal-sized>span:last-child{animation:mealWidth .1s .6s ease-in-out both}
+.meal-arrival>span:last-child>span{grid-area:1/1;justify-self:start;width:max-content;font-weight:900!important}
+.meal-arrival>span:last-child>span:first-child{animation:mealName .05s .6s linear forwards}
+.meal-arrival>span:last-child>span:last-child{animation:mealName .05s .65s linear reverse both}
+@keyframes mealWidth{from{width:var(--meal-from)}to{width:var(--meal-to)}}
+@keyframes mealName{from{opacity:1}to{opacity:0;transform:translateX(-3px)}}
+@keyframes mealHold{0%{opacity:0;transform:translateY(4px)}7%,93%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-3px)}}
+#buffBar .buff-tag.in-flight{position:relative;z-index:10}
+#gameContainer #tapToStartMsg.reading .glass-panel{border-color:color-mix(in srgb,var(--tap-edge) 50%,transparent)}
+#tapToStartMsg .hint-ring{position:absolute;inset:-1px;margin:0!important;border:1px solid var(--tap-edge);border-radius:inherit;pointer-events:none}

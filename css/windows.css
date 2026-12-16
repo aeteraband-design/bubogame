@@ -521,3 +521,5 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     #authWin{--section-emblem:calc(clamp(78px,24vw,96px) / var(--menu-zoom,1))}
     #authWin .pf-title b{font-size:calc(24px / var(--menu-zoom,1))}
 }
+
+#qzWin .mix-link:has(.fa-lock){opacity:.58}

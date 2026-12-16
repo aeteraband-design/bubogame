@@ -71,9 +71,12 @@ html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn){backgroun
 html[data-flight-map] #startScreen :is(#openRulesBtn,#openSettingsBtn) i{color:var(--icon)!important}
 #startScreen #menuAttempts i:before{color:var(--mid);background:none}
 .diff-card .tour-caption{gap:6px;align-items:center}
-.diff-card .tour-caption :is(strong,.tour-total){color:var(--tour-ink)}
-.diff-card .tour-total{opacity:.62}
-.diff-card .tour-caption i{line-height:1;transform:translateY(.09em)}
+:is(#menuDiffCard,#diffCard) .tour-caption{color:var(--tour-ink)!important}
+.diff-card .tour-caption>span{font-weight:900!important}
+.diff-card .tour-caption .tour-total{font-weight:650!important}
+.diff-card .tour-caption strong{font-weight:900!important}
+.diff-card .tour-total{opacity:.49}
+.diff-card .tour-caption i{line-height:1;transform:translateY(-.04em)}
 #flightTopic #diffCard .tour-caption{color:var(--topic)}
 :is(#menuDiffCard,#diffCard) :is(.text-cyan-400,.diff-percent){color:var(--accent,var(--map-text,#E1D2FF))}
 
@@ -91,3 +94,6 @@ html[data-flight-map="3"], .city-card[data-city="3"]{--scene-shade:linear-gradie
 html[data-flight-map="4"], .city-card[data-city="4"]{--scene-shade:linear-gradient(105deg,oklch(from #200d3b l 0.039 184) 15%,oklch(from #1a0835 l 0.039 184) 55%,oklch(from #140625 l 0.039 184) 100%);--scene-base:#081f25}
 html[data-flight-map="5"], .city-card[data-city="5"]{--scene-shade:linear-gradient(105deg,#241939 15%,#1b1635 55%,#111631 100%);--scene-base:#17122f}
 html[data-flight-map] #startScreen #cityButton,.city-card .city-scene{background:var(--scene-shade)}
+
+#flightTopic :is(#flightCollected,#relicValue){color:#fff;font-weight:900!important}
+#flightTopic .flight-count .goal-max,#flightTopic #relicBadge .goal-max{color:#fff;opacity:.54;font-weight:700}
