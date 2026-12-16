@@ -41,12 +41,20 @@ const cityFrames = [
     [679,130,298,539,217,30],
     [667,186,258,599,263,31]
 ];
+// Кадр шапки шире видимой области — оставляем место под боковую обрезку.
+function cityFrame(index,home) {
+    const [focus,top,height]=cityFrames[index];
+    const sky=home?[0,20,0,20,72,0][index]:0;
+    const h=height+sky,w=h*(home?1.8:2.2);
+    const x=focus-w*(home ? .43 : .64)+(home&&index===0?24:0);
+    return {x:Math.max(0,Math.min(1000-w,x)),y:top-sky,w,h};
+}
 function cityPicture(index, preview=false, mountains=false) {
     const key = index + ':' + preview + ':' + mountains;
     const k=mountains?routeDetail(1000,540):1;
     const cached=cityPictures.get(key);
     if(cached?.width===1000*k) return cached;
-    const c = document.createElement('canvas'), g = c.getContext('2d');
+    const c = document.createElement('canvas'), g = c.getContext('2d',index===2?{willReadFrequently:true}:undefined);
     c.width=1000*k;c.height=(540-(mountains?NORTH_TOP:0))*k;
     if(mountains){g.scale(k,k);g.translate(0,-NORTH_TOP)}
     const random = cityRng(658 + index * 121), north = index===2, port = index===1;
@@ -79,7 +87,13 @@ function cityPicture(index, preview=false, mountains=false) {
     }
     if(preview && preview!=='album') {
         for(let i=0;i<130;i++)dot(random()*1000,random()*330,.8+random()*1.7,'#F7EDFFB0');
-        const [,,,mx,my,r]=cityFrames[index];
+        let [,,,mx,my,r]=cityFrames[index];
+        if(preview==='home'){
+            const {x,y,h}=cityFrame(index,true);
+            // Одинаковый видимый диаметр при разном масштабе панорам.
+            r=h*30/370;
+            mx=x+.43*h;my=y+.212*h;
+        }
         glow(mx,my,r*2.6,'#FFF5C488');dot(mx,my,r,north?'#D6FFFF':'#FFEBBD');
         dot(mx-r*.37,my-r*.31,r*.17,'#CCADAF3A');dot(mx+r*.27,my+r*.31,r*.25,'#CCADAF3A');
     }
@@ -126,34 +140,56 @@ function cityPicture(index, preview=false, mountains=false) {
         const forest=cityRng(7212);
         for(let band=0;band<2;band++) {
             const ground=374+band*14;
-            rect(0,ground,1000,30,band?'#0C1934':'#193658');
+            const floor=x=>ground+3*Math.sin(x*Math.PI/50)+1.6*Math.cos(x*Math.PI/20);
+            const edge=Array.from({length:501},(_,i)=>[2*i,floor(2*i)]);
+            poly([...edge,[1000,400],[0,400]],band?'#0C1934':'#193658');
             for(let x=0;x<1000;x+=5+forest()*6) {
-                const h=12+forest()*24+10*Math.sin(x*.025), w=h*.25;
-                for(let j=0;j<3;j++){
-                    const y=ground-h+j*h*.23,d=w*(.6+j*.2);
-                    const branch=u=>poly([[u-d,y+h*.57],[u,y],[u+d,y+h*.57]],band?'#0C1934':'#193658');
-                    branch(x);
-                    if(x<d)branch(x+1000);
-                    if(x+d>1000)branch(x-1000);
-                }
+                const h=12+forest()*24+10*Math.sin(x*.025);
+                const tree=u=>drawNightSpruce(g,u,floor(x)+1,h,band?'#0C1934':'#193658',band?'#193658':'#375E81');
+                tree(x);
+                const young=u=>drawNightSpruce(g,u,floor(x+3)+1,10+h*.35,band?'#0C1934':'#193658',band?'#193658':'#375E81');
+                young(x+3);
+                if(x>990)young(x-997);
+                if(x<5)young(x+1003);
+                if(x<h*.3)tree(x+1000);
+                if(x+h*.3>1000)tree(x-1000);
             }
         }
-        rect(0,393,1000,147,gradient(393,147,'#0D2B47','#0B1935','#0A1531'));
-        rect(0,392,1000,1.3,'#9ADCDD');
+        rect(0,390,1000,150,gradient(393,147,'#0D2B47','#0B1935','#0A1531'));
         for(let j=0;j<(preview?680:240);j++)rect(forest()*990,394+forest()*135,1+forest()*8,.6,'#75F8DD1A');
+        // Общая кромка под лесом и домами. Все волны замыкаются на ширине панорамы.
+        const shore=[], snow=[], lip=[], crest=[], shade=[];
+        const phase=Math.PI/500;
+        const waterline=x=>394+1.6*Math.sin(x*phase*7)+.9*Math.cos(x*phase*19)+.35*Math.sin(x*phase*43);
+        for(let x=0;x<=1000;x++){
+            const y=waterline(x);
+            let top=Math.min(y-2,388+2.2*Math.cos(x*phase*11)+1.3*Math.sin(x*phase*23)+.55*Math.cos(x*phase*37));
+            for(const [u,k] of NORTH_HOMES){
+                const dx=Math.abs(x-u)/k;
+                if(dx<45)top=Math.min(top,northBase(u,k)-2*k+Math.max(0,dx-16)**2*.022);
+            }
+            shore.push([x,y]);
+            snow.push([x,top]);
+            const drift=.48+.11*Math.sin(x*phase*31)+.06*Math.cos(x*phase*53);
+            lip.push([x,top+(y-top)*drift]);
+            crest.push([x,top+(y-top)*drift*(.46+.28*Math.sin(x*phase*17))]);
+            shade.push([x,y+.8+.65*Math.sin(x*phase*13)]);
+        }
+        snow.reverse();
+        poly([...shade,...snow],'#081830B0');
+        poly([...shore,...snow],gradient(386,10,'#81A3CB','#45658C','#2C4A70'));
+        poly([...lip,...snow],gradient(383,10,'#EAF8FF','#92BADD','#486E91'));
+        poly([...crest,...snow],gradient(384,7,'#F2FCFF','#B0D5ED','#7096B6'));
+        for(const [x,k] of [[232,.83],[378,-1],[598,-.57],[738,.95],[975,-.72]]){
+            shoreRocks(g,x,waterline(x)+1,k,true);
+        }
         for(const [x,k,kind] of NORTH_HOMES){
             g.save();g.translate(x,northBase(x,k));g.scale(k,k);
-            const bank=(394-northBase(x,k))/k;
-            poly([[-38,bank-1],[-29,3],[-16,0],[22,0],[38,bank-1],[19,bank+1],[-25,bank]],gradient(1,bank,'#99C6E5','#365680'));
-            g.beginPath();g.moveTo(-38,bank-1);
-            g.quadraticCurveTo(-27,-5,-9,-2);g.quadraticCurveTo(20,-6,38,bank-1);
-            g.lineTo(22,bank-4);g.lineTo(12,bank-2);g.lineTo(-2,bank-4);
-            g.lineTo(-19,bank-2);g.lineTo(-24,bank-4);g.closePath();
-            g.fillStyle=gradient(-2,bank,'#EFFAFF','#8DBBDF');g.fill();
-            poly([[-25,1],[9,-1],[27,2],[12,4],[-17,3]],'#5377A2');
+            poly([[-25,1],[9,-1],[27,2],[12,4],[-17,3]],'#4B698F');
             rect(-18,-1,35,2,'#30324D');
             const {windows,stack}=NORTH_CABINS[kind];
-            rect(6,-stack,4,17,'#1F2742');rect(5,-stack,6,1.5,'#A7D8EC');
+            rect(6,-stack,4,17,'#303952');rect(6,-stack,1.2,17,'#526686');
+            rect(5,-stack,6,1.5,'#A7D8EC');
             if(kind===1){
                 poly([[-21,0],[0,-42],[21,0]],'#653345');
                 poly([[0,-42],[8,-42],[27,0],[19,0]],'#38648B');

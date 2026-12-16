@@ -1,6 +1,6 @@
 // Особые продукты используют общий счётчик. На Севере эффекты запускают броски. Обычная еда, напитки и снежная струя независимы.
 function createRouteEffects(preview=false){
- const names=['Замерзание','Гиперактивность','Ледяной плен','Пчелиный переполох','Галлюцинации','Мираж'];
+ const names=['Замерзание','Гиперактивность','Ледяной плен','Пчелиный переполох','Галлюцинации','Мираж','Дрёма'];
  const rng=cityRng(Date.now()^731);
  const {sin,cos,PI}=Math;
  let id=0,left=0,total=0,taps=0,stings=0,kick=0,burst=0,pulse=0,illusion=0,clean=true;
@@ -8,13 +8,16 @@ function createRouteEffects(preview=false){
  const master=()=>skRank('cold')===5;
  let fading=0;
  const opacity=()=>fading?fading/24:1;
- const visible=()=>preview?id:gameActive && !tutorialSession && !quizActive() && id===route.current?id:0;
+ // Улей и мухомор живут на одной карте, но используют разные эффекты.
+ const effectMap=[0,1,2,3,3,5,4];
+ let drowsy=0,awake=0;
+ const visible=()=>preview?id:gameActive && !tutorialSession && !quizActive() && effectMap[id]===route.current?id:0;
  const active=()=>fading?0:visible();
- const sway=()=>visible()===5 ? .095*sin(age()*3.7)*Math.min(1,age()*2,left/30)*opacity():0;
+ const sway=()=>visible()===6 ? sleepiness()*(.13+.035*sin(age()*3)) : visible()===5 ? .095*sin(age()*3.7)*Math.min(1,age()*2,left/30)*opacity():0;
  const locked=()=>active()===2;
  let fleeing=[],escapeFrame=0;
  function reset(){
-    fading=0;fleeing.length=escapeFrame=0;
+    drowsy=awake=0;fading=0;fleeing.length=escapeFrame=0;
     idle=refill=iceClock=0;
     iceMatrix=null;chips.length=0;reading=false;
     hideIceHint();clearHeartbeat();
@@ -116,7 +119,9 @@ function createRouteEffects(preview=false){
  }
  let hiveOrigin=null;
  function start(origin=null){
-    prepare(route.current,undefined,origin?.swarm);
+    const map=route.current;
+    const effect=map===3&&!origin?4:map===4?6:map;
+    prepare(effect,undefined,origin?.swarm);
     hiveOrigin=id===3?origin:null;
     if(id===2){
        reading=!preview && !pfGet()?.hazardsSeen?.iceBlock;
@@ -254,9 +259,9 @@ function createRouteEffects(preview=false){
  }
  function buff(){
     if(!active() || id===2)return null;
-    const a=routeFood.get('icecream',id);
+    const a=routeFood.get(id===3?'honey':'icecream',effectMap[id]);
     if(id===5)return {key:'special',left,text:'Мираж: '+Math.ceil(left/60)+'с',color:'#FFC675',svgIcon:'<svg width="16" height="14" viewBox="0 0 24 20"><path fill="#FFE5AA" d="M1 17L9 3L17 17ZM15 9L18 5L24 17H20Z"/><path fill="#D88A48" d="M9 3L7 17H17ZM18 5L17 12L20 17H24Z"/></svg>'};
-    return {key:'special',left,text:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
+    return {key:'special'+id,left,text:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
  }
  function flap(){
     const k=active();
@@ -265,6 +270,7 @@ function createRouteEffects(preview=false){
        const chance=(.20+.05*flightIntensity())*(master()?.6:1);
        kick=rng()<chance?15:0;
     }
+    if(k===6)awake=13;
     if(k===4)owl.vy*=1+(master()?.22:.35)*sin(age()*3.05);
  }
  function tick(dt){
@@ -290,18 +296,22 @@ function createRouteEffects(preview=false){
           owl.vy=Math.max(-safe,vy+owl.jump*.4);owl.wing=1;burst=10;sound([940]);
        }
     }
+    if(id===6){
+       awake=Math.max(0,awake-dt);
+       drowsy=awake ? Math.max(0,drowsy-dt/5) : Math.min(1,drowsy+dt/32);
+    }
     advanceSwarm(elapsed,dt);
     if(!left)finish();
  }
  // Оцениваем именно следующий предмет: две половинки еды дают порцию.
  function warningStage(type){
     if(tutorialSession || shazamBusy())return 0;
-    if((route.current===2 || route.current===3) && type==='icecream')return 0;
+    if((route.current===2 || active()===3) && type==='icecream')return 0;
     let count,limit,portion=1;
     if(type==='icecream'){
        count=iceCreamCount;limit=FREEZE_TRIGGER+skTrig('cold');
     }else if(type==='drink'||type==='mocktail'){
-       if(route.current===5)return 0;
+       if(!routeFood.intoxicating(type))return 0;
        count=drinkCount;limit=DRUNK_TRIGGER+skTrig('drunk');
     }else{
        portion=CATEGORIES[type]?.portion;
@@ -434,7 +444,7 @@ function createRouteEffects(preview=false){
  // Зарядка снимает урон сразу. Рой продолжает движение от места испуга.
  function cancelForShazam(){
     if(!id||fading)return;
-    if(id===1||id===4||id===5){fading=24;return}
+    if(id===1||id===4||id===5||id===6){fading=24;return}
     const bees=[];
     if(active()===3)swarm(bees);
     reset();
@@ -548,9 +558,31 @@ function createRouteEffects(preview=false){
     }
     ctx.restore();ctx.drawImage(echo,owl.x-48,owl.y-48,96,96);
  }
+ function sleepiness(){
+    return visible()===6 ? opacity()*Math.min(1,left/24)*drowsy : 0;
+ }
+ function pollen(){
+    const t=age(),power=opacity()*Math.min(1,t*3,left/24);
+    ctx.save();ctx.translate(owl.x,owl.y);
+    ctx.globalAlpha*=power;
+    const glow=ctx.createRadialGradient(0,0,9,0,0,80);
+    glow.addColorStop(0,'#DB82FE5C');glow.addColorStop(1,'#C077FF00');
+    ctx.fillStyle=glow;ctx.fillRect(-80,-80,160,160);
+    for(let i=0;i<24;i++){
+       const p=(i*.618+t*(.28+i%4*.033))%1;
+       const x=41-142*p+11*sin(i*7+t), y=sin(i*31+t*.9)*43-22*p;
+       ctx.globalAlpha=power*sin(PI*p)*.85;
+       ctx.fillStyle=['#FFCCFA','#FFE4A3','#C69AF9'][i%3];
+       const r=.9+i%4*.34;
+       ctx.beginPath();ctx.arc(x,y,r,0,PI*2);ctx.fill();
+       if(i%5===0){ctx.fillRect(x-.45,y-4,.9,8);ctx.fillRect(x-3,y-.45,6,.9)}
+    }
+    ctx.restore();
+ }
  function overlay(){
     if(fleeing.length)drawEscape();
-    const k=visible();if(!k||k>3||!owl.visible)return;
+    const k=visible();if(k===6&&owl.visible)return pollen();
+    if(!k||k>3||!owl.visible)return;
     ctx.save();ctx.translate(owl.x,owl.y);
     if(k===1){ctx.globalAlpha*=opacity();sparks()}else if(k===2)block();else swarm();
     ctx.restore();
@@ -564,7 +596,35 @@ function createRouteEffects(preview=false){
     ctx.transform(1+s*p*(1+sin(t*3)),0,s*p*sin(t*4),1+s*p*(1+cos(t*3)),0,0);
     ctx.translate(-width/2,-height*.65);
  }
+ // Два плана пыльцы за колоннами и предметами. Распределение постоянно между кадрами.
+ function sleepSky(w,h){
+    const t=datePalmMotion.matches?0:age(),k=opacity()*Math.min(1,age()*2,left/30);
+    ctx.save();ctx.globalCompositeOperation='screen';
+    const veil=ctx.createLinearGradient(0,0,0,h);
+    veil.addColorStop(0,'#512485');veil.addColorStop(.52,'#572876');veil.addColorStop(1,'#14547D');
+    ctx.globalAlpha=k*(.23+.14*drowsy);ctx.fillStyle=veil;ctx.fillRect(0,0,w,h);
+    const count=gfxQuality==='low'?58:98;
+    for(let i=0;i<count;i++){
+       const f=i*2.39996, p=(i*.754878+t*(.019+.004*(i%5)))%1;
+       const x=w*((i*.618034+.08)%1)+sin(f+t*.64)*13;
+       const y=h*(1-p),a=.5+.5*cos(f+t*(1.15+.23*(i%4)));
+       const r=(.65+1.15*a)*(i%3===0?1.45:.73);
+       ctx.globalAlpha=k*(.21+.68*a)*Math.min(1,p*9,(1-p)*9);
+       ctx.fillStyle=['#FFD68D','#EFB1FF','#BCB1FF','#FFE8ED'][i%4];
+       ctx.beginPath();
+       if(i%3===0){
+          ctx.moveTo(x,y-2.25*r);
+          ctx.quadraticCurveTo(x+.1*r,y-.25*r,x+1.45*r,y);
+          ctx.quadraticCurveTo(x+.1*r,y+.25*r,x,y+2.25*r);
+          ctx.quadraticCurveTo(x-.1*r,y+.25*r,x-1.45*r,y);
+          ctx.quadraticCurveTo(x-.1*r,y-.25*r,x,y-2.25*r);
+       }else ctx.arc(x,y,r,0,2*PI);
+       ctx.fill();
+    }
+    ctx.restore();
+ }
  function vision(w=width,h=height){
+    if(visible()===6)return sleepSky(w,h);
     const k=visible();if(k!==4&&k!==5)return;
     const t=age(),p=opacity()*Math.min(1,t*1.6,left/42);
     ctx.save();ctx.globalAlpha=p;ctx.globalCompositeOperation='screen';
@@ -612,7 +672,7 @@ function createRouteEffects(preview=false){
     const k=sin((17-pulse)*PI/17);
     ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
  }
- return {visible,sway,drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {sleepiness,get sleepGravity(){return active()===6?(master()?.16:.26)*drowsy:0},visible,sway,drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0}
  };

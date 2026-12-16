@@ -7,7 +7,7 @@
 #topicChoices .topic-ring::before,
 #topicChoices .topic-ring::after{
  content:"";position:absolute;inset:0;pointer-events:none;
- background:radial-gradient(circle at 50% 1.5px,currentColor 1.29px,transparent 1.63px);
+ background:radial-gradient(circle at 50% 1px,currentColor .82px,transparent 1.18px);
  z-index:1;
  opacity:clamp(0,calc(var(--ring-share,0) * 100),1);
 }
@@ -76,6 +76,11 @@ html[data-flight-map]:not([data-flight-map="0"]){
 }
 /* Одинаковая дорожка в меню и в полёте, включая Ночной город. */
 :is(#startScreen #menuDiffCard,#flightTopic) .diff-track{background:color-mix(in srgb,var(--map-deep),black 40%);box-shadow:0 0 0 1px color-mix(in srgb,var(--map-edge) 72%,transparent)}
+#bottomHud #flightTopic .diff-track{box-shadow:none}
+#bottomHud #flightTopic .diff-bar::before{
+ content:"";position:absolute;inset:2px -1px;border-radius:999px;pointer-events:none;
+ background:linear-gradient(90deg,var(--tour-ink,var(--map-edge)) 3%,var(--map-edge) 78%);opacity:.72;
+}
 #startScreen #topicChoices button[aria-pressed=false] {
  --edge:color-mix(in srgb,var(--topic) 34%,var(--map-deep,#190D2D));
  --edge-end:color-mix(in srgb,var(--topic) 26%,var(--map-deep,#190D2D));

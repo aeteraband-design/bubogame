@@ -437,7 +437,7 @@ function update() {
                 stamina = Math.min(maxStamina, stamina + 10.0);   // пиво
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+10% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
-                it.extraFX = registerDrink();
+                if(routeFood.intoxicating(it.type))it.extraFX = registerDrink();
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
@@ -448,12 +448,12 @@ function update() {
                 registerWater();   // 10 с: из труб льётся вода
             } else if (it.type === 'crystal') {
                 registerCrystal();
-            } else if (it.type === 'icecream') {
+            } else if (it.type === 'icecream' || it.type === 'honey') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+20% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
-                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerIceCream(it.tutorialDemo);
+                if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) it.extraFX = registerIceCream(it.tutorialDemo);
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
@@ -826,7 +826,7 @@ function registerFood(portion, tutorialDemo = false) {
 }
 
 function registerDrink(tutorialDemo = false) {
-    if (!tutorialSession && route.current===5) return null;
+    if (!routeFood.intoxicating('drink')) return null;
     if (shazamBusy()) return null;   // в ШАЗАМе не пьянеем и не считаем
     const threshold = DRUNK_TRIGGER + (window.skTrig ? skTrig('drunk') : 0);
     const demo = tutorialSession && tutorialDemo;

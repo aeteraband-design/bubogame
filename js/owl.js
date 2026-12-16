@@ -107,7 +107,7 @@ const owl = {
             return;
         }
         // «Тяжёлая» сова: гравитация сильнее на 30% при переедании
-        this.vy += this.gravity * (1 + 0.3 * oe) * (1 + 0.15 * currentFreezeFactor + 0.22 * ((typeof STORM !== 'undefined' && STORM.ice) || 0)) * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.82 : 1) * dtMult;
+        this.vy += this.gravity * (1 + routeEffects.sleepGravity) * (1 + 0.3 * oe) * (1 + 0.15 * currentFreezeFactor + 0.22 * ((typeof STORM !== 'undefined' && STORM.ice) || 0)) * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.82 : 1) * dtMult;
         this.y += this.vy * dtMult;
         this.rotation = Math.min(0.48, Math.max(-0.38, this.vy * 0.055));
         // Замерзание: сова кувыркается, как брошенная ледышка
@@ -152,6 +152,11 @@ const owl = {
             if (this.shzRelax > 0) this.shzRelax -= dtMult;
             const relax = this.shzRelax > 0 ? 0.022 : 0;
             this.lean = (this.lean || 0) + (leanT - (this.lean || 0)) * Math.min(1, (relax && leanT < this.lean ? relax : 0.05) * dtMult);
+            // Прищур повторяет разгон, но не усиливается от позы ШАЗАМа.
+            const squint = this.speedSquint || 0;
+            const target = boostOn && !shzOn ? .535 : 0;
+            this.speedSquint = gameActive ? squint + (target - squint) * Math.min(1, .07 * dtMult) : 0;
+            if (!target && this.speedSquint < .001) this.speedSquint = 0;
             this.boostK = (this.boostK || 0) + (boostOn - (this.boostK || 0)) * Math.min(1, (relax && boostOn < this.boostK ? relax : 0.07) * dtMult);
         }
         const bodyScale = owlBodyScale(shz);
@@ -465,7 +470,12 @@ const owl = {
         const lensScale = glasses === 'clear' ? 1 : .9;
         ctx.save();
         const eyeS = (gameActive && routeEffects.active()===4 ? 1.17 : 1) * lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
-        ctx.translate(5.2, -4.0); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4.0);
+        const sleepy=gameActive?routeEffects.sleepiness():0;
+        const close=Math.max(sleepy*sleepy*(3-2*sleepy), this.speedSquint*(1-(currentFreezeFactor||0)));
+        // Веки движутся внутри контура глаза.
+        ctx.translate(5.2,-4);
+        ctx.scale(eyeS*(1-.12*close),eyeS*(1-.16*close));
+        ctx.translate(-5.2,4);
         ctx.fillStyle = ink;
         ctx.beginPath(); ctx.arc(5.2, -4.0, 7.8, 0, Math.PI * 2); ctx.fill();
 
@@ -497,6 +507,27 @@ const owl = {
         ctx.beginPath(); ctx.arc(8.0 + eyeDx, -3.2 + eyeDy, 0.75, 0, Math.PI * 2); ctx.fill();
         if(gameActive)routeEffects.spiral(5.2,-4);
         ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
+        if(close>0){
+            ctx.save();ctx.translate(5.2,-4);
+            ctx.beginPath();ctx.arc(0,0,6.72,0,2*Math.PI);ctx.clip();
+            // Верхнее веко опускается первым, нижнее догоняет его перед закрытием.
+            const top=-7.6+8.25*close, bottom=7.6-7.05*close*close;
+            // Свет сверху и тёмная нижняя кромка повторяют оперение.
+            const lid=ctx.createLinearGradient(0,-6,0,6);
+            lid.addColorStop(0,'#9860F5');lid.addColorStop(1,'#6631C9');
+            ctx.fillStyle=lid;
+            ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(-7,top);
+            ctx.lineTo(7,top);ctx.lineTo(7,-8);ctx.fill();
+            ctx.beginPath();ctx.moveTo(-7,8);ctx.lineTo(-7,bottom);
+            ctx.lineTo(7,bottom);ctx.lineTo(7,8);ctx.fill();
+            ctx.save();ctx.beginPath();ctx.rect(-7,-8,14,8+top);ctx.clip();
+            ctx.beginPath();ctx.arc(0,0,5.45,3.8,4.52);
+            ctx.strokeStyle='#DCC6FF88';ctx.lineCap='round';ctx.lineWidth=.8;ctx.stroke();
+            ctx.restore();
+            ctx.lineWidth=1.05;ctx.strokeStyle=ink;
+            ctx.beginPath();ctx.moveTo(-7,top);ctx.lineTo(7,top);ctx.stroke();
+            ctx.restore();
+        }
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.
         if (hat === 'dj'||hat === 'treasure-music') drawHeadphones(ctx, glasses, eyeS,hat);

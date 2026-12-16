@@ -63,17 +63,28 @@ function buildCityLayer(tileW, H, opt, S, seed) {
         g.fillStyle = grd;
         g.fillRect(bx, by, b.w, b.h);
         // Одна проекция для крыши, стен и надстройки. Торцы остаются глухими.
-        const side = b.depth = Math.min(opt.far ? 10 : 15, b.w * (opt.far ? .112 : .134));
+        const side = b.depth = Math.min(opt.far ? 6.5 : 10, b.w * (opt.far ? .071 : .087));
         const face = b.w - side;
         const slab = (x, y, w, h, depth) => {
             const rise = depth * .25;
-            g.fillStyle = opt.far ? '#221037' : '#28143d';
+            const wall=g.createLinearGradient(0,y,0,y+h);
+            wall.addColorStop(0,cityShade(opt.far?'#211235':'#291942',k));
+            wall.addColorStop(1,cityShade(opt.far?'#1B102C':'#211232',k));
+            g.fillStyle=wall;
             g.beginPath(); g.moveTo(x+w,y); g.lineTo(x+w+depth,y-rise);
             g.lineTo(x+w+depth,y+h-rise); g.lineTo(x+w,y+h); g.fill();
-            g.fillStyle = opt.far ? '#29183d' : '#372350';
+            g.fillStyle = opt.far ? '#211333' : '#2B1942';
             g.beginPath(); g.moveTo(x,y); g.lineTo(x+depth,y-rise);
             g.lineTo(x+w+depth,y-rise); g.lineTo(x+w,y); g.fill();
+            // Светлый край карниза и узкая тень на фасаде под ним.
+            const lip=h<16?1:1.55;
+            g.fillStyle='rgba(6,1,18,.20)';g.fillRect(x,y+lip,w,1.8);
+            g.fillStyle=opt.far?'rgba(208,190,255,.085)':'rgba(217,200,255,.12)';
+            g.fillRect(x,y,w,lip);
+            g.beginPath();g.moveTo(x+w,y);g.lineTo(x+w+depth,y-rise);
+            g.lineTo(x+w+depth,y-rise+lip);g.lineTo(x+w,y+lip);g.fill();
         };
+        g.fillStyle='rgba(6,1,18,.2)';g.fillRect(bx,by,2,b.h);
         slab(bx, by, face, b.h + side*.25, side);
         const rng = cityRng((b.seed ^ 0x5bd1e995) >>> 0);
         const beacon = opt.far && b.h >= tallThr;
@@ -551,7 +562,7 @@ function drawCity() {
             const cloud=stormSmooth(.1,.85,stormCover);
             const flash=Math.max(STORM.cityF || 0, STORM.flash || 0);
             const cold=Math.min(1,cloud+flash);
-            const tint=[249-55*cold,226-15*cold,194+61*cold].join(",");
+            const tint=[217-23*cold,198+13*cold,255].join(",");
             for (let x=-off;x<width;x+=L.tileW) {
                 for (const bd of L.bodies) {
                     const left=x+bd.x, right=left+bd.w, edge=right-bd.depth;
@@ -561,17 +572,18 @@ function drawCity() {
                     const top=height-bd.h, rise=bd.depth*.25;
                     const distance=(mx-edge)/(150+260*moonLit);
                     const moon=Math.exp(-distance*distance)*Math.min(1,Math.max(0,(mx-edge+6)/70));
-                    const direct=moon*(.038+.037*moonLit)*(1-.83*cloud);
+                    const direct=(moon*(.05+.021*moonLit)+.014*moonLit)*(1-.83*cloud);
                     const diffuse=cloud*(.036+.018*moon);
                     const bolt=flash*(.10+.28*Math.exp(-Math.abs(edge-STORM.flashX)/250));
                     const light=(direct+diffuse+bolt)*layerLight;
                     if(light<.003)continue;
                     const shade=ctx.createLinearGradient(0,top,0,top+Math.min(180,bd.h));
                     shade.addColorStop(0,'rgba('+tint+','+light+')');
-                    shade.addColorStop(1,'rgba('+tint+','+(diffuse*.72+bolt*.78)*layerLight+')');
+                    shade.addColorStop(1,'rgba('+tint+','+(direct*.44+diffuse*.72+bolt*.78)*layerLight+')');
                     ctx.fillStyle=shade;
                     ctx.beginPath();ctx.moveTo(edge,top);ctx.lineTo(rim,top-rise);
                     ctx.lineTo(rim,height);ctx.lineTo(edge,height);ctx.fill();
+                    ctx.fillRect(left,top,edge-left,1.55);
                     if (bolt>.005) {
                         ctx.fillStyle='rgba(205,225,255,'+bolt*layerLight+')';
                         ctx.beginPath();ctx.moveTo(left,top);ctx.lineTo(left+bd.depth,top-rise);

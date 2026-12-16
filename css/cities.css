@@ -351,10 +351,8 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     65% {transform:scale(.96);opacity:.88}
 }
 /* Оптический центр силуэта в меню и в полёте. Кольцо остаётся неподвижным. */
-.fa-solid.bubo-aya::before {content:"АЯ";font:900 .78em/1 Onest,sans-serif;letter-spacing:.015em}
 /* Подгоняем видимый контур глифа в круге с учётом метрик шрифта. */
 .topic-ring > i::before {transform:translate(var(--dx,0),var(--dy,.034em))}
-.topic-ring .bubo-aya {--dy:.065em;--dx:.018em}
 .topic-ring .fa-puzzle-piece {--dx:.026em;--dy:.002em}
 .topic-ring .fa-clapperboard,.topic-ring .fa-landmark,.topic-ring .fa-paw {--dy:.012em}
 .topic-ring .fa-hat-wizard {--dx:-.012em;--dy:-.019em}

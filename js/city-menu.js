@@ -21,23 +21,22 @@ document.getElementById('gameContainer').appendChild(cityModal);
 // Оба кадра рисуются из актуальной сцены без растяжения.
 const cityThumbnails = [];
 function cityPreview(el,i) {
-    if (!cityThumbnails[i]) {
-        const image=cityPicture(i,true);
-        const [focus,y,h]=cityFrames[i];
-        const frame=(ratio,anchor)=>{
-            const thumb=document.createElement('canvas'), w=h*ratio;
-            thumb.height=252; thumb.width=Math.round(thumb.height*ratio);
-            const x=Math.max(0,Math.min(image.width-w,focus-w*anchor));
-            const g=thumb.getContext('2d');
-            if (i) g.filter='brightness(1.24)';
-            g.imageSmoothingQuality='high';
-            g.drawImage(image,x,y,w,h,0,0,thumb.width,thumb.height);
-            return thumb.toDataURL();
-        };
-        cityThumbnails[i]={home:frame(1.8,.43),route:frame(2.2,.64)};
-        cityPictures.delete(i+':true:false');
+    const home=el===cityButton, kind=home?'home':'route';
+    const cache=cityThumbnails[i]??={};
+    if (!cache[kind]) {
+        const mode=home?'home':true;
+        const image=cityPicture(i,mode);
+        const {x,y,w,h}=cityFrame(i,home);
+        const thumb=document.createElement('canvas');
+        thumb.height=252;thumb.width=Math.round(thumb.height*w/h);
+        const g=thumb.getContext('2d');
+        if (i) g.filter='brightness(1.24)';
+        g.imageSmoothingQuality='high';
+        g.drawImage(image,x,y,w,h,0,0,thumb.width,thumb.height);
+        cache[kind]=thumb.toDataURL();
+        cityPictures.delete(i+':'+mode+':false');
     }
-    el.querySelector('img').src=el===cityButton?cityThumbnails[i].home:cityThumbnails[i].route;
+    el.querySelector('img').src=cache[kind];
 }
 const topicChoices=document.getElementById('topicChoices');
 topicChoices.addEventListener('click',e=>{
@@ -181,7 +180,7 @@ function renderCities() {
         while (cards.length) {
             const el=cards.shift(), i=Number(el.dataset.city);
             if (!el.isConnected) return;
-            const cached=!!cityThumbnails[i];
+            const cached=!!cityThumbnails[i]?.route;
             cityPreview(el,i);
             if (!cached && cards.length) { requestAnimationFrame(paintNext); break; }
         }

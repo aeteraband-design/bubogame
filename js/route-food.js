@@ -1,12 +1,12 @@
 // Роль предмета задаёт механику, карта — внешний вид. Формат сохранений прежний.
 const routeFood = (() => {
- const roles=['pizza','burger','hotdog','drink','mocktail','icecream'];
+ const roles=['pizza','burger','hotdog','drink','mocktail','icecream','honey'];
  const menu=[
    [],
    ['pop','donut','candy','shake','lemon','volt'],
    [null,'steak','bun','wine','cocoa'],
-   ['berry','nut','berry','mead','juice','comb'],
-   ['banana','pine','mango','punch','coco','cap'],
+   ['berry','nut','berry','mead','juice','cap','comb'],
+   ['banana','pine','mango','punch','coco','orchid'],
    ['dates','bread','fig','mint','water','pear']
  ];
  const art={};
@@ -42,6 +42,7 @@ const routeFood = (() => {
  add('mango','Манго','#FF9B42','M15 7Q16 0 26 1Q24 7 15 7ZM17 9C31 10 29 24 18 29Q3 34 3 28C9 21 3 9 17 9Z','M11 18Q12 13 17 12',0,-2);
  add('punch','Тропический коктейль','#FF7D9E','M14 7Q20 -3 30 3L24 5L22 10H20L22 5ZM8 10L4 3H1V1H6L11 10ZM6 11H24C19 16 28 24 17 26V29H21Q23 29 23 31H7Q7 29 9 29H13V26C2 24 11 16 6 11Z','M9 15Q12 13 15 15T21 15',.5,-.35);
  add('coco','Кокосовая вода','#5EF0B5','M16 12L20 2L28 0L29 3L22 5L20 12ZM2 15L9 10H15L14 13H21L22 10L30 15C31 35 1 36 2 15Z','M3 15Q17 19 29 15M9 20Q10 24 13 26',-.4,-1.85);
+ add('orchid','Сонная орхидея','#EE94EA','M16 12C9 6 13 1 16 1S23 6 16 12ZM13 14C8 16 1 16 1 10S9 4 13 14ZM19 14C23 4 31 4 31 10S24 16 19 14ZM12 17Q6 16 4 20C0 29 10 29 12 17ZM20 17Q26 16 28 20C32 29 22 29 20 17ZM16 18C17 23 25 26 19 30Q16 32 13 30C7 26 15 23 16 18Z'+disk(16,15,2.4),'M6 10L10 12M26 10L22 12M16 24V27');
  add('cap','Мухомор','#FF494E','M3 16C-3 13 6 2 15 2C27 2 34 14 29 16Q17 20 3 16ZM11 19H21Q21 23 24 27Q22 32 10 30Q6 29 8 26Z'+disk(16,9,2.7)+disk(7,12,1.55)+disk(25,12,1.55),'',0,.4);
  add('dates','Финики','#FF9960','M14 7Q5 10 2 3Q10 1 14 7ZM15 7Q19 -1 29 3Q26 9 15 7ZM13 9C19 12 12 27 7 28S0 23 3 17Q7 8 13 9ZM20 9C25 7 28 12 30 19C33 31 22 33 19 23Q15 12 20 9Z','M10 13Q6 17 6 23M22 13Q26 17 26 25',0,-.2);
  add('bread','Лепёшка','#FFCA71','M1 17C1 11 8 7 16 7S31 11 31 17V19C31 24 25 27 16 27S1 24 1 19Z','M2 18C7 24 25 24 30 18M10 13L11 12M14 18L15 17M19 12L20 11M22 17L23 16M7 17L8 16',0,-1);
@@ -82,5 +83,9 @@ const routeFood = (() => {
     }
     ctx.restore();
  }
- return {get,svg,paint,drinkMotion,roles,art,city};
+ function intoxicating(type){
+    const map=city();
+    return map!==5 && !(type==='mocktail'&&(map===3||map===4));
+ }
+ return {intoxicating,get,svg,paint,drinkMotion,roles,art,city};
 })();

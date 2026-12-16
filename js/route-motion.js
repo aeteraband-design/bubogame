@@ -148,6 +148,220 @@ const routeMotion=(()=>{
                 }
             }
         }
+        if(forest)lakeLife(activeNight.span);
+        ctx.restore();
+    }
+    // Озеро рисуем до панорамы: ближние ели заслоняют всё, что плывёт за ними.
+    const lakePaths=new Map();
+    function lakeShape(d,fill,stroke,w=.85){
+        if(!lakePaths.has(d))lakePaths.set(d,new Path2D(d));
+        const path=lakePaths.get(d);
+        if(fill){ctx.fillStyle=fill;ctx.fill(path)}
+        if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=w;ctx.stroke(path)}
+    }
+    function ripple(x,y,w,h,alpha,color='#9EB7E2'){
+        ctx.globalAlpha=opacity*alpha;ctx.strokeStyle=color;ctx.lineWidth=.55;
+        ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,tau);ctx.stroke();
+        ctx.globalAlpha=opacity;
+    }
+    function duck(x,y,size,age,dip,chick,turn=0,call=0,rush=0){
+        if(x<lo-26||x>hi+35)return;
+        const ink='#0D102B', k=size;
+        y+=sin(age*2.7)*.48;
+        ctx.save();ctx.translate(x,y);ctx.scale(k,k);ctx.lineJoin='round';
+        ripple(-3,.5,14,1.65,.33+.24*rush);
+        if(rush>0)ripple(-15,1,16,3,.43*rush);
+        const wake=wrap(age*.5);
+        ripple(-9-wake*7,1,13+wake*7,1.7+wake*2,.24*(1-wake));
+        // Отражение разорвано рябью.
+        for(let i=0;i<4;i++){
+            ctx.globalAlpha=opacity*(.39-.08*i);
+            ctx.fillStyle=i%2?'#8C7997':'#0E102B';
+            ctx.fillRect(-10+i*3+sin(age*2+i)*1.8,1+i*1.65,19-3*i,1);
+        }
+        ctx.globalAlpha=opacity;
+        ctx.beginPath();ctx.rect(-24,-31,50,31.4);ctx.clip();
+        // При кормлении над водой видна округлая спинка с приподнятым хвостом.
+        if(dip>.15){
+            ctx.save();ctx.translate(1,8*(1-dip));
+            lakeShape('M-8 1C-8 -8 6 -11 9 1Z','#8D6F73',ink);
+            lakeShape('M-6 -3Q0 -10 6 -4Q0 -6 -6 -3','#D9AF90');
+            ctx.restore();
+        }
+        ctx.translate(0,4.6*dip);
+        ctx.rotate(1.13*dip);
+        lakeShape('M-14 -8Q-12 -7 -8 -7C-2 -10 3 -5 5 -11Q9 -12 10 -8L11 -6C14 3 2 4 -6 1Q-11 0 -14 -8Z',chick?'#B99C68':'#826576',ink);
+        lakeShape('M-8 -3Q1 0 7 -5L10 -7Q13 1 4 2L-5 2Z',chick?'#E7BF72':'#BA9181');
+        lakeShape('M-12 -7C-8 -6 -4 -10 2 -6Q6 -4 1 -2Q-8 -1 -12 -7',chick?'#725365':'#443952',ink,.65);
+        lakeShape('M-10 -6Q-5 -9 1 -6Q-3 -7 -10 -6','#CBAC92');
+        if(!chick)lakeShape('M-8 -5L-1 -5L-4 -3L-7 -3Z','#67689A');
+        if(!chick){
+            lakeShape('M-7 -4Q-4 -5 0 -4M-5 -3L-2 -3',null,'#A594A0',.52);
+            lakeShape('M4 -7Q7 -9 6 -11L9 -10Q9 -9 10 -7Q7 -5 4 -7','#CFA88D');
+        }
+        ctx.translate(7-1.6*turn,-10-1.8*turn);ctx.rotate(dip*.54);
+        if(chick)ctx.scale(1.27,1.27);
+        const facing=1-2*turn;
+        ctx.save();ctx.scale(facing,1);
+        ctx.rotate(-.16*call);
+        if(call>0){
+            ctx.save();ctx.rotate(.38*call);
+            lakeShape('M3 1L9 1Q8 3 3 3Z','#B57248',ink,.65);ctx.restore();
+        }
+        lakeShape('M3 -1Q6 1 10 1Q10 3 5 3L2 2Z','#CB894D',ink);
+        ctx.restore();
+        ctx.scale(facing<0?-1:1,1);
+        lakeShape('M-3 2C-6 0 -5 -6 0 -6Q5 -6 5 0Q2 1 4 3L2 5Q-4 4 -3 2',chick?'#E4B96F':'#9D786E',ink);
+        lakeShape('M-4 -2Q-1 -6 4 -3Q1 -8 -3 -5Z',chick?'#956548':'#604454');
+        lakeShape('M-4 -1L4 -2L3 0L-3 .5Z','#53394B');
+        lakeShape('M-3 1L4 0Q2 4 -2 3Z',chick?'#F9D586':'#D7B08E');
+        ctx.translate(1.6*(Math.abs(facing)-1),0);
+        ctx.fillStyle=ink;ctx.beginPath();ctx.arc(1.65,-1.55,1.2,0,tau);ctx.fill();
+        ctx.fillStyle='#FFF5D4';ctx.fillRect(1.77,-2.16,.54,.54);
+        ctx.restore();
+    }
+    function rushes(x,y,k,time){
+        ctx.save();ctx.translate(x,y);ctx.scale(k,k);
+        ripple(1,.4,14,1,.22);
+        for(let i=-1;i<=1;i+=2){
+            ctx.save();ctx.scale(i,1);
+            lakeShape('M6 0Q9 -5 9 -9L10 -3Q12 -7 17 -8L12 -2L19 -4L14 0Z','#263450','#12152D',.5);
+            lakeShape('M8 -1Q10 -4 15 -7',null,'#51617A',.6);
+            ctx.restore();
+        }
+        for(let j=-2;j<=2;j++){
+            ctx.save();ctx.translate(j*2.2,0);
+            ctx.rotate(.24*j+.06*sin(time*1.1+x+j*.5));
+            ctx.scale(1,.66+.3*cos(x+j*4));
+            lakeShape('M0 0Q-5 -10 -4 -17Q0 -11 1 0M0 0Q2 -12 7 -14L1 0Z',j%2?'#293254':'#354965','#17172F',.38);
+            if(j%2){
+                lakeShape('M0 0Q0 -16 2 -24',null,'#526169',.92);
+                ctx.lineCap='round';
+                lakeShape('M1.5 -18L2 -24',null,'#1B182D',3.3);
+                lakeShape('M1.5 -18L2 -24',null,'#96644B',2);
+                lakeShape('M1.5 -21L2 -24',null,'#D59B6F',.7);
+            }
+            ctx.restore();
+        }
+        ctx.restore();
+    }
+    let lastLakeTime=-1,fishX=0,fishStart=-100,fishDirection=1;
+    function lakeSound(kind){
+        const a=AudioFX;
+        if(!gameActive||waitingFirstTap||flightHeld||tutorialSession||a.isSfxMuted||a.ctx?.state!=='running')return;
+        const now=a.ctx.currentTime;
+        if(kind==='duck'){
+            for(const [delay,f] of [[0,342],[.36,308]]){
+                a._toneSweep(now+delay,.21,f,f*.63,1850,640,.027,'sawtooth',.16);
+                a._toneSweep(now+delay,.19,f*2.08,f*1.23,1600,770,.02,'triangle',.17);
+                a._noiseBand(now+delay,.19,1540,670,3,.046,.09);
+            }
+        }else if(kind==='owl'){
+            for(const [delay,hz,duration] of [[0,342,.48],[.64,285,.96]]){
+                a._toneSweep(now+delay,duration,hz,hz*.84,870,420,.042,'sine',.22);
+                a._toneSweep(now+delay,duration,hz*2,hz*1.68,980,550,.006,'sine',.18);
+                a._noiseBand(now+delay,duration,550,370,2,.014,.19);
+            }
+        }else{
+            a._noiseBand(now,.31,1950,510,1.1,.058,.035);
+            for(let i=0;i<4;i++)a._toneSweep(now+i*.041,.085,350+i*160,690+i*200,2100,1400,.021-i*.004,'sine',.08);
+        }
+    }
+    function lakeLife(span){
+        const calm=datePalmMotion.matches, time=calm?0:t;
+        ctx.save();ctx.globalAlpha=opacity;ctx.lineJoin='round';
+        for(let base=Math.floor((lo-50)/1000)*1000;base<=hi+50;base+=1000){
+            for(let j=0;j<20;j++){
+                const q=seeds[80+j],x=base+(q.x+.5)*1000+5*sin(q.a+time*.25);
+                if(x<lo-10||x>hi+10)continue;
+                const y=409+q.p*54+(q.p>.18?26:0)+.75*sin(q.a+time);
+                ctx.save();ctx.translate(x,y);ctx.scale(.58+q.s*.53,.57);
+                ctx.fillStyle='#11162F';ctx.fillRect(-6,1,13,1.4);
+                ctx.rotate(.27*sin(q.a+time*.38));
+                lakeShape('M-6 0Q-1 -6 6 0Q1 5 -6 0',j%5?'#39565F':'#9E704F','#151734');
+                lakeShape('M-4 0L6 0Q-1 4 -4 0',j%5?'#263652':'#674453');
+                lakeShape('M-7 0L2 -.5',null,j%5?'#6F8983':'#D99E61',.65);
+                ctx.restore();
+            }
+            for(const u of [186,522,798]){
+                const x=base+u, v=wrap(time/10+u*.023);
+                if(x<lo-25||x>hi+25||v>.24)continue;
+                for(const delay of [0,.05]){
+                    const p=(v-delay)/.19;
+                    if(p>0&&p<1)ripple(x,446+u%29,2+22*p,.6+4*p,.32*sin(PI*p));
+                }
+            }
+        }
+        // Семейство медленно движется относительно берега, не привязано к экрану.
+        const cycle=time%30,lead=696+5*time;
+        const smooth=v=>.5-.5*cos(PI*clamp01(v));
+        const turn=smooth((cycle-11.78)/.6)-smooth((cycle-13.35)/.6);
+        const note=v=>sin(PI*clamp01(v/.21));
+        const call=note(cycle-12.5)+note(cycle-12.86);
+        const prev=lastLakeTime;
+        for(let n=Math.ceil((lo-25-lead)/1000);lead+1000*n<hi+121;n++){
+            const x=lead+1000*n;
+            const dip=Math.pow(Math.max(0,cos((time-6)*tau/15)),14);
+            duck(x,434,.96,time,dip,false,turn,call);
+            if(x>lo+15&&x<hi-15&&cycle>=12.5&&cycle-12.5<time-prev&&time-prev<.5)lakeSound('duck');
+            // Число утят меняется за деревьями при следующем проходе.
+            const count=2+Math.abs(Math.floor((lead-955)/1000)%2);
+            for(let j=1;j<=count;j++){
+                const v=cycle-.18*j, catchUp=smooth((v-12.55)/1.6);
+                const lag=smooth((v-7.5)/5)-catchUp,rush=sin(PI*catchUp);
+                duck(x-14-19*j+2*sin(time*.78-j)+dip*4-lag*(16+5*j),
+                     435+3*sin(j*2.7+time*.54)+rush*sin(time*14+j),.52+.034*cos(j),time+j,0,true,0,0,rush);
+            }
+        }
+        lastLakeTime=time;
+        const running=!calm&&gameActive&&!waitingFirstTap&&!flightHeld&&!tutorialSession;
+        if(!running||time<prev||time-prev>.5)fishStart=-100;
+        else if(time>prev){
+            const crossed=(period,offset)=>Math.floor((time-offset)/period)>Math.floor((prev-offset)/period);
+            if(crossed(49,16))lakeSound("owl");
+            if(crossed(21,9)&&stormCover<.5){
+                const cycle=Math.floor(time/21);
+                fishDirection=cycle%2?-1:1;
+                fishX=lo+(hi-lo)*(.62+.09*cos(cycle*4));
+                // Не запускаем прыжок за ближней елью.
+                const center=(fishX+fishDirection*16)%1000;
+                if([84,438,893].every(a=>Math.abs(center-a)>68))fishStart=time;
+            }
+        }
+        const age=time-fishStart;
+        if(age>=0&&age<2.1){
+            const duration=.76;
+            const x=fishX+span*Math.round(((lo+hi)*.5-fishX)/span),y=459;
+            if(age<duration){
+                const v=age/duration;
+                ctx.save();ctx.translate(x,y);ctx.scale(fishDirection,1);
+                ctx.beginPath();ctx.rect(-15,-45,72,45);ctx.clip();
+                ctx.translate(39*v,-84*v*(1-v));ctx.rotate(Math.atan2(84*(2*v-1),39));
+                ctx.scale(1.16,1.16);
+                lakeShape('M-4 -2Q-4 -6 -1 -5L2 -2M-3 2L-1 5L2 2','#667EA1','#131735',.65);
+                ctx.save();ctx.translate(-5,0);ctx.rotate(.36*sin(v*13));
+                lakeShape('M1 -1L-5 -4L-4 0L-5 4L1 1Z','#678BAC','#101631');ctx.restore();
+                lakeShape('M-6 -1Q2 -7 8 0Q4 6 -6 1Z','#507D94','#111933');
+                lakeShape('M-4 -1Q1 -4 5 -2L0 -1Z','#8EB7CC');
+                lakeShape('M3 -2Q1 0 3 2',null,'#2A455F',.64);
+                lakeShape('M-4 0Q1 1 7 0Q2 5 -4 0','#B4CFDF');
+                ctx.fillStyle='#0A1533';ctx.beginPath();ctx.arc(4.8,-.81,.95,0,tau);ctx.fill();ctx.restore();
+            }
+            const end=x+fishDirection*39;
+            if(age>=duration&&prev<fishStart+duration&&end>lo&&end<hi)lakeSound("splash");
+            for(const [u,start] of [[x,0],[end,duration]]){
+                const p=age-start;
+                if(p<0||p>1.3)continue;
+                ripple(u,y,2+14*p,.5+3*p,.41*(1-p/1.3));
+                for(let j=0;j<6;j++){
+                    const v=p/(.29+.17*seeds[j].s);
+                    if(v>=1)continue;
+                    ctx.fillStyle='#A7C6DA';ctx.globalAlpha=opacity*.75*(1-v);
+                    ctx.fillRect(u+(j-2.5)*v*5,y-(19+23*seeds[j].p)*v*(1-v),1,1.7);
+                }
+                ctx.globalAlpha=opacity;
+            }
+        }
         ctx.restore();
     }
     function chimney(x,y,size=1,phase=0){
@@ -276,7 +490,17 @@ const routeMotion=(()=>{
                     }
                 }else if(j%step===0){
                     const a=.5+.5*sin(t*(1.15+.63*q.r)+f);
-                    const px=x+3*cos(t*.72+f),py=q.y+3.6*sin(.99*t+q.x);
+                    const px=x+3*cos(t*.72+f);
+                    let py=q.y+3.6*sin(.99*t+q.x);
+                    if(id==='forest'&&q.y<390&&j%6===0&&!datePalmMotion.matches){
+                        const v=Math.max(0,cos(t*.39+f))**5;
+                        py+=(404-py)*v;
+                        if(v>.72){
+                            const strength=(v-.72)*a;
+                            haze('#FFD780',px,413+(404-py)*.45,4,.9,strength);
+                            haze('#FFD780',px+1,416+(404-py)*.45,2,.8,strength*.7);
+                        }
+                    }
                     haze('#FFC850',px,py,8*q.r,8*q.r,.07+.56*a*a);
                     haze('#FFF5AB',px,py,1.9*q.r,1.9*q.r,.18+.82*a);
                 }
@@ -328,7 +552,7 @@ const routeMotion=(()=>{
             }
         }
     }
-    function lilyFrog(g,age,puff){
+    function rockFrog(g,age,puff){
         const jump=clamp01(age/.52),arc=4*jump*(1-jump);
         const ink='#061c30';
         function oval(x,y,w,h,c,b){
@@ -343,7 +567,7 @@ const routeMotion=(()=>{
         g.save();
         if(jump===1){
             const v=clamp01((age-.52)/.84);
-            g.translate(-39,13);g.globalAlpha=opacity*(1-v);
+            g.translate(-45,22);g.globalAlpha=opacity*(1-v);
             g.strokeStyle='#78d8cd';g.lineWidth=.9;
             g.beginPath();g.ellipse(0,0,3+v*20,1+v*4,0,0,tau);g.stroke();
             for(let j=0;j<7;j++){
@@ -353,22 +577,29 @@ const routeMotion=(()=>{
             g.restore();return;
         }
         const crouch=fade((age+.19)/.19)*(1-fade(jump*5));
-        g.beginPath();g.rect(-72,-80,120,93);g.clip();
-        g.translate(-41*jump,27*jump*jump-22*arc);
-        g.rotate(-.16*arc-1.08*fade((jump-.38)/.58));
+        g.beginPath();g.rect(-72,-80,120,102);g.clip();
+        g.translate(-43*jump,42*jump*jump-23*arc);
+        g.rotate(-.42*fade(jump/.32)-.78*fade((jump-.42)/.51));
         g.scale(1+.1*crouch,1-.21*crouch+.08*sin(3*t)*.3);
         g.lineCap='round';g.lineJoin='round';
         for(const dir of [-1,1]){
-            g.save();g.scale(dir,1);
-            const stretch=fade(jump*5)*(1-fade((jump-.74)*4));
-            const kneeX=8+2*stretch,kneeY=-3+stretch*4;
-            const footX=9+stretch*7,footY=stretch*6;
-            const leg='M5 -4L'+kneeX+' '+kneeY+'L'+(footX-3)+' '+footY+'H'+footX;
-            if(dir<0)g.scale(1-stretch*.64,1);
-            oval(kneeX,kneeY,3.8,3.1,'#439358',ink);
+            // Дальняя лапа уходит за корпус, сохраняя толщину при развороте.
+            const far=dir<0;
+            // Перед толчком дальняя лапа подбирается под живот.
+            const turn=fade((age+.13)/.21);
+            const reach=fade(jump/.22);
+            const tuck=fade((jump-.52)/.38);
+            const hip=dir*5+(far?6:0)*turn;
+            const kneeX=dir*8+(far?10:0)*turn+2*reach-2*tuck;
+            const kneeY=-3+(far?5:3)*reach-2*tuck;
+            const footX=dir*9+(far?8:0)*turn+(far?11:6)*reach-5*tuck;
+            const footY=(far?10:7)*reach-5*tuck;
+            const ankleX=footX-dir*3-(far?5:0)*turn;
+            const ankleY=footY-1.6*reach;
+            const leg='M'+hip+' -4L'+kneeX+' '+kneeY+' Q'+(kneeX-.6)+' '+(ankleY-1)+' '+ankleX+' '+ankleY+' L'+footX+' '+footY;
+            oval(kneeX,kneeY,3.8-1.1*reach,3.1-.8*reach,far?'#327955':'#439358',ink);
             paint(leg,null,ink,3.5);
-            paint(leg,null,'#81be5b',1.9);
-            g.restore();
+            paint(leg,null,far?'#609e51':'#81be5b',1.9);
         }
         oval(0,-5,7.3,5.3,'#37865a',ink);
         oval(0,-4,4.6,3.8,'#ffde87');
@@ -393,7 +624,7 @@ const routeMotion=(()=>{
         }
         g.restore();
     }
-    function swim(g,t,x,y,gape,asleep,cruising,alert){
+    function swim(g,t,x,y,gape,asleep,cruising,alert,miss){
         const wave=Math.sin(t*2),phase=t*1.65;
         g.save();g.translate(x,y);g.scale(.88,.88);g.lineCap='round';
         const shape=(d,f,b,w=1)=>{const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}};
@@ -441,7 +672,8 @@ const routeMotion=(()=>{
         shape('M-53 -5Q-51 -9 -46 -6L-48 -5L-51 -5L-53 -3ZM-43 -5Q-27 -6 -23 -10L-27 -6L-38 -4Z','#649d7e');
         shape('M-54 -1Q-48 1 -42 -2Q-39 -4 -33 -2Q-29 0 -21 -3L-9 -5Q-18 3 -32 3L-53 2Z','#729275','#092833',.85);
         shape('M-52 -5Q-50 -8 -48 -5L-50 -4Z M-25 -8Q-21 -14 -14 -11L-11 -10Q-15 -7 -21 -7Z','#081a29');
-        const blink=(1-asleep)*(alert?1:fade(Math.abs((t+.2)%3.8-.2)*10));
+        const sad=fade(miss/.22)*(1-fade((miss-.55)/.4));
+        const blink=(1-.42*sad)*(1-asleep)*(alert?1:fade(Math.abs((t+.2)%3.8-.2)*10));
 
         g.save();g.translate(-19,-9);g.scale(1,blink);
         shape('M-3 -1Q0 -4 3 -1Q2 3 -2 1Z','#ffbd4f');
@@ -456,6 +688,14 @@ const routeMotion=(()=>{
         }
         shape('M-15 -6L-9 -9L-4 -7L-8 -7Z M-8 -4L-4 -6L1 -4L-4 -3Z M-33 -5L-31 -6L-30 -4Z','#14383d');
         if(!gape)shape('M-41 -2L-40 1L-39 -2ZM-30 -1L-29 1L-28 -1Z','#c7c78c');
+        // Одна слезинка после промаха. Координаты привязаны к глазу.
+        if(miss>0&&miss<.95){
+            const slide=fade((miss-.18)/.77),size=fade(miss/.24);
+            g.save();g.translate(-20-2*slide,-7.8+10*slide);g.scale(size,size);
+            shape('M0 -1Q-3.3 2.8 0 3.2Q3.3 2.8 0 -1Z','#72d9f4','#12354b',.55);
+            shape('M-.75 1Q-1.6 2.6 -.35 2.35Z','#eeffff');
+            g.restore();
+        }
         g.restore();g.restore();g.restore();g.restore();
         g.globalAlpha=opacity*(1-dive);
         shape('M-59 1Q-37 3 -23 2T10 1M-19 4Q0 6 22 3M28 3L49 2M52 2Q58 1 67 2M-44 6L-30 6',null,'#438a9a',1);
@@ -491,26 +731,36 @@ const routeMotion=(()=>{
                 }
                 ctx.fillStyle='#4b929895';ctx.fillRect(-28,3,14,1);ctx.fillRect(4,4,22,1);
                 const pad=u%3===1?-31:38;
-                ctx.translate(pad,8+sin(t*1.7+u)*.7);
+                ctx.translate(pad/size,10);
                 const encounter=u+pad===target&&cruising;
                 const visitor=encounter||u===379||u===919;
                 const jump=encounter?age-8.65:-1;
-                const ripple=jump>0?sin(jump*17)*Math.exp(-jump*3):0;
+                // Камень остаётся на месте и после прыжка. Плоскость под лапами на 9 единиц выше воды.
+                ctx.save();ctx.scale(1.05/size,1.05/size);
+                fill('M-20 1Q-8 6 19 1L11 -2L-15 -2Z','#071B32');
+                fill('M-19 0L-16 -7L-10 -11L9 -11L15 -8L19 -1L12 1L-14 1Z','#0A1C32');
+                fill('M-18 0L-15 -7L-9 -10L10 -10L16 -6L11 -4L-8 -4L-12 0Z','#163046');
+                fill('M-16 -7L-9 -11L9 -11L15 -8L10 -6L-10 -6Z','#274B5B');
+                fill('M-16 -7L-9 -11L2 -11L-8 -10L-12 -7Z','#426675');
+                fill('M-10 -6L10 -6L6 -1L-13 0Z','#112B42');
+                fill('M8 -2L13 -6L16 -6L18 -2Z','#10293F');
+                ctx.fillStyle='#4B929895';ctx.fillRect(-21,1,16,.7);ctx.fillRect(6,1,14,.7);
+                ctx.restore();
                 ctx.save();
-                ctx.rotate(ripple*.27);
-                ctx.translate(0,ripple*3);
-                const main=visitor?1.55:1;
-
-                for(const [x,v,k] of [[0,0,main],[12,4,.72],[-9,6,.55]]){
+                ctx.translate(pad<0?-26:28,3+sin(t*1.7+u)*.7);
+                for(const [x,v,k] of [[0,0,1],[12,4,.72],[-9,6,.55]]){
                     ctx.save();ctx.translate(x,v);ctx.scale(k,k);
                     fill('M-9 0A9 3 0 1 0 9 0Z','#082534');
                     fill('M0 0L-8 -1A9 2.8 0 1 1 -8 1Z','#227365');
                     fill('M-7 -1Q0 -5 8 -1Q0 -3 -7 -1','#64ad91');
                     ctx.restore();
                 }
+                if(u%3===1){
+                    fill('M0 0Q-6 -4 -5 -6L-2 -4L0 -9L2 -4L6 -6Q5 -1 0 0','#c78dbd');
+                    fill('M-3 -3L0 -1L4 -3Q0 3 -3 -3','#ffcf95');
+                }
                 ctx.restore();
                 if(visitor){
-                    // Сначала показывается из воды, после прыжка лист остаётся пустым.
                     const resident=!encounter&&(u===379||u===919);
                     const visibility=resident?1:fade((age-1)/.7);
                     if(visibility>0&&jump<1.4){
@@ -520,18 +770,19 @@ const routeMotion=(()=>{
                         if(call>=0&&call<.15&&screenX>lo+10&&screenX<hi-10)croak((cycle+u)%3);
                         ctx.save();ctx.globalAlpha=opacity*visibility;
                         ctx.scale(1.05/size,1.05/size);
-                        lilyFrog(ctx,jump,puff);
+                        ctx.translate(0,-9);
+                        if(jump<=0){
+                            ctx.fillStyle='#071C30A6';ctx.beginPath();ctx.ellipse(0,1,11,1.45,0,0,tau);ctx.fill();
+                        }
+                        rockFrog(ctx,jump,puff);
                         ctx.restore();
                     }
-                }else if(u%3===1){
-                    fill('M0 0Q-6 -4 -5 -6L-2 -4L0 -9L2 -4L6 -6Q5 -1 0 0','#c78dbd');
-                    fill('M-3 -3L0 -1L4 -3Q0 3 -3 -3','#ffcf95');
                 }
                 ctx.restore();
             }
         }
         for(let x=position+Math.floor((lo-position-80)/1000)*1000;x<hi+60;x+=1000)
-            if(x>lo-80)swim(ctx,t,x,443,gape,asleep,cruising,alert);
+            if(x>lo-80)swim(ctx,t,x,443,gape,asleep,cruising,alert,snap?age-9.16:-1);
         ctx.restore();
     }
     function shore(id,off,unit,span){
@@ -594,6 +845,13 @@ const routeMotion=(()=>{
             desertArt.walk(ctx,lo,hi,span,datePalmMotion.matches?0:t,sandStrength());
         }
         if(id==='jungle')jungleRiver();
+        if(id==='forest'){
+            for(let b=Math.floor((lo-25)/1000)*1000;b<hi+25;b+=1000){
+                for(const [u,y,k] of [[22,398,.78],[149,396,.58],[351,397,.9],[408,400,.66],[611,395,.85],[836,395,.95],[951,397,.6]]){
+                    if(b+u>lo-22&&b+u<hi+22)rushes(b+u,y,k,datePalmMotion.matches?0:t);
+                }
+            }
+        }
         if(id==='forest'||id==='jungle')lights(id,span);
         ctx.restore();
     }

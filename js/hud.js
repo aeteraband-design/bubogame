@@ -974,7 +974,7 @@ function spawnPipe(startX) {
 
 const pickupGaps = {
     coin:3, secret:4, infinite:5, heart:3, apple:APPLE_GAP,
-    pizza:2, burger:2, hotdog:2, drink:2, mocktail:2, icecream:2
+    pizza:2, burger:2, hotdog:2, drink:2, mocktail:2, icecream:2, honey:2
 };
 const healingItems = ['heart','apple','pizza','burger','hotdog'];
 const riskyItems = ['secret','drink','mocktail','icecream'];
@@ -1116,6 +1116,7 @@ function rollPipeItemType() {
     else if (r<.216) type='secret';
     else if (r<.376 && injured) type=treatment();
     else if (r>=.87) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
+    if (forest && type==='icecream' && Math.random()<.5) type='honey';
     if (type && pickupAllowed(type) && !(pendingFeather && ['infinite','stamina'].includes(type))) return type;
     if (pickupAllowed('icecream') && (pipesSinceIceCream>=44 || Math.random()<pickLv([.075,.075,.068,.058,.043,.028,.02]))) return 'icecream';
     return null;

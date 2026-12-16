@@ -87,6 +87,76 @@ function drawDatePalm(g,x,p,time=0){
     g.restore();
 }
 let activeNight = null;
+// Силуэты елей рисуются только при сборке панорам. Отдельный генератор
+// сохраняет положение домов, огней и отражений при изменении рисунка хвои.
+function drawNightSpruce(g,x,y,h,base,light) {
+    const rnd=cityRng(Math.floor(h*10781) ^ Math.round(y*613));
+    const narrow=h<50, tiers=narrow ? 6 : 8+Math.floor(rnd()*3);
+    const radius=(narrow ? 21 : 16)*(.88+.24*rnd());
+    const lean=(rnd()-.5)*4, step=(narrow ? 76 : 74+rnd()*3)/tiers;
+    const under=new Path2D(), trunk=new Path2D(), left=new Path2D(), right=new Path2D(), shade=new Path2D();
+    // Ствол и узкая сердцевина под перекрывающимися лапами.
+    trunk.moveTo(lean,0);
+    trunk.lineTo(3.2,72); trunk.lineTo(1.05,100);
+    trunk.lineTo(-1.05,100); trunk.lineTo(-3.2,72); trunk.closePath();
+    for(let i=0;i<tiers;i++){
+        const f=i/(tiers-1), top=i*step;
+        const center=lean*(1-top/100);
+        for(const side of [-1,1]){
+            const needles=side===-1?left:right;
+            const a=side*radius*(.29+.79*f)*(.78+.36*rnd());
+            const tip=top+step*(1.55+.33*rnd())+6*f+(side===1&&i ? rnd()*3 : 0);
+            const start=top+(i?rnd()*2:0);
+            const point=(path,u,v)=>path.lineTo(center+a*u,v);
+            needles.moveTo(center,start);
+            needles.quadraticCurveTo(center+a*.26,tip-step*.42,center+a,tip);
+            point(needles,.74,tip+.28);
+            point(needles,.83,tip+step*.25);
+            point(needles,.49,tip+step*.09);
+            point(needles,.59,tip+step*.37);
+            point(needles,.21,tip+step*.12);
+            point(needles,.02,tip+step*.32);
+            needles.lineTo(center-side*1.6,start+step*1.6);
+            needles.closePath();
+            under.moveTo(center,tip-step*.42);
+            point(under,.74,tip+.28);point(under,.83,tip+step*.25);
+            point(under,.49,tip+step*.09);point(under,.59,tip+step*.37);
+            point(under,.21,tip+step*.12);point(under,.02,tip+step*.32);
+            under.closePath();
+            if(side===-1){
+                shade.moveTo(center,start);
+                shade.quadraticCurveTo(center+a*.26,tip-step*.42,center+a,tip);
+                point(shade,.66,tip-.25);point(shade,.4,tip-step*.25);
+                point(shade,.5,tip+.4);point(shade,.15,tip-step*.54);
+                shade.closePath();
+            }
+        }
+    }
+    g.save();g.translate(x,y-h);g.scale(h/100,h/100);
+    g.fillStyle=base;g.fill(trunk);g.fill(left);g.fill(right);
+    g.fillStyle='#03091D38';g.fill(under);
+    g.fillStyle=light;g.globalAlpha*=narrow ? .38 : .92;g.fill(shade);
+    g.restore();
+}
+
+// Плоская подошва у воды, теневая грань и свет на верхней плоскости.
+function shoreRocks(g,x,y,k,snow){
+    g.save();g.translate(x,y);g.scale(k,Math.abs(k));
+    const fill=(d,c)=>{g.fillStyle=c;g.fill(new Path2D(d))};
+    fill('M-16 0Q-10 4 15 1L12 0Z','#060C22AA');
+    function rock(dx,size){
+        g.save();g.translate(dx,0);g.scale(size,size);
+        fill('M-10 0Q-10 -3 -6 -6L-1 -8Q4 -8 6 -5L10 -1Q10 1 -10 0',snow?'#2B4465':'#1B1938');
+        fill('M-10 0L-6 -5L2 -6L-2 -1Z',snow?'#527393':'#393359');
+        fill('M-9 -3Q-7 -8 -2 -8Q4 -9 7 -4L2 -5Q-1 -4 -4 -5Z',snow?'#AFD1E6':'#5A527C');
+        g.restore();
+    }
+    rock(9,.59);rock(-3,1);rock(-13,.4);
+    g.fillStyle=snow?'#78B0CC91':'#9992C969';
+    g.fillRect(-15,.45,21,.65);g.fillRect(7,1,8,.55);
+    g.restore();
+}
+
 function nightPanorama(id, small=false, span=1000) {
     // Два участка пустыни один над другим в одной текстуре. Пустое небо не храним.
     const packed=id==='desert' && !small && span===2000;
@@ -95,7 +165,8 @@ function nightPanorama(id, small=false, span=1000) {
     const sc=NIGHT_SCENES[id], {rim,light,bank}=sc;
     const c=document.createElement('canvas'), lights=[], palms=[], riverLights=[];
     c.width=(packed?1000:span)*k; c.height=Math.round((packed?2*DESERT_DEPTH:NIGHT_BOTTOM-NIGHT_TOP)*k);
-    const g=c.getContext('2d');
+    // Для густого леса собираем статичный слой в памяти, чтобы при смене размера не пропадали части рисунка.
+    const g=c.getContext('2d',id==='forest'?{willReadFrequently:true}:undefined);
     g.scale(k,k); if(!packed)g.translate(0,-NIGHT_TOP);
     let rand=cityRng(901+Object.keys(NIGHT_SCENES).indexOf(id)*61);
     const ink='#110E2B', dark='#1A1231', gold='#FFB952', cream='#FFF1BF';
@@ -695,18 +766,7 @@ function nightPanorama(id, small=false, span=1000) {
     }
     function forest(){
         // Несколько рядов сосен по краям туманной долины.
-        function pine(x,y,h,col,lit){
-            const w=h*.17;
-            box(x-w*.084,y-h*.74,w*.168,h*.74,col);
-            for(let j=5;j>=0;j--){
-                const a=w*(.38+j*.13), top=y-h+j*h*.123;
-                at(x,top,1,()=>{
-                    g.scale(a,h*.285);
-                    shape('M0 0L.61 .65L.48 .6L1 1L.3 .91L0 1L-.98 1L-.47 .61L-.6 .66Z',col);
-                    shape('M0 0L-.98 1L-.42 .82L-.54 .98L-.15 .82Z',lit);
-                });
-            }
-        }
+        const pine=(x,y,h,col,lit)=>drawNightSpruce(g,x,y,h,col,lit);
         for(let band=0;band<3;band++) {
             const base=334+band*24;
             const col=['#28234D','#181D41','#0F1230'][band];
@@ -714,6 +774,14 @@ function nightPanorama(id, small=false, span=1000) {
             for(let x=0;x<span;x+=5+rand()*12){
                 const hill=(1+Math.cos(x*Math.PI/250+band*.8))*23;
                 wrap(x,42,u=>pine(u,base,45+hill+rand()*(40+band*22),col,rim+'17'));
+            }
+            // Неровный подлесок прячет прямую линию берега между стволами.
+            const young=cityRng(879+band);
+            for(let u=0;u<span;u+=6+young()*7){
+                const h=14+young()*24;
+                pine(u,base+2,h,col,rim+'17');
+                if(u<h*.3)pine(u+span,base+2,h,col,rim+'17');
+                if(u+h*.3>span)pine(u-span,base+2,h,col,rim+'17');
             }
             box(0,base-90,span,96,grad(0,base-90,0,96,'#BEB4FF00','#9989DB32'));
         }
@@ -727,12 +795,40 @@ function nightPanorama(id, small=false, span=1000) {
         }
         for(const u of along([161,645]))wrap(u,200,x=>{
             const y=390;
-            ellipse(x,y,176,12,'#100F32');
+
             for(let j=-150;j<125;j+=16+rand()*16) {
                 if (u%1000>400 && j>0) continue;
                 pine(x+j,y,76+rand()*135,'#080C22','#111837');
             }
         });
+        // У настилов берег отступает. Мысы продолжают сушу между домами.
+        const edge=[],ridge=[],shelf=[],shadow=[];
+        const capes=[[35,65,8],[133,58,5],[386,78,10],[491,33,4],[620,26,3],[881,66,8],[947,38,5]];
+        const coast=x=>{
+            let depth=0;
+            for(const [center,rise,h] of capes){
+                const d=Math.abs(x%1000-center);
+                const f=Math.min(d,1000-d)/rise;
+                if(f<1)depth+=h*(1-f*f)**2;
+            }
+            return 390.8+depth+.45*Math.sin(x*Math.PI/25);
+        };
+        for(let x=0;x<=span;x++){
+            const t=x*Math.PI/500,y=coast(x);
+            const top=385+1.6*Math.cos(9*t)+1.1*Math.sin(24*t);
+            edge.push([x,y]);shadow.push([x,y+.85]);
+            ridge.push([x,top]);shelf.push([x,top+1.4+.8*Math.sin(13*t)]);
+        }
+        ridge.reverse();
+        for(const [line,color] of [[shadow,'#08091D99'],[edge,grad(0,384,0,14,'#2C274C','#191535','#0D0E25')],[shelf,'#3A335E']]){
+            g.beginPath();
+            for(const [x,y] of line)g.lineTo(x,y);
+            for(const [x,y] of ridge)g.lineTo(x,y);
+            g.closePath();g.fillStyle=color;g.fill();
+        }
+        for(const x of along([37,376,621,909])){
+            shoreRocks(g,x,coast(x)+1,x%1000===621?.54:x%2?1:-.87,false);
+        }
         // Затемняем дальний берег до отрисовки освещённого дома и окон.
         box(0,200,span,400,grad(0,200,0,400,'#03062300','#04061C65','#03061D33'));
         for(const home of FOREST_HOMES)for(const x of along([home.x]))at(x,389,home.k,()=>{
@@ -740,7 +836,7 @@ function nightPanorama(id, small=false, span=1000) {
             halo(0,-24,102,'#FF9340','28');
             if(!porch){
                 // Высокий шалаш и низкая сторожка с асимметричной крышей.
-                ellipse(4,2,69,5,'#080B24');
+                ellipse(4,2,69,4,'#080B2480');
                 box(-62,-5,130,6,ink);box(-62,-5,130,1.3,'#846078');
                 for(const u of [-55,-32,36,58])box(u,0,4,7,ink);
                 box(cx-5,cy,10,26,'#492C43');box(cx+1,cy,4,26,ink);
@@ -766,7 +862,8 @@ function nightPanorama(id, small=false, span=1000) {
                 }
             }else{
                 // Бревенчатый дом, затенённый свес и настил над водой.
-                ellipse(14,3,85,5,'#080B24');
+                ellipse(14,3,87,3.8,'#080B2480');
+                for(const u of [-69,-36,-8])box(u,1,3,6,ink);
                 for(let i=0;i<5;i++)box(9+i*21,-3,3,9+rand()*2,ink);
                 box(-76,-4,184,6,'#110F29');box(-74,-4,181,1,'#655271');
                 for(let i=0;i<17;i++)stroke(-73+10*i,-4,-70+10*i,-2,.75,ink);
