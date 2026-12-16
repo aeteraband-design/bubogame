@@ -8,7 +8,7 @@ const NorthShots = (() => {
     function launch({kind,x,y,angle=0,scale=1,onResult}){
         if(shot || route.current!==2 || !gameActive || waitingFirstTap || flightHeld ||
             tutorialSession || deathFreeze>0 || shazamBusy() || routeEffects.locked())return false;
-        const attack=kind==='snow'||kind==='ice';
+        const attack=kind==='snow'||kind==='ice'||kind==='bottle';
         const x0=width/2+(x-width/2)/camZoom, y0=height/2+(y-height/2)/camZoom;
         const dx=owl.x-x0, dy=owl.y-y0;
         // Квадратичная дуга проходит через положение совы в момент выпуска.
@@ -64,7 +64,14 @@ const NorthShots = (() => {
                 b.onResult?.(!blocked);
                 if(shield)shieldBump(Math.atan2(dy,dx),.65);
                 else if(!b.attack)collect(b.kind);
-                else if(!blocked)routeEffects.northHit(b.kind);
+                else if(!blocked && b.kind==='bottle'){
+                    handleHit('В сову попала бутылка','bottle');
+                    for(let i=0;i<8;i++){
+                        const angle=i*2.4,dx=Math.cos(angle),dy=Math.sin(angle),speed=1.5+i*.09;
+                        particles.push({kind:'glass',x:b.x+dx*11,y:b.y+dy*11,vx:dx*speed,vy:dy*speed-1,
+                            grav:.11,angle,vAngle:i%2?.2:-.23,alpha:1,decay:1/22,color:i%2?'#73E2AD':'#DAFFF2'});
+                    }
+                }else if(!blocked)routeEffects.northHit(b.kind);
                 return;
             }
         }
@@ -85,6 +92,9 @@ const NorthShots = (() => {
     const fish=new Path2D('M-17 1Q-9 -14 10 0Q-7 15 -17 1Z');
     const fins=new Path2D('M8 0L17 -7L16 0L17 7ZM-7 -4L-1 -9L4 -4Z');
     const ice=new Path2D('M-11 -5L-4 -12L7 -10L12 -3L9 8L0 12L-10 7Z');
+    const bottle=new Path2D('M-2.6 -13H2.6V-7Q2.6 -5 5 -3Q6.6 -1.6 6.6 1V12Q6.6 15 4 15H-4Q-6.6 15 -6.6 12V1Q-6.6 -1.6 -5 -3Q-2.6 -5 -2.6 -7Z');
+    const cap=new Path2D('M-3.5 -14Q-3.5 -15.2 -2 -15.2H2Q3.5 -15.2 3.5 -14V-12H-3.5Z');
+    const label=new Path2D('M-6 2Q0 3 6 2V10Q0 11 -6 10Z');
     function draw(g,kind,x,y,angle=0,scale=1){
         if(scale<=0)return;
         g.save();
@@ -113,6 +123,19 @@ const NorthShots = (() => {
                 oval(1,-2,3.8,.85,'#FFFFD6');
                 oval(1,-2,.85,3.8,'#FFFFD6');
             }
+        }else if(kind==='bottle'){
+            const glass=g.createLinearGradient(-7,0,7,0);
+            glass.addColorStop(0,'#1B765E');glass.addColorStop(.33,'#64DB94');
+            glass.addColorStop(.68,'#27A574');glass.addColorStop(1,'#0A504A');
+            paint(bottle,glass,'#112342');
+            paint(cap,'#F16A42','#34213E');
+            g.fillStyle='#F9AC45';g.fillRect(-2.2,-11.5,4.4,2);
+            g.fillStyle='#FFDF93';g.fill(label);
+            oval(0,6.3,2.7,2.8,'#C55032');
+            oval(-.6,5.8,1,1,'#FFE9AF');
+            g.beginPath();g.moveTo(-1.3,-8);g.quadraticCurveTo(-1.3,-5,-3.3,-3);
+            g.lineTo(-4.3,-.4);g.moveTo(-4.3,3);g.lineTo(-4.3,8.5);
+            g.strokeStyle='#E2FFF2';g.lineWidth=1.2;g.stroke();
         }else if(kind==='snow'){
             const snow=g.createRadialGradient(-4,-5,1,0,0,12);
             snow.addColorStop(0,'#FFF');snow.addColorStop(.68,'#EEF8FF');snow.addColorStop(1,'#A7C9F0');

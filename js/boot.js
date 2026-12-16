@@ -10,15 +10,16 @@
             window.__booting = true;
             var shown = 0, target = 12, t0 = performance.now(), ready = false, lastT = t0, loFrame = 0;
             function set(t) { if (t > target) target = t; }
-            document.addEventListener('DOMContentLoaded', function () { set(45); });
+            document.addEventListener('DOMContentLoaded', function () { set(45); }, {once:true});
             if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { set(75); });
-            window.addEventListener('load', function () { set(92); });
+            window.addEventListener('load', function () { set(92); }, {once:true});
             window.__bootDone = function () { set(100); };
             setTimeout(function () { set(100); }, 7000);   // страховка
             function ph(a, b) { var t = Math.max(0, Math.min(1, (shown - a) / (b - a))); return t * t * (3 - 2 * t); }
             var owlOk = true;
             // звёзды на фоне — такие же, как в игре: белые точки разного размера, мерцают, у крупных мягкое свечение
             var sc = document.getElementById('blStars'), sctx = sc.getContext('2d'), bgStars = [], starGlow = null, sdpr = 1;
+            var starsUntil = Infinity;
             function initStars() {
                 sdpr = Math.min(2, window.devicePixelRatio || 1);
                 var w = sc.clientWidth || window.innerWidth, h = sc.clientHeight || window.innerHeight;   // звёзды — по размеру колонки
@@ -50,7 +51,7 @@
             var owlBox = el.querySelector('.bl-owlbox'), owlCssW = 0, owlCssH = 0;
             var LS = { stars: [], acc: 0 };   // звёздочки ускорения для финального вида совы на загрузке
             var MV = { x: 0, y: 0, rot: 0, wing: -1, half: 200 };   // движение совы: прилёт слева прыжками и улёт вправо
-            function drawOwl(now, d, fz, ov, fin) {   // рисуем сову игры в нужном состоянии (значения игры возвращаем на место сразу после)
+            function drawOwl(now, d, fz, ov, fin, stepDt) {   // рисуем сову игры в нужном состоянии (значения игры возвращаем на место сразу после)
                 if (!owlOk) return;
                 try {
                     if (typeof owl === 'undefined' || typeof ctx === 'undefined' || !owl.draw) return;
@@ -59,7 +60,7 @@
                     var cssW = Math.max(360, Math.ceil(window.innerWidth / (zz * 0.88)));   // холст на всю ширину экрана (с учётом масштаба): звёздочки улетают до самого края
                     if (cssW !== owlCssW) { owlCssW = cssW; oc.style.width = cssW + 'px'; owlBox.style.width = cssW + 'px'; owlBox.style.marginLeft = (-cssW / 2) + 'px'; }
                     // холст совы — на всю высоту экрана (сова по центру как прежде): осколки льда падают до самого низа и нигде не обрезаются
-                    var cssH = Math.max(360, Math.ceil(window.innerHeight / (zz * 0.88)) + 60);
+                    var cssH = ready && !exitT0 && !LS.shards?.length ? 360 : Math.max(360, Math.ceil(window.innerHeight / (zz * 0.88)) + 60);
                     if (cssH !== owlCssH) { owlCssH = cssH; oc.style.height = cssH + 'px'; oc.style.marginTop = ((360 - cssH) / 2) + 'px'; }
                     var W = Math.round(cssW * dpr), H = Math.round(cssH * dpr);
                     if (oc.width !== W || oc.height !== H) { oc.width = W; oc.height = H; }
@@ -75,10 +76,10 @@
                     var svs = viewScale, srs = renderScale;
                     if (fz > 0.01) { viewScale = k; renderScale = 1; }   // ледяной слой рисуется в масштабе холста — чётко
                     if (fin > 0.01 && typeof updateSpeedStars === 'function') {   // звёздочки ускорения вылетают из-за совы (те же функции, что в игре)
-                        var ss_ = speedStars, sr_ = speedRamp, sa_ = speedStarAcc, sbt_ = speedBoostTime, sg_ = gameActive;
+                        var starsDt = dtMult, ss_ = speedStars, sr_ = speedRamp, sa_ = speedStarAcc, sbt_ = speedBoostTime, sg_ = gameActive;
                         speedStars = LS.stars; speedRamp = fin; speedStarAcc = LS.acc; speedBoostTime = 9999; gameActive = true;
-                        try { updateSpeedStars(); drawSpeedStars(); }
-                        finally { LS.stars = speedStars; LS.acc = speedStarAcc; speedStars = ss_; speedRamp = sr_; speedStarAcc = sa_; speedBoostTime = sbt_; gameActive = sg_; }
+                        try { dtMult = stepDt; updateSpeedStars(); drawSpeedStars(); }
+                        finally { dtMult = starsDt; LS.stars = speedStars; LS.acc = speedStarAcc; speedStars = ss_; speedRamp = sr_; speedStarAcc = sa_; speedBoostTime = sbt_; gameActive = sg_; }
                     }
                     var wft_ = waitingFirstTap, dtm_ = dtMult;
                     waitingFirstTap = false; dtMult = 1;   // поза совы на загрузке не зависит ни от «покачивания ожидания» из игры, ни от длительности кадра — без дрожания
@@ -173,7 +174,7 @@
                 try { if (HAP[name] && typeof Haptics !== 'undefined') Haptics[HAP[name]](); } catch (e) {}
             }
             function dismiss() {
-                if (dismissed || !ready) return; dismissed = true;
+                if (dismissed || !ready) return; dismissed = true; window.__bootIdle = false;
                 try { window.__bootPipes = true; if (typeof menuPipesBootStart === 'function') menuPipesBootStart(); } catch (e) {}   // трубы меню выезжают сверху и снизу вокруг совы
                 exitT0 = performance.now();   // сова улетает вправо, как в ШАЗАМе; экран гаснет следом
                 try { if (typeof AudioFX !== 'undefined') { AudioFX.resume(); AudioFX.playShazamCharge(); } } catch (e) {}   // зарядка — тот же звук, что у ШАЗАМа в игре
@@ -181,6 +182,8 @@
                 setTimeout(finishDismiss, 1100);
             }
             function finishDismiss() {
+                window.removeEventListener('resize', initStars);
+                window.__bootIdle = false;
                 document.documentElement.classList.remove('booting'); window.__booting = false; try { if (window.__exitArm) window.__exitArm(); } catch (e) {}
                 el.classList.add('handoff');   // свечение совы и логотип дальше показывает само меню — точно там же, поэтому без вспышек и рывков
                 // трубы и свечение плавно подъезжают от совы к месту логотипа; сам логотип появляется там красиво: значок, потом буквы
@@ -205,14 +208,23 @@
                 el.style.pointerEvents = 'none';
                 el.style.transition = 'opacity 0.45s ease';   // без улетания: экран плавно растворяется, открывая главное меню
                 el.style.opacity = '0';
-                setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 480);
+                setTimeout(function () {
+                    el.remove();
+                    oc.width = oc.height = 0;
+                    window.__bootDone = null;
+                }, 480);
             }
             el.addEventListener('click', function (e) { e.stopPropagation();
                 if (!ready && e.isTrusted && typeof Haptics !== 'undefined') Haptics.flap();
                 dismiss(); });
             (function tick() {
                 if (!el.parentNode) return;
-                var now = performance.now(), k = Math.min(3, Math.max(0.3, (now - lastT) / 16.7)); lastT = now;
+                var now = performance.now();
+                if (document.hidden || (ready && !exitT0 && now - lastT < 29)) {
+                    requestAnimationFrame(tick);
+                    return;
+                }
+                var k = Math.min(3, Math.max(0.3, (now - lastT) / 16.7)); lastT = now;
                 if (!entryT0 && typeof owl !== 'undefined' && owl && owl.draw) entryT0 = now;   // прилёт начинается, когда игра готова рисовать сову
                 var ep = entryT0 ? Math.min(1, (now - entryT0) / 1000 / ENTRY) : 0;
                 var step = (target - shown) * 0.1 * k + 0.35 * k;
@@ -237,10 +249,17 @@
                     }
                 } else { MV.x = 0; MV.y = 0; MV.rot = 0; MV.wing = -1; }
                 // фон: как только игра начала рисовать свою сцену, тёмная подложка загрузки плавно уходит — видны небо, город и облака
-                if (!revealed && window.__sceneDrawn) { revealed = true; el.classList.add('reveal'); }
-                fill.style.width = shown.toFixed(1) + '%'; pct.textContent = Math.round(shown) + '%';
+                if (!revealed && window.__sceneDrawn) { revealed = true; starsUntil = now + 750; el.classList.add('reveal'); }
+                if (!ready) {
+                    fill.style.width = shown.toFixed(1) + '%';
+                    pct.textContent = Math.round(shown) + '%';
+                }
                 loFrame += k;
-                drawStars(k);
+                if (now < starsUntil) drawStars(k);
+                else if (sc.width) {
+                    window.removeEventListener('resize', initStars);
+                    sc.width = sc.height = 0;
+                }
                 // состояния идут по очереди и плавно перетекают друг в друга: пьяная → замёрзшая → толстая → в конце обычная
                 var d = ph(16, 22) * (1 - ph(36, 42)), fz = ph(38, 44) * (1 - ph(58, 64)), ov = ph(60, 66) * (1 - ph(80, 87));
                 var fin = ready || exitT0 ? 1 : ph(88, 100);
@@ -250,12 +269,12 @@
                 var bgT = 1 + 2.4 * fin;
                 if (exitT0) { var et = (now - exitT0) / 600; bgT = et < 1 ? 3.6 : 9; }
                 window.__bgSpeed = (window.__bgSpeed || 1) + (bgT - (window.__bgSpeed || 1)) * Math.min(1, 0.06 * k);
-                drawOwl(now, d, fz, ov, fin);
+                drawOwl(now, d, fz, ov, fin, k);
                 // свечение — всегда за совой: прилетает с ней, а при ШАЗАМе улетает вместе с ней за край и тает
                 if (owlBox) { owlBox.style.setProperty('--hx', (MV.x * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--hy', (MV.y * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--ho', Math.max(0, 1 - (MV.exit || 0) * 1.1).toFixed(3)); }
                 syncLogo();
                 if (!ready) {
-                    if (shown >= 99.9 && ep >= 1) { ready = true; go.classList.add('ready'); el.querySelector('.bl-foot').classList.add('done'); }
+                    if (shown >= 99.9 && ep >= 1) { ready = true; window.__bootIdle = true; go.classList.add('ready'); el.querySelector('.bl-foot').classList.add('done'); }
                 }
                 requestAnimationFrame(tick);
             })();

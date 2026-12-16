@@ -49,11 +49,23 @@ function cityFrame(index,home) {
     const x=focus-w*(home ? .43 : .64)+(home&&index===0?24:0);
     return {x:Math.max(0,Math.min(1000-w,x)),y:top-sky,w,h};
 }
+// Reuse the finished panorama when quality drops mid-flight.
+function reducePanorama(source,w,h){
+    const c=document.createElement('canvas');
+    c.width=w;c.height=h;
+    c.getContext('2d').drawImage(source,0,0,w,h);
+    return c;
+}
 function cityPicture(index, preview=false, mountains=false) {
     const key = index + ':' + preview + ':' + mountains;
     const k=mountains?routeDetail(1000,540):1;
     const cached=cityPictures.get(key);
     if(cached?.width===1000*k) return cached;
+    if(index===2 && mountains && cached?.width>1000*k){
+        const layer=reducePanorama(cached,1000*k,(540-NORTH_TOP)*k);
+        cityPictures.set(key,layer);
+        return layer;
+    }
     const c = document.createElement('canvas'), g = c.getContext('2d',index===2?{willReadFrequently:true}:undefined);
     c.width=1000*k;c.height=(540-(mountains?NORTH_TOP:0))*k;
     if(mountains){g.scale(k,k);g.translate(0,-NORTH_TOP)}
@@ -243,24 +255,33 @@ function cityPicture(index, preview=false, mountains=false) {
     cityPictures.set(key,c);
     return c;
 }
-// Рисуем непрерывный узор. Полупрозрачные края соседних копий не накладываются.
+// Round the shared edge once in device pixels. Rotated edges need a continuous fill.
 const routePatterns = new WeakMap();
 function tileRouteLayer(c,off,w,top=0,h=height-top) {
-    // Без стыка достаточно одного видимого фрагмента. На стыке оставляем непрерывный узор.
     const scale=w/c.width;
     if (off+width <= w) {
         ctx.drawImage(c,off/scale,0,width/scale,c.height,0,top,width,h);
         return;
     }
-    let pattern=routePatterns.get(c);
-    if (!pattern) {
-        pattern=ctx.createPattern(c,'repeat-x');
-        routePatterns.set(c,pattern);
+    const {a,e,c:skew}=ctx.getTransform();
+    if(Math.abs(skew)>1e-6 || a<=0){
+        let pattern=routePatterns.get(c);
+        if(!pattern){
+            pattern=ctx.createPattern(c,'repeat-x');
+            routePatterns.set(c,pattern);
+        }
+        ctx.save();ctx.translate(-off,top);ctx.scale(scale,h/c.height);
+        ctx.fillStyle=pattern;ctx.fillRect(off/scale,0,width/scale,c.height);
+        ctx.restore();
+        return;
     }
-    ctx.save();ctx.translate(-off,top);
-    ctx.scale(scale,h/c.height);
-    ctx.fillStyle=pattern;
-    ctx.fillRect(off/scale,0,width/scale,c.height);ctx.restore();
+    const snap=x=>(Math.round(x*a+e)-e)/a;
+    let left=snap(-off);
+    for(let n=1;n<=Math.ceil((width+off)/w);n++){
+        const right=snap(n*w-off);
+        ctx.drawImage(c,left,top,right-left,h);
+        left=right;
+    }
 }
 // Низкий месяц иногда скрывается за вершинами. Небо остаётся на месте.
 function northLift(){return height*.048}

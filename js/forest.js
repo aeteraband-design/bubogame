@@ -181,15 +181,23 @@ const forestLife=(()=>{
     if(!l.awake)guards(l,(dx,dy,f)=>routeEffects.drawBee(c+x+dx,y+dy,.82,f,routeClock));
  }
  function pine(){
-    path('M-2 -10L-1 -15L2 -15L2 -9','#AD7744');
-    path('M0 -12C13 -12 11 7 0 14C-11 7 -13 -12 0 -12','#80351F');
-    for(let j=0;j<5;j++){
-       const n=[1,2,3,2,1][j],y=8-j*4.4;
-       for(let i=0;i<n;i++)at((i-(n-1)/2)*5.5,y,0,1,()=>{
-          path('M-3.6 -1Q0 -5 3.6 -1Q3 2 0 4Q-3 2 -3.6 -1Z',gradient(-3,7,'#B35121','#FFBC62'),'#642B21',1);
-          oval(-1,0,1,.65,'#FFE09D');
-       });
-    }
+    const scales=pine.scales??=[
+       [1,10.5,.1,.76],[-2.2,7.3,.29,.88],[3.6,6.8,-.25,.84],
+       [-5.3,2.4,.46,.88],[6.1,2,-.44,.86],[.3,3.8,.05,1.08],
+       [-6.6,-2.8,.53,.88],[6.3,-3.3,-.56,.84],[-2.8,-1.7,.18,1.04],[3,-2,-.19,1],
+       [-5.1,-7.3,.38,.84],[4.3,-7.8,-.45,.84],[-.6,-6.8,.08,1.03],[-.8,-10,.12,.71]
+    ];
+    const shell=pine.shell??=new Path2D('M-3.5 .4Q-2.8 -3.4 0 -4.1Q2.6 -3.6 3.5 .2C4.4 3.8 1.7 2.8 .2 3.7C-1.6 3 -4.3 4 -3.5 .4Z');
+    ctx.lineJoin='round';
+    path('M-2 -10Q-1.5 -12 -3 -14Q-2 -15.7 -.3 -15Q1 -13 .8 -10Z','#BB7C3A',ink,1.2);
+    path('M-1 -12C-8.5 -12 -11 -4 -8 3C-6 8 -2 14 1 14C4.3 14 9.6 4 9 -3C8.7 -8 5 -12 -1 -12Z','#502122');
+    const sun=gradient(-3,6,'#792C1D','#C05A26','#FFB85A');
+    const shade=gradient(-3,6,'#54212A','#90361B','#DD7834');
+    for(const [x,y,a,k] of scales)at(x,y,a,k,()=>{
+       ctx.fillStyle=x>2?shade:sun;ctx.fill(shell);
+       ctx.strokeStyle='#461E21';ctx.lineWidth=1.1;ctx.stroke(shell);
+       oval(-1.3,1.7,1.32,.57,x>2?'#F69D48':cream,null,-.12);
+    });
  }
  // Высота опоры и начало полёта шишки общие для анимации и физики.
  function seat(l,top,bottom){
@@ -266,8 +274,8 @@ const forestLife=(()=>{
  }
  function overlay(){
     if(!cone)return;
-    const k=Math.min(1,cone.age/20);
-    at(cone.x,cone.y,.38+cone.age*.12,.62*size+(1.12-.62*size)*k,pine);
+    const start=.62*size, approach=Math.min(1,cone.age/(54*.92))**1.5;
+    at(cone.x,cone.y,.38+cone.age*.12,start+(.76-start)*approach,pine);
  }
  return {reset,visit,tick,draw,overlay};
 })();

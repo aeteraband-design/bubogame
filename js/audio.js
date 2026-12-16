@@ -524,6 +524,7 @@ const AudioFX = {
     },
 
     stopMusic() {
+        this.stopSingers();
         if (this.musicTimer) {
             clearTimeout(this.musicTimer);
             this.musicTimer = null;
@@ -724,6 +725,15 @@ const AudioFX = {
 
     // Планировщик играет с опережением. Для анимации нужна доля, слышимая сейчас.
     flightNotes: [],
+    singers: new Set(),
+    trackSinger(os) {
+        this.singers.add(os);
+        os.onended=()=>this.singers.delete(os);
+    },
+    stopSingers() {
+        for(const os of this.singers)os.stop();
+        this.singers.clear();
+    },
     flightBeat() {
         if (this.mode !== 'game' || this.isMusicMuted || !this.musicVolume || this.ctx?.state !== 'running') return null;
         const now = this.ctx.currentTime;
@@ -1127,6 +1137,41 @@ const AudioFX = {
             const rm = (f) => { if (RM) for (const [a0, b0] of RM) if (Math.abs(f - a0) < 0.5) return b0; return f; };
             const bFreq = rm(bassArr[s8 % bassArr.length]) * pitchMultiplier;
             const aFreq = rm(arpArr[i8 % arpArr.length] || harmony[0]) * pitchMultiplier * aMul;
+            if (this.mode === 'game' && route.current === 2 && arpArr[i8] && !this.isMusicMuted && this.musicVolume > 0) {
+                const d = 0.185 / pitchMultiplier;
+                const voice = visitorArt.sing(this.step, now, d);
+                if (voice === 3) {
+                    const start = now + d * .56, duration = d * 1.35;
+                    const os = this.ctx.createOscillator(), env = this.ctx.createGain();
+                    os.type = 'triangle';
+                    const pitch = aFreq * (this.step % 4 < 2 ? .958 : 1.042);
+                    os.frequency.setValueAtTime(pitch * .83, start);
+                    for (const [t, k] of [[.18, 1.075], [.32, .967], [.47, 1.036], [.61, .962], [.75, 1.019], [1, .84]]) {
+                        os.frequency.exponentialRampToValueAtTime(pitch * k, start + duration * t);
+                    }
+                    env.gain.setValueAtTime(0, start);
+                    env.gain.linearRampToValueAtTime(.043, start + duration * .14);
+                    env.gain.linearRampToValueAtTime(.026, start + duration * .62);
+                    env.gain.linearRampToValueAtTime(0, start + duration);
+                    os.connect(env); env.connect(this.musicGain);
+                    os.start(start); os.stop(start + duration);
+                    this.trackSinger(os);
+                } else if (voice) {
+                    const right = voice === 2, duration = d * 1.35;
+                    const os = this.ctx.createOscillator(), env = this.ctx.createGain();
+                    os.type = right ? 'triangle' : 'sine';
+                    os.frequency.setValueAtTime(aFreq * (right ? 1.11 : .91), now);
+                    os.frequency.exponentialRampToValueAtTime(aFreq, now + duration * .23);
+                    os.frequency.exponentialRampToValueAtTime(aFreq * (right ? .89 : .97), now + duration);
+                    env.gain.setValueAtTime(0, now);
+                    env.gain.linearRampToValueAtTime(right ? .049 : .045, now + duration * .12);
+                    env.gain.linearRampToValueAtTime(.027, now + duration * .6);
+                    env.gain.linearRampToValueAtTime(0, now + duration);
+                    os.connect(env); env.connect(this.musicGain);
+                    os.start(now); os.stop(now + duration);
+                    this.trackSinger(os);
+                }
+            }
             const out = this.musicGain;
             const tone = (type, f, vol, dur, f2) => {
                 const os = this.ctx.createOscillator(), g = this.ctx.createGain();

@@ -603,6 +603,7 @@ function createRouteEffects(preview=false){
     const veil=ctx.createLinearGradient(0,0,0,h);
     veil.addColorStop(0,'#512485');veil.addColorStop(.52,'#572876');veil.addColorStop(1,'#14547D');
     ctx.globalAlpha=k*(.23+.14*drowsy);ctx.fillStyle=veil;ctx.fillRect(0,0,w,h);
+    ctx.globalCompositeOperation='source-over';
     const count=gfxQuality==='low'?58:98;
     for(let i=0;i<count;i++){
        const f=i*2.39996, p=(i*.754878+t*(.019+.004*(i%5)))%1;

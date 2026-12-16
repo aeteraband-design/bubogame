@@ -31,7 +31,7 @@ function update() {
         const pt = particles[i];
         pt.x += pt.vx * dtMult; 
         pt.y += pt.vy * dtMult; 
-        if (pt.kind === 'snow') pt.angle += pt.vAngle * dtMult;   // снежинка лишь чуть поворачивается
+        if (pt.kind === 'snow' || pt.kind === 'glass') pt.angle += pt.vAngle * dtMult;   // снежинка лишь чуть поворачивается
         if (pt.isFeather) {
             pt.vy += 0.12 * dtMult;
             pt.vx *= Math.pow(0.97, dtMult);
@@ -1007,7 +1007,7 @@ function handleHit(cause = 'Сова врезалась в трубу', source) 
     AudioFX.playHit();
     Haptics.hit();
 
-    if (lives <= 1.5 && !tutorialSession) {
+    if (lives <= (source==='bottle'?1:1.5) && !tutorialSession) {
         lives = 0;
         updateLivesHUD();
         handleRunFailure(cause);

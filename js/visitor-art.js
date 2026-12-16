@@ -369,10 +369,10 @@ const visitorArt=(()=>{
             else helicopter(t,dx,dy);
         },size);
     }
-    function penguin(x,size,face,t,beat,paired=false,pose=null,type=0){
+    function penguin(x,size,face,t,beat,paired=false,pose=null,type=0,singer=0,voice=0){
         oval(x,-7,19*size,4,'#28599069');
         const tilt=cos(beat*PI)*face, step=.5-.5*cos(beat*2*PI);
-        const chat=paired?easeLocal((t-3.1)/.4)-easeLocal((t-6.1)/.45):0;
+        const chat=paired&&!singer?easeLocal((t-3.1)/.4)-easeLocal((t-6.1)/.45):0;
         const talk=chat*Math.max(0,sin(t*4))*Math.abs(sin(t*15));
         const wave=.5+.5*tilt, march=paired?0:easeLocal((t-4)/.6)-easeLocal((t-8)/.5);
         const bounce=pose?0:4*step*(1-chat);
@@ -386,7 +386,14 @@ const visitorArt=(()=>{
                     const a=pose?(s<0?pose.left:pose.right):
                         s===-1?.47+wave*(paired?.63:1.55)+chat*.48:inner+talk*.48;
                     at(s*12,-27+(pose?pose.dy:0),s,-s*a,()=>{
-                        shape('M-4 -1C0 -8 6 -4 7 6Q8 16 3 21C0 23 -4 12 -4 -1Z',grad(0,21,'#446396','#2f4979','#16213f'),ink,1.35);
+                        const plumage=ctx.createLinearGradient(-4,5,8,2);
+                        plumage.addColorStop(0,'#111d3b');
+                        plumage.addColorStop(.38,'#243d69');
+                        plumage.addColorStop(.8,'#486fa2');
+                        plumage.addColorStop(1,'#243858');
+                        shape('M-4 0C-4 -7 5 -7 7 2C9 10 7 17 3 21C1 23 0 20 -1 17Q-5 8 -4 0Z',plumage,ink,1.35);
+                        shape('M-3 1Q0 14 6 14Q5 18 2 21Q-2 17 -3 1','#12234b99');
+                        shape('M0 -4Q6 -4 6 7Q4 -1 0 -4','#8cb7dc');
                     },1);
                 }
             }
@@ -396,19 +403,54 @@ const visitorArt=(()=>{
             oval(2,-16,12,15,grad(-30,29,'#ffe7a4','#fff','#bedaef'));
             ctx.restore();
             if(pose)wings();
-            at(pose?-1:1,-39+(pose?pose.dy:2*tilt+talk*2),1,pose?pose.nod:tilt*.13,()=>{
+            if(singer){
+                const red=singer===1;
+                const cloth=grad(-28,12,...(red?['#ffb678','#f4514b','#982344']:['#91fff4','#25c2ce','#2063a0']));
+                ctx.save();ctx.translate(0,-3.3+1.6*tilt-voice*1.35);
+                shape('M-8 -24Q-10 -18 -14 -15L-8 -12Q-3 -18 -3 -23Z',cloth,ink,1.2);
+                shape('M-15 -28Q0 -20 15 -28L15 -22Q0 -14 -15 -22Z',cloth,ink,1.2);
+                shape('M-10 -18L-8 -17M-9 -24Q-5 -23 0 -23',null,'#fff2c7',1.25);
+                ctx.restore();
+            }
+            at(pose?-1:1,-39+(pose?pose.dy:2*tilt+talk*2)-voice*2,1,pose?pose.nod:tilt*.13,()=>{
                 const joy=pose?.joy??0, sorrow=pose?.down??0, anger=pose?1-joy-sorrow:0;
                 const gaze=pose?.gaze??0, turn=pose?cos(gaze)*(1-sorrow):.7;
                 const blink=pose&&t<3?0:easeLocal((sin(t*3.23)-.97)/.03)*(1-.9*joy);
                 // Силуэт хохолка и радужка отличают троих даже без аксессуаров.
                 const plumage=grad(-19,34,'#567db1','#243c6a','#101c38','#284875');
-                const crest=pose?'Q-6 -19 -10 -20Q-2 -22 3 -17Q6 -21 11 -20L7 -15':
+                const crest=pose?.tipsy?'Q3 -18 8 -15':pose?'Q-6 -19 -10 -20Q-2 -22 3 -17Q6 -21 11 -20L7 -15':
                     type===0?'Q-8 -22 -14 -21Q-4 -26 3 -18Q8 -20 11 -18L7 -15':
                     type===1?'Q-6 -20 -4 -24L0 -20Q1 -24 6 -26L5 -19Q9 -22 12 -21L7 -15':
                     'C-13 -23 5 -28 6 -20Q6 -17 2 -18Q5 -21 0 -21Q-3 -18 7 -15';
                 shape('M-16 5C-21 -10 -10 -18 -3 -16'+crest+'C21 -10 23 10 8 14Q-9 20 -16 5Z',plumage,ink,1.45);
                 shape('M-14 -6Q-12 -13 -4 -14Q-11 -10 -14 -6','#88b3dc');
-                shape(pose?'M-6 -19Q-1 -19 1 -16Z':type===0?'M-9 -21Q-3 -22 0 -17Z':
+                if(pose?.tipsy){
+                    // Project one continuous ridge from the facial notch back over the crown.
+                    at(1.7*turn,-5,turn>0?-1:1,0,()=>{
+                        const d=Math.abs(turn);
+                        ctx.beginPath();
+                        ctx.moveTo(0,0);
+                        // At zero yaw both sides meet in the same symmetric silhouette.
+                        ctx.bezierCurveTo(-4,-5,-5,-11,-4+d,-19);
+                        ctx.lineTo(-2+d,-16);
+                        ctx.lineTo(-2+6*d,-22);
+                        ctx.lineTo(-1+5*d,-19);
+                        ctx.lineTo(9*d,-24);
+                        ctx.lineTo(1+7*d,-19);
+                        ctx.lineTo(2+12*d,-22+d);
+                        ctx.lineTo(2+10*d,-16);
+                        ctx.lineTo(4+14*d,-19+2*d);
+                        ctx.bezierCurveTo(5+11*d,-11,4+4*d,-5,0,0);
+                        paint(grad(-24,24,'#ff7789','#ff2857','#da094c','#690839'),ink,1.15);
+                        ctx.beginPath();
+                        ctx.moveTo(0,-2);ctx.quadraticCurveTo(-3,-8,-3+d,-15);
+                        ctx.lineTo(3*d,-10);ctx.lineTo(3+8*d,-15);ctx.closePath();
+                        paint('#ad063d');
+                        ctx.beginPath();ctx.moveTo(-1+5*d,-17);ctx.lineTo(9*d,-21);
+                        ctx.lineTo(1+5*d,-17);ctx.lineTo(3*d,-12);
+                        paint('#ff8793');
+                    },1);
+                }else shape(pose?'M-6 -19Q-1 -19 1 -16Z':type===0?'M-9 -21Q-3 -22 0 -17Z':
                     type===1?'M1 -17Q1 -21 4 -23Z':'M-4 -18Q-5 -23 1 -23Q-3 -22 -4 -18','#88b3dc');
                 const iris=type===0?'#149aff':type===1?'#1bd778':'#ff9820';
                 at(1.7*turn,0,1,0,()=>{
@@ -416,7 +458,8 @@ const visitorArt=(()=>{
                         grad(-9,23,'#c7e4ff','#fff','#f8fbff','#b5d6f1'));
                     for(const s of [-1,1]){
                         oval(s*10,5,2.95,1.35+.4*joy,'#f9938d',null,0,-s*.2);
-                        const eyeHeight=1-.91*blink-.11*anger;
+                        if(pose?.tipsy)oval(s*10,5,4,2.4,'#ef6466bb');
+                        const eyeHeight=pose?.tipsy?(.55+.15*sin(t*4+s))*(1-.91*blink):1-.91*blink-.11*anger;
                         at(s*6.28+.89*turn,.65+(pose?sin(gaze):0)+sorrow,1,0,()=>{
                             oval(0,0,pose?3.8:4.35,pose?4.7:5,pose?grad(-4,9,'#070d26','#11224c','#4488b9'):grad(-5,10,'#23345a',iris,iris),ink,.85);
                             oval(0,-.55,pose?3:2.15,pose?3.55:2.72,'#080d20');
@@ -425,7 +468,7 @@ const visitorArt=(()=>{
                                 oval(1.45,1.18,.79,.79,'#c8f7ff');
                             }
                         },eyeHeight);
-                        if(pose){
+                        if(pose && !pose.tipsy){
                             // Сердитый излом брови мягко расправляется при попадании.
                             at(s*6.75,-6.4+1.9*anger-.53*joy,s,s*(.42*sorrow-.54*anger),()=>{
                                 shape('M-5 0Q-4 -3 1 -2L6 -1Q2 -.5 -2 1Q-5 2 -5 0Z',ink,'#a6cbeb',.66);
@@ -435,7 +478,8 @@ const visitorArt=(()=>{
                     // Нижняя створка клюва движется вокруг основания, без отдельного рта.
                     at(0,5.6,1,0,()=>{
                         shape('M-4.8 0L0 1L4.8 0Q1 7 0 6Q-2 6 -4.8 0Z','#e47121','#582837',1.1);
-                    },.62+.23*joy+.33*talk);
+                    },.62+.23*joy+.33*talk+.74*voice);
+                    if(voice>.04)oval(0,7.5+voice,3.55,2.7*voice,'#511b35');
                     shape('M-5.6 5.6Q0 -.45 5.6 5.6Q3.5 7.3 0 8.55Q-3.5 7.3 -5.6 5.6Z',
                         grad(2,7,'#fff69c','#ffbe3c','#ff8326'),'#502736',1.05);
                     oval(-1.3,4.8,1.42,.65,'#fffad1',null,0,-.36);
@@ -455,15 +499,59 @@ const visitorArt=(()=>{
         }
         const point=flight.hazard.plan.find(p=>!p.done && p.at<=flight.question);
         const roll=Math.random();
-        const role=point?'bully':roll<.32?'seal':roll<.38?'empty':
+        // Reuse a scheduled snowball slot, including existing saved plans. Other soloists only sing.
+        const tipsy=point ? point.kind==='snow' && point===flight.hazard.plan[3] : roll>=.38 && roll<.42;
+        const role=tipsy?'tipsy':point?'bully':roll<.32?'seal':roll<.38?'empty':
             ['solo','pair','group'][Math.floor(Math.random()*3)];
-        const near=role==='bully'||Math.random()<.58;
-        const kind=point?point.kind:
+        const near=tipsy||role==='bully'||Math.random()<.58;
+        const kind=point?(tipsy?'bottle':point.kind):
             role==='seal'&&near&&Math.random()<.72?(Math.random()<.12?'gold':'fish'):null;
-        return {role,kind,point,near,shape:lakeIndex%3,dir:role==='seal'||Math.random()<.5?-1:1,
+        const duet=role==='pair' && Math.random()<.2;
+        return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:role==='seal'||Math.random()<.5?-1:1,
             feint:Math.random()<.32, wave:!near&&Math.random()<.26};
     }
+    // The music scheduler calls this ahead of playback. Use the same audio clock for both beaks.
+    function sing(step,start,duration){
+        const scene=lakeScene;
+        const solo=scene?.role==='tipsy';
+        if((!scene?.duet && !solo) || !gameActive || flightHeld || deathFreeze || quizActive() || tutorialSession || document.hidden ||
+            lakeTime<(solo?2.8:3.6) || lakeTime>(solo&&scene.kind?4.7:8.2) || start<AudioFX.ctx.currentTime)return 0;
+        if(solo)start+=.56*duration;
+        const notes=scene.notes??=[];
+        if(notes.length>=4 || (notes.length && start-notes[notes.length-1].start<duration*(solo?2:1.5)))return 0;
+        if(!notes.length && step%2)return 0;
+        const singer=solo?3:notes.length<2?1:2;
+        notes.push({singer,start,length:duration*1.35});
+        return singer;
+    }
+    function beak(scene,singer){
+        if(!scene.notes || AudioFX.isMusicMuted || !AudioFX.musicVolume)return 0;
+        for(const note of scene.notes){
+            if(note.singer!==singer)continue;
+            const p=(AudioFX.ctx.currentTime-note.start)/note.length;
+            if(p>=0 && p<1)return Math.min(1,p*6,(1-p)*2.5);
+        }
+        return 0;
+    }
+    // Each shelf shares its front edge with the submerged face.
+    const shelves=[
+        ['M-69 -3L-50 -14L22 -17L66 -8','L42 -2L-32 0','L60 9L43 14L-35 15L-61 11','M-46 -7L-24 -13L19 -14L36 -11L-26 -6Z'],
+        ['M-56 -5L-47 -13L-23 -17L36 -15L55 -6','L38 0L5 1L-39 -1','L51 13L37 18L8 20L-36 17L-52 12','M-44 -9L-22 -15L24 -13L44 -8L21 -6L-23 -5Z'],
+        ['M-77 -1L-62 -11L-42 -12L-33 -18L14 -16L43 -13L73 -5','L43 -2L-12 0L-47 0','L64 8L42 11L-46 11L-68 10','M-61 -6L-38 -10L-31 -15L11 -14L-14 -7ZM21 -12L44 -10L57 -6L39 -5Z'],
+        ['M-66 -5L-55 -13L-18 -16L34 -14L45 -21L61 -16L68 -4','L48 0L-18 2L-46 -1','L61 14L46 17L-17 19L-44 15L-56 13','M-46 -7L-29 -14L30 -12L21 -6L-9 -4ZM35 -11L46 -19L54 -16L43 -11Z'],
+        ['M-71 -7L-60 -19L-42 -23L-27 -15L22 -13L57 -6','L29 0L-25 1L-56 -1','L49 10L29 14L-25 16L-51 13L-58 12','M-65 -9L-56 -18L-43 -21L-30 -14L-47 -13ZM-36 -8L-15 -13L27 -10L14 -6Z'],
+        ['M-70 -4L-45 -15L-7 -16L10 -20L55 -14L75 -4','L47 0L25 1L-39 0','L70 9L47 13L25 15L-38 14L-60 11','M-50 -8L-41 -13L-15 -13L-6 -9ZM-1 -13L12 -18L51 -12L63 -7L26 -7Z']
+    ].map(([back,edge,bottom,snow])=>{
+        const right=back.slice(back.lastIndexOf('L')+1);
+        const left=back.slice(1,back.indexOf('L'));
+        const front=edge.split('L').slice(1),base=bottom.split('L').slice(1);
+        const west='M'+left+'L'+front.at(-1)+'L'+base.at(-2)+'L'+base.at(-1)+'Z';
+        const east='M'+right+'L'+front[0]+'L'+base[1]+'L'+base[0]+'Z';
+        return {west,east,wall:back+bottom+'Z',top:back+edge+'Z',snow,rim:'M'+right+edge+'L'+back.slice(1,back.indexOf('L'))};
+    });
+    let firstShelf=0;
     function resetLake(){
+        firstShelf=(firstShelf+1+Math.floor(Math.random()*(shelves.length-1)))%shelves.length;
         lakeTime=lakeIndex=0;
         lakeScene=null;
     }
@@ -475,7 +563,7 @@ const visitorArt=(()=>{
         // Между берегом и панелью на коротком экране остаётся узкая полоса воды.
         const limit=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height)-7*k;
         const y=Math.min(height*(.768+.045*depth),limit)+sin(2*t)*2*k-northLift();
-        return {x,y,k,angle:.025*sin(t*2)};
+        return {x,y,k,angle:.009*sin(t*2)};
     }
     function bullyPose(scene,t){
         const age=t-(scene.resultTime??t);
@@ -485,17 +573,20 @@ const visitorArt=(()=>{
         const jump=u=>u>0&&u<1?4*u*(1-u):0;
         const cheer=joy*(jump((age-.15)/.48)+.72*jump((age-.82)/.43));
         const compress=joy*(jump(age/.15)+jump((age-.63)/.19)+.7*jump((age-1.25)/.17));
-        const scoop=easeLocal((t-2.4)/.55)-easeLocal((t-3.54)/.62);
+        const tipsy=scene.role==='tipsy';
+        const scoop=tipsy?0:easeLocal((t-2.4)/.55)-easeLocal((t-3.54)/.62);
         const feint=scene.feint?easeLocal((t-4.39)/.26)-easeLocal((t-4.65)/.35):0;
         const load=easeLocal((t-3.68)/.7)-easeLocal((t-5.26)/.28);
         const throwArm=easeLocal((t-5.27)/.26)-easeLocal((t-5.55)/.52);
         const pack=scoop*sin(22*t), flap=joy*(.64+.24*sin(9*age)+1.2*cheer);
         const base=floe(scene,t);
-        return {gaze:Math.atan2(owl.y-base.y+47*base.k,owl.x-base.x),
-            y:-8-12*cheer, lean:.2*load-.17*feint-.27*throwArm+.16*joy*sin(7*age)-.08*down,
-            dy:11*scoop+7*down+4*compress, nod:.24*down+.12*scoop+.12*load-.08*throwArm-.1*joy*sin(7*age),
-            left:.36-1.11*scoop+.15*pack+1.23*load+.87*feint+2.16*throwArm+flap-.38*down,
-            right:.43-1.18*scoop-.15*pack+.58*throwArm+flap-.38*down,
+        const sway=tipsy?.25*sin(t*3.6)+.09*sin(t*5.2):0;
+        const aim=tipsy&&!scene.kind?0:1;
+        return {tipsy,gaze:Math.atan2(owl.y-base.y+47*base.k,owl.x-base.x),
+            y:-8-12*cheer, lean:sway+aim*(.2*load-.17*feint-.27*throwArm)+.16*joy*sin(7*age)-.08*down,
+            dy:11*scoop+7*down+4*compress, nod:-sway*.65+.24*down+.12*scoop+.12*load-.08*throwArm-.1*joy*sin(7*age),
+            left:tipsy?1.14+.15*sin(t*4.3)+aim*(.87*load+.64*throwArm):.36-1.11*scoop+.15*pack+1.23*load+.87*feint+2.16*throwArm+flap-.38*down,
+            right:.43-1.18*scoop-.15*pack+aim*.58*throwArm+sway+flap-.38*down,
             joy,down};
     }
     function sealFin(t){
@@ -513,7 +604,7 @@ const visitorArt=(()=>{
         const {y,lean,dy,left}=bullyPose(scene,t);
         const hx=-12-3*cos(left)-21*sin(left),hy=dy-27-3*sin(left)+21*cos(left);
         return {x:hx*cos(lean)-hy*sin(lean),y:y+hx*sin(lean)+hy*cos(lean),
-            angle:lean+left*.54,scale:.85*easeLocal((t-2.85)/(scene.kind==='snow'?.87:.42))};
+            angle:scene.role==='tipsy'?lean+.25*sin(4*t):lean+left*.54,scale:scene.role==='tipsy'?.88:.85*easeLocal((t-2.85)/(scene.kind==='snow'?.87:.42))};
     }
     // Если замах придётся на ворота, чуть растягиваем подготовку до просвета.
     function releasePace(scene,speed){
@@ -561,38 +652,45 @@ const visitorArt=(()=>{
         if(!menu&&!lakeScene)return;
         const index=menu?Math.floor(routeClock/12):lakeIndex;
         const scene=menu?{role:['pair','seal','group','solo','seal'][index%5],
-            dir:-1,near:index%3===0,shape:index%3,wave:index%5===4}:lakeScene;
+            dir:-1,near:index%3===0,shape:index%shelves.length,wave:index%5===4}:lakeScene;
         const t=menu?routeClock%12:lakeTime,visit=scene.shape;
         const {x,y,k,angle}=floe(scene,t,index);
         at(x,y,k,0,()=>{
-            for(let i=0;i<3;i++)oval(0,4+i*4,68+i*10+sin(2*t+i)*4,5+i*2,null,'#8bdafa55',1.2);
+            for(let i=0;i<3;i++)oval(0,1+i*.7,67+i*10+sin(2*t+i)*3,5+i*2.6,null,'#8bdafa48',.95);
             at(0,0,1,angle,()=>{
-                const ice=grad(-16,25,'#f1ffff','#99dbff','#367abb');
-                if(visit%3===0){
-                    shape('M-67 -4L-48 -14L29 -16L65 -8L59 3L43 8L-35 9L-61 5Z',ice,'#438ebe');
-                    shape('M-67 -4L-48 -14L29 -16L65 -8L42 -2L-32 0Z','#d4f5ff');
-                }else if(visit%3===1){
-                    shape('M-57 -6L-28 -16L29 -15L52 -9L59 -3L48 7L6 10L-46 6Z',ice,'#438ebe');
-                    shape('M-57 -6L-28 -16L29 -15L52 -9L59 -3L18 0L-34 -1Z','#d4f5ff');
-                }else{
-                    shape('M-72 -2L-45 -15L14 -17L46 -12L61 -5L52 7L-29 10L-36 6L-61 7Z',ice,'#438ebe');
-                    shape('M-72 -2L-45 -15L14 -17L46 -12L61 -5L3 1L-32 -2L-38 1Z','#d4f5ff');
-                }
-                shape('M-46 -7L-24 -13L19 -14L36 -11L-26 -6Z','#fff');
-                shape('M-35 0L-21 1L-30 8M23 -1L31 -1L26 7','#67adce');
+                ctx.save();
+                ctx.translate(0,-2.8);
+                ctx.scale(1,.59);
+                const ice=grad(-4,22,'#95d4f4','#599fd3','#204f89');
+                const shelf=shelves[visit];
+                shape(shelf.wall,ice,'#438ebe');
+                ctx.clip(paths.get(shelf.wall));
+                shape(shelf.west,'#143e755e');
+                shape(shelf.east,'#a6efff55');
+                shape(shelf.top,'#d4f5ff');
+                shape(shelf.snow,'#fff');
+                shape(shelf.rim,null,'#b9ecff',1.2);
+                ctx.restore();
                 if(scene.role==='seal'){
                     // Сначала показываем свободную льдину. Шкала прежнего
                     // жонглирования растянута между приземлением и нырком.
                     const phase=t<3.35?5.04+(t-3.35)*1.6:
                         t<8.3?5.04+(t-3.35)*5.7/4.95:10.74+(t-8.3)*1.35;
                     seal(t,phase,scene,index);
+                }else if(scene.role==='tipsy'){
+                    penguin(0,1,1,t,0,false,bullyPose(scene,t),2,0,beak(scene,3));
+                    if(!scene.released){
+                        const h=held(scene,t);
+                        NorthShots.draw(ctx,'bottle',h.x,h.y,h.angle,h.scale);
+                    }
                 }else if(scene.role==='bully'){
                     penguin(0,1,1,t,null,false,bullyPose(scene,t));
                 }else if(scene.role!=='empty'){
                     const beat=scene.beat??t*1.82;
                     if(scene.role==='pair'){
-                        penguin(-26,1,1,t,beat,true,null,index%3);
-                        penguin(26,.8,-1,t+.85,beat,true,null,(index+1)%3);
+                        const duet=scene.duet;
+                        penguin(-26,1,1,t,beat,true,null,index%3,duet?1:0,beak(scene,1));
+                        penguin(26,duet?1:.8,-1,t+.85,beat,true,null,(index+1)%3,duet?2:0,beak(scene,2));
                     }else if(scene.role==='group'){
                         // Ласты высокого пингвина проходят за головами соседей.
                         penguin(0,.92,1,t+1,beat,true,null,1);
@@ -600,7 +698,7 @@ const visitorArt=(()=>{
                         penguin(41,.73,-1,t+.47,beat,true,null,2);
                     }else penguin(0,1.05,1,t,beat,false,null,index%3);
                 }
-                if(scene.kind&&!scene.released&&t<releaseTime+.25){
+                if(scene.role!=='tipsy'&&scene.kind&&!scene.released&&t<releaseTime+.25){
                     const h=held(scene,t);
                     if(t>releaseTime)h.scale*=1-easeLocal((t-releaseTime)/.25);
                     if(h.scale>.01)NorthShots.draw(ctx,scene.kind,h.x,h.y,h.angle,h.scale);
@@ -702,5 +800,5 @@ const visitorArt=(()=>{
             }
     }
     function easeLocal(v){v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
-    return {sky,repair,scarab,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand};
+    return {sing,sky,repair,scarab,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand};
 })();

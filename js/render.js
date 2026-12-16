@@ -62,7 +62,12 @@ function drawParticleList(list) {
             ctx.globalAlpha = 1;
             return;
         }
-        if (pt.isRing) {
+        if (pt.kind==='glass') {
+            ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(pt.angle);
+            ctx.globalAlpha=pt.alpha;ctx.fillStyle=pt.color;
+            ctx.beginPath();ctx.moveTo(-1,-3);ctx.lineTo(1,-2);ctx.lineTo(.4,4);ctx.fill();
+            ctx.restore();
+        } else if (pt.isRing) {
             ctx.save();
             ctx.globalAlpha = Math.max(0, pt.alpha);
             ctx.strokeStyle = pt.color;
@@ -425,6 +430,7 @@ function holdFlight(on) {
     lastTime = 0;
     if (on) {
         routeEffects.hideIceHint();
+        AudioFX.stopSingers();
         heldAt = performance.now();
         renderCollectionHUD();
     }
@@ -474,9 +480,9 @@ function gameLoop(timestamp) {
     }
     // Не привязываем расход энергии к максимальной герцовке телефона.
     // Движение и таймеры по-прежнему используют весь интервал между кадрами.
-    const minStep=menu ? 29 : touchDisplay ? 14.5 : 0;
+    const minStep=menu || window.__bootIdle ? 29 : touchDisplay || window.__booting ? 14.5 : 0;
     if (lastTime && !covered && !backdropHeld && !canvas.__resized &&
-        !tutorialSession && !window.__booting && timestamp-lastTime<minStep) {
+        !tutorialSession && timestamp-lastTime<minStep) {
         requestAnimationFrame(gameLoop);
         return;
     }
@@ -516,7 +522,7 @@ function gameLoop(timestamp) {
     if (tutorialSession?.lesson) dtMult *= tutorialSession.lesson.timeScale(dt);
     // Автоматическое облегчение графики на слабых телефонах: если кадры стабильно долгие, снижаем качество на ступень.
     // Скорость игры от этого не меняется (она считается по реальному времени кадра).
-    if (gameActive && !document.hidden && rawDt > 0 && rawDt < 250) {
+    if (gameActive && !document.hidden && rawDt > 0) {
         const sample=Math.min(60,rawDt);
         perfAvgDt+=(sample-perfAvgDt)*Math.min(.2,sample/360);
         if(perfCooldownMs>0) perfCooldownMs-=sample;

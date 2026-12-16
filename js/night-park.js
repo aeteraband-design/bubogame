@@ -252,6 +252,7 @@ function draw(g,w,h,preview=false){
  const menu=!preview&&!gameActive&&!sceneMenu.classList.contains("hidden")
  const scale=h/736
  const k=preview?1:routeDetail(span,736)
+ if(!preview && cache?.k>k)cache={k,c:reducePanorama(cache.c,span*k,460*k)}
  if(!cache||cache.k!==k){
     const c=document.createElement('canvas')
     c.width=span*k;c.height=460*k

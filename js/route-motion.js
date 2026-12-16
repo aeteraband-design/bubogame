@@ -26,61 +26,53 @@ const routeMotion=(()=>{
         ctx.globalAlpha=opacity*a;
         ctx.drawImage(c,x-w,y-h,w*2,h*2);
     }
-    // Два разных полога: светлые складки движутся поперёк более медленной фиолетовой волны.
-    // Мелкие вертикальные лучи уже нарисованы в текстуре, на кадр — два прохода.
-    function curtain(back){
-        return sprite(back?'veil':'arc',2000,510,(g,w,h)=>{
-            const rng=cityRng(back?763:1208);
-            for(let x=0;x<w;x++){
-                const v=tau*x/w;
-                const y=back ? 131+26*cos(2*v)+21*sin(v*4+1.3)+13*cos(7*v) :
-                    140+33*cos(v*3)+23*sin(v*5)+6*sin(v*11+.5);
-                const len=back?123+23*sin(4*v):133+14*cos(23*v)+12*rng();
-                const f=g.createLinearGradient(0,(y-len)*2,0,(y+31)*2);
-                f.addColorStop(0,'#5D6EFF00');
-                f.addColorStop(.36,back?'#8071FF39':'#3399E21B');
-                f.addColorStop(.69,back?'#B494FF8E':'#31E3D583');
-                f.addColorStop(.8,back?'#BDACFF76':'#6AFFCEA5');
-                f.addColorStop(.87,back?'#627AFF3B':'#4CDFBD55');
-                f.addColorStop(1,'#44E5BE00');
-                g.globalAlpha=.54+.17*sin(11*v)+.07*sin(55*v)+.045*sin(183*v)+.15*rng();
-                g.fillStyle=f;g.fillRect(x,0,1,h);
-            }
-        });
-    }
+
+    // Compose narrow beams offscreen. Only two screen blends touch the game canvas.
+    const curtains=[];
     function aurora(){
         const k=ctx.globalAlpha,time=routeClock,unit=height/540;
-        const level=getDifficultyIndex();
-        const p=level/(ROUND_GOAL-1);
+        const level=getDifficultyIndex(), span=width/unit;
+        const low=gfxQuality==='low',high=gfxQuality==='high';
+        const w=Math.min(1536,Math.ceil(span*(low ? .8 : high ? 1.9 : 1.35)));
+        const h=236, tick=Math.floor(time*(low?15:high?30:24));
         ctx.save();ctx.scale(unit,unit);
         ctx.globalCompositeOperation='screen';
+        ctx.globalAlpha=Math.min(1,k/.4);
         for(let i=1;i>=0;i--){
-            const key='aurora'+level+'-'+i;
-            const beam=sprite(key,24,360,(g,w,h)=>{
-                const f=g.createLinearGradient(0,0,0,h);
-                const colors=i?['#8556FC','#B167FF','#F189FF','#DD70FF','#C756FF','#FF467C','#FF364D']:['#54FFB3','#59FBD5','#6EFBE7','#6EFFD2','#70FFC0','#90FFC7','#97FFF2'];
-                f.addColorStop(0,'#1D285500');f.addColorStop(.33,(level>=5?'#FC2E58':i?'#735FFF':'#148CC4')+'33');
-                f.addColorStop(.67,colors[level]+'AA');f.addColorStop(.83,colors[level]+'F5');
-                f.addColorStop(.86,!i&&level>=2?'#FF79E8BE':colors[level]+'BE');
-                f.addColorStop(.91,colors[level]+'32');f.addColorStop(1,'#12368800');
-                g.fillStyle=f;g.fillRect(0,0,w,h);
-            });
-            // Целое число пикселей на луч убирает вертикальные швы между полосами.
-            const scale=Math.abs(ctx.getTransform().a)||1;
-            const dx=Math.max(1,Math.round(.48*scale))/scale;
-            for(let j=0;j*dx<width/unit;j++){
-                const x=j*dx;
-                const a=(x+cityOffset*.045/unit)/68+time*(i?-.09:.12)+i*3.1;
-                const f=a+(.28+p*.38)*sin(a*1.65+time*.33)+.14*sin(a*3.6-time*.29);
-                const y=(i?101:144)+(17+p*17)*cos(f*1.15)+14*sin(2*f+.6)+p*7*cos(4*f);
-                const l=(i?154:129)+19*cos(a*3)+8*sin(12*a)+p*17;
-                const power=(.77+.22*sin(a*3.4+time*.54))*(.86+.06*cos(45*a+7*sin(4*a))+.046*sin(139*a)+.047*cos(a*187));
-                ctx.globalAlpha=Math.min(1,k*power*(i?1.52:1.9));
-
-                ctx.drawImage(beam,x,y-l*.84,dx,l);
+            const c=curtains[i]??=document.createElement('canvas');
+            if(c.width!==w||c.height!==h){c.width=w;c.height=h;c.tick=null}
+            if(c.tick!==tick||c.level!==level||c.span!==span){
+                const g=c.getContext('2d');
+                g.clearRect(0,0,w,h);
+                paintCurtain(g,i,level,time,unit,span/w,w);
+                c.tick=tick;c.level=level;c.span=span;
             }
+            ctx.drawImage(c,0,0,span,h);
         }
         ctx.restore();
+    }
+    function paintCurtain(layer,i,level,time,unit,dx,w){
+        const p=level/(ROUND_GOAL-1);
+        const key='aurora'+level+'-'+i;
+        const beam=sprite(key,24,360,(g,w,h)=>{
+            const f=g.createLinearGradient(0,0,0,h);
+            const colors=i?['#8556FC','#B167FF','#F189FF','#DD70FF','#C756FF','#FF467C','#FF364D']:['#54FFB3','#59FBD5','#6EFBE7','#6EFFD2','#70FFC0','#90FFC7','#97FFF2'];
+            f.addColorStop(0,'#1D285500');f.addColorStop(.33,(level>=5?'#FC2E58':i?'#735FFF':'#148CC4')+'33');
+            f.addColorStop(.67,colors[level]+'AA');f.addColorStop(.83,colors[level]+'F5');
+            f.addColorStop(.86,!i&&level>=2?'#FF79E8BE':colors[level]+'BE');
+            f.addColorStop(.91,colors[level]+'32');f.addColorStop(1,'#12368800');
+            g.fillStyle=f;g.fillRect(0,0,w,h);
+        });
+        for(let j=0;j<w;j++){
+            const x=j*dx;
+            const a=(x+cityOffset*.045/unit)/68+time*(i?-.09:.12)+i*3.1;
+            const f=a+(.28+p*.38)*sin(a*1.65+time*.33)+.14*sin(a*3.6-time*.29);
+            const y=(i?101:144)+(17+p*17)*cos(f*1.15)+14*sin(2*f+.6)+p*7*cos(4*f);
+            const l=(i?154:129)+19*cos(a*3)+8*sin(12*a)+p*17;
+            const power=(.77+.22*sin(a*3.4+time*.54))*(.86+.06*cos(45*a+7*sin(4*a))+.046*sin(139*a)+.047*cos(a*187));
+            layer.globalAlpha=Math.min(1,.4*power*(i?1.52:1.9));
+            layer.drawImage(beam,j,y-l*.84,1,l);
+        }
     }
     function frame(id,off,unit) {
         t=routeClock;

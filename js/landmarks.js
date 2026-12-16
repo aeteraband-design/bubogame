@@ -162,9 +162,15 @@ function nightPanorama(id, small=false, span=1000) {
     const packed=id==='desert' && !small && span===2000;
     const k=small ? 1 : routeDetail(packed?1000:span,660);
     if (!small && activeNight?.id===id && activeNight.span===span && activeNight.k===k) return activeNight.canvas;
+    const w=(packed?1000:span)*k, h=Math.round((packed?2*DESERT_DEPTH:NIGHT_BOTTOM-NIGHT_TOP)*k);
+    if(!small && activeNight?.id===id && activeNight.span===span && activeNight.k>k){
+        activeNight.canvas=reducePanorama(activeNight.canvas,w,h);
+        activeNight.k=k;
+        return activeNight.canvas;
+    }
     const sc=NIGHT_SCENES[id], {rim,light,bank}=sc;
     const c=document.createElement('canvas'), lights=[], palms=[], riverLights=[];
-    c.width=(packed?1000:span)*k; c.height=Math.round((packed?2*DESERT_DEPTH:NIGHT_BOTTOM-NIGHT_TOP)*k);
+    c.width=w; c.height=h;
     // Для густого леса собираем статичный слой в памяти, чтобы при смене размера не пропадали части рисунка.
     const g=c.getContext('2d',id==='forest'?{willReadFrequently:true}:undefined);
     g.scale(k,k); if(!packed)g.translate(0,-NIGHT_TOP);
