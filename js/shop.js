@@ -210,7 +210,7 @@ function renderAttemptExit() {
 #shWin #shGrid .sh-it .sh-buy:has(.sh-sale){gap:clamp(4px,1.4vw,7px);font-size:clamp(13px,3.7vw,15px);white-space:nowrap;letter-spacing:0;padding-inline:0}
 #shWin .sh-sale{padding:4px clamp(4px,1.5vw,7px);border-radius:6px;color:white;background:linear-gradient(115deg,#ff4b78,#f44527);box-shadow:0 2px 6px #fb354b4a,inset 0 1px #ffffff42;font:900 clamp(11px,3.1vw,13px)/1 Onest,sans-serif}
 #shWin .sh-buy s{font:800 clamp(11px,3.1vw,13px) Onest,sans-serif;opacity:.76}
-#shopModal #shWin .sh-title .sh-arrival{box-sizing:border-box;display:flex;align-items:center;gap:8px;margin:10px 0 0;width:100%;padding:8px 12.25px 8px 13px;border:1px solid #ffc96a42;border-radius:12px;background:linear-gradient(100deg,#ffc04a0c,#ffb8451a);font-weight:700;color:#fff0d6;white-space:nowrap}
+#shopModal #shWin .sh-title .sh-arrival{box-sizing:border-box;display:flex;align-items:center;gap:8px;margin:12px 0 0;width:100%;padding:8px 12.25px 8px 13px;border:1px solid #ffc96a42;border-radius:12px;background:linear-gradient(100deg,#ffc04a0c,#ffb8451a);font-weight:700;color:#fff0d6;white-space:nowrap}
 #shWin .sh-arrival i{font-size:14px;color:#ffbe52}
 #shWin .sh-arrival .sh-caption{transform:translateY(-.5px)}
 #shWin .sh-arrival time{margin-left:auto;display:flex;align-items:center;gap:2px;font-size:17px;color:#ffbf54;font-weight:900;line-height:1.15}
