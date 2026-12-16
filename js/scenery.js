@@ -164,12 +164,12 @@ function fwMix(hex, t) {   // смешивает цвет с белым (t = 0..
 function launchFireworkShow(levelColor, count) {
     // count — сколько фейерверков: по номеру тура, от 1 до 7
     const base = levelColor || '#FFD166';
-    const palette = [[fwMix(base, 0), fwMix(base, 0.1)], [fwMix(base, 0.03), fwMix(base, 0.12)], [fwMix(base, 0.02), fwMix(base, 0.08)]];   // цвет уровня, почти без белого
+    const palette=[base,'#39CFFF','#FF67C4','#FFCB43','#A58AFF','#36E7BE','#FF8056'];
     const n = Math.max(1, count || 3);
     for (let i = 0; i < n; i++) {
-        const p = palette[i % palette.length];
+        const color=palette[i%palette.length];
         const slot = (i + 0.5) / n;   // равномерно по ширине экрана, чтобы залпы не слипались
-        const delay=i*(12+Math.random()*12);
+        const delay=i*18;
         const x=width*(.1+.8*slot)+(Math.random()-.5)*24;
         const h=Math.random(), speed=4.6+Math.random()*1.2;
         // Оставляем прежнее время полёта. В игре залп раскрывается в просвете над кронами.
@@ -178,7 +178,7 @@ function launchFireworkShow(levelColor, count) {
             stage:'rocket',delay, flight:gameActive,
             x:gameActive ? Math.max(width*.21,Math.min(width*.79,x)) : x, y:height*.98, px:0, py:0,
             targetY:height*target, vy:-speed*(.98-target)/(.98-oldY),
-            color: p[0], light: p[1], flash: 0,
+            color:fwMix(color,0), light:fwMix(color,.12), flash: 0,
             sparks: []
         });
     }
@@ -215,7 +215,7 @@ function fwFlashSprite(col) {
     g.fillStyle = w; g.fillRect(0, 0, S, S);
     return (fwFlashCache[col] = c);
 }
-function updateDrawFireworks() {
+function updateDrawFireworks(originY) {
     if (!fireworks.length) return;
     ctx.save();
     for (let i = fireworks.length - 1; i >= 0; i--) {
@@ -223,6 +223,10 @@ function updateDrawFireworks() {
         if(!f.flight)f.x -= 0.25 * dtMult;
         if (f.delay > 0) { f.delay -= dtMult; continue; }
         if (f.stage === 'rocket') {
+            if(originY!=null && !f.started){
+                f.y=originY;
+                f.started=true;
+            }
             const oy = f.y;
             f.y += f.vy * dtMult;
             // светящийся хвост ракеты
@@ -232,7 +236,7 @@ function updateDrawFireworks() {
                 f.stage = 'burst'; f.flash = 1;
                 f.glit = [];
                 // три круга искр с разной скоростью + случайные искры — получается полный шар, а не кольцо
-                const rings = [[22, 2.9, f.color], [14, 1.9, f.light], [8, 1.0, f.color], [10, -1, f.light]];
+                const rings = gfxQuality==="low" || fireworks.length>3 ? [[14,2.9,f.color],[9,1.9,f.light],[6,1,f.color]] : [[22, 2.9, f.color], [14, 1.9, f.light], [8, 1.0, f.color], [10, -1, f.light]];
                 rings.forEach(([cnt, spd, col]) => {
                     for (let k = 0; k < cnt; k++) {
                         const a = (k / cnt) * Math.PI * 2 + Math.random() * 0.25;
@@ -256,10 +260,10 @@ function updateDrawFireworks() {
             ctx.lineCap = 'round';
             ctx.globalCompositeOperation = 'lighter';   // искры складываются в яркое свечение
 
+            const dr = Math.pow(0.974, dtMult);
             for (const s of f.sparks) {
                 if (s.life <= 0) continue;
                 alive = true;
-                const dr = Math.pow(0.974, dtMult);
                 s.vx *= dr; s.vy = s.vy * dr + 0.004 * dtMult;   // искры летят в стороны, почти не падая
                 s.x += s.vx * dtMult - 0.25 * dtMult; s.y += s.vy * dtMult;
                 s.life -= s.dec * dtMult;
@@ -456,9 +460,8 @@ function drawCity() {
         // У панорам уже есть своя застройка и вода. Не строим поверх них
         // старый город и не тратим кадр на подсветку невидимых окон.
         if (citySprites?.length) { citySprites=[]; citySpritesKey=''; }
-        updateDrawFireworks();
         if (i===2) drawRouteSky(true);
-        else drawRouteLandmark(i);
+        else {updateDrawFireworks();drawRouteLandmark(i);}
         shadeRouteBackground(ctx,i,width,height,stormCover);
         return;
     }

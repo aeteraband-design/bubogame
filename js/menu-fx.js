@@ -9,6 +9,7 @@ function menuFxSchedule(minS, maxS) { MFX.next = performance.now() + (minS + Mat
 
 // вошли в меню из игры: эффекты паузы — в сторону, меню начинает с чистого листа
 function menuFxEnter(keep) {
+    fireworks.length=0;
     try {
         MFX.stash = { waterTime, waterStreams, crystalTime, crystals, crystalRedK, wetT: WATERFX.wetT };
         waterTime = 0; waterStreams = []; crystalTime = 0; crystals = []; crystalRedK = 0;

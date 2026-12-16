@@ -63,10 +63,12 @@ function cityPicture(index, preview=false, mountains=false) {
     if(cached?.width===1000*k) return cached;
     if(index===2 && mountains && cached?.width>1000*k){
         const layer=reducePanorama(cached,1000*k,(540-NORTH_TOP)*k);
+        layer.trees=reducePanorama(cached.trees,1000*k,80*k);
         cityPictures.set(key,layer);
         return layer;
     }
-    const c = document.createElement('canvas'), g = c.getContext('2d',index===2?{willReadFrequently:true}:undefined);
+    const c = document.createElement('canvas');
+    let g = c.getContext('2d',index===2?{willReadFrequently:true}:undefined);
     c.width=1000*k;c.height=(540-(mountains?NORTH_TOP:0))*k;
     if(mountains){g.scale(k,k);g.translate(0,-NORTH_TOP)}
     const random = cityRng(658 + index * 121), north = index===2, port = index===1;
@@ -149,6 +151,14 @@ function cityPicture(index, preview=false, mountains=false) {
             }
         }
         // Два плана елового леса, тёплые окна у озера. Рисуем только при сборке снимка.
+        // Keep only the treeline for occluding rockets above the cabins.
+        const panorama=g;
+        if(mountains){
+            const trees=c.trees=document.createElement('canvas');
+            trees.width=1000*k;trees.height=80*k;
+            g=trees.getContext('2d');
+            g.scale(k,k);g.translate(0,-320);
+        }
         const forest=cityRng(7212);
         for(let band=0;band<2;band++) {
             const ground=374+band*14;
@@ -166,6 +176,10 @@ function cityPicture(index, preview=false, mountains=false) {
                 if(x<h*.3)tree(x+1000);
                 if(x+h*.3>1000)tree(x-1000);
             }
+        }
+        if(mountains){
+            g=panorama;
+            g.drawImage(c.trees,0,320,1000,80);
         }
         rect(0,390,1000,150,gradient(393,147,'#0D2B47','#0B1935','#0A1531'));
         for(let j=0;j<(preview?680:240);j++)rect(forest()*990,394+forest()*135,1+forest()*8,.6,'#75F8DD1A');
@@ -301,7 +315,10 @@ function drawRouteSky(mountains=false) {
         ctx.globalAlpha=.8*(1-.82*stormCover);
         ctx.fillStyle=portGradient;
         ctx.fillRect(0,0,width,height);
-        if(i===2){ctx.globalAlpha*=.50;routeMotion.aurora()}
+        if(i===2 && stormCover<.72){
+            ctx.globalAlpha*=.5*(1-stormSmooth(.08,.72,stormCover));
+            routeMotion.aurora();
+        }
         ctx.restore();
         return;
     }
@@ -314,7 +331,19 @@ function drawRouteSky(mountains=false) {
         ctx.fillStyle='#0A1531';
         ctx.fillRect(0,unit*540-lift-1,width,height-unit*540+lift+1);
     }
-    tileRouteLayer(cityPicture(i,false,true),off,w,unit*NORTH_TOP-lift,unit*(540-NORTH_TOP));
+    const panorama=cityPicture(i,false,true);
+    tileRouteLayer(panorama,off,w,unit*NORTH_TOP-lift,unit*(540-NORTH_TOP));
+    if(fireworks.length){
+        // Only redraw the treetops while a trail is crossing them.
+        const treetops=unit*320-lift;
+        const behind=fireworks.some(f=>f.stage==='rocket' && f.delay<=0 && (!f.started || f.y+14>=treetops));
+        const edge=unit*340-lift;
+        ctx.save();
+        ctx.beginPath();ctx.rect(0,0,width,edge);ctx.clip();
+        updateDrawFireworks(edge);
+        if(behind)tileRouteLayer(panorama.trees,off,w,treetops,unit*80);
+        ctx.restore();
+    }
     routeMotion.shore('north',off,unit,1000);
     visitorArt.lake();
     if (gameActive && i===2) NorthShots.background(ctx);

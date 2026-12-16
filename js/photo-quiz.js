@@ -79,7 +79,7 @@ const qzPhotoTest=(()=>{
         const marked=state.marked.includes(f.code);
         const opts=QZ_LETTERS.map((L,i)=>{
             const a=order[i],status=!choice?'':a===q.correct?' ok':choice===a?' bad':' dim';
-            return `<button type="button" class="qz-o${status}" data-photo="answer" data-option="${a}" style="--c:${QZ_BALL_COL[L]}" ${choice?'disabled':''}><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}">${L}</b><span>${qzEscape(q.options[a])}</span></button>`;
+            return `<button type="button" class="qz-o${status}" data-photo="answer" data-option="${a}" style="--c:${QZ_BALL_COL[L]}" ${choice?'disabled':''}>${qzOptionLetter(L)}<span>${qzEscape(q.options[a])}</span></button>`;
         }).join('');
         qzBody().innerHTML=`<section class="qp" style="--tc:${level.col}">
             <header><button type="button" class="win-back" data-photo="exit" aria-label="К вопросам дня"><i class="fa-solid fa-arrow-left"></i></button><div>Обо всём · Фото<small>Без лимита, таймера и наград</small></div></header>

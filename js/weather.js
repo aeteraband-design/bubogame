@@ -309,6 +309,7 @@ function stormDrawCloudLayer(layer, sprites, cover) {
         ctx.drawImage(cloud.base,ox,oy,w,h);
         const side=Math.max(-1,Math.min(1,(mx-x)/(w*.47)));
         const glow=layer.opacity*density*(.19+light*.76);
+        if(citySnow() && glow<.08) continue;
         if(side<1){ctx.globalAlpha=glow*(1-side)*.5;ctx.drawImage(cloud.left,ox,oy,w,h)}
         if(side>-1){ctx.globalAlpha=glow*(1+side)*.5;ctx.drawImage(cloud.right,ox,oy,w,h)}
     }
@@ -488,13 +489,20 @@ function stormCityLayerLight(L, li, off, y0) {
 
 // ---------- дождь (поверх всего: труб, значков и совы) ----------
 // в дождь краски приглушаются: сова и трубы становятся серее и чуть темнее (фон и так серый — его почти не трогает)
-function stormGradeK() { if(citySand()) return 0; return Math.min(1, Math.max(0, STORM.wet || 0) * 1.2) * Math.min(1, stormCover || 0); }
+function stormGradeK() { if(citySnow()) return stormSmooth(.06,.92,stormCover); if(citySand()) return 0; return Math.min(1, Math.max(0, STORM.wet || 0) * 1.2) * Math.min(1, stormCover || 0); }
 function stormGrade() {
     const k = stormGradeK();
     if (k < 0.02) return;
     ctx.save();
     // В обычном режиме один холодный полупрозрачный слой вместо двух
     // полноэкранных операций смешивания, дорогих для мобильного WebKit.
+    if(citySnow()){
+        ctx.globalAlpha=.39*k;
+        ctx.fillStyle='#131823';
+        ctx.fillRect(0,0,width,height);
+        ctx.restore();
+        return;
+    }
     if(gfxQuality!=='high') {
         ctx.globalAlpha=.27*k;
         ctx.fillStyle='#24233F';
@@ -776,7 +784,7 @@ function drawSnow(rk){
     if(rk<=0 && !hits.length && !flakes.length)return;
     prepareSnow();
     const dt=Math.max(0,Math.min(3,dtMult));
-    const density=gfxQuality==='low'?72:128;
+    const density=gfxQuality==='low'?60:gfxQuality==='medium'?84:108;
     const target=Math.round(density*Math.min(2.3,Math.max(1,width/430))*Math.sqrt(rk));
     while(flakes.length<target)flakes.push({x:Math.random()*width,y:Math.random()*height,z:Math.random(),phase:Math.random()*6.28,alpha:0});
     const cz=camZoom || 1, ox=width/2+(owl.x-width/2)*cz, oy=height/2+(owl.y-height/2)*cz;

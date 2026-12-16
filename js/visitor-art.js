@@ -500,8 +500,9 @@ const visitorArt=(()=>{
         const point=flight.hazard.plan.find(p=>!p.done && p.at<=flight.question);
         const roll=Math.random();
         // Reuse a scheduled snowball slot, including existing saved plans. Other soloists only sing.
+        const quiet=!point && roll>=.42 && roll<.73;
         const tipsy=point ? point.kind==='snow' && point===flight.hazard.plan[3] : roll>=.38 && roll<.42;
-        const role=tipsy?'tipsy':point?'bully':roll<.32?'seal':roll<.38?'empty':
+        const role=quiet?'quiet':tipsy?'tipsy':point?'bully':roll<.32?'seal':roll<.38?'empty':
             ['solo','pair','group'][Math.floor(Math.random()*3)];
         const near=tipsy||role==='bully'||Math.random()<.58;
         const kind=point?(tipsy?'bottle':point.kind):
@@ -558,7 +559,7 @@ const visitorArt=(()=>{
     function floe(scene,t,index=lakeIndex){
         const scale=Math.min(height/710,width/333,1);
         const depth=(scene.near?.85:.19)+.13*sin(t*.4+index*2.37);
-        const k=scale*(.44+.42*depth);
+        const k=scale*(scene.role==='seal'||scene.role==='empty' ? .44+.42*depth : .30+.20*depth);
         const x=width/2+scene.dir*(width+160*scale)*(t/12-.5);
         // Между берегом и панелью на коротком экране остаётся узкая полоса воды.
         const limit=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height)-7*k;
@@ -651,8 +652,9 @@ const visitorArt=(()=>{
         const menu=drawScene.__wasMenu;
         if(!menu&&!lakeScene)return;
         const index=menu?Math.floor(routeClock/12):lakeIndex;
-        const scene=menu?{role:['pair','seal','group','solo','seal'][index%5],
+        const scene=menu?{role:['pair','quiet','seal','empty','quiet','solo','seal','quiet'][index%8],
             dir:-1,near:index%3===0,shape:index%shelves.length,wave:index%5===4}:lakeScene;
+        if(scene.role==='quiet')return;
         const t=menu?routeClock%12:lakeTime,visit=scene.shape;
         const {x,y,k,angle}=floe(scene,t,index);
         at(x,y,k,0,()=>{
@@ -696,7 +698,7 @@ const visitorArt=(()=>{
                         penguin(0,.92,1,t+1,beat,true,null,1);
                         penguin(-41,.73,1,t,beat,true);
                         penguin(41,.73,-1,t+.47,beat,true,null,2);
-                    }else penguin(0,1.05,1,t,beat,false,null,index%3);
+                    }else penguin(0,1,1,t,beat,false,null,index%3);
                 }
                 if(scene.role!=='tipsy'&&scene.kind&&!scene.released&&t<releaseTime+.25){
                     const h=held(scene,t);

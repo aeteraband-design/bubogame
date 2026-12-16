@@ -29,7 +29,7 @@ function freshRoute() {
     return {
         layout:3, questionsPerRound:QUESTIONS_PER_ROUND, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
-        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
+        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,fireworksTour:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
@@ -126,6 +126,7 @@ function loadRoute(data) {
                 next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,shown-i*COINS_PER_ROUND)));
             }
             next.goalsSeen=!!f.goalsSeen;
+            next.fireworksTour=Math.min(ROUND_GOAL,Math.max(0,f.fireworksTour??(next.question?Math.floor(next.question*ROUND_GOAL/FLIGHT_GOAL)+1:0)))|0;
             if(Number.isFinite(f.relicLuck) && f.relicLuck>=0 && f.relicLuck<1) next.relicLuck=f.relicLuck;
             next.relics=(f.relics|0)&127;
             next.oldWins=legacy ? next.wins : Math.min(next.wins,Math.max(0,f.oldWins|0));

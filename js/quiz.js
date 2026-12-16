@@ -104,6 +104,11 @@ const QZ_LETTERS = ['A', 'B', 'C', 'D'];
 // четыре разных цвета (без зелёного и красного — это «верно»/«неверно»), соседи по сетке не похожи: оранжевый, бирюзовый, синий, розовый; буквы белые
 const QZ_BALL_COL = { A: '#FF7A00', B: '#00BFC4', C: '#2F5BFF', D: '#FF4FA3' };
 const QZ_BALL_TXT = {};
+// Keep the small badge on a fixed baseline even when the answer changes state.
+function qzOptionLetter(letter){
+    const x=letter==='B'||letter==='D'?10.25:10;
+    return '<b style="background:'+QZ_BALL_COL[letter]+'"><svg width="20" height="20" viewBox="0 0 20 20" focusable="false"><text x="'+x+'" y="14" text-anchor="middle" fill="white">'+letter+'</text></svg></b>';
+}
 const qzTxt = (L) => (QZ_BALL_TXT[L] ? `;color:${QZ_BALL_TXT[L]};text-shadow:none` : '');
 
 // старый «квиз-мир» убран: заглушки для мест, которые его вызывали
@@ -824,14 +829,13 @@ function qzRenderQ(reveal, d) {
     const disabled = reveal || QS.phase !== 'answer' ? ' disabled' : '';
     const opts = QZ_LETTERS.map((L, i) => {
         const cls = reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : ' dim') : '';
-        return `<button type="button" class="qz-o${cls}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}"><b style="background:${QZ_BALL_COL[L]}${qzTxt(L)}"><span class="qd-letter">${L}</span></b><span>${q.options[ord[i]]}</span></button>`;
+        return `<button type="button" class="qz-o${cls}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}">${qzOptionLetter(L)}<span>${q.options[ord[i]]}</span></button>`;
     }).join('');
     const balls = QZ_LETTERS.map(L => `<button type="button" class="qz-ball${reveal ? (L === corL ? ' ok' : L === pickL ? ' bad' : '') + (L === pickL ? ' picked' : '') : ''}" data-qa="${L}"${disabled} style="--c:${QZ_BALL_COL[L]}${qzTxt(L)}"><span class="qd-letter">${L}</span></button>`).join('');
     const C = 2 * Math.PI * 15;
-    const ring = `<div class="qz-tm" id="qzTm"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="qzTmFg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg><i class="fa-solid fa-eye" id="qzTmI"></i><b><span id="qzTmN"></span></b></div>`;
+    const ring = `<div class="qz-tm" id="qzTm"><svg viewBox="0 0 36 36"><circle class="bg" cx="18" cy="18" r="15"/><circle class="fg" id="qzTmFg" cx="18" cy="18" r="15" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${C.toFixed(2)}"/></svg>${reveal?'':'<i class="fa-solid fa-eye" id="qzTmI"></i>'}<b><span id="qzTmN">${reveal?'0':''}</span></b></div>`;
     const ok = pickL === corL;
     const accent = ok ? '#58eab8' : '#ff728c';
-    const mark = ok ? 'fa-check' : 'fa-xmark';
     const title = ok ? 'Верно!' : pickL ? 'Неверно' : 'Время вышло';
     const last = qzBatchDone(d);
     const bonus = !reveal || !QS.bonus ? '' :
@@ -846,7 +850,7 @@ function qzRenderQ(reveal, d) {
     win.classList.toggle('busy', !reveal);
     body.innerHTML = qzHead() + qzCurPlate(d) + qzProg(d, idx)
         + `<div class="qz-card" style="--tc:${di.col}">
-        ${reveal ? `<i class="qd-mark fa-solid ${mark}" style="--ac:${accent}"></i>` : ring}
+        ${ring}
         <div class="qz-q">${q.question}</div>${q.photo?'<div class="qp-daily">'+qzPhoto(q)+'</div>':''}
         <div class="qz-rew">${QZ_COIN}<span>За верный ответ <b>+${di.coins}</b></span></div>
         <div class="qz-opts">${opts}</div></div>

@@ -147,8 +147,17 @@ function showAttemptBanner() {
     showFlightCue({title:'Ещё одна попытка!',detail:'В запасе · '+attempts,icon:'fa-rotate-right',color:'#FFAC55'});
 }
 
+function launchTourOnce(info) {
+    const tour=info.idx+1;
+    if(tutorialSession || (collected.fireworksTour||0)>=tour) return;
+    collected.fireworksTour=tour;
+    launchFireworkShow(info.color,tour);
+    StorageManager.saveLocal();
+    StorageManager.save();
+}
+
 function triggerDiffLevelUp(info) {
-    launchFireworkShow(info.color, info.idx + 1);   // столько фейерверков, каков номер уровня
+    launchTourOnce(info);
     AudioFX.playLevelUp(); AudioFX.playLevelShift();
     // если на новом уровне трубы сжимаются — вместе со звуком уровня играет и звук сжатия труб
     if (info.idx > 0 && DIFF_LEVELS[info.idx].targetSqueeze > DIFF_LEVELS[info.idx - 1].targetSqueeze) {
@@ -1196,7 +1205,7 @@ function handleTap(e) {
         gameActive = true;
         if (!tutorialSession) {
             startTrial();
-            if (frame === 0) launchFireworkShow(getDifficultyMultipliers().color, 1);
+            launchTourOnce(getDifficultyMultipliers());
         }
         lastTime = 0; 
         const tapMsg = document.getElementById('tapToStartMsg');

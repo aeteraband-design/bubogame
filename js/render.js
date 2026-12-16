@@ -169,7 +169,7 @@ function drawScene(preview) {
     stormDrawCityLight(); // мокрые крыши и подсветка фасадов вспышкой
     // На обычной графике тонируем только пейзаж. Не рисуем сову, щит,
     // воду и огонь повторно в отдельных холстах поверх затемнения.
-    const detailedStorm=gfxQuality==='high' && stormGradeK()>=.02;
+    const detailedStorm=!citySnow() && gfxQuality==='high' && stormGradeK()>=.02;
     if(!detailedStorm) stormGrade();
     if(!tutorialSession && (route.current===2 || route.current===3))routeMotion.windows(CITIES[route.current].id);
     shazamDrawStreaks();
@@ -683,7 +683,7 @@ function snapProgressVisuals() {
 
 function resetTopicRun(flight) {
     delete flight.relicLuck;
-    Object.assign(flight, {question:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});
+    Object.assign(flight, {question:0, fireworksTour:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});
 }
 
 function startNewQuestKeepScore() {
