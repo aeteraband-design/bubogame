@@ -264,7 +264,7 @@ function drawScene(preview) {
     if(owlInPlay && !preview && (routeEffects.visible() || routeEffects.scattering)){
         ctx.save();ctx.translate(width/2,height/2);ctx.scale(camZoom,camZoom);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
     }
-    if(!preview && !routeEffects.locked())routeEffects.hideIceHint();
+    if(!preview && !routeEffects.locked() && !routeEffects.napping)routeEffects.hideIceHint();
     stormDrawRain();
     routeEffects.waves();
 }
@@ -339,6 +339,7 @@ function setFlightButton(showPause) {
     button.classList.toggle('show-pause',showPause);
 }
 const hazardWarnings={
+    orchid:'Это орхидея. От неё мне может захотеться спать.',
     laser:'Возьмёшь значок — появится красный дрон. Он стреляет лазером — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
     ram:'Возьмёшь значок — появится жёлтый дрон. Он идёт на таран — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
     hive:'Осторожно, улей! Облети его и пчёл, иначе за мной погонится рой!',
@@ -398,6 +399,12 @@ function placeHazardHint(){
         const lower=Math.max(end+margin,y+28*scale+margin);
         tap=lower+half+8<=limit ? lower : end+margin+half+8<=limit ? end+margin : top-margin;
     }
+    if(warnedItem.key==='orchid' && Math.abs(tap-warnedItem.y*scale)<margin+32*scale){
+        const lower=Math.max(end+margin,(warnedItem.y+32)*scale+margin);
+        const upper=Math.min(top-margin,(warnedItem.y-32)*scale-margin);
+        if(lower+half+8<=floor)tap=lower;
+        else if(upper-half>=100)tap=upper;
+    }
     prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
 }
 // Предупреждаем до контакта, когда значок или сама опасность видны целиком.
@@ -411,7 +418,7 @@ function warnHazard(key,source,x,y){
     if(!p || p.hazardsSeen?.[key] || (key==='crystal' && p.fireHintSeen))return;
     holdFlight(true);
     if(!flightHeld)return;
-    warnedItem={x,y};
+    warnedItem={x,y,key};
     const hint=document.getElementById('hazardHint');
     hint.querySelector('span').textContent=formatOwlSpeech(hazardWarnings[key]);
     hint.hidden=false;
@@ -539,7 +546,8 @@ function gameLoop(timestamp) {
 
     dtMult=routeFauna.pull(dtMult);
     if(routeEffects.locked()){routeEffects.refreeze(dtMult);dtMult=0;}
-    update();
+    dtMult=routeEffects.sleepFrame(dtMult);
+    if(!routeEffects.napping && dtMult>0)update();
     if (tutorialDrunkEyePhase && currentDrunkFactor <= 0) tutorialDrunkEyePhase = 0;
     if (typeof updateShieldBubbles === 'function') updateShieldBubbles(dtMult);
     flushHud();
@@ -615,6 +623,8 @@ function startOrResumeFlight(briefedTopic=null) {
     if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
+        flightCoinBalance = 0;
+        flightStartingCoins = coinsGet();
         // новый полёт (не продолжение паузы): сова сухая, без льда; эффекты труб прошлого полёта не продолжаются
         try { if (typeof waterReset === 'function') waterReset(); if (typeof crystalReset === 'function') crystalReset(); owl._wWet = 0; owl._wb = []; owl._wbb = []; if (typeof STORM !== 'undefined') STORM.ice = 0; } catch (e) {}
         invulnerableTime = 0; if (typeof shazamReset === 'function') shazamReset(); shieldTime = 0; shieldAppearAnim = 0; infiniteStaminaTime = 0; compressionTime = 0; currentCompressionFactor = 0; speedBoostTime = 0; slowMotionTime = 0; AudioFX._lastSpeedState = 'normal';
@@ -683,7 +693,7 @@ function snapProgressVisuals() {
 
 function resetTopicRun(flight) {
     delete flight.relicLuck;
-    Object.assign(flight, {question:0, fireworksTour:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});
+    Object.assign(flight, {question:0, mushroomCount:0, nextMushroom:5, fireworksTour:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});
 }
 
 function startNewQuestKeepScore() {

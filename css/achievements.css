@@ -22,7 +22,9 @@
 .goal-prize span,.goal-prize small {display:flex;align-items:center;gap:5px}
 .goal-prize span i {font-size:12px}
 .goal-prize small {font-size:11px;font-weight:800;color:#77e7c7}
+.goal-prize:has(button) {align-self:stretch;grid-template-rows:1fr auto}
 .goal-prize button {
+    translate:0 3px;
     width:100%;min-height:33px;border-radius:11px;border:1px solid #ffca7e;
     color:white;background:linear-gradient(#ff9f1c,#fe7600);box-shadow:0 1px 8px #fe760038;
     font:900 12px/1 Onest,sans-serif;cursor:pointer;padding:0;

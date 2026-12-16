@@ -2,7 +2,7 @@
 
 // ===================== РУЛЕТКА ПРИЗОВ: окно в стиле остальных меню =====================
 const RL_SPIN_T = 15, RL_FAST_T = 2.5;     // вращение ≈15 с: 2,5 с на полной скорости, потом долгое плавное торможение — в конце лента медленно доползает до приза
-// Веса на 100 000 исходов. Ограничения запаса не увеличивают шанс попытки или проходки.
+// В обычной рулетке веса перераспределяются между доступными бонусами. Старые монеты нужны для истории и незабранных призов.
 function rwCoins(n,w) {
     return {icon:'fa-coins',col:'#FFC53D',w,card:String(n),cardSub:'монет',coins:n,
         title:n+' МОНЕТ',sub:'Монеты',desc:'Можно потратить в лавке на помощь в полёте или новый облик.'};
@@ -18,16 +18,16 @@ const RL_PRIZES = {
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 4400, card: '+1', cardSub: 'жизнь',
                title: '+1 ЖИЗНЬ', sub: 'Бонус', desc: 'Дополнительное сердце для полёта.' },
-    coins100:rwCoins(100,13000),
-    coins150:rwCoins(150,11000),
-    coins:rwCoins(300,6000),
-    coins500:rwCoins(500,0),
+    coins100:rwCoins(100,0),
+    coins150:rwCoins(150,0),
+    coins:rwCoins(300,0),
+    coins500:rwCoins(500,0), coins700:rwCoins(700,0),
     coins1000:rwCoins(1000,0),
     coins2000:rwCoins(2000,0),
     wings:{icon:'fa-feather',col:'#69DEFF',w:4000,card:'Лёгкие',cardSub:'крылья',title:'ЛЁГКИЕ КРЫЛЬЯ',sub:'Помощь',
         desc:'Сова тратит на 20% меньше сил до потери попытки.'},
     seeker:{icon:'fa-compass',col:'#FFC652',w:4000,card:'Искатель',cardSub:'сокровищ',title:'ИСКАТЕЛЬ СОКРОВИЩ',sub:'Помощь',
-        desc:'Шанс встретить недостающий артефакт удвоится до потери попытки или сбора коллекции.'},
+        desc:'Шанс встретить кристалл удвоится до потери попытки или открытия фигурки.'},
     breath:{icon:'fa-heart-pulse',col:'#FF89AC',w:4000,card:'Второе',cardSub:'дыхание',title:'ВТОРОЕ ДЫХАНИЕ',sub:'Помощь',
         desc:'На паузе зайди через домик в лавку. Все сердца бесплатно.'},
     shield:rwStock('shield','Щит','fa-shield-halved','#4ADE80',12000),
@@ -50,21 +50,38 @@ const RL_PRIZES = {
 for(const [id,[title,card,icon,col,cardSub]] of Object.entries(GOLD_ITEMS)){
     RL_PRIZES[id]={title,card,icon,col,cardSub,sub:'Эксклюзив',desc:'Предмет останется в гардеробе. Его можно надеть на вкладке «Сова».',look:true,w:0};
 }
-const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p])=>p.w&&!Object.hasOwn(GOLD_FUND,id)).map(([id,p])=>[id,p.w]));
-// В обычной рулетке освободившиеся 0,1% уходят в монеты.
-NORMAL_WEIGHTS.coins150+=100;
+const rwWardrobe = collectionGear.goldKeys.map(key=>collectionGear.gold(key));
+for(const item of rwWardrobe){
+    const crown=item.slot==='hat', space=item.collection==='space';
+    const card=crown?'Ледяная':space?'Млечный Путь':item.collection==='harbour'?'Кибер':item.name.split(' ')[0];
+    RL_PRIZES[item.id]={item,look:true,w:0,title:item.name,card,cardSub:crown?'корона':'оперение',
+        icon:crown?'fa-crown':'fa-feather',col:crown?'#83EBFF':item.colors[0],sub:'В гардероб',
+        desc:'Вещь останется в гардеробе. Надень её на вкладке «Сова».'};
+}
+function rwGearIcon(key){
+    return '<canvas aria-hidden="true" class="rw-gear" data-gear="'+key+'" width="320" height="320"></canvas>';
+}
+function rwPaintGear(root){
+    root.querySelectorAll('canvas[data-gear]').forEach(canvas=>{
+        const item=RL_PRIZES[canvas.dataset.gear].item;
+        paintRewardIcon(canvas,item);
+    });
+}
+const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p])=>p.w&&!p.coins&&!Object.hasOwn(GOLD_FUND,id)).map(([id,p])=>[id,p.w]));
+
 let RL_PATTERN=Object.keys(NORMAL_WEIGHTS);
 // Сам финиш не блокирует просмотр другой рулетки.
 function rwModeLocked(){return !!(rw.spinning || rw.prize || route.draw || route.prize);}
 function rwBalance(){return rw.gold ? (route.gold.offer ? 1 : goldCount()) : rouletteSpins;}
+function rwNeedsCrystals(){return FLIGHT_TOPICS.some(id=>relicCount(route.flights[id])<CRYSTAL_GOAL);}
 function rwMode(gold){
     rwUnflip();
     rw.gold=gold;
     rw.vel=0;rw.drag=null;
     const profile=pfGet();
     rw.month=goldStamp();
-    RL_PATTERN=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).filter(key=>
-        !profile?.ownedLooks?.includes(key) && (!rwPhysical(key)||goldRemaining(key)>0));
+    RL_PATTERN=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).flatMap(k=>k==='wardrobe'?rwWardrobe.map(it=>it.id):[k]).filter(key=>
+        (key!=='seeker'||rwNeedsCrystals()) && !profile?.ownedLooks?.includes(key) && (!rwPhysical(key)||goldRemaining(key)>0));
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
@@ -93,36 +110,45 @@ function rwUpdateUI() {
     const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(n);
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', n > 0);
     const spin = rwEl('rwSpinBtn'), lbl = rwEl('rwSpinLabel'), sub = rwEl('rwSpinSub');
-    if (spin && lbl && !rw.spinning) { spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ВРАЩЕНИЙ'; }
+    if (spin && lbl && !rw.spinning) {
+        if(!rw.gold && n>0 && !Object.keys(NORMAL_WEIGHTS).some(rwAvailablePrize)){
+            spin.disabled=true;spin.classList.add('no-spins');
+            lbl.innerText='ЗАПАС ПОЛОН';
+            if(sub)sub.innerText='ВРАЩЕНИЕ СОХРАНИТСЯ';
+            return;
+        }
+        spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ВРАЩЕНИЙ'; }
 }
-// Недоступный приз меняется на монеты до вращения. История и анимация показывают итог.
 function rwAvailablePrize(key) {
-    const p = RL_PRIZES[key];
-    if (key === 'life' && (lives<=.5 ? startLives : lives) >= maxLives) return 'coins100';
-    if (key === 'hearts' && !canGrantSixHearts()) return 'coins';
-    if (key === 'a1' && attempts>=99) return 'coins';
-    if (key === 'stamina' && maxStamina>=200) return 'coins150';
-    if (key==='wings' && runHelp.wings || key==='seeker' && runHelp.seeker || key==='breath' && runHelp.breath) return 'coins';
-    if (p.inv && invCount(p.inv)>=INV_MAX) {
-        return key==='shazam' ? 'coins' : key==='shield' ? 'coins150' : 'coins100';
-    }
-    return key;
+    const p=RL_PRIZES[key];
+    if(key==='life')return (lives<=.5?startLives:lives)<maxLives;
+    if(key==='hearts')return canGrantSixHearts();
+    if(key==='a1')return attempts<99;
+    if(key==='stamina')return maxStamina<200;
+    if(key==='seeker')return !runHelp.seeker && rwNeedsCrystals();
+    if(['wings','breath'].includes(key))return !runHelp[key];
+    return !p.inv || invCount(p.inv)<INV_MAX;
 }
 function rwPickPrize() {
-    const weights=rw.gold?GOLD_WEIGHTS:NORMAL_WEIGHTS;
-    let r=Math.random()*100000;
-    for(const [key,weight] of Object.entries(weights)){
+    const entries=Object.entries(rw.gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).filter(([k])=>rw.gold||rwAvailablePrize(k));
+    let r=Math.random()*entries.reduce((sum,[,w])=>sum+w,0);
+    for(const [key,weight] of entries){
         r-=weight;
         if(r>=0)continue;
-        if(rw.gold && rwPhysical(key) && !goldRemaining(key))return 'coins500';
-        return rwAvailablePrize(key);
+        if(key==='wardrobe'){
+            const profile=pfGet();
+            const missing=rwWardrobe.filter(it=>!ownsLook(profile,it));
+            return missing.length?missing[Math.floor(Math.random()*missing.length)].id:'coins500';
+        }
+        return rw.gold && rwPhysical(key) && !goldRemaining(key)?'coins500':key;
     }
-    return rw.gold?'coins500':'coins100';
+    return null;
 }
 const rwDetails = {
     wings:'Расход сил ниже на 20% до потери попытки.',
-    seeker:'Недостающие артефакты встречаются вдвое чаще.',
+    seeker:'Кристаллы встречаются вдвое чаще.',
     breath:'На паузе зайди через домик в лавку. Все сердца бесплатно.',
+    coins700:'700 монет на покупки в лавке и развитие навыков.',
     coins500:'500 монет на покупки в лавке и развитие навыков.',
     coins1000:'1 000 монет на покупки в лавке и развитие навыков.',
     coins2000:'2 000 монет на покупки в лавке и развитие навыков.',
@@ -151,12 +177,12 @@ function rwCardInner(k) {
     const p = RL_PRIZES[k];
     const info = (rwDetails[k] || p.desc) + (rwPhysical(k) ? ' Тестовый приз. Осталось — '+goldRemaining(k)+'.' : '');
     return `<div class="rw-flip">
-        <div class="rw-front" data-prize="${k}"><div class="rw-top"><i class="fa-solid ${p.icon} rw-ico"></i></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
+        <div class="rw-front" data-prize="${k}"><div class="rw-top">${p.item?rwGearIcon(k):`<i class="fa-solid ${p.icon} rw-ico"></i>`}</div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
         <div class="rw-back-face">
             <div class="rw-back-txt">${info}</div>
         </div></div>`;
 }
-function rwCardStyle(k) { const c = RL_PRIZES[k].col; return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
+function rwCardStyle(k) { const c = k==='treasure-space'?'#49C1FF':RL_PRIZES[k].col; return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
 function rwLayout() {
     const reel = rwEl('rwReel'), win = rwEl('rwWindow'); if (!reel || !win) return;
     const zoom = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);
@@ -231,7 +257,7 @@ function rwRender(pos) {
         const idx = base + ((s2 - bm + N) % N), el = pool[s2];
         if (el._idx !== idx) {
             const key = RL_PATTERN[((idx % n) + n) % n];
-            if (el._key !== key) { el._key = key; el.innerHTML = rwCardInner(key); el.className = 'rw-card'; el.style.cssText = rwCardStyle(key); el._sh = undefined; }
+            if (el._key !== key) { el._key = key; el.innerHTML = rwCardInner(key); if(RL_PRIZES[key].item)rwPaintGear(el); el.className = 'rw-card'; el.style.cssText = rwCardStyle(key); el._sh = undefined; }
             else el.classList.remove('rw-focus', 'rw-win');
             el.classList.toggle('rw-flipped', idx === rw.readIndex);
             el._idx = idx;
@@ -334,6 +360,7 @@ function spinRoulette() {
     AudioFX.resume();
     if(rw.gold && rw.month!==goldStamp())rwMode(true);
     const prizeKey = rwPickPrize();
+    if(!prizeKey){rwUpdateUI();return;}
     if(rw.gold){
         if(route.gold.offer)route.gold.offer=false;
         else route.gold.stock--;
@@ -399,13 +426,13 @@ function spinRoulette() {
 }
 // Результат выбирается один раз до начала анимации. История не выдаёт приз повторно.
 const rwPhysical = key => ['pass','pass4','passTeam','bar','discTeam'].includes(key);
-const rwTitles = {
+const rwTitles = { ...Object.fromEntries(rwWardrobe.map(it=>[it.id,it.name])),
     ...Object.fromEntries(Object.entries(GOLD_ITEMS).map(([id,[title]])=>[id,title])),
     pass:'Проходка на квиз для 1 человека', pass4:'Проходка на квиз для 4 человек', passTeam:'Проходка на всю команду',
     bar:'Сертификат в бар', discTeam:'Скидка для команды', life:'+1 жизнь', hearts:'6 жизней',
     shield:'Щит', speed:'Ускорение', slow:'Замедление', shazam:'ШАЗАМ',
     wings:'Лёгкие крылья',seeker:'Искатель сокровищ',breath:'Второе дыхание',
-    coins500:'500 монет',coins1000:'1 000 монет',coins2000:'2 000 монет',
+    coins700:'700 монет',coins500:'500 монет',coins1000:'1 000 монет',coins2000:'2 000 монет',
     coins100:'100 монет', coins150:'150 монет', coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
 };
 function rwDate(at) {
@@ -413,7 +440,7 @@ function rwDate(at) {
 }
 function rwArtwork(key) {
     const p = RL_PRIZES[key];
-    return `<div class="pr-art" aria-hidden="true"><i class="fa-solid ${p.icon}"></i><span>✦</span><span>✦</span><span>✦</span><span>✦</span></div>`;
+    return `<div class="pr-art" aria-hidden="true">${p.item?rwGearIcon(key):`<i class="fa-solid ${p.icon}"></i>`}<span>✦</span><span>✦</span><span>✦</span><span>✦</span></div>`;
 }
 function rwPresent(record, archived=false) {
     const {key,at,city} = record, p = RL_PRIZES[key], special = rwPhysical(key);
@@ -437,6 +464,7 @@ function rwPresent(record, archived=false) {
         <div class="pr-note">${notes}</div>
         <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITY_CATALOG[city].icon}"></i> ${city===null?'Рулетка':'Награда за «'+CITY_CATALOG[city].name+'»'}</span><span>${rwDate(at)}</span></div>
         <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':'Забрать приз'}</button>`;
+    rwPaintGear(card);
     res.classList.remove('hidden');
     card.scrollTop = 0;
     const action = card.querySelector('button');
@@ -460,8 +488,9 @@ function rwShowHistory() {
     route.history=route.history.filter(w=>Object.hasOwn(RL_PRIZES,w.key));
     list.innerHTML=route.history.map(({key,at},index)=>{
         const prize=RL_PRIZES[key];
-        return `<button data-win="${index}" style="--tone:${prize.col}"><i class="fa-solid ${prize.icon}"></i><span><b>${rwTitles[key]}</b><small>${rwDate(at)}</small></span><i class="fa-solid fa-chevron-right"></i></button>`;
+        return `<button data-win="${index}" style="--tone:${prize.col}">${prize.item?rwGearIcon(key):`<i class="fa-solid ${prize.icon}"></i>`}<span><b>${rwTitles[key]}</b><small>${rwDate(at)}</small></span><i class="fa-solid fa-chevron-right"></i></button>`;
     }).join('') || '<p>Здесь появятся твои призы после первого вращения.</p>';
+    rwPaintGear(list);
     box.classList.remove('hidden');
     rwEl('rwHistoryClose').focus({preventScroll:true});
 }
@@ -617,7 +646,7 @@ function triggerVictory() {
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
     const n = finishIsGold ? (route.gold.offer?1:goldCount()) : rouletteSpins, btn = rwEl('vicSpinBtn');
-    rwEl('vicHomeBtn').querySelector('span').textContent=route.gold.offer?'В МЕНЮ · ЗАПАС ПОЛОН':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНЕНО';
+    rwEl('vicHomeBtn').querySelector('span').textContent=route.gold.offer?'В МЕНЮ · ЗАПАС ПОЛОН':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНИТСЯ';
     rwEl('vicSpinLabel').innerText = finishIsGold?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
     if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
 }

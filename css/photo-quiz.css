@@ -241,7 +241,7 @@ button.qp-shot{cursor:zoom-in}
 #qzWin .sumCard .stack .qz-dots{width:100%;flex:none}
 .sumCard .which{color:#d5c7ed;font:650 12px Onest}.sumCard .qz-cnt b{font:900 14px Onest;color:white;min-width:37px;text-align:right}.sumCard .qz-prog .qz-cnt>*{line-height:16px}
 .sumStats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:13px -7px 0}
-.sumStats>div{display:grid;justify-items:center;gap:4px;font:700 12px/1.2 Onest;color:#dcccef}
+.sumStats>div{display:grid;justify-items:center;align-content:center;gap:4px;font:700 12px/1.2 Onest;color:white}
 .sumStats>div+div{border-left:1px solid #ffffff26}
 .sumStats i{font-size:18px;color:var(--ic);filter:drop-shadow(0 0 6px color-mix(in srgb,var(--ic) 35%,transparent))}
 .sumStats b{font-size:22px;font-weight:900;color:white}

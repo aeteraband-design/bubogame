@@ -644,7 +644,7 @@ function qzRenderSummary(d) {
             <b>+${earned} ${ruPlural(earned,['МОНЕТА','МОНЕТЫ','МОНЕТ'])}${dailyOnly?' ЗА ДЕНЬ':''}</b></div>
         <div class="sumCard">${second ? row(0,d.start,1)+row(d.start,d.limit,2) : row(0,d.limit,0)}
             <div class="sumStats">${stats.map(([icon,color,value,label])=>
-                `<div style="--ic:${color}"><i class="fa-solid fa-${icon}"></i><b>${value}</b><span>${label}</span></div>`).join('')}</div>
+                `<div style="--ic:${color}"><i class="fa-solid fa-${icon}"></i><span>${label}</span><b>${value}</b></div>`).join('')}</div>
         </div>
         ${second ? `<div class="summary-total">За день верно ${d.res.filter(Boolean).length} из ${d.ids.length}</div>` : ''}
         <div class="when" id="qzCountdown"></div>

@@ -21,7 +21,7 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launc
 #startScreen #menuDiffCard .diff-mask{inset:0 auto 0 0;height:auto}
 #startScreen #topicChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px 12px}
 #startScreen #statsCard{padding:9px 10px 11px}
-#startScreen #topicChoices button{height:60px;align-items:center;justify-items:start;gap:4px 8px;grid-template-columns:38px 52px minmax(0,1fr);grid-template-rows:17px 15px;--flight-ring-size:36px;--light-y:24px;--light-x:24px;padding:0 8px;border-radius:13px;font-variant-numeric:tabular-nums}
+#startScreen #topicChoices button{height:60px;align-items:center;justify-items:start;gap:4px 6px;grid-template-columns:34px max-content minmax(0,1fr);grid-template-rows:17px 15px;--flight-ring-size:34px;--light-y:24px;--light-x:24px;padding:0 8px;border-radius:13px;font-variant-numeric:tabular-nums}
 #startScreen #topicChoices .topic-ring{grid-area:1/1/3/2;justify-self:center;transform:none}
 #startScreen #topicChoices .topic-ring i{font-size:17px;width:calc(var(--flight-ring-size) - 4px);height:calc(var(--flight-ring-size) - 4px)}
 /* Оптические поправки для значков 17 px, без сдвига кольца прогресса. */
@@ -37,23 +37,25 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launc
 #topicChoices .fa-palette{--icon-x:.012em;--icon-y:.013em}
 #topicChoices .fa-hippo{--icon-x:.018em}
 #startScreen #topicChoices button .topic-name{grid-area:1/2/2/-1;font:900 12px/16px Onest,sans-serif;letter-spacing:-.012em;transform:none;max-width:calc(100% - 15px)}
-#startScreen #topicChoices .flight-count{grid-area:2/2;gap:3px;justify-self:start;width:calc(100% + 8px)}
-#startScreen #topicChoices .topic-value{font-size:11.5px;gap:1px}
-#startScreen #topicChoices .city-stars{grid-area:2/3;justify-self:start;gap:2px;position:relative;margin:0;padding:0;height:15px;transform:translateY(-2px)}
-#startScreen #topicChoices .flight-count::after{content:"";margin:0 auto;transform:translate(-1px,-1px);flex:none;width:3px;height:3px;border-radius:50%;background:var(--map-text);opacity:.5}
-#startScreen #topicChoices .city-stars svg{width:13px;height:13px}
+#startScreen #topicChoices .flight-count{grid-area:2/2;gap:3px;justify-self:start;width:max-content}
+#startScreen #topicChoices .topic-value{font-size:11.5px;gap:0;transform:translateY(-.5px)}
+#startScreen #topicChoices .city-stars{grid-area:2/3;justify-self:start;gap:1px;position:relative;margin:0;padding:0;height:15px;transform:translateY(-2px)}
+#startScreen #topicChoices .flight-count::after{content:"";margin:0 0 0 4px;transform:translateY(-1.5px);flex:none;width:3px;height:3px;border-radius:50%;background:var(--map-text);opacity:.5}
+#startScreen #topicChoices .city-stars svg{width:12px;height:12px;flex:none}
+#startScreen #topicChoices .city-stars svg.shine{scale:.9;translate:0 .75px}
+#startScreen #topicChoices .star-socket path:last-child{transform:none}
 @media(max-width:319px){
 html:not(.needs-tutorial) #startScreen .flight-actions{grid-template-columns:52px minmax(0,1fr) 52px}
 html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesBtn,#openSettingsBtn){height:52px}
 #startScreen #statsCard{padding:8px 9px 9px}
 #startScreen #topicChoices{margin-block:6px 11.5px;gap:5px}
-#startScreen #topicChoices button{gap:3px 6px;padding-inline:6px;grid-template-columns:33px 46px minmax(0,1fr);--flight-ring-size:33px}
+#startScreen #topicChoices button{gap:3px 6px;padding-inline:6px;grid-template-columns:33px max-content minmax(0,1fr);--flight-ring-size:33px}
 #startScreen #topicChoices button .topic-name{font-size:11.7px}
 #startScreen #topicChoices .flight-count{gap:3px}
 #startScreen #topicChoices .topic-value{font-size:11px}
 #startScreen #topicChoices .city-stars svg{width:8px;height:8px}
 }
-#startScreen #topicChoices .flight-count>i{transform:translateY(-.08em)}
+#startScreen #topicChoices .flight-count>i{font-size:9px;transform:translateY(-1.6px)}
 #startScreen #startBtn>div>i,#goalsDialog .flight-launch i{font-size:min(13px,5.7cqw)}
 #startScreen #startBtnLabel,#startScreen #startBtnSub{text-align:center}
 

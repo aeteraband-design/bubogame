@@ -123,14 +123,14 @@ const desertArt=(()=>{
     // При опоре ступня остаётся в одной точке панорамы, при переносе описывает дугу.
     const herd=[
         {start:414,size:.59,dir:-1,period:1.652,phase:.14,two:false},
-        {start:1090,size:.52,dir:-1,period:1.456,phase:.41,two:true},
+        {start:1390,size:.52,dir:-1,period:1.456,phase:.41,two:true},
         {start:1740,size:.44,dir:-1,period:1.232,phase:.76,two:false},
     ];
     const stride=32;
     const paths=new Map();
     function camel(g,c,x,time,wind){
         const {size,dir,two}=c,cycle=time/c.period+c.phase;
-        const angle=tau*cycle, y=floorAt(x);
+        const angle=c.rest?time*.8+c.phase:tau*cycle, y=floorAt(x);
         const beat=(time+c.phase*8)%8;
         const gesture=(1-wind)*sin(PI*clamp(beat/2.5))**2;
         const nod=gesture*(two ? .23+.11*sin(beat*7):-.26);
@@ -161,7 +161,7 @@ const desertArt=(()=>{
         oval(0,0,26,2.1,'#180F2F87');g.restore();
         function leg(fore,far){
             const hip=fore?17:-18,hy=-39+bob+hip*pitch;
-            const phase=(cycle+(far?.5:0)+(fore?.88:0))%1;
+            const phase=c.rest?(far?.18:.41):(cycle+(far?.5:0)+(fore?.88:0))%1;
             const swing=clamp((phase-.62)/.38),lift=sin(PI*swing)**2;
             const reach=hip+stride*(.31-phase+swing*swing*(3-2*swing));
             const footY=(floorAt(x+reach*size*dir)-y)/size-1.6-(fore?6:5)*lift;
@@ -221,7 +221,12 @@ const desertArt=(()=>{
         for(let j=-12;j<=12;j+=12)oval(j+sin(angle)*1.3,-34-abs(j)*.12,1.65,2.7,'#F3AC52');
         g.translate(19,-45);
         g.transform(1,-pitch,0,1,0,0);
-        g.rotate(.045*sin(angle*2-.86)+wind*.31+nod);
+        const neck=.045*sin(angle*2-.86)+wind*.31+nod;
+        if(c.rest){
+            c.tieX=19+13*cos(neck)+12*sin(neck);
+            c.tieY=bob+19*pitch-45+13*sin(neck)-12*cos(neck);
+        }
+        g.rotate(neck);
         path('M-5 -11C11 -10 6 -37 21 -41L26 -34C17 -27 26 15 0 12',coat,ink,2.4);
         path('M-4 -10C11 -10 7 -35 21 -39',null,lit,2.3);
         path('M5 8Q18 6 19 -19Q15 -1 5 8','#F2B674');
@@ -266,10 +271,54 @@ const desertArt=(()=>{
             m.fillStyle=glow;m.fillRect(0,0,256,200);
         }
         m.restore();
-        g.drawImage(animal,x-51.2,y-72.4,102.4,80);
+        const k=.86, ground=c.rest?y-13:y;
+        if(c.rest){
+            const px=x+c.rest, py=398+4*sin(px*PI/125)+2*cos(px*PI/50);
+            const tx=x+c.dir*c.tieX*c.size*k,ty=ground+c.tieY*c.size*k;
+            g.save();g.beginPath();g.moveTo(px,py);
+            g.quadraticCurveTo((px+tx)/2,Math.max(py,ty)+10,tx,ty);
+            g.lineWidth=1.6;g.strokeStyle='#27162A';g.stroke();
+            g.lineWidth=.62;g.strokeStyle='#B47956';g.stroke();
+            g.fillStyle='#A06A4A';g.fillRect(px-3,py-1,6,1.3);g.restore();
+        }
+        g.drawImage(animal,x-51.2*k,ground-72.4*k,102.4*k,80*k);
     }
+    // Один привал на две панорамы. Выбираем его по координате мира за пределами кадра.
+    const camp=[
+        {...herd[0],start:299,rest:41,dir:1,size:.51},
+        {...herd[2],start:1050,rest:40,dir:1,size:.52}
+    ];
+    const companion={...herd[1],start:389,rest:-49,size:.49};
+    let visit=null;
+    const walkers=herd.slice(0,2);
     function walk(g,lo,hi,span,t,wind){
-        for(const c of herd){
+        const world=720+(cityOffset*.15-.55*width)*(hi-lo)/width;
+        // Выбираем лагерь до въезда в кадр. Проходящий верблюд движется независимо.
+        const f=gameActive && !tutorialSession && route.current===5 ? topicFlight() : null;
+        const pass=Math.ceil((world-453)/span);
+        const palm=pass*span+340-world;
+        const view=hi-lo;
+        if(visit && (visit.lap!==pass || visit.flight!==f || palm>view+130))visit=null;
+        if(f && !visit && f.question>=20 && f.campSeen!==f.wins &&
+           palm>view+55 && palm<=view+105){
+            visit={lap:pass,flight:f};
+        }
+        if(visit){
+            if(palm<=view-50 && f.campSeen!==f.wins){
+                f.campSeen=f.wins;
+                StorageManager.save();
+            }
+            nightCamel(g,camp[0],lo+palm-41,t,wind,span);
+            nightCamel(g,companion,lo+palm+49,t,wind,span);
+        }
+        for(const c of camp){
+            if(visit && c===camp[0])continue;
+            const x=c.start+Math.ceil((lo-58-c.start)/span)*span;
+            if(x>hi+58)continue;
+            const lap=Math.round((world+x-lo-c.start)/span);
+            if(lap%2===0 && (lap%4===0)===(c===camp[1]))nightCamel(g,c,x,t,wind,span);
+        }
+        for(const c of walkers){
             const u=c.start+c.dir*t/c.period*stride*c.size;
             for(let x=u+Math.ceil((lo-42-u)/span)*span;x<=hi+42;x+=span)nightCamel(g,c,x,t,wind,span);
         }

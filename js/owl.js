@@ -165,6 +165,9 @@ const owl = {
         ctx.rotate(this.rotation + this.lean + sandLean + (gameActive?routeEffects.sway():0));
         ctx.translate(-OWL_CX * bodyScale, -OWL_CY * bodyScale);
         ctx.scale(bodyScale, bodyScale);
+        const seated=gameActive?routeEffects.perched():0;
+        // Прижимаем к камню только нижнюю дугу грудки и живота.
+        if(seated)ctx.translate(0,2.4*seated);
 
         if (shz && shz.k > 0.02) {   // ШАЗАМ: тёплое оранжевое свечение вокруг совы
             ctx.save(); ctx.translate(OWL_CX, OWL_CY);
@@ -224,12 +227,12 @@ const owl = {
 
             const glowPulse = (Math.sin(frame * 0.12) + 1) / 2;
             const glowRadius = 24 + glowPulse * 6;
-            
+
             const glowGrad = ctx.createRadialGradient(0, 0, 8, 0, 0, glowRadius);
             glowGrad.addColorStop(0, 'rgba(204, 251, 255, 0.65)');
             glowGrad.addColorStop(0.5, 'rgba(0, 240, 255, 0.3)');
             glowGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
-            
+
             ctx.fillStyle = glowGrad;
             ctx.globalAlpha = (0.6 + glowPulse * 0.4) * featherFadeMultiplier;
             ctx.beginPath();
@@ -275,12 +278,12 @@ const owl = {
         ctx.translate(3, -3);
         const bodyGrad = OWL_G.body || (OWL_G.body = mkGrad('r', [-3, -10, 2, -3, -10, 28], [[0, '#9248FB'], [0.5, '#6A20D4'], [1, '#30066B']]));
         ctx.fillStyle = bodyGrad;
-        
+
         ctx.strokeStyle = ink;
         ctx.lineWidth = 1.0;
 
         ctx.beginPath();
-        owlSmoothClosed(ctx, OWL_BODY_PTS);
+        owlSmoothClosed(ctx, OWL_BODY_PTS, seated);
         ctx.closePath();
         ctx.fill();
         ctx.lineJoin = 'round';
@@ -309,12 +312,12 @@ const owl = {
 
         const breastGrad = OWL_G.breast || (OWL_G.breast = mkGrad('l', [0, -3, 2, 17], [[0, '#FFFFFF'], [0.65, '#FFFDF8'], [1, '#EDE5F8']]));
         ctx.fillStyle = breastGrad;
-        
+
         ctx.strokeStyle = ink;
         ctx.lineWidth = 1.0;
 
         ctx.beginPath();
-        owlSmoothClosed(ctx, OWL_BREAST_PTS);   // верх грудки скрыт под головой, замыкается прямой линией, как раньше
+        owlSmoothClosed(ctx, OWL_BREAST_PTS, seated);   // верх грудки скрыт под головой, замыкается прямой линией, как раньше
         ctx.closePath();
         ctx.fill();
         ctx.lineJoin = 'round';
@@ -344,41 +347,63 @@ const owl = {
             ctx.fill();
         });
 
+        const shoes=owlLook.shoes, dressed=!!shoes?.styleNo;
+        if(!dressed) OutfitArt.draw(ctx,'pants',owlLook.pants);
+        OutfitArt.draw(ctx,'neck',owlLook.neck);
         const footX = 0.5 - 3.1 * (this.boostK || 0);          // обычно лапка чуть левее прежней (0,5 вместо 1,0); при ускорении поджата назад, к левому краю белого овала (-2,6)
-        const footBaseY = 17.6 - 2.6 * (this.boostK || 0);   // …и чуть вверх
+        const footBaseY = 17.6 - 2.6 * (this.boostK || 0)*(1-seated) - 2.35*seated;   // …и чуть вверх
         ctx.save();
         // При ускорении лапка остаётся на месте, но передняя часть чуть опускается вперёд (поворот по часовой вокруг задней части)
         const footTurn = 0.22 * (this.boostK || 0), footPivX = footX - 1.1;
-        ctx.translate(footPivX, footBaseY); ctx.rotate(footTurn); ctx.translate(-footPivX, -footBaseY);
+        if(!dressed||shoes.styleNo===1){
+            ctx.translate(footPivX, footBaseY); ctx.rotate(footTurn);
+            if(dressed) ctx.translate(0,1.25*(this.boostK||0));
+            ctx.translate(-footPivX, -footBaseY);
 
-        // Лапка сбоку: пальчики смотрят вперёд, по направлению полёта
-        ctx.fillStyle = '#FE7600';
-        ctx.beginPath();
-        ctx.ellipse(footX + 1.6, footBaseY + 0.2, 2.5, 1.05, 0.12, 0, Math.PI * 2);   // передний палец
-        ctx.ellipse(footX + 0.9, footBaseY + 0.9, 2.1, 0.95, 0.38, 0, Math.PI * 2);   // второй палец, чуть ниже
-        ctx.ellipse(footX - 1.1, footBaseY + 0.4, 1.2, 0.85, -0.2, 0, Math.PI * 2);   // маленький задний палец
-        // тонкий тёмный контур, как у всего тела: сначала обводка, поверх заливка — остаётся только внешний край без линий внутри
-        ctx.strokeStyle = ink; ctx.lineWidth = 2.0; ctx.lineJoin = 'round';
-        ctx.stroke();
-        ctx.fill();
+            // Лапка сбоку: пальчики смотрят вперёд, по направлению полёта
+            ctx.fillStyle = '#FE7600';
+            ctx.beginPath();
+            ctx.ellipse(footX + 1.6, footBaseY + 0.2, 2.5, 1.05, 0.12, 0, Math.PI * 2);   // передний палец
+            ctx.ellipse(footX + 0.9, footBaseY + 0.9, 2.1, 0.95, 0.38, 0, Math.PI * 2);   // второй палец, чуть ниже
+            ctx.ellipse(footX - 1.1, footBaseY + 0.4, 1.2, 0.85, -0.2, 0, Math.PI * 2);   // маленький задний палец
+            // тонкий тёмный контур, как у всего тела: сначала обводка, поверх заливка — остаётся только внешний край без линий внутри
+            ctx.strokeStyle = ink; ctx.lineWidth = 2.0; ctx.lineJoin = 'round';
+            ctx.stroke();
+            ctx.fill();
 
-        ctx.fillStyle = '#FFB870';
-        ctx.beginPath();
-        ctx.ellipse(footX + 0.9, footBaseY - 0.15, 1.1, 0.4, 0.12, 0, Math.PI * 2);   // блик
-        ctx.fill();
+            ctx.fillStyle = '#FFB870';
+            ctx.beginPath();
+            ctx.ellipse(footX + 0.9, footBaseY - 0.15, 1.1, 0.4, 0.12, 0, Math.PI * 2);   // блик
+            ctx.fill();
 
-        ctx.fillStyle = '#7A2C00';
-        ctx.beginPath();
-        ctx.arc(footX + 4.0, footBaseY + 0.55, 0.45, 0, Math.PI * 2);                  // коготки
-        ctx.arc(footX + 2.8, footBaseY + 1.75, 0.42, 0, Math.PI * 2);
-        ctx.fill();
+            ctx.fillStyle = '#7A2C00';
+            ctx.beginPath();
+            ctx.arc(footX + 4.0, footBaseY + 0.55, 0.45, 0, Math.PI * 2);                  // коготки
+            ctx.arc(footX + 2.8, footBaseY + 1.75, 0.42, 0, Math.PI * 2);
+            ctx.fill();
+        }
         ctx.restore();
+        if(dressed){
+            const speed=this.boostK||0;
+            ctx.save();ctx.translate(footPivX,footBaseY);ctx.rotate(footTurn);
+            ctx.translate(1.55,shoes.styleNo===1?.26+1.25*speed:.75+1.59*speed);
+            OutfitArt.draw(ctx,'shoes',shoes);
+            ctx.restore();
+            OutfitArt.draw(ctx,'pants',owlLook.pants);
+        }
 
         // конец «раздутого» тела: снимаем только масштаб, остальные настройки рисования не трогаем
         ctx.translate(-3, 3); ctx.scale(1 / puffX, 1 / puffY); ctx.translate(3, -3);
         ctx.save();
+        const armId=owlLook.glasses.id, layered=['treasure-games','treasure-memes','treasure-geometry'].includes(armId)
+        const split=armId==='treasure-geometry'?-5.75:-5.05
+        if(layered&&hat!=='academic'){
+            const z=(gameActive && routeEffects.active()===4 ? 1.17 : 1) * .9 * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)))
+            ctx.save();ctx.translate(5.2,-4);ctx.scale(z,z);ctx.translate(-5.2,4)
+            ctx.beginPath();ctx.rect(-40,-30,40+split,60);ctx.clip();drawOwlGlasses(ctx,armId);ctx.restore()
+        }
         ctx.translate(-4.0, 1.5);
-        const wingAng = 0.52 * Math.max(0, this.wing) + (waitingFirstTap ? Math.sin(hoverAngle * 2) * 0.05 : 0) - 0.16 * (this.boostK || 0);   // при ускорении крыло машет под углом, отведено назад
+        const wingAng = -.12*seated + 0.52 * Math.max(0, this.wing) + (waitingFirstTap ? Math.sin(hoverAngle * 2) * 0.05 : 0) - 0.16 * (this.boostK || 0);   // при ускорении крыло машет под углом, отведено назад
         ctx.rotate(wingAng + sandLean*(.68+Math.sin(routeClock*19)));
         ctx.translate(5.0, -1.0); ctx.rotate(-0.1); ctx.translate(-5.0, 1.0);   // крыло чуть опущено слева (естественнее): поворот вокруг плеча
 
@@ -462,7 +487,8 @@ const owl = {
         ctx.stroke();
         ctx.restore();
 
-        if (hat === 'bare') drawOwlHair(ctx, owlLook.hair);
+        if (hat===owlLook.hat.id && (owlLook.hat.styleNo||hat==='cap')) OutfitArt.draw(ctx,'hat',owlLook.hat);
+        else if (hat === 'bare') drawOwlHair(ctx, owlLook.hair);
         else if (hat !== 'dj' && hat !== 'treasure-music') drawOwlHat(ctx, hat);
         // Глаз целиком (обводка, белок, зрачок) чуть меньше обычного; при переедании плавно вырастает до прежнего размера
         // У профессора в логотипе своя оправа. Выбор игрока остаётся прежним.
@@ -471,7 +497,7 @@ const owl = {
         ctx.save();
         const eyeS = (gameActive && routeEffects.active()===4 ? 1.17 : 1) * lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
         const sleepy=gameActive?routeEffects.sleepiness():0;
-        const close=Math.max(sleepy*sleepy*(3-2*sleepy), this.speedSquint*(1-(currentFreezeFactor||0)));
+        const close=Math.max(sleepy*sleepy*(3-2*sleepy), routeEffects.napping?0:this.speedSquint*(1-(currentFreezeFactor||0)));
         // Веки движутся внутри контура глаза.
         ctx.translate(5.2,-4);
         ctx.scale(eyeS*(1-.12*close),eyeS*(1-.16*close));
@@ -497,7 +523,7 @@ const owl = {
         const eyeDy = (Math.sin(eyeAng) * 1.6 + 0.2) * orbitK + (locY + 0.2);
         // Переедание: чуть-чуть увеличивается только чёрный зрачок с бликами («глаза навыкате»)
         const eyeK = gameActive && routeEffects.startled ? 1.17 : 1;
-        const pcx = 6.6 + eyeDx, pcy = -4.2 + eyeDy;
+        const pcx = 6.6 + eyeDx, pcy = -4.2 + eyeDy + (routeEffects.landing?1.45:0);
         ctx.translate(pcx, pcy); ctx.scale(eyeK, eyeK); ctx.translate(-pcx, -pcy);
         ctx.fillStyle = '#150226';
         ctx.beginPath(); ctx.arc(6.6 + eyeDx, -4.2 + eyeDy, 3.7, 0, Math.PI * 2); ctx.fill();
@@ -513,16 +539,16 @@ const owl = {
             // Верхнее веко опускается первым, нижнее догоняет его перед закрытием.
             const top=-7.6+8.25*close, bottom=7.6-7.05*close*close;
             // Свет сверху и тёмная нижняя кромка повторяют оперение.
-            const lid=ctx.createLinearGradient(0,-6,0,6);
-            lid.addColorStop(0,'#9860F5');lid.addColorStop(1,'#6631C9');
+            const lid=ctx.createRadialGradient(-2,-6,1,-2,-6,14);
+            lid.addColorStop(0,'#A261FF');lid.addColorStop(.54,'#8036ED');lid.addColorStop(1,'#5316A8');
             ctx.fillStyle=lid;
             ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(-7,top);
             ctx.lineTo(7,top);ctx.lineTo(7,-8);ctx.fill();
             ctx.beginPath();ctx.moveTo(-7,8);ctx.lineTo(-7,bottom);
             ctx.lineTo(7,bottom);ctx.lineTo(7,8);ctx.fill();
             ctx.save();ctx.beginPath();ctx.rect(-7,-8,14,8+top);ctx.clip();
-            ctx.beginPath();ctx.arc(0,0,5.45,3.8,4.52);
-            ctx.strokeStyle='#DCC6FF88';ctx.lineCap='round';ctx.lineWidth=.8;ctx.stroke();
+            ctx.beginPath();ctx.arc(0,0,5.85,3.76,4.63);
+            ctx.strokeStyle='#EBD7FFBD';ctx.lineCap='round';ctx.lineWidth=1;ctx.stroke();
             ctx.restore();
             ctx.lineWidth=1.05;ctx.strokeStyle=ink;
             ctx.beginPath();ctx.moveTo(-7,top);ctx.lineTo(7,top);ctx.stroke();
@@ -530,10 +556,13 @@ const owl = {
         }
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.
+        if(hat==='find-space')uniqueArt.visor(ctx);
+        if(owlLook.neck?.bow) OutfitArt.draw(ctx,'neck',owlLook.neck,true);
         if (hat === 'dj'||hat === 'treasure-music') drawHeadphones(ctx, glasses, eyeS,hat);
         if (glasses !== 'clear') {
             ctx.save();
             ctx.translate(5.2, -4); ctx.scale(eyeS, eyeS); ctx.translate(-5.2, 4);
+            if(layered&&hat!=='academic'){ctx.beginPath();ctx.rect(split-.08,-30,50,60);ctx.clip()}
             drawOwlGlasses(ctx, glasses);
             ctx.restore();
         }
@@ -609,7 +638,7 @@ const owl = {
         if (invulnerableTime > 0) {
             ctx.save();
             ctx.translate(this.x, this.y - 18);
-            
+
             let starAlpha = 1.0;
             const maxInvuln = 130;
             if (invulnerableTime > maxInvuln - 20) {
@@ -627,18 +656,18 @@ const owl = {
                 const sx = Math.cos(angle) * orbitRadiusX;
                 const sy = Math.sin(angle) * orbitRadiusY;
                 const scale = 1.0 + Math.sin(angle) * 0.35;
-                
+
                 ctx.save();
                 ctx.translate(sx, sy);
                 ctx.scale(scale, scale);
-                
+
                 ctx.shadowColor = 'rgba(255, 215, 0, 0.8)';
                 ctx.shadowBlur = 6;
-                
+
                 drawSparkleStar(0, 0, 5, 2.5, 1.6, '#FFD700', starAlpha);
                 ctx.shadowBlur = 0;
                 drawSparkleStar(0, 0, 5, 1.2, 0.6, '#FFFFFF', starAlpha);
-                
+
                 ctx.restore();
             }
             ctx.restore();

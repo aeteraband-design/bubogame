@@ -16,20 +16,26 @@ CITY_CATALOG.forest = {id:'forest', name:'Ночной лес', scene:'forest', 
 CITY_CATALOG.jungle = {id:'jungle', name:'Ночные джунгли', scene:'jungle', color:'#74FFCE', shade:'#087D76', icon:'leaf', rate:.8};
 CITY_CATALOG.desert = {id:'desert', name:'Ночная пустыня', scene:'desert', color:'#FFCB82', shade:'#A74827', icon:'mountain-sun', rate:.8};
 const CITIES = [
-    {...CITY_CATALOG.city, topics:['kino','series','music','transport']},
-    {...CITY_CATALOG.harbour, park:true, name:'Парк будущего', color:'#D5BAFF', shade:'#6042B5', topics:['cartoons','games','memes','humor']},
+    {...CITY_CATALOG.city, topics:['kino','series','music','humor']},
+    {...CITY_CATALOG.harbour, park:true, name:'Парк будущего', color:'#D5BAFF', shade:'#6042B5', topics:['cartoons','games','memes','sport']},
     {...CITY_CATALOG.north, topics:['space','phys','chem','math']},
     {...CITY_CATALOG.forest, topics:['lit','russian','art','hp']},
-    {...CITY_CATALOG.jungle, topics:['nature','geo','sport','food']},
+    {...CITY_CATALOG.jungle, topics:['nature','geo','transport','food']},
     {...CITY_CATALOG.desert, topics:['history','myth','geometry','logic']}
 ];
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
-const COINS_PER_ROUND = 4;
+// Состав карт до переноса трёх тем. Права на комплекты и вращения сохраняем по карте.
+const PRE_FIGURE_TOPICS = {
+    city:['kino','series','music','transport'],
+    harbour:['cartoons','games','memes','humor'],
+    jungle:['nature','geo','sport','food']
+};
+const COINS_PER_ROUND = 8;
 function freshRoute() {
     return {
-        layout:3, questionsPerRound:QUESTIONS_PER_ROUND, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
+        layout:3, figureLayout:1, flightGoal:FLIGHT_GOAL, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
         selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
-        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,fireworksTour:0,goalsSeen:false,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
+        flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,fireworksTour:0,goalsSeen:false,crystalVersion:1,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
 }
@@ -100,47 +106,71 @@ function loadRoute(data) {
         route.legacy=prev.legacy||{};
         CITIES.forEach((c,i)=>{
             const old=ids.indexOf(c.id);
+            if(prev.records?.[old]?.earnedLook || (!prev.figureLayout && PRE_FIGURE_TOPICS[c.id]?.every(id=>prev.flights?.[id]?.best===3)))
+                route.records[i].earnedLook=true;
             route.records[i].best=Math.min(3,Math.max(0,prev.records?.[old]?.best|0));
             if (c.topics.includes(prev.selected?.[old])) route.selected[i]=prev.selected[old];
         });
+        // Следуем за выбранной темой только на уже доступную карту.
+        const active=prev.selected?.[prev.current], destination=cityForTopic(active);
+        if(destination>=0 && destination<=route.unlocked){
+            route.current=destination;
+            route.selected[destination]=active;
+        }
         for (const id of FLIGHT_TOPICS) {
             const f=prev.flights?.[id], next=route.flights[id];
             if (!f) continue;
             next.wins=Math.max(0,f.wins|0);
+            if(f.campSeen===next.wins)next.campSeen=next.wins;
             if(f.sky && Number.isInteger(f.sky.wins) && typeof f.sky.zeppelin==='boolean'){
                 next.sky={wins:f.sky.wins,seen:f.sky.seen & ((1<<DIFF_LEVELS.length)-1),zeppelin:f.sky.zeppelin};
             }
             // До перехода к турам прогресс складывался из вопросов и значков темы.
-            const converted = prev.questionsPerRound === QUESTIONS_PER_ROUND;
+            const current = prev.flightGoal === FLIGHT_GOAL;
+            const converted = current || prev.questionsPerRound === 11;
             const legacy = !converted && f.rounds == null;
             const questions = Math.max(0,Math.min(converted ? FLIGHT_GOAL : 70,
                 legacy ? Math.floor((f.question|0)*70/24) : f.question|0));
             const badges = converted ? 0 : legacy ? Math.floor(questions/10) : Math.max(0,Math.min(7,f.rounds|0));
-            next.question = questions + badges;
+            next.question = current ? questions : migrate77(questions + badges);
             if (converted) {
-                next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,f.coins?.[i]|0)));
+                next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,(f.coins?.[i]|0)*(current?1:2))));
             } else {
                 // Уже выданные монеты текущего отрезка не выдаём повторно при обновлении.
                 const shown = [0,1,2].reduce((n,i)=>n+Math.min(4,Math.max(0,f.coins?.[i]|0)),
                     f.pathCoins==null ? Math.floor(questions/4) : Math.min(17,Math.max(0,f.pathCoins|0)));
-                next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,shown-i*COINS_PER_ROUND)));
+                next.coins=next.coins.map((_,i)=>Math.min(COINS_PER_ROUND,Math.max(0,shown*2-i*COINS_PER_ROUND)));
             }
+            next.mushroomCount=Math.max(0,Math.min(4,f.mushroomCount|0));
+            next.nextMushroom=Math.min(105,Math.max(5,f.nextMushroom|0));
             next.goalsSeen=!!f.goalsSeen;
-            next.fireworksTour=Math.min(ROUND_GOAL,Math.max(0,f.fireworksTour??(next.question?Math.floor(next.question*ROUND_GOAL/FLIGHT_GOAL)+1:0)))|0;
+            next.fireworksTour=Math.min(ROUND_GOAL,Math.max(0,f.fireworksTour??(next.question?roundAt(next.question)+1:0)))|0;
             if(Number.isFinite(f.relicLuck) && f.relicLuck>=0 && f.relicLuck<1) next.relicLuck=f.relicLuck;
-            next.relics=(f.relics|0)&127;
+            // Старая полная коллекция открывает фигурку. Новые семь из десяти остаются семью.
+            const bits=Math.max(0,f.relics|0);
+            next.relics=f.crystalVersion===1 ? bits&1023 : (bits&127)===127 ? 1023 : bits&127;
             next.oldWins=legacy ? next.wins : Math.min(next.wins,Math.max(0,f.oldWins|0));
             next.run=[1,2,3].includes(f.run)?f.run:3;
-            next.points=FlightScore.restore(f.points,next.question);
+            const points=f.points && {...f.points};
+            if(!current && points){
+                for(const key of ['first','clean','previous']) points[key]=migrate77(points[key]);
+            }
+            next.points=FlightScore.restore(points,next.question);
             next.bestScore=next.wins ? Math.min(FlightScore.max,Math.max(0,f.bestScore|0)) : 0;
             next.best=Math.max(FlightScore.stars(next.bestScore,false),Math.min(3,f.best|0));
             next.newOutfit=!!(prev.pending && f.newOutfit);
             const h=f.hazard;
             if (Array.isArray(h?.plan) && h.plan.length<=2*ROUND_GOAL && h.plan.every(p=>
-                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && (h.key==='forest-1' ? ['hive','web'] : h.key==='north-1' ? ['snow','ice'] : ['water','crystal','snowjet']).includes(p.kind))) next.hazard=h;
+                Number.isInteger(p?.at) && p.at>0 && p.at<FLIGHT_GOAL && (h.key==='forest-1' ? ['hive','web'] : h.key==='north-1' ? ['snow','ice'] : ['water','crystal','snowjet']).includes(p.kind))) next.hazard=current?h:{...h,plan:h.plan.map(p=>({...p,at:migrate77(p.at)}))};
         }
     } else migrateOldRoute(prev,data);
     route.gold=goldRestore(prev?.gold);
+    if(modern && !prev.figureLayout){
+        for(const [map,topics] of Object.entries(PRE_FIGURE_TOPICS)){
+            if(topics.every(id=>route.gold.topics.includes(id)) && !route.gold.completed.includes(map))
+                route.gold.completed.push(map);
+        }
+    }
     route.pending=!!prev?.pending;
     route.gold.pending=route.pending && !!prev?.gold?.pending;
     if (route.pending) {
@@ -211,7 +241,9 @@ function cityFinish() {
     const g=goldMonth();
     const id=selectedTopic(), first=!g.topics.includes(id);
     if (first) g.topics.push(id);
-    finishIsGold=first && CITIES[route.current].topics.every(t=>g.topics.includes(t));
+    const map=CITIES[route.current];
+    finishIsGold=first && !g.completed.includes(map.id) && map.topics.every(t=>g.topics.includes(t));
+    if(finishIsGold)g.completed.push(map.id);
     if (finishIsGold) g.offer=true;
     else rouletteSpins++;
     hasWonGame = true;

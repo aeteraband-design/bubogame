@@ -84,7 +84,7 @@ function syncCityMenu() {
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
     if(!hasWonGame && count===TOTAL_THEMES) {
         label.textContent='ЗАВЕРШИТЬ ТЕМУ';
-        sub.textContent='7 ТУРОВ · 77 ВОПРОСОВ';
+        sub.textContent='7 ТУРОВ · 100 ВОПРОСОВ';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
@@ -191,7 +191,7 @@ function renderCities() {
 function syncCityChoice(){
     const hint=document.getElementById('cityHint');
     hint.textContent=route.pending ? 'Заверши получение награды, чтобы продолжить.' :
-        isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы и артефакты\u00a0сохранятся.' :
+        isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы и кристаллы\u00a0сохранятся.' :
         route.unlocked===CITIES.length-1 ? '' :
         'Пройди одну тему, чтобы открыть\nследующую карту.';
     for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){

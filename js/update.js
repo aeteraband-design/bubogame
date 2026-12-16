@@ -362,12 +362,14 @@ function update() {
             it.centerX = it.x;
             it.centerY = it.y;
         }
-        if (it.type === 'phantom') {
-            if (shazamBusy() || stormCover>=.8 || routeEffects.active() || it.x< -40) items.splice(i,1);
-            else if (Math.hypot(owl.x-it.x,owl.y-it.y)<owl.radius+it.radius) {
-                encounters.crumble(it);items.splice(i,1);
-            }
+        if(it.charm && encounters.reveal(it,currentSpeed)){
+            items.splice(i,1);
             continue;
+        }
+        if(it.type==='phantom')continue;
+        if(!it.collected && route.current===4 && it.type==='icecream'){
+            warnHazard('orchid',it,it.x,it.y);
+            if(flightHeld)return;
         }
         if(!it.collected && (it.type==='drone' || (cityPipesActive() && PIPE_HAZARDS.includes(it.type)))){
             warnHazard(it.type==='drone'?it.droneKind:it.type,it,it.x,it.y);
@@ -398,6 +400,8 @@ function update() {
             } else if (shzBlock) {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
                 if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
+            } else if (it.type==='wardrobeFind') {
+                pickWardrobeFind(it);
             } else if (it.type.startsWith('relic')) {
                 collectFlightExtra(it);
                 if (checkVictoryCondition()) return;
@@ -441,7 +445,7 @@ function update() {
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
-                it.pendingFX = {target:'other',text:'+'+n,color:'#FFC53D',icon:'fa-coins'};
+                it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
             } else if (it.type === 'snowjet') {
                 registerSnowJet();
             } else if (it.type === 'water') {
@@ -508,6 +512,7 @@ function update() {
             } else if (it.type === 'secret') {
                 const rouletteResult = handleSecretRoulette(collectX, collectY);
                 if (!gameActive) return;
+                if (rouletteResult.target === 'question' && checkVictoryCondition()) return;
                 if (!rouletteResult.skip) {
                     it.pendingFX = { target: rouletteResult.target || 'other', text: rouletteResult.label, color: rouletteResult.color, icon: rouletteResult.icon };
                     if (rouletteResult.target === 'heart' || rouletteResult.target === 'stamina') {   // жизнь/силы засчитаются в плашке, когда долетит шарик
@@ -620,16 +625,18 @@ let lastBuffSig = -1;
 function updateBuffHUD() {
     const bar = document.getElementById('buffBar');
     if (!bar) return;
-    if (!routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
+    const drone=encounters.drone;
+    if (!drone && !routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
         compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
         freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && snowJetTime<=0 && !shazamBusy()) return;
     const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
-                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status;
+                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + (drone?drone.kind+Math.ceil((600-drone.age)/60):'');
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
     // (при продлении эффекта секунда подскакивает вверх — это тоже смена, проверка ниже сработает сразу)
     lastBuffSig = sig;
 
     const activeBuffs = [];
+    if(drone)activeBuffs.push({key:'drone',left:600-drone.age,text:'Дрон · '+(drone.ram?'Таран':'Лазер')+' '+Math.ceil((600-drone.age)/60)+'с',color:DRONE_COLORS[drone.kind],icon:'fa-robot'});
     const special = routeEffects.buff();
     if (special) activeBuffs.push(special);
     if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
@@ -852,7 +859,7 @@ function resetOvereatDrunk() {
     foodPortions = 0; drinkCount = 0;
     overeatTime = 0; drunkTime = 0;
     currentOvereatFactor = 0; currentDrunkFactor = 0;
-    iceCreamCount = 0; freezeTime = 0; currentFreezeFactor = 0;
+    iceCreamCount = route.current===3 ? (topicFlight()?.mushroomCount||0) : 0; freezeTime = 0; currentFreezeFactor = 0;
     crystalReset();
     if (typeof waterReset === 'function') waterReset();
     if (typeof QZ !== 'undefined' && QZ.on) { QZ.on = false; quizUI(false); }
@@ -907,9 +914,47 @@ function pickWeighted(options) {
     return options[options.length - 1];
 }
 
+// Из 400 равновероятных долей 58 зарезервированы под монеты и знаки.
+// Если списать нечего или штраф повторяется, разыгрываем обычный эффект тура.
+function secretChange(roll) {
+    if (roll < 20) return 5;
+    if (roll < 40) return __lastPick.neg !== 'coins' && flightCoinBalance >= 5 &&
+        collected.points.coins >= 5 && coinsGet() >= flightStartingCoins + 5 ? -5 : 0;
+    if (roll < 50) return collected.question < FLIGHT_GOAL ? 1 : 0;
+    if (roll >= 58 || __lastPick.neg === 'question') return 0;
+    const cost = roll < 57 ? 1 : 3;
+    return collected.question >= cost ? -cost : 0;
+}
+function applySecretChange(delta) {
+    const coins = Math.abs(delta) === 5, loss = delta < 0;
+    __lastPick.neg = loss ? (coins ? 'coins' : 'question') : null;
+    if (coins) {
+        flightCoinBalance += delta;
+        collected.points.coins += delta;
+        coinsAdd(delta);
+    } else if (loss) {
+        collected.question += delta;
+        updateCollectionHUD();
+    } else {
+        collectFlightQuestion();
+    }
+    if (loss) { AudioFX.playHit(); Haptics.hit(); }
+    else { AudioFX.playStarCollect(); Haptics.powerup(); }
+    const noun = coins ? 'монет' : delta === -3 ? 'вопроса' : 'вопрос';
+    return {
+        label: (loss ? 'Штраф: −' : 'Бонус: +') + Math.abs(delta) + ' ' + noun,
+        target: coins ? 'other' : 'question',
+        color: loss ? '#F43F5E' : coins ? '#FFC53D' : CATEGORIES.question.color,
+        icon: coins ? 'fa-coins' : CATEGORIES.question.faClass
+    };
+}
 // Секретная звезда: шанс штрафа зависит от уровня сложности (см. DIFF_LEVELS).
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
+    if (!tutorialSession) {
+        const delta = secretChange(Math.floor(Math.random() * 400));
+        if (delta) return applySecretChange(delta);
+    }
     const negativeChance = getDifficultyMultipliers().negChance;
 
     if (Math.random() < negativeChance) {
@@ -1083,7 +1128,7 @@ function triggerOwlFeatherExplosion() {
 
 function handleRunFailure(reason, opts) {
     if (!gameActive || tutorialSession) return;
-    runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && topicFlight().relics===127});
+    runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && topicFlight().relics===CRYSTAL_MASK});
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;
@@ -1150,7 +1195,7 @@ function showGameOverScreen(reason) {
     if (okBtn) okBtn.classList.toggle('hidden', has);
     if ($('earnAttemptBtn')) $('earnAttemptBtn').classList.toggle('hidden', has);   // попыток нет — можно купить в лавке
     $('gameOverInfo').querySelector('i').className = 'fa-solid ' + (has ? 'fa-circle-check' : 'fa-triangle-exclamation');
-    if (has) $('gameOverSave').textContent = 'Значки, вопросы и артефакты сохранены';
+    if (has) $('gameOverSave').textContent = 'Значки, вопросы и кристаллы сохранены';
     else renderAttemptExit();
     updateMenuVisibility();
     const modal = $('gameOverModal');

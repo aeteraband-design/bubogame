@@ -50,6 +50,11 @@ const width=span
     const wall=row?grad(0,0,w,h,'#192351','#0A102E'):grad(0,0,w,h,'#1c2856','#202453')
     path('M0 10L'+(w*.55)+' 0H'+w+'V'+h+'H0Z',wall)
     box(w*.61,1,w*.39,h,row?'#111033':'#171e44')
+    if(h>66 && w>18){
+       box(w*.61,2,1,h-4,color+'44')
+       for(let j=17;j<h-10;j+=19)box(w*.72,j,w*.2,2,color+'61')
+       line('M1 12L'+(w*.55)+' 2H'+w,'#B6CCFF70',1)
+    }
     g.globalAlpha=row?.88:.51
     if(random()<.56){box(w*.7,-15,1,17,'#161D42');circle(w*.7,-15,1.3,pink);glow(w*.7,-15,7,7,pink,.6)}
     if(h>94)neon('M2 32V11L'+(w*.55)+' 2H'+w,color,.85)
@@ -207,6 +212,39 @@ const width=span
  })
 
  }
+ // Электрокатер. След тянется за кормой, огни отражаются в воде.
+ const boatX=(t*18+206)%(span+160)-80
+ if(boatX>left-90 && boatX<right+90)at(boatX,565+1.6*S(t*1.6),()=>{
+    for(let i=0;i<5;i++){
+       const u=(t*.65+i*.2)%1
+       g.globalAlpha=.42*(1-u)
+       box(-19-38*u,2+u*5,12+10*u,.9,cyan)
+       box(-24-38*u,1-u*2,9,1,violet)
+    }
+    g.globalAlpha=1
+    glow(0,2,26,6,cyan,.18)
+    // Сохраняем векторные контуры корпуса и рубки между кадрами.
+    if(!layer.hull)layer.hull=[
+       ['M-16 -4L-11 -7H-8L-5 -12H3L12 -5Z','#272343','#9994cf',1],
+       ['M-6 -7L-4 -11H-1V-7Z','#63a6da'],
+       ['M.5 -11H3L8 -7H.5Z','#9aeaff'],
+       ['M-7 -12H4L6 -11H-7Z','#b7acff'],
+       ['M-22 -6Q-9 -3 23 -8L16 0Q14 2 9 2H-17Z','#101632','#7877ba',1],
+       ['M-21 -5Q-4 -3 21 -7L16 -4L-14 -2Z','#6359a4'],
+       ['M-16 0H9Q13 0 18 -4',null,'#65e6fc',1.25],
+       ['M-10 -3H-4M-2 -3H2',null,'#201631',1.2]
+    ].map(([d,...style])=>[new Path2D(d),...style])
+    for(const part of layer.hull)paint(...part)
+    box(-4,-15,1,3,'#9b93c4')
+    circle(-3.5,-15,1,'#ffb986')
+    circle(-18,-5,1.35,pink);circle(18,-6,1,'#dbfaff')
+    glow(-18,-5,5,4,pink,.38)
+    for(let i=0;i<5;i++){
+       const u=(t*1.35+i*.2)%1
+       oval(-16-17*u,2+u*S(i*4)*4,3*(1-u),.8*(1-u),'#80dfff91')
+    }
+    for(let i=0;i<6;i++)box(-11+S(t*2+i)*6,5+i*2,19-i*2,.85,i%2?'#50DEFF55':'#AD8BFF54')
+ },.8,.8)
  if(left<700&&right>298)at(312,0,()=>{
    // Равное расстояние между вагонами вдоль кривой.
    if(!layer.track){
@@ -225,16 +263,17 @@ const width=span
      if(k>=0&&k+1<track.length)train.push(track[k]+(track[k+1]-track[k])*(d-k))
    }
    if(!train.length)return
-   cut('M0 300H370V521H0Z',()=>{
+   cut('M-15 300H385V531H-15Z',()=>{
     line('M'+train.map(x=>x+' '+ride(x)).join('L'),'#E09ADB',2.3)
    for(let x of train)at(x,ride(x),()=>{
+     g.globalAlpha*=Math.min(1,x/18,(370-x)/18)
      for(let q of [-4,4])circle(q,-.6,1.8,'#2E1938',cyan,.7)
      g.translate(0,-6)
      rect(-7,-8,14,12,4,'#29153F','#FF8CBE',1)
      rect(-5,-6,10,5,2,'#83EDFF');neon('M-6 2H6',pink,1.7)
    },.86,.86,Math.atan((ride(x+1)-ride(x-1))/2))
 
-     glow(train[0],ride(train[0])-8,34,14,pink,.24)
+     glow(train[0],ride(train[0])-8,34,14,pink,.24*Math.min(1,train[0]/18,(370-train[0])/18))
    })
  })
  for(const x of [30,104,178,265,321,455,604,701,820,994]){

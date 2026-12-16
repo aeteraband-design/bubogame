@@ -90,7 +90,7 @@
     const WINDOWS = [
         ['goalsDialog', () => document.getElementById('goalsDialog').close()],
         ['authModal', () => {}],   // регистрация обязательна — «назад» её не закрывает
-        ['profModal', () => { if (!personalWardrobe.back()) closeProfile(); }],
+        ['profModal', () => { if (!figureGallery.back() && !personalWardrobe.back()) closeProfile(); }],
         ['resetConfirmModal', click('resetNoBtn')],
         ['admLogin', hide('admLogin')],
         ['adminModal', click('admClose')],

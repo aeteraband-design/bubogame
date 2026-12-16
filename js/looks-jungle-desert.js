@@ -104,13 +104,13 @@
         f('M66 30L73 30L66 37L61 40Z','#fffbc4')+flash(76,29,3));
     Object.assign(window.collectionFit ||= {},{sport:[-4,-11,36]});
     // На витрине колпак стоит прямо. В полёте его край повторяет дугу лба.
-    const toque=(id,profile)=>art(id,turn(profile?-15:0,50,50,
+    const toque=(id,profile)=>art(id,turn(profile?-21:0,50,50,
         p('M21 54C-6 48 4 14 29 21C37 2 65 3 72 21C96 14 105 48 79 54L78 80Q50 76 22 80Z','ice',ink,3.8)+
         f('M10 37Q8 23 30 24Q49 1 69 24Q87 19 91 35Q80 28 71 38Q55 48 45 39Q32 47 10 37Z','#fff')+
         l('M29 22Q25 30 31 37M72 22Q76 31 70 37','#a1b5df',3)+
         l('M31 50L33 60M50 46V59M69 50L67 60','#fff',3.6)+
-        p('M20 64Q50 57 80 64V80Q50 74 20 80Z','ruby',ink,3.4)+
-        l('M25 67Q38 64 48 65','#ffbc9b',2.2)+
+        p(profile?'M19 63Q50 53 81 63V81Q50 71 19 81Z':'M20 64Q50 57 80 64V80Q50 74 20 80Z','ruby',ink,3.4)+
+        l(profile?'M24 66Q35 62 44 62':'M25 67Q38 64 48 65','#ffbc9b',2.2)+
         '<g transform="translate('+(profile?8:0)+' 0)">'+
             p('M50 56L54 64L63 65L56 72L58 81L50 77L42 81L44 72L37 65L46 64Z','gold',ink,2.4)+
             f('M50 60V69L43 66L48 66Z',snow)+'</g>'));

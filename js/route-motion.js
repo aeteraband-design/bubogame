@@ -182,16 +182,16 @@ const routeMotion=(()=>{
         }
         ctx.translate(0,4.6*dip);
         ctx.rotate(1.13*dip);
-        lakeShape('M-14 -8Q-12 -7 -8 -7C-2 -10 3 -5 5 -11Q9 -12 10 -8L11 -6C14 3 2 4 -6 1Q-11 0 -14 -8Z',chick?'#B99C68':'#826576',ink);
+        lakeShape('M-14 -8Q-12 -7 -8 -7C-2 -10 3 -5 5 -11Q9 -12 10 -8L11 -6C14 3 2 4 -6 1Q-11 0 -14 -8Z',chick?'#B99C68':'#89675D',ink);
         lakeShape('M-8 -3Q1 0 7 -5L10 -7Q13 1 4 2L-5 2Z',chick?'#E7BF72':'#BA9181');
         lakeShape('M-12 -7C-8 -6 -4 -10 2 -6Q6 -4 1 -2Q-8 -1 -12 -7',chick?'#725365':'#443952',ink,.65);
         lakeShape('M-10 -6Q-5 -9 1 -6Q-3 -7 -10 -6','#CBAC92');
-        if(!chick)lakeShape('M-8 -5L-1 -5L-4 -3L-7 -3Z','#67689A');
+        if(!chick)lakeShape('M-8 -5L-1 -5L-4 -3L-7 -3Z','#6479AC');
         if(!chick){
             lakeShape('M-7 -4Q-4 -5 0 -4M-5 -3L-2 -3',null,'#A594A0',.52);
             lakeShape('M4 -7Q7 -9 6 -11L9 -10Q9 -9 10 -7Q7 -5 4 -7','#CFA88D');
         }
-        ctx.translate(7-1.6*turn,-10-1.8*turn);ctx.rotate(dip*.54);
+        ctx.translate(7-3*turn,-10-1.2*turn+.8*sin(Math.PI*turn));ctx.rotate(dip*.54);
         if(chick)ctx.scale(1.27,1.27);
         const facing=1-2*turn;
         ctx.save();ctx.scale(facing,1);
@@ -207,7 +207,7 @@ const routeMotion=(()=>{
         lakeShape('M-4 -2Q-1 -6 4 -3Q1 -8 -3 -5Z',chick?'#956548':'#604454');
         lakeShape('M-4 -1L4 -2L3 0L-3 .5Z','#53394B');
         lakeShape('M-3 1L4 0Q2 4 -2 3Z',chick?'#F9D586':'#D7B08E');
-        ctx.translate(1.6*(Math.abs(facing)-1),0);
+        ctx.translate(1.65*(Math.abs(facing)-1),0);
         ctx.fillStyle=ink;ctx.beginPath();ctx.arc(1.65,-1.55,1.2,0,tau);ctx.fill();
         ctx.fillStyle='#FFF5D4';ctx.fillRect(1.77,-2.16,.54,.54);
         ctx.restore();
@@ -238,27 +238,6 @@ const routeMotion=(()=>{
         ctx.restore();
     }
     let lastLakeTime=-1,fishX=0,fishStart=-100,fishDirection=1;
-    function lakeSound(kind){
-        const a=AudioFX;
-        if(!gameActive||waitingFirstTap||flightHeld||tutorialSession||a.isSfxMuted||a.ctx?.state!=='running')return;
-        const now=a.ctx.currentTime;
-        if(kind==='duck'){
-            for(const [delay,f] of [[0,342],[.36,308]]){
-                a._toneSweep(now+delay,.21,f,f*.63,1850,640,.027,'sawtooth',.16);
-                a._toneSweep(now+delay,.19,f*2.08,f*1.23,1600,770,.02,'triangle',.17);
-                a._noiseBand(now+delay,.19,1540,670,3,.046,.09);
-            }
-        }else if(kind==='owl'){
-            for(const [delay,hz,duration] of [[0,342,.48],[.64,285,.96]]){
-                a._toneSweep(now+delay,duration,hz,hz*.84,870,420,.042,'sine',.22);
-                a._toneSweep(now+delay,duration,hz*2,hz*1.68,980,550,.006,'sine',.18);
-                a._noiseBand(now+delay,duration,550,370,2,.014,.19);
-            }
-        }else{
-            a._noiseBand(now,.31,1950,510,1.1,.058,.035);
-            for(let i=0;i<4;i++)a._toneSweep(now+i*.041,.085,350+i*160,690+i*200,2100,1400,.021-i*.004,'sine',.08);
-        }
-    }
     function lakeLife(span){
         const calm=datePalmMotion.matches, time=calm?0:t;
         ctx.save();ctx.globalAlpha=opacity;ctx.lineJoin='round';
@@ -287,7 +266,7 @@ const routeMotion=(()=>{
         // Семейство медленно движется относительно берега, не привязано к экрану.
         const cycle=time%30,lead=696+5*time;
         const smooth=v=>.5-.5*cos(PI*clamp01(v));
-        const turn=smooth((cycle-11.78)/.6)-smooth((cycle-13.35)/.6);
+        const turn=smooth((cycle-11.55)/.86)-smooth((cycle-13.3)/.86);
         const note=v=>sin(PI*clamp01(v/.21));
         const call=note(cycle-12.5)+note(cycle-12.86);
         const prev=lastLakeTime;
@@ -295,7 +274,7 @@ const routeMotion=(()=>{
             const x=lead+1000*n;
             const dip=Math.pow(Math.max(0,cos((time-6)*tau/15)),14);
             duck(x,434,.96,time,dip,false,turn,call);
-            if(x>lo+15&&x<hi-15&&cycle>=12.5&&cycle-12.5<time-prev&&time-prev<.5)lakeSound('duck');
+
             // Число утят меняется за деревьями при следующем проходе.
             const count=2+Math.abs(Math.floor((lead-955)/1000)%2);
             for(let j=1;j<=count;j++){
@@ -310,7 +289,7 @@ const routeMotion=(()=>{
         if(!running||time<prev||time-prev>.5)fishStart=-100;
         else if(time>prev){
             const crossed=(period,offset)=>Math.floor((time-offset)/period)>Math.floor((prev-offset)/period);
-            if(crossed(49,16))lakeSound("owl");
+
             if(crossed(21,9)&&stormCover<.5){
                 const cycle=Math.floor(time/21);
                 fishDirection=cycle%2?-1:1;
@@ -340,7 +319,7 @@ const routeMotion=(()=>{
                 ctx.fillStyle='#0A1533';ctx.beginPath();ctx.arc(4.8,-.81,.95,0,tau);ctx.fill();ctx.restore();
             }
             const end=x+fishDirection*39;
-            if(age>=duration&&prev<fishStart+duration&&end>lo&&end<hi)lakeSound("splash");
+
             for(const [u,start] of [[x,0],[end,duration]]){
                 const p=age-start;
                 if(p<0||p>1.3)continue;
@@ -513,7 +492,15 @@ const routeMotion=(()=>{
                     if(x<lo-32 || x>hi+32)continue;
                     const a=.5+.5*sin(t*.89+u*1.5);
                     haze('#FF7721',x-2*z,northBase(u,z)-8*z,29*z,18*z,.13+.04*a+.14*stormCover);
-                    for(const [dx,dy] of NORTH_CABINS[kind].windows)windowLight(x+dx*z,northBase(u,z)+dy*z,.64*z,a);
+                    for(const [dx,dy] of NORTH_CABINS[kind].windows){
+                        const wx=x+dx*z,wy=northBase(u,z)+dy*z;
+                        const dark=fade((sin(t*.19+u*3+dx*.02)-.91)/.065);
+                        if(dark>0){
+                            ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=.94*dark;
+                            ctx.fillStyle='#241f39';ctx.fillRect(wx-2*z,wy-3*z,4*z,6*z);ctx.restore();
+                        }
+                        if(dark<1)windowLight(wx,wy,.64*z*(1-dark),a);
+                    }
                 }
             }else{
                 for(const {x:pos,k,windows,attic,lamp} of FOREST_HOMES){
@@ -544,7 +531,7 @@ const routeMotion=(()=>{
             }
         }
     }
-    function rockFrog(g,age,puff){
+    function rockFrog(g,age,puff,variant,catching){
         const jump=clamp01(age/.52),arc=4*jump*(1-jump);
         const ink='#061c30';
         function oval(x,y,w,h,c,b){
@@ -571,6 +558,7 @@ const routeMotion=(()=>{
         const crouch=fade((age+.19)/.19)*(1-fade(jump*5));
         g.beginPath();g.rect(-72,-80,120,102);g.clip();
         g.translate(-43*jump,42*jump*jump-23*arc);
+        g.scale(.63,.63);
         g.rotate(-.42*fade(jump/.32)-.78*fade((jump-.42)/.51));
         g.scale(1+.1*crouch,1-.21*crouch+.08*sin(3*t)*.3);
         g.lineCap='round';g.lineJoin='round';
@@ -604,19 +592,32 @@ const routeMotion=(()=>{
             g.restore();
         }
         g.translate(0,-.7*puff);
-        paint('M-8 -8Q-10 -10 -8 -12Q-8 -19 -2 -15L2 -15Q8 -19 8 -12Q11 -9 7 -7Q0 -3 -8 -8Z','#62b957',ink,1.1);
+        paint('M-8 -8Q-10 -10 -8 -12Q-8 -19 -2 -15L2 -15Q8 -19 8 -12Q11 -9 7 -7Q0 -3 -8 -8Z',['#62b957','#48c39b','#a6b950'][variant],ink,1.1);
         paint('M-7 -9Q0 -6 7 -9Q1 -2 -7 -9Z','#ffedaa');
         paint('M-6 -9Q0 -6 6 -9',null,ink,.86);
         const open=fade(Math.abs((t+.6)%3.6-.3)*7);
+        const gaze=catching>=0?-1:.85*sin(t*1.6+variant*2);
+        if(catching>=0 && catching<1.3){
+            const reach=fade((catching-.76)/.16)*(1-fade((catching-.92)/.2));
+            const fx=-32+9*sin(catching*6),fy=-23+5*cos(catching*9);
+            if(reach>0){
+                g.beginPath();g.moveTo(-2,-8);g.lineTo(-2+(fx+2)*reach,-8+(fy+8)*reach);
+                g.strokeStyle='#ff8296';g.lineWidth=2;g.stroke();
+            }
+            if(catching<.92){
+                oval(fx-2,fy-2,2,1.3,'#b3eff3');oval(fx+2,fy-2,2,1.3,'#b3eff3');
+                oval(fx,fy,1.9,1.75,ink);
+            }
+        }
         for(const x of [-5,5]){
-            oval(x,-13,3.05,.44+open*2.7,'#fff5b4',ink);
-            oval(x+.55,-13,1.94,.38+open*1.94,ink);
-            oval(x,-14,open*.78,open*.78,'white');
+            oval(x,-13,3.05,.44+open*2.7,['#fff5b4','#ffc377','#c0faff'][variant],ink);
+            oval(x+gaze,-13,1.94,.38+open*1.94,ink);
+            oval(x+gaze-.6,-14,open*.78,open*.78,'white');
             oval(x*.24,-10.7,.45,.5,'#144533');
         }
         g.restore();
     }
-    function swim(g,t,x,y,gape,asleep,cruising,alert,miss){
+    function swim(g,t,x,y,gape,asleep,cruising,alert,miss,variant){
         const wave=Math.sin(t*2),phase=t*1.65;
         g.save();g.translate(x,y);g.scale(.88,.88);g.lineCap='round';
         const shape=(d,f,b,w=1)=>{const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}};
@@ -625,7 +626,8 @@ const routeMotion=(()=>{
             g.beginPath();g.ellipse(32+21*u,2+2*u,12+18*u,1+3*u,0,0,Math.PI*1.45);g.stroke()
         }
         g.globalAlpha=opacity;
-        const dive=Math.min(1,Math.max(0,(t%14-8)/1.35),Math.max(0,(14-t%14)/1.55));
+        const age=(t+3)%17;
+        const dive=Math.max(1-fade(age/1.1),fade((age-11)/1.4));
         g.save();g.beginPath();g.rect(-60,-42,155,44);g.clip();
         g.save();g.translate(0,wave*.6+17*dive*dive*(3-2*dive));
         // Плавный силуэт от затылка до хвоста. Мелкие щитки лежат под контуром.
@@ -668,7 +670,8 @@ const routeMotion=(()=>{
         const blink=(1-.42*sad)*(1-asleep)*(alert?1:fade(Math.abs((t+.2)%3.8-.2)*10));
 
         g.save();g.translate(-19,-9);g.scale(1,blink);
-        shape('M-3 -1Q0 -4 3 -1Q2 3 -2 1Z','#ffbd4f');
+        shape('M-3 -1Q0 -4 3 -1Q2 3 -2 1Z',['#ffbd4f','#ade889','#ff9055'][variant]);
+        g.translate(alert?-.8:.76*sin(t*1.45+variant),0);
         shape('M0 -2Q1.5 -1 0 2Q-1.6 0 0 -2','#18132b');
         shape('M-2 -1H-1V0H-2Z','#fff2c4');g.restore();
         shape('M-25 -9Q-20 -17 -14 -12L-9 -10L-15 -11Q-19 -13 -25 -9Z','#75a582');
@@ -695,7 +698,7 @@ const routeMotion=(()=>{
     }
     function jungleRiver(){
         // Один эпизод на всплытие. Смена места происходит под водой.
-        const cycle=Math.floor((t+3)/14),age=(t+3)%14;
+        const cycle=Math.floor((t+3)/17),age=(t+3)%17;
         const roll=(cycle*7+2)%20;
         const cruising=roll<9, resting=roll>=14, yawning=roll>=18;
         const pads=[613,765,223,348,888,73];
@@ -754,7 +757,8 @@ const routeMotion=(()=>{
                 ctx.restore();
                 if(visitor){
                     const resident=!encounter&&(u===379||u===919);
-                    const visibility=resident?1:fade((age-1)/.7);
+                    const arrival=resident?fade((age-.35)/.56):1;
+                    const visibility=resident?fade((age-.35)/.16)*(1-fade((age-13.6)/.55)):fade((age-1)/.7);
                     if(visibility>0&&jump<1.4){
                         const call=(t+(encounter?0:u%11))%14-2.1;
                         const puff=fade((call+.38)/.36)*(1-fade((call-.1)/.35));
@@ -766,7 +770,9 @@ const routeMotion=(()=>{
                         if(jump<=0){
                             ctx.fillStyle='#071C30A6';ctx.beginPath();ctx.ellipse(0,1,11,1.45,0,0,tau);ctx.fill();
                         }
-                        rockFrog(ctx,jump,puff);
+                        ctx.translate(26*(1-arrival),10*(1-arrival)-72*arrival*(1-arrival));
+                        const catchTime=resident?age-3.1:-1;
+                        rockFrog(ctx,jump,puff,(u+cycle)%3,catchTime);
                         ctx.restore();
                     }
                 }
@@ -774,7 +780,12 @@ const routeMotion=(()=>{
             }
         }
         for(let x=position+Math.floor((lo-position-80)/1000)*1000;x<hi+60;x+=1000)
-            if(x>lo-80)swim(ctx,t,x,443,gape,asleep,cruising,alert,snap?age-9.16:-1);
+            if(x>lo-80&&age<14.5){
+                ctx.save();
+                ctx.globalAlpha*=1-fade((age-13.4)/1.1);
+                swim(ctx,t,x,443,gape,asleep,cruising,alert,snap?age-9.16:-1,cycle%3);
+                ctx.restore();
+            }
         ctx.restore();
     }
     function shore(id,off,unit,span){

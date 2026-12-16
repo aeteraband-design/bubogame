@@ -20,7 +20,7 @@ const NORTH_HOMES=[[45,.78,1],[115,1,0],[157,.7,2],[303,.96,2],[440,.75,0],[508,
 const northBase=(x,k)=>391-k*(5+3*(.5+.5*Math.cos(x*.042)));
 const NORTH_CABINS=[
     {windows:[[-13,-8],[-4,-8],[9,-8]],stack:36},
-    {windows:[[-9,-8],[9,-8],[0,-23]],stack:39},
+    {windows:[[-9,-8],[9,-8],[0,-23]],stack:51},
     {windows:[[-16,-9],[-9,-9],[2,-9],[16,-9],[10,-22]],stack:36}
 ];
 const PORT_TOWERS=[295,708];
@@ -145,8 +145,8 @@ function cityPicture(index, preview=false, mountains=false) {
                 ];
                 const spine=points([[11*s,.14],[7*s,.21],[24*s,.4],[21*s,.46],[63*s,1]]);
                 poly([[left,foot],...edge,[right,foot]],gradient(peak,d,layer?'#152F53':'#224563','#0F193E'));
-                poly([...edge.slice(3),[right,foot],...spine.slice().reverse()],gradient(peak,d,layer?'#132951':'#1A375F','#0C1236'));
-                poly([...edge.slice(0,4),...spine.slice(0,2),...points(snow[variant])],layer?'#467197':'#6395AC');
+                poly([...edge.slice(3),[right,foot],...spine.slice().reverse()],gradient(peak,d,layer?'#102348':'#193857',layer?'#0C1236':'#172849'));
+                poly([...edge.slice(0,4),...spine.slice(0,2),...points(snow[variant])],gradient(peak,d*.4,layer?'#547997':'#6e9eb3',layer?'#31577e':'#437292'));
                 poly([...edge.slice(3),...points(shade[variant]),spine[0]],'#375E81');
             }
         }
@@ -211,7 +211,7 @@ function cityPicture(index, preview=false, mountains=false) {
         }
         for(const [x,k,kind] of NORTH_HOMES){
             g.save();g.translate(x,northBase(x,k));g.scale(k,k);
-            poly([[-25,1],[9,-1],[27,2],[12,4],[-17,3]],'#4B698F');
+            g.save();g.scale(1,.13);dot(1,10,25,'#142A4B91');g.restore();
             rect(-18,-1,35,2,'#30324D');
             const {windows,stack}=NORTH_CABINS[kind];
             rect(6,-stack,4,17,'#303952');rect(6,-stack,1.2,17,'#526686');
@@ -248,7 +248,7 @@ function cityPicture(index, preview=false, mountains=false) {
             g.restore();
         }
     }
-    if(preview && scene) g.drawImage(nightPanorama(scene,true),0,NIGHT_TOP,1000,NIGHT_BOTTOM-NIGHT_TOP);
+    if(preview && scene) g.drawImage(nightPanorama(scene,true,1000,preview==='album'),0,NIGHT_TOP,1000,NIGHT_BOTTOM-NIGHT_TOP);
     if(preview && CITIES[index].park) nightPark.draw(g,1000,540,true);
     else if(preview && port) g.drawImage(harbourSprite(true),0,PIER_TOP,1000,540-PIER_TOP);
     if(preview && !index) {

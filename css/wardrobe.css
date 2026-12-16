@@ -209,7 +209,6 @@ html:not(.menu-pc) .short-list .closet-stage canvas{height:clamp(112px,24dvh,202
     position:absolute;inset:0;z-index:1;mix-blend-mode:color;
     background:var(--pfC);opacity:.74;
 }
-#pfWin[data-tinted] .closet-grid :is([data-pick="bare"],[data-pick="clear"]) canvas{color:var(--pf-icon,#c7a6eb)}
 
 html:not(.menu-pc) #pfWin.in-closet:has(.treasures){height:min(calc((100dvh - 24px) / var(--menu-zoom,1)),755px)}
 .closet-scroll{display:contents}
@@ -308,3 +307,20 @@ html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-tools{margin-bl
     #pfWin .treasures .reward-tile canvas{height:46px;width:66px}
     .closet-scroll:has(.treasures) .closet-note{font-size:11px}
 }
+
+/* Circle size follows the shorter canvas dimension, independent of the silhouette. */
+.fit-item:not(.empty-piece) canvas{
+    background:radial-gradient(circle closest-side,#c49bff59 0%,#bc8aff38 53%,#b07dff14 78%,transparent 100%);
+}
+/* Keep the halo independent of the canvas so its soft edge can extend beyond the artwork. */
+.closet-grid:not(.sets) button:not(.empty-piece){isolation:isolate}
+.closet-grid:not(.sets) button:not(.empty-piece)::before{
+    content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;border-radius:inherit;
+    background:radial-gradient(circle closest-side at 50% 41%,#c49bff50,#bc8aff31 44%,#b07dff0e 74%,transparent) 50% 50% / 120% 120% no-repeat;
+}
+#pfWin .treasures .reward-tile.lit canvas{filter:none}
+#shGrid .fit-item.empty-piece{padding-inline:5px;text-align:center}
+.fit-item.empty-piece canvas{grid-column:1;visibility:hidden}
+.fit-item.empty-piece b{grid-area:1/1/3/-1;align-self:center}
+.closet-grid:not(.sets) button.empty-piece{justify-content:center;padding-block:0}
+.closet-grid button.empty-piece canvas{display:none}

@@ -129,7 +129,7 @@ const pfAwards = (() => {
     function card(g) {
         const count = g.claimed ? g.target : Math.min(g.count, g.target);
         const progress = count / g.target * 100;
-        const reward = g.item ? '<i class="fa-solid fa-shirt"></i> Облик' : `+${g.coins} <i class="fa-solid fa-coins" aria-label="монет"></i>`;
+        const reward = g.item ? '<i class="fa-solid fa-shirt"></i> Облик' : `<i class="fa-solid fa-coins" aria-label="монет"></i> +${g.coins}`;
         const take = ready(g) ? `<button type="button" data-claim="${g.id}" aria-label="Забрать награду за «${g.title}»">Забрать</button>` : '';
         return `<div data-goal="${g.id}" class="goal-card${g.claimed ? ' done' : ''}" style="--ink:${g.color}">
             <span class="goal-icon"><i class="fa-solid ${g.icon}"></i></span>

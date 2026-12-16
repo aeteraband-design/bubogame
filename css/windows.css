@@ -13,7 +13,7 @@
 }
 :is(#rlWin,#qzWin,#shWin,#rwWindow,#pwWin,#pfWin,#cityWindow,#goalsDialog,#goWin,#winWindow,#settingsModal,#adminModal)
 :is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose,.win-back)>i{
-    line-height:1!important;font-size:var(--win-symbol)!important;display:grid;place-items:center;translate:0 -.015em;
+    line-height:1!important;font-size:var(--win-symbol)!important;display:grid;place-items:center;translate:0 0;
 }
 /* Заголовок занимает ту же строку, что и две симметричные кнопки. */
 #pfWin.in-closet,#quizModal #qzWin:has(.qc,.qp){padding-top:var(--win-edge);--ru-offset:0px}
@@ -227,7 +227,10 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 :is(#monthBtn,#menuAttempts,#rwHistoryBtn,#rwSpinsPill) i:before{
     font-size:4em;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.25);line-height:1
 }
-#menuAttempts i:before,#rwHistoryBtn i:before{top:54%}
+#menuAttempts i:before{top:54%}
+#rwHistoryBtn i:before,#rouletteModal #rwSpinsPill i.fa-dice:before{top:46%}
+#rwSpins{margin-left:-3px}
+:is(#closeRulesBtn,.qz-x,.sh-x,#closeRouletteBtn,#closeAccessBtn,.pf-x,#closeCitiesBtn,.win-x,#closeSettingsBtn,#admClose)>i.fa-xmark:before{transform:translateY(-.05em)}
 @media(max-width:319px){#statsCard .topic-heading{font-size:11px;gap:3px}#monthBtn{padding:0 7px}}
 .gold-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(380px,94vw);max-height:94dvh;padding:24px 18px 18px;border:1px solid #8751bd;border-radius:26px;background:radial-gradient(ellipse at 25% 0%,#4a2362,transparent 58%),#1d0a35;color:white;text-align:center;font:650 13px/1.45 Onest,sans-serif;overflow:auto;touch-action:pan-y}
 .gold-dialog::backdrop{background:#100720b8;backdrop-filter:blur(6px)}
@@ -383,10 +386,9 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     background:linear-gradient(110deg,#ffe6ab,#f3cc7e);
     border-color:#fff6c8;color:var(--gold-ink);
 }
-#rwWindow.is-gold #rwSpinsPill:not(.has){
+#rwWindow.is-gold #rwSpinsPill{
     background:rgba(91,48,8,.16);
-    border-color:rgba(96,48,8,.24);
-    box-shadow:inset 0 2px 5px rgba(74,38,7,.25),0 1px 0 rgba(255,235,166,.45);
+    border-color:#ffe39a;box-shadow:none;
 }
 #rwWindow.is-gold #wheelModes button:not([aria-pressed=true]){color:var(--gold-ink)}
 #rwWindow.is-gold :is(#rwHistoryBtn,#rwLaterBtn,#rwSpinsPill) i{color:var(--gold-ink)!important}
@@ -523,3 +525,10 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 }
 
 #qzWin .mix-link:has(.fa-lock){opacity:.58}
+
+#rwReel .rw-front[data-prize^="treasure-"] .rw-top:before{display:none}
+.rw-top .rw-gear{position:relative;width:49%;height:auto;filter:drop-shadow(0 0 7px var(--ct2))}
+.rw-front[data-prize="treasure-north"] .rw-gear{width:56%}
+#rwReel .rw-front[data-prize="treasure-space"],#rwReel .rw-front[data-prize="treasure-forest"]{--title-size:17}
+.pr-art .rw-gear{position:absolute;width:148px;height:148px;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 12px color-mix(in srgb,var(--tone) 40%,transparent))}
+#rwList .rw-gear{width:35px;height:35px}

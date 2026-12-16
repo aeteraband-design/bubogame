@@ -1,10 +1,21 @@
 // Очки за прохождение одной темы. Дневной счёт, опыт и кошелёк живут отдельно.
-const ROUND_GOAL = 7, QUESTIONS_PER_ROUND = 11, FLIGHT_GOAL = ROUND_GOAL * QUESTIONS_PER_ROUND, QUIZ_REWARD = 20;
-function completedRounds(f) { return Math.floor(f.question / QUESTIONS_PER_ROUND); }
+const ROUND_ENDS = [0,12,25,39,53,68,84,100];
+const ROUND_GOAL = ROUND_ENDS.length-1, FLIGHT_GOAL = ROUND_ENDS.at(-1), QUIZ_REWARD = 20;
+function roundAt(n) {
+    for(let i=1;i<=ROUND_GOAL;i++) if(n<ROUND_ENDS[i])return i-1;
+    return ROUND_GOAL;
+}
+function completedRounds(f) { return roundAt(f.question); }
+function migrate77(n) {
+    n=Math.max(0,Math.min(77,n|0));
+    if(n===77)return FLIGHT_GOAL;
+    const r=Math.floor(n/11);
+    return ROUND_ENDS[r]+Math.round((n%11)*(ROUND_ENDS[r+1]-ROUND_ENDS[r])/11);
+}
 function flightComplete(f) { return f.question === FLIGHT_GOAL; }
 function flightShare(f) { return f.question / FLIGHT_GOAL; }
 const FlightScore = (() => {
-    const prices = [25, 17, 26], stageSize = QUESTIONS_PER_ROUND, limit = 12, unit = 100;
+    const prices = [25, 17, 26], limit = 12, unit = 100;
     const baseMax = FLIGHT_GOAL * prices.reduce((a,b)=>a+b), bonusMax = limit * unit;
     const max = baseMax + bonusMax;
     const thresholds = [1950, 4550, 6250];
@@ -14,16 +25,17 @@ const FlightScore = (() => {
     const keys = ['pipes','cool','narrow','energy','shazam','series','finish'];
     const clamp = (v,cap) => Number.isSafeInteger(v) ? Math.min(cap, Math.max(0,v)) : 0;
     function restore(raw, q=0) {
+        const peak=Math.max(q,clamp(raw?.peak,FLIGHT_GOAL));
         const s = {
-            first:clamp(raw?.first,q), clean:clamp(raw?.clean,q),
+            peak, first:clamp(raw?.first,peak), clean:clamp(raw?.clean,peak),
             xp:clamp(raw?.xp,10000), coins:clamp(raw?.coins,1000000),
             missed:!!raw?.missed, hit:!!raw?.hit, exhausted:!!raw?.exhausted,
             broken:!!raw?.broken, damaged:!!raw?.damaged,
-            previous:clamp(raw ? raw.previous : q,q), bonuses:{}
+            previous:clamp(raw ? raw.previous : q,peak), bonuses:{}
         };
         // Не присваиваем неизвестные серии за этапы, начатые до обновления.
-        if (!raw && q%stageSize) s.broken=s.damaged=s.exhausted=true;
-        const stages = Math.ceil(FLIGHT_GOAL/stageSize);
+        if (!raw && !ROUND_ENDS.includes(q)) s.broken=s.damaged=s.exhausted=true;
+        const stages = ROUND_GOAL;
         let left=limit;
         for (const k of keys) {
             let mask = clamp(raw?.bonuses?.[k],(1<<stages)-1);
@@ -67,17 +79,18 @@ const FlightScore = (() => {
         const s=current();
         if (!s || collected.question>=FLIGHT_GOAL) return;
         const before=s.count;
-        add(s,key,Math.floor(collected.question/stageSize));
+        add(s,key,roundAt(collected.question));
         if (s.count!==before) StorageManager.save();
     }
     function question() {
         const s=current(), n=collected.question;
-        if (!s) return;
+        if (!s || n<=s.peak) return;
+        s.peak=n;
         if (!s.missed) s.first++;
         if (!s.hit) s.clean++;
         s.missed=s.hit=false;
-        if (n%stageSize) return;
-        const stage=n/stageSize-1;
+        if (!ROUND_ENDS.includes(n)) return;
+        const stage=roundAt(n)-1;
         // При одновременных бонусах на последнем знаке сначала отмечаем финиш.
         if (n===FLIGHT_GOAL && !s.broken && !s.damaged) add(s,'finish',stage);
         if (!s.exhausted) add(s,'energy',stage);

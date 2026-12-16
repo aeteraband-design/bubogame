@@ -104,6 +104,7 @@ function skDur(k) { return 1 - PF_SHORTER[skRank(k)] / 100; }
 function skTrig(k) { return pfExtraPortions(k, skRank(k)); }
 function skStamMul() { return 1 - 0.04 * skRank('stam'); }
 // Доли монеты переходят в следующую награду, даже после перезапуска.
+let flightCoinBalance = 0, flightStartingCoins = 0;
 function pfFlightCoins(base) {
     const hundredths = (PG.coinCarry || 0) + base * skRank('coins') * 4;
     PG.coinCarry = hundredths % 100;
@@ -113,6 +114,7 @@ function pfFlightCoins(base) {
         d.pickups = (d.pickups || 0) + 1;
         d.found = (d.found || 0) + earned;
         topicFlight().points.coins += earned;
+        flightCoinBalance += earned;
     }
     coinsAdd(earned);
     pfSaveProg();
@@ -293,7 +295,7 @@ const PF_FPS = 24;
 const PF_FR = new Map();   // кадры: ключ «сова|ширина|высота|масштаб» → { n, L, f: [холсты], next }
 const PF_Q = [];           // очередь дорисовки
 function pfFrames(W, H, k, px) {
-    const key = [owlLook.plumage.id,owlLook.hat.id,owlLook.hat.tone,owlLook.glasses.id,owlLook.glasses.tone,owlLook.hair.id,owlLook.hair.tone,W,H,k].join('|');
+    const key = [owlLook.plumage.id,owlLook.hat.id,owlLook.hat.tone,owlLook.glasses.id,owlLook.glasses.tone,owlLook.hair.id,owlLook.hair.tone,owlLook.neck?.id,owlLook.pants?.id,owlLook.shoes?.id,W,H,k].join('|');
     let e = PF_FR.get(key);
     if (!e) {
         // После примерок не держим десятки анимаций прежней расцветки.
@@ -663,7 +665,7 @@ function pfBuild() {
         const b = e.target.closest('[data-pf]'); if (!b) return;
         const a = b.dataset.pf;
         if (a.startsWith('info:') || a === 'skills-back' || (a.startsWith('tab:') && a.slice(4) !== pfTab)) pfFeedback();
-        if (a === 'close') closeProfile();
+        if (a === 'close') { if (!figureGallery.back()) closeProfile(); }
         else if (a.startsWith('tab:')) pfShowTab(a.slice(4));
         else if (a === 'shop') { closeProfile(); try { openShop(); } catch (er) {} }
         else if (a === 'quiz') { closeProfile(); try { openQuiz(); } catch (er) {} }
@@ -676,6 +678,7 @@ function pfBuild() {
         }
         else if (a.startsWith('sk:')) pfSkTap(a.slice(3));
         else if (a === 'wardrobe') personalWardrobe.open();
+        else if (a === 'figures') figureGallery.open();
         else if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
         else if (a === 'nick') pfSaveNick();
         else if (a === 'mail') pfSaveMail();
@@ -815,7 +818,7 @@ function pfRenderPane() {
         let lv = 3, ml = 3, st = 100, ms = 100, at = 0, sc = 0, th = 0, tt = 120;
         try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = collected.question; tt = FLIGHT_GOAL; } catch (e) {}
         const lvTxt = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
-        h += `<button type="button" class="look-link${newClothes(p).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button>`
+        h += `<div class="glinks"><button type="button" class="look-link${newClothes(p).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button><button class="look-link" type="button" id="toys" data-pf="figures"><i class="miniowl"><svg preserveAspectRatio="none" viewBox="2 1 28 31" width="100%" height="100%"><path fill="white" fill-rule="evenodd" d="M4 2L11 5Q16 3 21 5L28 2 27 10Q30 15 26 19Q28 22 26 25L22 22 20 25H12L10 22 6 25Q4 22 6 19Q2 15 5 10ZM7 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0M17 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0M14 17L16 20 18 17Z M9.5 13a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0 M19.5 13a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M6 27H26L28 31H4Z"/></svg></i>Фигурки<i class="fa-solid fa-chevron-right"></i></button></div>`
             + `<div class="pf-cards">`
             + pfCard('fa-heart', '#F43F5E', `${lvTxt(lv)} / ${lvTxt(ml)}`, 'Жизни', 'shop')
             + pfCard('fa-bolt', '#00F0FF', `${Math.round(st)}%`, `Силы из ${Math.round(ms)}%`, 'shop')
@@ -956,6 +959,7 @@ function openProfile(tab) {
 }
 function closeProfile() {
     if (!pfRoot || pfRoot.classList.contains('hidden')) return;
+    figureGallery.close();
     personalWardrobe.close();
     if ((AudioFX._pendMode || AudioFX.mode) === 'profile') AudioFX.setMode('menu', {fade:true});
     pfRoot.classList.add('hidden');

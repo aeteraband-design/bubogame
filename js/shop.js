@@ -39,7 +39,7 @@ const SHOP_ITEMS = [
     { key:'wings', name:'Лёгкие крылья', desc:'−20% к расходу сил', icon:'fa-feather', col:'#69DEFF', price:220, help:true,
       can(){return runHelp.wings?'Активно':'';}, buy(){runHelp.wings=true;} },
     { key:'seeker', name:'Искатель сокровищ', desc:'Шанс находки ×2', icon:'fa-compass', col:'#FFC652', price:150, help:true,
-      can(){return topicFlight().relics===127?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
+      can(){return topicFlight().relics===CRYSTAL_MASK?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
     { key:'breath', name:'Второе дыхание', desc:'Все сердца на паузе', icon:'fa-heart-pulse', col:'#CA8AFF', price:160, help:true,
       can(){
           if (!isFlightPaused || lives<=0 || deathFreeze>0) return 'На паузе';
@@ -155,7 +155,7 @@ function renderAttemptExit() {
     button.querySelector('span').textContent = next.label;
     document.getElementById('gameOverSave').textContent = 'В 00:00 — две новые попытки';
     const nextDay = document.createElement('span');
-    nextDay.textContent = 'Если к полуночи попыток не останется, эта тема начнётся заново. Артефакты\u00a0сохранятся.';
+    nextDay.textContent = 'Если к полуночи попыток не останется, эта тема начнётся заново. Кристаллы\u00a0сохранятся.';
     document.getElementById('gameOverNext').replaceChildren(
         next.soldOut ? 'Сегодня в лавке закончились попытки.' : 'Ещё одна попытка позволит продолжить сегодня.', nextDay
     );
@@ -225,8 +225,7 @@ function renderAttemptExit() {
 #shWin .sh-info:active{transform:scale(.92)}
 #shWin .sh-buy.no{overflow-wrap:anywhere}
 #shWin .fit-entry{position:relative;display:grid;min-width:0}
-#shWin .fit-entry .sh-info{top:auto;bottom:0;width:23px;height:23px;font-size:12px}
-#shWin .fit-entry .fit-item span{padding-right:14px}
+
 .shop-info-modal{box-sizing:border-box;margin:auto;width:min(330px,92vw);max-height:92dvh;overflow:hidden;padding:0 18px 16px;border:1px solid #ae82f87a;border-radius:24px;color:white;text-align:center;background:radial-gradient(ellipse 85% 140px at 50% 0,color-mix(in srgb,var(--tone) 23%,#190731),#190731);font-family:Onest,sans-serif}
 .shop-info-modal::backdrop{background:#09031aba;backdrop-filter:blur(6px)}
 .shop-info-modal[open]{display:flex;flex-direction:column;--section-emblem:94px;border-color:color-mix(in srgb,var(--tone) 44%,transparent);--accent:color-mix(in srgb,var(--tone) 64%,white)}
@@ -302,38 +301,33 @@ const SHOP_INFO = {
     life:'Добавляет одно сердце, пока есть пустые. Между попытками добавляет сердце к стартовому запасу.',
     hearts:'Заполняет все шесть сердец и повышает максимум до шести на эту попытку.',
     wings:'На полёт и взмахи уходит на 20% меньше сил до конца попытки. Разовые штрафы за препятствия остаются прежними.',
-    seeker:'Вдвое повышает шанс встретить недостающий артефакт. Действует до потери попытки в теме с неполной коллекцией или до последней находки.',
+    seeker:'Вдвое повышает шанс встретить кристалл. Действует до потери попытки в теме с неполной коллекцией или до последней находки.',
     breath:'Поставь полёт на паузу и вернись в меню. Купи здесь, чтобы сразу восстановить все сердца. Один раз за попытку. Если выиграл в рулетке, нажми «Из запаса» — монеты не спишутся.',
     shield:'Защищает от урона на время действия. Щит не разрезает паутину.',
     speed:'На время ускоряет полёт. Препятствия по-прежнему опасны.',
     slow:'Ненадолго замедляет полёт, чтобы было проще пройти сложный участок.',
     shazam:'Позволяет пролетать сквозь препятствия, разрезает паутину и притягивает значки. До конца действия вернись в проём.'
 };
-function shopInfoButton(it,look=false) {
-    return `<button type="button" class="sh-info" data-info="${look?'look:':''}${it.key||it.id}" aria-label="Подробнее о товаре «${it.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
+function shopInfoButton(it) {
+    return `<button type="button" class="sh-info" data-info="${it.key||it.id}" aria-label="Подробнее о товаре «${it.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
 }
 function showShopInfo(key) {
-    const look=key.startsWith('look:');
-    const it=look ? LOOKS[fitSlot].find(item=>item.id===key.slice(5)) : SHOP_ITEMS.find(item=>item.key===key);
+    const it=SHOP_ITEMS.find(item=>item.key===key);
     if (!it) return;
     if (shSure) {clearTimeout(shSureT);shSure=null;shopRender();}
-    if (look && fitConfirm) {fitConfirm='';shopRender();}
     const d=document.createElement('dialog');
     d.className='shop-info-modal';
     d.setAttribute('aria-labelledby','shopInfoTitle');
     d.style.setProperty('--tone',it.col||it.colors?.[0]||'#cca6ff');
-    const note=look ? (ownsLook(pfGet(),it)?'Уже в гардеробе.':lookLock(it)||'После покупки останется в гардеробе навсегда.')+' Меняет внешний вид совы и не влияет на полёт.'
-        : SHOP_INFO[key]+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
-    d.innerHTML=`<div class="sh-info-body">${windowEmblem(look?LOOK_ICONS[fitSlot]:it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
+    const note=SHOP_INFO[key]+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
+    d.innerHTML=`<div class="sh-info-body">${windowEmblem(it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
     d.querySelector('h2').textContent=shopText(it.name);
     const stock = shopStock();
     let extra = '', offer = '';
-    if (!look) {
-        extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
-        if (it.inv) extra += ` В запасе ${invCount(key)}.`;
-        if (beginnerShop() && key==='life' && !stock.heartUsed) extra += ' Первое сердце за 30 монет до конца 3-го уровня.';
-        if (beginnerShop() && key==='a1' && !stock.attemptUsed) offer = 'До конца 3-го уровня можно один раз купить попытку за 60 монет. Для этого потрать все попытки без побед за день и набери 4 верных ответа в завершённых подходах «Вопросов дня» сегодня.';
-    }
+    extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
+    if (it.inv) extra += ` В запасе ${invCount(key)}.`;
+    if (beginnerShop() && key==='life' && !stock.heartUsed) extra += ' Первое сердце за 30 монет до конца 3-го уровня.';
+    if (beginnerShop() && key==='a1' && !stock.attemptUsed) offer = 'До конца 3-го уровня можно один раз купить попытку за 60 монет. Для этого потрать все попытки без побед за день и набери 4 верных ответа в завершённых подходах «Вопросов дня» сегодня.';
     const description=d.querySelector('p');
     description.textContent=formatItemDescription(note+extra);
     if (offer) {

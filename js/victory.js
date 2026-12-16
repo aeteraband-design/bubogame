@@ -20,7 +20,7 @@ function renderWinQuiz(node,id,first) {
         if(!t){node.textContent='Вопросов по этой теме пока нет';return}
         const n=t.added;
         const words=ruPlural(n,['новый вопрос','новых вопроса','новых вопросов']);
-        node.innerHTML=`<i class="fa-solid fa-comments"></i><div><span>${label}</span>
+        node.innerHTML=`<i class="fa-solid fa-book-open"></i><div><span>${label}</span>
             <strong>${n?'+'+n+'&nbsp;'+words:'Все вопросы открыты'}</strong></div>`;
     }
     function load(){
@@ -82,7 +82,7 @@ function showCityResult() {
     win.querySelector('#resultsSheet')?.remove();
     win.style.setProperty('--tone',flightColor(meta));
     const stat=(icon,n,label,ink)=>`<div class="earn" style="--ink:${ink}">
-        <i class="fa-solid ${icon}"></i><div><span class="amount">${n}</span><div class="kind">${label}</div></div></div>`;
+        <i class="fa-solid ${icon}"></i><div><div class="kind">${label}</div><span class="amount">${n}</span></div></div>`;
     result.innerHTML=`
         <div class="vic-kicker">${c.name} · Карта ${i+1} из ${CITIES.length}</div>
         <h2 class="finish-title">${topicLettering(topic,'finish')}</h2>
@@ -106,18 +106,12 @@ function showCityResult() {
     const notice=win.querySelector('.win-text');
     notice.innerHTML='<div class="win-quiz" role="status"></div>';
     renderWinQuiz(notice.firstElementChild,id,f.wins===1&&!route.previousTopics.includes(id));
-    if(flightRelics.length){
-        notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть артефакты, собрано ${relicCount(f)} из 7">
-          <span><i class="fa-solid fa-gem"></i> Артефакты <b>${relicCount(f)}<small>/7</small></b><i class="fa-solid fa-chevron-right"></i></span>
-          ${relicTint("finishTint",meta)}<span class="win-pieces">${flightRelics.map(([name],j)=>`<canvas width="96" height="96" aria-label="${name}" class="${f.relics&(1<<j)?'found':''}"></canvas>`).join('')}</span>
-        </button>`);
-        const open=notice.querySelector('.win-collection');
-        whenRelicsReady(open,()=>open.querySelectorAll('canvas').forEach((el,j)=>{
-            const g=el.getContext('2d');
-            paintToken(g,{x:48,y:48,radius:36,scale:1,type:'relic'+j,floatOffset:0,preview:true,phase:.18});
-        }));
-        open.onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
-    }
+    const crystals=relicCount(f);
+    notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть фигурку темы, собрано ${crystals} из ${CRYSTAL_GOAL} кристаллов">
+        <span><i class="fa-solid fa-gem"></i> Кристаллы <b>${crystals}<small>/${CRYSTAL_GOAL}</small></b><i class="fa-solid fa-chevron-right"></i></span>
+        <span class="win-pieces">${Array.from({length:CRYSTAL_GOAL},(_,j)=>`<img src="assets/flight-crystal.svg" alt="" class="${j<crystals?'found':''}">`).join('')}</span>
+    </button>`);
+    notice.querySelector('.win-collection').onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
     if (f.newOutfit) {
         const set=MAP_LOOKS.find(entry=>entry.city===c);
         notice.insertAdjacentHTML("beforeend",`<div class="won-look"><canvas width="240" height="220" aria-hidden="true"></canvas>
@@ -183,7 +177,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
     const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
         role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
-     ['circle-question','Знаки вопроса','За каждый из 77 собранных знаков. Прогресс сохраняется между попытками.'],
+     ['circle-question','Знаки вопроса','За каждый из 100 собранных знаков. Прогресс сохраняется между попытками.'],
      ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
      ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
     ];
@@ -193,8 +187,8 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
      ['arrows-up-down','Реакция','Пройди суженный проём без касаний.'],
      ['heart','Выносливость','Не дай запасу сил упасть до нуля за весь тур.'],
      ['bolt','После ШАЗАМа','Чисто пройди первую пару труб после окончания ШАЗАМа.'],
-     ['layer-group','Серия','Возьми все 11 знаков тура с первого раза.'],
-     ['flag-checkered','Идеальный финиш','Собери последние 11 знаков без пропусков, столкновений и урона.']
+     ['layer-group','Серия','Возьми все знаки тура с первого раза.'],
+     ['flag-checkered','Идеальный финиш','Собери последние 16 знаков без пропусков, столкновений и урона.']
     ];
     const row=([ico,label,help],[n,price])=>`
         <details class="stat-item${n?'':' empty'}">
@@ -231,11 +225,11 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             ${f.points.previous?'<div class="limit">За знаки до обновления учтены только базовые очки. Монеты и опыт показаны с момента обновления.</div>':''}
             ${basics.map((v,i)=>row(v,base[i])).join('')}
             ${group('Бонусы за мастерство',bonus,bonusMax)}
-            <div class="limit">Каждый бонус — раз за тур из 11 знаков. В зачёт идут первые 12 бонусов за тему.</div>
+            <div class="limit">Каждый бонус — раз за тур. В зачёт идут первые 12 бонусов за тему.</div>
             ${bonuses.map((v,i)=>row(v,extra[i])).join('')}
             <details class="map-overview">
                 <summary><i class="fa-solid fa-map"></i>${c.name} <b>${fmt(city.total)} <span>/ ${fmt(c.topics.length*max)}</span></b><i class="fa-solid fa-chevron-down"></i></summary>
-                <p>Звёзды карты — ${city.stars} из 12. За 12 звёзд откроется новый образ совы. За 4 коллекции артефактов — отдельная награда. В общий счёт идут рекорды четырёх тем. Лучший результат в теме «${topic}» — ${fmt(f.bestScore)} очков.</p>
+                <p>Звёзды карты — ${city.stars} из 12. За 12 звёзд откроется новый образ совы. В общий счёт идут рекорды четырёх тем. Лучший результат в теме «${topic}» — ${fmt(f.bestScore)} очков.</p>
             </details>
         </div>
         <div class="sheet-footer"><button id="backScore" class="btn-secondary"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;

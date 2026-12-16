@@ -10,13 +10,13 @@ const GOLD_ITEMS={
     starsGold:['Взмах «Звёзды»','Звёзды','fa-star','#ffe965','эффект взмаха<br>крыльев']
 };
 // Веса на 100 000 исходов. Доли тестовых призов сохранены.
-const GOLD_WEIGHTS={coins500:60000,pass:300,coins1000:30000,bar:120,pass4:50,
-    coins2000:9500,discTeam:20,passTeam:10};
+const GOLD_WEIGHTS={coins:48000,pass:300,coins500:22000,bar:120,pass4:50,
+    coins700:7000,discTeam:20,coins1000:2500,passTeam:10,wardrobe:20000};
 function goldMaps(g=goldMonth()){
-    return CITIES.filter(c=>c.topics.every(id=>g.topics.includes(id))).length;
+    return CITIES.filter(c=>g.completed?.includes(c.id) || c.topics.every(id=>g.topics.includes(id))).length;
 }
 function goldFresh(){
-    return {month:goldStamp(),topics:[],stock:0,spent:0,pending:false,offer:false};
+    return {month:goldStamp(),topics:[],completed:[],stock:0,spent:0,pending:false,offer:false};
 }
 function goldRestore(raw){
     const g=goldFresh();
@@ -25,6 +25,7 @@ function goldRestore(raw){
     g.offer=raw?.offer===true;
     if(raw?.month===g.month){
         g.topics=FLIGHT_TOPICS.filter(id=>Array.isArray(raw.topics)&&raw.topics.includes(id));
+        g.completed=CITIES.map(c=>c.id).filter(id=>Array.isArray(raw.completed)&&raw.completed.includes(id));
         g.spent=Math.max(0,raw.spent|0);
     }
     return g;

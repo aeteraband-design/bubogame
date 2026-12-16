@@ -16,7 +16,7 @@ const CABIN_LAMP=93.5;
 // Координаты на берегу общие для панорамы, света, дыма и отражений.
 const FOREST_HOMES=[
     {x:702,k:1,windows:[-42,-16,20,40],attic:[-21,-53],chimney:[32,-85],roof:[[-17,-82],[27,-82],[65,-40]],lamp:CABIN_LAMP},
-    {x:247,k:.84,windows:[-24,12],attic:[0,-49],chimney:[19,-70],roof:[[0,-90],[21,-90],[61,-4]]},
+    {x:247,k:.84,windows:[-24,12],attic:[0,-49],chimney:[19,-103],roof:[[0,-90],[21,-90],[61,-4]]},
     {x:548,k:.59,windows:[-39,-19,21],chimney:[-31,-65],roof:[[-58,-48],[19,-63],[58,-38]]}
 ];
 const NILE_TOWERS=[[-60,61],[41,66],[64,48]];
@@ -72,9 +72,9 @@ function drawDatePalm(g,x,p,time=0){
     g.translate(15,-79);
     for(let j=0;j<10;j++){
         g.save();g.scale(j%2?-1:1,1);
-        g.rotate(-1.11+Math.floor(j/2)*.53+(j%2)*.12+.09*Math.sin(j*3.1+p.x)+wind+.065*Math.sin(t*2.7+j));
+        g.rotate(-.97+Math.floor(j/2)*.49+(j%2)*.12+.09*Math.sin(j*3.1+p.x)+wind+.065*Math.sin(t*2.7+j));
         const l=40+8*Math.sin(j*2.9+p.x);
-        g.scale(l/46,1);
+        g.scale(l/46,j<2?.68:j<4?.87:1);
         path('M0 1Q21 -29 48 -2Q35 -8 32 -5L30 -8L24 -5L21 -8L12 -4L10 -6L0 3Z',j<4?'#36213B':'#17112B');
         path('M0 0Q21 -29 48 -2Q22 -25 0 0','#87495599');
         for(let n=1;n<10;n++){
@@ -157,7 +157,7 @@ function shoreRocks(g,x,y,k,snow){
     g.restore();
 }
 
-function nightPanorama(id, small=false, span=1000) {
+function nightPanorama(id, small=false, span=1000, figure=false) {
     // Два участка пустыни один над другим в одной текстуре. Пустое небо не храним.
     const packed=id==='desert' && !small && span===2000;
     const k=small ? 1 : routeDetail(packed?1000:span,660);
@@ -859,6 +859,8 @@ function nightPanorama(id, small=false, span=1000) {
                     }
                     shape('M-46 -4L0 -94L46 -4H37L0 -78L-37 -4Z',ink);
                     stroke(-37,-5,0,-78,1,'#C67A67');
+                    box(cx-5,cy,10,19,'#573445');box(cx+1,cy,4,19,ink);
+                    box(cx-7,cy-2,14,4,ink);box(cx-6,cy-2,12,1,'#A28B96');
                     box(-6,-29,12,24,'#2C1B33');lamp(2,-16,1.1);
                 }else{
                     shape('M-50 -5V-42L19 -58L50 -38V-5Z',wood);
@@ -916,7 +918,7 @@ function nightPanorama(id, small=false, span=1000) {
         for(const x of along([149,443,602,914])){
             for(let j=0;j<25;j++)firefly(x+(rand()-.5)*122,389-rand()*64,.5+rand()*.9,'#FFE373');
         }
-        for(const a of along([84,438,893]))wrap(a,125,x=>{
+        for(const a of along(figure?[84,893]:[84,438,893]))wrap(a,125,x=>{
             ellipse(x,510,118,22,'#080B24');
             for(let j=0;j<4;j++)pine(x+rand()*74-42,505,118+rand()*127,'#070B24','#101838');
             for(let j=0;j<74;j++){

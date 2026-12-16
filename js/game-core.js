@@ -78,7 +78,7 @@ function buildDiffBars() {
         const prefix = card.dataset.prefix;
         let ticks = '';
         for (let k = 1; k < DIFF_LEVELS.length; k++) {
-            ticks += `<div class="diff-tick" data-k="${k}" style="left:${(k / DIFF_LEVELS.length) * 100}%"></div>`;
+            ticks += `<div class="diff-tick" data-k="${k}" style="left:${(ROUND_ENDS[k] / FLIGHT_GOAL) * 100}%"></div>`;
         }
         card.innerHTML = `
             <div class="flex justify-between items-center font-black">
@@ -151,11 +151,15 @@ function updateLivesHUD() { scheduleHud('heart'); }
 function collectFlightQuestion() {
     if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
     collected.question++;
-    FlightScore.question();
-    score++;
-    pfOnFlightQuestion(collected.question);
-    quizOnTheme();
-    crystalOnTheme();
+    // Возврат после штрафа восстанавливает прогресс без повторной выдачи наград.
+    if (collected.question > collected.points.peak) {
+        FlightScore.question();
+        if (collected.question===90) rollWardrobeFind();
+        score++;
+        pfOnFlightQuestion(collected.question);
+        quizOnTheme();
+        crystalOnTheme();
+    }
     updateCollectionHUD();
     StorageManager.save();
 }
@@ -333,10 +337,13 @@ let currentFreezeFactor = 0.0;
 function registerIceCream(tutorialDemo = false) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
     if (!tutorialSession && route.current===3 && routeEffects.active()===3) return null; // Не прерываем рой.
-    const threshold = FREEZE_TRIGGER + (window.skTrig ? skTrig('cold') : 0);
+    const forest=!tutorialSession && route.current===3;
+    const threshold = (forest?4:FREEZE_TRIGGER) + (window.skTrig ? skTrig('cold') : 0);
     const demo = tutorialSession && tutorialDemo;
     if (demo) iceCreamCount = threshold - 1;
+    if(forest)iceCreamCount=topicFlight().mushroomCount||0;
     iceCreamCount++;
+    if(forest)topicFlight().mushroomCount=iceCreamCount%threshold;
     if (iceCreamCount >= threshold) {   // навык «Стойкость», с 3-й ступени ещё одна порция
         iceCreamCount = 0;
         if (!tutorialSession && route.current) { routeEffects.start(); return null; }
@@ -481,7 +488,7 @@ CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
 const TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров по 11 знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
+    const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров и собери 100 знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }
@@ -577,7 +584,7 @@ const StorageManager = {
 
                 this.userId = this.auth.currentUser?.uid;
                 if (this.userId) {
-                    const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v4');
+                    const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v5');
                     const snap = await getDoc(progressRef);
                     if (snap.exists()) {
                         const data = snap.data();
@@ -634,7 +641,7 @@ const StorageManager = {
         if (!this.db || !this.userId) return;
         try {
             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-            const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v4');
+            const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v5');
             await setDoc(progressRef, {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),

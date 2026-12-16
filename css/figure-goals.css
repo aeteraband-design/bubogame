@@ -1,0 +1,104 @@
+/* Сетка 356 px уменьшается целиком через --window-scale из cities.css. */
+#goalsDialog.figure-goals[open]{
+    --sky:linear-gradient(180deg,color-mix(in srgb,var(--tone) 20%,#08091c),var(--night) 32%,var(--night) 55%,#100a18 74%);
+    background:linear-gradient(0deg,var(--ground,#100a18) 0% 19%,transparent 38%),var(--sky);
+    padding-bottom:23px
+}
+#goalsDialog.figure-goals.forest-figure[open]{
+    background:linear-gradient(180deg,color-mix(in srgb,var(--tone) 20%,#08091c),var(--night) 32%,var(--night) 55%,
+        var(--horizon) 76%,color-mix(in srgb,var(--tone) 11%,#030714) 86%)
+}
+#goalsDialog.figure-goals .album-stars{opacity:.9}
+#goalsDialog.figure-goals .goals-kicker{translate:0 6px}
+#goalsDialog.figure-goals.briefing #goalsTitle.collection-title{margin:8.3px auto 13.3px;width:89%}
+#goalsDialog.figure-goals .btn-bubo{z-index:5}
+#goalsDialog.figure-goals.album .flight-goals-scroll{
+    flex:0 1 auto;padding-bottom:0;overflow:hidden auto;--fade:0px;--clear:0px;--top-fade:0px;
+    mask-image:linear-gradient(transparent,black var(--top-fade),black calc(100% - var(--fade)),transparent)
+}
+#goalsDialog.figure-goals.album .flight-goals-scroll.more{--fade:24px}
+#goalsDialog.figure-goals.album .flight-goals-scroll.scrolled{--top-fade:13px}
+
+/* Счётчики и пояснение. Ширина линии определяется всей строкой вместе с иконкой. */
+#goalsDialog .sky-panel{
+    position:relative;top:4px;isolation:isolate;border-radius:16px;
+    border:1px solid color-mix(in srgb,var(--tone) 43%,#201030);
+    box-shadow:inset 0 1px #fff1;
+    background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 16%,#08091c),color-mix(in srgb,var(--tone) 7%,#08091c) 78%,#100d25)
+}
+.figstats{display:flex;align-items:center;padding:19px 0 14px}
+.figstats>div{flex:1;position:relative;display:grid;gap:4px;font:700 clamp(11px,3.8cqw,12px)/1.2 Onest,sans-serif;color:white}
+.figstats>div+div:before{
+    content:'';position:absolute;top:3%;bottom:3%;width:1px;
+    background:linear-gradient(transparent,color-mix(in srgb,var(--tone) 43%,transparent),transparent)
+}
+.figstats i{font-size:clamp(16px,6cqw,20px);height:1em;line-height:1;color:var(--ink)}
+.figstats b{font:900 20px/1 Onest,sans-serif;color:var(--ink)}
+.figstats span{font-size:.84em;color:color-mix(in srgb,var(--ink) 57%,#6d6783)}
+.figstats>div:last-child span{color:rgb(102 221 255 / .59)}
+#goalsDialog.figure-goals .sky-panel .goals-prize{
+    position:relative;width:fit-content;margin:0 auto;padding:12.5px 0 11.5px;
+    font:600 12.5px/1.28 Onest,sans-serif;letter-spacing:-.012em;white-space:nowrap;
+    color:color-mix(in srgb,var(--tone) 24%,white);text-shadow:none
+}
+.sky-panel .goals-prize:before{content:'';position:absolute;inset:0 0 auto;height:1px;background:color-mix(in srgb,var(--tone) 40%,transparent)}
+.sky-panel .goals-prize i{color:var(--tone);font-size:14px}
+.sky-panel .goals-prize b{color:var(--tone);font-weight:800}
+@media(min-width:380px){
+    #goalsDialog.figure-goals:not(.forest-figure,[data-topic=math],[data-topic=cartoons]) .sky-panel .goals-prize{padding-block:11.5px 12.5px}
+}
+@media(min-width:345px) and (max-width:375px){
+    #goalsDialog.figure-goals .sky-panel .goals-prize{translate:.25px 0}
+    #goalsDialog:is([data-topic=music],[data-topic=geometry]) .sky-panel{top:4.34px}
+}
+
+/* Сцена и общий центр замка, подиума и тени. */
+.figstage{
+    --glow:#ff934f;--shadow-width:176px;
+    position:relative;isolation:isolate;display:grid;place-items:center;
+    height:249px;margin:11px -18px 0;pointer-events:none
+}
+.figstage:before{
+    content:'';position:absolute;inset:0;z-index:-1;opacity:.42;
+    background:radial-gradient(closest-side at 50% 46%,color-mix(in srgb,var(--glow) 54%,transparent),color-mix(in srgb,var(--glow) 16%,transparent) 72%,transparent)
+}
+.figstage .lake{position:absolute;width:100%;height:auto;max-height:none;bottom:-30px;z-index:-2}
+#goalsDialog:not(.forest-figure) .figstage:not(.city-stage) .lake{filter:brightness(1.19) saturate(.94)}
+.figstage.city-stage .lake{filter:brightness(.79) saturate(.72);opacity:.84}
+.figstage.city-stage:before{opacity:.25}
+.figstage .map-moon{position:absolute;width:34%;height:auto;top:19%;right:1%;transform:translateY(-50%);z-index:-1}
+.figstage .extension{position:absolute;left:0;width:100%;height:165px;bottom:-87px;z-index:0}
+.figstage img,.figstage .fa-lock,.figstage .deckLight{translate:0 5px}
+.figstage .deckLight{
+    position:absolute;bottom:0;z-index:1;width:var(--shadow-width);height:calc(var(--shadow-width)*.13);
+    background:radial-gradient(closest-side,#07021c 42%,transparent)
+}
+.figstage img{position:absolute;height:98.6%;max-width:none;width:auto;aspect-ratio:1;bottom:-.1%;z-index:2}
+.figstage img.shade{filter:drop-shadow(1px -1px 1px #ffe4ab) drop-shadow(0 0 9px var(--tone))}
+.figstage .fa-lock{
+    position:relative;z-index:3;font-size:22px;color:color-mix(in srgb,var(--tone) 36%,white);
+    text-shadow:0 0 14px var(--tone);filter:drop-shadow(0 0 9px var(--tone))
+}
+.figstage em{position:absolute;z-index:1;color:var(--accent);text-shadow:0 0 9px var(--tone);font-style:normal}
+.figcopy{
+    position:relative;max-width:284px;margin:13px auto 16px;text-align:center;
+    font:300 13px/19.32px Onest,sans-serif;color:color-mix(in srgb,var(--tone) 6%,white);
+    text-shadow:0 1px 2px #100920
+}
+.figcopy strong{font:600 1em Onest,sans-serif;font-weight:600!important;color:#66ddff}
+
+/* Подсветка лесного причала. */
+.forest-figure .figstage .lake{
+    mask-image:linear-gradient(transparent 5%,black 47%,black 74%,#000e 80%,#000a 87%,#0004 94%,transparent 100%);
+    filter:brightness(1.29) saturate(.95) hue-rotate(9deg)
+}
+.forest-figure .figstage .extension{height:135px}
+.footwood{position:absolute;inset:auto 0 0;height:79px;overflow:hidden;pointer-events:none}
+.footwood canvas{position:absolute;left:0;top:-135px;width:100%;height:240px}
+[data-topic=hp] .figstage .lake{filter:brightness(1.29) saturate(.95)}
+[data-topic=hp] .figstage .map-moon{top:21%;right:2%}
+[data-topic=hp] .figstage:before{background:radial-gradient(closest-side at 50% 46%,#a56effac,#8749e529 72%,transparent)}
+[data-topic=hp] .figstage em{color:#ecd5ff;text-shadow:0 0 9px #bd89ff}
+[data-topic=hp] .figstage .fa-lock{filter:drop-shadow(0 0 9px #996cff)}
+[data-topic=art] .figstage{--glow:#eb64b9}
+[data-topic=russian] .figstage{--glow:#3be1cf}

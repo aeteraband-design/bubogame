@@ -32,7 +32,7 @@ html.menu-pc #profPlate {
 #profPlate .pp-nick { flex: 1 1 auto; min-width: 0; font-weight: 900; font-size: 12.5px; line-height: 1.1; white-space: nowrap; overflow: hidden; }
 #profPlate .pp-nick.ov { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 22px), transparent); }
 #profPlate .pp-coins { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; font-weight: 900; font-size: 12px; line-height: 1; color: #FFD66B; text-shadow: 0 0 6px rgba(255, 197, 61, .35); }
-#profPlate .pp-coins i { font-size: 12px; background: linear-gradient(160deg, #FFF3B0 0%, #FFC53D 45%, #E08A00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 3px rgba(255, 197, 61, .6)); }
+#profPlate .pp-coins i { line-height:16px; padding-inline:1px; margin:-2px -1px; font-size: 12px; background: linear-gradient(160deg, #FFF3B0 0%, #FFC53D 45%, #E08A00 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 3px rgba(255, 197, 61, .6)); }
 #profPlate .pp-coins.bump { animation: ppBump .5s ease; }
 @keyframes ppBump { 40% { transform: scale(1.18); } }
 #profPlate .pp-row { display: flex; align-items: center; gap: 5px; }

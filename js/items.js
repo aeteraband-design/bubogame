@@ -37,6 +37,67 @@ function tokenHalo(col) {
 }
 // Секретная звезда: золото внутри неё медленно переливается, иногда по ней пробегает блик, рядом изредка вспыхивают искорки
 let __starCv = null;
+// Общий жетон до подбора. Время в секундах, размер в координатах полёта.
+const findShirtPath = new Path2D('M-5 -13 Q0 -8 5 -13 L10 -11 Q11 -11 12 -10 L17 -5 Q18 -4 17 -3 L13 1 Q12 2 11 1 L9.5 0 L10 12 Q10 13.5 8 13.5 H-8 Q-10 13.5 -10 12 L-9.5 0 L-11 1 Q-12 2 -13 1 L-17 -3 Q-18 -4 -17 -5 L-12 -10 Q-11 -11 -10 -11Z');
+const findGlint = new Path2D('M0 -1Q.1 -.1 1 0Q.1 .1 0 1Q-.1 .1 -1 0Q-.1 -.1 0 -1');
+const findSeams = [
+    ['M-5.8 -12.4C-4 -6.5 4 -6.5 5.8 -12.4','#8d317a',1.8],
+    ['M-6.5 -12Q0 -3 6.5 -12','#fff6cd',1.1],
+    ['M-15.8 -5.8l5.5 5.2M15.8 -5.8l-5.5 5.2M-9 10.9H9','#643a9ca8',1.4],
+    ['M-16 -5l4.6 4.5M16 -5l-4.6 4.5M-9 11.8H9','#fff6cf',1],
+    ['M-9.1 .4l1.5 -3M9.1 .4l-1.5 -3','#733b955e',1.2]
+].map(([d,color,width])=>[new Path2D(d),color,width]);
+const flightCrystal=new Image();
+flightCrystal.src='assets/flight-crystal.svg';
+const crystalGlint=new Path2D('M0 -1Q.1 -.1 1 0Q.1 .1 0 1Q-.1 .1 -1 0Q-.1 -.1 0 -1');
+function drawFlightCrystal(g) {
+    const ring=g.createLinearGradient(-18,-18,18,18);
+    ['#fff','#85faff','#3282ff','#756aff','#e9ffff'].forEach((col,i)=>ring.addColorStop(i/4,col));
+    g.beginPath();g.arc(0,0,28,0,2*Math.PI);
+    g.fillStyle='#102858b8';g.shadowColor='#2286ff';g.shadowBlur=12;g.fill();
+    g.strokeStyle=ring;g.lineWidth=1.65;g.stroke();g.shadowBlur=0;
+    g.beginPath();g.arc(0,0,25.8,3.55,4.7);g.strokeStyle='#e3ffffa6';g.lineWidth=.85;g.stroke();
+    g.shadowColor='#12adff';g.shadowBlur=14;
+    if(flightCrystal.naturalWidth) g.drawImage(flightCrystal,-19,-16.2,38,34.4);
+    else { g.fillStyle="#66DDFF";g.fill(new Path2D("M-18 -6L-10 -15H10L18 -6L0 16Z")); }
+    g.shadowBlur=0;
+    for(const [x,y,r] of [[20,-20,5.5],[-24,14,3.5],[25,12,2.4]]){
+        g.save();g.translate(x,y);g.scale(r,r);g.fillStyle='#fff';g.fill(crystalGlint);g.restore();
+    }
+}
+
+function drawWardrobeFind(g,x,y,t=0) {
+    g.save();
+    g.translate(x,y);
+    const rim=g.createLinearGradient(-18,-18,18,18);
+    ['#ffeb8c','#ff88ed','#b080ff','#74eeff','#ffefaa'].forEach((col,i)=>rim.addColorStop(i/4,col));
+    if(gfxQuality!=='low'){g.shadowColor='#dd62ff';g.shadowBlur=15;}
+    g.beginPath();g.arc(0,0,25,0,Math.PI*2);
+    g.fillStyle='#271339';g.fill();
+    g.strokeStyle=rim;g.lineWidth=2.7;g.stroke();g.shadowBlur=0;
+    g.beginPath();g.arc(0,0,21.8,0,Math.PI*2);
+    g.strokeStyle='#ffefff55';g.lineWidth=.8;g.stroke();
+    g.lineJoin='round';g.lineCap='round';
+    const dye=g.createLinearGradient(-12,-13,11,14);
+    ['#ffdd9c','#ff92e2','#be94ff','#88caff','#79fffa'].forEach((col,i)=>dye.addColorStop(i/4,col));
+    g.strokeStyle='#14092c';g.lineWidth=3.6;g.stroke(findShirtPath);
+    g.fillStyle=dye;g.fill(findShirtPath);
+    g.lineWidth=1.1;g.strokeStyle='#fff4f8';g.stroke(findShirtPath);
+    for(const [path,color,width] of findSeams){
+        g.strokeStyle=color;g.lineWidth=width;g.stroke(path);
+    }
+    g.save();g.clip(findShirtPath);g.translate(40*Math.sin(t),0);g.rotate(.43);
+    g.fillStyle='#ffffff66';g.fillRect(-3,-25,6,50);g.restore();
+    g.fillStyle='#31104d';g.font='900 17px Onest';
+    g.textAlign='center';g.textBaseline='middle';g.fillText('?',0,1.8);
+    for(const [dx,dy,r] of [[17,-17,5.6],[-23,9,4],[25,-7,2.4]]){
+        const scale=r*(1+.16*Math.cos(t*3+dx));
+        g.save();g.translate(dx,dy);g.scale(scale,scale);
+        g.fillStyle='#fffad4';g.fill(findGlint);g.restore();
+    }
+    g.restore();
+}
+
 function drawSecretStar(c, t, ph) {
     if (!__starCv) { __starCv = document.createElement('canvas'); __starCv.width = __starCv.height = 64; }
     const k = __starCv.getContext('2d');
@@ -127,12 +188,25 @@ function drawInfiniteFeather(g, color, glow) {
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) { paintToken(ctx,item); }
 function paintToken(ctx,item) {
-    if (item.collected && item.type==='icecream' && routeEffects.locked()) return;
+    if (item.collected && item.type==='icecream' && (routeEffects.locked() || routeEffects.napping)) return;
     ctx.save();
     ctx.translate(item.x, item.y);
 
     const currentScale = (item.scale !== undefined) ? item.scale : 1.0;
     if (currentScale <= 0.01) {
+        ctx.restore();
+        return;
+    }
+    if (item.type.startsWith('relic')) {
+        const scale=currentScale*(item.preview ? item.radius/28 : 1);
+        ctx.scale(scale,scale);
+        drawFlightCrystal(ctx);
+        ctx.restore();
+        return;
+    }
+    if (item.type === 'wardrobeFind') {
+        ctx.scale(currentScale,currentScale);
+        drawWardrobeFind(ctx,0,0,frame/60);
         ctx.restore();
         return;
     }
@@ -205,9 +279,7 @@ function paintToken(ctx,item) {
     if (!item.collected) routeEffects.warning(col,item.floatOffset||0,item.type);
     if (!item.preview) tiApplyGentle(ctx, item);   // иконка и её эффекты слегка покачиваются вместе
     if (cat.id && (item.type==='drink'||item.type==='mocktail'||cat.id==='volt')) routeFood.drinkMotion(cat,frame+(item.floatOffset||0)*60);
-    if (item.type.startsWith('relic')) {
-        drawRelicToken(ctx,Number(item.type.slice(5)),item.radius,item.preview ? (item.phase ?? .18) : frame/60);
-    } else if (cat.paths) {
+    if (cat.paths) {
         const spr = tokSprite('food|'+cat.id+'|'+devR+'|'+lowQ,devR,23,23,g=>{
             if (!lowQ) { g.shadowBlur=8; g.shadowColor=col; }
             routeFood.paint(g,cat);

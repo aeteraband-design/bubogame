@@ -131,7 +131,7 @@ const visitorArt=(()=>{
     function toucan(x,y,b,fly){
         const {crest,phase}=b,t=routeClock+phase;
         const k=.82*b.scale,dir=fly?b.side:-b.side;
-        const beat=sin(t*22),lift=fly?beat:0;
+        const rise=fly?easeLocal(b.age/14):0,beat=sin(t*22),lift=rise*beat;
         const dark=crest?'#201730':'#0e1227',back=crest?'#372950':'#1c2744';
         const rim=crest?'#57416e':'#334567',bib=crest?'#ffe3ce':'#fff7dd';
         // На взмахе меняется проекция крыла. Концы маховых перьев запаздывают.
@@ -167,7 +167,7 @@ const visitorArt=(()=>{
                 });
             }
             const calling=b.sing>0;
-            at(fly?11:5,fly?-22:-27,1,fly?.045*lift:.1*sin(t*2.7)-(calling?.2:0),()=>{
+            at(5+6*rise,-27+5*rise,1,fly?.045*lift:.1*sin(t*2.7)-(calling?.2:0),()=>{
                 if(crest)shape('M0 -8Q-4 -15 -12 -13L-7 -9Q-14 -11 -15 -7L-6 -5Z','#e37396',dark,1.2);
                 shape('M-12 -1Q-10 -12 1 -11Q11 -11 11 0Q10 10 0 11L-9 10Z',dark);
                 shape('M-5 0Q0 -7 10 -4L10 3Q9 15 -2 14Q-9 13 -7 5Z',bib);
@@ -209,17 +209,45 @@ const visitorArt=(()=>{
                 });
             }
             if(hide>=1)return;
+            // Край створки в локальной системе люка. При обратном ходе шов остаётся.
+            const seam=easeLocal((144-dx)/80), tip=-8+16*seam;
+            // Сопло на штатной лапке. К шву подводим весь корпус.
+            const paw=v.upper?0:1, nozzleX=6, nozzleY=3+sign*6;
+            const bodyX=14-(9+nozzleX), bodyY=tip-sign*(-3+7*paw+nozzleY);
+            const welding=job==='weld' && dx<=144 && dx>=64;
+            if(job==='weld' && seam>0){
+                box(13.45,sign>0?-8:-tip,1.1,16*seam,.5,'#c7e6ff');
+            }
             const y=sign*(patrol?-34+53*cos(cycle*1.7)
                 :entering?(38*approach-30*(1-approach))*(1-hide)
                 :exiting?-77*easeLocal((235-dx)/255)
-                :34*approach-23*work-81*depart);
-            at(-7*work+5*sin(cycle*2)*walk,y,1-.94*hide,.09*sin(t*9)*walk,()=>{
+                :34*approach+bodyY*work-81*depart);
+            // Скрываем корпус за боковыми створками, сохраняя размер.
+            if(hide>0){
+                const half=23*(1-hide);
+                ctx.beginPath();ctx.rect(-half,-65,half*2,130);ctx.clip();
+            }
+            at(bodyX*work+5*sin(cycle*2)*walk*(1-hide),y,1,.09*sin(t*9)*walk,()=>{
                 const yellow=grad(-13,24,'#fff5b4','#ffc042','#d8631e');
                 for(const s of [-1,1])at(0,0,s,0,()=>{
                     for(let i=0;i<2;i++)at(9,-3+7*i,1,.4*sin(t*22+i*PI+s)*walk,()=>{
+                        const torch=job==='weld' && s===1 && i===paw;
                         shape('M0 0L6 -2L8 3',null,ink,4);
                         shape('M0 0L6 -2L8 3',null,'#b4c3dd',1.8);
+                        if(torch){
+                            ctx.beginPath();ctx.moveTo(8.5,3);ctx.lineTo(nozzleX,nozzleY);
+                            paint(null,ink,3);paint(null,'#aec3d9',1.4);
+                        }
                         box(6,1,5,4,1.6,'#ed9334',ink,1);
+                        if(torch && welding){
+                            ctx.translate(nozzleX,nozzleY);
+                            glow(0,0,9,'#53e4ff',.4+.4*Math.abs(sin(t*16)));
+                            oval(0,0,1.25,1.25,'#eeffff');
+                            for(let n=0;n<5;n++){
+                                const a=(t*4+.2*n)%1;
+                                oval((3+sin(n*8)*10)*a,11*a*a-7*a*cos(n),.8*(1-a),1.6*(1-a),'#ffe885',null,0,n);
+                            }
+                        }
                     });
                 },1);
                 shape('M-6 -8L-9 -15',null,'#c7ddff',2);
@@ -229,38 +257,52 @@ const visitorArt=(()=>{
                 for(const s of [-1,1])oval(s*3.6+1,sign*work-.6,1.8,hide>.3?.6:3,'#75fbff');
                 shape('M-5 -8H5',null,'#fff8cd',1.5);
                 box(-4,6,8,2,1,'#713c37');
-                at(9,sign*4,1,0,()=>{
-                    shape('M0 0L9 4L6 13',null,ink,5);
-                    shape('M0 0L9 4L6 13',null,'#c3d7ec',2.4);
-                    oval(9,4,3,3,'#ffb239',ink,1.3);
-                    box(3.5,10,5,7,1.5,'#5e7091',ink,1);
-                    if(job==='bolt' && work>.7){
-                        at(6,18,1,1.3*sin(t*9),()=>{
-                            oval(0,0,4,4,'#adbfd0',ink,1);
-                            box(-2.8,-.7,5.6,1.4,.6,ink);
-                            box(3,-1.3,6,2.6,1,'#ffb239',ink,.8);
-                        });
-                    }else if(job==='weld' && work>.7){
-                        const flash=Math.max(0,sin(t*16));
-                        glow(6,18,14,'#53e4ff',flash);
-                        oval(6,18,2,2,'#eeffff');
-                        for(let i=0;i<6;i++){
-                            const a=(t*4+.17*i)%1;
-                            oval(6+sin(i*8)*13*a,18+14*a*a-7*a*cos(i),1-a,2*(1-a),'#ffe885',null,0,i);
-                        }
-                    }
-                },sign);
             });
         },1);
     }
-    function scarab(x,y,v,age,open){
-        const t=routeClock+v.phase,up=v.upper?-1:1;
-        const angle=v.side*(.38+open*.95);
-        at(x,y+sin(t*12)*.6,1,-angle*up,()=>{
+    function jungleBug(c,edge,v){
+        const {kind,phase,side,age}=v, start=.55+.11*kind;
+        const walk=age-Math.max(0,Math.min(.24+.08*kind,age-start));
+        const u=Math.min(1,walk/2.65), a=u*(3+kind)+phase;
+        const x=side*(15*sin(a)+4*(2*u-1)), dx=side*(15*(3+kind)*cos(a)+8);
+        const dir=kind===1?-1:1, s=v.upper?-1:1;
+        const depth=112+dir*(u-.5)*68;
+        at(c+x,edge+s*depth,.92,Math.atan2(dx,-s*dir*68),()=>{
+            oval(.7,1.4,6,8,'#0e122c66');
+            for(const sign of [-1,1]){
+                const twitch=sin(age*8+phase+sign);
+                ctx.beginPath();ctx.moveTo(sign,-5);ctx.quadraticCurveTo(sign*2,-9,sign*(4+twitch),-10+twitch);
+                paint(null,ink,1.2);
+                for(let j=-1;j<=1;j++){
+                    const step=sin(walk*26+phase)*sign*(j===0?-1:1);
+                    ctx.beginPath();ctx.moveTo(sign*3,j*2);ctx.lineTo(sign*(6+.7*step),j*4+step);
+                    ctx.lineTo(sign*8,j*5+step*1.6+1);paint(null,ink,1.45);
+                }
+            }
+            oval(0,-5,3.8,3.2,ink);
+            for(const sign of [-1,1])oval(sign*1.8,-6.1,.65,.82,'#e1fff3');
+            const shell=kind===0?grad(-4,12,'#ffc075','#ef5550','#842850'):
+                kind===1?grad(-4,12,'#afffa5','#22b398','#11576c'):grad(-4,12,'#ffec8c','#eda738','#bb4833');
+            oval(0,1.4,kind===0?5.8:5,6.6,shell,ink,1.25);
+            if(kind===2)shape('M-4 -1 Q0 1 4 -1 M-4 3 Q0 5 4 3',null,ink,1.7);
+            else for(const sign of [-1,1]){
+                if(kind===0){oval(sign*3,0,1.15,1.2,ink);oval(sign*2.5,4,1,1,ink)}
+                else oval(sign*2.5,1.3,.65,3.5,'#ffdf78');
+            }
+            shape('M0 -4V7',null,ink,1);
+            oval(-2,-2.4,1.6,.7,'#fffada',null,0,-.55);
+        });
+    }
+    function scarab(x,y,v,age,open,heading){
+        const t=routeClock+v.phase;
+        const start=Math.atan2(v.side*22,v.upper?43:-43);
+        const angle=heading??(start+(v.side*1.1-start)*easeLocal(age/.22));
+        const active=v.behavior==='rest'||v.behavior==='watch'?.12+.35*Math.max(0,sin(t*3)):1;
+        at(x,y+sin(t*12)*.35*active,1,angle,()=>{
             ctx.globalAlpha*=1-easeLocal((age-1.08)/.47);
             oval(0,1,7,10,'#135366',ink,1.3);
             for(const s of [-1,1])at(0,0,s,0,()=>{
-                for(let j=0;j<3;j++)at(4,j*5-5,1,sin(t*24+j*3+s)*.25,()=>{
+                for(let j=0;j<3;j++)at(4,j*5-5,1,sin(t*24+j*3+s)*.29*active,()=>{
                     shape('M0 0L5 -2L7 1',null,ink,2.8);
                     shape('M0 0L5 -2L7 1',null,'#ffbf43',1.25);
                 });
@@ -278,7 +320,7 @@ const visitorArt=(()=>{
             shape('M-6 -5Q0 -9 6 -5L5 -2Q0 1 -5 -2Z','#efab27',ink,1);
             oval(0,-4,2.3,2.3,'#48ead8','#633438',.9);
             for(const s of [-1,1])oval(3*s,-9,1,1,'#ffe184');
-        },-up);
+        },1);
     }
     // Единый блик от хвоста до носа в локальных координатах силуэта.
     function moonRim(dx,dy,cx,rx,ry){
@@ -500,13 +542,13 @@ const visitorArt=(()=>{
         const point=flight.hazard.plan.find(p=>!p.done && p.at<=flight.question);
         const roll=Math.random();
         // Reuse a scheduled snowball slot, including existing saved plans. Other soloists only sing.
-        const quiet=!point && roll>=.42 && roll<.73;
+        const quiet=!point && roll>=.42 && roll<.54;
         const tipsy=point ? point.kind==='snow' && point===flight.hazard.plan[3] : roll>=.38 && roll<.42;
-        const role=quiet?'quiet':tipsy?'tipsy':point?'bully':roll<.32?'seal':roll<.38?'empty':
+        const role=quiet?'quiet':tipsy?'tipsy':point?'bully':roll<.30?'seal':roll<.73?'empty':
             ['solo','pair','group'][Math.floor(Math.random()*3)];
         const near=tipsy||role==='bully'||Math.random()<.58;
         const kind=point?(tipsy?'bottle':point.kind):
-            role==='seal'&&near&&Math.random()<.72?(Math.random()<.12?'gold':'fish'):null;
+            role==='seal'&&near&&Math.random()<.55?(Math.random()<.12?'gold':'fish'):null;
         const duet=role==='pair' && Math.random()<.2;
         return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:role==='seal'||Math.random()<.5?-1:1,
             feint:Math.random()<.32, wave:!near&&Math.random()<.26};
@@ -657,6 +699,19 @@ const visitorArt=(()=>{
         if(scene.role==='quiet')return;
         const t=menu?routeClock%12:lakeTime,visit=scene.shape;
         const {x,y,k,angle}=floe(scene,t,index);
+        if(scene.role==='empty'){
+            const count=1+index%3;
+            for(let j=1;j<=count;j++){
+                const floeSize=k*(.23+.085*((index+j)%4));
+                at(x+scene.dir*(j*58-119),y-23-8*(j%2)+1.4*sin(t*1.6+j),floeSize,angle,()=>{
+                    const shelf=shelves[(visit+j)%shelves.length];
+                    oval(0,6,78,12,'#13345991','#91d8ff66',1.5);
+                    ctx.scale(1,.59);
+                    shape(shelf.wall,grad(-4,22,'#95d4f4','#599fd3','#204f89'),'#438ebe');
+                    shape(shelf.top,'#bde6fa');shape(shelf.snow,'#eefaff');
+                });
+            }
+        }
         at(x,y,k,0,()=>{
             for(let i=0;i<3;i++)oval(0,1+i*.7,67+i*10+sin(2*t+i)*3,5+i*2.6,null,'#8bdafa48',.95);
             at(0,0,1,angle,()=>{
@@ -802,5 +857,5 @@ const visitorArt=(()=>{
             }
     }
     function easeLocal(v){v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
-    return {sing,sky,repair,scarab,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand};
+    return {sing,sky,repair,scarab,jungleBug,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand};
 })();

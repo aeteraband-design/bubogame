@@ -219,11 +219,12 @@ const routeFauna = (() => {
     // Геометрия замаха общая для отрисовки кисти и точки выпуска.
     function monkeyPose(l,t) {
         const swing=sin(t*2.65+l.phase);
-        const x=(l.reach?-67:-51)+swing*(l.reach?17:9);
-        const y=(l.reach?-25:-27)-5*swing*swing;
+        const reach=l.reach||l.action;
+        const x=(reach?-67:-51)+swing*(reach?17:9);
+        const y=(reach?-25:-27)-5*swing*swing+(reach?2*swing:0);
         const wind=l.wind||0, follow=l.follow||0;
-        const hx=-30-5*wind-5*follow;
-        const hy=(14+6*cos(t*2.65+l.phase))*(1-wind)-17*wind+2*follow;
+        const hx=-29-2*wind-10*follow;
+        const hy=(8+4*cos(t*2.65+l.phase))*(1-wind-follow)-26*wind-5*follow;
         // Держим за кожуру в точке (-4,6), а камень снизу. Вращение вокруг пальцев.
         const angle=-.5-wind*.72, size=l.grumpy?.64:.98;
         const ox=l.grumpy?-1:size*(4*cos(angle)+6*sin(angle));
@@ -231,24 +232,28 @@ const routeFauna = (() => {
         return {x,y,swing,hx,hy,angle,size,ox,oy};
     }
     function monkey(p,l,c,top,bottom,d,speed,dt) {
-        if(l.done||toss||d>274)return;
+        if(!l.action||l.done||toss||d>274)return;
         if(!l.aim){
-            if(d<206){l.done=true;return;}
+            if(d<206 && !l.grumpy){l.done=true;return;}
             l.aim={elapsed:0, level:Math.round(flightIntensity())};
         }
         l.aim.elapsed+=dt;
         const remaining=(d-64)/speed-51;
-        l.wind=smooth(l.aim.elapsed/14)*smooth(remaining/6);
-        if(remaining>0 || l.aim.elapsed<23)return;
+        // Не откладываем бросок камня до момента, когда кисть уже за совой.
+        const late=l.grumpy && d<=208;
+        const release=l.grumpy?Math.min(remaining,(d-208)/speed):remaining;
+        l.wind=smooth(l.aim.elapsed/12)*smooth((release-2)/8);
+        l.follow=smooth(l.aim.elapsed/12)*(1-smooth(release/4))*(1-l.wind);
+        if(!late && (remaining>0 || l.aim.elapsed<23))return;
         l.done=true;l.wind=0;l.follow=1;
-        if(d<139)return;
+        if(d<139 && !l.grumpy)return;
         const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);
         const x=c+pose.x+pose.hx+pose.ox, y=top+pose.y+pose.hy+pose.oy;
-        const frames=(d-62)/speed;
-        if(x-owl.x<38 || frames<32)return;
+        const frames=l.grumpy?Math.max(32,(d-117)/speed):(d-62)/speed;
+        if(!l.grumpy && (x-owl.x<38 || frames<32))return;
         // Выбранная при броске точка не следует за совой. После неё снаряд летит дальше по дуге.
         const target=top+(bottom-top)*(l.grumpy?.27:.49);
-        toss={l,x,y,angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};
+        toss={l,x,y,safe:l.grumpy&&(l.safe||x-owl.x<38),angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};
         cue('swing');
     }
     // Защита и промахи не увеличивают счётчик. На Харде и Харде+ каждое второе попадание снимает полсердца.
@@ -270,11 +275,13 @@ const routeFauna = (() => {
     function moveToss(dt) {
         const b=toss;
         if(!b)return;
-        if(route.current!==4 || shazamBusy() || (b.l.grumpy && protectedNow())){toss=null;return;}
+        if(route.current!==4 || (!b.l.grumpy && shazamBusy())){toss=null;return;}
+        if(b.l.grumpy && protectedNow())b.safe=true;
         b.age+=dt;
         const u=b.age/b.frames;
-        b.x=b.x0+u*b.dx;b.y=b.y0+b.dy*u+94*u*(u-1);
-        if(Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+(b.l.grumpy?4:9)){
+        const flight=b.l.grumpy && u<1 ? u+.55*u*(1-u)**2 : u;
+        b.x=b.x0+flight*b.dx;b.y=b.y0+b.dy*u+(b.l.grumpy?158:94)*u*(u-1);
+        if(!b.safe && Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+(b.l.grumpy?4:9)){
             b.l.success=1;
             if(b.l.grumpy)stoneHit(b.l.aim.level);
             else energy(10,routeFood.get('pizza',4).faClass);
@@ -334,7 +341,7 @@ const routeFauna = (() => {
             if(l.spider && !l.done)warnHazard('web',l,c,p.top+p.gap/2);
             if(l.shock)l.shock=Math.max(0,l.shock-dt/48);
             if(l.snapped)l.snapped=Math.max(0,l.snapped-dt/23);
-            if(l.follow)l.follow=Math.max(0,l.follow-dt/17);
+            if(l.follow)l.follow=Math.max(0,l.follow-dt/24);
             if(l.miss)l.miss=Math.max(0,l.miss-dt/29);
             if(l.success)l.success=Math.max(0,l.success-dt/39);
             if(trap?.life===l){
@@ -351,7 +358,8 @@ const routeFauna = (() => {
             const top=p.top+squeeze, bottom=p.top+p.gap-squeeze;
             if(l.spider){web(p,l,d,top,bottom,dt,speed);continue;}
             const harmful=l.grumpy;
-            if(shazamBusy() || (harmful && (protectedNow() || bottom-top<158 || p.pickup?.type==='icecream'))){
+            if(harmful && (protectedNow() || bottom-top<158 || p.pickup?.type==='icecream'))l.safe=true;
+            if(shazamBusy() && !harmful){
                 l.done=true;l.wind=0;continue;
             }
             if(l.monkey)monkey(p,l,c,top,bottom,d,speed,dt);

@@ -33,12 +33,27 @@ const BuboStorage = (() => {
         return prefix + 'account:' + id + ':';
     };
 
+    // С 0.18.49 прогресс и одежда начинаются заново. Сохраняем данные
+    // входа отдельно от старой вкладки. Строка null отмечает удалённый профиль.
+    const campaign = 'campaign5:';
+    function readProfile(scope) {
+        const key = scope + campaign + 'bubo_profile';
+        const current = localStorage.getItem(key);
+        if (current !== null) return current === 'null' ? null : current;
+        const old = JSON.parse(localStorage.getItem(scope + 'bubo_profile'));
+        if (!old?.nick) return null;
+        const {nick, mail, ph, created, vk} = old;
+        const fresh = JSON.stringify({nick, mail, ph, created, vk, av:'normal', tutorialPending:true});
+        localStorage.setItem(key, fresh);
+        return fresh;
+    }
+
     let activeVkId = '';
     try {
         // Запоминаем только выбор локального профиля, без токенов VK.
         const saved = localStorage.getItem(sessionKey);
         const selected = saved ?? sessionStorage.getItem(sessionKey);
-        if (isVkId(selected) && localStorage.getItem(vkPrefix(selected) + 'bubo_profile')) {
+        if (isVkId(selected) && readProfile(vkPrefix(selected))) {
             activeVkId = selected;
             if (saved === null) localStorage.setItem(sessionKey, selected);
         }
@@ -48,25 +63,26 @@ const BuboStorage = (() => {
     // Keep the clean game's public guest data separate from the previous release.
     const localPrefix = activeVkId ? vkPrefix(activeVkId)
         : location.hostname === 'aeteraband-design.github.io' ? prefix + 'guest:' : '';
-    // Новый маршрут начинает отдельную кампанию для каждого гостя и VK-профиля.
-    // Старая вкладка продолжает писать в прежние слоты. Профиль, доступ,
-    // гардероб и настройки не зависят от поколения кампании.
     const campaignKeys = new Set([
+        'bubo_profile', 'bubo_owl_flight_progress_v4', 'bubo_hello_day', 'bubo_hint_last', 'bubo_hint_map', 'bubo_hint_q',
         'bubo_prog', 'bubo_stats', 'bubo_inv', 'bubo_achievements', 'bubo_award_notice',
         'bubo_coins', 'bubo_attempt_offer', 'bubo_shop_stock', 'bubo_shop_pending', 'bubo_shop_earn_hidden',
         'bubo_last_prize', 'bubo_first_game_done', 'bubo_wx', 'bubo_quiz_day10',
         'bubo_quiz_collection', 'bubo_quiz_seen', 'bubo_quiz_mix', 'bubo_quiz_lvl',
         'bubo_quiz_prog', 'bubo_quiz_sub', 'bubo_quiz_theme', 'bubo_quiz_lv5'
     ]);
-    const localKey = key => localPrefix + (campaignKeys.has(key) ? 'campaign4:' : '') + key;
+    const localKey = key => localPrefix + (campaignKeys.has(key) ? campaign : '') + key;
 
     return Object.freeze({
         activeVkId,
-        getItem(key) { return localStorage.getItem(localKey(key)); },
+        getItem(key) { return key === 'bubo_profile' ? readProfile(localPrefix) : localStorage.getItem(localKey(key)); },
         setItem(key, value) { localStorage.setItem(localKey(key), value); },
-        removeItem(key) { localStorage.removeItem(localKey(key)); },
-        getForVk(id, key) { return localStorage.getItem(`${vkPrefix(id)}${key}`); },
-        setForVk(id, key, value) { localStorage.setItem(`${vkPrefix(id)}${key}`, value); },
+        removeItem(key) {
+            if (key === 'bubo_profile') localStorage.setItem(localKey(key), 'null');
+            else localStorage.removeItem(localKey(key));
+        },
+        getForVk(id, key) { return key === 'bubo_profile' ? readProfile(vkPrefix(id)) : localStorage.getItem(vkPrefix(id) + key); },
+        setForVk(id, key, value) { localStorage.setItem(vkPrefix(id) + (key === 'bubo_profile' ? campaign : '') + key, value); },
         selectVk(id) {
             if (id === '') {
                 localStorage.setItem(sessionKey, '');

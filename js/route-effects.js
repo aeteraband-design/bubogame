@@ -11,13 +11,107 @@ function createRouteEffects(preview=false){
  // Улей и мухомор живут на одной карте, но используют разные эффекты.
  const effectMap=[0,1,2,3,3,5,4];
  let drowsy=0,awake=0;
+ // Дрёма у колонны. Пока мир замер, только эта анимация получает реальное время.
+ let nap=null, resume=0;
+ const smoothNap=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+ function land(){
+    const p=pipes.find(p=>Math.abs(p.x+p.width/2-owl.x)<65);
+    if(!p)return;
+    const dx=Math.max(0,p.x+p.width/2-owl.x);
+    nap={p,dx,elapsed:0,shift:0,step:'land',y:owl.y,tilt:owl.rotation,count:0,wait:0,eye:0};
+    owl.vy=0;
+ }
+ function sleepFrame(dt){
+    if(!gameActive || flightHeld || quizActive() || waitingFirstTap)return dt;
+    if(resume>0){
+       resume=Math.max(0,resume-dt);
+       return dt*(.18+.82*smoothNap(1-resume/60));
+    }
+    const n=nap;
+    if(!n || active()!==6)return dt;
+    if(!pipes.includes(n.p)||shazamBusy()){reset();return dt}
+    const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
+    const floor=height-n.p.bottom-squeeze-21;
+    const middle=(n.p.top+height-n.p.bottom)/2;
+    n.elapsed+=dt;
+    owl.vy=0;
+    if(n.step==='land'){
+       const u=Math.min(1,n.elapsed/48);
+       const dx=n.dx*(2*u-u*u)-n.shift;
+       n.shift+=dx;cityOffset+=dx;pipeDistanceTracker+=dx;
+       for(const p of pipes)p.x-=dx;
+       for(const it of items){it.x-=dx;if(it.centerX!=null)it.centerX-=dx}
+       owl.y=n.y+(floor-n.y)*smoothNap(u);
+       owl.rotation=n.tilt*(1-u)+.16*sin(PI*u);
+       owl.wing=.5*(1-u)*Math.abs(sin(PI*u*3));drowsy=smoothNap((u-.12)/.86);
+       if(u===1){n.step='sleep';n.elapsed=0;reading=!pfGet()?.hazardsSeen?.orchidSleep}
+    }else if(n.step==='sleep'){
+       n.wait=Math.max(0,n.wait-dt);
+       if(!n.wait)n.count=0;
+       const target=(n.count===1?.32:n.count===2?.62:0)*smoothNap(n.wait/14);
+       n.eye+=(target-n.eye)*Math.min(1,dt*.35);
+       drowsy=1-n.eye;
+       const twitch=n.count?Math.max(0,(n.wait-18)/12):0;
+       owl.wing=twitch*.7;
+       owl.y=floor-3*twitch;
+       owl.rotation=.035*sin(n.elapsed*.075)+.14*twitch*sin(n.wait*.7);
+    }else{
+       const u=Math.min(1,n.elapsed/32);
+       drowsy=n.lid*(1-smoothNap(u*3));owl.wing=Math.abs(sin(PI*2*u));
+       owl.y=floor+(middle-floor)*smoothNap(u);
+       owl.rotation=-.25*sin(PI*u);
+       if(u===1){finish();resume=60;owl.vy=-1}
+    }
+    return 0;
+ }
+ function wake(e){
+    if(!nap||active()!==6)return false;
+    if(nap.step!=='sleep')return true;
+    if(Number.isFinite(e?.clientX)){
+       const r=canvas.getBoundingClientRect(),m=nap.center;
+       if(!m||Math.hypot((e.clientX-r.left)*canvas.width/r.width-m.e,(e.clientY-r.top)*canvas.height/r.height-m.f)>36*Math.hypot(m.a,m.b))return true;
+    }
+    dismissHint('orchidSleep');
+    nap.wait=30;nap.count++;Haptics.flap();
+    if(nap.count===3){nap.step='rise';nap.elapsed=0;nap.lid=drowsy;reading=false;hideIceHint()}
+    return true;
+ }
+ function tapRing(t,around=false){
+    const wave=.5+.5*sin(t*.12);
+    ctx.beginPath();ctx.arc(0,0,around?23+6*wave:8+5*wave,0,2*PI);
+    ctx.strokeStyle='#164379B0';ctx.lineWidth=4;ctx.stroke();
+    ctx.strokeStyle='#E5FFFF';ctx.lineWidth=2;ctx.stroke();
+ }
+ function perched(){
+    if(!nap)return 0;
+    if(nap.step==='land')return smoothNap((nap.elapsed-32)/16);
+    if(nap.step==='rise')return 1-smoothNap(nap.elapsed/10);
+    return 1+.04*sin(nap.elapsed*.074)-.16*nap.eye;
+ }
+ function sleepMarks(){
+    if(nap?.step!=='sleep')return;
+    ctx.save();ctx.translate(owl.x,owl.y);
+    nap.center=ctx.getTransform();placeIceHint(nap.center);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    for(let i=0;i<3;i++){
+       const u=(nap.elapsed/102+i/3)%1;
+       ctx.font='900 '+(10+6*u)+'px Onest,sans-serif';
+       ctx.globalAlpha=sin(PI*u)*(1-nap.eye);ctx.fillStyle='#ffe2ff';
+       ctx.fillText('Z',21+25*u+3*sin(6*u),-10-25*u);
+    }
+    ctx.translate(-2,6);
+    ctx.globalAlpha=(.84-.38*sin(nap.elapsed*.12))*.79*(1-smoothNap(nap.eye*4));
+    tapRing(nap.elapsed,true);
+    ctx.restore();
+ }
+
  const visible=()=>preview?id:gameActive && !tutorialSession && !quizActive() && effectMap[id]===route.current?id:0;
  const active=()=>fading?0:visible();
- const sway=()=>visible()===6 ? sleepiness()*(.13+.035*sin(age()*3)) : visible()===5 ? .095*sin(age()*3.7)*Math.min(1,age()*2,left/30)*opacity():0;
+ const sway=()=>visible()===6 ? (1-perched())*sleepiness()*(.13+.035*sin(age()*3)) : visible()===5 ? .095*sin(age()*3.7)*Math.min(1,age()*2,left/30)*opacity():0;
  const locked=()=>active()===2;
  let fleeing=[],escapeFrame=0;
  function reset(){
-    drowsy=awake=0;fading=0;fleeing.length=escapeFrame=0;
+    nap=null;resume=0;drowsy=awake=0;fading=0;fleeing.length=escapeFrame=0;
     idle=refill=iceClock=0;
     iceMatrix=null;chips.length=0;reading=false;
     hideIceHint();clearHeartbeat();
@@ -120,9 +214,11 @@ function createRouteEffects(preview=false){
  let hiveOrigin=null;
  function start(origin=null){
     const map=route.current;
+    if(map===4&&shazamBusy())return;
     const effect=map===3&&!origin?4:map===4?6:map;
     prepare(effect,undefined,origin?.swarm);
     hiveOrigin=id===3?origin:null;
+    if(id===6&&!preview&&!shazamBusy())land();
     if(id===2){
        reading=!preview && !pfGet()?.hazardsSeen?.iceBlock;
        owl.vy=0;AudioFX.playFreeze();Haptics.hit();
@@ -146,18 +242,27 @@ function createRouteEffects(preview=false){
     hint.hidden=true;
     hint.firstElementChild.classList.remove('v');
  }
+ function dismissHint(key){
+    if(!reading)return;
+    reading=false;hideIceHint();
+    const profile=pfGet();
+    if(profile){
+       profile.hazardsSeen={...profile.hazardsSeen,[key]:true};
+       pfStore(PF_KEY,profile);
+    }
+ }
  function placeIceHint(m){
     if(!reading || flightHeld)return;
     const body=hint.firstElementChild;
     if(hint.hidden){
-       body.querySelector('span').textContent=formatOwlSpeech('Помоги мне! Быстро жми на лёд, чтобы разбить глыбу!');
+       body.querySelector('span').textContent=formatOwlSpeech(nap?'Я на минутку прикрою глаза… Если полетим дальше, разбуди меня!':'Помоги мне! Быстро жми на лёд, чтобы разбить глыбу!');
        hint.hidden=false;
        body.classList.add('v');
     }
     const scale=container.clientWidth/canvas.width;
     const x=m.e*scale,y=m.f*container.clientHeight/canvas.height,r=Math.hypot(m.a,m.b)*scale;
     const left=Math.max(8,Math.min(x-25,container.clientWidth-8-body.offsetWidth));
-    const above=y-32*r-16,below=above-body.offsetHeight<104;
+    const above=y-(nap?44:32)*r-16,below=above-body.offsetHeight<104;
     hint.classList.toggle('below',below);
     hint.style.left=left+'px';
     hint.style.top=(below?y+44*r+16+body.offsetHeight:above)+'px';
@@ -191,10 +296,13 @@ function createRouteEffects(preview=false){
     return true;
  }
  function northHit(kind){
-    if(kind==='ice')start();
+    if(kind==='ice'){
+       start();spawnFlyingArrivalFX(owl.x,owl.y,'other','Вы стали глыбой','#9DE5FF','fa-cube');
+    }
     else if(kind==='snow' && loseHalf('В сову попал снежок')){
        invulnerableTime=70;
        applyFreeze(300);
+       spawnFlyingArrivalFX(owl.x,owl.y,'other','Вы замёрзли','#9DE5FF','fa-snowflake');
        updateBuffHUD();
     }
  }
@@ -239,14 +347,7 @@ function createRouteEffects(preview=false){
     const hit=ctx.isPointInPath(ice[0],p.x,p.y);
     ctx.restore();
     if(!hit)return true;
-    if(reading){
-       reading=false;hideIceHint();
-       const profile=pfGet();
-       if(profile){
-          profile.hazardsSeen={...profile.hazardsSeen,iceBlock:true};
-          pfStore(PF_KEY,profile);
-       }
-    }
+    dismissHint('iceBlock');
     clearHeartbeat();
     Haptics.flap();AudioFX.playIceChip();strike(p.x,p.y);
     if(!taps){
@@ -261,14 +362,14 @@ function createRouteEffects(preview=false){
     if(!active() || id===2)return null;
     const a=routeFood.get(id===3?'honey':'icecream',effectMap[id]);
     if(id===5)return {key:'special',left,text:'Мираж: '+Math.ceil(left/60)+'с',color:'#FFC675',svgIcon:'<svg width="16" height="14" viewBox="0 0 24 20"><path fill="#FFE5AA" d="M1 17L9 3L17 17ZM15 9L18 5L24 17H20Z"/><path fill="#D88A48" d="M9 3L7 17H17ZM18 5L17 12L20 17H24Z"/></svg>'};
-    return {key:'special'+id,left,text:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
+    return {key:'special'+id,left,text:nap?names[id]:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
  }
  function flap(){
     const k=active();
     if(k===1){
        // Новый тап заменяет незавершённый дополнительный взмах.
-       const chance=(.20+.05*flightIntensity())*(master()?.6:1);
-       kick=rng()<chance?15:0;
+       const chance=(.24+.065*flightIntensity())*(master()?.6:1);
+       kick=rng()<chance?10+Math.floor(rng()*7):0;
     }
     if(k===6)awake=13;
     if(k===4)owl.vy*=1+(master()?.22:.35)*sin(age()*3.05);
@@ -309,7 +410,7 @@ function createRouteEffects(preview=false){
     if((route.current===2 || active()===3) && type==='icecream')return 0;
     let count,limit,portion=1;
     if(type==='icecream'){
-       count=iceCreamCount;limit=FREEZE_TRIGGER+skTrig('cold');
+       count=iceCreamCount;limit=(route.current===3?4:FREEZE_TRIGGER)+skTrig('cold');
     }else if(type==='drink'||type==='mocktail'){
        if(!routeFood.intoxicating(type))return 0;
        count=drinkCount;limit=DRUNK_TRIGGER+skTrig('drunk');
@@ -355,7 +456,7 @@ function createRouteEffects(preview=false){
        const m=ctx.getTransform();
        iceMatrix=m.inverse();placeIceHint(m);
     }
-    const wave=.5+.5*sin(iceClock*.12);
+
     const accent='#B9F4FF';
     ctx.lineJoin='round';
     for(let j=0;j<ice.length;j++){
@@ -372,9 +473,7 @@ function createRouteEffects(preview=false){
     if(taps){
        // Центр между крайними вершинами глыбы.
        ctx.save();ctx.translate(-.5,-.5);
-       ctx.beginPath();ctx.arc(0,0,8+5*wave,0,2*PI);
-       ctx.strokeStyle='#164379B0';ctx.lineWidth=4;ctx.stroke();
-       ctx.strokeStyle='#E5FFFF';ctx.lineWidth=2;ctx.stroke();
+       tapRing(iceClock);
        ctx.restore();
     }
     for(const c of chips){
@@ -402,7 +501,8 @@ function createRouteEffects(preview=false){
     const t=age(),power=opacity()*Math.min(1,t*1.7,left/42)*(master()?.72:1);
     if(!power)return;
     const W=canvas.width,H=canvas.height,low=gfxQuality==='low';
-    const scale=Math.min(1,(low?760:1440)/Math.max(W,H));
+    const rain=stormIntensity>.1;
+    const scale=Math.min(1,(low?760:rain?1040:1440)/Math.max(W,H));
     const w=Math.round(W*scale),h=Math.round(H*scale);
     if(!scene){scene=document.createElement('canvas');ghost=document.createElement('canvas')}
     if(scene.width!==w||scene.height!==h){scene.width=ghost.width=w;scene.height=ghost.height=h}
@@ -411,7 +511,7 @@ function createRouteEffects(preview=false){
     const hue=(t*67+illusion*78)%360;
     const wave=sin(t*3.05);
     ctx.save();ctx.resetTransform();
-    const row=Math.max(2,Math.ceil(H/(low?100:260)));
+    const row=Math.max(2,Math.ceil(H/(low?100:rain?145:260)));
     // Смещение по горизонтали не меняет высоту реального проёма.
     const px=W/worldWidth,amp=px*power*(9+3*wave),pad=amp*1.48;
     for(let y=0;y<H;y+=row){
@@ -424,6 +524,7 @@ function createRouteEffects(preview=false){
     ctx.globalCompositeOperation='color';ctx.globalAlpha=.64*power;ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
     ctx.globalCompositeOperation='screen';
     for(let k of [-1,1]){
+       if(rain && low && k===1)break;
        d.globalCompositeOperation='copy';d.drawImage(scene,0,0);
        d.globalCompositeOperation='multiply';
        d.fillStyle='hsl('+((hue+(k===1?184:0))%360)+',100%,55%)';d.fillRect(0,0,w,h);
@@ -444,7 +545,8 @@ function createRouteEffects(preview=false){
  // Зарядка снимает урон сразу. Рой продолжает движение от места испуга.
  function cancelForShazam(){
     if(!id||fading)return;
-    if(id===1||id===4||id===5||id===6){fading=24;return}
+    if(id===6){reset();return}
+    if(id===1||id===4||id===5){fading=24;return}
     const bees=[];
     if(active()===3)swarm(bees);
     reset();
@@ -562,7 +664,7 @@ function createRouteEffects(preview=false){
     return visible()===6 ? opacity()*Math.min(1,left/24)*drowsy : 0;
  }
  function pollen(){
-    const t=age(),power=opacity()*Math.min(1,t*3,left/24);
+    const t=nap?nap.elapsed/60+.5:age(),power=opacity()*Math.min(1,t*3,left/24);
     ctx.save();ctx.translate(owl.x,owl.y);
     ctx.globalAlpha*=power;
     const glow=ctx.createRadialGradient(0,0,9,0,0,80);
@@ -581,7 +683,7 @@ function createRouteEffects(preview=false){
  }
  function overlay(){
     if(fleeing.length)drawEscape();
-    const k=visible();if(k===6&&owl.visible)return pollen();
+    const k=visible();if(k===6&&owl.visible){pollen();sleepMarks();return}
     if(!k||k>3||!owl.visible)return;
     ctx.save();ctx.translate(owl.x,owl.y);
     if(k===1){ctx.globalAlpha*=opacity();sparks()}else if(k===2)block();else swarm();
@@ -648,20 +750,21 @@ function createRouteEffects(preview=false){
     if(visible()!==5)return;
     const d=preview?80:pipe.x-owl.x-(master()?124:84);
     if(d<=0||pipe.x>width+65)return;
-    const t=age(),p=opacity()*Math.min(1,d/80,t*2,left/40);
-    ctx.save();ctx.globalAlpha*=.43*p;ctx.translate(-29+4*sin(4*t),42+9*sin(2*t));
-    routeGates.draw(pipe,top,bottom,false,true);
+    const t=age(),u=Math.min(1,d/82),p=opacity()*Math.min(1,t*2,left/40)*u*u*(3-2*u);
+    const dir=pipe.artVariant%2===0?1:-1;
+    const dx=-46+5*sin(3*t),dy=dir*(61+8*sin(2*t+dir));
+    ctx.save();ctx.globalAlpha*=.67*p;ctx.translate(dx,0);
+    routeGates.draw(pipe,top+dy,bottom+dy,false,true);
     if(pipe.artVariant%2===0){
-       ctx.save();ctx.translate(pipe.width*.5,(top+bottom)*.5+17);
+       ctx.save();ctx.translate(pipe.width*.5,(top+bottom)*.5+dy+17);
        ctx.strokeStyle='#79D3FD';ctx.fillStyle='#132944';ctx.lineWidth=1.8;
        ctx.beginPath();ctx.arc(0,0,24,0,2*PI);ctx.fill();ctx.stroke();
-       ctx.font='900 22px "Font Awesome 6 Free"';ctx.fillStyle='#8BDFFF';ctx.textAlign='center';ctx.textBaseline='middle';
-       ctx.fillText(routeFood.get('mocktail',5).iconCode,0,0);ctx.restore();
+       routeFood.paint(ctx,routeFood.get('mocktail',5));ctx.restore();
     }
     ctx.restore();
     if(d<80){
        ctx.save();ctx.fillStyle='#FFCD73';ctx.globalAlpha*=opacity()*.8*sin(PI*d/80);
-       for(let j=0;j<34;j++)ctx.fillRect(-28+cos(j*32+t)*54,((j%2)?top:bottom)+32+sin(t*2+j)*52,2,1.25);
+       for(let j=0;j<34;j++)ctx.fillRect(dx+pipe.width/2+cos(j*32+t)*45,((j%2)?top:bottom)+dy+sin(t*2+j)*29,2,1.25);
        ctx.restore();
     }
  }
@@ -673,7 +776,7 @@ function createRouteEffects(preview=false){
     const k=sin((17-pulse)*PI/17);
     ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
  }
- return {sleepiness,get sleepGravity(){return active()===6?(master()?.16:.26)*drowsy:0},visible,sway,drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {sleepFrame,wake,perched,get napping(){return !!nap},get landing(){return nap?.step==='land'},sleepiness,get sleepGravity(){return active()===6?(master()?.16:.26)*drowsy:0},visible,sway,drawBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+Math.ceil(left/60)+'|'+taps},
     get startled(){return id===1||pulse>0}
  };

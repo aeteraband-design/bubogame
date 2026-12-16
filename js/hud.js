@@ -79,7 +79,7 @@ function getTotalCollectedThemes() {
 
 function getDifficultyIndex() {
     const total = getTotalCollectedThemes();
-    return Math.max(0, Math.min(DIFF_LEVELS.length - 1, Math.floor(total * DIFF_LEVELS.length / TOTAL_THEMES)));
+    return Math.max(0, Math.min(DIFF_LEVELS.length - 1, roundAt(total)));
 }
 
 function getDifficultyMultipliers() {
@@ -181,7 +181,7 @@ function triggerDiffLevelUp(info) {
             for (let i = 0; i < 2; i++) {
                 const ring = document.createElement('div');
                 ring.className = 'diff-ring';
-                ring.style.left = `${(info.idx / DIFF_LEVELS.length) * 100}%`;
+                ring.style.left = `${(ROUND_ENDS[info.idx] / FLIGHT_GOAL) * 100}%`;
                 ring.style.animationDelay = `${i * 0.18}s`;
                 bar.appendChild(ring);
                 setTimeout(() => { if (ring.parentNode) ring.parentNode.removeChild(ring); }, 1400);
@@ -366,7 +366,7 @@ function findArrivalTarget(targetType) {
     let isThemeBadge = false;
 
     // Шарик летит ровно в иконку: вопрос — в значок вопроса, силы/перо — в значок пера, жизнь — в то сердечко, которое наполняется,
-    // значок темы — в стопку, артефакт — в кристалл рядом со счётчиком.
+    // значок темы — в стопку, кристалл — к значку рядом со счётчиком.
     if (targetType === 'stamina') {
         targetElem = document.getElementById('staminaIcon') || document.getElementById('staminaBadge');
     } else if (targetType === 'heart') {
@@ -977,6 +977,7 @@ function spawnPipe(startX) {
             const extra=fillFlightGap();
             if (extra) spawnPipeItem(pipe,extra);
         }
+        if (pipe.pickup?.type==='wardrobeFind') markWardrobeFind(pipe.pickup);
         recordPickup(pipe.pickup?.type || null);
     }
 }
@@ -997,6 +998,7 @@ function resetPickupHistory() {
 }
 
 function pickupAllowed(type) {
+    if(type==='icecream' && route.current===3 && !forestLife.mushroomDue())return false;
     if ((type==='icecream'||type==='pizza') && routeFood.city()===2) return false;
     if (type === lastSpawnedItemType || shazamBlockedType(type)) return false;
     if (pickupHistory.risky >= 2 && riskyItems.includes(type)) return false;
@@ -1006,6 +1008,7 @@ function pickupAllowed(type) {
 
 // Учитываем реальный проём после добавления событий карты, включая пустые.
 function recordPickup(type) {
+    if(route.current===3 && type==='icecream')forestLife.reserveMushroom();
     const h = pickupHistory;
     h.recent.unshift(type);
     if (h.recent.length > APPLE_GAP) h.recent.pop();
@@ -1030,7 +1033,7 @@ const specialKeys=['compress','speedup','slowmo','shield'];
 // Четыре окна за тур. Сначала даём место лечению, вопросам и опасностям карты.
 function coinDue(lv) {
     const n=collected.coins[lv];
-    return n<COINS_PER_ROUND && collected.question%QUESTIONS_PER_ROUND >= 1+Math.round(n*QUESTIONS_PER_ROUND/COINS_PER_ROUND)
+    return n<COINS_PER_ROUND && collected.question-ROUND_ENDS[lv] >= 1+Math.floor(n*(ROUND_ENDS[lv+1]-ROUND_ENDS[lv])/COINS_PER_ROUND)
         && pickupAllowed('coin');
 }
 function availableSpecials(lv) {
@@ -1038,7 +1041,7 @@ function availableSpecials(lv) {
     const sec = s => s*60;
     return [
         { t: 'compress', since: frame - lastCompressSpawnTime, gap: sec(pickLv([30, 33, 35, 38, 41, 45, 48])), p: 0.25 },
-        { t: 'speedup', since: frame - lastSpeedSpawnTime, gap: sec(pickLv([12, 12.8, 13.7, 14.5, 15.3, 16.2, 17])), p: 0.2 },
+        { t: 'speedup', since: frame - lastSpeedSpawnTime, gap: sec(pickLv([15,16,17,18,19,20,21])), p: 0.16 },
         { t: 'slowmo', since: frame - lastSlowSpawnTime, gap: sec(pickLv([16, 16.8, 17.7, 18.5, 19.3, 20.2, 21])), p: 0.2 },
         { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([22, 23.7, 25.3, 27, 28.7, 30.3, 32])), p: 0.15 }
     ];
@@ -1048,7 +1051,8 @@ function availableSpecials(lv) {
 function fillFlightGap() {
     const canAsk=collected.question<FLIGHT_GOAL && pickupAllowed('question') &&
         !items.some(it=>it.type==='question' && !it.collected && it.x>owl.x);
-    if (canAsk && questionClock>=6.8) return 'question';
+    if (canAsk && questionClock>=5.2) return 'question';
+    if(stamina>40 && lives>1 && pickupHistory.recent[0] && Math.random()<.17)return null;
     const lv=getDifficultyIndex();
     if (!specialKeys.includes(lastSpawnedItemType)) {
         const ready=availableSpecials(lv).filter(s=>s.since>=s.gap && pickupAllowed(s.t));
@@ -1059,9 +1063,9 @@ function fillFlightGap() {
         (it.type==='stamina' || it.type==='infinite'));
     if (feather && stamina<65 && infiniteStaminaTime<=0) return 'stamina';
     if (coinDue(lv)) return 'coin';
-    if (lives<maxLives && pickupHistory.dry>=4 && pickupAllowed('heart')) return 'heart';
-    if (canAsk && questionClock>=6.5) return 'question';
-    if (feather && !recent.slice(0,4).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
+    if (lives<maxLives && pickupHistory.dry>=6 && pickupAllowed('heart')) return 'heart';
+    if (canAsk && questionClock>=5.0) return 'question';
+    if (feather && !recent.slice(0,6).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
     const choices=['mocktail','drink','icecream','secret'].filter(pickupAllowed);
     if (choices.length) return choices[Math.floor(Math.random()*choices.length)];
     if (canAsk) return 'question';
@@ -1121,10 +1125,10 @@ function rollPipeItemType() {
     const r = Math.random();
     let type = null;
     if (r<.044) type='infinite';
-    else if (r<.126) type='stamina';
-    else if (r<.216) type='secret';
-    else if (r<.376 && injured) type=treatment();
-    else if (r>=.87) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
+    else if (r<.110) type='stamina';
+    else if (r<.200) type='secret';
+    else if (r<.328 && injured) type=treatment();
+    else if (r>=.89) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
     if (forest && type==='icecream' && Math.random()<.5) type='honey';
     if (type && pickupAllowed(type) && !(pendingFeather && ['infinite','stamina'].includes(type))) return type;
     if (pickupAllowed('icecream') && (pipesSinceIceCream>=44 || Math.random()<pickLv([.075,.075,.068,.058,.043,.028,.02]))) return 'icecream';
@@ -1135,7 +1139,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if (PIPE_HAZARDS.includes(itemType) && !cityPipesActive()) return;
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     const tokenRadius = 26;
-    const coinVal=itemType==='coin' ? COIN_PATH_VALUES[getDifficultyIndex()] : 0;
+    const coinVal=itemType==='coin' ? Math.floor((COIN_PATH_VALUES[getDifficultyIndex()]+collected.coins[getDifficultyIndex()]%2)/2) : 0;
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
@@ -1218,7 +1222,7 @@ function handleTap(e) {
         return;
     }
     if (!gameActive) return;
-    if (routeEffects.chip(e)) return;
+    if (routeEffects.wake(e) || routeEffects.chip(e)) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
     if (typeof quizActive === 'function' && quizActive() && QZ.phase === 'read') return;   // в другом мире пока читаешь вопрос — сова парит сама
     if (!routeFauna.tug()) owl.flap();
@@ -1229,7 +1233,7 @@ window.addEventListener('keydown', (e) => {
         if (goalsDialog.open || container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
         if (flightHeld && e.repeat) return;
         if (e.code === 'Space' && e.target.closest?.(tutorialSession ? 'button' : '#startBtn, #rulesTutorialBtn')) return;
-        e.preventDefault(); if (!e.repeat || (!routeEffects.locked() && !routeFauna.held())) handleTap({});
+        e.preventDefault(); if (!e.repeat || (!routeEffects.napping && !routeEffects.locked() && !routeFauna.held())) handleTap({});
     }
 });
 

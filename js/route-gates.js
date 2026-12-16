@@ -164,8 +164,8 @@ function ice(){
        g.clip(cap)
        const h=l*.215
        at(x,y,()=>{
-          path('M-1 -1L1 -1L1 1L.32 .96L.26 .72L.2 .84L.07 .66L-.01 1.12L-.09 .76L-.24 1.07L-.38 1.12L-1 1Z',grad(-.23,1,.22,.85,'#8CE3F5','#D9FEFF','#FFFFFF'))
-          path('M0 0L-.09 .76L-.24 1.07L-.38 1.12Z','#90D1EB')
+          path('M-1 -1L1 -1L1 1L.32 .96L.26 .72L.2 .84L.07 .66L-.01 1.12L-.09 .76L-.24 1.07L-.38 1.12L-1 1Z',grad(0,0,0,1.1,'#EFFDFD','#B4F1F8','#8CE3F500'))
+          path('M0 0L-.09 .76L-.24 1.07L-.38 1.12Z','#90D1EB75')
        },w,h)
        g.restore()
     }
@@ -191,7 +191,7 @@ function ice(){
   if(up){
    path('M-46 102L-33 86L-28 77L-26 93L-6 79L12 88L29 65L42 75L38 61L24 54L18 73L10 51L-2 74L-12 47L-25 66L-32 60L-45 82Z',across('#6AACF1','#84F3EE','#C0F9FF'))
    blade(...blades[5]);blade(...blades[6])
-   line('M-45 82L-32 60L-24 67M-3 73L8 54M27 56L39 61L45 86','#DBFFFD',1.9)
+   line('M-45 82L-32 60L-24 67M-3 73L8 54M27 56L39 61L45 86','#BBFFFA99',1.3)
    glow(34,80,50,106,'#5BF8EB',.31)
   }else{
    for(const args of blades)blade(...args)
@@ -422,13 +422,13 @@ function pine(){
  // Птица после взлёта живёт в координатах мира независимо от удаления пня.
  if(life.air){
    for(let j=flying.length-1;j>=0;j--){
-     const b=flying[j],t=Math.max(0,(frame-b.start)/60)
+     const b=flying[j],age=Math.max(0,(frame-b.start)/60),t=age-.1*(1-Math.exp(-10*age))
      const x=b.x+b.dir*b.speed*t*(1-.38*Math.exp(-4*t))
      const dive=b.perch===2 && b.arc===1
      const rise=(dive?-1:1)*(b.lift*(1-Math.exp(-2.6*t))+t*24)
      const y=b.y-rise+(b.arc===2?18:7)*(S(t*(b.arc===2?4:6)+b.phase)-S(b.phase))
      if(x < -52 || x>width+52 || y < -52 || y>height+52){flying.splice(j,1);continue}
-     bird(x,y,b.dir*b.size,b.dir*((dive?.37:-.39)*Math.exp(-3*t)+.09*C(t*6+b.phase)),b,true)
+     bird(x,y,b.dir*b.size,b.dir*((dive?.37:-.39)*(1-Math.exp(-16*age))*Math.exp(-3*t)+.09*C(t*6+b.phase)),b,true)
    }
    return
  }
@@ -547,16 +547,16 @@ function temple(){
  function block(x,y,w,h,tier=0){
    at(x,y,()=>{
     const d='M0 4L4 0H'+(w-6)+'L'+w+' 5V'+(h-5)+'L'+(w-6)+' '+h+'H5L0 '+(h-4)+'Z'
-    path(d,grad(0,0,w,0,'#1B3145','#335B5F','#396569','#5D897F','#8AA780'),tone,2.1)
+    path(d,grad(0,0,w,0,'#1B3145','#335B5F','#396569','#5D897F','#698e79'),tone,1.8)
     cut(d,()=>{
        poly([0,5,6,0,w-3,0,w-7,4,8,7,5,h-3,0,h],'#0E223945')
-       poly([w-13,5,w-2,0,w,h,w-10,h,w-15,h-12],'#BCEB9D64')
+       poly([w-13,5,w-2,0,w,h,w-10,h,w-15,h-12],'#BCEB9D29')
        poly([1,h-8,w-12,h-5,w,h-8,w,h,0,h],'#0B202A80')
-       line('M'+(w-3)+' 4L'+(w-3)+' '+(h-5),edge,1.2)
+       line('M'+(w-3)+' 4L'+(w-3)+' '+(h-5),grad(0,3,0,h-4,'#BAFFC800','#BAFFC846','#BAFFC800'),1.1)
        if(tier===1){
         for(let l=0;l<4;l++){
           line('M'+(12+l*15)+' 7v'+(h-17),'#1D373D7F',4)
-          line('M'+(14+l*15)+' 8v'+(h-17),'#95BF9570',1.2)
+          line('M'+(14+l*15)+' 8v'+(h-17),'#95BF9540',1.2)
         }
         line('M16 0L21 8L17 16L26 27L23 34M17 16L10 17','#152B38',1.3)
        }
@@ -576,7 +576,8 @@ function temple(){
  }
  if(!live){
  at(c,y1,()=>{
-    for(let y=-350;y<-85;y+=54)block(-34,y,68,55,1)
+    g.fillStyle='#213B40';g.fillRect(-32,-350,64,204)
+    for(let y=-350;y<-148;y+=54)block(-34,y,68,56,1)
     block(-41,-148,82,19,0)
     block(-47,-130,94,23,2)
     block(-42,-107,84,17,0)
@@ -590,11 +591,14 @@ function temple(){
       return
     }
     block(-36,-76,72,56,1);block(-45,-20,90,19,2)
-    vine('M-24 -183Q-47 -96 -25 -51C-13 -21 36 -55 36 -122',5)
-    vine('M-37 -258Q-61 -188 -4 -152Q60 -102 24 -14',5.5)
-    vine('M-37 -125Q-47 -104 -38 -57T-40 -22',4.6)
-    vine('M10 -87Q12 -14 -9 -6',3.3)
-    vine('M30 -135Q1 -86 -34 -80',4)
+    // Непрерывная плеть обвивает ствол и уходит за правую грань.
+    vine('M-9 -338C37 -285 45 -246 -4 -215S-48 -165 -11 -143C35 -117 49 -82 24 -14',5.1)
+    vine('M-42 -23C-53 -73 -20 -86 -37 -124Q-43 -143 -25 -145C7 -147 46 -141 40 -116Q34 -97 35 -83C38 -42 -11 -22 -23 -51Q-35 -82 -10 -105Q15 -129 33 -138',4.1)
+    vine('M-42 -97C-26 -97 -14 -111 -18 -130S-47 -166 -33 -198Q-12 -241 -20 -277T-9 -340',3.3)
+    vine('M-27 -116C-16 -84 17 -71 3 -32Q-1 -15 -10 -6',3.2)
+    for(const [x,y,a] of [[-32,-193,.55],[33,-138,-.7],[39,-119,.7],[-42,-97,-.5],[-10,-6,.3],[24,-14,-.6],[-42,-23,.4],[22,-233,.6]]){
+       leaf(x,y-3,.65,a);leaf(x,y-2,.49,a-1.6)
+    }
     for(const [x,y,a] of [[-39,-67,.9],[-36,-49,-.5],[-40,-24,.66],[6,-46,-.71],[2,-25,.89],[0,-19,-.45],[-7,-9,.8],[26,-20,.12],[34,-64,.74],[-24,-56,-.52]])leaf(x,y,.44+R()*.22,a)
     plumes(-35,-114,7,1.2,.23,2.8)
     plumes(29,-101,6,1.16,-.16,2.13)
@@ -602,7 +606,8 @@ function temple(){
     orchid(-36,-110,.83,-.2);orchid(-26,-99,.57,.45)
  })
  at(c,y2,()=>{
-   for(let y=83;y<410;y+=62)block(-36,y,72,62,1)
+   g.fillStyle='#213B40';g.fillRect(-34,84,68,326)
+   for(let y=83;y<410;y+=62)block(-36,y,72,64,1)
    block(-41,72,82,15)
    block(-47,51,94,24,2)
    block(-43,8,86,46)
@@ -619,7 +624,7 @@ function temple(){
      plumes(-30,107,6,.95,1.2,2.43)
      plumes(31,165,5,1.38,1.94,1.82)
      orchid(33,61,.81,.41);orchid(40,70,.49,.01)
-     line('M-36 71V57M-42 51V12M-44 4H34','#BAFFC8AD',1.55)
+     path('M-43 5L-40 2.7H40L45 6L20 5.2L-15 6Z',across('#7FA69822','#CFE6AE9C','#F2F9BE62'))
      return
    }
    path('M-31 13H31L34 34L22 53L8 62H-8L-26 52L-36 35Z',across('#17414C','#3B7472','#6F9780'),tone,2.2)
@@ -633,10 +638,11 @@ function temple(){
    },side,1)
    path('M-7 34L0 29L7 34L0 47Z','#FFC465','#362B26',1.65)
    path('M0 30L6 34L0 46Z','#A85928')
-   line('M-33 3L36 3','#D9E5A5',1.75)
+   path('M-43 5L-40 2.7H40L45 6L20 5.2L-15 6Z',across('#7FA69822','#CFE6AE9C','#F2F9BE62'))
    vine('M-41 11C-66 89 -4 131 42 86Q51 72 40 56',5)
-   vine('M29 70Q55 95 39 139T47 225',5)
-   vine('M-26 99Q-53 169 -27 213T-42 317',5)
+   vine('M29 70Q55 95 39 139T32 222Q29 233 20 231',5)
+   leaf(21,230,.58,.55)
+   vine('M-26 99Q-53 169 -27 213T-23 316',5)
    for(let j=0;j<8;j++){
     const x=j*10-38,y=108-(x*x*.015)
     leaf(x,y,.54+R()*.4,(j%2?1:-1)*.84)
@@ -669,15 +675,25 @@ function temple(){
    leaf(c+35,y2+66,.75,-.8+breeze)
  }
  if(friends)at(c,y1,()=>{
-   const {reach,grumpy}=life
+   const {grumpy}=life,reach=life.reach||life.action
    const {swing,x,y,hx,hy,angle,size,ox,oy}=routeFauna.monkeyPose(life,time)
    const wind=life.wind||0, win=(life.success||0)>.12, missed=(life.miss||0)>.1
    const glance=Math.max(-1,Math.min(1,((owl.x-life.cx)*life.side-x)/64))
    // Обе кисти привязаны к концам лиан в одной системе координат.
    const hold=y-36
-   vine('M-29 -123Q-34 -99 '+(x+20)+' '+hold+'v10',4.1)
-   if(!reach)vine('M-36 -119Q-73 -108 '+(x-20)+' '+hold+'v9',4)
-   leaf(-32,-112,.61,-1.12)
+   // Обе ветви выходят из одной петли на карнизе. За кистью плеть свисает свободно.
+   function hangingVine(side){
+     const px=x+side*20,root=side<0?-54:-31
+     const tail=side*(7+2*C(time*3+life.phase))-swing*4
+     vine('M-16 -126Q'+(root-4)+' -142 '+root+' -113Q'+(px-2*side)+' -87 '+px+' '+hold,4)
+     vine('M'+px+' '+hold+'q0 11 '+tail+' 19q'+(side*4)+' 6 0 11',2.45)
+     leaf(px+tail,hold+19,.41,side*.95)
+     leaf(px+tail,hold+29,.38,-side*.54)
+     leaf(root,-114,.65,-.95);leaf(root,-114,.48,.72)
+   }
+   hangingVine(1)
+   if(!reach)hangingVine(-1)
+   leaf(-16,-127,.7,1.3);leaf(-16,-127,.56,-1.2)
    at(x,y,()=>{
      const edge='#1A1021',fur=grumpy?'#723A40':'#A05335',skin='#FFBF78'
      function limb(d,w=5){line(d,edge,w+3);line(d,fur,w);g.save();g.translate(-.5,-1);line(d,'#E999554D',w*.42);g.restore()}
@@ -706,8 +722,10 @@ function temple(){
        path('M3.3 -2C2 -3 2 -6 .1 -5.7Q-1.6 -5.25 -.92 -2.6L-5 -4.6Q-7.9 -5.8 -7.3 -3.25L-5 -1.2Q-9 -2.3 -8.2 .18Q-7.8 1.15 -5.15 1.6Q-8.4 2.6 -6.9 4.14Q-6.1 5 -3 3.7Q-4 6.5 -1.4 5.9Q4 4.33 3.3 -2Z',skin,edge,1.3)
        line('M-.92 -2.6Q.45 -1.35 .12 .45M-5 -1.2L-3.1 -.48M-5.15 1.6L-3.11 1.2M-3 3.7L-1.8 2.55','#B55B36',.68)
      },.89,.89,(life.follow||0)*.62)
-     limb(reach?'M-3 5Q-4 14 8 15':'M-4 4Q-4 14 -14 14');limb(reach?'M6 4L17 6L20 2':'M5 4Q13 13 16 6')
-     for(let [a,b] of reach?[[9,15],[20,2]]:[[-14,14],[16,6]])at(a,b,()=>{oval(0,0,4.6,2.9,skin,edge,1.35);line('M-2 -2v1.4M0 -2v1.1','#AD573D',.82)},1,1,-.4)
+     const kick=2*swing+3*(life.follow||0)
+     limb('M-5 5Q-13 9 -9 '+(15+kick))
+     limb('M5 5Q14 8 9 '+(14-kick))
+     for(let [a,b] of [[-10,15+kick],[8,14-kick]])at(a,b,()=>{oval(0,0,4.6,2.9,skin,edge,1.35);line('M-2 -2v1.4M0 -2v1.1','#AD573D',.82)},1,1,-.17)
      oval(0,0,10.4,11.3,grad(0,-6,0,10,'#683039',fur),edge,1.8)
      oval(-2,2,6.1,7.3,grad(0,-3,0,8,'#C07243','#FFCB83'))
      at(reach?-5:-2,-15,()=>{
@@ -793,11 +811,6 @@ function serpent() {
           line('M-4 10Q0 11 5 10M-3 14Q0 15 4 14','#9E5E3E',1)
        },hood,upper?.54:.95)
        const flick=Math.max(0,S(t*4.4))*Math.max(0,C(t*1.27))
-       if(flick>.025)at(5,7,()=>{
-          const fy=8+2*S(t*29)
-          const tongue='M0 0Q7 9 14 '+fy+'l4 -3M14 '+fy+'l4 2'
-          line(tongue,hide,2.6);line(tongue,'#FF7284',1.4)
-       },flick,flick)
        path('M-13 2C-17 -12 -3 -17 7 -12Q15 -9 14 1Q15 9 4 10Q-9 10 -13 2Z',grad(-3,-13,1,7,sun,skin,shade),hide,1.85)
        path('M-10 3Q0 0 11 2Q15 3 11 7Q5 11 -3 8Q-8 7 -10 3Z','#FFE5A0',hide,1.13)
        path('M-2 -10L1 -13L4 -10L1 -7Z',gold,shade,.7)
@@ -809,6 +822,12 @@ function serpent() {
           circle(v+face*1.18-.6,-3.9+tilt*4,.88,'#FFF')
        }
        circle(.3,3.5,.69,hide);circle(4,3.45,.69,hide)
+       line('M-3 6Q3 8 9 5',hide,1.05)
+       if(flick>.025)at(5,6.45,()=>{
+          const fy=8+2*S(t*29)
+          const tongue='M0 0Q3 8 12 '+fy+'l4 -3M12 '+fy+'l4 2'
+          line(tongue,hide,2.4);line(tongue,'#FF7284',1.35)
+       },flick,flick)
        line('M-5 5Q0 8 7 6',hide,1)
     },scale*.81,scale*.81,tilt)
  },side,1)
@@ -895,8 +914,8 @@ function sandGate(){
        }
     },s,1)
     path('M-16 -2Q-4 -14 14 -2Q-1 8 -16 -2Z',gold,low,1.5)
-    etched('M-15 -8Q-4 -16 16 -8M-5 2L-10 10M5 2Q10 10 5 10Q2 10 4 7','#F1B352',1.45)
-    circle(0,-3,5,'#153146')
+    etched('M-15 -8Q-4 -16 16 -8','#F1B352',1.45)
+
  }
  at(c,y1,()=>{
     path('M-37 -362H37V-42H-37Z',rock,ink,2.4)
@@ -1053,19 +1072,14 @@ function park(){
        for(let x of [-20,20])rimBolt(x,50,6.3)
        if(idx===9){
            rect(-12,38,24,24,3,'#170F2D',ink,1.6)
-           for(let j=0;j<3;j++){
-             const y=top?55-j*6:45+j*6
-             const d='M-6 '+y+'l6 '+(top?3:-3)+'l6 '+(top?-3:3)
-             line(d,['#544085','#81D2FF','#DDEFFF'][2-j],2.08)
-           }
-           glow(0,top?55:45,14,13,'#89D4FF',.21)
+           // Стрелки рисуются в текущем положении штока.
        }else if(idx===10){
           circle(0,50,12,'#4F366B',ink,1.5);circle(0,50,9.3,'#201529','#9674B0',1.43)
           for(let j=0;j<8;j++){
             const angle=P*(.87+.185*j)*(top?-1:1)
             line('M'+(7*C(angle))+' '+(50+7*S(angle))+'L'+(5.5*C(angle))+' '+(50+5.5*S(angle)),j>4?'#FF5198':'#A4D4FF',1.31)
           }
-          line(top?'M0 50l4 5':'M0 50l4 -5','#FD70A9',1.94);circle(0,50,2,'#C2DEFF')
+          // Стрелка манометра следует за фактическим сжатием.
        }else for(let j=0;j<3;j++)line('M-8 '+(44+j*6)+'h16','#19132B',3.1)
        line('M-38 65H33L40 58','#F7BAFEA0',1.5)
        for(let x of [-39,39])marker(x,46)
@@ -1254,6 +1268,41 @@ function texture(city,variant){
  }
  return sprite
 }
+function hydraulics(c,top,bottom,idx,pressure){
+ const travel=pressure*compressionMaxForLevel()
+ for(const dir of [-1,1]){
+    ctx.save()
+    ctx.translate(c,dir<0?top:bottom)
+    ctx.scale(1,dir)
+    ctx.lineJoin=ctx.lineCap='round'
+    for(const side of [-1,1]){
+       const x=side*20
+       ctx.fillStyle='#1b122f';ctx.fillRect(x-5,105,10,17+travel)
+       ctx.fillStyle='#748db0';ctx.fillRect(x-3.5,105,7,17+travel)
+       ctx.fillStyle='#c2e9fa';ctx.fillRect(x-2,105,1.8,17+travel)
+       ctx.fillStyle='#221632';ctx.fillRect(x-7,118+travel,14,7)
+       ctx.fillStyle='#855698';ctx.fillRect(x-6,119+travel,12,4)
+       ctx.fillStyle='#c291bb';ctx.fillRect(x-6,119+travel,12,1)
+    }
+    if(idx===9){
+       const cycle=pressure>0?routeClock*4:0
+       for(let j=0;j<3;j++){
+          const y=57-j*6
+          ctx.strokeStyle=pressure>0?'#75faff':'#a4d4ff'
+          ctx.globalAlpha*=pressure>0?.38+.62*Math.max(0,Math.cos(cycle*3-j*2)):.8
+          ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-6,y);ctx.lineTo(0,y-3);ctx.lineTo(6,y);ctx.stroke()
+          ctx.globalAlpha=1
+       }
+    }else if(idx===10){
+       const a=Math.PI*(.87+1.295*pressure)
+       ctx.scale(1,dir);ctx.translate(0,50*dir)
+       ctx.strokeStyle=pressure>.72?'#ff648b':'#bdf4ff';ctx.lineWidth=1.6
+       ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(Math.cos(a)*6,Math.sin(a)*6);ctx.stroke()
+       ctx.fillStyle='#d8f6ff';ctx.beginPath();ctx.arc(0,0,1.6,0,Math.PI*2);ctx.fill()
+    }
+    ctx.restore()
+ }
+}
 function draw(pipe,top,bottom,menu,mirage=false){
  const city=mirage?5:route.current
  if(pipe.x>width+120 || pipe.x+pipe.width < -120)return
@@ -1270,9 +1319,10 @@ function draw(pipe,top,bottom,menu,mirage=false){
    ctx.drawImage(sprite,0,sy*scale,sprite.width,(h+bleed)*scale,c-86,upper?edge-h:edge-bleed,172,h+bleed)
    if(full>300){
      const extra=full-h
-     ctx.drawImage(sprite,0,(upper?upperEnd-300:lowerEnd+h)*scale,sprite.width,(300-h)*scale,c-86,upper?edge-full:edge+h,172,extra)
+     ctx.drawImage(sprite,0,(upper?upperEnd-300:lowerEnd+h)*scale,sprite.width,(300-h)*scale,c-86,upper?edge-full:edge+h-(city===4?.65:0),172,extra+(city===4?.65:0))
    }
  }
+ if(city===1)hydraulics(c,top,bottom,idx,menu?0:currentCompressionFactor)
  if(city===2){
     if(pipe.icePhase==null)pipe.icePhase=(pipe.x*.013+variant*1.83+routeClock*.7+12)%12
     shimmerIce(c,top,bottom,variant,pipe.icePhase)
@@ -1287,9 +1337,14 @@ function draw(pipe,top,bottom,menu,mirage=false){
     paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,life)
  }
  if(city===5 && idx===6){
-    ctx.save();ctx.fillStyle='#44CBBD';ctx.beginPath()
-    const dx=menu||mirage?1:2*Math.tanh((owl.x-pipe.x-c)/90),dy=menu||mirage?-1:1.55*Math.tanh((owl.y-top+40)/80)
-    ctx.arc(c+dx,top-40+dy,2,0,2*Math.PI);ctx.fill();ctx.restore()
+    ctx.save();ctx.translate(c,top-37)
+    ctx.clip(new Path2D('M-15 -2Q-4 -13 13 -2Q-1 7 -15 -2Z'))
+    const dx=menu||mirage?0:5.7*Math.tanh((owl.x-pipe.x-c)/85),dy=menu||mirage?0:1.75*Math.tanh((owl.y-top+40)/84)
+    ctx.translate(dx-1,dy-2.6)
+    for(const [x,y,r,col] of [[0,0,4.85,'#153146'],[0,0,3.65,'#44CBBD'],[0,0,2.25,'#10122A'],[-1.2,-1.45,.9,'#fffae0']]){
+        ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI);ctx.fill()
+    }
+    ctx.restore()
  }
  if(city===5 && !mirage && pipe.life?.snake && pipe.lifeCity===5){
     pipe.life.cx=pipe.x+c

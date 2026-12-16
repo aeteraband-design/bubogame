@@ -107,8 +107,8 @@ function qzOpenCollection() {
         topic = null;
         root.innerHTML = header('Моя коллекция', 'К выбору темы')
             + (played ? `<div class="qc-stats">
-                <div><b>${played}</b>Сыграно вопросов</div>
-                <div><b>${history.length}</b>Тем в коллекции</div>
+                <div>Сыграно вопросов<b>${played}</b></div>
+                <div>Тем в коллекции<b>${history.length}</b></div>
             </div>
             <div class="qc-cols"><span>Темы</span><span>Сыграно</span></div>
             <div class="qc-list">${history.map(t =>

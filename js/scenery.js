@@ -53,6 +53,7 @@ function buildCityLayer(tileW, H, opt, S, seed) {
 
     const windows = [];
     const beacons = [];
+    let nextAntenna=opt.far?0:1;
     const tallThr = bodies.map(b=>b.h).sort((a,b)=>b-a)[Math.min(4,bodies.length-1)];
     const drawBody = (b, ox, collect, prev) => {
         const bx = b.x + ox, by = H - b.h;
@@ -99,17 +100,43 @@ function buildCityLayer(tileW, H, opt, S, seed) {
             if (beacon || rng()<.67) {
                 const cx=x+w*(.27+.46*rng())+depth*.5, base=y-depth*.125;
                 const top=Math.max(3,base-8-rng()*6);
-                g.fillStyle=opt.far?'#342044':'#49305d';
-                g.fillRect(cx-.7,top,1.4,base-top);
-                if (beacon) {
-                    if (collect) beacons.push({x:cx,y:top,ph:(b.seed%628)/100});
-                } else {
-                    const bars=1+Math.floor(rng()*3);
-                    for(let j=0;j<bars;j++){
-                        const span=5-j*1.14;
-                        g.fillRect(cx-span,top+1+j*2.7,2*span,1);
-                    }
+                const steel=g.createLinearGradient(cx-1,top,cx+1,top);
+                steel.addColorStop(0,opt.far?'#21152f':'#2e1d40');steel.addColorStop(.65,opt.far?'#302040':'#3e2a53');steel.addColorStop(1,'#21152f');
+                const kind=beacon?4:(b.antenna??=nextAntenna++%4);
+                const lit=opt.far?'#30213d':'#3f2c51', dark=opt.far?'#251634':'#301f41';
+                g.save();g.translate(cx,base);
+                const yTip=top-base;
+                function wire(x1,y1,x2,y2,tone=lit,width=1){
+                    g.strokeStyle=tone;g.lineWidth=width;
+                    g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
                 }
+                const foot=2.6;
+                g.fillStyle=dark;g.fillRect(-foot,-1.7,foot*2,1.9);
+                wire(-foot,-1.7,foot,-1.7,lit,.65);
+                g.fillStyle=steel;g.fillRect(-.8,kind===1?-5:yTip,1.6,kind===1?5:-yTip);
+                if(kind===4){
+                    if(collect)beacons.push({x:cx,y:top,ph:(b.seed%628)/100});
+                }else if(kind===1){
+                    g.translate(0,-7);g.rotate(b.seed%2?.54:-.54);
+                    g.beginPath();g.moveTo(-7,-2);g.bezierCurveTo(-5,5,5,5,7,-2);
+                    g.fillStyle=steel;g.fill();
+                    g.beginPath();g.ellipse(0,-2,7,1.7,0,0,Math.PI*2);g.fillStyle=dark;g.fill();
+                    g.strokeStyle=lit;g.lineWidth=1;g.stroke();
+                    wire(-3,-1,0,-7);wire(3,-1,0,-7);
+                    g.fillStyle=lit;g.fillRect(-1.25,-8,2.5,2);
+                }else if(kind===2){
+                    g.translate(0,yTip+2);g.rotate(-.27);
+                    wire(-7,0,7,0,lit,1.4);
+                    for(let j=0;j<4;j++)wire(-5+j*3,-3+j*.35,-4+j*3,3-j*.35);
+                }else if(kind===3){
+                    wire(-.6,yTip,0,-1.7,dark,.8);
+                    wire(0,yTip+2,3,yTip+2,lit,.9);
+                    wire(3,yTip,3,yTip+5,lit,1.4);
+                }else{
+                    wire(-6,yTip+1,6,yTip+1,lit,1.4);
+                    wire(-3,yTip+4,3,yTip+4);
+                }
+                g.restore();
             }
         }
         // цоколь внизу
@@ -376,20 +403,27 @@ function cityBuildingLayer(i,far,tileW,h,S) {
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
 // Кошка на ближней крыше. Координаты лап относительно карниза, время в секундах.
-function drawRoofCat(g,x,y,t,progress){
+function drawRoofCat(g,x,y,t,progress,mode){
  const k=.38;
 
  const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)},s=Math.sin,c=Math.cos;
  // Движение привязано к проходу крыши, чтобы начало цикла не было видно.
- const walk=2*Math.min(1,Math.max(0,(progress-.31)/.36));
- const sit=1-ease((progress-.24)/.07)+ease((progress-.67)/.08);
+ const ledge=mode>=2, hop=Math.min(1,Math.max(0,(progress-.30)/.17)),down=Math.min(1,Math.max(0,(progress-.67)/.16));
+ const walk=ledge?hop+down:2*Math.min(1,Math.max(0,(progress-.31)/.36));
+ const sit=ledge?ease((progress-.47)/.08)-ease((progress-.59)/.08):1-ease((progress-.24)/.07)+ease((progress-.67)/.08);
  const stride=walk*Math.PI*5,breath=s(t*3)*.6;
  const dx=(1-walk)*54;
  g.save();g.translate(x,y);g.globalAlpha*=.8;g.scale(k,k);g.lineCap='round';g.lineJoin='round';
  const ink='#07051a',lit='color-mix(in srgb,'+MOON_COL.y.glow+' '+(100*(1-(window.__moonWhite||0)))+'%,'+MOON_COL.w.glow+')',violet='#493966';
  function p(d,f,b,w=1){const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}}
  function e(x,y,a,b,f){g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=f;g.fill()}
- g.translate(dx,0);e(1,0,23-sit*6,1.8,'#080319a8');
+ if(mode%2)g.scale(-1,1);
+ if(ledge){
+    p('M-29 0V-21H22V0Z','#130b28');p('M22 0V-21L30 -24V-3Z','#291b3e');
+    p('M-29 -21L-21 -24H30L22 -21Z','#402954');
+ }
+ g.translate(dx,ledge?-21*(hop-down)-31*(s(hop*Math.PI)+s(down*Math.PI)):0);
+ e(1,0,23-sit*6,1.8,'#080319a8');
  const bob=1.1*s(stride*2)*(1-sit);
  const hip=10-sit*3,hy=-19+sit*10+bob,shoulder=-11+sit*6,sy=-20-6*sit+bob+breath;
  const wave=s(t*2.35),wave2=c(t*2.35-.8);
@@ -661,7 +695,7 @@ function drawCity() {
             const b=L.catRoof;
             for(let x=b.x-off;x<width;x+=L.tileW){
                 if(x+b.w<0)continue;
-                drawRoofCat(ctx,x+b.w/2-b.depth*.3,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w));
+                drawRoofCat(ctx,x+b.w/2-b.depth*.3,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w),Math.abs(Math.round((cityOffset*L.speed+x-b.x)/L.tileW))%4);
             }
         }
         if (li === citySprites.length - 2) updateDrawFireworks();   // фейерверки — за ближним городом
@@ -695,7 +729,7 @@ function moonPhaseTarget() {
 }
 function drawMoon() {
     const moonRadius = 40;
-    const moonX = width > height * 1.15 ? width - 96 : Math.min(width - 64, Math.max(416, width * 2 / 3));   // на ПК — у самого края, как на телефоне, не наезжает на логотип
+    const moonX = width > height * 1.15 ? width - 96 : Math.min(width - (route.current===1?80:64), Math.max(416, width * 2 / 3));   // на ПК — у самого края, как на телефоне, не наезжает на логотип
     // В полёте луна поднимается с ростом сложности.
     const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
     const rise = height * .455;
@@ -705,6 +739,7 @@ function drawMoon() {
     const S = Math.max(1, viewScale * renderScale);
     // плавно подтягиваем показанную фазу к целевой — смена почти незаметна
     const target = moonPhaseTarget();
+    if(drawMoon.map!==route.current){moonRendered=-1;drawMoon.map=route.current}
     // вышли из меню в игру (или вернулись в меню) — луна сразу в нужной фазе, без «откатывания» от прошлой
     const inMenu = !!(moonPhaseTarget.__s && !moonPhaseTarget.__s.classList.contains('hidden'));
     if (drawMoon.__menu !== inMenu) { drawMoon.__menu = inMenu; moonPhase = target; moonRendered = -1; }
@@ -712,14 +747,14 @@ function drawMoon() {
     else moonPhase += (target - moonPhase) * Math.min(1, 0.02 * dtMult);
     // луна перерисовывается, когда фаза заметно сдвинулась (шаг 0,007 — раньше 0,003: после каждой темы луна перерисовывалась 4–5 раз подряд,
     // и каждая перерисовка с большим мягким свечением давала подёргивание). Холст луны используется повторно, новый не создаётся
-    if (!moonSprite || Math.abs(moonPhase - moonRendered) > 0.007 || (Math.abs(target - moonPhase) < 0.0005 && Math.abs(moonPhase - moonRendered) > 0.0005)) {
+    if ((route.current!==1||tutorialSession) && (!moonSprite || Math.abs(moonPhase - moonRendered) > 0.007 || (Math.abs(target - moonPhase) < 0.0005 && Math.abs(moonPhase - moonRendered) > 0.0005))) {
         moonRendered = moonPhase;
-        moonSprite = moonBuild(moonPhase, half, S, MOON_COL.y, moonSprite);
+        moonSprite = moonBuild(moonPhase, half, S, [null,null,MOON_COL.ice,MOON_COL.forest,MOON_COL.jungle,MOON_COL.dunes][route.current]||MOON_COL.y, moonSprite);
         moonSpriteW = null;   // белая луна перерисуется, когда понадобится
     }
     // в дождь луна плавно белеет (бело-серая, с кратерами), после дождя снова желтеет
     const wk = !citySand() && (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.1, 0.85, stormCover) : 0;
-    if (wk > 0.01 && (!moonSpriteW || moonSpriteW.__f !== moonRendered)) { moonSpriteW = moonBuild(moonRendered, half, S, MOON_COL.w, moonSpriteW); moonSpriteW.__f = moonRendered; }
+    if ((route.current!==1||tutorialSession) && wk > 0.01 && (!moonSpriteW || moonSpriteW.__f !== moonRendered)) { moonSpriteW = moonBuild(moonRendered, half, S, MOON_COL.w, moonSpriteW); moonSpriteW.__f = moonRendered; }
     window.__moonWhite = wk;
     let x = moonX, y = moonY, size = half * 2;
     if (inMenu && !window.__booting && !tutorialSession) {
@@ -746,13 +781,58 @@ function drawMoon() {
     window.__moonPos = [x - size/2, y - size/2, size];
 }
 // луна на холсте: жёлтая, сверху — белая с силой «дождя»
+function parkPlanetSprite() {
+        const scale=Math.min(3,Math.max(1,Math.ceil(viewScale*renderScale)));
+        if(moonDrawAt.density!==scale){
+            moonDrawAt.planet=makeSprite(228,228,scale,g=>{
+                g.translate(114,114);
+                const halo=g.createRadialGradient(0,0,33,0,0,92);
+                halo.addColorStop(0,'#9394fa38');halo.addColorStop(1,'#9971fa00');
+                g.fillStyle=halo;g.fillRect(-94,-94,188,188);
+                g.rotate(-.34);
+                function rings(front){
+                    const light=g.createLinearGradient(-63,0,63,0);
+                    light.addColorStop(0,'#796ab7');light.addColorStop(.52,'#534e93');light.addColorStop(1,'#8bd2ef');
+                    for(const [r,w,alpha] of [[59,2,.52],[63,4,.83],[67,1,.95]]){
+                        g.beginPath();g.ellipse(0,0,r,r*.235,0,front?0:Math.PI,front?Math.PI:Math.PI*2);
+                        g.strokeStyle=light;g.globalAlpha=alpha*(front?1:.64);g.lineWidth=w;g.stroke();
+                    }
+                    g.globalAlpha=1;
+                }
+                rings(false);
+                g.save();g.beginPath();g.arc(0,0,40,0,Math.PI*2);g.clip();
+                const day=g.createRadialGradient(30,-9,1,13,0,54);
+                day.addColorStop(0,'#75b8d7');day.addColorStop(.57,'#5869ac');day.addColorStop(1,'#363464');
+                g.fillStyle=day;g.fillRect(-41,-41,82,82);
+                for(const [y,w,col] of [[-25,3,'#b3c9f628'],[-20,1,'#e5e6ff55'],[-10,7,'#52438836'],[-5,1.3,'#c7e6ff3d'],[3,3,'#ae88dc4d'],[21,2,'#accedf33']]){
+                    g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(-44,y);g.quadraticCurveTo(0,y+13,44,y);g.stroke();
+                }
+                const shade=g.createRadialGradient(-72,0,62,-72,0,91);
+                shade.addColorStop(0,'#171939e9');shade.addColorStop(.38,'#1c2045d6');
+                shade.addColorStop(.68,'#23285668');shade.addColorStop(1,'#20234600');
+                g.fillStyle=shade;g.fillRect(-41,-41,82,82);
+                g.strokeStyle='#16163762';g.lineWidth=5;g.beginPath();g.ellipse(-5,5,63,15,0,0,Math.PI);g.stroke();
+                g.restore();rings(true);
+            });
+            moonDrawAt.density=scale;
+        }
+    return moonDrawAt.planet;
+}
 function moonDrawAt(x, y, s, a) {
     const wk = window.__moonWhite || 0;
+    if(route.current===1&&!tutorialSession){
+        const planet=parkPlanetSprite();
+        ctx.save();ctx.globalAlpha=a*(1-.46*wk);ctx.drawImage(planet,x,y,s,s);ctx.restore();return;
+    }
     if (wk < 0.995 || !moonSpriteW) { ctx.globalAlpha = a; ctx.drawImage(moonSprite, x, y, s, s); }
     if (wk > 0.01 && moonSpriteW) { ctx.globalAlpha = a * Math.min(1, wk); ctx.drawImage(moonSpriteW, x, y, s, s); }
     ctx.globalAlpha = 1;
 }
 const MOON_COL = {
+    jungle:{aura:'163,252,226',aura2:'52,195,160',glow:'#A1FFE3',mid:'#D5F6DE',edge:'#80C6BD',crat:'rgba(54,128,127,.23)'},
+    dunes:{aura:'255,205,127',aura2:'245,122,84',glow:'#FFCC7D',mid:'#FFE0A0',edge:'#E99F65',crat:'rgba(162,81,48,.23)'},
+    ice:{aura:'205,241,255',aura2:'100,162,255',glow:'#FAFFFF',mid:'#C6EAFE',edge:'#91BCD8',crat:'rgba(86,144,182,.24)'},
+    forest:{aura:'241,224,184',aura2:'183,159,223',glow:'#FFE7B0',mid:'#EEDDB1',edge:'#C39E7D',crat:'rgba(157,122,102,.27)'},
     y: { aura: '255, 245, 220', aura2: '180, 100, 255', glow: '#FFE8A3', mid: '#F3E5AB', edge: '#D4B86A', crat: 'rgba(180, 155, 90, 0.32)' },
     w: { aura: '236, 240, 255', aura2: '150, 140, 230', glow: '#F4F6FF', mid: '#E7EAF2', edge: '#AEB4C4', crat: 'rgba(120, 128, 148, 0.34)' }
 };
@@ -770,7 +850,7 @@ function moonBuild(f, half, S, MC, reuse) {
             c.beginPath(); c.arc(mx, my, r * 2.8, 0, Math.PI * 2); c.fill();
             // тёмная сторона луны едва видна
             if (f < 0.995) {
-                c.fillStyle = 'rgba(70, 50, 120, 0.12)';
+                c.fillStyle = MC===MOON_COL.ice ? 'rgba(83,144,190,.05)' : 'rgba(70, 50, 120, 0.12)';
                 c.beginPath(); c.arc(mx, my, r, 0, Math.PI * 2); c.fill();
             }
             // освещённая часть: правая половина диска плюс/минус эллипс терминатора (свет справа, как луна в игре)
@@ -786,12 +866,15 @@ function moonBuild(f, half, S, MC, reuse) {
             litPath();
             c.shadowColor = MC.glow;
             c.shadowBlur = gfxQuality === 'low' ? 0 : 22 * S * (0.35 + 0.65 * f);
+            // Мягкая кромка северной Луны пропускает полосы сияния.
+            if(MC===MOON_COL.ice)c.globalAlpha=.68;
             c.fillStyle = MC.mid;
             c.fill();
             c.restore();
             // сама поверхность луны — в точности как полная луна, но только на освещённой части
             c.save();
             litPath(); c.clip();
+            if(MC===MOON_COL.ice)c.globalAlpha=.76;
             const moonGrad = c.createRadialGradient(mx - 10, my - 10, 5, mx, my, r);
             moonGrad.addColorStop(0, '#FFFFFF');
             moonGrad.addColorStop(0.7, MC.mid);
@@ -804,6 +887,13 @@ function moonBuild(f, half, S, MC, reuse) {
             c.beginPath(); c.arc(mx + 14, my - 10, 5, 0, Math.PI * 2); c.fill();
             c.beginPath(); c.arc(mx - 8, my + 14, 4, 0, Math.PI * 2); c.fill();
             c.restore();
+            if(MC===MOON_COL.ice){
+                const veil=c.createRadialGradient(mx,my,0,mx,my,r+8);
+                veil.addColorStop(0,'#0000');veil.addColorStop(.72,'#0000');
+                veil.addColorStop(.84,'#0006');veil.addColorStop(1,'#0000');
+                c.save();c.globalCompositeOperation='destination-out';
+                c.fillStyle=veil;c.fillRect(mx-r-8,my-r-8,2*r+16,2*r+16);c.restore();
+            }
         }, reuse);
 }
 
@@ -898,8 +988,8 @@ function drawGlyph(c, code, x, y) {
     } else c.fillText(code, x, y);
 }
 // Контур тела: плотные точки вдоль кривой + гладкий сплайн Катмулла—Рома — без изломов и «неровностей» на спине и животе
-function owlSmoothClosed(c, shape) {
-    const pts = shape.p, n = pts.length, closed = !!shape.closed;
+function owlSmoothClosed(c, shape, seated=0) {
+    const pts = seated ? shape.p.map(([x,y])=>[x,y-seated*Math.max(0,y-14.4)**2*.2]) : shape.p, n = pts.length, closed = !!shape.closed;
     c.moveTo(pts[0][0], pts[0][1]);
     const last = closed ? n : n - 1;
     for (let i = 0; i < last; i++) {

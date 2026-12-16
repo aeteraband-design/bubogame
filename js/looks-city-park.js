@@ -142,9 +142,11 @@
                 l('M21 66Q50 60 79 66',lemon,1.8)+
                 diamond(28,71,-5)+diamond(50,69,0)+diamond(72,71,5);
         }
-        const band=p('M11 73Q39 48 78 53Q82 55 82 66Q45 62 4.5 96L11 73Z',black,ink,2.9)+
+        const band=(profile?'<clipPath id="end-cut"><path d="M-5 45H100V110H23L13.5 62L-5 62Z"/></clipPath><g clip-path="url(#end-cut)">':'')+
+            p('M11 73Q39 48 78 53Q82 55 82 66Q45 62 4.5 96L11 73Z',black,ink,2.9)+
             p('M11 73Q39 48 78 53Q81 55 81 64Q44 60 5.3 93Z',gold,ink,2.3)+
             l('M15 73Q43 52 75 55',lemon,1.7)+
+            (profile?'</g><path d="M14.9 69.7L18.03 85.18" fill="none" stroke="#1c0c36" stroke-width="2.75" stroke-linecap="round"/>':'')+
             diamond(24,71.5,-31)+diamond(47,61,-14)+diamond(69,58,0)+shine(76,54,.52);
         return '<g transform="translate(45 60) rotate(-14) scale(.96 .86) translate(-50 -60)">'+horns+'</g>'+band;
     }
@@ -182,8 +184,7 @@
             f('M34 29H91V54H85V62H79V69H72V74H51V69H44V62H38V54H34Z',glass)+
             f('M34 29H91V54H85V62H79V69H72V74H51V69H44V62H38V54H34Z','#010116ca')+
             f('M33 23H92V26H33Z',violet)+
-            f('M40 43h8v8h-8Z M48 35h8v8h-8Z M56 43h8v8h-8Z M64 35h8v8h-8Z M72 43h8v8h-8Z',pearl)+
-            f('M48 51h8v8h-8Z M64 51h8v8h-8Z','#b6ecff')+
+            f('M57 33h8v8h-8Z M73 33h8v8h-8Z M49 41h8v8h-8Z M65 41h8v8h-8Z M41 49h8v8h-8Z M57 49h8v8h-8Z','#fffdf5')+
             l('M37 58V63H43V71H50V76H74V71H80V68',cyan,2.4)+
             l('M47 24H63M85 24H90','#fffaff',1.8)+
             p('M25 29H34V40H25Z',black,ink,1.8)+f('M27 31H32V33H27Z',violet)+dot(29,36,1.3,pearl)+shine(81,26,.76),62,50)+'</g>');

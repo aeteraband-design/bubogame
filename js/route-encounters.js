@@ -80,6 +80,14 @@ const encounters = (() => {
     function prepare(p){
         if(tutorialSession)return;
         plan(p);
+        if(route.current===4){
+            if(--nextDecor>0||p.life?.monkey||p.toucans)return;
+            const upper=p.top>=178 && (p.bottom<178||!!decorPick(2));
+            if((upper?p.top:p.bottom)<178)return;
+            p.bug={upper,side:decorPick(2)?1:-1,kind:decorPick(3),phase:sceneryRandom()*6.28,age:0};
+            nextDecor=6+decorPick(6);
+            return;
+        }
         if(route.current!==1 && route.current!==5)return;
         if(--nextDecor>0 || p.dock || p.life?.snake)return;
         const upper=p.top>175 && (p.bottom<=175 || !!decorPick(2));
@@ -88,7 +96,7 @@ const encounters = (() => {
         if(route.current===5)p.visitor.behavior=['rest','climb','watch','fly'][Math.floor(p.visitor.phase/1.5)];
         if(route.current===1){
             const r=decorPick(100);
-            p.visitor.job=r<30?'inspect':r<55?'weld':r<75?'bolt':r<90?'enter':'exit';
+            p.visitor.job=r<30?'inspect':r<75?'weld':r<90?'enter':'exit';
             p.visitor.pace=.8+sceneryRandom()*.44;
         }
         nextDecor=7+decorPick(7);
@@ -131,7 +139,7 @@ const encounters = (() => {
         if(!item)spawnPipeItem(p,'phantom');
         wantMask=!item;
         p.life={snake:1,upper:p.top>=116 && (p.bottom<116 || !!pick(2)),side:pick(2)?1:-1,phase:random()*5,scale:1.04,spell:true};
-        p.pickup.charm=true;
+        p.pickup.charm=item?.type==='compress' && decorPick(2)?'coin':'heart';
         nextSpell=wantMask?7+pick(4):13+pick(7);
     }
     function dockY(p,sq){return p.dock.upper?p.top+sq-50:height-p.bottom-sq+50}
@@ -166,7 +174,7 @@ const encounters = (() => {
             if(d.left<=0||d.x>width+45)drone=null;
             return;
         }
-        if(d.age>=558 && d.phase!=='lift'){leave(d);return}
+        if(d.age>=600){leave(d);return}
         // Начатый рывок и выстрел доигрываем. Защиту проверяем при попадании.
         if(d.phase==='follow'){
             const k=1-Math.pow(.94,dt);
@@ -186,7 +194,7 @@ const encounters = (() => {
                 }
             }
             if(d.left>0)return;
-            if(d.age>465 || stamina<15 || routeFauna.protectedNow())return;
+            if(d.age>520 || stamina<15 || routeFauna.protectedNow())return;
             // Не целимся, если к моменту атаки сова будет в узком проходе.
             const flight=36-flightIntensity()*2.6;
             const arrival=d.ram?61:34+flight;
@@ -205,7 +213,7 @@ const encounters = (() => {
             if(d.left<=0){
                 items.splice(items.indexOf(it),1);
                 sound('steal');
-                leave(d);
+                d.intercept=false;d.target=null;d.phase='follow';d.left=75;d.above*=-1;
             }
             return;
         }
@@ -224,7 +232,7 @@ const encounters = (() => {
             const b=d.bolt,dx=b.vx*dt,dy=b.vy*dt;
             const u=clamp(((owl.x-b.x)*dx+(owl.y-b.y)*dy)/(dx*dx+dy*dy));
             if(Math.hypot(b.x+dx*u-owl.x,b.y+dy*u-owl.y)<owl.radius*.83+3){
-                hit(d);d.phase='follow';d.left=98;return;
+                hit(d);d.above*=-1;d.phase='follow';d.left=98;return;
             }
             b.x+=dx;b.y+=dy;
         }
@@ -234,7 +242,7 @@ const encounters = (() => {
             d.y=d.fromY+(d.aim-d.fromY)*(d.x-d.fromX)/(owl.x-d.fromX);
             if(Math.hypot(d.x-owl.x,d.y-owl.y)<owl.radius+11)hit(d);
         }
-        if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){d.phase='follow';d.left=98}
+        if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){d.above*=-1;d.phase='follow';d.left=98}
     }
     function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}
     function tick(speed,sq,dt){
@@ -245,7 +253,9 @@ const encounters = (() => {
         if(dust && (dust.left-=dt)<=0)dust=null;
         for(let i=flyers.length-1;i>=0;i--){
             const b=flyers[i];b.age+=dt;
-            b.x+=(b.side*2.7-speed*.5)*dt;b.y-=dt*(1.25+Math.cos(b.age*.073));
+            const lift=ease(b.age/24);
+            b.x+=(-speed+(b.side*2.7+speed*.5)*lift)*dt;
+            b.y-=dt*(.4+1.55*lift+.25*Math.sin(b.age*.1));
             // При ускорении сова может догнать тукана. Оставляем запас под крылья и клюв.
             if(b.x< -56||b.x>width+56||b.y< -56||b.y>height+56)flyers.splice(i,1);
         }
@@ -253,12 +263,13 @@ const encounters = (() => {
             const b=beetles[i];
             b.age+=dt/60;
             b.x+=(b.side*2.35-speed*.4)*dt;
-            b.y+=(b.upper?-1:1)*dt*(1.15+.45*Math.sin(7*b.age));
+            b.y-=dt*(1.15+.45*Math.sin(7*b.age));
             if(b.age>1.55 || b.x< -30 || b.x>width+30)beetles.splice(i,1);
         }
         for(const p of pipes){
             const x=p.x+p.width/2,dx=x-owl.x;
             const v=p.visitor;
+            if(p.bug)p.bug.age+=dt/60;
             if(v && route.current===5 && v.behavior==='fly' && !v.gone && dx<87){
                 const edge=v.upper?p.top+sq:height-p.bottom-sq;
                 v.gone=true;
@@ -279,12 +290,28 @@ const encounters = (() => {
                 if(!b.called && dx<214-i*64){b.called=true;b.sing=23;sound(b.call)}
                 if(b.sing>0)b.sing-=dt;
                 if(b.fly&&!b.gone&&dx<80-i*34){
-                    b.gone=true;flyers.push({...b,x:x+b.side*72,y:perch(b,p,sq),age:0});
+                    b.gone=true;flyers.push({...b,side:-b.side,sing:0,x:x+b.side*72,y:perch(b,p,sq),age:0});
                 }
             });
         }
     }
     function crumble(it){dust={x:it.x,y:it.y,left:27};sound('dust')}
+    // Оставляем время на манёвр после раскрытия, в том числе на ускорении.
+    function reveal(it,speed){
+        const fake=it.type==='phantom';
+        if(!it.charm)return false;
+        if(shazamBusy()||stormCover>=.8||routeEffects.active()){
+            it.charm=null;
+            return fake;
+        }
+        const remaining=it.x-owl.x;
+        const safe=Math.max(116,Math.min(width-owl.x-57,44*speed));
+        it.ripple=Math.max(it.ripple||0,ease(1-(remaining-safe)/54));
+        if(remaining>safe)return false;
+        it.charm=null;
+        crumble(it);
+        return fake;
+    }
     function drawPickup(it){
         if(drone?.target===it){
             const u=ease(1-drone.left/9);
@@ -297,11 +324,16 @@ const encounters = (() => {
             if(!fake)drawToken(it);
             return;
         }
-        const distance=it.x-owl.x;
-        const disguised=fake||(!it.collected && distance>Math.max(127,FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*43) && Math.sin(frame*.17)>-.53);
-        if(disguised)drawToken({...it,type:'heart',x:it.x+Math.sin(frame*.53)*2});
-        else drawToken(it);
-        if(!it.collected)visitorArt.sand(it.x,it.y);
+        if(it.collected){drawToken(it);return}
+        const wave=it.ripple||0;
+        drawToken({...it,type:it.charm,scale:1-.23*wave});
+        visitorArt.sand(it.x,it.y);
+        if(wave){
+            ctx.save();ctx.translate(it.x,it.y);ctx.globalAlpha*=Math.sin(wave*Math.PI);
+            ctx.strokeStyle='#FFE49C';ctx.lineWidth=2;
+            ctx.beginPath();ctx.ellipse(0,0,26+13*wave,24-14*wave,-.26,0,2*Math.PI);ctx.stroke();
+            ctx.restore();
+        }
     }
     function drawGate(p,top,bottom){
         const c=p.width/2;
@@ -312,11 +344,14 @@ const encounters = (() => {
             if(route.current===5){
                 const s=v.upper?-1:1,u=ease((dx-87)/158);
                 const fly=v.behavior==='fly', climb=v.behavior==='climb';
-                const depth=fly?126-43*u:climb?81+47*u:96+12*Math.sin(v.phase);
-                const shift=fly?14-22*u:climb?7*Math.sin(5*u):v.behavior==='watch'?5*Math.tanh(dx/68):0;
-                visitorArt.scarab(c+v.side*shift,edge+s*depth,v,0,fly?ease((135-dx)/48):0);
+                const travel=ease((300-dx)/370);
+                const depth=fly?126-43*u:climb?64+66*travel:96+12*Math.sin(v.phase);
+                const shift=fly?14-22*u:climb?5*Math.sin(4*travel):0;
+                const heading=fly?Math.atan2(v.side*22,-s*43):climb?Math.atan2(v.side*20*Math.cos(4*travel),-s*66):v.side*.22;
+                visitorArt.scarab(c+v.side*shift,edge+s*depth,v,0,fly?ease((135-dx)/48):0,heading);
             }
         }
+        if(p.bug)visitorArt.jungleBug(c,p.bug.upper?top:bottom,p.bug);
         if(p.dock)visitorArt.dock(p,c,top,bottom);
         if(p.toucans)for(const b of p.toucans){
             const y=b.upper?top-b.depth:bottom+b.depth;
@@ -348,5 +383,5 @@ const encounters = (() => {
         if(drone)visitorArt.patrol(drone);
         if(dust)visitorArt.sand(dust.x,dust.y,1-dust.left/27);
     }
-    return {reset,prepare,sky,tick,launch,crumble,drawGate,drawPickup,draw};
+    return {get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
 })();
