@@ -33,7 +33,7 @@ function goldRestore(raw){
 function goldMonth(){
     const g=route.gold;
     const now=goldStamp();
-    if(g.month!==now) Object.assign(g,{month:now,topics:[],spent:0});
+    if(g.month!==now) Object.assign(g,{month:now,topics:[],completed:[],spent:0});
     return g;
 }
 function goldLimit(){return GOLD_LEVELS.filter(x=>x<=(typeof PG==="undefined"?1:PG.lvl)).length;}

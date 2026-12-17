@@ -107,7 +107,9 @@ const owl = {
             return;
         }
         // «Тяжёлая» сова: гравитация сильнее на 30% при переедании
-        this.vy += this.gravity * (1 + routeEffects.sleepGravity) * (1 + 0.3 * oe) * (1 + 0.15 * currentFreezeFactor + 0.22 * ((typeof STORM !== 'undefined' && STORM.ice) || 0)) * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.82 : 1) * dtMult;
+        const fall = this.gravity * (1 + routeEffects.sleepGravity) * (1 + 0.3 * oe) * (1 + 0.15 * currentFreezeFactor + 0.22 * ((typeof STORM !== 'undefined' && STORM.ice) || 0)) * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.82 : 1) * dtMult;
+        this.vy += fall;
+        routeEffects.glide(dtMult,fall);
         this.y += this.vy * dtMult;
         this.rotation = Math.min(0.48, Math.max(-0.38, this.vy * 0.055));
         // Замерзание: сова кувыркается, как брошенная ледышка

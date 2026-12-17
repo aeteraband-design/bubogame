@@ -1188,7 +1188,7 @@ function visitor(city,p){
    monkeyIn=16+pick(13)
    const grumpy=dice()<.42
    // Банан теперь лечит. Не даём его рядом с едой на пути.
-   const action=grumpy?dice()<.72:dice()<.56&&!CATEGORIES[p.pickup?.type]?.portion&&!pickupHistory.recent.slice(0,2).some(type=>CATEGORIES[type]?.portion)
+   const action=grumpy?dice()<.72:needsHealing()&&dice()<.56&&!CATEGORIES[p.pickup?.type]?.portion&&!pickupHistory.recent.slice(0,2).some(type=>CATEGORIES[type]?.portion)
    return {monkey:true,action,reach:action||dice()<.5,grumpy,side:action?1:dice()<.5?-1:1,phase:dice()*6}
  }
  const guest=forestLife.visit(p)

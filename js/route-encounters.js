@@ -157,12 +157,12 @@ const encounters = (() => {
     function hit(d){
         if(!d.hit && stamina>=15 && !routeFauna.protectedNow()){
             d.hit=true;
-            if(d.ram){routeFauna.energy(-5,'fa-robot',true);return}
+            if(d.ram){routeFauna.energy(-5,'fa-robot',true,'Таран дрона');return}
             AudioFX.playHit();Haptics.hit();
             if(lives<=.5){handleRunFailure('В сову попал лазер дрона');return}
             cityMarkDamage();lives-=.5;invulnerableTime=70;
             updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-            spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack');
+            spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack',null,'Лазер дрона');
         }
     }
     function updateDrone(dt,speed,sq){
@@ -214,6 +214,7 @@ const encounters = (() => {
             if(d.left<=0){
                 items.splice(items.indexOf(it),1);
                 sound('steal');
+                spawnFlyingArrivalFX(d.x,d.y,'other','Дрон украл значок','#ffbd86','fa-robot');
                 d.intercept=false;d.target=null;d.phase='follow';d.left=75;d.above*=-1;
             }
             return;

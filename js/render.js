@@ -376,14 +376,33 @@ function placeHazardHint(){
     const scale=prompt.clientWidth/width, h=prompt.clientHeight;
     const x=owl.x*scale, y=owl.y*scale;
     const floor=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
-    const top=Math.max(12,document.getElementById('topHud')?.getBoundingClientRect().bottom-prompt.getBoundingClientRect().top+12 || 78);
-    body.style.maxWidth=Math.min(342,prompt.clientWidth-32)+'px';
-    const left=(prompt.clientWidth-body.offsetWidth)/2;
+    const hud=document.getElementById('topHud').getBoundingClientRect().bottom-prompt.getBoundingClientRect().top;
+    const half=prompt.querySelector('.glass-panel').getBoundingClientRect().height/2;
+    const offset=25*scale+15;
+    function fit(edge){
+        fitFlightSpeech(body,Math.min(230,edge-16));
+        const w=body.offsetWidth,bh=body.offsetHeight;
+        const left=Math.max(8,Math.min(edge-w-8,x-Math.min(25,w/4)));
+        const below=y-offset-bh<hud+2;
+        const bottom=below?y+offset+bh:y-offset;
+        return {left,w,below,bottom,top:bottom-bh};
+    }
+    let pos=fit(prompt.clientWidth);
+    const edge=(warnedItem.x-36)*scale,iy=warnedItem.y*scale;
+    if(edge>=128 && pos.left+pos.w+8>edge && pos.top<iy+36*scale && pos.bottom>iy-36*scale)pos=fit(edge);
+    const {left,w,below,bottom}=pos;
+    hint.classList.toggle('below',below);
     hint.style.left=left+'px';
-    hint.style.top=(top+body.offsetHeight)+'px';
-    body.style.setProperty('--tx',Math.max(20,x-left)+'px');
-    const half=prompt.querySelector('.glass-panel').offsetHeight/2;
-    const tap=Math.min(floor-half-8,Math.max(top+body.offsetHeight+half+20,y+30*scale+half+12));
+    hint.style.top=bottom+'px';
+    body.style.setProperty('--tx',Math.max(12,Math.min(w-12,x-left))+'px');
+    const lower=(below?bottom+16:y+30*scale+12)+half;
+    // Под совой или над всей репликой. Сохраняем видимыми значок опасности и обе панели.
+    const upper=(below?y-30*scale-12:pos.top-16)-half;
+    const clearance=36*scale+half+8;
+    const options=[lower,upper,iy+clearance,iy-clearance];
+    const tap=options.find(t=>t-half>=hud+8 && t+half<=floor-8 &&
+        (t>=lower || t<=upper) && Math.abs(t-iy)>=clearance-.01)
+        ?? (lower+half+8<=floor?lower:upper);
     prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
 }
 // Предупреждаем до контакта, когда значок или сама опасность видны целиком.
@@ -432,7 +451,7 @@ function holdFlight(on) {
         hint.hidden=true;
         hint.firstElementChild.classList.remove('v');
     }
-    prompt.style.setProperty('--city',on ? flightColor(qzTheme(selectedTopic())) : CITIES[route.current].color);
+    prompt.style.setProperty('--city',CITIES[route.current].color);
     document.getElementById('tapToStartLabel').textContent = on
         ? (touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить')
         : 'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';
@@ -599,7 +618,7 @@ function startOrResumeFlight(briefedTopic=null) {
     hasStartedCampaign = true;
     try { currentDifficultySqueeze = getDifficultyMultipliers().targetSqueeze || 0; } catch (e) {}   // трубы сразу такой ширины, как на текущем уровне (без сжатия на глазах)
     // После гибели остаются вопросы. Купленные между попытками сердца уже учтены.
-    if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
+    if (lives <= 0) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
         flightCoinBalance = 0;

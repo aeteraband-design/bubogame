@@ -544,8 +544,12 @@ const routeMotion=(()=>{
             }
         }
     }
-    function rockFrog(g,age,puff,variant,catching){
+    function rockFrog(g,age,puff,variant,catching,arrival=1){
         const jump=clamp01(age/.52),arc=4*jump*(1-jump);
+        const skin=['#62b957','#48c39b','#90bb56'][variant];
+        const landing=fade((arrival-.87)/.13)*(1-fade((arrival-1)/.22));
+        const incoming=4*clamp01(arrival)*(1-clamp01(arrival));
+        puff*=fade((arrival-.9)/.24)*(1-fade((age+.3)/.28));
         const ink='#061c30';
         function oval(x,y,w,h,c,b){
             g.beginPath();g.ellipse(x,y,w,h,0,0,tau);g.fillStyle=c;g.fill();
@@ -559,7 +563,7 @@ const routeMotion=(()=>{
         g.save();
         if(jump===1){
             const v=clamp01((age-.52)/.84);
-            g.translate(-45,22);g.globalAlpha=opacity*(1-v);
+            g.translate(-43,9);g.globalAlpha=opacity*(1-v);
             g.strokeStyle='#78d8cd';g.lineWidth=.9;
             g.beginPath();g.ellipse(0,0,3+v*20,1+v*4,0,0,tau);g.stroke();
             for(let j=0;j<7;j++){
@@ -568,19 +572,37 @@ const routeMotion=(()=>{
             }
             g.restore();return;
         }
-        const crouch=fade((age+.19)/.19)*(1-fade(jump*5));
-        g.beginPath();g.rect(-72,-80,120,102);g.clip();
-        g.translate(-43*jump,42*jump*jump-23*arc);
+        // Муха летит относительно камня. До касания она не повторяет движение головы.
+        const crouch=fade((age+.19)/.19)*(1-fade(jump*5))+.8*landing;
+        const bodyY=1-.21*crouch+.08*sin(3*t)*.3;
+        const approach=fade((catching+2.35)/3.18);
+        const flyX=-68+49*approach+5*sin(catching*4.6)*(1-.55*approach);
+        const flyY=-20+4*sin(5.2*catching)+1.4*cos(8*catching)+7*approach;
+        function fly(x,y,k){
+            g.save();g.translate(x,y);g.scale(k,k);
+            const beat=.42+.56*Math.abs(sin(53*t));
+            oval(-1.85,-1.7,2.1,beat*1.65,'#b3eff3');
+            oval(1.85,-1.7,2.1,beat*1.65,'#b3eff3');
+            oval(0,0,1.9,1.65,ink);oval(.66,-.42,.55,.48,'#ecfbab');
+            g.restore();
+        }
+        if(catching> -2.35 && catching<.89){
+            g.save();g.globalAlpha*=fade((catching+2.35)/.48);
+            fly(flyX,flyY,.68);g.restore();
+        }
+        g.beginPath();g.rect(-72,-80,120,89);g.clip();
+        // Кромка воды на 9 единиц ниже камня. Голова касается воды до погружения лап.
+        g.translate(-43*jump,9*jump-22*arc+7*fade((jump-.89)/.11));
         g.scale(.63,.63);
-        g.rotate(-.42*fade(jump/.32)-.78*fade((jump-.42)/.51));
-        g.scale(1+.1*crouch,1-.21*crouch+.08*sin(3*t)*.3);
+        g.rotate(.26*incoming*(1-2*arrival)+.33*fade(jump/.25)-1.49*fade((jump-.29)/.64));
+        g.scale(1+.1*crouch,bodyY);
         g.lineCap='round';g.lineJoin='round';
         for(const dir of [-1,1]){
             // Дальняя лапа уходит за корпус, сохраняя толщину при развороте.
             const far=dir<0;
             // Перед толчком дальняя лапа подбирается под живот.
-            const turn=fade((age+.13)/.21);
-            const reach=fade(jump/.22);
+            const turn=fade((age+.13)/.21)+incoming;
+            const reach=fade(jump/.22)+incoming;
             const tuck=fade((jump-.52)/.38);
             const hip=dir*5+(far?6:0)*turn;
             const kneeX=dir*8+(far?10:0)*turn+2*reach-2*tuck;
@@ -600,33 +622,30 @@ const routeMotion=(()=>{
             g.save();g.scale(dir,1);
             paint('M5 -6Q6 -4 3 0L5 0',null,ink,3.6);
             paint('M5 -6Q6 -4 3 0L5 0',null,'#78bb59',2.1);
-            oval(7,-7,1.5+3*puff,2.4+2.6*puff,'#e6ce70',ink);
-            if(puff>.3)oval(8,-8,1.1*puff,.8*puff,'#fff6b8');
+            oval(7,-7,1.5+3*puff,2.4+2.6*puff,skin,ink);
+            if(puff>0)oval(8,-8,1.1*puff,.8*puff,'#d4ffcd');
             g.restore();
         }
         g.translate(0,-.7*puff);
-        paint('M-8 -8Q-10 -10 -8 -12Q-8 -19 -2 -15L2 -15Q8 -19 8 -12Q11 -9 7 -7Q0 -3 -8 -8Z',['#62b957','#48c39b','#a6b950'][variant],ink,1.1);
+        paint('M-8 -8Q-10 -10 -8 -12Q-8 -19 -2 -15L2 -15Q8 -19 8 -12Q11 -9 7 -7Q0 -3 -8 -8Z',skin,ink,1.1);
         paint('M-7 -9Q0 -6 7 -9Q1 -2 -7 -9Z','#ffedaa');
         const mouth=fade((catching-.58)/.19)*(1-fade((catching-1.11)/.17));
         if(mouth>0){
             oval(0,-8,5.7,.45+mouth*2.7,'#431731',ink);
             oval(0,-8+mouth*1.5,3.8,mouth,'#df647d');
         }else paint('M-6 -9Q0 -6 6 -9',null,ink,.86);
-        const open=fade(Math.abs((t+.6)%3.6-.3)*7);
-        const tracking=catching>=0&&catching<1.3;
-        const gaze=tracking?-1.07:1.04*sin(t*1.6+variant*2);
-        const lookY=tracking?-.52:.54*cos(t*1.94);
-        if(catching>=0 && catching<1.3){
-            const reach=fade((catching-.76)/.16)*(1-fade((catching-.92)/.2));
-            const fx=-32+9*sin(catching*6),fy=-23+5*cos(catching*9);
-            if(reach>0){
-                g.beginPath();g.moveTo(0,-7.7);g.quadraticCurveTo(fx*reach*.52,-6+(fy+8)*reach*.28,fx*reach,-7.7+(fy+7.7)*reach);
-                g.strokeStyle='#ff8296';g.lineWidth=2;g.stroke();
-            }
-            if(catching<.92){
-                oval(fx-2,fy-2,2,1.3,'#b3eff3');oval(fx+2,fy-2,2,1.3,'#b3eff3');
-                oval(fx,fy,1.9,1.75,ink);
-            }
+        const tracking=fade((catching+2.23)/.46)*(1-fade((catching-.96)/.36));
+        const open=Math.max(tracking,fade(Math.abs((t+.6)%3.6-.3)*7));
+        const gaze=-1.07*tracking+(1-tracking)*1.04*sin(t*1.6+variant*2);
+        const lookY=-.65*tracking+(1-tracking)*.54*cos(t*1.94);
+        if(catching>.72 && catching<1.10){
+            const reach=fade((catching-.72)/.17)*(1-fade((catching-.89)/.21));
+            const dx=flyX/.63,dy=flyY/(.63*bodyY)+.7*puff;
+            const tx=dx*reach,ty=-7.8+(dy+7.8)*reach;
+            g.beginPath();g.moveTo(-.5,-7.8);g.quadraticCurveTo(tx*.53,-7.8+(ty+7.8)*.18,tx,ty);
+            g.strokeStyle='#ff8296';g.lineWidth=1.4;g.stroke();
+            oval(tx,ty,.95*reach,.83*reach,'#ff8296');
+            if(catching>=.89)fly(tx,ty,1.08*(1-fade((catching-.94)/.16)));
         }
         for(const x of [-5,5]){
             oval(x,-13,3.05,.44+open*2.7,['#fff5b4','#ffc377','#c0faff'][variant],ink);
@@ -789,10 +808,10 @@ const routeMotion=(()=>{
                         if(jump<=0&&arrival===1){
                             ctx.fillStyle='#071C30A6';ctx.beginPath();ctx.ellipse(0,1,11,1.45,0,0,tau);ctx.fill();
                         }
-                        ctx.beginPath();ctx.rect(-80,-70,140,92);ctx.clip();
-                        ctx.translate(26*(1-arrival),38*(1-arrival)-124*arrival*(1-arrival));
+                        ctx.beginPath();ctx.rect(-80,-70,140,79);ctx.clip();
+                        ctx.translate(26*(1-arrival),21*(1-arrival)-108*arrival*(1-arrival));
                         const catchTime=age-3.1-u%3*.45;
-                        rockFrog(ctx,jump,puff,(u+cycle)%3,catchTime);
+                        rockFrog(ctx,jump,puff,(u+cycle)%3,catchTime,since/.56);
                         ctx.restore();
                     }
                 }

@@ -57,7 +57,7 @@ const routeFauna = (() => {
         }
     }
     // Ни одна встреча не забирает последнюю единицу сил и не меняет счётчик порций.
-    function energy(amount,icon,impact=false) {
+    function energy(amount,icon,impact=false,name) {
         const diff=amount>0?Math.min(amount,maxStamina-stamina):-Math.min(-amount,Math.max(0,stamina-1));
         const good=amount>0, color=good?'#96FF99':'#FF9870';
         if(good)AudioFX.playCollect(true);
@@ -67,7 +67,7 @@ const routeFauna = (() => {
         if(!diff)return;
         stamina+=diff;updateStaminaHUD();StorageManager.save();
         const value=Math.abs(diff)<1?'<1':Math.round(Math.abs(diff));
-        spawnFlyingArrivalFX(owl.x,owl.y,'stamina',(good?'+':'−')+value+'% сил',color,icon);
+        spawnFlyingArrivalFX(owl.x,owl.y,'stamina',(good?'+':'−')+value+'% сил',color,icon,null,name);
     }
     // Проблемные сцены не складываются. Если уже началась опасность, не атакуем вдогонку.
     function protectedNow() {
@@ -215,6 +215,7 @@ const routeFauna = (() => {
         if(shieldTime>0){ shieldTouch(0,.85);shieldWob=Math.max(shieldWob,.38); }
         flex(l,d,top,bottom,dt);
         cue('web');tension();
+        spawnFlyingArrivalFX(owl.x,owl.y,'other','Паутина!','#d0baff','fa-spider');
     }
     // Геометрия замаха общая для отрисовки кисти и точки выпуска.
     function monkeyPose(l,t) {
@@ -233,6 +234,7 @@ const routeFauna = (() => {
     }
     function monkey(p,l,c,top,bottom,d,speed,dt) {
         if(!l.action||l.done||toss||d>274)return;
+        if(!l.grumpy&&!needsHealing()){l.done=true;l.wind=0;return}
         if(!l.aim){
             if(d<206 && !l.grumpy){l.done=true;return;}
             l.aim={elapsed:0, level:Math.round(flightIntensity())};
@@ -259,7 +261,7 @@ const routeFauna = (() => {
     // Защита и промахи не увеличивают счётчик. На Харде и Харде+ каждое второе попадание снимает полсердца.
     function stoneHit(level) {
         if(++stoneHits<(level>=4?2:3)){
-            energy(-5-level,'fa-meteor');
+            energy(-5-level,'fa-meteor',false,'Камень');
             return;
         }
         stoneHits=0;
@@ -270,7 +272,7 @@ const routeFauna = (() => {
         lives=Math.max(.5,lives-.5);
         cityMarkDamage();
         updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-        spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца',color,'fa-heart');
+        spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца',color,'fa-heart-crack',null,'Камень');
     }
     function moveToss(dt) {
         const b=toss;

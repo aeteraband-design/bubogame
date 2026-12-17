@@ -9,6 +9,22 @@ function formatOwlSpeech(text) {
     }).join('\n');
 }
 
+// Как у совы в меню, сужаем облачко до последней ширины без дополнительной строки.
+function fitFlightSpeech(body,maxWidth) {
+    const text=body.querySelector('span');
+    let lo=40,hi=Math.floor(maxWidth);
+    body.style.maxWidth=hi+'px';
+    body.style.width=hi+'px';
+    const height=text.offsetHeight;
+    while(hi-lo>1){
+        const mid=(lo+hi)>>1;
+        body.style.width=mid+'px';
+        if(text.offsetHeight>height || text.scrollWidth>text.clientWidth)lo=mid;
+        else hi=mid;
+    }
+    body.style.width=hi+'px';
+}
+
 // Слушаем ВСЕ такие события и пробуем включить звук, пока он реально не запустится.
 const AUDIO_UNLOCK_EVENTS = ['pointerdown', 'pointerup', 'touchstart', 'touchend', 'mousedown', 'mouseup', 'click', 'keydown'];
 let audioUnlockArmed = false;

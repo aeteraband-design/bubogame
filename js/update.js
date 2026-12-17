@@ -314,7 +314,8 @@ function update() {
         }
 
         if (it.isCollecting) {
-            it.shrinkStep = (it.shrinkStep || 0) + 1 * dtMult;
+            // При выходе из дрёмы разгоняется полёт, а собранный значок исчезает сразу в обычном темпе.
+            it.shrinkStep = (it.shrinkStep || 0) + routeEffects.pickupTime;
             
             if (it.shrinkStep <= 2) {
                 it.scale = 1.0 + it.shrinkStep * 0.07;
@@ -810,10 +811,15 @@ function renderBuffBar(bar, list) {
 function collectMeal(it) {
     if (it.type==='icecream'||it.type==='honey') {
         AudioFX.playCollect(true);
+        const before=stamina;
         stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
         updateStaminaHUD();
-        it.pendingFX = { target: 'stamina', text: '+20% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
-        if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) it.extraFX = registerIceCream(it.tutorialDemo);
+        const gain=it.thrown?Math.round(stamina-before):20;
+        it.pendingFX = { target: gain?'stamina':'other', text: gain?'+'+gain+'% сил':'Силы полные', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
+        if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) {
+            it.extraFX = registerIceCream(it.tutorialDemo);
+            if(routeEffects.active()===6 && !iceCreamCount)it.triggeredSleep=true;
+        }
     } else {
         const food = CATEGORIES[it.type], art = routeFood.get(it.type);
         AudioFX.playCollect(true);
@@ -821,7 +827,11 @@ function collectMeal(it) {
         lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
         updateLivesHUD();
         let text = healed ? '+½ сердца' : '';
-        const energy=art.id==='banana'?5:food.energy;
+        if(it.thrown){
+            if(healed)pickupHistory.dry=0;
+            else text='Здоровье полное';
+        }
+        const energy=art.id==='banana' ? (it.thrown?0:5) : food.energy;
         if (energy) {
             const before = stamina;
             stamina = Math.min(maxStamina, stamina + energy);
@@ -829,13 +839,13 @@ function collectMeal(it) {
             const gain = Math.round(stamina - before);
             if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
         }
-        it.pendingFX = { target: healed ? 'heart' : text ? 'stamina' : 'other', text, color: art.color, icon: art.faClass };
+        it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text, color: art.color, icon: art.faClass };
         if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
     }
     StorageManager.save();
 }
 function catchMeal(type,x,y) {
-    const it={type}, art=routeFood.get(type);
+    const it={type,thrown:true}, art=routeFood.get(type);
     collectMeal(it);
     spawnCollectionStarBurst(x,y,art.color);
     const pair=it.extraFX?[]:null, fx=it.pendingFX;
@@ -1095,6 +1105,7 @@ function handleHit(cause = 'Сова врезалась в трубу', source) 
     owl.vy = -3.8;
     updateLivesHUD(); StorageManager.save();
     triggerTopHUDPop('heart');
+    if(source==='bottle')spawnFlyingArrivalFX(owl.x,owl.y,'heart','−1 сердце','#ff667a','fa-heart-crack',null,'Бутылка');
     if (source === 'pipe' && previousLives > lives) tutorialSession?.lesson?.onPipeHit?.();
 }
 

@@ -183,7 +183,7 @@ function buildCityLayer(tileW, H, opt, S, seed) {
     const wrapped = windows.filter(w => w.x + w.w > tileW).map(w => ({ ...w, x: w.x - tileW, twin: w }));
     for (const w of windows) w.a = w.on ? w.maxA : 0;
     // Одна свободная крыша на ленту. Выбор не меняет генерацию окон и самих домов.
-    const catRoof=opt.far?[]:bodies.filter(b=>b.w>=90 && (b.flatRoof || b.ledge?.w>=26)).sort((a,b)=>b.h-a.h);
+    const catRoof=opt.far?[]:bodies.filter(b=>b.h>=H*.52 && b.w>=90 && (b.flatRoof || b.ledge?.w>=26)).sort((a,b)=>b.h-a.h);
     return { canvas: c, windows, wrapped, beacons, bodies, catRoof };
 }
 
@@ -414,74 +414,104 @@ function drawRoofCat(g,x,y,t,progress,mode,b){
  const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
  const ledge=b.ledge, right=b.w-b.depth-10;
  const side=ledge?(ledge.x>right-ledge.x-ledge.w?-1:1):(mode%2?1:-1);
- const edge=side<0?10:right;
- const middle=ledge?ledge.x+ledge.w/2:b.w/2;
+ const peer=!ledge && mode%3!==0;
+ const edge=side<0?(peer?7:10):right+(peer?3:0);
+ const center=ledge?ledge.x+ledge.w/2:b.w/2;
+ const middle=ledge && mode%3!==0?center+side*Math.max(0,ledge.w/2-16):center;
  const land=ledge?(side<0?ledge.x-10:ledge.x+ledge.w+10):edge;
  const jump=ledge && mode%3!==0;
  const down=mode%3===2;
- const u=mode%3===0?0:ease((progress-.32)/(jump?.21:.35));
+ // Отсчёт от отрыва задних лап. Длина прыжка не зависит от ширины экрана.
+ const travel=(progress-.36)*(width+b.w);
+ const phase=travel/(down?18:16);
+ const u=jump?Math.max(0,Math.min(1,phase)):mode%3===0?0:ease((progress-.32)/.35);
  const blend=jump?(down?u:1-u):!ledge && mode%3!==0?u:0;
- const approach=jump&&!down?(edge-land)*(1-ease((progress-.12)/.2)):0;
+ const approach=jump&&!down?(edge-land)*(1-ease((travel+48)/39)):0;
  const dx=middle+((jump?land:edge)-middle)*blend+approach;
- const dy=ledge?-ledge.h*(1-blend)-Math.sin(blend*Math.PI)*13:0;
- const walk=jump?u-Math.abs(approach)/21:Math.abs(dx-middle)/21;
- const sit=(1-ease((u-.01)/.13)+ease((u-.86)/.13))*(1-ease(Math.abs(approach)/3));
- const stride=walk*Math.PI*5,breath=s(t*3)*.6;
+ const rise=ledge?ledge.h-b.depth*.125:0;
+ const dy=-rise*(1-blend)-4*u*(1-u)*(jump?(down?9:13):0);
+ // На опорной половине шага лапа смещается относительно корпуса со скоростью крыши.
+ const distance=jump?-Math.abs(approach):Math.abs(dx-middle);
+ const cycle=distance/(2*13.2*k);
+ const gait=jump?ease(Math.abs(approach)/4):peer?ease(u/.12)*ease((1-u)/.12):0;
+ const sit=jump?(down?1-ease((phase+.95)/.45):0)+ease((phase-1.6)/.65)
+     :1-ease((u-.01)/.13)+(peer?ease((progress-.81)/.10):ease((u-.86)/.13));
+ const lean=peer?ease((progress-.64)/.08)*(1-ease((progress-.79)/.08)):0;
+ const crouch=jump?ease((phase+.49)/.32)-ease((phase+.17)/.2)
+     +ease((phase-.94)/.19)-ease((phase-1.13)/.37):0;
+ const air=jump?ease(phase/.17)*ease((1-phase)/.2):0;
+ const reach=air*(1-ease(u/.62)), extend=air*ease((u-.45)/.42);
+ const stride=cycle*Math.PI*2,breath=s(t*3)*.6;
  const ink='#07051a',lit='#726186',violet='#493966';
  function p(d,f,b,w=1){const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}}
  function e(x,y,a,b,f){g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=f;g.fill()}
  g.save();g.translate(x+dx,y+dy);g.scale(k*(jump&&!down?side:-side),k);g.lineCap='round';g.lineJoin='round';
- e(1,0,23-sit*6,1.8,'#080319a8');
- const bob=1.1*s(stride*2)*(1-sit);
- const hip=10-sit*3,hy=-19+sit*10+bob,shoulder=-11+sit*6,sy=-20-6*sit+bob+breath;
+ // Тень остаётся на поверхности, лапы в воздухе не перебирают.
+ const onTop=ledge && dx>=ledge.x && dx<=ledge.x+ledge.w;
+ g.save();g.globalAlpha*=1-air;
+ e(1,((onTop?-rise:0)-dy)/k,23-sit*6,1.8,'#080319a8');g.restore();
+ const bob=.82*s(stride*2)*gait;
+ const hip=10-sit*3,hy=-19+sit*10+bob+7*crouch+4*reach-5*extend;
+ const shoulder=-11+sit*6-6*air-3*lean,sy=-20-6*sit+bob+breath+7*crouch-7*reach+4*extend+4*lean;
  const wave=s(t*2.35),wave2=c(t*2.35-.8);
- const tx=hip+18+sit*6+wave*4,ty=hy-17+sit*15+wave2*3;
+ const tx=hip+18+sit*6+wave*4,ty=hy-17+sit*15+wave2*3+12*reach-7*extend;
  const endX=tx+8+wave2*5+sit*4,endY=ty-8+sit*7+6*wave;
  const tail='M'+hip+' '+hy+' C'+(hip+19)+' '+(hy+sit*14-4)+' '+(tx-8)+' '+(ty+10)+' '+tx+' '+ty+' S'+(endX+6)+' '+(endY+6)+' '+endX+' '+endY;
  g.save();g.translate(0,-.8);p(tail,null,lit,5.45);g.restore();p(tail,null,ink,6.6);p(tail,null,'#211934',3.3);
  function leg(back,far){
-  const u=(10+walk*2.5+(back ? .24:0)+(far ? .5:0))%1;
-  const step=u<.5?u*2:1-ease((u-.5)*2),lift=u<.5?0:s((u-.5)*2*Math.PI);
+  const u=(16+cycle+(back ? .22:0)+(far ? .5:0))%1;
+  const step=u<.5?u*2:1-ease((u-.5)*2),lift=u<.5?0:gait*s((u-.5)*2*Math.PI)**2;
   const a=back?hip:shoulder,b=back?hy:sy;
-  const fx=a+(step-.5)*13.2*(1-sit)+(far?-2:2)+sit*(back?-7:0);
-  const fy=-2-6*lift*ease(Math.abs(walk-Math.round(walk))*16);
+  const planted=a+(step-.5)*13.2*gait+(far?-2:2)+sit*(back?-7:0)+(back?0:3*lean);
+  const fx=planted*(1-air)+(back?hip-4:shoulder-11)*air+(back?22*reach:-8*reach);
+  const fy=-2-(back?8*air+6*extend:5*air+12*reach)-4.1*lift;
   const fill=far?'#090619':'#151027';
   if(back && sit>.01){
    g.save();g.globalAlpha*=1-sit;
   }
-  const d=back?'M'+a+' '+b+' q-9 5 -4 9 L'+(fx+3)+' '+(fy-4)+' L'+fx+' '+fy:'M'+a+' '+b+' Q'+(a+3)+' '+(b*.5)+' '+fx+' '+fy;
-  p(d,null,ink,6);p(d,null,fill,4.2);e(fx-1,fy,3.8,2.4,ink);e(fx-1,fy-.35,3.15,1.72,fill);
+  const d=back?'M'+a+' '+b+' q'+(-9+15*reach)+' 5 '+(-4+13*reach)+' 9 L'+(fx+3)+' '+(fy-4)+' L'+fx+' '+fy:'M'+a+' '+b+' Q'+(a+2+3*lift)+' '+((b+fy)*.5)+' '+(fx+lift)+' '+(fy-2)+' L'+fx+' '+fy;
+  p(d,null,ink,5.3);p(d,null,fill,3.85);
+  g.save();g.translate(fx,fy);g.rotate(-.27*lift+.18*air);
+  e(-1,0,3.65,2.18,ink);e(-1,-.28,3.06,1.6,fill);
+  if(!far)p('M-3.8 0 Q-3 -1.65 -1.4 -1.45 M-2.1 .25l.32 -.8',null,'#796391',.65);
+  g.restore();
   if(back && sit>.01)g.restore();
-  if(!far && !back)p('M'+(fx-3.5)+' '+(fy-.5)+' q1 -1.7 3 -1.3',null,'#695385',.8)
+
  }
  leg(false,true);leg(true,true);
  const d='M'+(shoulder-6)+' '+sy+' Q'+shoulder+' '+(sy-10)+' '+(shoulder+7)+' '+(sy-7)+' C'+(hip+2)+' '+(sy-4)+' '+(hip+12)+' '+(hy-12)+' '+(hip+10)+' '+(hy+2)+' Q'+(hip+9)+' '+(hy+10)+' '+(hip-4)+' '+(hy+8)+' Q'+shoulder+' '+(sy+12)+' '+(shoulder-6)+' '+sy+'Z';
  const grad=g.createLinearGradient(0,sy-7,0,hy+7);grad.addColorStop(0,'#37294e');grad.addColorStop(.4,'#161129');grad.addColorStop(1,ink);
  p(d,grad,ink,1.6);
  p('M'+(shoulder+6)+' '+(sy-6.5)+' C'+(hip+2)+' '+(sy-4)+' '+(hip+10)+' '+(hy-12)+' '+(hip+10)+' '+hy,null,lit,.72);
+ p('M'+(shoulder-3)+' '+(sy+5)+' q2 3 5 2 l-1.6 2 4.5 -1.5',null,'#594870',.84);
  leg(true,false);
  e(hip-1,hy+.2,8.5,7.4,'#19132e');
  if(sit){g.save();g.globalAlpha*=sit;p('M-3 -1 Q-2 -5 5 -4 Q12 -3 13 -7 Q14 0 7 0 H-3Z','#261b3b',ink,1);p('M-2 -1.6 Q-1 -3 1 -3',null,lit,.7);g.restore()}
  p('M'+(hip-8)+' '+(hy+4)+' q-2 -10 8 -10',null,violet,1.1);
  leg(false,false);
  if(sit){g.save();g.globalAlpha*=sit;p('M-9 -16l4 4 1 -2 2 3 2 -5 -5 1Z','#46365a');g.restore()}
- g.translate(shoulder-3+sit*3,sy-7-sit*2);
- const look=sit*(.6+.4*c(t*1.6));
- g.rotate(.05*s(t*4)-look*(mode%3===0?.18:.56));
+ // Голова остаётся почти вертикальной. У края наклоняем шею, на сову переводим взгляд.
+ const facing=jump&&!down?side:-side;
+ const focus=sit*(1-lean);
+ const gazeX=focus*Math.tanh((owl.x-x-dx)*facing/90);
+ const gazeY=focus*Math.tanh((owl.y-y-dy)/130);
+ g.translate(shoulder-3+sit*3-5*lean,sy-7-sit*2+5*lean+2*gazeY);
+ g.rotate(.025*s(t*4)-.19*lean-.06*gazeY);
  const twitch=2.6*Math.pow(Math.max(0,s(t*5)),18);
  p('M-11 0 Q-13 -6 -12 -15 L-5 -10 Q0 -11 5 -9 L'+(13+twitch)+' -14 L12 -2 Q14 3 12 5 L14 5 Q10 10 2 11 L1 13 L-2 11 Q-10 10 -13 5 L-11 5 Q-13 3 -11 0Z',gradHead(),ink,1.5);
  function gradHead(){let a=g.createLinearGradient(-5,9,7,-10);a.addColorStop(0,ink);a.addColorStop(.65,'#19132b');a.addColorStop(1,'#433459');return a}
  p('M-12 -14 L-5 -9.5 Q0 -11 5 -9 L'+(13+twitch)+' -14 L12 -3 Q14 2 12 4',null,lit,.78);
  p('M-10 -11 L-6 -7 L-10 -5Z M7 -6 L11 -10 L10 -4Z','#79445f');
- g.translate(-2.8+2.7*look,-look*1.6);
+ g.translate(-2.8*(1-focus)+2.4*gazeX,2.4*lean+1.6*gazeY);
  const blinkTime=t%8;
  const blink=1-Math.max(0,1-Math.abs(blinkTime-2.37)*10,1-Math.abs(blinkTime-5.7)*9,1-Math.abs(blinkTime-7.15)*11);
  for(let side of [-1,1]){
-  g.save();g.translate(side*5.25,.1);g.rotate(-side*.16);g.scale(side<0 ? .85+look*.15:1,.08+.92*blink);
+  g.save();g.translate(side*5.25,.1);g.rotate(-side*.16);g.scale(side<0 ? .85+focus*.15:1,.08+.92*blink);
   const glow=g.createRadialGradient(0,0,1,0,0,7);glow.addColorStop(0,'#ff162a63');glow.addColorStop(1,'#ff003300');e(0,0,7,7,glow);
   p('M-4 -1Q-.3 -4 4 -1 Q2 5 -2 2 Q-4 1 -4 -1Z','#cb3544','#7f1029',.65);
   p('M-3.4 -.8 Q-.4 -3.2 3.2 -.8 Q0 1 -3.4 -.8','#f37359');
-  e(-.6,-.1,.84,2.35,ink);e(.6,-1,.72,.72,'#ff9893');g.restore();
+  g.translate(1.65*gazeX-.5*lean,gazeY+.95*lean);
+  e(-.6,-.1,.84,2.05,ink);e(.6,-1,.72,.72,'#ff9893');g.restore();
  }
  p('M-1.7 3Q0 2.4 1.7 3L0 4.5Z','#b77595');
  p('M0 4.5q-1 2 -2.7 1M0 4.5q1 2 2.7 1M-6 4l-7 -.7M-6 5l-7 1.6M6 4l8 -1M6 5l8 1.6',null,'#89739f',.55);
@@ -704,7 +734,10 @@ function drawCity() {
                 if(x+b.w<0)continue;
                 const lap=Math.round((cityOffset*L.speed+x-b.x)/L.tileW);
                 if(lap%2 || b!==L.catRoof[Math.abs(lap/2)%L.catRoof.length])continue;
-                drawRoofCat(ctx,x,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w),Math.abs(lap/2+1)%6,b);
+                // На плоской крыше чередуем подход к краю и наблюдение за совой.
+                const visit=Math.floor(Math.abs(lap/2)/L.catRoof.length);
+                const mode=b.ledge?Math.abs(lap/2+1)%6:(visit%2?3:5);
+                drawRoofCat(ctx,x,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w),mode,b);
             }
         }
         if (li === citySprites.length - 2) updateDrawFireworks();   // фейерверки — за ближним городом

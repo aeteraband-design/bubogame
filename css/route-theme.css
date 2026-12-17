@@ -101,15 +101,20 @@ html[data-flight-map] #tapToStartMsg > .glass-panel{
 html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}
 
 #tapToStartMsg.flight-held #flightCity{display:none}
-html[data-flight-map] #tapToStartMsg.flight-held > .glass-panel{background:linear-gradient(115deg,color-mix(in srgb,var(--city) 24%,#100c24),color-mix(in srgb,var(--city) 10%,#100c24))}
 #tapToStartMsg.hazard-hint .glass-panel{position:absolute;top:var(--hint-tap);transform:translateY(-50%)}
 #gameContainer #iceHint{z-index:24;zoom:1}
 #gameContainer #tapToStartMsg #hazardHint{z-index:1;zoom:1}
 #gameContainer :is(#hazardHint,#iceHint) .lg-say-b{max-width:min(222px,86vw);padding:7px 10px;text-wrap:pretty}
-#gameContainer :is(#hazardHint,#iceHint).below .lg-say-b::after{top:-8px;bottom:auto;transform:scaleY(-1)}
-#gameContainer :is(#hazardHint,#iceHint).below .lg-say-b{transform-origin:var(--tx) -8px}
-#tapToStartMsg.flight-held .glass-panel{max-width:94%;text-align:center;padding-inline:16px;animation:none}
-@media(prefers-reduced-motion:no-preference){
-    #tapToStartMsg.flight-held #tapToStartLabel{animation:blTapPulse 2s ease-in-out infinite}
+/* Хвостик у светлого края продолжает верхнюю заливку и перекрывает внутренний блик. */
+#gameContainer :is(#hazardHint,#iceHint).below .lg-say-b::after,
+#gameContainer #tutorialOverlay .lg-say.below .lg-say-b::after{
+ top:-8px;bottom:auto;transform:none;left:calc(var(--tx,16px) - 6px);width:20px;height:11px;
+ background:color-mix(in srgb,var(--sc,#C4A1FF) 16%,#fff);
+ clip-path:path('M0 8 C5 8 6 6 5 1.6 Q4.7 -0.5 6.7 0.6 C11 3 12 8 20 8 L20 11 H0 Z');
 }
-#tapToStartMsg.flight-held #tapToStartLabel{line-height:1.35;white-space:nowrap;font-size:clamp(10px,3.2vw,12px)!important;letter-spacing:.025em}
+#gameContainer :is(#hazardHint,#iceHint).below .lg-say-b{transform-origin:var(--tx) -8px}
+/* Пауза наследует панель старта. При отсчёте рамка должна оставаться неподвижной. */
+#tapToStartMsg.flight-held .glass-panel{max-width:94%;animation:none}
+#tapToStartMsg #tapToStartLabel{white-space:nowrap;text-box:trim-both cap alphabetic}
+@media(min-width:380px){#tapToStartMsg .fa-hand-pointer{transform:translateY(.04em)}}
+@supports not (text-box:trim-both cap alphabetic){#tapToStartMsg #tapToStartLabel{transform:translateY(.07em)}}

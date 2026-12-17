@@ -558,7 +558,7 @@ const visitorArt=(()=>{
             ['solo','pair','group'][Math.floor(Math.random()*3)];
         const near=tipsy||role==='bully'||Math.random()<.58;
         const kind=point?(tipsy?'bottle':point.kind):
-            role==='seal'&&near&&Math.random()<.55?(Math.random()<.12?'gold':'fish'):null;
+            role==='seal'&&near&&needsHealing()&&Math.random()<.55?(Math.random()<.12?'gold':'fish'):null;
         const duet=role==='pair' && Math.random()<.2;
         return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:-1, collision:role==='empty' && Math.random()<.46,
             feint:Math.random()<.32, wave:!near&&Math.random()<.26};
@@ -690,6 +690,8 @@ const visitorArt=(()=>{
             lakeScene=null;
         }
         const scene=lakeScene??=nextLakeScene();
+        // Если сова успела вылечиться, тюлень оставляет рыбку себе.
+        if(scene.role==='seal' && scene.kind && scene.released===undefined && !needsHealing())scene.kind=null;
         if(!scene.kind)scene.beat=AudioFX.flightBeat()??lakeTime*1.82;
         if(!scene.kind||lakeTime<releaseTime||scene.released!==undefined)return;
         const {x,y,k,angle}=floe(scene,releaseTime),h=held(scene,releaseTime);

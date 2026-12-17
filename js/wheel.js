@@ -74,6 +74,43 @@ let RL_PATTERN=Object.keys(NORMAL_WEIGHTS);
 function rwModeLocked(){return !!(rw.spinning || rw.prize || route.draw || route.prize);}
 function rwBalance(){return rw.gold ? (route.gold.offer ? 1 : goldCount()) : rouletteSpins;}
 function rwNeedsCrystals(){return FLIGHT_TOPICS.some(id=>relicCount(route.flights[id])<CRYSTAL_GOAL);}
+// Разводим похожие карточки по кольцу. Выигрыш независимо выбирает rwPickPrize.
+function rwGroup(key){
+    const p=RL_PRIZES[key];
+    if(p.coins)return 'coins';
+    if(p.look)return 'wardrobe';
+    if(p.icon.startsWith('fa-heart'))return 'heart';
+    if(p.icon.startsWith('fa-feather'))return 'feather';
+    if(p.icon.startsWith('fa-bolt'))return 'bolt';
+    return p.icon;
+}
+function rwShuffle(keys){
+    const groups=new Map();
+    for(const key of keys){
+        const id=rwGroup(key);
+        if(!groups.has(id))groups.set(id,[]);
+        groups.get(id).push(key);
+    }
+    // Заполняем через одну с самой большой группы. Если её больше половины,
+    // разделителей не хватит и останется минимально возможное число пар.
+    const n=keys.length, order=Array(n);
+    let slot=0;
+    for(const group of [...groups.values()].sort((a,b)=>b.length-a.length)){
+        for(const key of group){
+            if(slot>=n)slot=1;
+            order[slot]=key;
+            slot+=2;
+        }
+    }
+    const pairs=()=>order.reduce((sum,key,i)=>sum+Number(rwGroup(key)===rwGroup(order[(i+1)%n])),0);
+    const limit=pairs();
+    for(let i=0;i<n*8;i++){
+        const a=Math.floor(Math.random()*n), b=Math.floor(Math.random()*n);
+        [order[a],order[b]]=[order[b],order[a]];
+        if(pairs()>limit)[order[a],order[b]]=[order[b],order[a]];
+    }
+    return order;
+}
 function rwMode(gold){
     rwUnflip();
     rw.gold=gold;
@@ -82,16 +119,11 @@ function rwMode(gold){
     rw.month=goldStamp();
     RL_PATTERN=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).flatMap(k=>k==='wardrobe'?rwWardrobe.map(it=>it.id):[k]).filter(key=>
         (key!=='seeker'||rwNeedsCrystals()) && !profile?.ownedLooks?.includes(key) && (!rwPhysical(key)||goldRemaining(key)>0));
-    // Один случайный порядок на посещение. При выдаче убираем только собранные призы.
-    const order=rw.orders[Number(gold)];
-    if (!order.length) {
-        order.push(...RL_PATTERN);
-        for(let i=order.length-1;i>0;i--){
-            const j=Math.floor(Math.random()*(i+1));
-            [order[i],order[j]]=[order[j],order[i]];
-        }
-    }
-    RL_PATTERN.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
+    // Перестраиваем ленту при входе и изменении доступного состава.
+    const mode=Number(gold), order=rw.orders[mode];
+    if(order.length!==RL_PATTERN.length || RL_PATTERN.some(k=>!order.includes(k)))
+        rw.orders[mode]=rwShuffle(RL_PATTERN);
+    RL_PATTERN=rw.orders[mode].slice();
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
@@ -132,7 +164,7 @@ function rwUpdateUI() {
 }
 function rwAvailablePrize(key) {
     const p=RL_PRIZES[key];
-    if(key==='life')return (lives<=.5?startLives:lives)<maxLives;
+    if(key==='life')return (lives<=0?startLives:lives)<maxLives;
     if(key==='hearts')return canGrantSixHearts();
     if(key==='a1')return attempts<99;
     if(key==='stamina')return maxStamina<200;
@@ -564,7 +596,9 @@ function initRouletteUI() {
     rwEl('wheelModes').onclick=e=>{
         const b=e.target.closest('button');
         if(!b||rwModeLocked())return;
-        rwMode(b.dataset.wheel==='gold');
+        const gold=b.dataset.wheel==='gold';
+        if(rw.gold!==gold)rw.orders[Number(gold)]=[];
+        rwMode(gold);
         rwLayout();
     };
     on('rwSpinBtn', spinRoulette);

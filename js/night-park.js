@@ -279,18 +279,26 @@ const width=span
  // Независимое движение на воде, непрерывно через шов любой пары тайлов.
  for(const [kind,start,speed,y,size] of [[0,126,45,565,.8],[1,618,-34,586,1.04],[2,908,84,615,.91]]){
    const dir=Math.sign(speed),boatX=((t*speed+start)%span+span)%span
-   if(boatX>left-90 && boatX<right+90)at(boatX,y+1.6*S(t*1.6),()=>{
+   const wave=t*(kind===2?3.2:kind?1.32:1.75)+start
+   if(boatX>left-90 && boatX<right+90)at(boatX,y+1.15*S(wave)+.36*S(wave*2.2),()=>{
+    const stern=kind===1?25:kind===2?12:19
+    const light=.62+.28*C(wave*2)
+    for(let i=0;i<9;i++){
+       const u=(t*(kind===2?1.8:1.12)+i/9)%1
+       oval(-stern-u*24,1+u*(i%2?5:-2),2.6*(1-u),.64*(1-u),'#b2f6ff99')
+    }
     for(let i=0;i<5;i++){
        const u=(t*.65+i*.2)%1
        g.globalAlpha=.42*(1-u)
-       box(-19-38*u,2+u*5,12+10*u,.9,cyan)
-       box(-24-38*u,1-u*2,9,1,violet)
+       box(-stern-38*u,2+u*5,12+10*u,.9,cyan)
+       box(-stern-5-38*u,1-u*2,9,1,violet)
     }
     g.globalAlpha=1
     glow(0,2,26,6,cyan,.18)
+    if(kind!==2)g.rotate(.024*C(wave)+.01*S(wave*1.5))
     if(kind===2){
        // Гидроцикл. Посадка на согнутых коленях, рукоять, визор и жилет.
-       const air=Math.max(0,S(t*4.4))
+       const air=Math.max(0,S(t*4.4))**2
        for(let j=0;j<6;j++)box(-9+S(t*4+j)*5,4+j*1.6,18-j*2,.8,j%2?'#689ef458':'#e26ce15f')
        for(let j=0;j<12;j++){
          const q=(j*.083+t*2)%1
@@ -315,11 +323,22 @@ const width=span
          line('M-4 -17L-2 -14L4 -14',ink,2.7)
          line('M-4 -17L-2 -14L3 -14','#897dc5',1.3)
          line('M-5 -19L-5 -16',ink,3)
-         circle(-3,-21,4.2,'#eee2ff',ink,1)
-         path('M-5 -23Q-1 -24 1 -22V-20L-4 -19Z','#182552',cyan,.7)
-         line('M-5 -24Q-2 -25 0 -23','#ff5484',.9)
-         line('M-3 -22L-1 -21.7','#cfffff',.7)
-         circle(-3,-21,.8,pink);circle(15,-8,1,'#e1faff')
+         // Голова робота компенсирует наклон корпуса на гребне волны.
+         at(-3,-21-.85*air,()=>{
+           line('M-3 -3L-4.5 -6',ink,1.1)
+           circle(-4.5,-6,1,pink,ink,.5)
+           rect(-5,-4.8,10.2,9,3.2,'#ced2ff',ink,1.1)
+           path('M-4 -1V1Q-3 4 2 3L1 4H-3Z','#796aaa')
+           rect(-2.8,-3,8.2,5.7,2.1,'#0c1537','#777bbb',.65)
+           for(const x of [-.4,3.1])rect(x-.58,-1.7,1.25,2.85,.58,'#77faff')
+           circle(-4,0,1.65,'#64588a',ink,.65);circle(-4,0,.8,pink)
+           line('M-2.6 -3.8H2.7','#fffaff',.8)
+           line('M-1 3.2H2','#795381',.65)
+         },1,1,.14*air)
+         circle(15,-8,1,'#e1faff')
+         circle(-4,-16,1.4,'#ffa05c',ink,.55)
+         line('M-13 -1H1L9 -3','#57518d',.75)
+         line('M7 -12L10 -10','#d8f6ff',.7)
          circle(3,-14,1.15,'#352545')
          line('M-11 -3L-6 -3M7 -5L12 -6','#ffd1dc',.6)
          glow(15,-8,4,3,cyan,.5)
@@ -327,19 +346,25 @@ const width=span
        return
     }
     if(kind===1){
-       path('M-27 -7L-12 -8L-6 -15H5L14 -9L29 -10L19 0H-21Z','#151936','#b2b4ef',1)
-       path('M-24 -6L27 -9L21 -5L-22 -3Z','#9663cd')
-       path('M-9 -9L-5 -14H4L10 -10Z','#84cfee')
-       line('M-1 -14V-9M4 -14L7 -9','#343769',1.3)
-       rect(-12,-16,19,2,1,'#f8cbff')
-       line('M-17 -8L-20 -17L-11 -9M-21 -18H-15','#d3c4ff',1)
-       for(let j=-13;j<14;j+=6)circle(j,-4.5,.9,'#ffe0ab')
-       line('M-18 0H14L21 -4',pink,1.25)
-       circle(-20,-18,1.15,pink);glow(-20,-18,5,5,pink)
-       circle(24,-9,1.25,cyan)
-       line('M-18 -9H-10M-16 -9V-7M-12 -9V-7','#dad4ff',.72)
-       line('M-5 -13L-2 -11M0 -13L3 -11','#d9faff',.8)
-       glow(24,-9,6,5,cyan,.4)
+       // Двухпалубный катер. Отдельные стёкла, стойки, ходовые огни и леера.
+       path('M-24 -6V-10H-15L-11 -17H4L13 -10L19 -7Z','#242141','#a6a4dd',.9)
+       path('M-13 -10L-10 -15H3L10 -10Z',grad(0,-15,0,-10,'#b3f6ff','#4372ad'))
+       line('M-7 -15V-10M-2 -15V-10M3 -15L6 -10','#292854',1.25)
+       line('M-5 -14L-3 -12M0 -14L2 -12M5 -14L8 -11','#dbfbff',.65)
+       rect(-16,-18,22,2,1,'#dfd9ff','#514f8b',.65)
+       line('M-13 -17V-10M-10 -18L-6 -23V-18M-6 -23V-25M-11 -21H-3','#a6a3d8',.8)
+       rect(-3,-20,4,2,1,'#e5e3ff')
+       circle(-6,-25,1.1,pink);glow(-6,-25,5,5,pink,light)
+       line('M-26 -7V-11H-15M-21 -10V-7M11 -9L27 -13V-10M16 -10V-8M22 -11.5V-9','#bfc8ee',.75)
+       rect(-24,-9.6,8,2,1,'#74669a')
+       path('M-29 -8Q-4 -6 30 -11Q25 -2 17 1H-22Z',grad(0,-10,0,1,'#5b539c','#131632','#151133'),'#a6a8e3',.9)
+       path('M-27 -7Q-5 -5 28 -10L24 -7Q-6 -3 -25 -5Z','#a379da')
+       line('M-21 0H15Q20 0 25 -5',cyan,1.15)
+       line('M-23 -2H-13M7 -3L17 -4',violet,.7)
+       for(let j=-10;j<=10;j+=5)rect(j,-4.6-.06*j,2.9,1.6,.65,'#ffe0ab',ink,.5)
+       circle(-25,-7,1.2,pink);glow(-25,-7,5,4,pink,.45)
+       circle(26,-10,1.15,'#edffff');glow(26,-10,6,5,cyan,.52)
+       for(let j=0;j<6;j++)oval(19+j*1.8,1-j*.52+S(wave+j)*.5,2,.56,'#bcfaff9a')
        for(let j=0;j<7;j++)box(-16+S(t*2+j)*6,4+j*2,30-j*3,1,j%2?'#6da4ff5b':'#da67de55')
        return
     }
@@ -359,7 +384,10 @@ const width=span
     line('M-3 -10L-2 -9M2 -10L4 -9','#eefcff',.75)
     for(let i=0;i<3;i++)circle(-9+i*4,-1.7,.65,'#ffe9ba')
     box(-4,-15,1,3,'#9b93c4')
-    circle(-3.5,-15,1,'#ffb986')
+    circle(-3.5,-15,1,'#ffb986');glow(-3.5,-15,4,4,pink,light*.55)
+    line('M9 -7L19 -10V-8M13 -8V-6M-6 -14H-1','#b6c8f4',.65)
+    line('M-20 -5L-16 -1H-12M6 -3L14 -4','#958ade',.75)
+    for(let j=0;j<4;j++)oval(13+j*2,.68-j*.48+S(wave+j)*.5,1.65,.53,'#a8efff88')
     circle(-18,-5,1.35,pink);circle(18,-6,1,'#dbfaff')
     glow(-18,-5,5,4,pink,.38)
     for(let i=0;i<5;i++){

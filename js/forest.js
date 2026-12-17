@@ -164,6 +164,7 @@ const forestLife=(()=>{
        if(invulnerableTime>0||routeEffects.active())continue;
        l.awake=true;
        routeEffects.start({x,y,swarm:m.swarm});
+       spawnFlyingArrivalFX(owl.x,owl.y,'other','Рой пчёл!','#ffd785','fa-bug');
     }
  }
  const ink='#301729',cream='#FFE4AC',rust='#B74222';

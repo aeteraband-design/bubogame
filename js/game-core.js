@@ -276,7 +276,7 @@ function loadFlightBonuses(data) {
 function canGrantSixHearts() { return !sixHeartRun && maxLives < 6; }
 function grantHeartBonus(key) {
     // Между попытками сначала восстановить стартовый запас, как при обычном взлёте.
-    if (lives <= 0.5) { lives = startLives; stamina = maxStamina; }
+    if (lives <= 0) { lives = startLives; stamina = maxStamina; }
     if (key === 'hearts') {
         sixHeartRun = true;
         maxLives = Math.max(6, maxLives);

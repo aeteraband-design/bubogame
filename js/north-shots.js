@@ -8,6 +8,7 @@ const NorthShots = (() => {
     function launch({kind,x,y,angle=0,scale=1,onResult}){
         if(shot || route.current!==2 || !gameActive || waitingFirstTap || flightHeld ||
             tutorialSession || deathFreeze>0 || shazamBusy() || routeEffects.locked())return false;
+        if((kind==='fish'||kind==='gold')&&!needsHealing())return false;
         const attack=kind==='snow'||kind==='ice'||kind==='bottle';
         const x0=width/2+(x-width/2)/camZoom, y0=height/2+(y-height/2)/camZoom;
         const dx=owl.x-x0, dy=owl.y-y0;
@@ -27,14 +28,14 @@ const NorthShots = (() => {
         spawnCollectionStarBurst(owl.x,owl.y,color);
         const gain=Math.min(gold?2:.5,Math.max(0,maxLives-lives));
         const extra=gold?null:registerFood(1);
-        const pair=extra && gain?[]:null;
+        const pair=extra?[]:null;
         if(gain){
-            lives+=gain;
+            lives+=gain;pickupHistory.dry=0;
             updateLivesHUD();
             StorageManager.save();
             const label=gain===2?'2 сердца':gain===1?'1 сердце':gain===.5?'½ сердца':'1½ сердца';
             spawnFlyingArrivalFX(owl.x,owl.y,'heart','+'+label,color,'fa-heart',pair,gold?'Золотая рыбка':'Рыбка');
-        }
+        }else spawnFlyingArrivalFX(owl.x,owl.y,'other','Здоровье полное',color,'fa-heart',pair,gold?'Золотая рыбка':'Рыбка');
         if(extra)spawnFlyingArrivalFX(owl.x,owl.y,extra.target,extra.text,extra.color,extra.icon,pair);
     }
 

@@ -208,7 +208,7 @@ function drawInfiniteFeather(g, color, glow) {
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) { paintToken(ctx,item); }
 function paintToken(ctx,item) {
-    if (item.collected && item.type==='icecream' && (routeEffects.locked() || routeEffects.napping)) return;
+    if (item.collected && item.type==='icecream' && (routeEffects.locked() || item.triggeredSleep)) return;
     ctx.save();
     ctx.translate(item.x, item.y);
 

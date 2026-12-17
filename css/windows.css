@@ -171,9 +171,18 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     text-shadow:0 0 calc(var(--cwd)*.08) var(--ct2)!important;
 }
 /* Оптический центр без нижней тени. Кольцо и искры остаются на месте. */
-#rwReel .rw-front .rw-ico.fa-ticket{top:.035em}
-#rwReel .rw-front .rw-ico.fa-shield-halved{top:.05em}
-#rwReel [data-prize=shazam] .rw-ico,#rwReel [data-prize=speed] .rw-ico{font-size:calc(var(--cwd)*.30)!important}
+/* Оптические поправки относятся к рисунку внутри неподвижного кольца. */
+#rwReel .rw-front .rw-ico.fa-ticket{translate:-.012em .035em;scale:.94}
+#rwReel .rw-front .rw-ico.fa-shield-halved{translate:.02em .05em}
+#rwReel .rw-front .rw-ico:is(.fa-heart,.fa-heart-pulse){translate:0 .065em}
+#rwReel .rw-front .rw-ico.fa-heart-circle-plus{translate:-.025em .012em;scale:.90}
+#rwReel .rw-front .rw-ico:is(.fa-hourglass-half,.fa-bolt){translate:0 .03em}
+#rwReel .rw-front .rw-ico.fa-rotate-right{translate:-.012em .05em}
+#rwReel .rw-front .rw-ico.fa-bolt-lightning{translate:.018em .066em}
+#rwReel .rw-front .rw-ico.fa-compass{translate:-.015em .04em;scale:.91}
+#rwReel .rw-front .rw-ico.fa-coins{translate:-.016em .035em;scale:.94}
+#rwReel .rw-front .rw-ico:is(.fa-feather,.fa-feather-pointed){translate:-.033em .05em;scale:.95}
+#rwReel .rw-front .rw-ico.fa-martini-glass-citrus{translate:0 .055em;scale:.94}
 #rwReel .rw-front .rw-bot{
     position:relative;gap:calc(var(--cwd)*.038);padding:0 3.125% calc(var(--cwd)*.0125)!important;
     background:linear-gradient(to bottom,#11062526,#10051e4a)!important;

@@ -66,7 +66,7 @@ function shopStock() {
     const day = todayKey();
     const sold = saved.day === day ? {...saved.sold} : {};
     delete sold.spin; // Устаревший товар в старых сохранениях.
-    return {day,sold,heartUsed:!!saved.heartUsed,attemptUsed:!!saved.attemptUsed};
+    return {day,sold,heartUsed:saved.day === day && !!saved.heartUsed,attemptUsed:!!saved.attemptUsed};
 }
 function shopLeft(key, stock) {
     return Math.max(0, SHOP_LIMITS[key] - (stock.sold[key] || 0));
@@ -357,7 +357,7 @@ function showShopInfo(key) {
     let extra = '', offer = '';
     extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
     if (it.inv) extra += ` В запасе ${invCount(key)}.`;
-    if (beginnerShop() && key==='life' && !stock.heartUsed) extra += ' Первое сердце за 30 монет до конца 3-го уровня.';
+    if (beginnerShop() && key==='life') extra += ' До конца 3-го уровня первое сердце каждый день стоит 30 монет.';
     if (beginnerShop() && key==='a1' && !stock.attemptUsed) offer = 'До конца 3-го уровня можно один раз купить попытку за 60 монет. Для этого потрать все попытки без побед за день и набери 4 верных ответа в завершённых подходах «Вопросов дня» сегодня.';
     const description=d.querySelector('p');
     description.textContent=formatItemDescription(note+extra);
@@ -512,7 +512,7 @@ function shopRender() {
                 : `<button type="button" class="sh-buy${shSure === key ? ' sure' : ''}" data-sh="a1">${shSure === key ? 'ПОДТВЕРДИТЬ ПОКУПКУ?' : 'КУПИТЬ ПОПЫТКУ'}</button>`;
             return attemptDeal(price, action);
         }
-        const desc = key === 'life' && lives <= 0.5 ? 'К началу новой попытки' : it.desc;
+        const desc = key === 'life' && lives <= 0 ? 'К началу новой попытки' : it.desc;
         const supply = left ? shopRemaining(key,left) : 'Завоз в полночь';
         const ds = (it.inv ? '' : `<span>${shopText(desc)}</span>`) + `<b>${supply}</b>`;
         return `<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}">${shopInfoButton(it)}<div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${shopText(it.name)}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
