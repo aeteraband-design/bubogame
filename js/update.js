@@ -114,10 +114,7 @@ function update() {
         }
         if (drunkTime <= 0) {
             if (!tutorialSession && !topicFlight().points.drunkHit) FlightScore.event('cool');
-            if (!tutorialSession) {
-                medals.add(13);
-                if (!topicFlight().points.drunkHit) medals.add(14);
-            }
+            if (!tutorialSession) medals.endDrink();
             drunkTime = 0; window.__soberLv = -1; AudioFX.playDrunkEnd(); }
     }
     if (freezeTime > 0) {
@@ -415,7 +412,9 @@ function update() {
                 pickWardrobeFind(it);
             } else if (it.type.startsWith('relic')) {
                 collectFlightExtra(it);
+                items.splice(i,1); // Вспышка и осколки заменяют стандартное сжатие.
                 if (checkVictoryCondition()) return;
+                continue;
             } else if (it.type === 'question') {
                 AudioFX.playThemeCollect();
                 collectFlightQuestion();
@@ -897,7 +896,10 @@ function registerDrink(tutorialDemo = false,type='drink') {
     drinkCount++;
     if (drinkCount >= threshold) {   // навык «Крепкая голова»
         drinkCount = 0;
-        if (!tutorialSession && drunkTime<=0) topicFlight().points.drunkHit=false;
+        if (!tutorialSession && drunkTime<=0) {
+            topicFlight().points.drunkHit=false;
+            medals.beginDrink();
+        }
         drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
         medals.drink();
         AudioFX.playDrunk();

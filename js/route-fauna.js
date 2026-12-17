@@ -381,6 +381,7 @@ const routeFauna = (() => {
     const banana=new Path2D('M-10 4Q4 6 6 -8L5 -12L9 -12L9 -8C14 3 3 15 -10 8L-12 6Z');
     function object(g,x,y,stone,angle,scale=1) {
         g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);
+        g.lineJoin=g.lineCap='round';
         const grad=g.createLinearGradient(-4,-8,3,9);
         grad.addColorStop(0,stone?'#DCB6AF':'#FFF9A8');grad.addColorStop(.6,stone?'#846377':'#FFD333');grad.addColorStop(1,stone?'#46374C':'#FF861D');
         g.fillStyle=grad;g.strokeStyle='#1C1424';g.lineWidth=1.8;
@@ -393,6 +394,24 @@ const routeFauna = (() => {
             g.beginPath();g.moveTo(-6,-4);g.lineTo(-1,-6);g.lineTo(3,-5);
         }else{g.moveTo(-6,6);g.quadraticCurveTo(3,8,7,-2);}
         g.strokeStyle=stone?'#FFE8C5':'#FFF7AD';g.lineWidth=1.4;g.stroke();
+        function facet(d,fill){
+            g.fillStyle=fill;g.fill(new Path2D(d));
+        }
+        if(stone){
+            facet('M-9 1L-6 -6L-1 -8L-3 -2Z','#FFE0B880');
+            facet('M-3 -2L-1 -8L7 -4L4 -1Z','#C2A0A9');
+            facet('M-2 -1L4 -1L3 3L-2 5Z','#977289');
+            facet('M4 0L8 -3L8 3L3 7Z','#513954');
+            facet('M-6 2L-2 3L0 1L-2 5Z','#654B68');
+            facet('M-4 -1L-2 -2L-3 0Z M1 -4L3 -5L2 -3Z','#FFF4D4');
+        }else{
+            facet('M-10 5Q3 10 8 -6Q6 10 -7 8Z','#FFF297');
+            facet('M-5 10Q7 9 9 -4Q11 9 -5 10Z','#E67A21');
+            facet('M5 -12L9 -12L9 -10L6 -9Z M-12 6L-10 4L-8 8L-10 8Z','#793128');
+            facet('M6 -9L8 -10L8 -6L7 -5Z','#B3C244');
+            facet('M-5 5Q1 5 4 1Q2 6 -5 6Z','#FFFDEA');
+            facet('M3 7L4 6L5 7L4 8Z M6 4L7 3L7 4Z','#B75823');
+        }
         g.restore();
     }
     // В проекции сбоку видны вытянутые дуги. Крайние радиусы сходятся на коре,

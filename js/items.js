@@ -69,20 +69,57 @@ function drawDrinkBubbles(ctx,ph,centerX,topY){
     }
     ctx.restore();
 }
-function drawFlightCrystal(g,t=0) {
-    const u=18*Math.cos(t),v=18*Math.sin(t);
+// Координаты граней из flight-crystal.svg. Меняется только свет внутри оправы.
+const crystalOutline=new Path2D('M3 20 16 4H48L61 20 32 54Z');
+const crystalFacets=[
+    ['M3 20 16 4 19 20Z','#a397ff'],
+    ['M3 20H19L32 54Z','#d4afff'],
+    ['M19 20H32V54Z','#ffffff'],
+    ['M32 20H45L32 54Z','#bca0ff'],
+    ['M45 20H61L32 54Z','#82eaff'],
+    ['M45 20 48 4 61 20Z','#fff'],
+    ['M19 20 32 4 45 20Z','#debaff']
+].map(([d,color])=>[new Path2D(d),color]);
+
+function drawFlightCrystal(g,t=0,preview=false) {
+    const phase=t*Math.PI*.8, pulse=.5+.5*Math.sin(phase);
+    const u=18*Math.cos(phase),v=18*Math.sin(phase);
     const ring=g.createLinearGradient(-u,-v,u,v);
     ['#fff','#85faff','#3282ff','#756aff','#e9ffff'].forEach((col,i)=>ring.addColorStop(i/4,col));
     g.beginPath();g.arc(0,0,28,0,2*Math.PI);
-    g.fillStyle='#102858b8';g.shadowColor='#2286ff';g.shadowBlur=12;g.fill();
+    g.shadowColor='#2286ff';g.shadowBlur=8+10*pulse;
+    if(preview){g.fillStyle='#102858b8';g.fill()}
     g.strokeStyle=ring;g.lineWidth=1.65;g.stroke();g.shadowBlur=0;
-    g.beginPath();g.arc(0,0,25.8,3.55,4.7);g.strokeStyle='#e3ffffa6';g.lineWidth=.85;g.stroke();
-    g.shadowColor='#12adff';g.shadowBlur=14;
+    g.beginPath();g.arc(0,0,25.8,phase+3.55,phase+4.7);g.strokeStyle='#e3ffffa6';g.lineWidth=.85;g.stroke();
+    g.save();
+    g.translate(0,1.9*Math.sin(phase));
+    g.shadowColor='#12adff';g.shadowBlur=9+10*pulse;
     if(flightCrystal.naturalWidth) g.drawImage(flightCrystal,-16,-13.7,32,29);
     else { g.fillStyle="#66DDFF";g.fill(new Path2D("M-18 -6L-10 -15H10L18 -6L0 16Z")); }
-    g.shadowBlur=0;
-    for(const [x,y,r] of [[20,-20,5.5],[-24,14,3.5],[25,12,2.4]]){
-        g.save();g.translate(x,y);g.globalAlpha*=.62+.38*Math.cos(t*3+x);g.scale(r,r);g.fillStyle='#fff';g.fill(crystalGlint);g.restore();
+    if(t){
+        g.shadowBlur=0;
+        g.translate(-16,-13.7);g.scale(.5,.5);
+        const alpha=g.globalAlpha;
+        crystalFacets.forEach(([facet,color],i)=>{
+            g.globalAlpha=alpha*.78*(.5+.5*Math.sin(phase-i*.74))**2;
+            g.fillStyle=color;g.fill(facet);
+        });
+        const sweep=(t%2.5)/.6;
+        if(sweep<1){
+            g.clip(crystalOutline);
+            const x=sweep*114-16, shine=g.createLinearGradient(x-12,0,x+12,12);
+            shine.addColorStop(0,'#ffffff00');shine.addColorStop(.5,'#fffffff2');shine.addColorStop(1,'#ffffff00');
+            g.globalAlpha=alpha;g.fillStyle=shine;g.fillRect(0,0,64,58);
+        }
+    }
+    g.restore();g.shadowBlur=0;
+    let delay=0;
+    for(const [x,y,r] of [[20,-20,5.5],[-24,14,4],[25,12,3.5]]){
+        const light=t ? (.5+.5*Math.cos(phase-delay))**2 : .8;
+        delay+=Math.PI*2/3;
+        const size=r*(.25+light);
+        g.save();g.translate(x,y);g.globalAlpha*=Math.min(1,light*2);g.scale(size,size);
+        g.fillStyle='#fff';g.fill(crystalGlint);g.restore();
     }
 }
 
@@ -220,7 +257,7 @@ function paintToken(ctx,item) {
     if (item.type.startsWith('relic')) {
         const scale=currentScale*item.radius/28*(item.preview ? 1 : 1.05);
         ctx.scale(scale,scale);
-        drawFlightCrystal(ctx, item.preview ? 0 : frame/48 + (item.floatOffset||0));
+        drawFlightCrystal(ctx, item.preview || goalMotion.matches ? 0 : frame/48 + (item.floatOffset||0),item.preview);
         ctx.restore();
         return;
     }

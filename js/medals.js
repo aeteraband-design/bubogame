@@ -54,12 +54,16 @@ const medals = (() => {
         return s;
     }
 
-    // Данные темы живут до её перезапуска, данные попытки — до поражения.
+    // Попытка общая для карт. Смена темы завершает вылет, пауза сохраняет его.
     const topic = () => topicFlight().medalRun ??= {};
-    const run = () => topic().attempt ??= {};
-    function group(n,bit,all,perAttempt=false) {
+    const run = () => route.medalAttempt ??= {};
+    const flight = () => topic().flight ??= {};
+    function endFlight() {
+        if (!tutorialSession && topicFlight()?.medalRun) delete topicFlight().medalRun.flight;
+    }
+    function group(n,bit,all,perFlight=false) {
         if (tutorialSession) return;
-        const r=perAttempt?run():topic();
+        const r=perFlight?flight():topic();
         r[n]=(r[n]||0)|bit;
         if (r[n]===all) add(n);
     }
@@ -93,13 +97,13 @@ const medals = (() => {
     }
     function eat() {
         if (tutorialSession) return;
-        run().gaps=0;
+        flight().gaps=0;
         add(9);
         if (drunkTime>0) add(15);
     }
     function gate(p) {
         if (tutorialSession || overeatTime<=0) return;
-        const r=run();
+        const r=flight();
         r.gaps=p.touched?0:(r.gaps||0)+1;
         if (r.gaps===5) add(16,5);
     }
@@ -114,8 +118,14 @@ const medals = (() => {
     }
     function damage(lost) {
         if (tutorialSession) return;
-        if (lost) delete topic().attempt;
-        else run().gaps=0;
+        if (lost) {
+            delete route.medalAttempt;
+            endFlight();
+        } else {
+            const f=flight();
+            f.gaps=0;
+            if (drunkTime>0) f.drunkDamage=true;
+        }
     }
     function question(secret) {
         if (tutorialSession) return;
@@ -264,6 +274,9 @@ const medals = (() => {
         cue?.remove();cue=null;queue.length=0;
         BuboStorage.removeItem(key);
     }
-    return {miss(){if (!tutorialSession) run().chain=0;},add,group,meal,effect,drink,eat,gate,health,damage,question,finish,answer,
+    return {endFlight,
+        beginDrink(){flight().drunkDamage=false;},
+        endDrink(){add(13);if (!flight().drunkDamage) add(14);},
+        miss(){if (!tutorialSession) run().chain=0;},add,group,meal,effect,drink,eat,gate,health,damage,question,finish,answer,
         list,scroll,place,resume:show,reset,sync};
 })();

@@ -555,43 +555,59 @@ function createRouteEffects(preview=false){
     }
  }
  // Игровой мир уже отрисован. Один снимок кадра, без чтения пикселей с GPU.
- let scene,ghost;
+ let scene,ghost,visionFrame;
  function waves(canvas=ctx.canvas,worldWidth=width){
     if(visible()!==4)return;
     const t=age(),power=opacity()*Math.min(1,t*1.7,left/42)*(master()?.72:1);
     if(!power)return;
-    const W=canvas.width,H=canvas.height,low=gfxQuality==='low';
+    const low=gfxQuality==='low';
     const rain=stormIntensity>.1;
-    const scale=Math.min(1,(low?760:rain?1040:1440)/Math.max(W,H));
-    const w=Math.round(W*scale),h=Math.round(H*scale);
-    if(!scene){scene=document.createElement('canvas');ghost=document.createElement('canvas')}
-    if(scene.width!==w||scene.height!==h){scene.width=ghost.width=w;scene.height=ghost.height=h}
+    // Смешиваем слои один раз в размере эффекта, независимо от плотности дисплея.
+    const limit=low?480:rain?560:gfxQuality==='high'?880:680;
+    const scale=Math.min(1,limit/Math.max(canvas.width,canvas.height));
+    const W=Math.round(canvas.width*scale),H=Math.round(canvas.height*scale);
+    if(!scene){scene=document.createElement('canvas');ghost=document.createElement('canvas');visionFrame=document.createElement('canvas')}
+    if(scene.width!==W||scene.height!==H){
+       scene.width=visionFrame.width=W;scene.height=visionFrame.height=H;
+       ghost.width=Math.ceil(W/2);ghost.height=Math.ceil(H/2);
+    }
+    const layer=visionFrame.getContext('2d');
     const g=scene.getContext('2d'),d=ghost.getContext('2d');
-    g.drawImage(canvas,0,0,w,h);
+    g.drawImage(canvas,0,0,W,H);
     const hue=(t*67+illusion*78)%360;
     const wave=sin(t*3.05);
-    ctx.save();ctx.resetTransform();
-    const row=Math.max(2,Math.ceil(H/(low?100:rain?145:260)));
+    layer.save();
+    const row=Math.max(2,Math.ceil(H/(low?90:rain?120:180)));
     // Смещение по горизонтали не меняет высоту реального проёма.
     const px=W/worldWidth,amp=px*power*(9+3*wave),pad=amp*1.48;
     for(let y=0;y<H;y+=row){
        const v=y/H,hh=Math.min(row,H-y);
        const dx=amp*(sin(v*15+t*3.05)+.37*sin(v*26-t*2.7));
-       ctx.drawImage(scene,0,y*h/H,w,hh*h/H,dx-pad,y,W+2*pad,hh);
+       layer.drawImage(scene,0,y,W,hh,dx-pad,y,W+2*pad,hh);
     }
-    const a=ctx.createLinearGradient(0,0,W*.35,H);
+    const a=layer.createLinearGradient(0,0,W*.35,H);
     for(let j=0;j<=6;j++)a.addColorStop(j/6,'hsl('+((hue+80*j)%360)+',100%,55%)');
-    ctx.globalCompositeOperation='color';ctx.globalAlpha=.64*power;ctx.fillStyle=a;ctx.fillRect(0,0,W,H);
-    ctx.globalCompositeOperation='screen';
+    layer.globalCompositeOperation='color';layer.globalAlpha=.64*power;layer.fillStyle=a;layer.fillRect(0,0,W,H);
+    layer.globalCompositeOperation='screen';
     for(let k of [-1,1]){
        if(rain && low && k===1)break;
-       d.globalCompositeOperation='copy';d.drawImage(scene,0,0);
+       d.globalCompositeOperation='copy';d.drawImage(scene,0,0,ghost.width,ghost.height);
        d.globalCompositeOperation='multiply';
-       d.fillStyle='hsl('+((hue+(k===1?184:0))%360)+',100%,55%)';d.fillRect(0,0,w,h);
-       ctx.globalAlpha=.56*power;
+       d.fillStyle='hsl('+((hue+(k===1?184:0))%360)+',100%,55%)';d.fillRect(0,0,ghost.width,ghost.height);
+       layer.globalAlpha=.56*power;
        const dx=k*px*power*(9+5*sin(t*3.7)),dy=px*power*(k*5*cos(t*3.05)+2);
-       ctx.drawImage(ghost,dx-pad,dy-9*px,W+2*pad,H+18*px);
+       layer.drawImage(ghost,dx-pad,dy-9*px,W+2*pad,H+18*px);
     }
+    layer.restore();
+    // Лёгкое покачивание только пейзажа и полёта. Угол и запас по краям
+    // плавно уходят в ноль. С опьянением два наклона не складываются.
+    const roll=.012*sin(t*2.1)*power*(1-currentDrunkFactor);
+    const zoom=1+.012*power*(1-currentDrunkFactor)*Math.max(H/W,W/H);
+    ctx.save();ctx.resetTransform();
+    g.save();
+    g.translate(W/2,H/2);g.rotate(roll);g.scale(zoom,zoom);
+    g.drawImage(visionFrame,-W/2,-H/2);g.restore();
+    ctx.drawImage(scene,0,0,canvas.width,canvas.height);
     ctx.restore();
  }
  function spiral(x,y){

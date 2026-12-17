@@ -117,6 +117,10 @@ function loadRoute(data) {
             route.current=destination;
             route.selected[destination]=active;
         }
+        const attempt=prev.medalAttempt ?? prev.flights?.[active]?.medalRun?.attempt;
+        if(attempt && typeof attempt==='object') route.medalAttempt={
+            half:!!attempt.half,chain:Math.max(0,Math.min(10,attempt.chain|0))
+        };
         for (const id of FLIGHT_TOPICS) {
             const f=prev.flights?.[id], next=route.flights[id];
             if (!f) continue;
@@ -150,7 +154,12 @@ function loadRoute(data) {
             const bits=Math.max(0,f.relics|0);
             next.relics=f.crystalVersion===1 ? bits&1023 : (bits&127)===127 ? 1023 : bits&127;
             next.oldWins=legacy ? next.wins : Math.min(next.wins,Math.max(0,f.oldWins|0));
-            if (f.medalRun && typeof f.medalRun==='object' && !Array.isArray(f.medalRun)) next.medalRun=f.medalRun;
+            if (f.medalRun && typeof f.medalRun==='object' && !Array.isArray(f.medalRun)) {
+                // Старые локальные серии других тем могли пережить поражение.
+                const {attempt,flight,...progress}=f.medalRun;
+                next.medalRun=progress;
+                if(id===active && flight) progress.flight={...flight};
+            }
             next.run=[1,2,3].includes(f.run)?f.run:3;
             const points=f.points && {...f.points};
             if(!current && points){
@@ -261,6 +270,7 @@ function cityFinish() {
 function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
     if (route.pending || gameActive || !CITIES[i]?.topics.includes(topic) || i>route.unlocked) return;
     if (i!==route.current || topic!==selectedTopic()) {
+        medals.endFlight();
         crystalPending=false;
         crystalReset();waterReset();
         if (i!==route.current) { cityOffset=0; AudioFX.blendMenuMap(); }

@@ -855,10 +855,8 @@ const visitorArt=(()=>{
                     const fy=fromY+(y-fromY)*launch-4*launch*(1-launch)*47;
                     const roll=launch*2*PI+arc*2*PI+turn*PI/2+tilt*launch;
                     at(fx,fy,1-swallow,roll,()=>{
-                            shape('M-7 0L-16 -6L-14 0L-16 6ZM-5 -3L-4 -8L3 -4',gold?'#EA7625':'#409ede',ink,1);
-                            shape('M-10 0Q1 -11 11 0Q2 11 -10 0Z',gold?grad(-5,10,'#D04C0F','#FFBF27','#FFF7B9'):grad(-5,10,'#2074cc','#70dcfa','#fff'),ink,1.3);
-                            shape('M1 -4Q-2 1 1 4',null,'#f1ffff',1.3);
-                            oval(5,-1,1.65,1.65,ink);
+                        ctx.scale(-1,1);
+                        NorthShots.draw(ctx,gold?'gold':'fish',2,0,0,.81);
                     });
                 }
             });

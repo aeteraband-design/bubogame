@@ -288,7 +288,7 @@ function grantHeartBonus(key) {
     } else {
         lives = Math.min(maxLives, lives + 1);
     }
-    if (topicFlight()?.medalRun?.attempt?.half) medals.health();
+    if (route?.medalAttempt?.half) medals.health();
 }
 let heartOverflow = 0;   // сердца, пойманные при полном запасе: каждые 2 → «Макс. жизнь +1»
 let zeroDay = '', failedTopic = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются

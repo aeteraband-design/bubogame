@@ -91,17 +91,16 @@ function flightGoalToken() {
 }
 let questionClock=0, relicClock=0;
 function collectFlightExtra(it) {
-    const cat=CATEGORIES[it.type];
     const bit=1<<Number(it.type.slice(5));
     if (!(bit & CRYSTAL_MASK) || (collected.relics & bit)) return;
     AudioFX.playThemeCollect();
     collected.relics|=bit;
     const full=collected.relics===CRYSTAL_MASK;
     if (full) { runHelp.seeker=false;medals.sync(); }
-    it.pendingFX={target:'relic',text:'',color:cat.color,icon:'fa-gem'};
     showRelicCue(it.type,relicCount(collected));
     updateCollectionHUD();
     StorageManager.save();
+    spawnFlyingArrivalFX(it.x,it.y,'relic');
 }
 function showRelicCue(type,count) {
     const full=count===CRYSTAL_GOAL;

@@ -614,6 +614,7 @@ function startOrResumeFlight(briefedTopic=null) {
     if (lives <= 0) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
+        medals.endFlight();
         lastHeartArt.reset();
         flightCoinBalance = 0;
         flightStartingCoins = coinsGet();

@@ -325,7 +325,7 @@ function buffSplit(t) {
 }
 function buffTxtHtml(text) {
     const sp = buffSplit(text);
-    if (!sp) return sentenceCase(text);
+    if (!sp) return text==='−½ сердца' ? text : sentenceCase(text);
     return `<span class="bt-l">${sentenceCase(sp.label)}</span><span class="bt-t" data-v="${sp.time}">${sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join('')}</span><span class="bt-s">с</span>`;
 }
 function buffTxtSet(el, text) {
@@ -385,6 +385,96 @@ function findArrivalTarget(targetType) {
 
     return { targetElem, isThemeBadge };
 }
+function flyCrystalShards(x,y) {
+    const icon=document.getElementById('icon_relic');
+    if(!icon || goalMotion.matches) return;
+    const c=document.createElement('canvas'), g=c.getContext('2d');
+    const box=container.getBoundingClientRect(), dpr=Math.min(devicePixelRatio,2);
+    if(!g || !box.width || !box.height) return;
+    c.width=Math.ceil(box.width*dpr);c.height=Math.ceil(box.height*dpr);
+    c.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+    g.scale(dpr,dpr);
+    c.style.zIndex='36';
+    container.appendChild(c);
+    // Оптический центр граней выше центра строки шрифта. Метка движется вместе
+    // со значком при повороте, увеличении и изменении масштаба панели.
+    const center=document.createElement('span');
+    center.style.cssText='position:absolute;left:52%;top:50%;margin-top:-.11em;width:0;height:0;pointer-events:none';
+    icon.appendChild(center);
+    const start=performance.now(), scale=uiFx();
+    // Размах, высота броска, момент поворота, время прилёта, размер и цвет.
+    const pieces=[
+        [-124,-38,.41,860,1.08,'#76faff'],[-58,-104,.32,935,.9,'#b598ff'],
+        [68,-86,.36,890,1.12,'#d9ffff'],[164,-23,.49,820,.85,'#78bbff'],
+        [103,45,.38,765,1.04,'#d6aeff'],[12,75,.29,685,.86,'#80efff'],
+        [-79,49,.46,730,.98,'#a4beff']
+    ];
+    const firstArrival=Math.min(...pieces.map(piece=>piece[3]));
+    let arrived=false;
+    function flash(cx,cy,r,alpha){
+        const halo=g.createRadialGradient(cx,cy,0,cx,cy,r);
+        halo.addColorStop(0,'#fff');halo.addColorStop(.28,'#b4ffffcc');halo.addColorStop(1,'#699aff00');
+        g.globalAlpha=alpha;g.fillStyle=halo;g.fillRect(cx-r,cy-r,2*r,2*r);
+        g.save();g.translate(cx,cy);g.scale(r*.83,r);g.fillStyle='white';g.fill(crystalGlint);g.restore();
+    }
+    function tick(now){
+        const ms=Math.max(0,now-start);
+        if(ms>=1040 || !c.isConnected || !gameActive || goalMotion.matches || !center.getClientRects().length){
+            center.remove();c.remove();return;
+        }
+        const rect=center.getBoundingClientRect();
+        const tx=rect.left-box.left, ty=rect.top-box.top;
+        g.clearRect(0,0,box.width,box.height);
+        if(ms<125) flash(x,y,(12+ms*.06)*scale,.84*(1-ms/125));
+        for(const [dx,dy,turn,duration,size,color] of pieces){
+            if(ms>=duration) continue;
+            const t=ms/duration;
+            const reach=Math.min(box.width-16,Math.max(16,x+dx*scale));
+            const lift=Math.max(16-y,Math.min(dy*scale,(ty-y)*.45));
+            function point(time){
+                // Мягко гасим скорость в конце дуги, сохраняя начальный разлёт.
+                if(time>.8) time+=(1-time)*((time-.8)/.2)**2;
+                // Горизонтальная скорость плавно меняет знак в крайней точке своей дуги.
+                const px=time<turn
+                    ? reach+(x-reach)*(1-time/turn)**2
+                    : reach+(tx-reach)*((time-turn)/(1-turn))**2;
+                const u=Math.max(0,(time-.17)/.83);
+                const py=y+(ty-y)*u*u*(2-u)+lift*9.48*time*(1-time)**3;
+                return [px,py];
+            }
+            const [px,py]=point(t), [ax,ay]=point(Math.max(0,t-.005));
+            const angle=Math.atan2(py-ay,px-ax);
+            g.save();
+            g.globalAlpha=Math.min(1,(1-t)*10);
+            if(t>.03){
+                const [sx,sy]=point(Math.max(0,t-.085)), [mx,my]=point(Math.max(0,t-.0425));
+                const tail=g.createLinearGradient(sx,sy,px,py);
+                tail.addColorStop(0,color+'00');tail.addColorStop(1,color+'cf');
+                const w=2*scale*size, nx=w*Math.sin(angle), ny=-w*Math.cos(angle);
+                const cx=2*mx-(sx+px)/2, cy=2*my-(sy+py)/2;
+                g.fillStyle=tail;g.beginPath();g.moveTo(sx,sy);
+                g.quadraticCurveTo(cx,cy,px+nx,py+ny);g.lineTo(px-nx,py-ny);
+                g.quadraticCurveTo(cx,cy,sx,sy);g.fill();
+            }
+            g.translate(px,py);g.rotate(angle);
+            const r=(1-.48*t*t)*size*scale*Math.min(1,(1-t)*12);
+            g.scale(r,r);
+            g.shadowColor=color;g.shadowBlur=8;g.fillStyle=color;
+            g.beginPath();g.moveTo(8,0);g.lineTo(-2,-4);g.lineTo(-6,0);g.lineTo(-1,4);g.fill();
+            g.shadowBlur=0;g.fillStyle='#fff';g.globalAlpha*=.72+.28*Math.sin(t*15+dx);
+            g.beginPath();g.moveTo(8,0);g.lineTo(-2,-4);g.lineTo(-6,0);g.fill();
+            g.restore();
+        }
+        if(!arrived && ms>=firstArrival){
+            arrived=true;
+            triggerBadgeAnimation('relic');
+        }
+        if(ms>650) flash(tx,ty,9*scale,.36*Math.sin(Math.PI*(ms-650)/390));
+        requestAnimationFrame(tick);
+    }
+    tick(start);
+}
+
 function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIcon, pair, mealName) {
     if (!fxLayer) return;
     if (tutorialSession && targetType === 'question') targetType = 'other';
@@ -394,6 +484,8 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         startX = ((startX - width / 2) * cz + width / 2) * SK;
         startY = ((startY - height / 2) * cz + height / 2) * SK;
     }
+
+    if(targetType==='relic') return flyCrystalShards(startX,startY);
 
     // цель шарика меряем В САМОМ НАЧАЛЕ, до того как добавим подсказку: тогда браузеру не приходится пересчитывать вёрстку лишний раз
     let preTarget = null;
@@ -760,6 +852,16 @@ function triggerBadgeAnimation(key, isLoss) {
         }
     }
     if (icon && !isLoss) {
+        // У кристалла свой оптический сдвиг и масштаб по вертикали.
+        if(key==='relic'){
+            const ease='cubic-bezier(0.34,1.56,0.64,1)';
+            icon.animate([
+                {scale:'1',rotate:'0deg',easing:ease},
+                {scale:'1.4',rotate:'15deg',easing:ease},
+                {scale:'1',rotate:'0deg'}
+            ],600);
+            return;
+        }
         // иконка слегка поворачивается и увеличивается, как наверху
         icon.style.transition = 'transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1)';
         icon.style.display = 'inline-block';

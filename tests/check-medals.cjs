@@ -161,3 +161,52 @@ module.exports.installMedalFixtures=async function installMedalFixtures(page) {
         await page.route('**/js/'+file+'.js*',r=>r.fulfill({contentType:'application/javascript',body:source.replace(start,value)}));
     }
 };
+
+// Отдельный чистый профиль с installMedalFixtures. Настоящие переходы через меню.
+module.exports.checkBoundaries=function checkBoundaries(){
+    gameLoop=()=>{};
+    returnToHome();
+    route.unlocked=5;
+    const expect=(n,yes)=>{
+        if (!!pfLoad('bubo_medals_v1',{got:{}}).got[n]!==yes) throw Error('Граница №'+n);
+    };
+    function enter(map){
+        if(gameActive)returnToHome();
+        chooseCity(map);
+        topicFlight().goalsSeen=true;
+        startOrResumeFlight(selectedTopic());
+        handleTap({});
+        items=[];pipes=[];pipeDistanceTracker=-5000;
+        owl.y=height*.45;owl.vy=0;dtMult=1;
+    }
+    enter(0);
+    medals.meal({type:'pizza'});medals.meal({type:'burger'});
+    enter(1);enter(0);medals.meal({type:'hotdog'});expect(11,false);
+    medals.meal({type:'pizza'});enter(0);medals.meal({type:'burger'});expect(11,true);
+    enter(4);catchMeal('pizza',owl.x,owl.y);
+    lives=.5;updateLivesHUD();
+    for(let i=0;i<9;i++)collectFlightQuestion();
+    enter(1);handleRunFailure('test');enter(4);
+    shieldTime=120;routeFauna.testStone();expect(36,false);
+    lives=maxLives;updateLivesHUD();expect(42,false);
+    lives=.5;updateLivesHUD();collectFlightQuestion();expect(43,false);
+    enter(4);for(let i=0;i<8;i++)collectFlightQuestion();expect(43,false);
+    enter(1);collectFlightQuestion();expect(43,true);
+    enter(0);lives=3;shieldTime=invulnerableTime=0;
+    registerDrink(false,'oasisWine');handleHit();
+    drunkTime=1;registerDrink(false,'oasisWine');
+    if(drunkTime<=1)throw Error('Нет продления');
+    drunkTime=.1;update();expect(14,false);
+    registerDrink(false,'oasisWine');shieldTime=120;invulnerableTime=0;owl.y=0;update();
+    if(lives!==2||!topicFlight().points.drunkHit)throw Error('Касание под щитом');
+    owl.y=height*.45;drunkTime=.1;update();expect(14,true);
+    const old=structuredClone(route);
+    delete old.medalAttempt;
+    const active=selectedTopic(),other=selectedTopic(4);
+    old.flights[active].medalRun={19:3,attempt:{half:true,chain:6}};
+    old.flights[other].medalRun={28:1,attempt:{36:1,chain:9}};
+    loadRoute({route:old});
+    if(route.medalAttempt.chain!==6||!route.medalAttempt.half||topicFlight().medalRun[19]!==3||
+        route.flights[other].medalRun.attempt||route.flights[other].medalRun[28]!==1)throw Error('Перенос серий');
+    return 'OK';
+};
