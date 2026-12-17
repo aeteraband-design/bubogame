@@ -1221,6 +1221,7 @@ function handleTap(e) {
         waitingFirstTap = false;
         gameActive = true;
         if (!tutorialSession) {
+            medals.health();
             startTrial();
             launchTourOnce(getDifficultyMultipliers());
         }

@@ -19,7 +19,7 @@ function renderFigureGoals(source='info') {
 
     const first=source==='start', menu=source==='menu', launch=first || menu;
     const collection=source==='collection', f=topicFlight(), topic=qzTheme(selectedTopic());
-    const crystals=relicCount(f), unlocked=crystals>=CRYSTAL_GOAL;
+    const crystals=relicCount(f), unlocked=crystals>=CRYSTAL_GOAL || previewAllFigures();
     const rounds=completedRounds(f), level=DIFF_LEVELS[Math.min(rounds,DIFF_LEVELS.length-1)];
     const stats=[
         ['flag-checkered','Туры',rounds,ROUND_GOAL,'color-mix(in srgb,'+level.ink+' 88%,var(--tone))'],

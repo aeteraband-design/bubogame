@@ -146,9 +146,12 @@ function scheduleHud(g) {
     try { active = gameActive; } catch (e) {}
     if (!active) flushHud();   // вне полёта (меню, загрузка, сброс) — сразу
 }
-function updateLivesHUD() { scheduleHud('heart'); }
+function updateLivesHUD() {
+    scheduleHud('heart');
+    if (gameActive && !tutorialSession) medals.health();
+}
 
-function collectFlightQuestion() {
+function collectFlightQuestion(secret=false) {
     if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
     collected.question++;
     // Возврат после штрафа восстанавливает прогресс без повторной выдачи наград.
@@ -160,6 +163,7 @@ function collectFlightQuestion() {
         quizOnTheme();
         crystalOnTheme();
     }
+    medals.question(secret);
     updateCollectionHUD();
     StorageManager.save();
 }
@@ -284,6 +288,7 @@ function grantHeartBonus(key) {
     } else {
         lives = Math.min(maxLives, lives + 1);
     }
+    if (topicFlight()?.medalRun?.attempt?.half) medals.health();
 }
 let heartOverflow = 0;   // сердца, пойманные при полном запасе: каждые 2 → «Макс. жизнь +1»
 let zeroDay = '', failedTopic = '', playDay = '';   // playDay — день попыток и временных усилений. Коллекции сохраняются
@@ -334,7 +339,7 @@ let FREEZE_TRIGGER = ADMIN_CFG.freezeEvery; // каждое N-е морожен�
 let iceCreamCount = 0;
 let freezeTime = 0;
 let currentFreezeFactor = 0.0;
-function registerIceCream(tutorialDemo = false) {
+function registerIceCream(tutorialDemo = false, squirrel = false) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
     if (!tutorialSession && route.current===3 && routeEffects.active()===3) return null; // Не прерываем рой.
     const forest=!tutorialSession && route.current===3;
@@ -346,7 +351,11 @@ function registerIceCream(tutorialDemo = false) {
     if(forest)topicFlight().mushroomCount=iceCreamCount%threshold;
     if (iceCreamCount >= threshold) {   // навык «Стойкость», с 3-й ступени ещё одна порция
         iceCreamCount = 0;
-        if (!tutorialSession && route.current) { routeEffects.start(); return null; }
+        if (!tutorialSession && route.current) {
+            routeEffects.start();
+            if (squirrel && route.current===3 && routeEffects.active()===4) medals.add(29);
+            return null;
+        }
         applyFreeze(demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1));
         return { target: 'other', text: 'Вы замёрзли!', color: '#B5E4FF', icon: 'fa-snowflake' };
     }

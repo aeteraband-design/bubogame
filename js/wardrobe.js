@@ -730,7 +730,7 @@ function lookLock(it) {
     if (it.id==='wizard') return 'Ищи в полёте по теме «Гарри Поттер»';
     if (it.exclusive) return 'Редкая вещь';
     if (it.annual) return 'Корона за годовую подписку · Пока только примерка';
-    if (it.goal && PS[it.goal] < it.count) return it.reward + ' · ' + PS[it.goal] + ' из ' + it.count;
+    if (it.goal && !ownsLook(pfGet(),it)) return 'Награда прошлых версий';
     if (it.level > PG.lvl) return it.name + ' · С ' + it.level + '-го уровня совы';
     return '';
 }
@@ -818,7 +818,7 @@ function renderFitting(g) {
         : 'Примеряй любые вещи. Они не влияют на полёт.');
     const tabs = Object.entries(LOOK_TABS).map(([k,name]) =>
         `<button class="ru-tab" data-fit="${k}" aria-pressed="${fitSlot===k}">${lookTabLabel(k,name)}</button>`).join('');
-    const items=LOOKS[fitSlot].filter(it=>!it.wardrobeOnly);
+    const items=LOOKS[fitSlot].filter(it=>!it.wardrobeOnly && (!it.goal || ownsLook(p,it)));
     const cards = items.map(it => {
         const owned = ownsLook(p,it);
         const status = emptyPiece(it) ? '' : owned ? (it.id===owlLook[fitSlot].id ? 'Надето' : 'Моё')

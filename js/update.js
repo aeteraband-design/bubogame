@@ -22,7 +22,10 @@ function update() {
         return;
     }
     if (routeEffects.locked()) return;
+    const wasFlying = gameActive;
     routeEffects.tick(dtMult);
+    // Прерываем только кадр поражения. В следующих кадрах перья ещё разлетаются.
+    if (wasFlying && !gameActive) return;
     owl.update();
     updateSpeedStars();
     updateIceShards();
@@ -111,12 +114,17 @@ function update() {
         }
         if (drunkTime <= 0) {
             if (!tutorialSession && !topicFlight().points.drunkHit) FlightScore.event('cool');
+            if (!tutorialSession) {
+                medals.add(13);
+                if (!topicFlight().points.drunkHit) medals.add(14);
+            }
             drunkTime = 0; window.__soberLv = -1; AudioFX.playDrunkEnd(); }
     }
     if (freezeTime > 0) {
         freezeTime -= dtMult;
         if (freezeTime <= 0) {
             if (!tutorialSession && !topicFlight().points.freezeHit) FlightScore.event('cool');
+            medals.add(20);
             freezeTime = 0; AudioFX.playFreezeEnd(); spawnIceBurst('thaw'); Haptics.hit(); }
     }
     // заморозка в дождь: капли на сове тоже замерзают — лёд налипает со временем (за 10 с — до максимума), сова тяжелеет
@@ -292,6 +300,7 @@ function update() {
     }
 
     routeFauna.tick(currentSpeed,activeSqueeze,dtMult);
+    if (!gameActive) return;
     encounters.tick(currentSpeed,activeSqueeze,dtMult);
     if (gameActive && !tutorialSession && route.current===2 && !quizActive() && !deathFreeze) {
         NorthShots.tick(dtMult);
@@ -329,7 +338,7 @@ function update() {
                 const burstY = it.centerY;
                 const itemCat = routeFood.get(it.type) || CATEGORIES.question;
 
-                spawnCollectionStarBurst(burstX, burstY, itemCat.color);
+                if (!it.healedLastHalf) spawnCollectionStarBurst(burstX, burstY, itemCat.color);
 
                 if (it.pendingFX) {
                     const pair=it.extraFX ? [] : null;
@@ -393,6 +402,7 @@ function update() {
             const collectX = it.x;
             const collectY = it.y;
 
+            const wasLastHalf = lives === .5;
             const oldDiffLevel = getDifficultyMultipliers().level;
 
             const shzBlock = shazamBusy() && ['shield', 'slowmo', 'compress', 'infinite'].includes(it.type);
@@ -442,6 +452,7 @@ function update() {
                     const loss=Math.min(10,stamina);
                     stamina=Math.max(0,stamina-loss);
                     it.extraFX=registerDrink(false,it.type);
+                    if (it.cobraWine) medals.add(38);
                     const wine=routeFood.get(it.type);
                     it.pendingFX={target:'stamina',text:'−'+Math.round(loss)+'% Сил',color:wine.color,icon:wine.faClass};
                     updateStaminaHUD();StorageManager.save();
@@ -457,11 +468,11 @@ function update() {
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
                 it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
             } else if (it.type === 'snowjet') {
-                registerSnowJet();
+                registerSnowJet();medals.group(19,4,7);
             } else if (it.type === 'water') {
-                registerWater();   // 10 с: из труб льётся вода
+                registerWater();medals.group(19,2,7);   // 10 с: из труб льётся вода
             } else if (it.type === 'crystal') {
-                registerCrystal();
+                registerCrystal();medals.group(19,1,7);
             } else if (it.type === 'icecream' || it.type === 'honey') {
                 collectMeal(it);
             } else if (it.type === 'heart') {
@@ -515,6 +526,8 @@ function update() {
                 StorageManager.save();
             }
 
+            if (['drink','mocktail','egyptBeer'].includes(it.type) || (it.type==='oasisWine' && !shazamBusy())) medals.meal(it);
+            if (wasLastHalf && lives >= 1) it.healedLastHalf = true;
             const newDiffLevel = getDifficultyMultipliers().level;
             if (oldDiffLevel !== newDiffLevel) {
                 AudioFX.onSpeedChanged();
@@ -524,6 +537,7 @@ function update() {
         }
         if (it.type==='question' && !it.collected && !it.missed && it.x+it.radius<owl.x-owl.radius) {
             it.missed=true;
+            medals.miss();
             FlightScore.miss();
         }
         if (it.x < -40) items.splice(i, 1);
@@ -809,6 +823,7 @@ function renderBuffBar(bar, list) {
 
 // Угощения из лап животных и предметы на пути используют одну порцию и один счётчик.
 function collectMeal(it) {
+    medals.meal(it);
     if (it.type==='icecream'||it.type==='honey') {
         AudioFX.playCollect(true);
         const before=stamina;
@@ -817,7 +832,7 @@ function collectMeal(it) {
         const gain=it.thrown?Math.round(stamina-before):20;
         it.pendingFX = { target: gain?'stamina':'other', text: gain?'+'+gain+'% сил':'Силы полные', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
         if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) {
-            it.extraFX = registerIceCream(it.tutorialDemo);
+            it.extraFX = registerIceCream(it.tutorialDemo,it.thrown);
             if(routeEffects.active()===6 && !iceCreamCount)it.triggeredSleep=true;
         }
     } else {
@@ -846,8 +861,9 @@ function collectMeal(it) {
 }
 function catchMeal(type,x,y) {
     const it={type,thrown:true}, art=routeFood.get(type);
+    const before = lives;
     collectMeal(it);
-    spawnCollectionStarBurst(x,y,art.color);
+    if (before !== .5 || lives < 1) spawnCollectionStarBurst(x,y,art.color);
     const pair=it.extraFX?[]:null, fx=it.pendingFX;
     spawnFlyingArrivalFX(x,y,fx.target,fx.text,fx.color,fx.icon,pair,art.name);
     if(it.extraFX){
@@ -864,6 +880,7 @@ function registerFood(portion, tutorialDemo = false) {
     if (foodPortions >= threshold) {
         foodPortions -= threshold;   // лишняя половинка идёт в следующий счёт
         overeatTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.overeatSec * 60 * (window.skDur ? skDur('food') : 1);
+        medals.eat();
         AudioFX.playOverEat();
         Haptics.powerup();
         return { target: 'other', text: 'Вы переели!', color: '#FB923C', icon: 'fa-burger' };
@@ -882,6 +899,7 @@ function registerDrink(tutorialDemo = false,type='drink') {
         drinkCount = 0;
         if (!tutorialSession && drunkTime<=0) topicFlight().points.drunkHit=false;
         drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
+        medals.drink();
         AudioFX.playDrunk();
         Haptics.powerup();
         return { target: 'other', text: 'Вы опьянели!', color: '#2DD4BF', icon: 'fa-face-dizzy' };
@@ -972,10 +990,13 @@ function applySecretChange(delta) {
         collected.points.coins += delta;
         coinsAdd(delta);
     } else if (loss) {
+        medals.miss();
+        const previousRound=roundAt(collected.question);
         collected.question += delta;
+        if (roundAt(collected.question)<previousRound) medals.add(45);
         updateCollectionHUD();
     } else {
-        collectFlightQuestion();
+        collectFlightQuestion(true);
     }
     if (loss) { AudioFX.playHit(); Haptics.hit(); }
     else { AudioFX.playStarCollect(); Haptics.powerup(); }
@@ -999,7 +1020,7 @@ function handleSecretRoulette(originX, originY) {
     if (Math.random() < negativeChance) {
         return pickWeightedNoRepeat('neg', [
             { w: 25, kind: 'life', run() {
-                if (lives <= 1.5) {
+                if (lives <= 1) {
                     // Последняя жизнь: обычная подсказка «Штраф: -1 Жизнь», игра останавливается, сова разлетается перьями,
                     // после короткой паузы — стандартный экран смерти
                     lives = 0;
@@ -1019,11 +1040,21 @@ function handleSecretRoulette(originX, originY) {
                 return { label: 'Штраф: -1 Жизнь', color: '#EF4444', icon: 'fa-heart-crack' };
             } },
             { w: 22, kind: 'stamina', run() {
-                stamina = Math.max(5.0, stamina - 35.0);
-                updateStaminaHUD();
-                AudioFX.playHit();
+                const penalty = { label: 'Штраф: -35% Сил', color: '#F43F5E', icon: 'fa-feather-pointed' };
+                stamina = Math.max(0, stamina - 35);
+                if (stamina === 0 && infiniteStaminaTime <= 0) {
+                    // Применяем истощение до следующего подбора в том же кадре.
+                    handleStaminaDepletion();
+                    if (!gameActive) {
+                        spawnFlyingArrivalFX(originX, originY, 'other', penalty.label, penalty.color, penalty.icon);
+                        return { ...penalty, skip: true };
+                    }
+                } else {
+                    updateStaminaHUD();
+                    AudioFX.playHit();
+                }
                 triggerTopHUDPop('stamina');
-                return { label: 'Штраф: -35% Сил', color: '#F43F5E', icon: 'fa-feather-pointed' };
+                return penalty;
             } },
             { w: 13, kind: 'compress', run() {
                 AudioFX.playCompressStart((1 - currentCompressionFactor) / COMPRESS_STEP / 60);
@@ -1091,7 +1122,7 @@ function handleHit(cause = 'Сова врезалась в трубу', source) 
     AudioFX.playHit();
     Haptics.hit();
 
-    if (lives <= (source==='bottle'?1:1.5) && !tutorialSession) {
+    if (lives <= 1 && !tutorialSession) {
         lives = 0;
         updateLivesHUD();
         handleRunFailure(cause);
@@ -1114,7 +1145,7 @@ function handleStaminaDepletion() {
     AudioFX.playHit();
     Haptics.hit();
 
-    if (lives <= 1.5 && !tutorialSession) {
+    if (lives <= 1 && !tutorialSession) {
         lives = 0;
         updateLivesHUD();
         handleRunFailure('У совы закончились силы');
@@ -1133,7 +1164,10 @@ function handleStaminaDepletion() {
 
 function triggerOwlFeatherExplosion() {
     owl.visible = false;
-    const featherColors = ['#8B3CF7', '#621BCA', '#A855F7', '#C084FC', '#FE7600', '#FFA040', '#FFFFFF', '#EDE5F8'];
+    const wing = owlLook.plumage.colors;
+    const highlight = [wing[3], wing[0], wing[1], '#fff'];
+    const chest = ['#ffffff', '#ede5f8', '#af98ce', '#fff'];
+    const tones = [wing, wing, highlight, chest];
     for (let i = 0; i < 34; i++) {
         const speed = 2.0 + Math.random() * 5.0;
         const angle = Math.random() * Math.PI * 2;
@@ -1142,26 +1176,13 @@ function triggerOwlFeatherExplosion() {
             y: owl.y + (Math.random() - 0.5) * 16,
             vx: Math.cos(angle) * speed,
             vy: Math.sin(angle) * speed - 1.5,
-            color: featherColors[Math.floor(Math.random() * featherColors.length)],
+            tone: tones[Math.floor(Math.random() * tones.length)],
             alpha: 1.0,
             size: 5.5 + Math.random() * 4.5,
             decay: 0.013 + Math.random() * 0.009,
             isFeather: true,
             angle: Math.random() * Math.PI * 2,
             vAngle: (Math.random() - 0.5) * 0.22
-        });
-    }
-    for (let i = 0; i < 15; i++) {
-        particles.push({
-            x: owl.x,
-            y: owl.y,
-            vx: (Math.random() - 0.5) * 5,
-            vy: (Math.random() - 0.5) * 5,
-            color: '#FE7600',
-            alpha: 1.0,
-            size: 3.0,
-            decay: 0.03,
-            isStar: true
         });
     }
 }

@@ -1015,6 +1015,7 @@ async function qzStartQuestion() {
             decoded.alt = image.alt;
             image.replaceWith(decoded);
         }
+        QS.pickedRemaining=null;
         QS.t0 = Date.now();
         qzTick();
         qzPrepareNext(d);
@@ -1057,6 +1058,8 @@ function qzAnswer(L) {
     d.shown = false;
     quizSaveDay({ ...d, cur: 0, ord: '' });
     QS.phase = 'reveal'; QS.pick = L; QS.round = d;
+    medals.answer(d,ok,QS.pickedRemaining);
+    medals.resume();
     qzRenderQ(true, d);
     try {
         if (ok) { AudioFX.playThemeCollect(); Haptics.collectTheme(); }
@@ -1088,6 +1091,7 @@ function qzPick(L) {
     if (QS.phase !== 'answer') return;
     if (Date.now() - QS.t0 >= qzSeconds(QS.round?.lvl) * 1000) { qzAnswer(null); return; }
     // кнопка проминается, от неё разлетаются звёздочки, и только потом показываем ответ
+    QS.pickedRemaining=qzSeconds(QS.round?.lvl)*1000-(Date.now()-QS.t0);
     QS.phase = 'submitting'; cancelAnimationFrame(QS.raf);
     const w = document.getElementById('qzWin'), ab = document.getElementById('qzAbcd'), b = ab && ab.querySelector(`[data-qa="${L}"]`);
     w?.querySelectorAll('button.qz-o, button.qz-ball').forEach(el => el.disabled = true);
@@ -1131,6 +1135,7 @@ function closeQuiz(e) {
     qzPhotoClose();
     QS.phase = 'idle'; QS.round = null;
     if (qzRoot) qzRoot.classList.add('hidden');
+    medals.resume();
     quizMenuBadge();
     if (attempts <= 0) window.logoAnimPlay?.();
     try { if (AudioFX.mode === 'quiz' || AudioFX._pendMode === 'quiz' || AudioFX.mode === 'think' || AudioFX._pendMode === 'think') AudioFX.setMode((AudioFX._wantMode && AudioFX._wantMode()) || (qzPrevMusic && qzPrevMusic !== 'quiz' && qzPrevMusic !== 'shop' ? qzPrevMusic : 'menu'), { fade: true }); } catch (er) {}

@@ -10,7 +10,7 @@ const figureGallery=(()=>{
     const counter=document.createElement('div');
     counter.className='totalToys';
     const count=id=>relicCount(route.flights[id]);
-    const owned=id=>count(id)>=CRYSTAL_GOAL;
+    const owned=id=>previewAllFigures() || count(id)>=CRYSTAL_GOAL;
     function progress(ids){
         const n=ids.filter(owned).length;
         const done=n===ids.length?'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>':'';
@@ -68,7 +68,7 @@ const figureGallery=(()=>{
         const city=CITIES[map],id=topics(city)[index];
         detail=id;
         const n=count(id),left=CRYSTAL_GOAL-n;
-        const caption=left>0?
+        const caption=!owned(id)?
             `<div class="caption"><b><i class="fa-solid fa-gem"></i>${n} из ${CRYSTAL_GOAL} кристаллов</b>
             <span>Собери ещё ${left}&nbsp;${ruPlural(left,['кристалл','кристалла','кристаллов'])} за&nbsp;один<br>или несколько полётов в&nbsp;этой теме.</span></div>
             <button type="button" class="btn-bubo go" ${map>route.unlocked?'disabled':''}>${map>route.unlocked?

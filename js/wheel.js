@@ -717,6 +717,7 @@ function openVictoryModal() {
     m.classList.remove('hidden');
     vicUpdate(); vicConfetti(true);
     showCityResult();
+    medals.place();
     rwEl('vicNewGameBtn').hidden = true;
     // кнопки срабатывают не сразу: игрок ещё тапает по экрану после полёта и мог случайно нажать «Вращать рулетку»
     m.__lockUntil = performance.now() + 1000;   // кнопки выглядят как обычно, но первую 1 с не нажимаются
@@ -725,6 +726,7 @@ function openVictoryModal() {
 function closeVictoryModal() {
     const m = rwEl('winModal'); if (m) m.classList.add('hidden');
     vicConfetti(false);
+    medals.place();
 }
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };

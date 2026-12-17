@@ -126,6 +126,7 @@ const FlightScore = (() => {
         }
         p.judged=true;
         if (!p.entered) return;
+        medals.gate(p);
         const s=current();
         if (!s) return;
         if (!p.touched && !shazamBusy() && invulnerableTime<=0) {

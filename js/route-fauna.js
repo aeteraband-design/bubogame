@@ -81,6 +81,7 @@ const routeFauna = (() => {
         l.breakY=Math.max(pipe.top+18,Math.min(pipe.top+pipe.gap-18,owl.y));
     }
     function release() {
+        if (trap && pipes.includes(trap.pipe)) medals.add(31);
         const {pipe,life:l}=trap;
         if(shieldTime>0){
             shieldTouch(0,.98);
@@ -268,8 +269,8 @@ const routeFauna = (() => {
         cue('bump');Haptics.flap();
         const color='#FF797E';
         flash={left:25,color};
-        if(lives<=.5)return;
-        lives=Math.max(.5,lives-.5);
+        if(lives<=.5){handleRunFailure('В сову попал камень');return}
+        lives-=.5;
         cityMarkDamage();
         updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
         spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца',color,'fa-heart-crack',null,'Камень');
@@ -287,6 +288,7 @@ const routeFauna = (() => {
         const scale=owlBodyScale(),sx=b.x-owl.x-OWL_CX*scale,sy=b.y-owl.y-OWL_CY*scale;
         if(b.l.grumpy && shieldTime>0 && Math.hypot(sx,sy)<=owlShieldRadius()*scale+10*b.size){
             shieldBump(Math.atan2(sy,sx),.9);
+            medals.group(36,2,3,true);
             cue('bump');Haptics.flap();b.l.miss=1;toss=null;
             return;
         }

@@ -23,9 +23,12 @@ const NorthShots = (() => {
 
     function collect(kind){
         const gold=kind==='gold', color=gold?'#FFD446':'#66DFEA';
+        medals.meal({type:kind});
+        if(gold)medals.add(25);
+        if(new Date().getDay()===4)medals.add(26);
         if(gold)AudioFX.playStarCollect();
         else AudioFX.playCollect(true);
-        spawnCollectionStarBurst(owl.x,owl.y,color);
+        if(lives!==.5)spawnCollectionStarBurst(owl.x,owl.y,color);
         const gain=Math.min(gold?2:.5,Math.max(0,maxLives-lives));
         const extra=gold?null:registerFood(1);
         const pair=extra?[]:null;
@@ -63,6 +66,7 @@ const NorthShots = (() => {
                 shot=null;
                 const blocked=shield || (b.attack && invulnerableTime>0);
                 b.onResult?.(!blocked);
+                if(b.attack && !blocked)medals.group(28,{snow:1,ice:2,bottle:4}[b.kind],7);
                 if(shield)shieldBump(Math.atan2(dy,dx),.65);
                 else if(!b.attack)collect(b.kind);
                 else if(!blocked && b.kind==='bottle'){

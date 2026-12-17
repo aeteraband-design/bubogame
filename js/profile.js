@@ -809,6 +809,7 @@ function pfFooter(detail = false) {
         <button type="button" class="pf-fb" data-pf="close"><i class="fa-solid fa-house"></i>${detail ? 'В МЕНЮ' : 'В ГЛАВНОЕ МЕНЮ'}</button>`;
 }
 function pfRenderPane() {
+    medals.scroll(document.getElementById("pfWin"), false);
     pfFooter();
     const el = document.getElementById('pfPane'); if (!el) return;
     if (pfTab === 'awards') return pfAwards.render(el);
@@ -972,6 +973,7 @@ function closeProfile() {
 // и полный сброс — ещё и профиль: снова регистрация
 function profAdminLevel() { const i = pfLvInfo(PG.xp); pfXpAdd(i.need - i.cur); }
 function profResetProgress() {
+    medals.reset();
     try { [PG_KEY, PS_KEY, 'bubo_inv', pfAwards.key, pfAwards.noticeKey, ATTEMPT_OFFER_KEY].forEach(k => BuboStorage.removeItem(k)); } catch (e) {}
     PG = { v: 4, xp: 0, lvl: 1, pts: 0, sk: {} };
     PS = { q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' };

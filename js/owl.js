@@ -54,6 +54,204 @@ function owlBodyScale(shz) {
 function owlShieldRadius() {
     return 2.5 + 25 * (1 - .9 * Math.max(0, shieldAppearAnim) / 12);
 }
+// Рисуем только в полёте. Часы и палитра общие для всех отражений совы.
+// Смена позы не влияет на физику, радиус и генератор случайных чисел полёта.
+const lastHeartArt = (() => {
+    const ink2='#1c083b'
+    function shape(g,d,c,w=0){
+        let a=new Path2D(d);g.fillStyle=c;g.fill(a);if(w){g.lineJoin='round';g.strokeStyle=ink2;g.lineWidth=w;g.stroke(a)}
+    }
+    function line(g,d,c,w){g.lineCap='round';g.lineJoin='round';g.lineWidth=w;g.strokeStyle=c;g.stroke(new Path2D(d))}
+    function dot(g,x,y,r,c){g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+    function ramp(g,a,b,...colors){let f=g.createLinearGradient(0,a,0,b);colors.forEach((c,i)=>f.addColorStop(i/(colors.length-1),c));return f}
+    function jaw(g, breath) {
+        g.save()
+        let v=breath, h=1.12+v*1.46,x=15.9-v*.55
+        shape(g,'M8 -2 L13 -1 Q12.4 0 13.15 '+(h-.39)+' L8 2Z',ink2,.68)
+        shape(g,'M9 -.3 Q12.35 '+(.38+v*.54)+' '+x+' '+h+' Q13.05 '+(h+1.88)+' 9 2Z','#ef690f',.82)
+        shape(g,'M8 -3.8 Q14 -4.1 17.1 -.7 Q15.5 -.9 13.6 -.07 Q11 .9 8 .8Z',ramp(g,-3,.5,'#ffb229','#ff6d00'),1)
+        line(g,'M11.5 -2.72 Q13 -2.5 14.2 -1.86','#ffe298',.54)
+        g.restore()
+    }
+    function patchHead(g) {
+        g.save()
+        g.translate(-5.65,-6.6);g.rotate(-.8);g.scale(.69,.69)
+        for (const a of [0, Math.PI/2]) {
+            g.rotate(a);
+            g.beginPath();
+            g.roundRect(-4.4,-1.55,8.8,3.1,1);
+            g.fillStyle = a ? '#ffe5ae' : '#ffb270';
+            g.fill();
+            g.strokeStyle = ink2;
+            g.lineWidth = .72;
+            g.stroke();
+            for (const x of [-3,3]) dot(g,x,0,.37,'#cc714c');
+        }
+        g.restore()
+    }
+    const scuffs=g=>line(g,'M2.4 7.3L1.4 9.7 M3.8 7.3L2.8 9.7','#e77889',.58)
+    function face(g, z, breath, tired) {g.save();g.translate(5.2,-4);g.scale(z,z)
+        let k=Math.min(1,Math.max(0,(tired-.72)/.215))
+        g.scale(.94,.93-k*.072)
+        dot(g,0,0,7.8,ink2)
+        g.beginPath();g.arc(0,0,6.72,0,7);g.clip()
+        dot(g,0,0,7,ramp(g,-4,3,'#ff848b','#ffe6d9','#ff999e'))
+        line(g,'M-7 -1.6 Q-5.8 -.6 -5.2 -.8 L-4.25 -.25 L-3.5 -.45 M-5.2 -.8L-4.75 -1.55 M-6.7 2 L-5.4 1.1 L-4.25 1.1 L-3.65 .55 M-5.4 1.1 L-5.15 .5 M6.8 .2L6 .5L5.65 1.4','#df455c',.23)
+        dot(g,1.35,-.1,3.35,'#19092e')
+        dot(g,.55,-.84,.96,'#fff')
+        dot(g,2.77,.72,.44,'#fff')
+        let b=2.15-.6*breath-k*.9,a=-3.6+.8*breath
+        let seam=y=>'M-7 '+(y-.55)+' Q-.8 '+(y+1.48)+' 7 '+(y-.35)
+        let low=seam(b)
+        shape(g,low+' L7 8H-7Z',ramp(g,b,6.6,'#8665db','#4544b8','#30247f'))
+        line(g,low,ink2,.66)
+        line(g,'M-3.8 3.75 Q-2.7 4.65 -.7 4.75','#9891ec',.5)
+        let top=seam(a+(b-a)*k)
+        shape(g,top+' L7 -8H-7Z',ramp(g,-7,0,...owlLook.plumage.colors.slice(0,3)))
+        line(g,top,ink2,.91)
+        line(g,'M-3.9 -4.6 Q-2.7 -5.65 -.8 -5.8',owlLook.plumage.colors[3],.7)
+        g.restore()
+    }
+
+    const still = matchMedia('(prefers-reduced-motion: reduce)');
+    const recoveryFrames = 66, release = .28;
+    let age = 0, recovering = 0, patch = null;
+    const loose = [];
+    const shedding = [12,122,139];
+    function reset() { age = recovering = 0; patch = null; loose.length = 0; }
+
+    // Координаты мира и импульс сохраняем один раз, в момент отрыва.
+    function shed(i, shake, elapsed) {
+        if (still.matches || routeEffects.napping) return;
+        const speed = shazamBusy() || speedBoostTime > 0 ? 1.3 : 1;
+        const scale = owlBodyScale(SHZ);
+        const angle = owl.rotation + (owl.lean || 0);
+        const back = (shake ? 14 : 18)*scale;
+        loose.push({
+            x: owl.x + SHZ.dx - back*Math.cos(angle),
+            y: owl.y - 2 - back*Math.sin(angle),
+            vx: -(shake ? 2.15 + .18*i : 1.65 + .12*i)*speed,
+            vy: Math.max(-.55,Math.min(.55,owl.vy*.12)) + (shake ? .48*(i-1)-.35 : -.28),
+            size: (shake ? [.21,.255,.18] : [.23,.25,.17])[i]*scale,
+            duration: (shake ? 36 : 49)/speed,
+            phase: i*2, spin: i===1 ? -4 : 3.4, elapsed
+        });
+    }
+    function tick(dt) {
+        if (!gameActive || waitingFirstTap || tutorialSession) return;
+        for (let i=loose.length-1; i>=0; i--) {
+            const f = loose[i];
+            f.elapsed += dt;
+            if (f.elapsed >= f.duration || still.matches) loose.splice(i,1);
+        }
+        if (lives === .5) {
+            const rate = shazamBusy() || speedBoostTime > 0 ? 1.3 : 1;
+            const prev = age;
+            age += dt * rate;
+            for (let i=0; i<shedding.length; i++) {
+                const since = (age + 240 - shedding[i]) % 240;
+                if (since < age-prev) shed(i,false,since/rate);
+            }
+            recovering = 0;
+            patch = null;
+        } else {
+            const prev = recovering;
+            if (age && lives >= 1 && !still.matches) recovering = recoveryFrames;
+            else recovering = Math.max(0, recovering-dt);
+            age = 0;
+            if (prev > recovering) {
+                for (let i=0; i<3; i++) {
+                    const at = recoveryFrames*(1-release-i*.055);
+                    if (prev > at && recovering <= at) shed(i,true,at-recovering);
+                }
+            }
+            if (!recovering) patch = null;
+            else if (!patch && recovering <= recoveryFrames*(1-release)) {
+                // Отлепившийся пластырь больше не следует за взмахами совы.
+                patch = { x:owl.x + SHZ.dx, y:owl.y, scale:owlBodyScale(SHZ),
+                    angle:owl.rotation + (owl.lean || 0), speed:shazamBusy() || speedBoostTime>0 ? 1.25 : 1 };
+            }
+        }
+    }
+
+    function smooth(t, a, b) {
+        const v = Math.max(0, Math.min(1, (t-a)/(b-a)));
+        return v*v*(3-2*v);
+    }
+    function recovery() {
+        if (lives < 1 || still.matches || (!age && !recovering)) return null;
+        const t = age ? 0 : 1 - recovering/recoveryFrames;
+        // Приседание, взмах, два затухающих поворота и раскрытие глаз.
+        const tuck = smooth(t,0,.17) - smooth(t,.17,.34);
+        const flap = smooth(t,.16,.34) - smooth(t,.34,.65);
+        const settle = smooth(t,.30,.50) - smooth(t,.50,.73);
+        const shake = smooth(t,.18,.32) * (1-smooth(t,.32,.82));
+        return {
+            t, released: t >= release, injured: t < .55,
+            relax: 1-smooth(t,.14,.42),
+            blink: smooth(t,.06,.26) * (1-smooth(t,.58,.82)),
+            tilt: .13*tuck - .16*flap + .15*shake*Math.sin((t-.35)*Math.PI*8),
+            wing: -.22*tuck + .55*flap - .15*settle,
+            squash: .06*tuck - .045*flap + .02*settle
+        };
+    }
+
+    function drawFeather(g, tone = owlLook.plumage.colors) {
+        const [light,mid,dark,shine] = tone;
+        shape(g,'M0 13 Q-15 0 0 -19 Q8 -12 8 -4 L4 0 L8 -1 Q8 8 0 13',ramp(g,-19,13,light,mid,dark),2.4);
+        shape(g,'M-1 18 Q2 5 0 -11 Q5 1 1 18',shine);
+    }
+
+    function flyingPatch(g, t) {
+        if (!patch) return;
+        const u = (t-release)/(1-release);
+        if (u<=0 || u>=1) return;
+        g.save();
+        g.translate(patch.x-owl.x-SHZ.dx - 62*u*patch.speed,
+            patch.y-owl.y - 115*u + 150*u*u);
+        g.rotate(patch.angle);
+        const size = patch.scale*(1 + .26*Math.sin(u*Math.PI));
+        g.scale(size,size);
+        g.translate(-5.65,-6.6);
+        g.rotate(-5.6*u);
+        g.translate(5.65,6.6);
+        g.globalAlpha *= 1-smooth(u,.57,.97);
+        patchHead(g);
+        g.restore();
+    }
+
+    function pose(heal) {
+        const t = frame * Math.PI / 120;
+        const breath = .5 + .5 * Math.sin(3*t);
+        const blink = Math.max(0, Math.cos(t-3));
+        const sleep = routeEffects.sleepiness();
+        const strength = heal ? heal.relax : 1;
+        return {
+            breath,
+            lid: Math.max(.665 + .05*Math.sin(3*t) + .285*blink**38, .62 + .315*sleep, heal ? .72 + .215*heal.blink : 0),
+            tilt: strength * (.18 + .065*Math.sin(3*t) + .12*blink**14) * (1-routeEffects.perched()),
+            wing: strength * (-.34 + .055*Math.sin(t*17))
+        };
+    }
+
+    function feathers(g) {
+        for (const f of loose) {
+            const t = f.elapsed, u = t/f.duration;
+            // Сопротивление замедляет полёт, лёгкая тяга вниз и покачивание.
+            const drift = t*(1-.18*u);
+            const flutter = 2.4*(Math.sin(8*u+f.phase)-Math.sin(f.phase));
+            g.save();
+            g.translate(f.x+f.vx*drift, f.y+f.vy*drift+.005*t*t+flutter);
+            g.rotate(-.8+f.phase+f.spin*u+.55*Math.sin(9*u+f.phase));
+            g.scale(f.size,f.size);
+            g.globalAlpha *= smooth(u,0,.1)*(1-smooth(u,.58,1));
+            drawFeather(g);
+            g.restore();
+        }
+    }
+    return { drawFeather, jaw, patchHead, scuffs, face, pose, tick, reset, recovery, feathers, flyingPatch };
+})();
+
 const owl = {
     x: 90,
     y: 260,
@@ -95,6 +293,7 @@ const owl = {
         }
     },
     update() {
+        lastHeartArt.tick(dtMult);
         const oe = easeFactor(currentOvereatFactor);
         this.radius = this.baseRadius * (1 + 0.16 * oe);
         if (routeFauna.held()) return;
@@ -139,6 +338,7 @@ const owl = {
         if (!this.visible) return;
         ctx.save();
         const shz = (typeof SHZ !== 'undefined') ? SHZ : null;
+        if (gameActive && !tutorialSession) lastHeartArt.feathers(ctx);
         ctx.translate(this.x + (shz ? shz.dx : 0), this.y);
         // Наклон вперёд: чуть-чуть с каждым уровнем сложности (к Хард+ около 6°) и ещё немного при ускорении (до ~14° вместе)
         {
@@ -161,10 +361,15 @@ const owl = {
             if (!target && this.speedSquint < .001) this.speedSquint = 0;
             this.boostK = (this.boostK || 0) + (boostOn - (this.boostK || 0)) * Math.min(1, (relax && boostOn < this.boostK ? relax : 0.07) * dtMult);
         }
+        const inFlight = !tutorialSession && (gameActive || (waitingFirstTap && lives === .5 && document.getElementById('startScreen').classList.contains('hidden')));
+        const heal = inFlight && lastHeartArt.recovery();
+        const hurt = inFlight && (lives === .5 || heal?.injured) ? lastHeartArt.pose(heal) : null;
+        if (heal) lastHeartArt.flyingPatch(ctx, heal.t);
         const bodyScale = owlBodyScale(shz);
         ctx.translate(OWL_CX * bodyScale, OWL_CY * bodyScale);
         const sandLean=owlSandLean();
-        ctx.rotate(this.rotation + this.lean + sandLean + (gameActive?routeEffects.sway():0));
+        ctx.rotate((heal?.tilt || 0) + (hurt ? hurt.tilt : 0) + this.rotation + this.lean + sandLean + (gameActive?routeEffects.sway():0));
+        if (heal) ctx.scale(1+heal.squash, 1-heal.squash);
         ctx.translate(-OWL_CX * bodyScale, -OWL_CY * bodyScale);
         ctx.scale(bodyScale, bodyScale);
         const seated=gameActive?routeEffects.perched():0;
@@ -312,6 +517,13 @@ const owl = {
 
         ctx.restore();
 
+        if (hurt) {
+            lastHeartArt.jaw(ctx, hurt.breath);
+            ctx.save();
+            ctx.translate(0,16);
+            ctx.scale(1+.043*hurt.breath,1+.012*hurt.breath);
+            ctx.translate(0,-16);
+        }
         const breastGrad = OWL_G.breast || (OWL_G.breast = mkGrad('l', [0, -3, 2, 17], [[0, '#FFFFFF'], [0.65, '#FFFDF8'], [1, '#EDE5F8']]));
         ctx.fillStyle = breastGrad;
 
@@ -349,6 +561,13 @@ const owl = {
             ctx.fill();
         });
 
+        if (hurt) {
+            ctx.restore();
+            ctx.save();
+            if (heal) ctx.globalAlpha *= heal.relax;
+            lastHeartArt.scuffs(ctx);
+            ctx.restore();
+        }
         const shoes=owlLook.shoes, dressed=!!shoes?.styleNo;
         if(!dressed) OutfitArt.draw(ctx,'pants',owlLook.pants);
         OutfitArt.draw(ctx,'neck',owlLook.neck);
@@ -397,6 +616,7 @@ const owl = {
         // конец «раздутого» тела: снимаем только масштаб, остальные настройки рисования не трогаем
         ctx.translate(-3, 3); ctx.scale(1 / puffX, 1 / puffY); ctx.translate(3, -3);
         ctx.save();
+        if (hurt && !heal?.released) lastHeartArt.patchHead(ctx);
         const armId=owlLook.glasses.id, layered=['treasure-games','treasure-memes','treasure-geometry'].includes(armId)
         const split=armId==='treasure-geometry'?-5.75:-5.05
         if(layered&&hat!=='academic'){
@@ -406,7 +626,7 @@ const owl = {
         }
         ctx.translate(-4.0, 1.5);
         const wingAng = -.12*seated + 0.52 * Math.max(0, this.wing) + (waitingFirstTap ? Math.sin(hoverAngle * 2) * 0.05 : 0) - 0.16 * (this.boostK || 0);   // при ускорении крыло машет под углом, отведено назад
-        ctx.rotate(wingAng + sandLean*(.68+Math.sin(routeClock*19)));
+        ctx.rotate((heal?.wing || 0) + (hurt ? hurt.wing : 0) + wingAng + sandLean*(.68+Math.sin(routeClock*19)));
         ctx.translate(5.0, -1.0); ctx.rotate(-0.1); ctx.translate(-5.0, 1.0);   // крыло чуть опущено слева (естественнее): поворот вокруг плеча
 
         const wingGrad = OWL_G.wing || (OWL_G.wing = mkGrad('l', [6, -4, -22, 4], [[0, '#7C2CE8'], [0.5, '#5216AC'], [1, '#2E0868']]));
@@ -456,39 +676,41 @@ const owl = {
         ctx.restore();
 
         // Клюв чуть меньше (масштаб от основания у лица)
-        const beakK = 0.78;
-        // при ускорении клюв поворачивается от основания так, чтобы смотреть вперёд по горизонтали, как и глаза
-        const boostEff = (this.boostK || 0) * (1 - (currentFreezeFactor || 0));   // ускорение без заморозки: при льде все «вперёд»-эффекты плавно сходят на нет
-        const beakT = 0;   // клюв при ускорении больше не поворачивается — всегда как обычно (без косяков при заморозке)   // клюв полностью выравнивается вперёд — смотрит по горизонтали, как глаза
-        this.beakAimS = (this.beakAimS || 0) + (beakT - (this.beakAimS || 0)) * Math.min(1, 0.12 * dtMult);   // и плавно, без рывков
-        const beakAim = this.beakAimS;
-        ctx.save();
-        ctx.translate(0.45 * puff, -0.35 * puff);   // при переедании голова чуть крупнее — клюв сдвигается за её краем, и его контур не наезжает на белую грудку
-        ctx.translate(11.5, -0.8); ctx.rotate(beakAim); ctx.scale(beakK, beakK); ctx.translate(-11.5, 0.8);
-        const beakGrad = OWL_G.beak || (OWL_G.beak = mkGrad('l', [11.5, -3.4, 18, 1.8], [[0, '#FE881C'], [0.5, '#FE7600'], [1, '#D95B00']]));
-        ctx.fillStyle = beakGrad;
-        ctx.beginPath();
-        ctx.moveTo(11.2, -4.0);                           // основание у мордочки чуть шире
-        ctx.quadraticCurveTo(15, -3.3, 18.3, -0.6);
-        ctx.quadraticCurveTo(14.6, 1.8, 11.2, 2.4);
-        ctx.closePath();
-        ctx.fill();
-        // тонкий контур клюва в тон контуру тела (без линии у основания, где клюв примыкает к голове)
-        ctx.strokeStyle = ink; ctx.lineWidth = 1.0 / beakK; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';   // без круглых концов у основания — не налезает на контур
-        ctx.beginPath();
-        ctx.moveTo(11.2, -4.0);
-        ctx.quadraticCurveTo(15, -3.3, 18.3, -0.6);
-        ctx.quadraticCurveTo(14.6, 1.8, 11.2, 2.4);
-        ctx.stroke();
+        if (!hurt) {
+            const beakK = 0.78;
+            // при ускорении клюв поворачивается от основания так, чтобы смотреть вперёд по горизонтали, как и глаза
+            const boostEff = (this.boostK || 0) * (1 - (currentFreezeFactor || 0));   // ускорение без заморозки: при льде все «вперёд»-эффекты плавно сходят на нет
+            const beakT = 0;   // клюв при ускорении больше не поворачивается — всегда как обычно (без косяков при заморозке)   // клюв полностью выравнивается вперёд — смотрит по горизонтали, как глаза
+            this.beakAimS = (this.beakAimS || 0) + (beakT - (this.beakAimS || 0)) * Math.min(1, 0.12 * dtMult);   // и плавно, без рывков
+            const beakAim = this.beakAimS;
+            ctx.save();
+            ctx.translate(0.45 * puff, -0.35 * puff);   // при переедании голова чуть крупнее — клюв сдвигается за её краем, и его контур не наезжает на белую грудку
+            ctx.translate(11.5, -0.8); ctx.rotate(beakAim); ctx.scale(beakK, beakK); ctx.translate(-11.5, 0.8);
+            const beakGrad = OWL_G.beak || (OWL_G.beak = mkGrad('l', [11.5, -3.4, 18, 1.8], [[0, '#FE881C'], [0.5, '#FE7600'], [1, '#D95B00']]));
+            ctx.fillStyle = beakGrad;
+            ctx.beginPath();
+            ctx.moveTo(11.2, -4.0);                           // основание у мордочки чуть шире
+            ctx.quadraticCurveTo(15, -3.3, 18.3, -0.6);
+            ctx.quadraticCurveTo(14.6, 1.8, 11.2, 2.4);
+            ctx.closePath();
+            ctx.fill();
+            // тонкий контур клюва в тон контуру тела (без линии у основания, где клюв примыкает к голове)
+            ctx.strokeStyle = ink; ctx.lineWidth = 1.0 / beakK; ctx.lineJoin = 'round'; ctx.lineCap = 'butt';   // без круглых концов у основания — не налезает на контур
+            ctx.beginPath();
+            ctx.moveTo(11.2, -4.0);
+            ctx.quadraticCurveTo(15, -3.3, 18.3, -0.6);
+            ctx.quadraticCurveTo(14.6, 1.8, 11.2, 2.4);
+            ctx.stroke();
 
-        ctx.strokeStyle = '#FFD29D';
-        ctx.lineWidth = 1.0; ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(11.94, -2.58);
-        ctx.quadraticCurveTo(13.58, -2.16, 15.13, -1.30);   // вплотную к верхнему контуру клюва, повторяет его изгиб, не доходит до кончика
-        ctx.stroke();
-        ctx.restore();
+            ctx.strokeStyle = '#FFD29D';
+            ctx.lineWidth = 1.0; ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(11.94, -2.58);
+            ctx.quadraticCurveTo(13.58, -2.16, 15.13, -1.30);   // вплотную к верхнему контуру клюва, повторяет его изгиб, не доходит до кончика
+            ctx.stroke();
+            ctx.restore();
 
+        }
         if (hat===owlLook.hat.id && (owlLook.hat.styleNo||hat==='cap')) OutfitArt.draw(ctx,'hat',owlLook.hat);
         else if (hat === 'bare') drawOwlHair(ctx, owlLook.hair);
         else if (hat !== 'dj' && hat !== 'treasure-music') drawOwlHat(ctx, hat);
@@ -498,63 +720,67 @@ const owl = {
         const lensScale = glasses === 'clear' ? 1 : .9;
         ctx.save();
         const eyeS = (gameActive && routeEffects.active()===4 ? 1.17 : 1) * lensScale * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)));   // при ускорении глаз чуть меньше (плавно, гаснет при заморозке)
-        const sleepy=gameActive?routeEffects.sleepiness():0;
-        const close=Math.max(sleepy*sleepy*(3-2*sleepy), routeEffects.napping?0:this.speedSquint*(1-(currentFreezeFactor||0)));
-        // Веки движутся внутри контура глаза.
-        ctx.translate(5.2,-4);
-        ctx.scale(eyeS*(1-.12*close),eyeS*(1-.16*close));
-        ctx.translate(-5.2,4);
-        ctx.fillStyle = ink;
-        ctx.beginPath(); ctx.arc(5.2, -4.0, 7.8, 0, Math.PI * 2); ctx.fill();
+        if (hurt) {
+            lastHeartArt.face(ctx, lensScale, hurt.breath, Math.max(hurt.lid, .62 + .17*this.speedSquint));
+        } else {
+            const sleepy=gameActive?routeEffects.sleepiness():0;
+            const close=Math.max(heal?.blink || 0, sleepy*sleepy*(3-2*sleepy), routeEffects.napping?0:this.speedSquint*(1-(currentFreezeFactor||0)));
+            // Веки движутся внутри контура глаза.
+            ctx.translate(5.2,-4);
+            ctx.scale(eyeS*(1-.12*close),eyeS*(1-.16*close));
+            ctx.translate(-5.2,4);
+            ctx.fillStyle = ink;
+            ctx.beginPath(); ctx.arc(5.2, -4.0, 7.8, 0, Math.PI * 2); ctx.fill();
 
-        ctx.fillStyle = '#FFF8E1';
-        ctx.beginPath(); ctx.arc(5.2, -4.0, 6.7, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = '#FFF8E1';
+            ctx.beginPath(); ctx.arc(5.2, -4.0, 6.7, 0, Math.PI * 2); ctx.fill();
 
-        // Опьянение: зрачок вместе с бликами двигается по орбите внутри белка
-        const eyeAng = frame * DRUNK_EYE_ORBIT_SPEED + tutorialDrunkEyePhase;
-        // При ускорении зрачок смотрит строго вперёд (по горизонтали экрана), даже когда сова наклонена вниз/вверх:
-        // его цель задаётся в мировых координатах и пересчитывается обратно в систему совы
-        const gazeT = (this.rotation || 0) + (this.lean || 0), gb = (this.boostK || 0) * (1 - (currentFreezeFactor || 0));
-        const cgT = Math.cos(-gazeT), sgT = Math.sin(-gazeT);
-        const tgtX = 1.4 + 0.7 * gb, tgtY = 0.0;                // мировая цель: ровно на уровне центра белка и чуть правее — взгляд вперёд, с запасом от контура (не сливается с краем)
-        const locX = (1 - gb) * 1.4 + gb * (cgT * tgtX - sgT * tgtY);
-        const locY = (1 - gb) * -0.2 + gb * (sgT * tgtX + cgT * tgtY);
-        // Зрачок вращается по орбите только при опьянении (в том числе и замёрзшей пьяной сове); просто замёрзшая — глаз неподвижен
-        const orbitK = currentDrunkFactor;
-        const eyeDx = (Math.cos(eyeAng) * 1.6 - 1.4) * orbitK + (locX - 1.4);
-        const eyeDy = (Math.sin(eyeAng) * 1.6 + 0.2) * orbitK + (locY + 0.2);
-        // Переедание: чуть-чуть увеличивается только чёрный зрачок с бликами («глаза навыкате»)
-        const eyeK = gameActive && routeEffects.startled ? 1.17 : 1;
-        const pcx = 6.6 + eyeDx, pcy = -4.2 + eyeDy + (routeEffects.landing?1.45:0);
-        ctx.translate(pcx, pcy); ctx.scale(eyeK, eyeK); ctx.translate(-pcx, -pcy);
-        ctx.fillStyle = '#150226';
-        ctx.beginPath(); ctx.arc(6.6 + eyeDx, -4.2 + eyeDy, 3.7, 0, Math.PI * 2); ctx.fill();
+            // Опьянение: зрачок вместе с бликами двигается по орбите внутри белка
+            const eyeAng = frame * DRUNK_EYE_ORBIT_SPEED + tutorialDrunkEyePhase;
+            // При ускорении зрачок смотрит строго вперёд (по горизонтали экрана), даже когда сова наклонена вниз/вверх:
+            // его цель задаётся в мировых координатах и пересчитывается обратно в систему совы
+            const gazeT = (this.rotation || 0) + (this.lean || 0), gb = (this.boostK || 0) * (1 - (currentFreezeFactor || 0));
+            const cgT = Math.cos(-gazeT), sgT = Math.sin(-gazeT);
+            const tgtX = 1.4 + 0.7 * gb, tgtY = 0.0;                // мировая цель: ровно на уровне центра белка и чуть правее — взгляд вперёд, с запасом от контура (не сливается с краем)
+            const locX = (1 - gb) * 1.4 + gb * (cgT * tgtX - sgT * tgtY);
+            const locY = (1 - gb) * -0.2 + gb * (sgT * tgtX + cgT * tgtY);
+            // Зрачок вращается по орбите только при опьянении (в том числе и замёрзшей пьяной сове); просто замёрзшая — глаз неподвижен
+            const orbitK = currentDrunkFactor;
+            const eyeDx = (Math.cos(eyeAng) * 1.6 - 1.4) * orbitK + (locX - 1.4);
+            const eyeDy = (Math.sin(eyeAng) * 1.6 + 0.2) * orbitK + (locY + 0.2);
+            // Переедание: чуть-чуть увеличивается только чёрный зрачок с бликами («глаза навыкате»)
+            const eyeK = gameActive && routeEffects.startled ? 1.17 : 1;
+            const pcx = 6.6 + eyeDx, pcy = -4.2 + eyeDy + (routeEffects.landing?1.45:0);
+            ctx.translate(pcx, pcy); ctx.scale(eyeK, eyeK); ctx.translate(-pcx, -pcy);
+            ctx.fillStyle = '#150226';
+            ctx.beginPath(); ctx.arc(6.6 + eyeDx, -4.2 + eyeDy, 3.7, 0, Math.PI * 2); ctx.fill();
 
-        ctx.fillStyle = '#FFFFFF';
-        ctx.beginPath(); ctx.arc(5.6 + eyeDx, -5.6 + eyeDy, 1.3, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(8.0 + eyeDx, -3.2 + eyeDy, 0.75, 0, Math.PI * 2); ctx.fill();
-        if(gameActive)routeEffects.spiral(5.2,-4);
-        ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
-        if(close>0){
-            ctx.save();ctx.translate(5.2,-4);
-            ctx.beginPath();ctx.arc(0,0,6.72,0,2*Math.PI);ctx.clip();
-            // Верхнее веко опускается первым, нижнее догоняет его перед закрытием.
-            const top=-7.6+8.25*close, bottom=7.6-7.05*close*close;
-            // Свет сверху и тёмная нижняя кромка повторяют оперение.
-            const lid=ctx.createRadialGradient(-2,-6,1,-2,-6,14);
-            lid.addColorStop(0,'#A261FF');lid.addColorStop(.54,'#8036ED');lid.addColorStop(1,'#5316A8');
-            ctx.fillStyle=lid;
-            ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(-7,top);
-            ctx.lineTo(7,top);ctx.lineTo(7,-8);ctx.fill();
-            ctx.beginPath();ctx.moveTo(-7,8);ctx.lineTo(-7,bottom);
-            ctx.lineTo(7,bottom);ctx.lineTo(7,8);ctx.fill();
-            ctx.save();ctx.beginPath();ctx.rect(-7,-8,14,8+top);ctx.clip();
-            ctx.beginPath();ctx.arc(0,0,5.85,3.76,4.63);
-            ctx.strokeStyle='#EBD7FFBD';ctx.lineCap='round';ctx.lineWidth=1;ctx.stroke();
-            ctx.restore();
-            ctx.lineWidth=1.05;ctx.strokeStyle=ink;
-            ctx.beginPath();ctx.moveTo(-7,top);ctx.lineTo(7,top);ctx.stroke();
-            ctx.restore();
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath(); ctx.arc(5.6 + eyeDx, -5.6 + eyeDy, 1.3, 0, Math.PI * 2); ctx.fill();
+            ctx.beginPath(); ctx.arc(8.0 + eyeDx, -3.2 + eyeDy, 0.75, 0, Math.PI * 2); ctx.fill();
+            if(gameActive)routeEffects.spiral(5.2,-4);
+            ctx.translate(pcx, pcy); ctx.scale(1 / eyeK, 1 / eyeK); ctx.translate(-pcx, -pcy); // конец увеличенного зрачка
+            if(close>0){
+                ctx.save();ctx.translate(5.2,-4);
+                ctx.beginPath();ctx.arc(0,0,6.72,0,2*Math.PI);ctx.clip();
+                // Верхнее веко опускается первым, нижнее догоняет его перед закрытием.
+                const top=-7.6+8.25*close, bottom=7.6-7.05*close*close;
+                // Свет сверху и тёмная нижняя кромка повторяют оперение.
+                const lid=ctx.createRadialGradient(-2,-6,1,-2,-6,14);
+                lid.addColorStop(0,'#A261FF');lid.addColorStop(.54,'#8036ED');lid.addColorStop(1,'#5316A8');
+                ctx.fillStyle=lid;
+                ctx.beginPath();ctx.moveTo(-7,-8);ctx.lineTo(-7,top);
+                ctx.lineTo(7,top);ctx.lineTo(7,-8);ctx.fill();
+                ctx.beginPath();ctx.moveTo(-7,8);ctx.lineTo(-7,bottom);
+                ctx.lineTo(7,bottom);ctx.lineTo(7,8);ctx.fill();
+                ctx.save();ctx.beginPath();ctx.rect(-7,-8,14,8+top);ctx.clip();
+                ctx.beginPath();ctx.arc(0,0,5.85,3.76,4.63);
+                ctx.strokeStyle='#EBD7FFBD';ctx.lineCap='round';ctx.lineWidth=1;ctx.stroke();
+                ctx.restore();
+                ctx.lineWidth=1.05;ctx.strokeStyle=ink;
+                ctx.beginPath();ctx.moveTo(-7,top);ctx.lineTo(7,top);ctx.stroke();
+                ctx.restore();
+            }
         }
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.

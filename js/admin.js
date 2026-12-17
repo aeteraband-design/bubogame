@@ -205,6 +205,10 @@
                 <button type="button" data-g="maps" aria-live="polite">
                     <i class="fa-solid fa-map"></i><span></span><b></b>
                 </button>
+                <button type="button" data-g="figures" aria-live="polite">
+                    <i class="fa-solid fa-gem"></i><span></span><b></b>
+                </button>
+                <p class="adm-figure-error" role="alert" hidden>Не удалось открыть фигурки. Попробуй ещё раз.</p>
                 <p class="adm-map-error" role="alert" hidden>Не удалось сохранить доступ к картам. Попробуй ещё раз.</p>
             </div>
                 <div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
@@ -229,6 +233,15 @@
             maps.querySelector('i').className = 'fa-solid ' + (allOpen ? 'fa-check' : 'fa-map');
             maps.querySelector('span').textContent = allOpen ? 'Все карты открыты' : 'Открыть все карты';
             maps.querySelector('b').textContent = (route.unlocked + 1) + ' из ' + CITIES.length;
+        }
+        const figures = body.querySelector('[data-g="figures"]');
+        if (figures) {
+            const total = FLIGHT_TOPICS.length;
+            const count = previewAllFigures() ? total : FLIGHT_TOPICS.filter(id => relicCount(route.flights[id]) >= CRYSTAL_GOAL).length;
+            figures.disabled = count === total;
+            figures.querySelector('i').className = 'fa-solid ' + (figures.disabled ? 'fa-check' : 'fa-gem');
+            figures.querySelector('span').textContent = figures.disabled ? 'Все фигурки открыты' : 'Открыть все фигурки';
+            figures.querySelector('b').textContent = count + ' из ' + total;
         }
         const stats = body.querySelector('.adm-stats');
         if (stats) stats.innerHTML = [['Монеты', pfFmt(coinsGet())],['Уровень', PG.lvl],['Вращения',rouletteSpins]]
@@ -297,12 +310,12 @@
         try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку
         try { if (typeof coinsSet === 'function') coinsSet(0); } catch (er) {}
-        try { ['bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
+        try { [FIGURE_PREVIEW_KEY, 'bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
         try { if (typeof quizMenuBadge === 'function') quizMenuBadge(); } catch (er) {}
         try { if (typeof profResetProgress === 'function') profResetProgress(); } catch (er) {}   // уровень совы, навыки, статистика и запас — с нуля
         try { if (typeof quizResetSeen === 'function') quizResetSeen(); } catch (er) {}
         try { rouletteSpins = 0; if (typeof rwUpdateUI === 'function') rwUpdateUI(); } catch (er) {}
-        try { StorageManager.save(); updateHUDAll(); updateMenuVisibility(); } catch (er) {}
+        try { StorageManager.save(); updateHUDAll(); updateMenuVisibility(); renderStats(); } catch (er) {}
     }
     function admResetCfg() { try { window.applyAdminConfig(ADMIN_DEFAULTS); renderBody(); } catch (er) {} }
     function admTwoTap(id, label, run) {
@@ -334,7 +347,7 @@
         let fresh = false;
         try {
             const d = typeof quizDay === 'function' ? quizDay() : { ids: [] };
-            fresh = !route.unlocked && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !d.ids.length && !d.cur && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
+            fresh = !previewAllFigures() && !route.unlocked && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !d.ids.length && !d.cur && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
         } catch (er) {}
         ab.disabled = fresh;
         ab.style.opacity = fresh ? '.4' : ''; ab.style.pointerEvents = fresh ? 'none' : ''; ab.style.filter = fresh ? 'saturate(.4)' : '';
@@ -352,6 +365,10 @@
             if (!saved) route.unlocked = previous;
             else StorageManager.saveRemote();
             body.querySelector('.adm-map-error').hidden = saved;
+        } else if (b.dataset.g === 'figures') {
+            if (gameActive || tutorialSession || b.disabled) return;
+            try { BuboStorage.setItem(FIGURE_PREVIEW_KEY, '1'); } catch {}
+            body.querySelector('.adm-figure-error').hidden = previewAllFigures();
         } else if (b.dataset.g === 'lvl') profAdminLevel();
         else if (b.dataset.g === 'coins') { coinsAdd(1000); pfPlateCoins(); }
         else if (b.dataset.g === 'spin1' || b.dataset.g === 'spin5') {

@@ -83,16 +83,8 @@ function drawParticleList(list) {
             ctx.globalAlpha = Math.max(0, pt.alpha);
             ctx.translate(pt.x, pt.y);
             ctx.rotate(pt.angle || 0);
-            ctx.fillStyle = pt.color;
-            ctx.beginPath();
-            ctx.ellipse(0, 0, pt.size, pt.size * 0.35, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
-            ctx.lineWidth = 0.8;
-            ctx.beginPath();
-            ctx.moveTo(-pt.size, 0);
-            ctx.lineTo(pt.size, 0);
-            ctx.stroke();
+            ctx.scale(pt.size / 17, pt.size / 17);
+            lastHeartArt.drawFeather(ctx, pt.tone);
             ctx.restore();
         } else if (pt.isStar) {
             drawSparkleStar(pt.x, pt.y, 4, pt.size, pt.size * 0.28, pt.color, pt.alpha);
@@ -573,6 +565,7 @@ function initMenuScenery() {
 }
 
 function startOrResumeFlight(briefedTopic=null) {
+    medals.sync(true);
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
     if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
     if (!tutorialSession && goldChoice(()=>startOrResumeFlight(briefedTopic))) return;
@@ -621,6 +614,7 @@ function startOrResumeFlight(briefedTopic=null) {
     if (lives <= 0) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
+        lastHeartArt.reset();
         flightCoinBalance = 0;
         flightStartingCoins = coinsGet();
         // новый полёт (не продолжение паузы): сова сухая, без льда; эффекты труб прошлого полёта не продолжаются
@@ -690,6 +684,7 @@ function snapProgressVisuals() {
 }
 
 function resetTopicRun(flight) {
+    delete flight.medalRun;
     delete flight.relicLuck;
     Object.assign(flight, {question:0, mushroomCount:0, nextMushroom:5, fireworksTour:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});
 }

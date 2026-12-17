@@ -150,6 +150,7 @@ function loadRoute(data) {
             const bits=Math.max(0,f.relics|0);
             next.relics=f.crystalVersion===1 ? bits&1023 : (bits&127)===127 ? 1023 : bits&127;
             next.oldWins=legacy ? next.wins : Math.min(next.wins,Math.max(0,f.oldWins|0));
+            if (f.medalRun && typeof f.medalRun==='object' && !Array.isArray(f.medalRun)) next.medalRun=f.medalRun;
             next.run=[1,2,3].includes(f.run)?f.run:3;
             const points=f.points && {...f.points};
             if(!current && points){
@@ -223,6 +224,7 @@ function cityMarkDamage(lostAttempt=false) {
     if (tutorialSession || route.pending || hasWonGame) return;
     const f=topicFlight();
     FlightScore.hit();
+    medals.damage(lostAttempt);
     f.run=Math.min(f.run,lostAttempt?1:2);
 }
 function cityFinish() {
@@ -238,6 +240,7 @@ function cityFinish() {
     city.best=Math.max(city.best,stars);
     // Финиш сразу открывает карту. Вращение списывается только при запуске рулетки.
     unlockAfterFinish(CITIES[route.current].id);
+    medals.finish(f);
     const g=goldMonth();
     const id=selectedTopic(), first=!g.topics.includes(id);
     if (first) g.topics.push(id);

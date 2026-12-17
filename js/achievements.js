@@ -8,13 +8,9 @@ const pfAwards = (() => {
     let rollover;
 
     function goals() {
-        const profile = pfGet(), record = pfLoad(key, {});
+        const record = pfLoad(key, {});
         const today = pfTodayXp(), quiz = quizDay();
         const rounds = Number(quiz.start > 0) + Number(qzBatchDone(quiz));
-        const best = Math.max(...FLIGHT_TOPICS.map(id => route.flights[id].best));
-        const bestCity = CITIES.map(({topics}) => ({count:topics.filter(topicAvailable).length, target:topics.length}))
-            .sort((a, b) => b.count / b.target - a.count / a.target)[0];
-        const maps = route.records.filter(r => r.best > 0).length;
         const topics = Object.values(today.byTopic || {});
         const right = quiz.res.reduce((a,b)=>a+b,0);
         const chain = Math.max(...quiz.res.join('').split('0').map(x=>x.length));
@@ -56,28 +52,14 @@ const pfAwards = (() => {
                 ['Сокровища','Подбери 6 монетных значков и заверши подход',Math.min(6,today.pickups||0)+Number(rounds>0),7]
             ])
         ];
-        // Условие и право на предмет одни и те же здесь и в гардеробе.
-        function look(item) {
-            return {id:item.id, item, count:PS[item.goal], target:item.count, claimed:ownsLook(profile, item)};
-        }
-        const career = [
-            {...look(LOOKS.plumage.find(it => it.id === 'dawn')), icon:'fa-feather', color:'#FF9775', title:'Оперение «Заря»', text:'Впервые пройди тему'},
-            {id:'perfect', icon:'fa-star', color:'#FFC359', title:'Звёздный полёт', text:'Получи 3 звезды за одну тему', count:best, target:3, coins:20},
-            {id:'city', icon:'fa-layer-group', color:'#C69AFF', title:'Знаток карты', text:'Открой все темы на одной карте', ...bestCity, coins:30},
-            {...look(LOOKS.glasses.find(it => it.id === 'scholar')), icon:'fa-glasses', color:'#77E7D7', title:'Очки «Знаток»', text:'Ответь верно на 100 вопросов'},
-            {id:'route', icon:'fa-route', color:'#5DD9FF', title:'Ночной маршрут', text:'Пройди все карты', count:maps, target:CITIES.length, coins:50},
-            {id:'expert', icon:'fa-brain', color:'#F099DB', title:'Эрудит', text:'Ответь верно на 300 вопросов', count:PS.qzOk, target:300, coins:40}
-        ];
         for (const goal of daily) goal.claimed = record.day === today.day && !!record.daily?.includes(goal.id);
-        for (const goal of career) if (!goal.item) goal.claimed = !!record.career?.includes(goal.id);
-        return {daily, career, day:today.day, record};
+        return {daily, day:today.day, record};
     }
     const ready = g => !g.claimed && g.count >= g.target;
     const noticeKey = 'bubo_award_notice';
     function available() {
-        const {daily, career, day} = goals();
-        return [...daily.filter(ready).map(g => ({...g, tag:day + '/' + g.id})),
-            ...career.filter(ready).map(g => ({...g, tag:g.id}))];
+        const {daily, day} = goals();
+        return daily.filter(ready).map(g => ({...g, tag:day + '/' + g.id}));
     }
     function pending() { return available().length; }
     function notice() {
@@ -97,16 +79,12 @@ const pfAwards = (() => {
 
     // Перечитываем прогресс после получения блокировки, в том числе при двух открытых вкладках.
     function claim(section, id, day) {
+        if (section !== 'daily') return;
         const state = goals(), goal = state[section].find(g => g.id === id);
         const profile = pfGet();
-        if (!profile || !goal || !ready(goal) || tutorialSession || section === 'daily' && state.day !== day) return;
-        if (goal.item) {
-            receiveClothes(profile,[goal.id]);
-            BuboStorage.setItem(PF_KEY, JSON.stringify(profile));
-            return '«' + goal.item.name + '» в гардеробе';
-        }
+        if (!profile || !goal || !ready(goal) || tutorialSession || state.day !== day) return;
         const record = state.record;
-        if (section === 'daily' && record.day !== day) {
+        if (record.day !== day) {
             record.day = day;
             record.daily = [];
         }
@@ -129,7 +107,7 @@ const pfAwards = (() => {
     function card(g) {
         const count = g.claimed ? g.target : Math.min(g.count, g.target);
         const progress = count / g.target * 100;
-        const reward = g.item ? '<i class="fa-solid fa-shirt"></i> Облик' : `<i class="fa-solid fa-coins" aria-label="монет"></i> +${g.coins}`;
+        const reward = `<i class="fa-solid fa-coins" aria-label="монет"></i> +${g.coins}`;
         const take = ready(g) ? `<button type="button" data-claim="${g.id}" aria-label="Забрать награду за «${g.title}»">Забрать</button>` : '';
         return `<div data-goal="${g.id}" class="goal-card${g.claimed ? ' done' : ''}" style="--ink:${g.color}">
             <span class="goal-icon"><i class="fa-solid ${g.icon}"></i></span>
@@ -141,7 +119,7 @@ const pfAwards = (() => {
     }
     function render(pane, section) {
         const state = goals();
-        if (!section) section = !state.daily.some(ready) && state.career.some(ready) ? 'career' : 'daily';
+        if (!section) section = 'daily';
         const nav = sections.map(([id, icon, name]) => {
             const dot = state[id]?.some(ready) ? '<b aria-label="Есть награды"></b>' : '';
             return `<button type="button" class="ru-tab" style="--c:#ffd58b" data-goals="${id}" aria-pressed="${section === id}"><i class="fa-solid ${icon}"></i>${name}${dot}</button>`;
@@ -166,15 +144,14 @@ const pfAwards = (() => {
                 render(pane, section);
             }
         }, midnight.getTime() - Date.now() + 50);
-        const daily = section === 'daily', list = state[section];
+        const daily = section === 'daily', list = state.daily;
         const total = list.filter(g => g.claimed || ready(g)).length;
-        const note = daily
-            ? (list.every(g => g.claimed) ? 'Все награды получены. Новые испытания в полночь.' : 'Забери награды до полуночи.')
-            : 'Награда за каждое достижение выдаётся один раз. Облик можно надеть в гардеробе.';
+        const note = list.every(g => g.claimed) ? 'Все награды получены. Новые испытания в полночь.' : 'Забери награды до полуночи.';
         if (!daily) body.classList.add('goals-career');
-        body.innerHTML = `<div class="goals-heading">${daily ? 'Сегодня' : 'За всё время'}<b>${total} из ${list.length}</b></div>
+        body.innerHTML = daily ? `<div class="goals-heading">Сегодня<b>${total} из ${list.length}</b></div>
             ${list.map(card).join('')}
-            <div class="pf-note"><i class="fa-solid fa-circle-info"></i><span>${note}</span></div>`;
+            <div class="pf-note"><i class="fa-solid fa-circle-info"></i><span>${note}</span></div>` : medals.list();
+        medals.scroll(pane.closest("#pfWin"), !daily);
         body.onclick = async e => {
             const button = e.target.closest('[data-claim]');
             if (!button || button.disabled) return;
@@ -188,10 +165,10 @@ const pfAwards = (() => {
             }
             if (message) pfFeedback(true);
             if (!body.isConnected) return;
-            const scroll = pane.closest('#pfWin').scrollTop;
+            const scroll = pane.closest('.med-roll,#pfWin').scrollTop;
             pfRenderTabs();
             render(pane, section);
-            pane.closest('#pfWin').scrollTop = scroll;
+            pane.closest('.med-roll,#pfWin').scrollTop = scroll;
             // Результат появляется точно в ячейке нажатой кнопки и уходит вместе с ней.
             const prize = pane.querySelector(`[data-goal="${button.dataset.claim}"] .goal-prize`);
             if (error) {

@@ -1,0 +1,49 @@
+@keyframes medalGlint{0%,100%{opacity:.55;transform:scale(.76) rotate(-7deg)}33%{opacity:1;transform:scale(1.09) rotate(6deg)}60%{opacity:.62;transform:scale(.82) rotate(-2deg)}} :is(.med,.medal-cue) .spark{animation:medalGlint 3.6s ease-in-out var(--delay) infinite}
+.med:not(.open) .spark{animation:none;opacity:.5}
+.med{display:flex;align-items:center;gap:13px;padding:14px;border-radius:16px;background:linear-gradient(112deg,color-mix(in srgb,var(--co) 12%,#231539),#201430);border:1px solid color-mix(in srgb,var(--co) 28%,#302048);font:600 12px/1.35 Onest;color:#e3daf5;text-align:left;flex:none}
+.med svg{width:52px;height:52px;flex:none;display:block}
+.med strong{display:block;color:white;font:850 15px/1.2 Onest;margin-bottom:4px}
+.med>div{flex:1}
+.med i{font-size:15px;color:#75efbf;margin-right:2px}
+.med:not(.open) svg{filter:grayscale(1);opacity:.69}
+.med .meter{display:flex;align-items:center;gap:9px;color:var(--co);font-weight:800;margin-top:5px;font-size:11px}
+.med .meter span{height:5px;border-radius:5px;background:#ffffff20;flex:1;overflow:hidden}
+.med .meter span:before{content:'';display:block;width:var(--pct);height:100%;background:var(--co);border-radius:8px}
+
+#pfWin.medals-view{overflow:hidden!important;padding:0!important;gap:0;--sbW:0px!important}
+#pfWin.medals-view .med-roll{position:relative;min-height:0;flex:1;display:flex;flex-direction:column;gap:14px;overflow:auto;scrollbar-width:none;overscroll-behavior:contain;padding:18px var(--pf-inset) 61px;mask-image:linear-gradient(transparent,#000 var(--top,0px),#000 calc(100% - var(--bottom,32px)),transparent calc(100% - var(--clear,0px)))}
+.med-roll>*{flex-shrink:0}
+#pfWin.medals-view .ru-nav,#pfWin.medals-view .goals-nav{position:relative!important;top:auto!important}
+#pfWin.medals-view .pf-foot{position:relative!important;inset:auto!important;margin:10px var(--pf-inset) 18px!important;padding:0!important}
+#pfWin.medals-view .pf-foot:before,#pfWin.medals-view .pf-foot:after{display:none!important}
+#pfWin.medals-view .med-up{position:absolute;bottom:76px;left:50%;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;padding:0;cursor:pointer;background:#a971ed10;border:1px solid #bc86ff40;color:#ce9fff91;opacity:0;pointer-events:none;transform:translate(-50%,6px);transition:opacity .18s,transform .18s;z-index:10}
+#pfWin.medals-view .med-up.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#pfWin.medals-view .med-up:active{transform:translate(-50%,0) scale(.93)}
+#pfWin.medals-view .med-up:before{content:"";position:absolute;inset:-5px}#pfWin.medals-view .med-up:is(:focus-visible,:hover){color:#dfc4ff;background:#a971ed26}
+.med>div,.med strong{min-width:0;text-wrap:pretty;overflow-wrap:anywhere}
+.medal-cue{
+    position:absolute;left:50%;bottom:149px;transform:translateX(-50%);z-index:110;
+    display:flex;align-items:center;gap:12px;width:max-content;max-width:calc(100% - 32px);
+    padding:10px 16px 10px 10px;border-radius:18px;pointer-events:none;
+    border:1px solid color-mix(in srgb,var(--medal-accent) 78%,var(--map-surface,#291443));
+    background:linear-gradient(112deg,color-mix(in srgb,var(--map-surface,#291443) 86%,var(--medal-accent)),var(--map-deep,#1e0933) 85%);
+    box-shadow:0 0 22px color-mix(in srgb,var(--medal-accent) 34%,transparent),0 4px 10px #0003;
+    text-align:left;animation:medalCue 3s ease both
+}
+#gameContainer:has(>.medal-cue) #flightCue.visible{bottom:calc(100% + 94px)}
+.medal-cue svg{flex:none;width:44px;height:44px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--medal-accent) 35%,transparent))}
+.medal-cue>div{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
+.medal-cue strong{
+    min-width:0;white-space:normal;text-wrap-style:pretty;font:900 15px/1.26 Onest,sans-serif;letter-spacing:.015em;text-transform:uppercase;
+    background:linear-gradient(90deg,var(--medal-title),color-mix(in srgb,var(--medal-title) 23%,white));
+    background-clip:text;color:transparent;text-shadow:none
+}
+.medal-cue span{color:var(--map-text,#e1d2ff);font:750 12px/1.3 Onest,sans-serif;text-shadow:0 2px 4px #0e0225}
+@media(max-width:359px){
+    .medal-cue{padding:9px 12px 9px 9px;gap:9px}
+    .medal-cue svg{width:40px;height:40px}
+}
+@keyframes medalCue{0%,100%{opacity:0;translate:0 5px}10%,90%{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:reduce){.medal-cue,:is(.med,.medal-cue) .spark{animation:none}}
+@media(max-width:379px){.medal-cue{bottom:138px}}
+@media(max-width:339px){.medal-cue{bottom:130px}}

@@ -10,8 +10,8 @@
     zoom: var(--menu-zoom, 1); height: calc((100dvh - 24px) / var(--menu-zoom, 1)); max-height: calc((100dvh - 24px) / var(--menu-zoom, 1));
     background: linear-gradient(180deg, rgba(36, 10, 66, 0.97), rgba(24, 6, 46, 0.97)); border: 1px solid rgba(254, 118, 0, 0.4); box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55); }
 #adminModal .adm-head { display: flex; align-items: center; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid rgba(120, 44, 233, 0.3); flex: 0 0 auto; }
-#adminModal .adm-title { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; font-size: 13px; }
-#adminModal .adm-title i { color: #FE7600; }
+#adminModal .adm-title { display: flex; align-items: center; gap: 8px; color: #fff; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; font-size: 16px; }
+#adminModal .adm-title i { color: #FE7600; font-size: 19px; }
 #adminModal .adm-title span, #adminModal .adm-tab span, #adminModal .adm-btn span { font-weight: inherit !important; }   /* общий стиль делал текст в span тонким — берём жирность от родителя */
 #adminModal .adm-x { width: 32px; height: 32px; border-radius: 10px; border: 0; background: rgba(120, 44, 233, 0.3); color: #e9d5ff; display: flex; align-items: center; justify-content: center; font-size: 15px; }
 #adminModal .adm-x:active { background: rgba(120, 44, 233, 0.6); }
@@ -107,13 +107,13 @@
 #adminModal .adm-stats div:first-child b,#adminModal [data-g=coins] i{color:#ffd054}
 #adminModal .adm-actions button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:39px;border:1px solid #7443b6;background:#361460;color:white;border-radius:12px;font:800 12px Onest,sans-serif}
 #adminModal .adm-actions button:active,#adminModal #admReset[aria-expanded=true]{background:#67349c}
-#adminModal .adm-actions [data-g=maps]{grid-column:1/-1;padding:0 10px;gap:8px}
-#adminModal [data-g=maps] span{flex:1;text-align:left;font-weight:800}
-#adminModal [data-g=maps] i{color:#d8baff}
-#adminModal [data-g=maps] b{color:#eadcff;font:800 12px/1 Onest,sans-serif}
-#adminModal [data-g=maps]:disabled{opacity:1;background:#15343d;border-color:#38897e;color:#a6f9dc}
-#adminModal [data-g=maps]:disabled :is(i,b){color:inherit}
-#adminModal .adm-map-error{grid-column:1/-1;color:#ffbecf;text-align:center;font:700 12px/1.35 Onest,sans-serif}
+#adminModal .adm-actions :is([data-g=maps],[data-g=figures]){grid-column:1/-1;padding:0 10px;gap:8px}
+#adminModal :is([data-g=maps],[data-g=figures]) span{flex:1;text-align:left;font-weight:800}
+#adminModal :is([data-g=maps],[data-g=figures]) i{color:#d8baff}
+#adminModal :is([data-g=maps],[data-g=figures]) b{color:#eadcff;font:800 12px/1 Onest,sans-serif}
+#adminModal :is([data-g=maps],[data-g=figures]):disabled{opacity:1;background:#15343d;border-color:#38897e;color:#a6f9dc}
+#adminModal :is([data-g=maps],[data-g=figures]):disabled :is(i,b){color:inherit}
+#adminModal :is(.adm-map-error,.adm-figure-error){grid-column:1/-1;color:#ffbecf;text-align:center;font:700 12px/1.35 Onest,sans-serif}
 #adminModal .adm-actions [data-g=out]{grid-column:1/-1;background:transparent;color:#d6b7ff;border-color:#70449a80}
 #adminModal .adm-resets button{font-size:10px;letter-spacing:0}
 #adminModal .adm-prev,#adminModal .adm-effs,#adminModal .adm-prev-reset{flex-shrink:0}
@@ -149,6 +149,10 @@
 #adminModal .adm-chk:last-child{grid-column:1/-1;justify-content:center}
 #adminModal .adm-prev-reset{margin-top:2px}
 @media(max-height:700px){
+    #adminModal #admBody:has([data-g=figures]){gap:5px}
+    #adminModal #admBody:has([data-g=figures]) .adm-row{padding-block:5px}
+    #adminModal .adm-stats{padding-block:6px}
+    #adminModal .adm-actions{row-gap:5px}
     #adminModal .adm-chk{padding-block:6px}
     #adminModal .adm-effs{gap:4px}
 }

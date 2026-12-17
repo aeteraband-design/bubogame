@@ -90,7 +90,7 @@ function createRouteEffects(preview=false){
        // Сова притормаживает крыльями и подбирает лапки перед касанием.
        owl.rotation=n.tilt*(1-settle)+.13*sin(PI*u);
        owl.wing=n.wing*(1-settle)+.48*sin(PI*u)**2*(.68+.32*cos(4*PI*u));
-       if(u===1){n.step='sleep';n.elapsed=0;reading=!pfGet()?.hazardsSeen?.orchidSleep}
+       if(u===1){if(!preview)medals.add(33);n.step='sleep';n.elapsed=0;reading=!pfGet()?.hazardsSeen?.orchidSleep}
     }else if(n.step==='sleep'){
        n.wait=Math.max(0,n.wait-dt);
        if(!n.wait)n.count=0;
@@ -119,7 +119,7 @@ function createRouteEffects(preview=false){
     }
     dismissHint('orchidSleep');
     nap.wait=30;nap.count++;Haptics.flap();
-    if(nap.count===3){nap.step='rise';nap.elapsed=0;nap.lid=drowsy;nap.y=owl.y;nap.tilt=owl.rotation;nap.wing=owl.wing;reading=false;hideIceHint()}
+    if(nap.count===3){if(!preview && nap.elapsed<=180)medals.add(34);nap.step='rise';nap.elapsed=0;nap.lid=drowsy;nap.y=owl.y;nap.tilt=owl.rotation;nap.wing=owl.wing;reading=false;hideIceHint()}
     return true;
  }
  function tapRing(t,around=false){
@@ -217,6 +217,7 @@ function createRouteEffects(preview=false){
     orbitShield=shieldTime>0?1:Math.max(0,orbitShield-dt/14);
     while(stings<attacks.length && total-left>=attacks[stings].at){
        sting(elapsedBefore);
+       if(!preview && !gameActive)return;
        if(!preview){routeScore.accent(AudioFX,id,attacks[stings-1].blocked,bites);Haptics.flap()}
     }
  }
@@ -237,8 +238,9 @@ function createRouteEffects(preview=false){
     if(preview)return;
     owl.vy+=bite.dir*stingForce;
     // Только реальные укусы текущего роя. Остаток не переносится на следующий улей.
-    if(bites%5===0&&!master()&&lives>.5){
-       lives=Math.max(.5,lives-.5);cityMarkDamage();
+    if(bites%5===0&&!master()){
+       if(lives<=.5){handleRunFailure('Сову ужалили пчёлы');return}
+       lives-=.5;cityMarkDamage();
        spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack',null,'Укусы пчёл');
        updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
     }
@@ -264,6 +266,7 @@ function createRouteEffects(preview=false){
     if(map===4&&shazamBusy())return;
     const effect=map===3&&!origin?4:map===4?6:map;
     prepare(effect,undefined,origin?.swarm);
+    if(!preview)medals.effect(id);
     hiveOrigin=id===3?origin:null;
     if(id===6&&!preview)source=pipes.find(p=>Math.abs(p.x+p.width/2-owl.x)<65);
     if(id===2){
@@ -400,6 +403,7 @@ function createRouteEffects(preview=false){
     clearHeartbeat();
     Haptics.flap();AudioFX.playIceChip();strike(p.x,p.y);
     if(!taps){
+       if(!preview)medals.add(27);
        spawnIceBurst('thaw');AudioFX.playFreezeEnd();
        finish();
     }else{
@@ -457,7 +461,7 @@ function createRouteEffects(preview=false){
        drowsy+=(lid-drowsy)*(1-Math.exp(-dt/4));
     }
     advanceSwarm(elapsed,dt);
-    if(!left)finish();
+    if(id && !left)finish();
  }
  // Оцениваем именно следующий предмет: две половинки еды дают порцию.
  function warningStage(type){
@@ -604,7 +608,7 @@ function createRouteEffects(preview=false){
     if(id===6){reset();return}
     if(id===1||id===4||id===5){fading=24;return}
     const bees=[];
-    if(active()===3)swarm(bees);
+    if(active()===3){if(!preview)medals.add(32);swarm(bees);}
     reset();
     fleeing=bees;
  }

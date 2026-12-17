@@ -5,6 +5,12 @@ function relicCount(f) {
     for(let bits=f?.relics & CRYSTAL_MASK;bits;bits&=bits-1) count++;
     return count;
 }
+// Только для просмотра. Подборы, финиш, лавка и награды читают настоящие биты.
+const FIGURE_PREVIEW_KEY = 'bubo_adm_figures';
+function previewAllFigures() {
+    try { return BuboStorage.getItem(FIGURE_PREVIEW_KEY) === '1'; }
+    catch { return false; }
+}
 function configureFlightIcons() {
     for(let i=0;i<CRYSTAL_GOAL;i++)
         CATEGORIES['relic'+i]={name:'Кристалл',faClass:'fa-gem',iconCode:'\uf3a5',color:'#66DDFF'};
@@ -91,7 +97,7 @@ function collectFlightExtra(it) {
     AudioFX.playThemeCollect();
     collected.relics|=bit;
     const full=collected.relics===CRYSTAL_MASK;
-    if (full) runHelp.seeker=false;
+    if (full) { runHelp.seeker=false;medals.sync(); }
     it.pendingFX={target:'relic',text:'',color:cat.color,icon:'fa-gem'};
     showRelicCue(it.type,relicCount(collected));
     updateCollectionHUD();

@@ -252,10 +252,11 @@ function crystalUpdate(speed, squeeze) {
         } else if (!gone && gameActive) {
             const d = Math.hypot(owl.x - c.x, owl.y - c.y);
             if (shieldTime > 0) {
-                if (d < owl.radius * 1.45 + rr * 0.5) { try { shieldBump(Math.atan2(c.y - owl.y, c.x - owl.x), 0.45); } catch (e) {} knock(5); }
+                if (d < owl.radius * 1.45 + rr * 0.5) { try { shieldBump(Math.atan2(c.y - owl.y, c.x - owl.x), 0.45); } catch (e) {} medals.add(21); knock(5); }
             } else if (invulnerableTime <= 0 && d < owl.radius * 0.85 + rr) {
                 crystalBurst(c.x, c.y, 9); gone = true;
                 crystalHit();
+                if (!gameActive) return; // При поражении crystalReset уже очистил весь массив.
             }
         }
         if (!gone && !gameActive && window.MENU_OBST) {   // главное меню: огненный шар отскакивает от логотипа
@@ -273,7 +274,7 @@ function crystalUpdate(speed, squeeze) {
 // попадание: огонь обжигает сову — минус пол-жизни
 function crystalHit() {
     try { AudioFX.playHit(); Haptics.hit(); } catch (e) {}
-    if (lives <= 1.0 + 1e-6) {
+    if (lives <= CRYSTAL.HIT_DMG) {
         lives = 0; updateLivesHUD();
         handleRunFailure('Сову обжёг огонь из трубы');
         return;
