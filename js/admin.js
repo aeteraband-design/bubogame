@@ -43,7 +43,7 @@
             rowDef('attempts', 'Попыток в начале', '', 'fa-rotate-right', '#FE7600', (n) => ruPlural(n, ['попытка', 'попытки', 'попыток'])),
             rowDef('maxLives', 'Макс. сердечек', '', 'fa-heart', '#EF4444', (n) => ruPlural(n, ['сердечко', 'сердечка', 'сердечек'])),
             rowDef('stormFreq', 'Частота гроз', '', 'fa-cloud-rain', '#93C5FD', (n) => ['редко', 'по умолчанию', 'часто', 'очень часто'][n] || ''),
-            rowDef('crystalFreq', 'Ночной город · эффекты труб', '', 'fa-fire', '#FF4A3D', (n) => ['1 / 2 / 3 за пары уровней', 'раз за уровень', '2 раза за уровень'][n] || ''),
+            rowDef('crystalFreq', 'Ночной город · эффекты труб', '', 'fa-fire', '#FF4A3D', (n) => ['по умолчанию', 'раз за уровень', '2 раза за уровень'][n] || ''),
         ]
     };
     let tab = 'game';
@@ -202,6 +202,15 @@
         let h = '';
         if (tab === 'game') {
             h += `<div class="adm-actions">
+                <label class="adm-row adm-goal">
+                    <i class="fa-solid fa-circle-question"></i>
+                    <span>Вопросов до финиша</span>
+                    <select aria-label="Вопросов до финиша" id="admGoal">
+                        ${Array.from({length:10},(_,i)=>(i+1)*10).map(n=>`<option ${n===FLIGHT_GOAL?'selected':''}>${n}</option>`).join('')}
+                    </select>
+                </label>
+                <div class="adm-goal-info">Для каждой цели свой прогресс. Выбери 100, чтобы вернуться в обычную игру.</div>
+                <button type="button" data-g="goal" hidden>Применить и перезапустить</button>
                 <button type="button" data-g="maps" aria-live="polite">
                     <i class="fa-solid fa-map"></i><span></span><b></b>
                 </button>
@@ -225,6 +234,9 @@
         if (tab === 'game') renderStats();
         tabsEl.closest('.adm-panel').scrollTop = 0;
     }
+    body.addEventListener('change', e => {
+        if (e.target.id==='admGoal') body.querySelector('[data-g=goal]').hidden = +e.target.value===FLIGHT_GOAL;
+    });
     function renderStats() {
         const maps = body.querySelector('[data-g="maps"]');
         if (maps) {
@@ -358,6 +370,16 @@
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-g]'); if (!b || tab !== 'game') return;
         if (BuboStorage.getItem(AUTH) !== '1') return;
+        if (b.dataset.g === 'goal') {
+            try {
+                if (!StorageManager.saveLocal()) throw new Error('save');
+                BuboStorage.switchGoal(+$('admGoal').value);
+                location.reload();
+            } catch {
+                body.querySelector('.adm-goal-info').textContent='Не удалось сохранить игру. Проверь свободное место.';
+            }
+            return;
+        }
         if (b.dataset.g === 'maps') {
             if (gameActive || tutorialSession || route.unlocked >= CITIES.length - 1) return;
             const previous = route.unlocked;

@@ -83,7 +83,7 @@ function syncCityMenu() {
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
     if(!hasWonGame && count===TOTAL_THEMES) {
         label.textContent='ЗАВЕРШИТЬ ТЕМУ';
-        sub.textContent='7 ТУРОВ · 100 ВОПРОСОВ';
+        sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ВОПРОСОВ`;
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';

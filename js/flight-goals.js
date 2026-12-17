@@ -29,7 +29,7 @@ function wardrobeFindStats() {
 }
 function rollWardrobeFind() {
     const key=selectedTopic(),p=pfGet();
-    if (!p || tutorialSession || collected.question!==90 || ownsLook(p,collectionGear.theme(key))) return;
+    if (!p || tutorialSession || collected.question!==FIND_AT || ownsLook(p,collectionGear.theme(key))) return;
     p.wardrobeFinds ??= {};
     const record=p.wardrobeFinds[key] ??= {normal:0,strong:0,shown:0,picked:0};
     if (record.run>=collected.wins) return;
@@ -42,7 +42,7 @@ function rollWardrobeFind() {
     StorageManager.saveLocal();
 }
 function wardrobeFindReady() {
-    if (tutorialSession || collected.question<90 || collected.question>=FLIGHT_GOAL) return false;
+    if (tutorialSession || collected.question<FIND_AT || collected.question>=FLIGHT_GOAL) return false;
     const p=pfGet(),key=selectedTopic(),record=p?.wardrobeFinds?.[key];
     return record?.pending && record.run===collected.wins && !ownsLook(p,collectionGear.theme(key));
 }
@@ -74,7 +74,7 @@ function pickWardrobeFind(it) {
         }});
 }
 function flightGoalToken() {
-    if (wardrobeFindReady()) return 'wardrobeFind';
+    if (wardrobeFindReady() && !(cityPipesActive() && (waterTime>0 || snowJetTime>0))) return 'wardrobeFind';
     // Интервал измеряется в секундах движения, чтобы скорость карты не меняла длительность темы.
     const queued = type=>items.some(it=>it.type===type && !it.collected && it.x>owl.x);
     if (collected.relics!==CRYSTAL_MASK && relicClock>=52) {

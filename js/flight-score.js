@@ -1,6 +1,8 @@
 // Очки за прохождение одной темы. Дневной счёт, опыт и кошелёк живут отдельно.
-const ROUND_ENDS = [0,12,25,39,53,68,84,100];
-const ROUND_GOAL = ROUND_ENDS.length-1, FLIGHT_GOAL = ROUND_ENDS.at(-1), QUIZ_REWARD = 20;
+const FLIGHT_GOAL = (typeof BuboStorage !== 'undefined' && BuboStorage.goal) || 100;
+const FIND_AT = Math.round(FLIGHT_GOAL * .9);
+const ROUND_ENDS = [0,12,25,39,53,68,84,100].map(n => Math.round(n * FLIGHT_GOAL / 100));
+const ROUND_GOAL = ROUND_ENDS.length-1, QUIZ_REWARD = 20;
 function roundAt(n) {
     for(let i=1;i<=ROUND_GOAL;i++) if(n<ROUND_ENDS[i])return i-1;
     return ROUND_GOAL;
@@ -15,10 +17,10 @@ function migrate77(n) {
 function flightComplete(f) { return f.question === FLIGHT_GOAL; }
 function flightShare(f) { return f.question / FLIGHT_GOAL; }
 const FlightScore = (() => {
-    const prices = [25, 17, 26], limit = 12, unit = 100;
+    const prices = [25, 17, 26], limit = 12, unit = FLIGHT_GOAL;
     const baseMax = FLIGHT_GOAL * prices.reduce((a,b)=>a+b), bonusMax = limit * unit;
     const max = baseMax + bonusMax;
-    const thresholds = [1950, 4550, 6250];
+    const thresholds = [1950, 4550, 6250].map(n => n * FLIGHT_GOAL / 100);
     // Рекорд очков сам по себе не подтверждает прохождение без поражений.
     const stars = (points, noLoss) => points >= thresholds[2] && noLoss ? 3 :
         points >= thresholds[1] ? 2 : points >= thresholds[0] ? 1 : 0;

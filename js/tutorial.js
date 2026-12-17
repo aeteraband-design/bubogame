@@ -83,6 +83,7 @@
         }
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
+            goal: FLIGHT_GOAL,
             preferences,
             questionColor: CATEGORIES.question.color,
             portions: {
@@ -257,7 +258,7 @@ function startLesson() {
     const pickups = {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
         // Сохраняем ключ шага для продолжения начатого урока.
-        music: { itemType:'question', intro:'Лови знак вопроса! Собери 100 знаков с искрами за 7 туров. После финиша откроется следующая карта.', retry:'Лови следующий знак вопроса!' },
+        music: { itemType:'question', intro:'Лови знак вопроса! Собери ' + FLIGHT_GOAL + ' знаков с искрами за 7 туров. После финиша откроется следующая карта.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт половину сердца. Лови!', retry:'Лови следующий бургер!' },

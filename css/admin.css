@@ -99,6 +99,8 @@
 #adminModal .adm-head #admClose{position:static!important}
 #adminModal .adm-txt b,#adminModal .adm-unit{white-space:normal;overflow-wrap:anywhere}
 #adminModal #admBody{gap:7px;padding:0}
+#adminModal #admBody:has(#admGoal){min-height:0;flex:1 1 auto;overflow:hidden auto;overscroll-behavior:contain}
+#adminModal #admBody:has(#admGoal) .adm-actions{flex-shrink:0}
 #adminModal .adm-stats,#adminModal .adm-actions{display:grid;gap:7px;flex:none;grid-template-columns:repeat(2,minmax(0,1fr))}
 #adminModal .adm-stats{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 0;border-radius:14px;background:linear-gradient(100deg,#fe760027,#782ce935);border:1px solid #fe9a4255}
 #adminModal .adm-stats div{display:grid;justify-items:center;gap:3px;color:#dabffb;font:700 11px/1.25 Onest,sans-serif}
@@ -141,6 +143,12 @@
 #adminModal #admBody .adq-btn[data-confirm]{background:#962448}
 @media(max-width:365px){#adminModal #admBody .adq-opts{grid-template-columns:1fr}#adminModal .adq-filt select{font-size:10px}}
 
+#adminModal .adm-actions :is(.adm-goal,.adm-goal-info,[data-g=goal]){grid-column:1/-1}
+#adminModal .adm-goal{font:800 13px/1.2 Onest,sans-serif;color:white}
+#adminModal .adm-goal i{color:#55cfff;font-size:18px}
+#adminModal .adm-goal select{margin-left:auto;background:#361460;border:1px solid #875bd1;border-radius:10px;color:white;font:900 15px Onest,sans-serif;padding:6px 9px}
+#adminModal .adm-goal-info{font:600 12px/1.35 Onest,sans-serif;color:#d3caeb;padding:0 5px 4px}
+#adminModal .adm-actions [data-g=goal][hidden]{display:none}
 #adminModal .adm-note { margin: 10px 4px; font-size: 13px; line-height: 1.45; color: #d3caeb; }
 
 #adminModal .adm-prev{height:clamp(142px,26dvh,240px)}

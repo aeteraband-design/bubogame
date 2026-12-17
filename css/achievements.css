@@ -22,7 +22,7 @@
 .goal-prize span,.goal-prize small {display:flex;align-items:center;gap:5px}
 .goal-prize span i {font-size:12px}
 .goal-prize small {font-size:11px;font-weight:800;color:#77e7c7}
-.goal-prize:has(button) {align-self:stretch;grid-template-rows:1fr auto}
+.goal-prize:has(button),.goal-card.done .goal-prize {align-self:stretch;grid-template-rows:1fr auto}
 .goal-prize button {
     translate:0 3px;
     width:100%;min-height:33px;border-radius:11px;border:1px solid #ffca7e;
@@ -30,7 +30,7 @@
     font:900 12px/1 Onest,sans-serif;cursor:pointer;padding:0;
 }
 .goal-prize button:active {transform:scale(.97)}
-.goal-card.done .goal-prize small {display:flex;align-items:center;min-height:33px}
+.goal-card.done .goal-prize small {translate:0 3px;display:flex;align-items:center;min-height:33px}
 .goal-card.done .goal-prize span {color:var(--pf-soft,#cebbe4)}
 @media (max-width:319px) {
     .goal-card {grid-template-columns:30px minmax(0,1fr) 65px;gap:8px;padding:10px 7px}

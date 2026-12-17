@@ -623,7 +623,7 @@ function paintRewardIcon(canvas,item,clock=0){
     const bottom=.864+shift;
     if(!tile && canvas.parentElement && canvas.rewardItem!==item){
         canvas.parentElement.style.setProperty('--caption-y',(-30+shift*280)+'%');
-        // Центрируем видимую группу по «Шлему пилота». Холст занимает 36% высоты
+        // Центрируем видимую группу награды. Холст занимает 36% высоты
         // кольца. Прежний сдвиг на .28 уже учтён в рисунке и подписи.
         const oneLine=canvas.parentElement.querySelectorAll('svg text').length===1;
         const offset=(ratio-.645)*(.5-.28)*36 + (oneLine ? 2.7 : 0)
@@ -1227,7 +1227,7 @@ const personalWardrobe = (() => {
         const hint=slot!=='treasures'?'':!preview?'Нажми на вещь, чтобы примерить и узнать, как её получить.':
             !locked?'Можно сочетать с другими вещами.':
             previewKey===CITIES[rewardMap].id?'Эту вещь можно выиграть в золотой рулетке.':
-            'После 90-го знака в теме «'+qzTheme(previewKey).name+'» может появиться значок майки. Подбери его!';
+            'После '+FIND_AT+'-го знака в теме «'+qzTheme(previewKey).name+'» может появиться значок майки. Подбери его!';
         note.textContent=msg || hint || (slot==='sets' ?
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
              selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :

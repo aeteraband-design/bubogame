@@ -18,7 +18,6 @@ function computeRenderScale() {
 const ADMIN_KEY = 'bubo_admin_cfg_v1';
 // Сброс старых тестовых профилей уже выполнен через отдельное пространство сохранений.
 const ADMIN_DEFAULTS = {
-    themes: { music: 20, logic: 20, kino: 20, series: 20 },
     quizOn: 0,                           // вопросы и порталы в другой мир: 0 — выключены (по умолчанию), 1 — включены
     overeatEvery: 3, overeatSec: 10,     // порций еды до переедания / его длительность
     drunkEvery: 6, drunkSec: 10,         // напитков до опьянения / его длительность
@@ -157,7 +156,7 @@ function collectFlightQuestion(secret=false) {
     // Возврат после штрафа восстанавливает прогресс без повторной выдачи наград.
     if (collected.question > collected.points.peak) {
         FlightScore.question();
-        if (collected.question===90) rollWardrobeFind();
+        if (collected.question===FIND_AT) rollWardrobeFind();
         score++;
         pfOnFlightQuestion(collected.question);
         quizOnTheme();
@@ -466,10 +465,10 @@ let lastSpeedSpawnTime = -99999, lastSlowSpawnTime = -99999, lastShieldSpawnTime
 function resetSpecialTimers() { resetPickupHistory(); lastCompressSpawnTime = frame; lastSpeedSpawnTime = frame; lastSlowSpawnTime = frame; lastShieldSpawnTime = frame; }
 
 const CATEGORIES = {
-    music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', count: 20, weight: 1 },
-    logic:        { name: 'Мемы',       color: '#FACC15', iconCode: '\uf59b', faClass: 'fa-face-laugh-squint', count: 20, weight: 1 },
-    kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', count: 20, weight: 1 },
-    series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', count: 20, weight: 1 },
+    music:        { name: 'Музыка',     color: '#E056FD', iconCode: '\uf001', faClass: 'fa-music', weight: 1 },
+    logic:        { name: 'Мемы',       color: '#FACC15', iconCode: '\uf59b', faClass: 'fa-face-laugh-squint', weight: 1 },
+    kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', weight: 1 },
+    series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', weight: 1 },
     secret:       { name: 'Секрет',     color: '#FFD700', iconCode: '\uf005', faClass: 'fa-star' },
     shield:       { name: 'Щит',        color: '#22C55E', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
     infinite:     { name: 'Макс. силы', color: '#00F0FF', faClass: 'fa-feather-pointed' },
@@ -492,12 +491,11 @@ const CATEGORIES = {
     slowmo:       { name: 'Замедление', color: '#38BDF8', iconCode: '\uf252', faClass: 'fa-hourglass-half' },
     question:     { name: 'Вопрос',     color: '#FE7600', iconCode: '\uf128', faClass: 'fa-circle-question' }
 };
-for (const k of Object.keys(ADMIN_DEFAULTS.themes)) delete CATEGORIES[k].count;
 CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
 const TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров и собери 100 знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
+    const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров и собери ' + FLIGHT_GOAL + ' знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }
@@ -575,7 +573,7 @@ const StorageManager = {
         updateHUDAll();
 
         try {
-            if (!tutorialSession && typeof __firebase_config !== 'undefined') {
+            if (FLIGHT_GOAL === 100 && !tutorialSession && typeof __firebase_config !== 'undefined') {
                 const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
                 const { getAuth, signInWithCustomToken, signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
                 const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");

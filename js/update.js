@@ -369,6 +369,10 @@ function update() {
             it.centerX = it.x;
             it.centerY = it.y;
         }
+        if (cityPipesActive() && pipePickups.step(it,currentSpeed,activeSqueeze)) {
+            items.splice(i,1);
+            continue;
+        }
         if(it.charm && encounters.reveal(it,currentSpeed)){
             items.splice(i,1);
             continue;
@@ -386,6 +390,7 @@ function update() {
 
         if (Math.hypot(owl.x - it.x, owl.y - it.y) < owl.radius + it.radius && !it.collected) {
             it.collected = true;
+            it.pipeFall=null;
             it.isCollecting = true;
             it.shrinkStep = 0;
             it.scale = 1.0;
@@ -469,7 +474,7 @@ function update() {
             } else if (it.type === 'snowjet') {
                 registerSnowJet();medals.group(19,4,7);
             } else if (it.type === 'water') {
-                registerWater();medals.group(19,2,7);   // 10 с: из труб льётся вода
+                registerWater();medals.group(19,2,7);   // Из труб льётся вода
             } else if (it.type === 'crystal') {
                 registerCrystal();medals.group(19,1,7);
             } else if (it.type === 'icecream' || it.type === 'honey') {
@@ -534,7 +539,7 @@ function update() {
 
             continue;
         }
-        if (it.type==='question' && !it.collected && !it.missed && it.x+it.radius<owl.x-owl.radius) {
+        if (it.type==='question' && !it.pipeFall && !it.kick && !it.collected && !it.missed && it.x+it.radius<owl.x-owl.radius) {
             it.missed=true;
             medals.miss();
             FlightScore.miss();
@@ -1243,6 +1248,7 @@ function showGameOverScreen(reason) {
     $('finalTokens').closest('.go-st').style.setProperty('--c',tone);
     $('finalRounds').closest('.go-st').style.setProperty('--c','color-mix(in srgb,'+tour+' 88%,'+tone+')');
     $('finalTokens').textContent = collected.question;
+    $('finalTokens').nextElementSibling.textContent = '/' + FLIGHT_GOAL;
     $('finalRounds').textContent = completedRounds(collected);
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
     $('finalAttemptsLabel').textContent = ruPlural(attempts, ['Попытка', 'Попытки', 'Попыток']);

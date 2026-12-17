@@ -187,7 +187,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
     const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
         role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
-     ['circle-question','Знаки вопроса','За каждый из 100 собранных знаков. Прогресс сохраняется между попытками.'],
+     ['circle-question','Знаки вопроса','За каждый из '+FLIGHT_GOAL+' собранных знаков. Прогресс сохраняется между попытками.'],
      ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
      ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
     ];
@@ -198,7 +198,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
      ['heart','Выносливость','Не дай запасу сил упасть до нуля за весь тур.'],
      ['bolt','После ШАЗАМа','Чисто пройди первую пару труб после окончания ШАЗАМа.'],
      ['layer-group','Серия','Возьми все знаки тура с первого раза.'],
-     ['flag-checkered','Идеальный финиш','Собери последние 16 знаков без пропусков, столкновений и урона.']
+     ['flag-checkered','Идеальный финиш','Собери все знаки последнего тура без пропусков, столкновений и урона.']
     ];
     const row=([ico,label,help],[n,price])=>`
         <details class="stat-item${n?'':' empty'}">

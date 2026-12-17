@@ -44,6 +44,7 @@ const collectionGear = (() => {
             let item;
             if(key==='hp')item=wardrobe.hat.find(it=>it.id==='wizard');
             else if(key==='russian'||key==='music')item={name:key==='music'?'Светящиеся наушники':'Академическая шапочка',slot:'hat'};
+            else if(key==='transport')item={name:'Шлем гонщика',slot:'hat'};
             else if(feathers[key]){
                 const [name,...colors]=feathers[key];
                 item={name,colors,ink:'#1a113f',spot:colors[1],slot:'plumage'};
@@ -67,8 +68,8 @@ const collectionGear = (() => {
                 item={id:'find-'+key,slot:'hat',name,exclusive:true,collection:key};
                 wardrobe.hat.push(item);
             }
-            if(key==='history'||key==='transport'){
-                item.name=key==='history'?'Шлем легионера':'Шлем гонщика';
+            if(key==='history'){
+                item.name='Шлем легионера';
                 delete item.sprite;
                 delete item.profile;
             }

@@ -36,6 +36,17 @@ function crystalPlanBuild() {
 // Разброс внутри каждого отрезка сохраняет расстояние между событиями.
 function flightHazardPlan(counts,kind) {
     const total = TOTAL_THEMES, plan = [], now = getTotalCollectedThemes();
+    if (total < 100) {
+        // В коротком полёте сохраняем разные эффекты, оставляем место до финиша.
+        const normal = counts.reduce((a,b)=>a+b,0);
+        const size = Math.min(normal, Math.floor(total/3), Math.max(3,Math.round(normal*total/100)));
+        for (let i=0;i<size;i++) {
+            const jitter = Math.random() * Math.max(0,total/size-4);
+            const at = Math.round((i+.5)*total/size + jitter/2 - Math.max(0,total/size-4)/4);
+            plan.push({at,done:at<now,kind:kind(i)});
+        }
+        return plan;
+    }
     counts.forEach((count, group) => {
         const length = total / counts.length / count;
         for (let j = 0; j < count; j++) {
@@ -242,6 +253,7 @@ function crystalUpdate(speed, squeeze) {
         }
         let gone = c.x < -40 || c.y > height + 30 || c.y < -30;
         if (!inGap) { if (gone) crystals.splice(i, 1); continue; }
+        if (!gone && gameActive && !shz) pipePickups.fire(c);
         const knock = (pow) => {
             const a = Math.atan2(c.y - owl.y, c.x - owl.x);
             c.kn = true; c.kl = 60; c.kvx = Math.cos(a) * pow + (shz ? 2 : 0); c.kvy = Math.sin(a) * pow - 1;

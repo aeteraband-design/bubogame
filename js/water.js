@@ -1,9 +1,9 @@
 // ===== Эффект «Водонапор» =====
-// Берём значок-каплю — 10 секунд из каждой верхней трубы
+// Берём значок-каплю — 7 секунд из каждой верхней трубы
 // непрерывно льётся поток воды вниз, в нижнюю трубу. Вода не ранит: сова, влетев телом в поток, чувствует напор — её сбивает вниз
 // и она мокнет. Со сложностью поток шире и напор сильнее: на Суперлайте чуть-чуть, к Хард+ — сильно. Щит тоже сносит, но слабее;
 // на ускорении сова режет воду и её почти не сбивает; в ШАЗАМе пробивает поток насквозь. Трубы цвет не меняют.
-const WATERFX = { SEC: 10, COLOR: '#38BDF8', id: 0 };
+const WATERFX = { SEC: 7, COLOR: '#38BDF8', id: 0 };
 let waterTime = 0;          // сколько кадров ещё идёт эффект
 let waterStreams = [];      // потоки воды (каждый — свой набор капель)
 let waterK = 0;             // (не используется для цвета труб)
@@ -314,7 +314,7 @@ function waterUpdate(speed, squeeze) {
             // значок под струёй: вода чуть-чуть стекает по нему в стороны (капля лишь немного отклоняется и летит дальше)
             if (!d.nudged) for (const it of obst) {
                 const ox = p.x + d.x - it.x, oy = d.y - it.y, rr = (it.radius || 16) + d.r * 0.5;
-                if (ox * ox + oy * oy < rr * rr) { d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + Math.random() * 0.22); d.vy *= 0.92; break; }
+                if (ox * ox + oy * oy < rr * rr) { if (gameActive && s.on && !shz) pipePickups.jet(it,p,false); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + Math.random() * 0.22); d.vy *= 0.92; break; }
             }
             if (gameActive) {
                 const wx = p.x + d.x, ddx = wx - owl.x, ddy = d.y - owl.y;
@@ -464,7 +464,7 @@ function waterUpdate(speed, squeeze) {
 // Снежный напор. Время работы труб и замерзание совы отсчитываются отдельно.
 // Частицы — только картинка. Давление зависит от ширины струи и времени в ней,
 // так что на низком качестве графики и при разной частоте кадров напор одинаков.
-const SNOWJET = { SEC: 10, FREEZE_SEC: 5, MAX_FREEZE_SEC: 10 };
+const SNOWJET = { SEC: 7, FREEZE_SEC: 5, MAX_FREEZE_SEC: 10 };
 let snowJetTime = 0;
 
 function registerSnowJet() {

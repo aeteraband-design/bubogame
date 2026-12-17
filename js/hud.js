@@ -1223,6 +1223,9 @@ function rollPipeItemType(empty) {
         return 'stamina';
     }
     if (healDue) { const heal=treatment(); if (heal) return heal; }
+    // На короткой дистанции оставляем время на сам эффект до следующего этапа.
+    if (FLIGHT_GOAL<100 && crystalPending && cityPipesActive() && crystalTime<=0 &&
+        waterTime<=0 && snowJetTime<=0 && pickupAllowed(crystalPending)) return crystalPending;
     const goal=flightGoalToken();
     if (goal) return goal;
     if (crystalPending && !cityPipesActive()) crystalPending=false;
