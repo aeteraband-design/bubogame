@@ -53,7 +53,7 @@ html[data-flight-map]:not([data-flight-map="0"]){
  #startScreen :is(.rw-menu-btn,#resumeLesson,#profPlate .pp-pct){color:var(--map-text)!important}
  #startScreen #openShopBtn.has-c{--notice:#FFC53D}
  #startScreen #openQuizBtn.has-q{--notice:#38BDF8}
- #startScreen #openRouletteBtn.has-spins{--notice:#F472B6}
+ #startScreen #openRouletteBtn.rw-menu-btn{--notice:#B979FF;color:var(--notice)!important}
  #startScreen :is(#openQuizBtn.has-q,#openShopBtn.has-c,#openRouletteBtn.has-spins){
   color:var(--notice)!important;
   border-color:color-mix(in srgb,var(--notice) 65%,var(--map-edge))!important;
@@ -101,6 +101,7 @@ html[data-flight-map] #tapToStartMsg > .glass-panel{
 html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}
 
 #tapToStartMsg.flight-held #flightCity{display:none}
+html[data-flight-map] #tapToStartMsg.flight-held > .glass-panel{background:linear-gradient(115deg,color-mix(in srgb,var(--city) 24%,#100c24),color-mix(in srgb,var(--city) 10%,#100c24))}
 #tapToStartMsg.hazard-hint .glass-panel{position:absolute;top:var(--hint-tap);transform:translateY(-50%)}
 #gameContainer #iceHint{z-index:24;zoom:1}
 #gameContainer #tapToStartMsg #hazardHint{z-index:1;zoom:1}

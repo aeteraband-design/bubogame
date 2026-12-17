@@ -7,7 +7,7 @@ const WATERFX = { SEC: 10, COLOR: '#38BDF8', id: 0 };
 let waterTime = 0;          // сколько кадров ещё идёт эффект
 let waterStreams = [];      // потоки воды (каждый — свой набор капель)
 let waterK = 0;             // (не используется для цвета труб)
-function waterReset() { snowJetTime = 0; waterTime = 0; waterStreams.length = 0; waterK = 0; WATERFX.wetT = 0; }
+function waterReset() { STORM.jetIce=0; snowJetTime = 0; waterTime = 0; waterStreams.length = 0; waterK = 0; WATERFX.wetT = 0; }
 // насколько мокрые все трубы после «Водонапора» (0..1) — плавно высыхают
 function waterPipeWet() { return WATERFX.wetT > 0 ? Math.min(0.85, WATERFX.wetT / 600) : 0; }
 
@@ -482,6 +482,7 @@ function snowJetWidth(p, level) {
     return p.width * (.56 + .05 * level);
 }
 function snowJetUpdate(squeeze) {
+    if(freezeTime<=0) STORM.jetIce=Math.max(0,(STORM.jetIce||0)-dtMult*.05);
     if (snowJetTime <= 0) return;
     snowJetTime = Math.max(0, snowJetTime - dtMult);
     const shield = shieldTime > 0, immune = shazamBusy();
@@ -506,6 +507,9 @@ function snowJetUpdate(squeeze) {
         if (!shield && !p.snowHit && overlap * strength > .35) {
             p.snowHit = true;
             applyFreeze(Math.min(SNOWJET.MAX_FREEZE_SEC * 60, freezeTime + SNOWJET.FREEZE_SEC * 60));
+        }
+        if (!shield && freezeTime>0 && p.snowHit) {
+            STORM.jetIce=Math.min(1,(STORM.jetIce||0)+dtMult*overlap*strength/42);
         }
         break;
     }

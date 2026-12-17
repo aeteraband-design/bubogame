@@ -1206,7 +1206,7 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
             oval(x-27,421,31,5,'#FA8037');
             at(x-27,421,1,()=>{
                 line('M-6 1L4 -1M-4 -1L6 1',dusk,2.6);
-                shape('M-5 0Q-5 -6 -2 -8L-2 -4Q2 -9 0 -15Q5 -10 4 -4L6 -6L4 0Z',grad(0,-13,0,13,'#FF6221','#FFF284'));
+                if(small) shape('M-5 0Q-5 -6 -2 -8L-2 -4Q2 -9 0 -15Q5 -10 4 -4L6 -6L4 0Z',grad(0,-13,0,13,'#FF6221','#FFF284'));
             });
             lights.push({x:x-27,y:417,r:1});
         }

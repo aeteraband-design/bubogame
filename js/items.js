@@ -50,19 +50,39 @@ const findSeams = [
 const flightCrystal=new Image();
 flightCrystal.src='assets/flight-crystal.svg';
 const crystalGlint=new Path2D('M0 -1Q.1 -.1 1 0Q.1 .1 0 1Q-.1 .1 -1 0Q-.1 -.1 0 -1');
-function drawFlightCrystal(g) {
-    const ring=g.createLinearGradient(-18,-18,18,18);
+function drawDrinkBubbles(ctx,ph,centerX,topY){
+    const n=gfxQuality==='low'?3:6;
+    ctx.save();ctx.shadowBlur=0;
+    for (let i = 0; i < n; i++) {
+        const u = (frame * 0.019 + i / n + ph * 0.37) % 1;
+        const bx = centerX - 3 + ((i * 2.5 + ph * 2) % 6) + Math.sin(u * 7 + i * 1.7) * 0.9;
+        const by = topY - u * 24;                       // пузырьки выходят прямо с верхней кромки (у пива — с пены)
+        const br = (0.7 + (i % 3) * 0.36) * (0.85 + 0.3 * u);
+        const al = Math.min(1, u / 0.1) * Math.pow(1 - u, 1.15) * 0.8;
+        ctx.globalAlpha = al;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 0.7;
+        ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.beginPath(); ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.22, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+}
+function drawFlightCrystal(g,t=0) {
+    const u=18*Math.cos(t),v=18*Math.sin(t);
+    const ring=g.createLinearGradient(-u,-v,u,v);
     ['#fff','#85faff','#3282ff','#756aff','#e9ffff'].forEach((col,i)=>ring.addColorStop(i/4,col));
     g.beginPath();g.arc(0,0,28,0,2*Math.PI);
     g.fillStyle='#102858b8';g.shadowColor='#2286ff';g.shadowBlur=12;g.fill();
     g.strokeStyle=ring;g.lineWidth=1.65;g.stroke();g.shadowBlur=0;
     g.beginPath();g.arc(0,0,25.8,3.55,4.7);g.strokeStyle='#e3ffffa6';g.lineWidth=.85;g.stroke();
     g.shadowColor='#12adff';g.shadowBlur=14;
-    if(flightCrystal.naturalWidth) g.drawImage(flightCrystal,-19,-16.2,38,34.4);
+    if(flightCrystal.naturalWidth) g.drawImage(flightCrystal,-16,-13.7,32,29);
     else { g.fillStyle="#66DDFF";g.fill(new Path2D("M-18 -6L-10 -15H10L18 -6L0 16Z")); }
     g.shadowBlur=0;
     for(const [x,y,r] of [[20,-20,5.5],[-24,14,3.5],[25,12,2.4]]){
-        g.save();g.translate(x,y);g.scale(r,r);g.fillStyle='#fff';g.fill(crystalGlint);g.restore();
+        g.save();g.translate(x,y);g.globalAlpha*=.62+.38*Math.cos(t*3+x);g.scale(r,r);g.fillStyle='#fff';g.fill(crystalGlint);g.restore();
     }
 }
 
@@ -198,9 +218,9 @@ function paintToken(ctx,item) {
         return;
     }
     if (item.type.startsWith('relic')) {
-        const scale=currentScale*(item.preview ? item.radius/28 : 1);
+        const scale=currentScale*item.radius/28*(item.preview ? 1 : 1.05);
         ctx.scale(scale,scale);
-        drawFlightCrystal(ctx);
+        drawFlightCrystal(ctx, item.preview ? 0 : frame/48 + (item.floatOffset||0));
         ctx.restore();
         return;
     }
@@ -279,6 +299,7 @@ function paintToken(ctx,item) {
     if (!item.collected) routeEffects.warning(col,item.floatOffset||0,item.type);
     if (!item.preview) tiApplyGentle(ctx, item);   // иконка и её эффекты слегка покачиваются вместе
     if (cat.id && (item.type==='drink'||item.type==='mocktail'||cat.id==='volt')) routeFood.drinkMotion(cat,frame+(item.floatOffset||0)*60);
+    if(item.type==='egyptBeer')drawDrinkBubbles(ctx,item.floatOffset||0,-2.4,-11);
     if (cat.paths) {
         const spr = tokSprite('food|'+cat.id+'|'+devR+'|'+lowQ,devR,23,23,g=>{
             if (!lowQ) { g.shadowBlur=8; g.shadowColor=col; }
@@ -406,7 +427,7 @@ function paintToken(ctx,item) {
             ctx.globalAlpha = 1; ctx.fillStyle = col; ctx.shadowBlur = 10;
         }
         if ((item.type === 'drink' || item.type === 'mocktail') && !cat.id) {
-            const ph = item.floatOffset || 0, n = gfxQuality === 'low' ? 3 : 6;
+            const ph = item.floatOffset || 0;
             ctx.shadowBlur = 0;
             // аккуратный блеск только на самой иконке бокала
             const tw = (Math.sin(frame * 0.09 + ph * 3) + 1) / 2;
@@ -424,21 +445,7 @@ function paintToken(ctx,item) {
             }
             // пузырьки поднимаются из центра бокала: у мартини чаша левее центра иконки (долька лимона), у пивной кружки пена левее ручки
             const centerX = item.type === 'drink' ? -3 : -0.9, topY = item.type === 'drink' ? -9.5 : -11;
-            for (let i = 0; i < n; i++) {
-                const u = (frame * 0.019 + i / n + ph * 0.37) % 1;
-                const bx = centerX - 3 + ((i * 2.5 + ph * 2) % 6) + Math.sin(u * 7 + i * 1.7) * 0.9;
-                const by = topY - u * 24;                       // пузырьки выходят прямо с верхней кромки (у пива — с пены)
-                const br = (0.7 + (i % 3) * 0.36) * (0.85 + 0.3 * u);
-                const al = Math.min(1, u / 0.1) * Math.pow(1 - u, 1.15) * 0.8;
-                ctx.globalAlpha = al;
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
-                ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 0.7;
-                ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
-                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
-                ctx.beginPath(); ctx.arc(bx - br * 0.35, by - br * 0.35, br * 0.22, 0, Math.PI * 2); ctx.fill();
-            }
-            ctx.globalAlpha = 1;
+            drawDrinkBubbles(ctx,ph,centerX,topY);
         }
         if (item.type === 'icecream') {
             // мороженое заметно блестит льдом: яркие белые вспышки по иконке и мерцающие кристаллики

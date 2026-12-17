@@ -107,11 +107,21 @@ function showCityResult() {
     notice.innerHTML='<div class="win-quiz" role="status"></div>';
     renderWinQuiz(notice.firstElementChild,id,f.wins===1&&!route.previousTopics.includes(id));
     const crystals=relicCount(f);
-    notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть фигурку темы, собрано ${crystals} из ${CRYSTAL_GOAL} кристаллов">
+    if(crystals>=CRYSTAL_GOAL){
+        const card=document.createElement('button');
+        card.type='button';
+        card.className='prize'+(c.scene==='forest'?' forest-figure':'');
+        card.dataset.topic=id;
+        card.style.setProperty('--tone',flightColor(meta));
+        card.setAttribute('aria-label','Фигурка открыта! Посмотреть коллекцию темы');
+        card.innerHTML=`<div class="art">${figureStage(meta,true)}</div><strong>ФИГУРКА<br><b>ОТКРЫТА!</b></strong><i class="fa-solid fa-chevron-right"></i>`;
+        notice.append(card);
+        drawFigureScene(card.querySelector('.figstage'),id,card);
+    }else notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть фигурку темы, собрано ${crystals} из ${CRYSTAL_GOAL} кристаллов">
         <span><i class="fa-solid fa-gem"></i> Кристаллы <b>${crystals}<small>/${CRYSTAL_GOAL}</small></b><i class="fa-solid fa-chevron-right"></i></span>
         <span class="win-pieces">${Array.from({length:CRYSTAL_GOAL},(_,j)=>`<img src="assets/flight-crystal.svg" alt="" class="${j<crystals?'found':''}">`).join('')}</span>
     </button>`);
-    notice.querySelector('.win-collection').onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
+    notice.querySelector('.win-collection,.prize').onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
     if (f.newOutfit) {
         const set=MAP_LOOKS.find(entry=>entry.city===c);
         notice.insertAdjacentHTML("beforeend",`<div class="won-look"><canvas width="240" height="220" aria-hidden="true"></canvas>

@@ -8,6 +8,7 @@ const cabins=[
    {body:'#92523E',frame:'#BD774A',glass:'#FFD68D',bar:'#BF7338',lit:'#FFF1C8',light:'#FFB64E'}
 ]
 let cache
+const lights=[]
 function layer(g,live,t,left,right,beat=null,boost=false){
 const width=span
  const TAU=2*Math.PI,C=Math.cos,S=Math.sin,P=Math.PI,ink='#120F2A';
@@ -38,8 +39,13 @@ const width=span
    for(const [x,y,r] of dots){glow(x,y,r*5,r*5,f,br*.45);circle(x,y,r,f)}
  }
 
- const ride=x=>447-82*Math.exp(-(((x-63)/44)**2))+27*S((x-91)/25)+Math.max(0,1-x/38)**2*78+Math.max(0,(x-323)/47)**2*75
+ const hill=x=>447-82*Math.exp(-(((x-63)/44)**2))+27*S((x-91)/25)+Math.max(0,1-x/38)**2*103+Math.max(0,(x-323)/47)**2*93
+ const ride=x=>{
+    const station=Math.min(1,Math.max(0,1-x/47,(x-320)/50))
+    return hill(x)+(517-hill(x))*station*station*(3-2*station)
+ }
  if(!live){
+  lights.length=0
   glow(112,475,190,115,'#6651F8',.36)
  glow(300,439,120,145,'#21D1EF',.18)
  for(let row=0;row<2;row++)for(let x=0;x<span;){
@@ -58,7 +64,10 @@ const width=span
     g.globalAlpha=row?.88:.51
     if(random()<.56){box(w*.7,-15,1,17,'#161D42');circle(w*.7,-15,1.3,pink);glow(w*.7,-15,7,7,pink,.6)}
     if(h>94)neon('M2 32V11L'+(w*.55)+' 2H'+w,color,.85)
-    for(let k=17;k<h;k+=5)if(random()<.63)box(4,k,w*.42,1.1,color+'70')
+    for(let k=17;k<h;k+=5)if(random()<.63){
+       box(4,k,w*.42,1.1,color+'70')
+       if(row && k===17 && x>35 && x<span-35 && (x<208 || x>735))lights.push([x+4,y+k,w*.42,color])
+    }
     if(random()<.4)box(w-4,9,1,h*.68,pink+'99')
    })
    x+=w+random()*3
@@ -78,13 +87,13 @@ const width=span
    for(let x=0;x<360;x+=24)neon('M'+x+' '+(ride(x)+8)+'l12 22',violet,.7)
 
  })
-  for(let x of [29,178,265,321,455,604,701,820,994])at(x,521,()=>{
+  for(let x of [37,178,265,321,455,604,701,820,994])at(x,521,()=>{
     rect(-32,-26,64,28,2,'#100F2E')
     path('M-39 -25Q-23 -29 -14 -44H14Q24 -30 39 -25Z','#1C1B47')
     neon('M-38 -25Q-20 -29 -14 -44H14Q20 -29 38 -25',violet,1)
     neon('M-37 -24H37',cyan,1.3)
     for(let z=-26;z<30;z+=8)rect(z,-19,4,12,1,z%3?pink:'#FFB673')
- },x===820?1.32:.81)
+ },x===820?1.32:x===701||x===321?1.16:.81)
   box(0,522,span,19,'#18182E')
  for(let x=0;x<span;x+=10){
     let h=8+random()*8
@@ -96,17 +105,23 @@ const width=span
    const x=random()*width,y=random()*123
    box(x,y+534,2+random()*12,.64,'#BD91B422')
  }
- for(const x of [30,104,178,265,321,455,604,701,820,994]){
+ for(const x of [37,104,178,265,321,455,604,701,820,994]){
     const f=x===178||x===455||x===820?pink:cyan
     glow(x,551,23,53,f,.1)
     for(let j=0;j<72;j++){
      const z=random()
-     g.globalAlpha=(1-z*.87)*(.14+random()*.62)
+     g.globalAlpha=(1-z*.87)*(.06+random()*.25)
      box(x+(random()-.5)*(28*z+15)-5,535+z*104,2+random()*10,.5+random(),f)
     }
  }
 
- }else{
+ }else if(live===true){
+ for(const [x,y,w,col] of lights){
+    const pulse=Math.max(0,S(t*.9+x))**12
+    if(pulse>.02 && x<right && x+w>left){
+       g.globalAlpha=pulse*.52;box(x,y,w,1.1,col);g.globalAlpha=1
+    }
+ }
  if(left<211&&right>0){
   at(104,430,()=>{
    const r=73,angle=t*TAU/26
@@ -186,6 +201,14 @@ const width=span
          g.restore()
       }
    }
+   // В воде бегут отблески именно тех кабинок, которые сейчас над ними.
+   g.save()
+   for(let j=0;j<12;j++){
+     const a=j*TAU/12+angle,x=C(a)*r,y=103+(100-S(a)*r)*.58
+     g.globalAlpha=.26
+     for(let q=0;q<7;q++)box(x-5+S(q*7+t*3+a)*4,y+2*q,8+4*C(q),1,cabins[j%3].glass)
+   }
+   g.restore()
    for(let j=0;j<12;j++)at(C(j*TAU/12+angle)*r,S(j*TAU/12+angle)*r,()=>{
       line('M0 -1V6','#241A37',1.8)
       const car=cabins[j%3]
@@ -212,39 +235,6 @@ const width=span
  })
 
  }
- // Электрокатер. След тянется за кормой, огни отражаются в воде.
- const boatX=(t*18+206)%(span+160)-80
- if(boatX>left-90 && boatX<right+90)at(boatX,565+1.6*S(t*1.6),()=>{
-    for(let i=0;i<5;i++){
-       const u=(t*.65+i*.2)%1
-       g.globalAlpha=.42*(1-u)
-       box(-19-38*u,2+u*5,12+10*u,.9,cyan)
-       box(-24-38*u,1-u*2,9,1,violet)
-    }
-    g.globalAlpha=1
-    glow(0,2,26,6,cyan,.18)
-    // Сохраняем векторные контуры корпуса и рубки между кадрами.
-    if(!layer.hull)layer.hull=[
-       ['M-16 -4L-11 -7H-8L-5 -12H3L12 -5Z','#272343','#9994cf',1],
-       ['M-6 -7L-4 -11H-1V-7Z','#63a6da'],
-       ['M.5 -11H3L8 -7H.5Z','#9aeaff'],
-       ['M-7 -12H4L6 -11H-7Z','#b7acff'],
-       ['M-22 -6Q-9 -3 23 -8L16 0Q14 2 9 2H-17Z','#101632','#7877ba',1],
-       ['M-21 -5Q-4 -3 21 -7L16 -4L-14 -2Z','#6359a4'],
-       ['M-16 0H9Q13 0 18 -4',null,'#65e6fc',1.25],
-       ['M-10 -3H-4M-2 -3H2',null,'#201631',1.2]
-    ].map(([d,...style])=>[new Path2D(d),...style])
-    for(const part of layer.hull)paint(...part)
-    box(-4,-15,1,3,'#9b93c4')
-    circle(-3.5,-15,1,'#ffb986')
-    circle(-18,-5,1.35,pink);circle(18,-6,1,'#dbfaff')
-    glow(-18,-5,5,4,pink,.38)
-    for(let i=0;i<5;i++){
-       const u=(t*1.35+i*.2)%1
-       oval(-16-17*u,2+u*S(i*4)*4,3*(1-u),.8*(1-u),'#80dfff91')
-    }
-    for(let i=0;i<6;i++)box(-11+S(t*2+i)*6,5+i*2,19-i*2,.85,i%2?'#50DEFF55':'#AD8BFF54')
- },.8,.8)
  if(left<700&&right>298)at(312,0,()=>{
    // Равное расстояние между вагонами вдоль кривой.
    if(!layer.track){
@@ -263,26 +253,121 @@ const width=span
      if(k>=0&&k+1<track.length)train.push(track[k]+(track[k+1]-track[k])*(d-k))
    }
    if(!train.length)return
-   cut('M-15 300H385V531H-15Z',()=>{
+   // Вагоны проходят за контурами станций, включая скаты и карниз.
+   cut('M-15 300H385V469H372Q362 486 343 492H351V531H47V492H55Q35 486 25 469H-15Z',()=>{
     line('M'+train.map(x=>x+' '+ride(x)).join('L'),'#E09ADB',2.3)
    for(let x of train)at(x,ride(x),()=>{
-     g.globalAlpha*=Math.min(1,x/18,(370-x)/18)
+
      for(let q of [-4,4])circle(q,-.6,1.8,'#2E1938',cyan,.7)
      g.translate(0,-6)
      rect(-7,-8,14,12,4,'#29153F','#FF8CBE',1)
      rect(-5,-6,10,5,2,'#83EDFF');neon('M-6 2H6',pink,1.7)
    },.86,.86,Math.atan((ride(x+1)-ride(x-1))/2))
 
-     glow(train[0],ride(train[0])-8,34,14,pink,.24*Math.min(1,train[0]/18,(370-train[0])/18))
+     glow(train[0],ride(train[0])-8,34,14,pink,.24)
    })
  })
- for(const x of [30,104,178,265,321,455,604,701,820,994]){
+ for(const x of [37,104,178,265,321,455,604,701,820,994]){
    if(x<left-22||x>right+22)continue
    for(let j=0;j<15;j++){
      let u=(j/15+t*.12+x*.019)%1
      g.globalAlpha=.28*(1-u)*(.6+.4*S(j*76+t*3))
      box(x-4+S(u*36+t*2+x)*11,534+u*81,5+5*C(j),1,j%2?pink:cyan)
    }
+ }
+ }else{
+ // Независимое движение на воде, непрерывно через шов любой пары тайлов.
+ for(const [kind,start,speed,y,size] of [[0,126,45,565,.8],[1,618,-34,586,1.04],[2,908,84,615,.91]]){
+   const dir=Math.sign(speed),boatX=((t*speed+start)%span+span)%span
+   if(boatX>left-90 && boatX<right+90)at(boatX,y+1.6*S(t*1.6),()=>{
+    for(let i=0;i<5;i++){
+       const u=(t*.65+i*.2)%1
+       g.globalAlpha=.42*(1-u)
+       box(-19-38*u,2+u*5,12+10*u,.9,cyan)
+       box(-24-38*u,1-u*2,9,1,violet)
+    }
+    g.globalAlpha=1
+    glow(0,2,26,6,cyan,.18)
+    if(kind===2){
+       // Гидроцикл. Посадка на согнутых коленях, рукоять, визор и жилет.
+       const air=Math.max(0,S(t*4.4))
+       for(let j=0;j<6;j++)box(-9+S(t*4+j)*5,4+j*1.6,18-j*2,.8,j%2?'#689ef458':'#e26ce15f')
+       for(let j=0;j<12;j++){
+         const q=(j*.083+t*2)%1
+         circle(-8-q*24,2-(4+j%5+air*4)*S(q*P),.85-q*.7,j%2?'#b4f1ffb0':'#74cbff98')
+       }
+       at(0,-air*4,()=>{
+         path('M-15 -4L-1 -5L4 -11L13 -9L18 -8Q11 3 2 2H-10Z','#111331','#87deff',.85)
+         path('M-15 -4L4 -5L16 -8L13 -4L-12 -2Z','#db467d')
+         line('M-9 0H4L12 -3',cyan,1)
+         path('M4 -10L6 -14L13 -9L9 -8Z','#395685',cyan,.8)
+         line('M7 -10L5 -14H2','#11132e',2)
+         rect(-12,-7,14,3,1.4,'#352455','#9c75bb',.65)
+         line('M-6 -9L1 -8L-2 -4H1','#151330',3.3)
+         line('M-6 -10L1 -8L-2 -4','#6966ac',1)
+         path('M-9 -10L-6 -18L-1 -19L-2 -9Z','#ff834c',ink,1)
+         line('M-8 -13L-3 -12','#ffe990',1.7)
+         line('M-7 -16L-6 -10','#d04d48',1)
+         path('M-8 -10L-1 -9L2 -7L0 -4L-3 -5L-2 -7H-8Z','#314583',ink,.65)
+         line('M-7 -8L-1 -8','#7783cb',.7)
+         line('M-8 -9V-7H-5','#1d1b3d',1.7)
+         path('M-7 -20L-2 -18L-6 -17Z','#FF5688')
+         line('M-4 -17L-2 -14L4 -14',ink,2.7)
+         line('M-4 -17L-2 -14L3 -14','#897dc5',1.3)
+         line('M-5 -19L-5 -16',ink,3)
+         circle(-3,-21,4.2,'#eee2ff',ink,1)
+         path('M-5 -23Q-1 -24 1 -22V-20L-4 -19Z','#182552',cyan,.7)
+         line('M-5 -24Q-2 -25 0 -23','#ff5484',.9)
+         line('M-3 -22L-1 -21.7','#cfffff',.7)
+         circle(-3,-21,.8,pink);circle(15,-8,1,'#e1faff')
+         circle(3,-14,1.15,'#352545')
+         line('M-11 -3L-6 -3M7 -5L12 -6','#ffd1dc',.6)
+         glow(15,-8,4,3,cyan,.5)
+       },1,1,-.05-air*.16)
+       return
+    }
+    if(kind===1){
+       path('M-27 -7L-12 -8L-6 -15H5L14 -9L29 -10L19 0H-21Z','#151936','#b2b4ef',1)
+       path('M-24 -6L27 -9L21 -5L-22 -3Z','#9663cd')
+       path('M-9 -9L-5 -14H4L10 -10Z','#84cfee')
+       line('M-1 -14V-9M4 -14L7 -9','#343769',1.3)
+       rect(-12,-16,19,2,1,'#f8cbff')
+       line('M-17 -8L-20 -17L-11 -9M-21 -18H-15','#d3c4ff',1)
+       for(let j=-13;j<14;j+=6)circle(j,-4.5,.9,'#ffe0ab')
+       line('M-18 0H14L21 -4',pink,1.25)
+       circle(-20,-18,1.15,pink);glow(-20,-18,5,5,pink)
+       circle(24,-9,1.25,cyan)
+       line('M-18 -9H-10M-16 -9V-7M-12 -9V-7','#dad4ff',.72)
+       line('M-5 -13L-2 -11M0 -13L3 -11','#d9faff',.8)
+       glow(24,-9,6,5,cyan,.4)
+       for(let j=0;j<7;j++)box(-16+S(t*2+j)*6,4+j*2,30-j*3,1,j%2?'#6da4ff5b':'#da67de55')
+       return
+    }
+    // Сохраняем векторные контуры корпуса и рубки между кадрами.
+    if(!layer.hull)layer.hull=[
+       ['M-16 -4L-11 -7H-8L-5 -12H3L12 -5Z','#272343','#9994cf',1],
+       ['M-6 -7L-4 -11H-1V-7Z','#63a6da'],
+       ['M.5 -11H3L8 -7H.5Z','#9aeaff'],
+       ['M-7 -12H4L6 -11H-7Z','#b7acff'],
+       ['M-22 -6Q-9 -3 23 -8L16 0Q14 2 9 2H-17Z','#101632','#7877ba',1],
+       ['M-21 -5Q-4 -3 21 -7L16 -4L-14 -2Z','#6359a4'],
+       ['M-16 0H9Q13 0 18 -4',null,'#65e6fc',1.25],
+       ['M-10 -3H-4M-2 -3H2',null,'#201631',1.2]
+    ].map(([d,...style])=>[new Path2D(d),...style])
+    for(const part of layer.hull)paint(...part)
+    line('M-16 -7H-9M-14 -7V-5M-10 -7V-5','#ccc9ff',.7)
+    line('M-3 -10L-2 -9M2 -10L4 -9','#eefcff',.75)
+    for(let i=0;i<3;i++)circle(-9+i*4,-1.7,.65,'#ffe9ba')
+    box(-4,-15,1,3,'#9b93c4')
+    circle(-3.5,-15,1,'#ffb986')
+    circle(-18,-5,1.35,pink);circle(18,-6,1,'#dbfaff')
+    glow(-18,-5,5,4,pink,.38)
+    for(let i=0;i<5;i++){
+       const u=(t*1.35+i*.2)%1
+       oval(-16-17*u,2+u*S(i*4)*4,3*(1-u),.8*(1-u),'#80dfff91')
+    }
+    for(let i=0;i<6;i++)box(-11+S(t*2+i)*6,5+i*2,19-i*2,.85,i%2?'#50DEFF55':'#AD8BFF54')
+ },size*dir,size)
  }
  }
  g.restore()
@@ -297,6 +382,13 @@ function draw(g,w,h,preview=false){
     c.width=span*k;c.height=460*k
     const bg=c.getContext('2d');bg.scale(k,k);bg.translate(0,-300)
     layer(bg,false,0,0,span)
+    // Отражаем реальные фасады, растягивая и смещая отдельные полосы воды.
+    bg.save()
+    for(let y=0;y<91;y+=2){
+       bg.globalAlpha=.25*(1-y/91)
+       bg.drawImage(c,0,(221-y*1.24)*k,c.width,2*k,Math.sin(y*11)*4,534+y,span,2)
+    }
+    bg.restore()
     cache={k,c}
  }
  g.save()
@@ -305,10 +397,18 @@ function draw(g,w,h,preview=false){
  if(!menu&&!preview)g.translate(0,-h*.024)
  g.scale(unit,scale)
  const offset=preview?-340:menu?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
- for(let x=-((offset%span+span)%span);x<w/unit;x+=span){
+ const first=-((offset%span+span)%span)
+ g.fillStyle='#171834';g.fillRect(0,533,w/unit,228)
+ for(let x=first;x<w/unit;x+=span){
     g.save();g.translate(x,0)
-    g.drawImage(cache.c,0,300,span,460)
+    g.drawImage(cache.c,0,300,span+.65,460)
     layer(g,true,preview?0:routeClock,-x,w/unit-x,preview?null:AudioFX.flightBeat(),!preview && gameActive && shazamActive())
+    g.restore()
+ }
+ for(let x=first-span;x<w/unit+90;x+=span){
+    if(x+span< -90)continue
+    g.save();g.translate(x,0)
+    layer(g,'traffic',preview?0:routeClock,-x,w/unit-x)
     g.restore()
  }
  g.restore()

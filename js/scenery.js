@@ -97,43 +97,49 @@ function buildCityLayer(tileW, H, opt, S, seed) {
             const y = bottom-h;
             g.fillStyle = cityShade(opt.top,k); g.fillRect(x,y,w,h);
             slab(x,y,w,h,depth);
+            if (collect) b.ledge={x:x-bx+depth/2,w,h:by-y+depth*.125};
             if (beacon || rng()<.67) {
+                if(collect)b.ledge=null;
                 const cx=x+w*(.27+.46*rng())+depth*.5, base=y-depth*.125;
                 const top=Math.max(3,base-8-rng()*6);
-                const steel=g.createLinearGradient(cx-1,top,cx+1,top);
-                steel.addColorStop(0,opt.far?'#21152f':'#2e1d40');steel.addColorStop(.65,opt.far?'#302040':'#3e2a53');steel.addColorStop(1,'#21152f');
                 const kind=beacon?4:(b.antenna??=nextAntenna++%4);
-                const lit=opt.far?'#30213d':'#3f2c51', dark=opt.far?'#251634':'#301f41';
+                const lit=opt.far?'#2d1f41':'#42305b',dark=opt.far?'#140927':'#190e30';
+                const steel=g.createLinearGradient(-1,0,1,0);
+                steel.addColorStop(0,dark);steel.addColorStop(.58,dark);steel.addColorStop(.6,lit);steel.addColorStop(1,lit);
                 g.save();g.translate(cx,base);
                 const yTip=top-base;
-                function wire(x1,y1,x2,y2,tone=lit,width=1){
+                function wire(x1,y1,x2,y2,tone=dark,width=1){
                     g.strokeStyle=tone;g.lineWidth=width;
                     g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();
                 }
                 const foot=2.6;
+                if(kind!==4){
                 g.fillStyle=dark;g.fillRect(-foot,-1.7,foot*2,1.9);
                 wire(-foot,-1.7,foot,-1.7,lit,.65);
+                }
                 g.fillStyle=steel;g.fillRect(-.8,kind===1?-5:yTip,1.6,kind===1?5:-yTip);
                 if(kind===4){
                     if(collect)beacons.push({x:cx,y:top,ph:(b.seed%628)/100});
                 }else if(kind===1){
                     g.translate(0,-7);g.rotate(b.seed%2?.54:-.54);
                     g.beginPath();g.moveTo(-7,-2);g.bezierCurveTo(-5,5,5,5,7,-2);
-                    g.fillStyle=steel;g.fill();
+                    const shell=g.createLinearGradient(-6,-1,6,2);
+                    shell.addColorStop(0,dark);shell.addColorStop(.7,opt.far?'#211333':'#2B1942');shell.addColorStop(1,lit);
+                    g.fillStyle=shell;g.fill();
                     g.beginPath();g.ellipse(0,-2,7,1.7,0,0,Math.PI*2);g.fillStyle=dark;g.fill();
                     g.strokeStyle=lit;g.lineWidth=1;g.stroke();
                     wire(-3,-1,0,-7);wire(3,-1,0,-7);
                     g.fillStyle=lit;g.fillRect(-1.25,-8,2.5,2);
                 }else if(kind===2){
                     g.translate(0,yTip+2);g.rotate(-.27);
-                    wire(-7,0,7,0,lit,1.4);
+                    wire(-7,0,7,0,dark,1.8);wire(-7,-.6,7,-.6,lit,.65);
                     for(let j=0;j<4;j++)wire(-5+j*3,-3+j*.35,-4+j*3,3-j*.35);
                 }else if(kind===3){
                     wire(-.6,yTip,0,-1.7,dark,.8);
                     wire(0,yTip+2,3,yTip+2,lit,.9);
                     wire(3,yTip,3,yTip+5,lit,1.4);
                 }else{
-                    wire(-6,yTip+1,6,yTip+1,lit,1.4);
+                    wire(-6,yTip+1,6,yTip+1,dark,1.8);wire(-6,yTip+.4,6,yTip+.4,lit,.65);
                     wire(-3,yTip+4,3,yTip+4);
                 }
                 g.restore();
@@ -177,7 +183,7 @@ function buildCityLayer(tileW, H, opt, S, seed) {
     const wrapped = windows.filter(w => w.x + w.w > tileW).map(w => ({ ...w, x: w.x - tileW, twin: w }));
     for (const w of windows) w.a = w.on ? w.maxA : 0;
     // Одна свободная крыша на ленту. Выбор не меняет генерацию окон и самих домов.
-    const catRoof=opt.far?null:bodies.filter(b=>b.flatRoof && b.w>=90 && b.h>=H*.56).sort((a,b)=>b.h-a.h)[0];
+    const catRoof=opt.far?[]:bodies.filter(b=>b.w>=90 && (b.flatRoof || b.ledge?.w>=26)).sort((a,b)=>b.h-a.h);
     return { canvas: c, windows, wrapped, beacons, bodies, catRoof };
 }
 
@@ -403,26 +409,28 @@ function cityBuildingLayer(i,far,tileW,h,S) {
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
 // Кошка на ближней крыше. Координаты лап относительно карниза, время в секундах.
-function drawRoofCat(g,x,y,t,progress,mode){
- const k=.38;
-
- const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)},s=Math.sin,c=Math.cos;
- // Движение привязано к проходу крыши, чтобы начало цикла не было видно.
- const ledge=mode>=2, hop=Math.min(1,Math.max(0,(progress-.30)/.17)),down=Math.min(1,Math.max(0,(progress-.67)/.16));
- const walk=ledge?hop+down:2*Math.min(1,Math.max(0,(progress-.31)/.36));
- const sit=ledge?ease((progress-.47)/.08)-ease((progress-.59)/.08):1-ease((progress-.24)/.07)+ease((progress-.67)/.08);
+function drawRoofCat(g,x,y,t,progress,mode,b){
+ const k=.38, s=Math.sin,c=Math.cos;
+ const ease=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
+ const ledge=b.ledge, right=b.w-b.depth-10;
+ const side=ledge?(ledge.x>right-ledge.x-ledge.w?-1:1):(mode%2?1:-1);
+ const edge=side<0?10:right;
+ const middle=ledge?ledge.x+ledge.w/2:b.w/2;
+ const land=ledge?(side<0?ledge.x-10:ledge.x+ledge.w+10):edge;
+ const jump=ledge && mode%3!==0;
+ const down=mode%3===2;
+ const u=mode%3===0?0:ease((progress-.32)/(jump?.21:.35));
+ const blend=jump?(down?u:1-u):!ledge && mode%3!==0?u:0;
+ const approach=jump&&!down?(edge-land)*(1-ease((progress-.12)/.2)):0;
+ const dx=middle+((jump?land:edge)-middle)*blend+approach;
+ const dy=ledge?-ledge.h*(1-blend)-Math.sin(blend*Math.PI)*13:0;
+ const walk=jump?u-Math.abs(approach)/21:Math.abs(dx-middle)/21;
+ const sit=(1-ease((u-.01)/.13)+ease((u-.86)/.13))*(1-ease(Math.abs(approach)/3));
  const stride=walk*Math.PI*5,breath=s(t*3)*.6;
- const dx=(1-walk)*54;
- g.save();g.translate(x,y);g.globalAlpha*=.8;g.scale(k,k);g.lineCap='round';g.lineJoin='round';
- const ink='#07051a',lit='color-mix(in srgb,'+MOON_COL.y.glow+' '+(100*(1-(window.__moonWhite||0)))+'%,'+MOON_COL.w.glow+')',violet='#493966';
+ const ink='#07051a',lit='#726186',violet='#493966';
  function p(d,f,b,w=1){const a=new Path2D(d);if(f){g.fillStyle=f;g.fill(a)}if(b){g.strokeStyle=b;g.lineWidth=w;g.stroke(a)}}
  function e(x,y,a,b,f){g.beginPath();g.ellipse(x,y,a,b,0,0,Math.PI*2);g.fillStyle=f;g.fill()}
- if(mode%2)g.scale(-1,1);
- if(ledge){
-    p('M-29 0V-21H22V0Z','#130b28');p('M22 0V-21L30 -24V-3Z','#291b3e');
-    p('M-29 -21L-21 -24H30L22 -21Z','#402954');
- }
- g.translate(dx,ledge?-21*(hop-down)-31*(s(hop*Math.PI)+s(down*Math.PI)):0);
+ g.save();g.translate(x+dx,y+dy);g.scale(k*(jump&&!down?side:-side),k);g.lineCap='round';g.lineJoin='round';
  e(1,0,23-sit*6,1.8,'#080319a8');
  const bob=1.1*s(stride*2)*(1-sit);
  const hip=10-sit*3,hy=-19+sit*10+bob,shoulder=-11+sit*6,sy=-20-6*sit+bob+breath;
@@ -432,7 +440,7 @@ function drawRoofCat(g,x,y,t,progress,mode){
  const tail='M'+hip+' '+hy+' C'+(hip+19)+' '+(hy+sit*14-4)+' '+(tx-8)+' '+(ty+10)+' '+tx+' '+ty+' S'+(endX+6)+' '+(endY+6)+' '+endX+' '+endY;
  g.save();g.translate(0,-.8);p(tail,null,lit,5.45);g.restore();p(tail,null,ink,6.6);p(tail,null,'#211934',3.3);
  function leg(back,far){
-  const u=(walk*2.5+(back ? .24:0)+(far ? .5:0))%1;
+  const u=(10+walk*2.5+(back ? .24:0)+(far ? .5:0))%1;
   const step=u<.5?u*2:1-ease((u-.5)*2),lift=u<.5?0:s((u-.5)*2*Math.PI);
   const a=back?hip:shoulder,b=back?hy:sy;
   const fx=a+(step-.5)*13.2*(1-sit)+(far?-2:2)+sit*(back?-7:0);
@@ -459,7 +467,7 @@ function drawRoofCat(g,x,y,t,progress,mode){
  if(sit){g.save();g.globalAlpha*=sit;p('M-9 -16l4 4 1 -2 2 3 2 -5 -5 1Z','#46365a');g.restore()}
  g.translate(shoulder-3+sit*3,sy-7-sit*2);
  const look=sit*(.6+.4*c(t*1.6));
- g.rotate(.05*s(t*4)-look*.14);
+ g.rotate(.05*s(t*4)-look*(mode%3===0?.18:.56));
  const twitch=2.6*Math.pow(Math.max(0,s(t*5)),18);
  p('M-11 0 Q-13 -6 -12 -15 L-5 -10 Q0 -11 5 -9 L'+(13+twitch)+' -14 L12 -2 Q14 3 12 5 L14 5 Q10 10 2 11 L1 13 L-2 11 Q-10 10 -13 5 L-11 5 Q-13 3 -11 0Z',gradHead(),ink,1.5);
  function gradHead(){let a=g.createLinearGradient(-5,9,7,-10);a.addColorStop(0,ink);a.addColorStop(.65,'#19132b');a.addColorStop(1,'#433459');return a}
@@ -691,11 +699,12 @@ function drawCity() {
             }
         }
         ctx.globalAlpha = 1;
-        if (L.catRoof && gameActive && !tutorialSession && stormRainK(Math.max(0,stormIntensity))===0) {
-            const b=L.catRoof;
-            for(let x=b.x-off;x<width;x+=L.tileW){
+        if (L.catRoof.length && gameActive && !tutorialSession && stormRainK(Math.max(0,stormIntensity))===0) {
+            for(const b of L.catRoof)for(let x=b.x-off;x<width;x+=L.tileW){
                 if(x+b.w<0)continue;
-                drawRoofCat(ctx,x+b.w/2-b.depth*.3,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w),Math.abs(Math.round((cityOffset*L.speed+x-b.x)/L.tileW))%4);
+                const lap=Math.round((cityOffset*L.speed+x-b.x)/L.tileW);
+                if(lap%2 || b!==L.catRoof[Math.abs(lap/2)%L.catRoof.length])continue;
+                drawRoofCat(ctx,x,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w),Math.abs(lap/2+1)%6,b);
             }
         }
         if (li === citySprites.length - 2) updateDrawFireworks();   // фейерверки — за ближним городом
@@ -787,7 +796,7 @@ function parkPlanetSprite() {
             moonDrawAt.planet=makeSprite(228,228,scale,g=>{
                 g.translate(114,114);
                 const halo=g.createRadialGradient(0,0,33,0,0,92);
-                halo.addColorStop(0,'#9394fa38');halo.addColorStop(1,'#9971fa00');
+                halo.addColorStop(0,'#9ecaff50');halo.addColorStop(1,'#9971fa00');
                 g.fillStyle=halo;g.fillRect(-94,-94,188,188);
                 g.rotate(-.34);
                 function rings(front){
@@ -808,7 +817,7 @@ function parkPlanetSprite() {
                     g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(-44,y);g.quadraticCurveTo(0,y+13,44,y);g.stroke();
                 }
                 const shade=g.createRadialGradient(-72,0,62,-72,0,91);
-                shade.addColorStop(0,'#171939e9');shade.addColorStop(.38,'#1c2045d6');
+                shade.addColorStop(0,'#34377e9c');shade.addColorStop(.38,'#373c868c');
                 shade.addColorStop(.68,'#23285668');shade.addColorStop(1,'#20234600');
                 g.fillStyle=shade;g.fillRect(-41,-41,82,82);
                 g.strokeStyle='#16163762';g.lineWidth=5;g.beginPath();g.ellipse(-5,5,63,15,0,0,Math.PI);g.stroke();
@@ -822,7 +831,7 @@ function moonDrawAt(x, y, s, a) {
     const wk = window.__moonWhite || 0;
     if(route.current===1&&!tutorialSession){
         const planet=parkPlanetSprite();
-        ctx.save();ctx.globalAlpha=a*(1-.46*wk);ctx.drawImage(planet,x,y,s,s);ctx.restore();return;
+        ctx.save();ctx.globalAlpha=a*.87*(1-.46*wk);ctx.drawImage(planet,x,y,s,s);ctx.restore();return;
     }
     if (wk < 0.995 || !moonSpriteW) { ctx.globalAlpha = a; ctx.drawImage(moonSprite, x, y, s, s); }
     if (wk > 0.01 && moonSpriteW) { ctx.globalAlpha = a * Math.min(1, wk); ctx.drawImage(moonSpriteW, x, y, s, s); }

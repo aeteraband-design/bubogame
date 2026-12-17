@@ -1,13 +1,13 @@
 // Роль предмета задаёт механику, карта — внешний вид. Формат сохранений прежний.
 const routeFood = (() => {
- const roles=['pizza','burger','hotdog','drink','mocktail','icecream','honey'];
+ const roles=['pizza','burger','hotdog','drink','mocktail','icecream','honey','egyptBeer','oasisWine'];
  const menu=[
    [],
    ['pop','donut','candy','shake','lemon','volt'],
    [null,'steak','bun','wine','cocoa'],
    ['berry','nut','berry','mead','juice','cap','comb'],
    ['banana','pine','mango','punch','coco','orchid'],
-   ['dates','bread','fig','mint','water','pear']
+   ['dates','bread','fig','mint','water','pear',null,'egyptBeer','oasisWine']
  ];
  const art={};
  const spots='M13.3 9a2.7 2.7 0 1 0 5.4 0a2.7 2.7 0 1 0 -5.4 0M5.45 12a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0M23.45 12a1.55 1.55 0 1 0 3.1 0a1.55 1.55 0 1 0 -3.1 0';
@@ -27,7 +27,7 @@ const routeFood = (() => {
  add('shake','Молочный коктейль','#FF95C1','M7 11Q5 7 10 7Q11 2 17 4Q21 4 22 7Q27 8 25 11ZM20 5L23 0H30V3H25L23 7ZM5 13H27L23 28Q22 31 16 31T9 28Z','M13 17L14 26M19 17L18 26',-.5,.2);
  add('lemon','Лимонад','#C7F04B','M2 14A8 8 0 1 1 15 7H4L5 14ZM17 7L20 1L28 0L29 3L22 4L20 7ZM6 9H27L23 29Q16 31 10 29Z','M8 15Q12 13 16 15T26 15',1.25,1.15);
  add('volt','Энергетик','#54F5FC','M9 1H23A1.5 1.5 0 0 1 23 4H9A1.5 1.5 0 0 1 9 1ZM9 5.5H23L25 8Q26 9 26 11V27Q26 31 22 31H10Q6 31 6 27V11Q6 9 7 8Z M18 9Q20 8 19.5 10L17.6 15.8H22Q23 15.8 22 17L13 27Q11.5 28 12 26.3L14 20H10Q8.5 20 10 18.5Z','',0,-.55);
- add('steak','Стейк','#FF806F','M2 20C2 12 10 13 13 8C17 -2 32 3 30 14C29 20 23 19 20 25C16 34 1 31 2 20Z'+disk(22,10,3.3),'M6 22Q12 29 18 22Q20 18 25 17');
+ add('steak','Стейк','#F45657','M1 18C1 11 7 10 12 7C17 4 19 1 25 3C32 5 33 14 28 18C25 20 24 20 23 24C21 30 14 32 8 29C3 27 1 23 1 18Z'+disk(20.85,12.2,6.1)+disk(20.85,12.2,2.55),'',.1,-.25);
  add('bun','Булочка с корицей','#FFB755','M2 14C3 1 28 1 30 14V21C28 31 4 31 2 21Z','M3 16C7 24 27 23 27 14S6 6 7 14C8 19 22 18 21 14Q20 12 15 13',0,-.8);
  glyph('cocoa','Горячий шоколад','#FFAF79','mug-hot',0xf7b6);
  glyph('wine','Глинтвейн','#FF789B','wine-glass',0xf4e3);
@@ -52,6 +52,14 @@ const routeFood = (() => {
      'M11 1Q11 0 12 0H20Q21 0 21 1V5H11ZM12 6.5H20V9C26 10 28 14 28 21Q28 31 19 31H13Q4 31 4 21C4 14 6 10 12 9ZM16 12C14 15 11 18 11 21A5 5 0 1 0 21 21C21 18 18 15 16 12Z',
      'M14 2V3M18 2V3M8 16Q9 13 12 12M9 26Q11 29 18 28',0,-1.7);
  add('pear','Плод кактуса','#87DC54','M12 30V23C5 23 2 19 2 13V10a3 3 0 0 1 6 0v4q0 3 4 3V5a4 4 0 0 1 8 0v15q4 0 4-3v-4a3 3 0 0 1 6 0v4q0 9-10 9v4Z');
+ // Египетский пивной кувшин и запретное вино. Одинаковые слои для холста и интерфейса.
+ add('egyptBeer','Египетское пиво','#FFB546',
+     'M4 12H25Q31 12 31 18V20Q31 26 21 26Q21 30 16 30H10Q5 30 5 26ZM21 16V22Q27 22 27 19T21 16Z'+
+     'M4 10C0 10 1 4 5 4Q7 0 11 2Q16 -1 19 4C24 3 26 10 21 10Z');
+ add('oasisWine','Вино оазиса','#FF6399',
+     'M10 1H22Q24 1 23 3L20 6V8C31 4 34 15 26 20Q25 23 20 27L22 29Q23 31 21 31H11Q9 31 10 29L12 27Q7 23 6 20C-2 15 1 4 12 8V6L9 3Q8 1 10 1Z'+
+     'M9 10Q2 9 6 16ZM23 10Q30 9 26 16Z'+
+     'M11 13L14 10C22 8 24 16 18 18C14 19 13 21 20 24C10 24 8 18 16 15Q20 13 16 13L14 15Z');
  const city=()=>tutorialSession?0:route.current;
  function get(type,i=city()){
     const n=roles.indexOf(type);
@@ -87,7 +95,7 @@ const routeFood = (() => {
  }
  function intoxicating(type){
     const map=city();
-    return map!==5 && !(type==='mocktail'&&(map===3||map===4));
+    return map===5 ? type==='egyptBeer'||type==='oasisWine' : !(type==='mocktail'&&(map===3||map===4));
  }
  return {intoxicating,get,svg,paint,drinkMotion,roles,art,city};
 })();

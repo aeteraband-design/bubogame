@@ -194,3 +194,48 @@
 .won-look strong{position:absolute;right:11px;top:13px;display:inline-flex;align-items:center;gap:5px;color:#ffdb78;font:900 12px/1 Onest,sans-serif}
 .won-look strong i{color:#ffd05c;filter:drop-shadow(0 1px 0 #cf6315)}
 @media(min-width:391px) and (max-height:650px),(max-width:319px){.won-look{padding:5px 8px 5px 4px;gap:6px;grid-template-columns:27% 1fr}.won-look canvas{height:74px}.won-look span{font-size:12px}#winWindow .won-look b{font-size:18px}.won-look strong{right:8px;top:10px;font-size:11px}}
+
+/* Панорама финиша использует сцену из цели полёта в масштабе 49%. */
+#winWindow .prize{
+    --night:color-mix(in srgb,var(--tone) 5%,#060819);
+    --accent:color-mix(in srgb,var(--tone) 64%,white);
+    --harmony:var(--pale);
+    display:flex;align-items:center;justify-content:space-between;position:relative;isolation:isolate;
+    overflow:hidden;border:1px solid color-mix(in srgb,var(--harmony) 45%,#152043);border-radius:16px;
+    background:linear-gradient(180deg,var(--night) 0%,#100a18 100%);
+    color:white;height:136px;padding:0 12px 0 0
+}
+#winWindow .prize[data-topic=lit]{--night:color-mix(in srgb,var(--tone) 9%,#0b0706)}
+.prize .art{position:relative;flex:none;width:142px;height:100%}
+.prize .figstage{position:absolute;margin:0;width:356px;left:50%;top:1px;transform-origin:top center;transform:translateX(-50%) scale(.49)}
+.prize .figstage .lake{width:747px;left:0;max-width:none}
+.prize:not(.forest-figure) .figstage:not(.city-stage) .lake{filter:brightness(1.19) saturate(.94)}
+.prize .figstage .extension{width:520px;max-width:none}
+.prize .figstage:after{content:'';position:absolute;left:354px;top:-20px;width:365px;height:340px;z-index:-1;background:linear-gradient(90deg,transparent,#08091c46 53%,#08091c68)}
+.prize>i{font-size:15px;color:white;filter:drop-shadow(0 1px 3px #020b21);text-shadow:0 1px 3px #011124}
+#winWindow .prize strong{font:900 27px/1.055 Onest;letter-spacing:-.03em;width:154px;flex-shrink:0;text-align:center;paint-order:stroke fill;-webkit-text-stroke:4px #081534;translate:-9px 0;color:#f4fbff;text-shadow:0 2px 0 #6176a0,0 4px 0 #07162f,0 3px 6px #030b1f}
+#winWindow .prize strong b{font-weight:900;color:var(--harmony);text-shadow:0 2px 0 color-mix(in srgb,var(--harmony) 55%,#11122d),0 4px 0 #07162f,0 3px 6px #030b1f}
+#winWindow .prize[data-topic=music]{--harmony:#efaaff}
+#winWindow .prize[data-topic=kino]{--harmony:#8de7ff}
+#winWindow .prize[data-topic=series]{--harmony:#ffa5bd}
+#winWindow .prize[data-topic=humor]{--harmony:#ffc48a}
+#winWindow .prize[data-topic=games]{--harmony:#86e8ff}
+#winWindow .prize[data-topic=cartoons]{--harmony:#a9cfff}
+#winWindow .prize[data-topic=memes]{--harmony:#85ffef}
+#winWindow .prize[data-topic=sport]{--harmony:#ff9fca}
+#winWindow .prize[data-topic=space]{--harmony:#8dd6ff}
+#winWindow .prize[data-topic=phys]{--harmony:#d7b6ff}
+#winWindow .prize[data-topic=chem]{--harmony:#91f3ea}
+#winWindow .prize[data-topic=math]{--harmony:#ffb6e3}
+#winWindow .prize[data-topic=art]{--harmony:#ffb4df}
+#winWindow .prize[data-topic=lit]{--harmony:#ffb984}
+#winWindow .prize[data-topic=russian]{--harmony:#9ff1e9}
+#winWindow .prize[data-topic=hp]{--harmony:#d5b4ff}
+#winWindow .prize[data-topic=nature]{--harmony:#98f6ae}
+#winWindow .prize[data-topic=geo]{--harmony:#79f4ce}
+#winWindow .prize[data-topic=transport]{--harmony:#9ff6e4}
+#winWindow .prize[data-topic=food]{--harmony:#b4f9aa}
+#winWindow .prize[data-topic=history]{--harmony:#ffdd77}
+#winWindow .prize[data-topic=myth]{--harmony:#ffb784}
+#winWindow .prize[data-topic=geometry]{--harmony:#ffd199}
+#winWindow .prize[data-topic=logic]{--harmony:#ffaf89}

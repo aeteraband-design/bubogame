@@ -436,12 +436,21 @@ function update() {
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+15% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
                 if (!tutorialSession || it.tutorialDemo) it.extraFX = registerDrink(it.tutorialDemo);
-            } else if (it.type === 'mocktail') {
+            } else if (it.type === 'oasisWine') {
+                if(!shazamBusy()){
+                    const loss=Math.min(10,stamina);
+                    stamina=Math.max(0,stamina-loss);
+                    it.extraFX=registerDrink(false,it.type);
+                    const wine=routeFood.get(it.type);
+                    it.pendingFX={target:'stamina',text:'−'+Math.round(loss)+'% Сил',color:wine.color,icon:wine.faClass};
+                    updateStaminaHUD();StorageManager.save();
+                }
+            } else if (it.type === 'mocktail' || it.type === 'egyptBeer') {
                 AudioFX.playCollect(true);
                 stamina = Math.min(maxStamina, stamina + 10.0);   // пиво
                 updateStaminaHUD(); StorageManager.save();
                 it.pendingFX = { target: 'stamina', text: '+10% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
-                if(routeFood.intoxicating(it.type))it.extraFX = registerDrink();
+                it.extraFX=registerDrink(false,it.type);
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
@@ -453,11 +462,7 @@ function update() {
             } else if (it.type === 'crystal') {
                 registerCrystal();
             } else if (it.type === 'icecream' || it.type === 'honey') {
-                AudioFX.playCollect(true);
-                stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
-                updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+20% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
-                if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) it.extraFX = registerIceCream(it.tutorialDemo);
+                collectMeal(it);
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
@@ -466,22 +471,7 @@ function update() {
                 // при прокачке максимума маленькой подсказки нет — только крупное уведомление внизу
                 it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : '+1.0 Жизнь', color: '#EF4444', icon: 'fa-heart' };
             } else if (CATEGORIES[it.type]?.portion) {
-                const food = CATEGORIES[it.type], art = routeFood.get(it.type);
-                AudioFX.playCollect(true);
-                const healed = lives < maxLives;
-                lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
-                updateLivesHUD();
-                let text = healed ? '+½ сердца' : '';
-                if (food.energy) {
-                    const before = stamina;
-                    stamina = Math.min(maxStamina, stamina + food.energy);
-                    updateStaminaHUD();
-                    const gain = Math.round(stamina - before);
-                    if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
-                }
-                StorageManager.save();
-                it.pendingFX = { target: healed ? 'heart' : text ? 'stamina' : 'other', text, color: art.color, icon: art.faClass };
-                if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
+                collectMeal(it);
             } else if (it.type === 'shield') {
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
@@ -816,6 +806,45 @@ function renderBuffBar(bar, list) {
     }
 }
 
+// Угощения из лап животных и предметы на пути используют одну порцию и один счётчик.
+function collectMeal(it) {
+    if (it.type==='icecream'||it.type==='honey') {
+        AudioFX.playCollect(true);
+        stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
+        updateStaminaHUD();
+        it.pendingFX = { target: 'stamina', text: '+20% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
+        if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) it.extraFX = registerIceCream(it.tutorialDemo);
+    } else {
+        const food = CATEGORIES[it.type], art = routeFood.get(it.type);
+        AudioFX.playCollect(true);
+        const healed = lives < maxLives;
+        lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
+        updateLivesHUD();
+        let text = healed ? '+½ сердца' : '';
+        const energy=art.id==='banana'?5:food.energy;
+        if (energy) {
+            const before = stamina;
+            stamina = Math.min(maxStamina, stamina + energy);
+            updateStaminaHUD();
+            const gain = Math.round(stamina - before);
+            if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
+        }
+        it.pendingFX = { target: healed ? 'heart' : text ? 'stamina' : 'other', text, color: art.color, icon: art.faClass };
+        if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
+    }
+    StorageManager.save();
+}
+function catchMeal(type,x,y) {
+    const it={type}, art=routeFood.get(type);
+    collectMeal(it);
+    spawnCollectionStarBurst(x,y,art.color);
+    const pair=it.extraFX?[]:null, fx=it.pendingFX;
+    spawnFlyingArrivalFX(x,y,fx.target,fx.text,fx.color,fx.icon,pair,art.name);
+    if(it.extraFX){
+        const extra=it.extraFX;
+        spawnFlyingArrivalFX(x,y,extra.target,extra.text,extra.color,extra.icon,pair);
+    }
+}
 function registerFood(portion, tutorialDemo = false) {
     if (shazamBusy()) return null;   // в ШАЗАМе не считается
     const threshold = OVEREAT_TRIGGER + (window.skTrig ? skTrig('food') : 0);
@@ -832,12 +861,12 @@ function registerFood(portion, tutorialDemo = false) {
     return null;
 }
 
-function registerDrink(tutorialDemo = false) {
-    if (!routeFood.intoxicating('drink')) return null;
+function registerDrink(tutorialDemo = false,type='drink') {
+    if (!routeFood.intoxicating(type)) return null;
     if (shazamBusy()) return null;   // в ШАЗАМе не пьянеем и не считаем
     const threshold = DRUNK_TRIGGER + (window.skTrig ? skTrig('drunk') : 0);
     const demo = tutorialSession && tutorialDemo;
-    if (demo) drinkCount = threshold - 1;
+    if (demo || type==='oasisWine') drinkCount = threshold - 1;
     drinkCount++;
     if (drinkCount >= threshold) {   // навык «Крепкая голова»
         drinkCount = 0;
@@ -1175,28 +1204,28 @@ function handleRunFailure(reason, opts) {
 function showGameOverScreen(reason) {
     clearBonusBanners();
     const $ = (id) => document.getElementById(id);
+    const tone=flightColor(qzTheme(selectedTopic()));
+    const tour=DIFF_LEVELS[getDifficultyIndex()].ink;
+    $('finalTokens').closest('.go-st').style.setProperty('--c',tone);
+    $('finalRounds').closest('.go-st').style.setProperty('--c','color-mix(in srgb,'+tour+' 88%,'+tone+')');
     $('finalTokens').textContent = collected.question;
     $('finalRounds').textContent = completedRounds(collected);
     if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
     $('finalAttemptsLabel').textContent = ruPlural(attempts, ['Попытка', 'Попытки', 'Попыток']);
     $('gameOverReason').textContent = reason;
     const has = attempts > 0;
-    if ($('gameOverTitle')) $('gameOverTitle').innerText = has ? 'ПОПЫТКА ПОТЕРЯНА' : 'ПОПЫТКИ ЗАКОНЧИЛИСЬ';
+    $('gameOverSave').textContent = has ? 'Ваш текущий прогресс сохранён' : 'Кристаллы сохранены';
+    if ($('gameOverTitle')) $('gameOverTitle').innerText = has ? 'ПОПЫТКА ПОТЕРЯНА' : 'ПОПЫТКИ ЗАКОНЧИЛИСЬ!';
     const modalEl = $('gameOverModal');
     if (modalEl) modalEl.classList.toggle('go-none', !has);
     if ($('goIcon')) $('goIcon').className = 'fa-solid ' + (has ? 'fa-heart-crack' : 'fa-hourglass-end');
-    $('gameOverNext').textContent = has
-        ? `Тур ${getDifficultyIndex()+1} из ${ROUND_GOAL} · Силы 100%`
-        : 'Новые попытки появятся завтра';
     const contBtn = $('continueAttemptBtn'), restartBtn = $('restartFromGameOverBtn'), homeBtn = $('gameOverHomeBtn'), okBtn = $('gameOverOkBtn');
     if (contBtn) contBtn.classList.toggle('hidden', !has);
     if (restartBtn) restartBtn.classList.add('hidden');
     if (homeBtn) homeBtn.classList.toggle('hidden', !has);
     if (okBtn) okBtn.classList.toggle('hidden', has);
     if ($('earnAttemptBtn')) $('earnAttemptBtn').classList.toggle('hidden', has);   // попыток нет — можно купить в лавке
-    $('gameOverInfo').querySelector('i').className = 'fa-solid ' + (has ? 'fa-circle-check' : 'fa-triangle-exclamation');
-    if (has) $('gameOverSave').textContent = 'Значки, вопросы и кристаллы сохранены';
-    else renderAttemptExit();
+    if (!has) renderAttemptExit();
     updateMenuVisibility();
     const modal = $('gameOverModal');
     if (modal) modal.classList.remove('hidden');

@@ -40,7 +40,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 #rwSpinsPill b{color:#ffd86b;font-weight:900}
 #rwSpinsPill i{color:#bf80ff}
 #rwWindow.is-gold #rwSpinsPill i,.gold-dialog .gd-alt i.fa-dice{color:#ffd05c}
-#startScreen #openRouletteBtn.has-gold i.fa-dice{color:#ffcb49}
+#startScreen #openRouletteBtn i.fa-dice{color:var(--notice,#B979FF)}
 #rwHistoryBtn,#rwHistoryClose{background:#44216d;color:#eddcff;border:1px solid #bf8aff75}
 #rwHistoryBtn i{color:#ffc464}
 #rwWindow.rw-is-spinning #rwHistoryBtn{opacity:.5;pointer-events:none}
@@ -299,7 +299,8 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
  .gd-list{margin:4px 0 7px}.gd-note{margin-top:5px}
 }
 #wheelModes{position:relative;display:flex;gap:4px;background:#160925aa;padding:4px;border:1px solid #9750dc66;border-radius:15px;margin:9px auto;width:100%;max-width:320px}
-#wheelModes button{flex:1;padding:8px 0;color:#d6bce8;font:800 13px/1.15 Onest,sans-serif;border-radius:11px}
+#wheelModes button.has-turns:after{content:"";position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:#ffda60;box-shadow:0 0 0 1px #241338}
+#wheelModes button{position:relative;flex:1;padding:8px 0;color:#d6bce8;font:800 13px/1.15 Onest,sans-serif;border-radius:11px}
 #wheelModes button[aria-pressed=true]{background:linear-gradient(#9547dd,#6a2daf);color:white}
 #wheelModes [data-wheel=gold][aria-pressed=true]{background:linear-gradient(110deg,#fe7600,#ff8c1a 35%,#ffb054 50%,#ff8c1a 65%,#fe7600);background-size:220% 100%;animation:btnFlow 3.2s ease-in-out infinite;color:white}
 #rouletteModal #rwWindow :is(.rwp-sub,.rw-hint){

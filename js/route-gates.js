@@ -180,8 +180,17 @@ function ice(){
    path('M-27 49L-6 68L-22 135Z','#92F2FF4D')
    path('M-6 18L6 115L-8 131L-21 221L23 168L20 89Z','#8DFCFF68')
    path('M4 35L15 120L2 155L29 189L34 97L21 48Z','#4576BD99')
-   path('M-10 435L21 239L-19 186L32 151L51 167L49 346L22 435Z',down(346,'#6DDDE4','#25599A','#28225D'))
+   // Продольные грани продолжают светлые прожилки до основания обеих колонн.
+   path('M-48 110L-31 171L-37 223L-21 284L-31 385L-25 430H-49Z',down(380,'#367CB000','#498CCF','#1D377A'))
+   path('M-32 160L-22 135L-26 201L-14 228L-29 325L-35 254L-30 215Z',grad(0,135,0,320,'#97FEFF00','#68CCE383','#1E558C33'))
+   path('M-22 135L-8 115L-14 181L-8 214L-16 258L-14 228L-26 201Z',grad(0,120,0,265,'#27448100','#3368A3','#295BA660'))
+   path('M-8 115L5 98L-2 176L8 216L-11 302L-8 223L-14 181Z',grad(0,112,0,310,'#9EFEFF00','#61C2DF','#3879BB88'))
+   path('M5 98L21 130L12 184L15 245L-1 320L8 216L-2 176Z',grad(0,105,0,325,'#306EB500','#3575B2','#214577'))
+   path('M21 130L36 91L29 168L36 209L19 274L26 213L12 184Z',grad(0,95,0,280,'#99F4FF00','#7BD8EE','#407BAE'))
+   path('M12 184L26 213L19 274L27 322L12 430L3 341L15 245Z',down(375,'#6DDDE4','#338FCC','#214D96'))
    path('M32 30L23 116L39 96L31 164L44 222L28 277L48 252L54 109Z','#ABFFFF8D')
+   path('M-17 300L-8 222L-12 315L-26 395ZM-2 336L15 245L3 341L7 431L-8 409ZM26 323L37 229L42 311L30 429Z','#76CEEC70')
+   line('M-10 164L-14 181L-11 197M-6 244L-9 268M31 156L29 168L33 188M15 245L10 268','#AFF5FF63',.85)
    path('M-39 161L-11 138L-6 143L12 122L-4 148L-15 148Z','#CCFFFF77')
    line('M-46 151L-19 145L-4 148L8 138L24 140','#ACFFF85C',1)
    line('M40 77L38 111M35 119L34 123M-24 170L-19 212M-15 211L-9 225M-7 72L-12 94','#E4FFFF99',1.2)
@@ -189,9 +198,14 @@ function ice(){
    box(-50,0,100,430,down(300,'#382D9300','#2010500D','#150D4BA8'))
   })
   if(up){
-   path('M-46 102L-33 86L-28 77L-26 93L-6 79L12 88L29 65L42 75L38 61L24 54L18 73L10 51L-2 74L-12 47L-25 66L-32 60L-45 82Z',across('#6AACF1','#84F3EE','#C0F9FF'))
+   // Join the hanging blades to the same facets as the shaft, retaining its outside edge.
+   cut(rock,()=>{
+     path('M-45 82L-31 60L-24 67L-12 47L-2 75L10 51L19 74L28 55L40 61L46 90L31 79L20 98L11 83L-5 112L-12 79L-20 95L-30 77L-45 103Z',grad(0,51,0,108,'#84E6F3','#448ECD','#476FBB00'))
+     path('M-45 82L-31 60L-30 77L-45 104ZM-24 67L-12 47L-19 86ZM-2 75L10 51L5 92ZM19 74L28 55L29 90Z','#255397BB')
+     path('M-31 60L-24 67L-20 95L-30 77ZM10 51L19 74L11 83L5 92ZM28 55L40 61L45 88L31 79Z',grad(0,55,0,95,'#BAFFFE','#70D5F1','#51AECE2D'))
+     line('M-45 82L-31 60L-24 67M-2 75L10 51L19 74M28 55L40 61L45 86','#C1FFFD',1.25)
+   })
    blade(...blades[5]);blade(...blades[6])
-   line('M-45 82L-32 60L-24 67M-3 73L8 54M27 56L39 61L45 86','#BBFFFA99',1.3)
    glow(34,80,50,106,'#5BF8EB',.31)
   }else{
    for(const args of blades)blade(...args)
@@ -1172,7 +1186,9 @@ function visitor(city,p){
  if(city===4){
    if(--monkeyIn>0)return {}
    monkeyIn=16+pick(13)
-   const action=dice()<.72, grumpy=dice()<.42
+   const grumpy=dice()<.42
+   // Банан теперь лечит. Не даём его рядом с едой на пути.
+   const action=grumpy?dice()<.72:dice()<.56&&!CATEGORIES[p.pickup?.type]?.portion&&!pickupHistory.recent.slice(0,2).some(type=>CATEGORIES[type]?.portion)
    return {monkey:true,action,reach:action||dice()<.5,grumpy,side:action?1:dice()<.5?-1:1,phase:dice()*6}
  }
  const guest=forestLife.visit(p)
@@ -1269,21 +1285,11 @@ function texture(city,variant){
  return sprite
 }
 function hydraulics(c,top,bottom,idx,pressure){
- const travel=pressure*compressionMaxForLevel()
  for(const dir of [-1,1]){
     ctx.save()
     ctx.translate(c,dir<0?top:bottom)
     ctx.scale(1,dir)
     ctx.lineJoin=ctx.lineCap='round'
-    for(const side of [-1,1]){
-       const x=side*20
-       ctx.fillStyle='#1b122f';ctx.fillRect(x-5,105,10,17+travel)
-       ctx.fillStyle='#748db0';ctx.fillRect(x-3.5,105,7,17+travel)
-       ctx.fillStyle='#c2e9fa';ctx.fillRect(x-2,105,1.8,17+travel)
-       ctx.fillStyle='#221632';ctx.fillRect(x-7,118+travel,14,7)
-       ctx.fillStyle='#855698';ctx.fillRect(x-6,119+travel,12,4)
-       ctx.fillStyle='#c291bb';ctx.fillRect(x-6,119+travel,12,1)
-    }
     if(idx===9){
        const cycle=pressure>0?routeClock*4:0
        for(let j=0;j<3;j++){
@@ -1315,11 +1321,38 @@ function draw(pipe,top,bottom,menu,mirage=false){
    const edge=upper?top:bottom,len=upper?edge:height-edge
    if(len<=-bleed)continue
    const full=Math.max(0,len+30), h=full>300?158:full
-   const sy=upper?upperEnd-h:lowerEnd-bleed
-   ctx.drawImage(sprite,0,sy*scale,sprite.width,(h+bleed)*scale,c-86,upper?edge-h:edge-bleed,172,h+bleed)
+   // Отсчёт от торца. Текстура стержней сохраняет масштаб при любой длине.
+   const strip=(start,end,y,length=end-start)=>{
+     const src=upper?upperEnd-end:lowerEnd+start
+     ctx.drawImage(sprite,0,src*scale,sprite.width,(end-start)*scale,c-86,upper?edge-y-length:edge+y,172,length)
+   }
+   if(city===1 && full>145){
+     const shift=menu?0:currentCompressionFactor*compressionMaxForLevel()
+     if(idx===10){
+       // Винт за один оборот выдвигается на шаг резьбы. Муфты удерживают ось.
+       strip(-bleed,118,-bleed)
+       let y=118
+       const source=146-shift%14
+       while(y<full){
+         const collar=y+84
+         strip(source,source+42,y)
+         strip(source,source+42,y+42)
+         strip(202,216,collar)
+         y=collar+14
+       }
+     }else{
+       // Голова выдвигается, открывая прямой шток над неподвижным цилиндром.
+       const split=idx===9?148:141
+       strip(-bleed,split,-bleed)
+       if(shift>0)strip(split-1,split,split-1,shift+1)
+       strip(split,300,split+shift,Math.max(300,full-shift)-split)
+     }
+   }else{
+     strip(-bleed,h,-bleed)
    if(full>300){
      const extra=full-h
      ctx.drawImage(sprite,0,(upper?upperEnd-300:lowerEnd+h)*scale,sprite.width,(300-h)*scale,c-86,upper?edge-full:edge+h-(city===4?.65:0),172,extra+(city===4?.65:0))
+   }
    }
  }
  if(city===1)hydraulics(c,top,bottom,idx,menu?0:currentCompressionFactor)
@@ -1372,5 +1405,5 @@ function draw(pipe,top,bottom,menu,mirage=false){
  }
  if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
 }
-return {bough,draw,contact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
+return {bough,birdY,draw,contact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
 })()

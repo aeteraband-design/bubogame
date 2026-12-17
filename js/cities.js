@@ -199,7 +199,7 @@ function loadRoute(data) {
 }
 // Палитра маршрута не меняет оформление отдельных викторин.
 const FLIGHT_COLORS = {
-    series:'#FF637B', space:'#43B9FF', phys:'#B58AFF', chem:'#36E3BF', math:'#FF8BC6',
+    series:'#FF555C', humor:'#FFAD56', space:'#43B9FF', phys:'#B58AFF', chem:'#36E3BF', math:'#FF8BC6',
     lit:'#FF8A49', russian:'#3BE1CF', art:'#FF82C5', hp:'#B693FF',
     nature:'#60E47E', geo:'#42CAFF', sport:'#FF7479', food:'#FFBE51',
     history:'#FFDB59', myth:'#CB8AFF', geometry:'#46D9ED', logic:'#FF8297'

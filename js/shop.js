@@ -131,34 +131,65 @@ function openAttemptNext() {
 function shopRemaining(key, left) {
     return `Осталось&nbsp;${left}<small class="sh-total">/${SHOP_LIMITS[key]}</small>`;
 }
-function attemptDeal(price, button) {
+function attemptDealPrices(price) {
     const full = attemptItem().price;
     const percent = 100 * (full - price) / full;
     const discount = percent >= 99.5 ? percent.toFixed(1).replace('.', ',') : Math.round(percent);
+    return `<div class="deal-prices" aria-label="Было ${full}, сейчас ${attemptCostText(price)}">
+            <b>${price}<i class="fa-solid fa-coins"></i></b><strong>−${discount}%</strong><s>${full}</s>
+        </div>`;
+}
+function attemptDeal(price, button) {
     return `<div class="attempt-deal" data-it="a1" data-price="${price}">
         <div class="deal-heading">
             <span class="deal-title"><i class="fa-solid fa-rotate-right"></i>+1 попытка</span>
             ${shopInfoButton(attemptItem())}
         </div>
-        <div class="deal-prices" aria-label="Было ${full}, сейчас ${attemptCostText(price)}">
-            <b>${price}<i class="fa-solid fa-coins"></i></b><strong>−${discount}%</strong><s>${full}</s>
-        </div>
+        ${attemptDealPrices(price)}
         <div class="deal-deadline"><b>${shopRemaining('a1',shopLeft('a1',shopStock()))}</b> <span>Скидка до 00:00</span></div>
         ${button}
     </div>`;
 }
 
+// В окне поражения показываем условную цену только при доступном задании.
 function renderAttemptExit() {
     const button = document.getElementById('earnAttemptBtn');
-    const next = attemptNext();
-    button.querySelector('i').className = 'fa-solid ' + (next.quiz ? 'fa-comments' : 'fa-store');
-    button.querySelector('span').textContent = next.label;
-    document.getElementById('gameOverSave').textContent = 'В 00:00 — две новые попытки';
-    const nextDay = document.createElement('span');
-    nextDay.textContent = 'Если к полуночи попыток не останется, эта тема начнётся заново. Кристаллы\u00a0сохранятся.';
-    document.getElementById('gameOverNext').replaceChildren(
-        next.soldOut ? 'Сегодня в лавке закончились попытки.' : 'Ещё одна попытка позволит продолжить сегодня.', nextDay
-    );
+    const next = attemptNext(), balance = coinsGet();
+    const discount = attemptDiscount();
+    const unlock = next.quiz && discount && !discount.earned && discount.remaining >= discount.need;
+    const sale = next.sale || unlock;
+    const coin = '<i class="fa-solid fa-coins" aria-hidden="true"></i>';
+    const home = next.soldOut || (!next.afford && !next.quiz);
+    const caption = unlock ? 'Попытка со скидкой' : 'Попытка в лавке';
+    const cost = next.soldOut ? '<b class="sold">Раскуплено</b>' :
+        sale ? attemptDealPrices(FIRST_ATTEMPT_PRICE) : `<b>${coin}${next.price}</b>`;
+    const amount = pfFmt(balance);
+    const offer = document.getElementById('attemptOffer');
+    offer.classList.toggle('regular',!sale);
+    offer.innerHTML =
+        `<div class="balance"><span class="caption">У вас</span><b class="${amount.length>7?'large':amount.length>4?'medium':''}">${coin}${amount}</b></div>
+        <div class="${sale?'attempt-deal':'balance'}"><span class="caption">${caption}</span>${cost}</div>`;
+    let advice;
+    if (next.soldOut) {
+        advice = 'Сегодня в лавке больше нет попыток.<br>Новый завоз в&nbsp;00:00.';
+    } else if (unlock) {
+        const n = discount.need;
+        const task = n ? `Дайте ${n<4?'ещё ':''}${n} ${n===1?'верный ответ':'верных ответа'} и&nbsp;завершите` : 'Завершите';
+        advice = task+' подход, чтобы получить <b>скидку и&nbsp;монеты</b>.';
+    } else if (next.afford) {
+        advice = next.sale ? '<b>Скидка получена!</b> Купите попытку в&nbsp;лавке и&nbsp;продолжите с&nbsp;того же места.' :
+            'Купите попытку в&nbsp;лавке, чтобы продолжить полёт с&nbsp;того же места.';
+    } else {
+        const n = next.price-balance;
+        const missing = `${n}&nbsp;${ruPlural(n,['монеты','монет','монет'])}`;
+        advice = `До покупки не хватает <b class="missing-coins">${missing}</b>.<br>`+
+            (next.quiz ? 'Заработайте монеты в «Вопросах дня».' : 'Сейчас доступных вопросов нет.');
+    }
+    document.getElementById('attemptAdvice').innerHTML = advice;
+    button.dataset.action = home ? 'home' : next.quiz ? 'quiz' : 'shop';
+    button.querySelector('i').className = 'fa-solid '+(home?'fa-house':next.quiz?'fa-comments':'fa-store');
+    button.querySelector('span').textContent = home ? 'В главное меню' : next.quiz ? 'К вопросам за монетами' : 'В лавку за попыткой';
+    document.getElementById('gameOverOkBtn').classList.toggle('hidden',home);
 }
 
 (function () {
@@ -584,7 +615,12 @@ function shopSyncBtn() {
 (function () {
     const b = document.getElementById('openShopBtn'); if (b) b.addEventListener('click', openShop);
     const g = document.getElementById('earnAttemptBtn');   // Подход с вопросами или переход в лавку по текущему балансу.
-    if (g) g.addEventListener('click', (e) => { e.stopPropagation(); returnToHome(); openAttemptNext(); });
+    if (g) g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const action=g.dataset.action;
+        returnToHome();
+        if(action!=='home') openAttemptNext();
+    });
     shopSyncBtn();
 })();
 

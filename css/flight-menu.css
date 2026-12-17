@@ -26,7 +26,8 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launc
 #startScreen #topicChoices .topic-ring i{font-size:17px;width:calc(var(--flight-ring-size) - 4px);height:calc(var(--flight-ring-size) - 4px)}
 /* Оптические поправки для значков 17 px, без сдвига кольца прогресса. */
 #topicChoices .topic-ring > i::before{transform:translate(var(--icon-x,0),var(--icon-y,0))}
-#topicChoices :is(.fa-clapperboard,.fa-paw,.fa-landmark){--icon-y:-.027em}
+#topicChoices .fa-clapperboard{--icon-y:.038em}
+#topicChoices :is(.fa-paw,.fa-landmark){--icon-y:-.027em}
 #topicChoices :is(.fa-car,.fa-burger,.fa-calculator){--icon-y:-.018em}
 #topicChoices .fa-music{--icon-x:-.036em;--icon-y:-.018em}
 #topicChoices .fa-rocket{--icon-x:-.028em;--icon-y:.018em}
@@ -55,7 +56,7 @@ html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesB
 #startScreen #topicChoices .topic-value{font-size:11px}
 #startScreen #topicChoices .city-stars svg{width:8px;height:8px}
 }
-#startScreen #topicChoices .flight-count>i{font-size:9px;transform:translateY(-1.6px)}
+#startScreen #topicChoices .flight-count>i{font-size:9px;transform:translateY(-.3px)}
 #startScreen #startBtn>div>i,#goalsDialog .flight-launch i{font-size:min(13px,5.7cqw)}
 #startScreen #startBtnLabel,#startScreen #startBtnSub{text-align:center}
 
@@ -110,4 +111,6 @@ html[data-flight-map="5"], .city-card[data-city="5"]{--scene-shade:linear-gradie
 html[data-flight-map] #startScreen #cityButton,.city-card .city-scene{background:var(--scene-shade)}
 
 #flightTopic :is(#flightCollected,#relicValue){color:#fff;font-weight:900!important}
+#flightTopic #relicBadge,#flightTopic #relicBadge #icon_relic{color:#66ddff}
+#flightTopic #relicBadge #icon_relic{font-size:.92em}
 #flightTopic .flight-count .goal-max,#flightTopic #relicBadge .goal-max{color:#fff;opacity:.54;font-weight:700}

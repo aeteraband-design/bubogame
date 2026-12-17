@@ -1,3 +1,16 @@
+function figureStage(topic,unlocked){
+    const sparkles=[
+        topic.id==='russian' ? [19,21,15] : [22,29,17],
+        [19,45,7],[30,65,8],[69,17,8],topic.id==='hp' ? [77,38,11] : [81,37,11],[73,58,8]
+    ];
+    return `<div class="figstage${unlocked?' open':''}" role="img" aria-label="Коллекционная фигурка ${unlocked?'открыта':'закрыта'}">
+                <div class="deckLight"></div>
+                <img alt="" class="${unlocked?'figure':'shade'}" src="assets/figures/${topic.id}${unlocked?'':'-mask'}.webp?v=0.18.49">
+                ${unlocked?'':'<i class="fa-solid fa-lock" aria-hidden="true"></i>'}
+                ${sparkles.map(([x,y,r],j)=>`<em aria-hidden="true" style="left:${x}%;top:${y}%;font-size:${r}px;animation-delay:-${j*.83}s">✦</em>`).join('')}
+            </div>`;
+}
+
 // Одна и та же сцена для старта, подсказки в полёте и возврата к итогам.
 function renderFigureGoals(source='info') {
     const d=goalsDialog;
@@ -12,10 +25,6 @@ function renderFigureGoals(source='info') {
         ['flag-checkered','Туры',rounds,ROUND_GOAL,'color-mix(in srgb,'+level.ink+' 88%,var(--tone))'],
         ['circle-question','Вопросы',f.question,FLIGHT_GOAL,'var(--tone)'],
         ['gem','Кристаллы',crystals,CRYSTAL_GOAL,'#66ddff']
-    ];
-    const sparkles=[
-        topic.id==='russian' ? [19,21,15] : [22,29,17],
-        [19,45,7],[30,65,8],[69,17,8],topic.id==='hp' ? [77,38,11] : [81,37,11],[73,58,8]
     ];
     d.dataset.topic=topic.id;
     d.style.setProperty('--tone',flightColor(topic));
@@ -34,12 +43,7 @@ function renderFigureGoals(source='info') {
                 ).join('')}</div>
                 <div class="goals-prize"><i class="fa-solid fa-circle-info" aria-hidden="true"></i><div>После финиша откроются <b>${QUIZ_REWARD}&nbsp;вопросов</b> темы</div></div>
             </div>
-            <div class="figstage${unlocked?' open':''}" role="img" aria-label="Коллекционная фигурка ${unlocked?'открыта':'закрыта'}">
-                <div class="deckLight"></div>
-                <img alt="" class="${unlocked?'figure':'shade'}" src="assets/figures/${topic.id}${unlocked?'':'-mask'}.webp?v=0.18.49">
-                ${unlocked?'':'<i class="fa-solid fa-lock" aria-hidden="true"></i>'}
-                ${sparkles.map(([x,y,r])=>`<em aria-hidden="true" style="left:${x}%;top:${y}%;font-size:${r}px">✦</em>`).join('')}
-            </div>
+            ${figureStage(topic,unlocked)}
             <div class="figcopy">Собери ${CRYSTAL_GOAL}&nbsp;кристаллов за&nbsp;один<br>или&nbsp;несколько полётов, чтобы&nbsp;открыть<br><strong>коллекционную&nbsp;фигурку!</strong></div>
         </div>
         <button class="btn-bubo${launch?' flight-launch':''}" type="button">${launch

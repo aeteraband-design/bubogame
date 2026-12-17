@@ -345,7 +345,7 @@ const hazardWarnings={
     hive:'Осторожно, улей! Облети его и пчёл, иначе за мной погонится рой!',
     web:'Паутина задержит тебя. Быстро взмахивай крыльями, чтобы выбраться!',
     monkey:'Одни обезьянки бросают бананы, другие — камни. Лови бананы, уклоняйся от камней!',
-    cobra:'Кобра создаёт иллюзии. Не всем значкам можно доверять!',
+    cobra:'Кобра меняет облик предметов. Подожди, пока спадут чары!',
     crystal:'Подберёшь огонёк — из труб полетят шары. Каждый отнимает полсердца.',
     water:'Подберёшь каплю — из труб хлынет вода. Струи сносят вниз.',
     snowjet:'Подберёшь снежинку — из труб пойдёт снег. Он заморозит тебя и ослабит взмахи.'
@@ -374,37 +374,16 @@ function placeHazardHint(){
     if(hint.hidden)return;
     const prompt=hint.parentElement, body=hint.firstElementChild;
     const scale=prompt.clientWidth/width, h=prompt.clientHeight;
-    const x=(owl.x+4)*scale,y=owl.y*scale;
-    const edge=(warnedItem.x-36)*scale-8;
-    const left=Math.max(16,x-25);
-    const room=prompt.clientWidth-left-16;
-    body.style.maxWidth=Math.min(room,226,Math.max(172,edge-left))+'px';
-    const offset=25*scale+15;
-    const near=left+body.offsetWidth>edge && warnedItem.y*scale<y && warnedItem.y*scale>y-offset-body.offsetHeight-40;
+    const x=owl.x*scale, y=owl.y*scale;
     const floor=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
-    const below=y-offset-body.offsetHeight<104 || (near && y+offset+body.offsetHeight+12<floor);
-    const bottom=below?y+25*scale+15+body.offsetHeight:y-25*scale-15;
-    hint.classList.toggle('below',below);
+    const top=Math.max(12,document.getElementById('topHud')?.getBoundingClientRect().bottom-prompt.getBoundingClientRect().top+12 || 78);
+    body.style.maxWidth=Math.min(342,prompt.clientWidth-32)+'px';
+    const left=(prompt.clientWidth-body.offsetWidth)/2;
     hint.style.left=left+'px';
-    hint.style.top=bottom+'px';
-    body.style.setProperty('--tx',(x-left)+'px');
-    // Как на паузе. Учитываем высоту облачка до анимации, хвост и запас на покачивание.
-    const half=prompt.querySelector('.glass-panel').getBoundingClientRect().height/2;
-    const top=bottom-body.offsetHeight-(below?10:0);
-    const end=bottom+(below?0:10);
-    const margin=half+14;
-    let tap=h/2;
-    if(tap+margin>top && tap-margin<end){
-        const limit=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
-        const lower=Math.max(end+margin,y+28*scale+margin);
-        tap=lower+half+8<=limit ? lower : end+margin+half+8<=limit ? end+margin : top-margin;
-    }
-    if(warnedItem.key==='orchid' && Math.abs(tap-warnedItem.y*scale)<margin+32*scale){
-        const lower=Math.max(end+margin,(warnedItem.y+32)*scale+margin);
-        const upper=Math.min(top-margin,(warnedItem.y-32)*scale-margin);
-        if(lower+half+8<=floor)tap=lower;
-        else if(upper-half>=100)tap=upper;
-    }
+    hint.style.top=(top+body.offsetHeight)+'px';
+    body.style.setProperty('--tx',Math.max(20,x-left)+'px');
+    const half=prompt.querySelector('.glass-panel').offsetHeight/2;
+    const tap=Math.min(floor-half-8,Math.max(top+body.offsetHeight+half+20,y+30*scale+half+12));
     prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
 }
 // Предупреждаем до контакта, когда значок или сама опасность видны целиком.
@@ -453,7 +432,7 @@ function holdFlight(on) {
         hint.hidden=true;
         hint.firstElementChild.classList.remove('v');
     }
-    prompt.style.setProperty('--city',CITIES[route.current].color);
+    prompt.style.setProperty('--city',on ? flightColor(qzTheme(selectedTopic())) : CITIES[route.current].color);
     document.getElementById('tapToStartLabel').textContent = on
         ? (touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить')
         : 'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';

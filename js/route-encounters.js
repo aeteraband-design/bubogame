@@ -3,7 +3,7 @@ const encounters = (() => {
     const random=cityRng(Date.now()^1705), pick=n=>Math.floor(random()*n);
     const clamp=u=>Math.max(0,Math.min(1,u));
     const ease=v=>{const u=clamp(v);return u*u*(3-2*u)};
-    let drone, nextDock, firstDock, nextActivation, nextBird, nextSpell, dust, wantMask;
+    let drone, nextDock, firstDock, nextActivation, nextBird, nextSpell, dust, lastMask;
     const kinds=Object.keys(DRONE_COLORS);
     let lastKind,deck=[];
     function nextKind(){
@@ -40,7 +40,7 @@ const encounters = (() => {
     function reset(){
         nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;beetles.length=0;
         drone=dust=null; flyers.length=0;
-        wantMask=false; firstDock=true; nextDock=2+pick(2); nextActivation=6+pick(3); nextBird=4+pick(5); nextSpell=6+pick(4);
+        lastMask=null; firstDock=true; nextDock=2+pick(2); nextActivation=6+pick(3); nextBird=4+pick(5); nextSpell=6+pick(4);
     }
     reset();
     function sound(kind){
@@ -130,17 +130,18 @@ const encounters = (() => {
             p.toucans=flock();nextBird=9+pick(9);
         }
         if(route.current!==5 || shazamBusy() || stamina<35)return;
-        --nextSpell;
-        if(nextSpell>0 && !(item?.type==='compress' && wantMask))return;
-        // Призрак занимает пустой проём. Маска меняет только рисунок реального предмета.
-        if(item && !['compress','icecream','drink','mocktail'].includes(item.type))return;
-        if(item && item.type!=='compress' && !routeEffects.danger(item.type))return;
-        if(!item && wantMask && nextSpell>-32)return;
-        if(!item)spawnPipeItem(p,'phantom');
-        wantMask=!item;
+        if(--nextSpell>0 || stormCover>=.8 || routeEffects.active())return;
+        // Прячем только обычные предметы. Вино и мираж занимают свободный проём.
+        const danger=['compress','slowmo','oasisWine'];
+        const bait=['heart','shield','speedup','coin','drink','mocktail','stamina'];
+        if(item && ![...danger,'shield','speedup','drink','mocktail','icecream','egyptBeer'].includes(item.type))return;
+        if(!item)spawnPipeItem(p,random()<.52?'phantom':'oasisWine');
+        const it=p.pickup;
+        const risky=danger.includes(it.type)||it.type==='phantom'||routeEffects.danger(it.type);
+        const pool=(risky?bait:['compress','slowmo','secret']).filter(k=>k!==lastMask);
+        it.charm=lastMask=pool[pick(pool.length)];
         p.life={snake:1,upper:p.top>=116 && (p.bottom<116 || !!pick(2)),side:pick(2)?1:-1,phase:random()*5,scale:1.04,spell:true};
-        p.pickup.charm=item?.type==='compress' && decorPick(2)?'coin':'heart';
-        nextSpell=wantMask?7+pick(4):13+pick(7);
+        nextSpell=10+pick(8);
     }
     function dockY(p,sq){return p.dock.upper?p.top+sq-50:height-p.bottom-sq+50}
     function launch(it,sq){
@@ -148,7 +149,7 @@ const encounters = (() => {
         if(!p||!p.dock||drone||shazamBusy())return;
         p.dock.away=true;
         const kind=p.dock.kind;
-        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:85,
+        drone={x:p.x+p.width/2,y:dockY(p,sq),kind,ram:kind==='ram',age:0,phase:'follow',left:kind==='ram'?54:85,
             intercept:pick(3)===0,above:p.dock.upper?-1:1,offset:pick(29)-14};
         sound('wake');
     }
@@ -174,7 +175,7 @@ const encounters = (() => {
             if(d.left<=0||d.x>width+45)drone=null;
             return;
         }
-        if(d.age>=600){leave(d);return}
+        if(d.age>=600 && d.phase==='follow'){leave(d);return}
         // Начатый рывок и выстрел доигрываем. Защиту проверяем при попадании.
         if(d.phase==='follow'){
             const k=1-Math.pow(.94,dt);
@@ -194,12 +195,12 @@ const encounters = (() => {
                 }
             }
             if(d.left>0)return;
-            if(d.age>520 || stamina<15 || routeFauna.protectedNow())return;
+            if(d.age>(d.ram?545:520) || stamina<15 || routeFauna.protectedNow())return;
             // Не целимся, если к моменту атаки сова будет в узком проходе.
             const flight=36-flightIntensity()*2.6;
-            const arrival=d.ram?61:34+flight;
+            const arrival=d.ram?48:34+flight;
             if(pipes.some(p=>Math.abs(p.x+p.width/2-owl.x-speed*arrival)<p.width/2+42 && p.gap-2*sq<185))return;
-            d.phase='aim';d.left=d.ram?47:34;d.flight=flight;d.aim=owl.y;d.readyX=d.x;d.hit=false;sound('aim');return;
+            d.phase='aim';d.left=34;d.flight=flight;d.aim=owl.y;d.readyX=d.x;d.hit=false;sound('aim');return;
         }
         if(d.phase==='lift'){
             const it=d.target;
@@ -217,7 +218,7 @@ const encounters = (() => {
             }
             return;
         }
-        if(d.phase==='aim' && d.ram)d.x=Math.min(width-34,d.readyX+25*ease(1-d.left/47));
+        if(d.phase==='aim' && d.ram)d.x=Math.min(width-34,d.readyX+25*ease(1-d.left/34));
         if(d.phase==='aim' && d.left<=0){
             d.phase=d.ram?'dash':'shot';d.left=d.ram?19:d.flight*1.52;
             d.fromX=d.x;d.fromY=d.y;d.toX=owl.x-60;
@@ -237,10 +238,13 @@ const encounters = (() => {
             b.x+=dx;b.y+=dy;
         }
         if(d.phase==='dash'){
-            const u=clamp(1-d.left/19);
+            const u=clamp(1-d.left/19),x=d.x,y=d.y;
             d.x=d.fromX+(d.toX-d.fromX)*u;
             d.y=d.fromY+(d.aim-d.fromY)*(d.x-d.fromX)/(owl.x-d.fromX);
-            if(Math.hypot(d.x-owl.x,d.y-owl.y)<owl.radius+11)hit(d);
+            // Контакт с корпусом на всей траектории кадра, без конуса следа.
+            const dx=d.x-x,dy=d.y-y;
+            const v=clamp(((owl.x-x)*dx+(owl.y-y)*dy)/(dx*dx+dy*dy||1));
+            if(Math.hypot(x+dx*v-owl.x,y+dy*v-owl.y)<=owl.radius+15)hit(d);
         }
         if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){d.above*=-1;d.phase='follow';d.left=98}
     }
@@ -295,7 +299,7 @@ const encounters = (() => {
             });
         }
     }
-    function crumble(it){dust={x:it.x,y:it.y,left:27};sound('dust')}
+    function crumble(it){dust={x:it.x,y:it.y,left:27,empty:it.type==='phantom'};sound('dust')}
     // Оставляем время на манёвр после раскрытия, в том числе на ускорении.
     function reveal(it,speed){
         const fake=it.type==='phantom';
@@ -348,7 +352,7 @@ const encounters = (() => {
                 const depth=fly?126-43*u:climb?64+66*travel:96+12*Math.sin(v.phase);
                 const shift=fly?14-22*u:climb?5*Math.sin(4*travel):0;
                 const heading=fly?Math.atan2(v.side*22,-s*43):climb?Math.atan2(v.side*20*Math.cos(4*travel),-s*66):v.side*.22;
-                visitorArt.scarab(c+v.side*shift,edge+s*depth,v,0,fly?ease((135-dx)/48):0,heading);
+                visitorArt.scarab(c+v.side*shift,edge+s*depth,v,0,fly?ease((135-dx)/48):0,heading,fly?4*u*(1-u):climb?4*travel*(1-travel):0);
             }
         }
         if(p.bug)visitorArt.jungleBug(c,p.bug.upper?top:bottom,p.bug);
@@ -381,7 +385,15 @@ const encounters = (() => {
         for(const b of flyers)visitorArt.toucan(b.x,b.y,b,true);
         for(const b of beetles)visitorArt.scarab(b.x,b.y,b,b.age,1);
         if(drone)visitorArt.patrol(drone);
-        if(dust)visitorArt.sand(dust.x,dust.y,1-dust.left/27);
+        if(dust){
+            visitorArt.sand(dust.x,dust.y,1-dust.left/27);
+            if(dust.empty){
+                ctx.save();ctx.translate(dust.x,dust.y-32+dust.left);
+                ctx.globalAlpha*=Math.min(1,dust.left/9);ctx.font='900 16px Onest,sans-serif';
+                ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#351932';ctx.fillStyle='#ffe69c';
+                ctx.strokeText('Мираж!',0,0);ctx.fillText('Мираж!',0,0);ctx.restore();
+            }
+        }
     }
     return {get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
 })();

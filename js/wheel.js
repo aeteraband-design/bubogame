@@ -82,6 +82,16 @@ function rwMode(gold){
     rw.month=goldStamp();
     RL_PATTERN=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).flatMap(k=>k==='wardrobe'?rwWardrobe.map(it=>it.id):[k]).filter(key=>
         (key!=='seeker'||rwNeedsCrystals()) && !profile?.ownedLooks?.includes(key) && (!rwPhysical(key)||goldRemaining(key)>0));
+    // Один случайный порядок на посещение. При выдаче убираем только собранные призы.
+    const order=rw.orders[Number(gold)];
+    if (!order.length) {
+        order.push(...RL_PATTERN);
+        for(let i=order.length-1;i>0;i--){
+            const j=Math.floor(Math.random()*(i+1));
+            [order[i],order[j]]=[order[j],order[i]];
+        }
+    }
+    RL_PATTERN.sort((a,b)=>order.indexOf(a)-order.indexOf(b));
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
     rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
@@ -91,7 +101,7 @@ function rwMode(gold){
     rwUpdateUI();
 }
 const RW_GAP = 14;     // промежуток между карточками
-const rw = { spinning: false, prize: null, pos: 0, pitch: 130, cw: 120, pool: [], N: 0, vw: 300, drag: null, vel: 0, resumeAt: 0, idleRAF: 0, lastT: 0 };
+const rw = { orders:[[],[]], spinning: false, prize: null, pos: 0, pitch: 130, cw: 120, pool: [], N: 0, vw: 300, drag: null, vel: 0, resumeAt: 0, idleRAF: 0, lastT: 0 };
 const rwEl = (id) => document.getElementById(id);
 
 function rwUpdateUI() {
@@ -105,6 +115,7 @@ function rwUpdateUI() {
     for(const mode of document.querySelectorAll('[data-wheel]')){
         const gold=mode.dataset.wheel==='gold';
         mode.setAttribute('aria-pressed',String(gold===!!rw.gold));
+        mode.classList.toggle('has-turns',gold ? !!route.gold.offer || goldCount()>0 : rouletteSpins>0);
         mode.disabled=rwModeLocked();
     }
     const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(n);
@@ -335,6 +346,7 @@ function openRoulette(opts) {
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     m.classList.remove('hidden');
     if (AudioFX.mode !== 'victory') AudioFX.setMode('victory', { fade: true });   // в рулетке — её музыка (и когда зашли из меню)
+    rw.orders=[[],[]];
     rw.finishCity=opts?.finishCity ?? null;
     rwMode(route.draw ? !!route.draw.gold : route.pending ? route.gold.pending : opts?.gold ?? false);
     rw.wave = null; rw.nextWave = performance.now() + 2500;

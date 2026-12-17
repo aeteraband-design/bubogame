@@ -212,7 +212,9 @@ const routeMotion=(()=>{
         ctx.fillStyle='#FFF5D4';ctx.fillRect(1.77,-2.16,.54,.54);
         ctx.restore();
     }
-    function rushes(x,y,k,time){
+    function rushes(x,y,k,time,seed){
+        // Координата повторяющейся панорамы меняется на 1000, форма куста должна остаться той же.
+        const edge=moonLight*Math.max(0,1-Math.abs(x-moon)/220);
         ctx.save();ctx.translate(x,y);ctx.scale(k,k);
         ripple(1,.4,14,1,.22);
         for(let i=-1;i<=1;i+=2){
@@ -223,15 +225,17 @@ const routeMotion=(()=>{
         }
         for(let j=-2;j<=2;j++){
             ctx.save();ctx.translate(j*2.2,0);
-            ctx.rotate(.24*j+.06*sin(time*1.1+x+j*.5));
-            ctx.scale(1,.66+.3*cos(x+j*4));
-            lakeShape('M0 0Q-5 -10 -4 -17Q0 -11 1 0M0 0Q2 -12 7 -14L1 0Z',j%2?'#293254':'#354965','#17172F',.38);
+            ctx.rotate(.24*j+.06*sin(time*1.1+seed+j*.5));
+            ctx.scale(1,.66+.3*cos(seed+j*4));
+            lakeShape('M0 0Q-5 -10 -4 -17Q0 -11 1 0M0 0Q2 -12 7 -14L1 0Z',j%2?'#222747':'#2e3654','#17172F',.38);
             if(j%2){
-                lakeShape('M0 0Q0 -16 2 -24',null,'#526169',.92);
+                lakeShape('M0 0Q0 -16 2 -24',null,'#46445A',.92);
                 ctx.lineCap='round';
                 lakeShape('M1.5 -18L2 -24',null,'#1B182D',3.3);
-                lakeShape('M1.5 -18L2 -24',null,'#96644B',2);
-                lakeShape('M1.5 -21L2 -24',null,'#D59B6F',.7);
+                lakeShape('M1.5 -18L2 -24',null,'#63414B',2);
+                ctx.globalAlpha*=.28+.72*edge;
+                lakeShape('M1.5 -21L2 -24',null,'#EFC899',.7);
+                lakeShape('M1 0Q2 -12 7 -14',null,'#919BC5',.5);
             }
             ctx.restore();
         }
@@ -452,6 +456,20 @@ const routeMotion=(()=>{
                 const f=q.x*.36+q.y*2;
                 if(id==='desert'){
                     const k=.74+.13*sin(t*5+f)+.09*sin(t*9.5+f);
+                    ctx.save();
+                    ctx.translate(x,q.y+4);
+                    ctx.globalAlpha=opacity;
+                    for(let layer=0;layer<3;layer++){
+                        const w=5.5-layer*1.6,h=(16-3*layer)*(k+.23+.14*sin(12*t+f+layer));
+                        const lean=3*sin(6*t+f+layer)+2*sin(10*t-f);
+                        ctx.fillStyle=['#FF5220','#FFAC25','#FFF69D'][layer];
+                        ctx.beginPath();ctx.moveTo(-w,0);
+                        ctx.bezierCurveTo(-w-1,-h*.35,-w,-h*.44,-w*.46,-h*.64);
+                        ctx.quadraticCurveTo(-w*.26,-h*.34,lean,-h);
+                        ctx.bezierCurveTo(w,-h*.59,w+2,-h*.27,w,0);
+                        ctx.fill();
+                    }
+                    ctx.restore();
                     haze('#FF8B31',x,q.y,29*k,24*k,.51);
                     haze('#FFE787',x,q.y-2,5,8*k,k);
                     for(let i=0;i<5;i++){
@@ -494,12 +512,7 @@ const routeMotion=(()=>{
                     haze('#FF7721',x-2*z,northBase(u,z)-8*z,29*z,18*z,.13+.04*a+.14*stormCover);
                     for(const [dx,dy] of NORTH_CABINS[kind].windows){
                         const wx=x+dx*z,wy=northBase(u,z)+dy*z;
-                        const dark=fade((sin(t*.19+u*3+dx*.02)-.91)/.065);
-                        if(dark>0){
-                            ctx.save();ctx.globalCompositeOperation='source-over';ctx.globalAlpha=.94*dark;
-                            ctx.fillStyle='#241f39';ctx.fillRect(wx-2*z,wy-3*z,4*z,6*z);ctx.restore();
-                        }
-                        if(dark<1)windowLight(wx,wy,.64*z*(1-dark),a);
+                        windowLight(wx,wy,.64*z,a);
                     }
                 }
             }else{
@@ -594,14 +607,20 @@ const routeMotion=(()=>{
         g.translate(0,-.7*puff);
         paint('M-8 -8Q-10 -10 -8 -12Q-8 -19 -2 -15L2 -15Q8 -19 8 -12Q11 -9 7 -7Q0 -3 -8 -8Z',['#62b957','#48c39b','#a6b950'][variant],ink,1.1);
         paint('M-7 -9Q0 -6 7 -9Q1 -2 -7 -9Z','#ffedaa');
-        paint('M-6 -9Q0 -6 6 -9',null,ink,.86);
+        const mouth=fade((catching-.58)/.19)*(1-fade((catching-1.11)/.17));
+        if(mouth>0){
+            oval(0,-8,5.7,.45+mouth*2.7,'#431731',ink);
+            oval(0,-8+mouth*1.5,3.8,mouth,'#df647d');
+        }else paint('M-6 -9Q0 -6 6 -9',null,ink,.86);
         const open=fade(Math.abs((t+.6)%3.6-.3)*7);
-        const gaze=catching>=0?-1:.85*sin(t*1.6+variant*2);
+        const tracking=catching>=0&&catching<1.3;
+        const gaze=tracking?-1.07:1.04*sin(t*1.6+variant*2);
+        const lookY=tracking?-.52:.54*cos(t*1.94);
         if(catching>=0 && catching<1.3){
             const reach=fade((catching-.76)/.16)*(1-fade((catching-.92)/.2));
             const fx=-32+9*sin(catching*6),fy=-23+5*cos(catching*9);
             if(reach>0){
-                g.beginPath();g.moveTo(-2,-8);g.lineTo(-2+(fx+2)*reach,-8+(fy+8)*reach);
+                g.beginPath();g.moveTo(0,-7.7);g.quadraticCurveTo(fx*reach*.52,-6+(fy+8)*reach*.28,fx*reach,-7.7+(fy+7.7)*reach);
                 g.strokeStyle='#ff8296';g.lineWidth=2;g.stroke();
             }
             if(catching<.92){
@@ -611,8 +630,8 @@ const routeMotion=(()=>{
         }
         for(const x of [-5,5]){
             oval(x,-13,3.05,.44+open*2.7,['#fff5b4','#ffc377','#c0faff'][variant],ink);
-            oval(x+gaze,-13,1.94,.38+open*1.94,ink);
-            oval(x+gaze-.6,-14,open*.78,open*.78,'white');
+            oval(x+gaze,-13+lookY*open,1.94,.38+open*1.94,ink);
+            oval(x+gaze-.6,-14+lookY*open,open*.78,open*.78,'white');
             oval(x*.24,-10.7,.45,.5,'#144533');
         }
         g.restore();
@@ -629,7 +648,7 @@ const routeMotion=(()=>{
         const age=(t+3)%17;
         const dive=Math.max(1-fade(age/1.1),fade((age-11)/1.4));
         g.save();g.beginPath();g.rect(-60,-42,155,44);g.clip();
-        g.save();g.translate(0,wave*.6+17*dive*dive*(3-2*dive));
+        g.save();g.translate(0,wave*.6+36*dive*dive*(3-2*dive));
         // Плавный силуэт от затылка до хвоста. Мелкие щитки лежат под контуром.
         const back=u=>-7+.023*u+.00145*u*u+sin(phase-u*.09)*.48*Math.max(0,u)/60;
         let contour='M-11 3L-10 -10Q-2 -7 5 '+back(5);
@@ -705,7 +724,8 @@ const routeMotion=(()=>{
         const target=pads[cycle%pads.length];
         const snap=cruising&&roll%3===2;
         const lunge=snap?fade((age-8.52)/.54):0;
-        const position=target+(cruising?201-14*age-25*lunge:128-12*Math.min(age,2));
+        const reverse=cruising&&!snap&&cycle%2;
+        const position=target+(reverse?-1:1)*(cruising?201-14*age-25*lunge:128-12*Math.min(age,2));
         const gape=yawning?fade((age-4)/.85)*(1-fade((age-5.45)/.75)):snap?fade((age-8.44)/.36)*(1-fade((age-8.95)/.18)):0;
         // Не начинать моргание во время зевка и броска. Сон наступает после закрытия пасти.
         const alert=yawning ? age>=3.75&&age<6.7 : snap&&age>=8.25&&age<9.35;
@@ -729,7 +749,7 @@ const routeMotion=(()=>{
                 ctx.translate(pad/size,10);
                 const encounter=u+pad===target&&cruising;
                 const visitor=encounter||u===379||u===919;
-                const jump=encounter?age-8.65:-1;
+                const jump=age-(encounter?8.65:u===379?12.4:14.1);
                 // Камень остаётся на месте и после прыжка. Плоскость под лапами на 9 единиц выше воды.
                 ctx.save();ctx.scale(1.05/size,1.05/size);
                 fill('M-20 1Q-8 6 19 1L11 -2L-15 -2Z','#071B32');
@@ -756,22 +776,22 @@ const routeMotion=(()=>{
                 }
                 ctx.restore();
                 if(visitor){
-                    const resident=!encounter&&(u===379||u===919);
-                    const arrival=resident?fade((age-.35)/.56):1;
-                    const visibility=resident?fade((age-.35)/.16)*(1-fade((age-13.6)/.55)):fade((age-1)/.7);
-                    if(visibility>0&&jump<1.4){
+                    const since=age-(u===379?.35:1.15);
+                    const arrival=clamp01(since/.56);
+                    if(since>=0&&jump<1.4){
                         const call=(t+(encounter?0:u%11))%14-2.1;
                         const puff=fade((call+.38)/.36)*(1-fade((call-.1)/.35));
                         const screenX=base+u+pad;
                         if(call>=0&&call<.15&&screenX>lo+10&&screenX<hi-10)croak((cycle+u)%3);
-                        ctx.save();ctx.globalAlpha=opacity*visibility;
+                        ctx.save();ctx.globalAlpha=opacity;
                         ctx.scale(1.05/size,1.05/size);
                         ctx.translate(0,-9);
-                        if(jump<=0){
+                        if(jump<=0&&arrival===1){
                             ctx.fillStyle='#071C30A6';ctx.beginPath();ctx.ellipse(0,1,11,1.45,0,0,tau);ctx.fill();
                         }
-                        ctx.translate(26*(1-arrival),10*(1-arrival)-72*arrival*(1-arrival));
-                        const catchTime=resident?age-3.1:-1;
+                        ctx.beginPath();ctx.rect(-80,-70,140,92);ctx.clip();
+                        ctx.translate(26*(1-arrival),38*(1-arrival)-124*arrival*(1-arrival));
+                        const catchTime=age-3.1-u%3*.45;
                         rockFrog(ctx,jump,puff,(u+cycle)%3,catchTime);
                         ctx.restore();
                     }
@@ -779,10 +799,10 @@ const routeMotion=(()=>{
                 ctx.restore();
             }
         }
-        for(let x=position+Math.floor((lo-position-80)/1000)*1000;x<hi+60;x+=1000)
-            if(x>lo-80&&age<14.5){
+        for(let x=position+Math.floor((lo-position-100)/1000)*1000;x<hi+100;x+=1000)
+            if(x>lo-100&&age<14.5){
                 ctx.save();
-                ctx.globalAlpha*=1-fade((age-13.4)/1.1);
+                if(reverse){ctx.translate(2*x,0);ctx.scale(-1,1)}
                 swim(ctx,t,x,443,gape,asleep,cruising,alert,snap?age-9.16:-1,cycle%3);
                 ctx.restore();
             }
@@ -797,7 +817,7 @@ const routeMotion=(()=>{
                 for(const [u,k,kind] of NORTH_HOMES){
                     const x=base+u;
                     if(x<lo-26 || x>hi+26)continue;
-                    if(step!==3)chimney(x+8*k,northBase(u,k)-NORTH_CABINS[kind].stack*k,.39*k,u);
+                    if(step!==3)chimney(x+(NORTH_CABINS[kind].vent??8)*k,northBase(u,k)-NORTH_CABINS[kind].stack*k,.39*k,u);
                     const a=.5+.5*sin(t*.89+u*1.5);
 
                     reflection(x-2,395,61*k,16*k,'#FFCD78',.77+.26*a+.41*stormCover,u);
@@ -851,7 +871,7 @@ const routeMotion=(()=>{
         if(id==='forest'){
             for(let b=Math.floor((lo-25)/1000)*1000;b<hi+25;b+=1000){
                 for(const [u,y,k] of [[22,398,.78],[149,396,.58],[351,397,.9],[408,400,.66],[611,395,.85],[836,395,.95],[951,397,.6]]){
-                    if(b+u>lo-22&&b+u<hi+22)rushes(b+u,y,k,datePalmMotion.matches?0:t);
+                    if(b+u>lo-22&&b+u<hi+22)rushes(b+u,y,k,datePalmMotion.matches?0:t,u);
                 }
             }
         }

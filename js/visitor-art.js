@@ -51,7 +51,7 @@ const visitorArt=(()=>{
             box(-16,-10,32,19,9,'#080f21','#414965',1);
             shape('M-12 -6Q-8 -10 6 -8',null,'#384568',1.7);
             const aim=d?.phase==='aim', attack=aim||d?.phase==='shot'||d?.phase==='dash';
-            const focus=aim?easeLocal(1-d.left/(d.ram?47:34)+.18):attack?1:0;
+            const focus=aim?easeLocal(1-d.left/34+.18):attack?1:0;
             const blink=1-.87*Math.max(0,1-Math.abs(t%3.17-2.7)/.095);
             for(const s of [-1,1]){
                 const u=s*6.6+look*(2-focus),v=dy-.5;
@@ -293,11 +293,11 @@ const visitorArt=(()=>{
             oval(-2,-2.4,1.6,.7,'#fffada',null,0,-.55);
         });
     }
-    function scarab(x,y,v,age,open,heading){
+    function scarab(x,y,v,age,open,heading,walking=0){
         const t=routeClock+v.phase;
         const start=Math.atan2(v.side*22,v.upper?43:-43);
         const angle=heading??(start+(v.side*1.1-start)*easeLocal(age/.22));
-        const active=v.behavior==='rest'||v.behavior==='watch'?.12+.35*Math.max(0,sin(t*3)):1;
+        const active=walking*(1-open);
         at(x,y+sin(t*12)*.35*active,1,angle,()=>{
             ctx.globalAlpha*=1-easeLocal((age-1.08)/.47);
             oval(0,1,7,10,'#135366',ink,1.3);
@@ -535,22 +535,32 @@ const visitorArt=(()=>{
     const releaseTime=5.5;
     function nextLakeScene(){
         const flight=topicFlight();
-        if(flight.hazard?.key!=='north-1'){
-            const kinds=['snow','snow','ice','snow','ice','snow'];
-            flight.hazard={key:'north-1',plan:flightHazardPlan([1,2,3],i=>kinds[i])};
+        if(flight.hazard?.key!=='north-1'||!flight.hazard.tours){
+            // Preserve a paused flight's completed part and schedule future visits by tour.
+            const plan=[], firstDrunk=Math.random()<.5;
+            for(let i=0;i<ROUND_GOAL;i++){
+                const start=ROUND_ENDS[i],end=ROUND_ENDS[i+1];
+                const twice=i>1 && Math.random()<.22;
+                const drunk=i<2 ? (i===0)===firstDrunk : Math.random()<.38;
+                for(let j=0;j<=(twice?1:0);j++){
+                    const at=start+(j?8:2)+Math.floor(Math.random()*(twice?3:end-start-6));
+                    const tipsy=j?!drunk:drunk;
+                    plan.push({at,tipsy,kind:tipsy||Math.random()<.58?'snow':'ice',done:at<flight.question});
+                }
+            }
+            flight.hazard={key:'north-1',tours:true,plan};
         }
         const point=flight.hazard.plan.find(p=>!p.done && p.at<=flight.question);
         const roll=Math.random();
-        // Reuse a scheduled snowball slot, including existing saved plans. Other soloists only sing.
         const quiet=!point && roll>=.42 && roll<.54;
-        const tipsy=point ? point.kind==='snow' && point===flight.hazard.plan[3] : roll>=.38 && roll<.42;
+        const tipsy=point?.tipsy;
         const role=quiet?'quiet':tipsy?'tipsy':point?'bully':roll<.30?'seal':roll<.73?'empty':
             ['solo','pair','group'][Math.floor(Math.random()*3)];
         const near=tipsy||role==='bully'||Math.random()<.58;
         const kind=point?(tipsy?'bottle':point.kind):
             role==='seal'&&near&&Math.random()<.55?(Math.random()<.12?'gold':'fish'):null;
         const duet=role==='pair' && Math.random()<.2;
-        return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:role==='seal'||Math.random()<.5?-1:1,
+        return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:-1, collision:role==='empty' && Math.random()<.46,
             feint:Math.random()<.32, wave:!near&&Math.random()<.26};
     }
     // The music scheduler calls this ahead of playback. Use the same audio clock for both beaks.
@@ -600,13 +610,14 @@ const visitorArt=(()=>{
     }
     function floe(scene,t,index=lakeIndex){
         const scale=Math.min(height/710,width/333,1);
-        const depth=(scene.near?.85:.19)+.13*sin(t*.4+index*2.37);
-        const k=scale*(scene.role==='seal'||scene.role==='empty' ? .44+.42*depth : .30+.20*depth);
-        const x=width/2+scene.dir*(width+160*scale)*(t/12-.5);
-        // Между берегом и панелью на коротком экране остаётся узкая полоса воды.
-        const limit=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height)-7*k;
-        const y=Math.min(height*(.768+.045*depth),limit)+sin(2*t)*2*k-northLift();
-        return {x,y,k,angle:.009*sin(t*2)};
+        const depth=scene.near?.79:.28;
+        const k=scale*(scene.role==='seal'||scene.role==='empty' ? .44+.36*depth : .30+.20*depth);
+        // Keep the entire back edge in water, including at the tallest crest on narrow screens.
+        const limit=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height);
+        const shore=399*northSceneUnit(limit)-northLift()+19*k;
+        const y=shore+Math.max(0,limit-13*k-shore)*depth*.68+1.6*k*sin(2*t+index);
+        const x=width/2-(width+172*k)*(t/12-.5);
+        return {x,y,k,angle:.014*sin(t*2+index)};
     }
     function bullyPose(scene,t){
         const age=t-(scene.resultTime??t);
@@ -666,6 +677,8 @@ const visitorArt=(()=>{
     }
     function tickLake(dt,speed){
         if(tutorialSession||route.current!==2)return;
+        // Keep the throwing animation on its original clock; larger empty slabs drift slower.
+        if(lakeScene&&!lakeScene.kind)dt*=lakeScene.role==='empty'?(lakeScene.near?.63:.81):.88;
         if(speed>0 && lakeScene?.kind && lakeTime>=4.5 && lakeTime<5.24){
             lakeScene.pace??=releasePace(lakeScene,speed);
             dt*=lakeScene.pace;
@@ -693,24 +706,30 @@ const visitorArt=(()=>{
         // В меню озеро продолжает жить отдельно от остановленной попытки.
         const menu=drawScene.__wasMenu;
         if(!menu&&!lakeScene)return;
-        const index=menu?Math.floor(routeClock/12):lakeIndex;
+        const index=menu?Math.floor(routeClock/17):lakeIndex;
         const scene=menu?{role:['pair','quiet','seal','empty','quiet','solo','seal','quiet'][index%8],
             dir:-1,near:index%3===0,shape:index%shelves.length,wave:index%5===4}:lakeScene;
         if(scene.role==='quiet')return;
-        const t=menu?routeClock%12:lakeTime,visit=scene.shape;
-        const {x,y,k,angle}=floe(scene,t,index);
-        if(scene.role==='empty'){
-            const count=1+index%3;
-            for(let j=1;j<=count;j++){
-                const floeSize=k*(.23+.085*((index+j)%4));
-                at(x+scene.dir*(j*58-119),y-23-8*(j%2)+1.4*sin(t*1.6+j),floeSize,angle,()=>{
-                    const shelf=shelves[(visit+j)%shelves.length];
-                    oval(0,6,78,12,'#13345991','#91d8ff66',1.5);
-                    ctx.scale(1,.59);
-                    shape(shelf.wall,grad(-4,22,'#95d4f4','#599fd3','#204f89'),'#438ebe');
-                    shape(shelf.top,'#bde6fa');shape(shelf.snow,'#eefaff');
-                });
-            }
+        const t=menu?(routeClock%17)*12/17:lakeTime,visit=scene.shape;
+        let {x,y,k,angle}=floe(scene,t,index);
+        if(scene.role==='empty' && (menu||scene.collision)){
+            // A small faster floe catches the large one, then loses speed without reversing.
+            const small=k*.49,other=(visit+1)%shelves.length;
+            const radii=[[69,66],[56,55],[77,73],[66,68],[71,57],[70,75]];
+            const contact=4.25+.39*(index%5),delta=t-contact;
+            const v=(width+172*k)/12,impact=Math.max(0,delta);
+            const reach=radii[visit][1]*k+radii[other][0]*small;
+            const sx=x+reach+v*(delta<0?-.63:-.21)*delta;
+            x-=impact*v*.34;
+            const rock=sin(impact*7)*Math.exp(-impact*2.7);
+            angle+=.035*rock;
+            at(sx,y+1.4*sin(delta*2)+2*rock,small,-angle*1.6,()=>{
+                const shelf=shelves[other];
+                oval(0,6,78,12,'#13345991','#91d8ff66',1.5);
+                ctx.scale(1,.59);
+                shape(shelf.wall,grad(-4,22,'#95d4f4','#599fd3','#204f89'),'#438ebe');
+                shape(shelf.top,'#bde6fa');shape(shelf.snow,'#eefaff');
+            });
         }
         at(x,y,k,0,()=>{
             for(let i=0;i<3;i++)oval(0,1+i*.7,67+i*10+sin(2*t+i)*3,5+i*2.6,null,'#8bdafa48',.95);

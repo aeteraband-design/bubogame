@@ -966,14 +966,19 @@ function spawnPipe(startX) {
     };
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
     pipes.push(pipe);
-    const itemType = options ? options.itemType : rollPipeItemType();
+    let itemType = options ? options.itemType : desertDrink(rollPipeItemType());
+    // Отбор после приоритетных целей. Экстренное лечение и перо не пропускаем.
+    const optional=!options && stamina>40 && lives>1 &&
+        (!itemType || ['burger','pizza','hotdog','apple','drink','mocktail','egyptBeer','icecream','shield','infinite','secret','stamina','honey'].includes(itemType));
+    const empty=optional && restGap();
+    if(empty)itemType=null;
     if (options ? ['heart', 'question', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
     if (!tutorialSession) {
         routeGates.populate(pipe);
         encounters.prepare(pipe);
-        if (!pipe.pickup && !pipe.life?.action) {
+        if (!empty && !pipe.pickup && !pipe.life?.action) {
             const extra=fillFlightGap();
             if (extra) spawnPipeItem(pipe,extra);
         }
@@ -984,13 +989,26 @@ function spawnPipe(startX) {
 
 const pickupGaps = {
     coin:3, secret:4, infinite:5, heart:3, apple:APPLE_GAP,
-    pizza:2, burger:2, hotdog:2, drink:2, mocktail:2, icecream:2, honey:2
+    pizza:2, burger:2, hotdog:2, drink:2, mocktail:2, egyptBeer:2, icecream:2, honey:2
 };
 const healingItems = ['heart','apple','pizza','burger','hotdog'];
-const riskyItems = ['secret','drink','mocktail','icecream'];
-const pickupHistory = { recent:[], dry:0, risky:0 };
+const riskyItems = ['secret','drink','mocktail','egyptBeer','oasisWine','icecream'];
+const pickupHistory = { recent:[], dry:0, risky:0, sinceRest:0 };
+// Пиво делит с чаем и водой их прежние места на маршруте.
+function desertDrink(type){
+    return route.current===5 && (type==='drink'||type==='mocktail') &&
+        pickupAllowed('egyptBeer') && Math.random()<1/3 ? 'egyptBeer' : type;
+}
+function restGap(){
+    const h=pickupHistory;
+    // После длинного заполненного участка постепенно повышаем шанс паузы.
+    if(h.recent.length>=3 && h.recent.slice(0,3).every(t=>!t))return false;
+    h.sinceRest++;
+    return Math.random()<Math.min(.38,.082+Math.max(0,h.sinceRest-10)*.018);
+}
 
 function resetPickupHistory() {
+    pickupHistory.sinceRest=0;
     pickupHistory.recent.length = pickupHistory.dry = pickupHistory.risky = 0;
     lastSpawnedItemType = '';
     pipesSinceIceCream = 0;
@@ -1010,6 +1028,7 @@ function pickupAllowed(type) {
 function recordPickup(type) {
     if(route.current===3 && type==='icecream')forestLife.reserveMushroom();
     const h = pickupHistory;
+    if(!type)h.sinceRest=0;
     h.recent.unshift(type);
     if (h.recent.length > APPLE_GAP) h.recent.pop();
     if (type) {
@@ -1043,7 +1062,7 @@ function availableSpecials(lv) {
         { t: 'compress', since: frame - lastCompressSpawnTime, gap: sec(pickLv([30, 33, 35, 38, 41, 45, 48])), p: 0.25 },
         { t: 'speedup', since: frame - lastSpeedSpawnTime, gap: sec(pickLv([15,16,17,18,19,20,21])), p: 0.16 },
         { t: 'slowmo', since: frame - lastSlowSpawnTime, gap: sec(pickLv([16, 16.8, 17.7, 18.5, 19.3, 20.2, 21])), p: 0.2 },
-        { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([22, 23.7, 25.3, 27, 28.7, 30.3, 32])), p: 0.15 }
+        { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([30,32,34,36,38,40,42])), p: 0.1125 }
     ];
 }
 // Сначала разрешаем событию карты занять свободный проём.
@@ -1052,10 +1071,10 @@ function fillFlightGap() {
     const canAsk=collected.question<FLIGHT_GOAL && pickupAllowed('question') &&
         !items.some(it=>it.type==='question' && !it.collected && it.x>owl.x);
     if (canAsk && questionClock>=5.2) return 'question';
-    if(stamina>40 && lives>1 && pickupHistory.recent[0] && Math.random()<.17)return null;
+
     const lv=getDifficultyIndex();
     if (!specialKeys.includes(lastSpawnedItemType)) {
-        const ready=availableSpecials(lv).filter(s=>s.since>=s.gap && pickupAllowed(s.t));
+        const ready=availableSpecials(lv).filter(s=>s.since>=s.gap && pickupAllowed(s.t) && (s.t!=='shield'||Math.random()<.75));
         if (ready.length) return ready[Math.floor(Math.random()*ready.length)].t;
     }
     const recent=pickupHistory.recent;
@@ -1067,7 +1086,7 @@ function fillFlightGap() {
     if (canAsk && questionClock>=5.0) return 'question';
     if (feather && !recent.slice(0,6).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
     const choices=['mocktail','drink','icecream','secret'].filter(pickupAllowed);
-    if (choices.length) return choices[Math.floor(Math.random()*choices.length)];
+    if (choices.length) return desertDrink(choices[Math.floor(Math.random()*choices.length)]);
     if (canAsk) return 'question';
     if (feather) return 'stamina';
     return pickupAllowed('infinite') ? 'infinite' : null;
@@ -1127,7 +1146,7 @@ function rollPipeItemType() {
     if (r<.044) type='infinite';
     else if (r<.110) type='stamina';
     else if (r<.200) type='secret';
-    else if (r<.328 && injured) type=treatment();
+    else if (r<.282 && injured) type=treatment();
     else if (r>=.89) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
     if (forest && type==='icecream' && Math.random()<.5) type='honey';
     if (type && pickupAllowed(type) && !(pendingFeather && ['infinite','stamina'].includes(type))) return type;

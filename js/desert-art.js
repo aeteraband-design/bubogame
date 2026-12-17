@@ -231,6 +231,11 @@ const desertArt=(()=>{
         path('M-4 -10C11 -10 7 -35 21 -39',null,lit,2.3);
         path('M5 8Q18 6 19 -19Q15 -1 5 8','#F2B674');
         path('M9 -14L18 -10',null,two?'#34B8B8':'#D34349',3);
+        if(c.rest){
+            const loop='M8 -19Q13 -12 21 -14Q22 -7 17 -8L12 -10Q7 -12 8 -19Z';
+            path(loop,null,ink,3.8);path(loop,null,'#FFD18C',2);
+            oval(13,-12,2.4,2.4,ink);oval(13,-12,1.35,1.35,'#FFE29F');
+        }
         g.translate(21,-36);g.rotate(.07*sin(angle*2-.5)+wind*.21+gesture*(two ? .12:-.18));
         path('M-5 -3Q-11 -13 -8 -13Q-4 -14 -1 -9Q8 -12 12 -5L18 -3Q23 3 17 6L9 6L4 4Q-4 6 -6 0Z',coat,ink,2.1);
         path('M-2 -8Q5 -11 10 -5',null,lit,1.8);
@@ -275,11 +280,14 @@ const desertArt=(()=>{
         if(c.rest){
             const px=x+c.rest, py=398+4*sin(px*PI/125)+2*cos(px*PI/50);
             const tx=x+c.dir*c.tieX*c.size*k,ty=ground+c.tieY*c.size*k;
-            g.save();g.beginPath();g.moveTo(px,py);
+            g.save();g.lineCap='round';
+            g.fillStyle='#2A1628';g.fillRect(px-1.6,py-5,3.2,12);
+            g.fillStyle='#C37B55';g.fillRect(px-1,py-5,1.2,11);
+            g.beginPath();g.moveTo(px,py);
             g.quadraticCurveTo((px+tx)/2,Math.max(py,ty)+10,tx,ty);
             g.lineWidth=1.6;g.strokeStyle='#27162A';g.stroke();
-            g.lineWidth=.62;g.strokeStyle='#B47956';g.stroke();
-            g.fillStyle='#A06A4A';g.fillRect(px-3,py-1,6,1.3);g.restore();
+            g.lineWidth=.87;g.strokeStyle='#F9B970';g.stroke();
+            g.fillStyle='#FFD496';for(let j=-1;j<2;j++)g.fillRect(px-2.5,py+1.6*j,5,1);g.restore();
         }
         g.drawImage(animal,x-51.2*k,ground-72.4*k,102.4*k,80*k);
     }

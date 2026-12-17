@@ -20,7 +20,7 @@ const NORTH_HOMES=[[45,.78,1],[115,1,0],[157,.7,2],[303,.96,2],[440,.75,0],[508,
 const northBase=(x,k)=>391-k*(5+3*(.5+.5*Math.cos(x*.042)));
 const NORTH_CABINS=[
     {windows:[[-13,-8],[-4,-8],[9,-8]],stack:36},
-    {windows:[[-9,-8],[9,-8],[0,-23]],stack:51},
+    {windows:[[-9,-8],[9,-8],[0,-23]],stack:42,vent:12},
     {windows:[[-16,-9],[-9,-9],[2,-9],[16,-9],[10,-22]],stack:36}
 ];
 const PORT_TOWERS=[295,708];
@@ -214,12 +214,19 @@ function cityPicture(index, preview=false, mountains=false) {
             g.save();g.scale(1,.13);dot(1,10,25,'#142A4B91');g.restore();
             rect(-18,-1,35,2,'#30324D');
             const {windows,stack}=NORTH_CABINS[kind];
+            if(kind!==1){
             rect(6,-stack,4,17,'#303952');rect(6,-stack,1.2,17,'#526686');
             rect(5,-stack,6,1.5,'#A7D8EC');
+            }
             if(kind===1){
                 poly([[-21,0],[0,-42],[21,0]],'#653345');
                 poly([[0,-42],[8,-42],[27,0],[19,0]],'#38648B');
                 poly([[-23,0],[0,-46],[23,0],[18,0],[0,-37],[-18,0]],'#C4EFFB');
+                // The foot of the chimney follows the side plane of the steep roof.
+                poly([[9,-stack],[15,-stack],[15,-21],[9,-32]],'#23324C');
+                poly([[9,-stack],[12,-stack],[12,-26.5],[9,-32]],'#586683');
+                poly([[9,-32],[15,-21],[17,-22],[11,-33]],'#8DBBD2');
+                rect(8,-stack,8,2.4,'#1D2841');rect(8,-stack,8,1,'#C6EDFF');
                 rect(-3,-13,6,13,'#261B34');dot(1,-6,.8,'#FFB473');
             }else if(kind===2){
                 // Длинная боковая стена и крыльцо на торце.
@@ -298,6 +305,9 @@ function tileRouteLayer(c,off,w,top=0,h=height-top) {
     }
 }
 // Низкий месяц иногда скрывается за вершинами. Небо остаётся на месте.
+function northSceneUnit(bottom){
+    return Math.min(height/540,Math.max(height/700,(bottom-26)/394));
+}
 function northLift(){return height*.048}
 function drawRouteSky(mountains=false) {
     const i=route.current;
@@ -324,7 +334,7 @@ function drawRouteSky(mountains=false) {
     }
     // Оставляем воду между берегом и нижней панелью даже при открытой панели браузера.
     const bottom=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height);
-    const unit=Math.min(height/540,Math.max(height/700,(bottom-26)/394)), w=unit*1000;
+    const unit=northSceneUnit(bottom), w=unit*1000;
     const off=((cityOffset*.045+.58*w)%w+w)%w;
     const lift=northLift();
     if(unit*540-lift<height){

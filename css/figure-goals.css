@@ -102,3 +102,7 @@
 [data-topic=hp] .figstage .fa-lock{filter:drop-shadow(0 0 9px #996cff)}
 [data-topic=art] .figstage{--glow:#eb64b9}
 [data-topic=russian] .figstage{--glow:#3be1cf}
+
+@media(prefers-reduced-motion:no-preference){
+    .figstage em{animation-name:figureTwinkle;animation-duration:3.6s;animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+}

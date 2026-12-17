@@ -27,7 +27,7 @@ const ADMIN_DEFAULTS = {
     crystalFreq: 0,                      // огонь / вода / снег: 0 — по парам уровней 1, 2, 3, 1 — раз за уровень, 2 — дважды за уровень
     stormFreq: 1,                        // частота гроз: 0 — редко, 1 — обычно, 2 — часто, 3 — очень часто
     stormTest: 0,                        // проверка погоды: 0 — случайные грозы, 10–100 — сила грозы вручную
-    shazamEvery: 4,                      // какое по счёту взятое ускорение включает ШАЗАМ
+    shazamEvery: 5,                      // какое по счёту взятое ускорение включает ШАЗАМ
     feathersForMax: 6,                   // волшебных перьев до роста максимума сил
     attempts: 2,
     maxLives: 5                          // максимум сердечек: 5 или 6
@@ -338,7 +338,7 @@ function registerIceCream(tutorialDemo = false) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
     if (!tutorialSession && route.current===3 && routeEffects.active()===3) return null; // Не прерываем рой.
     const forest=!tutorialSession && route.current===3;
-    const threshold = (forest?4:FREEZE_TRIGGER) + (window.skTrig ? skTrig('cold') : 0);
+    const threshold = (forest?3:FREEZE_TRIGGER) + (window.skTrig ? skTrig('cold') : 0);
     const demo = tutorialSession && tutorialDemo;
     if (demo) iceCreamCount = threshold - 1;
     if(forest)iceCreamCount=topicFlight().mushroomCount||0;

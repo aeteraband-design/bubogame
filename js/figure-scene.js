@@ -1,16 +1,26 @@
 // Фон за фигуркой и передний план. Координаты помостов рассчитаны на окно шириной 356.
-function drawFigureScene(scene,id) {
-    const d=scene.closest('dialog');
+function drawFigureScene(scene,id,card=null) {
+    const d=card||scene.closest('dialog');
     const map=cityForTopic(id);
     const forest=map===3;
     // Номера палитр помостов не учитывают лесной причал.
     const world=map>3 ? map-1 : map;
     const lake=document.createElement('canvas');
     lake.className='lake';
-    lake.width=1120;
+    lake.width=card?2350:1120;
     lake.height=796;
+    const g=lake.getContext('2d'),pic=cityPicture(map,'album');
+    const [x,y,w,h]=[[157,36,694,504],[215,151,591,389],[163,0,685,540],[230,142,560,398],[183,128,643,412],[186,126,644,414]][map];
+    if(card){
+        // Продолжение панорамы под надписью, исходный масштаб под совой.
+        const end=(pic.width-x)*1120/w;
+        g.drawImage(pic,x,y,pic.width-x,h,0,0,end,796);
+        g.save();g.translate(2*end,0);g.scale(-1,1);
+        g.drawImage(pic,x,y,pic.width-x,h,0,0,end,796);
+        g.restore();
+    }else g.drawImage(pic,x,y,w,h,0,0,1120,796);
     if(forest){
-        let g=lake.getContext('2d');g.scale(2,2);g.drawImage(cityPicture(3,'album'),230,142,560,398,0,0,560,398)
+        g.scale(2,2);
         let rng=cityRng(7)
         for(let i=0;i<165;i++){
          let h=rng()*130,x=460+(rng()-.5)*(28+h*.52)
@@ -18,26 +28,28 @@ function drawFigureScene(scene,id) {
         }
 
     }else{
-        const g=lake.getContext('2d')
-        const bounds=[[157,36,694,504],[215,151,591,389],[163,0,685,540],[183,128,643,412],[186,126,644,414]][world]
-        g.drawImage(cityPicture(map,'album'),...bounds,0,0,1120,796)
         lake.style.maskImage='linear-gradient(transparent 1%,black 42%,black 87%,transparent)';
         scene.classList.toggle('city-stage',map===0);
 
     }
     const colors=[MOON_COL.y,null,{...MOON_COL.ice},MOON_COL.forest,MOON_COL.jungle,MOON_COL.dunes];
-    const moon=map===1 ? parkPlanetSprite() : moonBuild(1,114,2,colors[map]);
+    const moon=document.createElement('canvas');
+    const source=map===1 ? parkPlanetSprite() : moonBuild(1,114,2,colors[map]);
+    moon.width=source.width;moon.height=source.height;
+    moon.getContext('2d').drawImage(source,0,0);
     moon.className='map-moon';
     scene.prepend(lake);
     scene.append(moon);
     const floor=document.createElement('canvas');
     if(forest){
-        drawFigurePier(floor);
-        const foot=document.createElement('div');
-        foot.className='footwood';
-        foot.append(floor);
-        d.append(foot);
-    }else drawFigurePlatform(floor,world,d);
+        drawFigurePier(floor,!!card);
+        if(!card){
+            const foot=document.createElement('div');
+            foot.className='footwood';
+            foot.append(floor);
+            d.append(foot);
+        }
+    }else drawFigurePlatform(floor,world,d,!!card);
     const front=document.createElement('canvas');
     front.width=floor.width;
     front.height=forest?270:330;
@@ -46,9 +58,9 @@ function drawFigureScene(scene,id) {
     scene.append(front);
 }
 
-function drawFigurePier(ext) {
+function drawFigurePier(ext,wide=false) {
     const w=356,h=240
-    ext.width=2*w;ext.height=h*2
+    ext.width=2*(wide?520:w);ext.height=h*2
     let c=ext.getContext('2d',{willReadFrequently:true});c.scale(2,2);c.translate(0,20)
     const r=cityRng(111)
     c.fillStyle='#201a45';
@@ -64,7 +76,7 @@ function drawFigurePier(ext) {
      const board=new Path2D('M'+(-x)+' '+y+'H'+x+'L'+b+' '+(y+step)+'H'+(-b)+'Z')
      c.save();c.clip(board)
      c.fillStyle=ramp(0,y,0,y+step,['#88719f','#5b4979','#493a68','#473762','#312649'])
-     c.fillRect(-180,y,360,step)
+     c.fillRect(-180,y,wide?520:360,step)
      for(let i=0;i<32;i++){
      const u=(r()-.5)*2*b,v=y+r()*step
      stroke('M'+u+' '+v+'q'+(r()*20)+' '+(r()*2-1)+' '+(r()*52+6)+' 0',i%3?'#1a11353b':'#edc0ff35',.35+r()*.48)
@@ -85,7 +97,7 @@ function drawFigurePier(ext) {
      if(!data[k+3])continue
      const x=(k/4%ext.width)/2-178,y=Math.floor(k/4/ext.width)/2-20
      const flux=1/(1+(x/85)**2+((y-13)/18)**2)**1.55
-     const brightness=.025+.052/(1+((y-158)/66)**6)+.98*flux+.17/(1+((y-13)/45)**4)
+     const brightness=wide ? .35+.7*flux : .025+.052/(1+((y-158)/66)**6)+.98*flux+.17/(1+((y-13)/45)**4)
      data[k]=12+data[k]*brightness
      data[k+1]=10+data[k+1]*brightness
      data[k+2]=29+data[k+2]*(brightness+.006)
@@ -127,9 +139,9 @@ function drawFigurePier(ext) {
 }
 
 // 0 — крыша, 1 — неоновая площадка, 2 — лёд, 3 — джунгли, 4 — песчаник.
-function drawFigurePlatform(ext,world,d) {
+function drawFigurePlatform(ext,world,d,wide=false) {
     const w=356,h=240
-    ext.width=2*w;ext.height=h*2
+    ext.width=2*(wide?520:w);ext.height=h*2
     let c=ext.getContext('2d',{willReadFrequently:true});c.scale(2,2);c.translate(0,50)
     const r=cityRng(111)
 
@@ -143,24 +155,24 @@ function drawFigurePlatform(ext,world,d) {
     function oval(x,y,a,b,color){c.beginPath();c.ellipse(x,y,a,b,0,0,7);c.fillStyle=color;c.fill()}
     function ramp(x,y,u,v,...cols){let gr=c.createLinearGradient(x,y,u,v);cols.forEach((v,i)=>gr.addColorStop(i/(cols.length-1),v));return gr}
     c.translate(178,0)
-    c.fillStyle=ramp(0,0,0,43,base+'00',base+'48',base+'ad',base);if(world!==2&&world!==1)c.fillRect(-180,0,360,240)
+    c.fillStyle=ramp(0,0,0,43,base+'00',base+'48',base+'ad',base);if(!wide&&world!==2&&world!==1)c.fillRect(-180,0,wide?520:360,240)
     const depth=62,dx=(a,y)=>a*(1+y/depth)
     function quad(a,b,y,h,fill,line,stroke){path('M'+dx(a,y)+' '+y+'H'+dx(b,y)+'L'+dx(b,h)+' '+h+'H'+dx(a,h)+'Z',fill,line,stroke)}
     const width0=[119,112,118,107,108][world]
 
     const hue=d.style.getPropertyValue('--tone')
     c.save()
-    const surface=new Path2D(world===1?'M-116 27C-96 35 -144 45 -192 64V260H192V64C144 45 96 35 116 27Z':world===2?'M-185 43L-165 36L-154 32L-142 21L-117 16L-125 12L-119 8L-118 0H118L119 8L125 12L117 16L142 21L154 32L165 36L185 43V260H-185Z':'M-'+width0+' 0H'+width0+'L600 260H-600Z')
+    const surface=new Path2D(world===1?'M-116 27C-96 35 -144 45 -192 64V260H'+(wide?'321L192 64':'192V64')+'C144 45 96 35 116 27Z':world===2?'M-185 43L-165 36L-154 32L-142 21L-117 16L-125 12L-119 8L-118 0H118L119 8L125 12L117 16L142 21L154 32L165 36L185 43'+(wide?'L201 50L210 62L235 70L252 85':'')+'V260H-185Z':'M-'+width0+' 0H'+width0+'L600 260H-600Z')
     c.clip(surface)
-    c.fillStyle=ramp(0,0,0,85,face,base);c.fillRect(-180,0,360,250)
+    c.fillStyle=ramp(0,0,0,85,face,base);c.fillRect(-180,0,wide?520:360,250)
     if(world===2){
      for(let j=0;j<90;j++){const x=r()*400-200,y=r()*65;path('M'+x+' '+y+'l'+(r()*45-20)+' '+(r()*13-5)+'l'+(r()*34-17)+' '+(r()*12-5)+'Z',j%3?'#98faff22':'#daf7ff44')}
      for(let a of [-92,-64,70,95])path('M'+a+' 0l'+a*.16+' 10l'+(-a*.09)+' 2l'+a*.23+' 7l'+(-a*.12)+' 6l'+a*.45+' 16',null,'#acfaff91',.8)
 
     }else if(world===1){
-     c.fillStyle=ramp(0,0,0,66,'#2d2850','#191633','#100d23');c.fillRect(-180,0,360,114)
+     c.fillStyle=ramp(0,0,0,66,'#2d2850','#191633','#100d23');c.fillRect(-180,0,wide?520:360,114)
     }else if(world===0){
-     c.fillStyle=ramp(0,0,0,75,'#454164','#292347','#191635');c.fillRect(-180,0,360,190)
+     c.fillStyle=ramp(0,0,0,75,'#454164','#292347','#191635');c.fillRect(-180,0,wide?520:360,190)
      for(let row=0;row<4;row++){
      const y=[0,17,42,81,140][row],h=[17,42,81,140][row]
      for(let x=-192;x<180;x+=77){
@@ -192,7 +204,7 @@ function drawFigurePlatform(ext,world,d) {
      path('M'+x+' '+y+'l'+(r()*16+4)+' '+(r()*4-2)+'l'+(r()*22-14)+' '+r()*3+'Z',i%2?'#8aedff38':'#223a753e')}
      for(const side of [-1,1]){c.save();c.scale(side,1)
 
-     path('M118 0L119 8L125 12L117 16L142 21L154 32L165 36L185 43',null,'#e1fcff',3.3)
+     path('M118 0L119 8L125 12L117 16L142 21L154 32L165 36L185 43'+(wide?'L201 50L210 62L235 70L252 85':''),null,'#e1fcff',3.3)
 
      path('M82 6L79 12L84 13L74 17M98 8L107 14L99 19L108 24',null,'#d7faff73',.65)
      flare(99,6,36,13,'#cfffff94');c.restore()}
@@ -250,8 +262,8 @@ function drawFigurePlatform(ext,world,d) {
      for(let side of [-1,1]){
      c.save();c.scale(side,1)
      c.translate(0,-2);const ink=side>0?'#62f9ff':'#fa7eff'
-     path('M102 32C119 29 130 25 130 19C130 23 125 27 119 29C108 35 148 45 188 60L190 69C140 47 91 39 102 32',ramp(110,25,114,52,'#635588','#282647','#161735'))
-     neon('M130 19C130 25 116 29 112 31C103 36 151 49 186 63',ink,1.65)
+     path('M102 32C119 29 130 25 130 19C130 23 125 27 119 29C108 35 148 45 188 60'+(wide?'L244 94':'')+'L190 69C140 47 91 39 102 32',ramp(110,25,114,52,'#635588','#282647','#161735'))
+     neon('M130 19C130 25 116 29 112 31C103 36 151 49 186 63'+(wide?'L244 88':''),ink,1.65)
      path('M104 32C84 38 146 52 183 71',null,ink+'af',.85)
      for(let j=0;j<3;j++)oval(100-j*4.5,25.9+j*1.1,1.15,.51,ink)
      flare(86,18,44,14,ink+'5c');c.restore()
@@ -273,14 +285,14 @@ function drawFigurePlatform(ext,world,d) {
     // Коэффициент затемнения одинаков для всей строки. Блики нужны
     // только у ледяных кромок, растений и огней пустыни.
     const light = [null,null,[52,92,111],[34,112,78],[107,66,21]][world];
-    const im=c.getImageData(0,100,712,380), v=im.data;
+    const im=c.getImageData(0,100,ext.width,380), v=im.data;
     for(let row=0; row<im.height; row++){
         const y=row/2;
         const gain=world===1 ? .96/(1+Math.pow(Math.max(0,y-21)/23,3))
             : .91/(1+Math.pow(Math.max(0,y-9)/20,2.7))+.02;
-        const fade=Math.max(0,Math.min(1,(107-y)/34))*gain;
+        const fade=Math.max(wide ? .31 : 0,Math.min(1,(107-y)/34)*gain);
         const falloff=light && y<55 ? Math.exp(-(((y-9)/15)**2)) : 0;
-        for(let x=-178,k=row*im.width*4; x<178; x+=.5,k+=4){
+        for(let x=-178,k=row*im.width*4; x<ext.width/2-178; x+=.5,k+=4){
             if(!v[k+3])continue;
             const glint=falloff && (Math.exp(-(((x-89+y*.44)/27)**2))+
                 .28*Math.exp(-(((x+94-y*.4)/21)**2)))*falloff;

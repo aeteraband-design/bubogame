@@ -281,10 +281,17 @@ const routeFauna = (() => {
         const u=b.age/b.frames;
         const flight=b.l.grumpy && u<1 ? u+.55*u*(1-u)**2 : u;
         b.x=b.x0+flight*b.dx;b.y=b.y0+b.dy*u+(b.l.grumpy?158:94)*u*(u-1);
-        if(!b.safe && Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+(b.l.grumpy?4:9)){
+        const distance=Math.hypot(b.x-owl.x,b.y-owl.y);
+        const scale=owlBodyScale(),sx=b.x-owl.x-OWL_CX*scale,sy=b.y-owl.y-OWL_CY*scale;
+        if(b.l.grumpy && shieldTime>0 && Math.hypot(sx,sy)<=owlShieldRadius()*scale+10*b.size){
+            shieldBump(Math.atan2(sy,sx),.9);
+            cue('bump');Haptics.flap();b.l.miss=1;toss=null;
+            return;
+        }
+        if(!b.safe && distance<owl.radius+(b.l.grumpy?4:9)){
             b.l.success=1;
             if(b.l.grumpy)stoneHit(b.l.aim.level);
-            else energy(10,routeFood.get('pizza',4).faClass);
+            else catchMeal('pizza',b.x,b.y);
             toss=null;
         }else if(u>1.85 || b.x< -20 || b.y>height+24){b.l.miss=1;toss=null;}
     }
@@ -298,8 +305,9 @@ const routeFauna = (() => {
         for(const b of l.birds){
             if(b.gone)continue;
             const distance=d+b.side*(b.perch?56:16);
-            const limit=b.behavior===1?-19:b.near;
-            if(b.behavior!==0 && distance<limit) {
+            const y=routeGates.birdY(b,p.top+squeeze,p.top+p.gap-squeeze,p.forestVariant||0);
+            const limit=b.behavior===1?52:Math.min(96,b.near);
+            if(b.behavior!==0 && Math.hypot(distance,owl.y-y+5)<limit) {
                 routeGates.takeOff(p,b,squeeze);
                 if(b.chirp&&!b.sung)cue('bird',b.tint%3);
                 continue;

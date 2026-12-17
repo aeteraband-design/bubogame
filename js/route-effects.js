@@ -18,7 +18,7 @@ function createRouteEffects(preview=false){
     const p=pipes.find(p=>Math.abs(p.x+p.width/2-owl.x)<65);
     if(!p)return;
     const dx=Math.max(0,p.x+p.width/2-owl.x);
-    nap={p,dx,elapsed:0,shift:0,step:'land',y:owl.y,tilt:owl.rotation,count:0,wait:0,eye:0};
+    nap={p,dx,elapsed:0,shift:0,step:'fight',delay:0,boost:0,last:-60,y:owl.y,tilt:owl.rotation,count:0,wait:0,eye:0};
     owl.vy=0;
  }
  function sleepFrame(dt){
@@ -34,16 +34,31 @@ function createRouteEffects(preview=false){
     const floor=height-n.p.bottom-squeeze-21;
     const middle=(n.p.top+height-n.p.bottom)/2;
     n.elapsed+=dt;
+    if(n.step==='fight'&&n.boost>0)n.delay=Math.min(80,n.delay+dt*.72);
     owl.vy=0;
-    if(n.step==='land'){
-       const u=Math.min(1,n.elapsed/48);
-       const dx=n.dx*(2*u-u*u)-n.shift;
+    if(n.step==='fight'||n.step==='land'){
+       const fighting=n.step==='fight';
+       const u=Math.min(1,fighting?(n.elapsed-n.delay)/76:n.elapsed/48);
+       // Продолжаем мягко двигаться к центру ближайшей колонны при любой частоте тапов.
+       const progress=fighting?.78*(2*u-u*u):.78+.22*(2*u-u*u);
+       const dx=n.dx*progress-n.shift;
        n.shift+=dx;cityOffset+=dx;pipeDistanceTracker+=dx;
        for(const p of pipes)p.x-=dx;
        for(const it of items){it.x-=dx;if(it.centerX!=null)it.centerX-=dx}
+       if(fighting){
+          n.boost=Math.max(0,n.boost-dt/28);
+          const effort=smoothNap(n.boost)*(1-smoothNap((u-.8)/.2));
+          drowsy=smoothNap(n.elapsed/48)*(.84-.57*effort);
+          const sag=Math.min(38,Math.max(0,floor-n.y-7));
+          owl.y=Math.max(n.p.top+squeeze+owl.radius+1,n.y+sag*smoothNap(u)-13*effort+2*sin(n.elapsed*.14));
+          owl.rotation=n.tilt*(1-u)+.17*drowsy-.16*effort;
+          owl.wing=(.42+.55*effort)*Math.abs(sin(n.elapsed*.15));
+          if(u===1){n.step='land';n.elapsed=0;n.y=owl.y;n.tilt=owl.rotation}
+          return 0;
+       }
        owl.y=n.y+(floor-n.y)*smoothNap(u);
        owl.rotation=n.tilt*(1-u)+.16*sin(PI*u);
-       owl.wing=.5*(1-u)*Math.abs(sin(PI*u*3));drowsy=smoothNap((u-.12)/.86);
+       owl.wing=.5*(1-u)*Math.abs(sin(PI*u*3));drowsy=.84+.16*smoothNap(u);
        if(u===1){n.step='sleep';n.elapsed=0;reading=!pfGet()?.hazardsSeen?.orchidSleep}
     }else if(n.step==='sleep'){
        n.wait=Math.max(0,n.wait-dt);
@@ -66,6 +81,13 @@ function createRouteEffects(preview=false){
  }
  function wake(e){
     if(!nap||active()!==6)return false;
+    if(nap.step==='fight'){
+       if(nap.elapsed-nap.last>=6){
+          nap.boost=Math.min(1,nap.boost+.72);
+          nap.last=nap.elapsed;
+       }
+       return true;
+    }
     if(nap.step!=='sleep')return true;
     if(Number.isFinite(e?.clientX)){
        const r=canvas.getBoundingClientRect(),m=nap.center;
@@ -83,7 +105,7 @@ function createRouteEffects(preview=false){
     ctx.strokeStyle='#E5FFFF';ctx.lineWidth=2;ctx.stroke();
  }
  function perched(){
-    if(!nap)return 0;
+    if(!nap||nap.step==='fight')return 0;
     if(nap.step==='land')return smoothNap((nap.elapsed-32)/16);
     if(nap.step==='rise')return 1-smoothNap(nap.elapsed/10);
     return 1+.04*sin(nap.elapsed*.074)-.16*nap.eye;
@@ -368,7 +390,7 @@ function createRouteEffects(preview=false){
     const k=active();
     if(k===1){
        // Новый тап заменяет незавершённый дополнительный взмах.
-       const chance=(.24+.065*flightIntensity())*(master()?.6:1);
+       const chance=1.1*(.24+.065*flightIntensity())*(master()?.6:1);
        kick=rng()<chance?10+Math.floor(rng()*7):0;
     }
     if(k===6)awake=13;
@@ -410,8 +432,9 @@ function createRouteEffects(preview=false){
     if((route.current===2 || active()===3) && type==='icecream')return 0;
     let count,limit,portion=1;
     if(type==='icecream'){
-       count=iceCreamCount;limit=(route.current===3?4:FREEZE_TRIGGER)+skTrig('cold');
-    }else if(type==='drink'||type==='mocktail'){
+       count=iceCreamCount;limit=(route.current===3?3:FREEZE_TRIGGER)+skTrig('cold');
+    }else if(type==='oasisWine')return 3;
+    else if(type==='drink'||type==='mocktail'||type==='egyptBeer'){
        if(!routeFood.intoxicating(type))return 0;
        count=drinkCount;limit=DRUNK_TRIGGER+skTrig('drunk');
     }else{
