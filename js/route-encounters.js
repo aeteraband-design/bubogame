@@ -162,7 +162,7 @@ const encounters = (() => {
             if(lives<=.5){handleRunFailure('В сову попал лазер дрона');return}
             cityMarkDamage();lives-=.5;invulnerableTime=70;medals.group(24,2,3);
             updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-            spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack',null,'Лазер дрона');
+            spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,'#ff667a','fa-heart-crack',null,'Лазер дрона');
         }
     }
     function updateDrone(dt,speed,sq){

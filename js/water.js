@@ -7,7 +7,7 @@ const WATERFX = { SEC: 7, COLOR: '#38BDF8', id: 0 };
 let waterTime = 0;          // сколько кадров ещё идёт эффект
 let waterStreams = [];      // потоки воды (каждый — свой набор капель)
 let waterK = 0;             // (не используется для цвета труб)
-function waterReset() { STORM.jetIce=0; snowJetTime = 0; waterTime = 0; waterStreams.length = 0; waterK = 0; WATERFX.wetT = 0; }
+function waterReset() { pipePickups.reset(); waterTime = 0; waterStreams.length = 0; waterK = 0; WATERFX.wetT = 0; }
 // насколько мокрые все трубы после «Водонапора» (0..1) — плавно высыхают
 function waterPipeWet() { return WATERFX.wetT > 0 ? Math.min(0.85, WATERFX.wetT / 600) : 0; }
 
@@ -314,7 +314,7 @@ function waterUpdate(speed, squeeze) {
             // значок под струёй: вода чуть-чуть стекает по нему в стороны (капля лишь немного отклоняется и летит дальше)
             if (!d.nudged) for (const it of obst) {
                 const ox = p.x + d.x - it.x, oy = d.y - it.y, rr = (it.radius || 16) + d.r * 0.5;
-                if (ox * ox + oy * oy < rr * rr) { if (gameActive && s.on && !shz) pipePickups.jet(it,p,false); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + Math.random() * 0.22); d.vy *= 0.92; break; }
+                if (ox * ox + oy * oy < rr * rr) { if (gameActive && s.on && !shz) pipePickups.jet(it,p); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + Math.random() * 0.22); d.vy *= 0.92; break; }
             }
             if (gameActive) {
                 const wx = p.x + d.x, ddx = wx - owl.x, ddy = d.y - owl.y;
@@ -459,106 +459,4 @@ function waterUpdate(speed, squeeze) {
         owl.vy = Math.min(4 + lv * 0.5, owl.vy + k);
         if (owl.vy < 0) owl.vy *= Math.max(0.85, 1 - 0.012 * hits * (speedBoostTime > 0 ? 0.4 : 1));   // взлёт сквозь воду гасится
     }
-}
-
-// Снежный напор. Время работы труб и замерзание совы отсчитываются отдельно.
-// Частицы — только картинка. Давление зависит от ширины струи и времени в ней,
-// так что на низком качестве графики и при разной частоте кадров напор одинаков.
-const SNOWJET = { SEC: 7, FREEZE_SEC: 5, MAX_FREEZE_SEC: 10 };
-let snowJetTime = 0;
-
-function registerSnowJet() {
-    if (!cityPipesActive()) return null;
-    snowJetTime = SNOWJET.SEC * 60;
-    const token = CATEGORIES.snowjet;
-    try { AudioFX.playStarCollect(); AudioFX.playSnowJetStart(); Haptics.powerup(); } catch (e) {}
-    return { target: 'other', text: token.name + ' ' + SNOWJET.SEC + 'с', color: token.color, icon: token.faClass };
-}
-function snowJetStrength() {
-    // Короткое предупреждение при старте и плавный спад перед окончанием.
-    return Math.max(0, Math.min(1, (SNOWJET.SEC * 60 - snowJetTime - 10) / 18, snowJetTime / 22));
-}
-function snowJetWidth(p, level) {
-    return p.width * (.56 + .05 * level);
-}
-function snowJetUpdate(squeeze) {
-    if(freezeTime<=0) STORM.jetIce=Math.max(0,(STORM.jetIce||0)-dtMult*.05);
-    if (snowJetTime <= 0) return;
-    snowJetTime = Math.max(0, snowJetTime - dtMult);
-    const shield = shieldTime > 0, immune = shazamBusy();
-    if (!snowJetTime && !immune && gameActive && !tutorialSession) {
-        try { AudioFX.playSnowJetEnd(); } catch (e) {}
-    }
-    if (!snowJetTime || !gameActive || immune || tutorialSession) return;
-    const level = flightIntensity(), strength = snowJetStrength();
-    if (!strength) return;
-    for (const p of pipes) {
-        const half = snowJetWidth(p, level) / 2;
-        const dx = Math.abs(owl.x - p.x - p.width / 2);
-        if (dx >= half + owl.radius || owl.y <= p.top + squeeze || owl.y >= height - p.bottom - squeeze) continue;
-        if (owl.y - owl.radius > p.top + squeeze + (SNOWJET.SEC * 60 - snowJetTime) * 8) continue;
-        const overlap = Math.min(1, (half + owl.radius - dx) / (2 * owl.radius));
-        // Не усугубляем полную заморозку и не тянем сову на нижнюю кромку трубы.
-        const clearance = height - p.bottom - squeeze - owl.y - owl.radius;
-        const push = (.019 + .007 * level) * Math.max(0, Math.min(1, clearance / 25));
-        const protection = (shield || freezeTime > 0 ? .45 : 1) * (speedBoostTime > 0 ? .4 : 1);
-        if (owl.vy < 4) owl.vy = Math.min(4, owl.vy + push * overlap * strength * protection * dtMult);
-        // Контакт длится несколько кадров. Каждая труба даёт прибавку лишь один раз.
-        if (!shield && !p.snowHit && overlap * strength > .35) {
-            p.snowHit = true;
-            applyFreeze(Math.min(SNOWJET.MAX_FREEZE_SEC * 60, freezeTime + SNOWJET.FREEZE_SEC * 60));
-        }
-        if (!shield && freezeTime>0 && p.snowHit) {
-            STORM.jetIce=Math.min(1,(STORM.jetIce||0)+dtMult*overlap*strength/42);
-        }
-        break;
-    }
-}
-
-// Рисуем в проёме за трубами. Снежинки и снежная пыль общие с северной погодой.
-// Положения считаются по таймеру эффекта: на паузе струя замирает вместе с трубами.
-function drawSnowJet(squeeze) {
-    if (snowJetTime <= 0 || tutorialSession) return;
-    prepareSnow();
-    const age = SNOWJET.SEC * 60 - snowJetTime, level = flightIntensity();
-    const alpha = Math.min(1, age / 12, snowJetTime / 16);
-    const mist = waterMistSprite(), low = gfxQuality === 'low';
-    ctx.save();
-    for (const p of pipes) {
-        if (p.x + p.width < -12 || p.x > width + 12) continue;
-        const x = p.x + p.width / 2, top = p.top + squeeze;
-        const gap = height - p.bottom - squeeze - top, w = snowJetWidth(p, level);
-        if (gap <= 0) continue;
-        const t = age + (p._snowPhase ??= Math.random() * 60);
-        const reach = Math.min(gap, age * 8);
-        ctx.globalAlpha = .5 * alpha;
-        ctx.drawImage(mist, x - w * .72, top - 15, w * 1.44, reach + 30);
-        ctx.drawImage(mist, x - w * .81, top - 22, w * 1.62, 56);
-        if (reach >= gap) ctx.drawImage(mist, x - w, top + gap - 43, w * 2, 60);
-        // Две глубины снежной пыли и передний слой крупных хлопьев. Отдельно
-        // распределяем каждый слой по высоте, иначе хлопья собираются в полосы.
-        for (let layer = 0; layer < 3; layer++) {
-            const big = layer === 2;
-            const n = Math.ceil(gap * (big ? .044 : low ? .08 : .145) * (1 + level * .08));
-            const offset = t * (4.8 + level * .2 - layer * .85);
-            ctx.globalAlpha = alpha * (.63 + layer * .16);
-            for (let i = 0; i < n; i++) {
-                const phase = i * 2.4 + layer * 1.8;
-                const d = (gap * (i + .4 + .32 * Math.sin(phase)) / n + offset) % gap;
-                if (d > reach) continue;
-                const r = big ? 5 + i % 4 : 1.4 + (i % 4) * .58;
-                const dx = (((i * .618 + layer * .43) % 1) - .5) * w +
-                    Math.sin(phase + t * .07 + d * .03) * (3 + d / gap * 4);
-                ctx.drawImage(big ? snowFlake : snowDust, x + dx - r, top + d - r, r * 2, r * 2);
-            }
-        }
-        if (reach < gap) continue;
-        for (let i = 0; i < 16; i++) {
-            const u = (t / 26 + i * .381) % 1, side = i % 2 ? 1 : -1;
-            const dx = side * w * (.12 + (i % 5) * .07 + u * .36);
-            ctx.globalAlpha = alpha * (1 - u);
-            ctx.drawImage(snowDust, x + dx - 4, top + gap - 4 - 72 * u * (1 - u), 8, 8);
-        }
-    }
-    ctx.restore();
 }

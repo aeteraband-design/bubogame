@@ -188,7 +188,6 @@ function drawScene(preview) {
     if (!booting) {
     drawCrystals();   // огненные шары «Опасных труб» — за трубами: выныривают из одной и скрываются в другой
     // потоки «Водонапора» — за трубами; в дождь вода рисуется один раз — поверх серой пелены (stormDrawHotFx), а не дважды
-    if (owlInPlay && snowJetTime > 0) drawSnowJet(crystalSqueeze());
     if (!detailedStorm && typeof drawWater === 'function') drawWater();
     if (isStartMenuOpen && typeof drawMenuPipes === 'function') drawMenuPipes(); else pipes.forEach(drawPipe);   // в меню — свои декоративные трубы вокруг логотипа
     if (!isStartMenuOpen && route.current === 3 && !tutorialSession) routeGates.drawBirds();
@@ -340,9 +339,31 @@ const hazardWarnings={
     cobra:'Кобра меняет облик предметов. Подожди, пока спадут чары!',
     crystal:'Подберёшь огонёк — из труб полетят шары. Каждый отнимает полсердца.',
     water:'Подберёшь каплю — из труб хлынет вода. Струи сносят вниз.',
-    snowjet:'Подберёшь снежинку — из труб пойдёт снег. Он заморозит тебя и ослабит взмахи.'
 };
 let warnedItem=null,hazardUnlockAt=0;
+let approachingHint=null,hintResumeMs=0;
+function hintSpeed(ms) {
+    if (!gameActive || waitingFirstTap || deathFreeze || tutorialSession || quizActive() ||
+        routeEffects.locked() || routeEffects.napping || shazamBusy()) {
+        approachingHint=null;
+        hintResumeMs=0;
+        return 1;
+    }
+    const ease=t=>t*t*(3-2*t);
+    if (approachingHint) {
+        const h=approachingHint;
+        h.elapsed+=ms;
+        if (h.elapsed<h.duration) return 1-ease(h.elapsed/h.duration);
+        approachingHint=null;
+        showHazardHint(h);
+        return flightHeld ? 0 : 1;
+    }
+    if (hintResumeMs>0) {
+        hintResumeMs=Math.max(0,hintResumeMs-ms);
+        return .18+.82*ease(1-hintResumeMs/320);
+    }
+    return 1;
+}
 function startHintRing(prompt){
     const panel=prompt.querySelector('.glass-panel');
     const ring=document.createElement('span');
@@ -388,24 +409,37 @@ function placeHazardHint(){
     hint.style.top=bottom+'px';
     body.style.setProperty('--tx',Math.max(12,Math.min(w-12,x-left))+'px');
     const lower=(below?bottom+16:y+30*scale+12)+half;
-    // Под совой или над всей репликой. Сохраняем видимыми значок опасности и обе панели.
+    // Сначала ищем место под совой, включая запас на плавание панели.
     const upper=(below?y-30*scale-12:pos.top-16)-half;
     const clearance=36*scale+half+8;
-    const options=[lower,upper,iy+clearance,iy-clearance];
-    const tap=options.find(t=>t-half>=hud+8 && t+half<=floor-8 &&
-        (t>=lower || t<=upper) && Math.abs(t-iy)>=clearance-.01)
-        ?? (lower+half+8<=floor?lower:upper);
+    const fits=t=>t-half>=hud+8 && t+half<=floor-8;
+    const free=t=>Math.abs(t-iy)>=clearance-.01;
+    const tap=fits(lower)
+        ? (free(lower) || !fits(iy+clearance) ? lower : iy+clearance)
+        : (free(upper) || !fits(iy-clearance) ? upper : iy-clearance);
     prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
 }
 // Предупреждаем до контакта, когда значок или сама опасность видны целиком.
 function warnHazard(key,source,x,y){
-    if(source.warnChecked || !Object.hasOwn(hazardWarnings,key) || flightHeld || deathFreeze ||
+    if(approachingHint?.source===source){
+        approachingHint.x=x;
+        approachingHint.y=y;
+        return;
+    }
+    if(approachingHint || source.warnChecked || !Object.hasOwn(hazardWarnings,key) || flightHeld || deathFreeze ||
         waitingFirstTap || !gameActive || tutorialSession || quizActive() || shazamBusy())return;
     if(x>Math.min(width*.82,width-42))return;
     source.warnChecked=true;
     if(x-owl.x<owl.radius+46)return;
     const p=pfGet();
     if(!p || p.hazardsSeen?.[key] || (key==='crystal' && p.fireHintSeen))return;
+    // На близкой опасности оставляем запас до столкновения даже при ускорении.
+    const duration=Math.min(420,Math.max(0,(x-owl.x-owl.radius-46)*4));
+    approachingHint={source,x,y,key,elapsed:0,duration};
+}
+function showHazardHint({key,x,y}) {
+    const p=pfGet();
+    if (!p) return;
     holdFlight(true);
     if(!flightHeld)return;
     warnedItem={x,y,key};
@@ -517,6 +551,13 @@ function gameLoop(timestamp) {
     dt = step;
     dtMult = dt / 16.666;
     if (tutorialSession?.lesson) dtMult *= tutorialSession.lesson.timeScale(dt);
+    else if (approachingHint || hintResumeMs) {
+        dtMult *= hintSpeed(dt);
+        if (flightHeld) {
+            requestAnimationFrame(gameLoop);
+            return;
+        }
+    }
     // Автоматическое облегчение графики на слабых телефонах: если кадры стабильно долгие, снижаем качество на ступень.
     // Скорость игры от этого не меняется (она считается по реальному времени кадра).
     if (gameActive && !document.hidden && rawDt > 0) {
@@ -707,6 +748,7 @@ function startNewQuestKeepScore() {
 
 // Полный сброс. keepAttempts — сохранить текущее число попыток (ручной «Начать заново»); attempts — сколько попыток дать (ежедневный сброс: 1)
 function resetEntireGame(opts) {
+    approachingHint=null;hintResumeMs=0;
     const o = opts || {};
     attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = failedTopic = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
     if (o.keepCity) stamina = maxStamina;
@@ -791,6 +833,7 @@ function cutGameSfx() {
     } catch (e) {}
 }
 function returnToHome() {
+    approachingHint=null;hintResumeMs=0;
     holdFlight(false);
     if (tutorialSession) { tutorialSession.exit(); return; }
     const pausing = !!gameActive;   // пауза посреди полёта; иначе игра закончилась (победа, поражение) — в следующую ничего не переносим

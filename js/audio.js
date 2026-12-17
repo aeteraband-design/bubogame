@@ -643,18 +643,11 @@ const AudioFX = {
         if (this.ctx?.state !== 'running' || this.isSfxMuted) return;
         this._toneSweep(this.ctx.currentTime,.13,175,70,480,165,.23,'triangle',.06);
     },
-    playSnowJetStart() {
-        if (!this.ctx || this.ctx.state !== 'running') return;
-        const t = this.ctx.currentTime + 0.02;
-        this._noiseBand(t, 1.24, 430, 2050, 1.2, .125, .52);
-        this._noiseBand(t + .18, .98, 1250, 3450, 2, .042, .42);
-        this._toneSweep(t + .09, .88, 440, 880, 1300, 2200, .018, 'sine', .55);
-    },
-    playSnowJetEnd() {
-        if (!this.ctx || this.ctx.state !== 'running') return;
-        const t = this.ctx.currentTime + 0.02;
-        this._noiseBand(t, 1.06, 2000, 370, 1.2, .092, .12);
-        this._toneSweep(t, .73, 880, 440, 2100, 900, .016, 'sine', .14);
+    playJetCharge(seconds) {
+        if (!this.ctx || this.ctx.state!=='running') return;
+        const t=this.ctx.currentTime;
+        this._noiseBand(t,seconds,145,890,1.5,.085,.8);
+        this._toneSweep(t,seconds,100,260,1900,2400,.022,'sine',.72);
     },
     playWaterStart() {    // «Водонапор» включился: в трубах зашумела вода — нарастающий плеск и бульканье
         try {
@@ -1449,6 +1442,29 @@ const AudioFX = {
                 osc.start(t); osc.stop(t + 0.28);
             });
         } catch(e) {}
+    },
+    // Короткий стеклянный удар с быстро затухающим верхним обертоном.
+    playCrystalChime(shard = -1) {
+        const ctx=this.ctx;
+        if (ctx?.state!=='running' || this.isSfxMuted) return;
+        const t=ctx.currentTime;
+        const bell=(delay,hz,level,life)=>{
+            const osc=ctx.createOscillator(), gain=ctx.createGain(), start=t+delay;
+            osc.frequency.value=hz;
+            gain.gain.setValueAtTime(.0001,start);
+            gain.gain.linearRampToValueAtTime(level,start+.006);
+            gain.gain.exponentialRampToValueAtTime(.0001,start+life);
+            osc.connect(gain);gain.connect(this.sfxGain);
+            osc.start(start);osc.stop(start+life+.01);
+        };
+        if (shard>=0) {
+            bell(0,[988,1175,1319,1480,1760,1976,2349][shard%7],.034,.19);
+        } else {
+            bell(0,587.33,.16,.56);
+            bell(0,1556,.038,.14);
+            bell(.05,880,.106,.54);
+            bell(.092,1174.66,.08,.56);
+        }
     },
     playThemeCollect() {
         try {

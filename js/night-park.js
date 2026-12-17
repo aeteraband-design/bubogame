@@ -505,7 +505,7 @@ const width=span
  g.restore()
 }
 function draw(g,w,h,preview=false){
- const menu=!preview&&!gameActive&&!sceneMenu.classList.contains("hidden")
+ const menu=!preview&&!window.__booting&&!gameActive&&!sceneMenu.classList.contains("hidden")
  const scale=h/736
  const k=preview?1:routeDetail(span,736)
  if(!preview && cache?.k>k)cache={k,c:reducePanorama(cache.c,span*k,460*k)}
@@ -526,11 +526,11 @@ function draw(g,w,h,preview=false){
  g.save()
  const unit=scale
  if(menu){g.fillStyle="#090C22";g.fillRect(0,h*.75,w,h*.25);g.translate(0,-h*.212)}
- if(!menu&&!preview)g.translate(0,-h*.024)
+ if(!menu&&!preview)g.translate(0,h*ROUTE_SHORE-533*unit)
  g.scale(unit,scale)
  const offset=preview?-340:menu?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
  const first=-((offset%span+span)%span)
- g.fillStyle='#171834';g.fillRect(0,533,w/unit,228)
+ g.fillStyle='#080B22';g.fillRect(0,533,w/unit,238)
  for(let x=first;x<w/unit;x+=span){
     g.save();g.translate(x,0)
     g.drawImage(cache.c,0,300,span+.65,460)

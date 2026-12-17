@@ -23,7 +23,7 @@ const ADMIN_DEFAULTS = {
     drunkEvery: 6, drunkSec: 10,         // напитков до опьянения / его длительность
     freezeEvery: 3, freezeSec: 10,       // порций мороженого до заморозки / её длительность
     shieldSec: 10, slowSec: 10, speedSec: 10, compressSec: 10, infiniteSec: 10,   // длительности бонусов
-    crystalFreq: 0,                      // огонь / вода / снег: 0 — по парам уровней 1, 2, 3, 1 — раз за уровень, 2 — дважды за уровень
+    crystalFreq: 0,                      // огонь / вода: 0 — по парам уровней 1, 2, 3, 1 — раз за уровень, 2 — дважды за уровень
     stormFreq: 1,                        // частота гроз: 0 — редко, 1 — обычно, 2 — часто, 3 — очень часто
     stormTest: 0,                        // проверка погоды: 0 — случайные грозы, 10–100 — сила грозы вручную
     shazamEvery: 5,                      // какое по счёту взятое ускорение включает ШАЗАМ
@@ -198,6 +198,7 @@ let width = 0;
 let height = 0;
 
 let lastTime = 0;
+const HALF_HEART_LOSS = '−0,5 сердца';
 let dtMult = 1.0;
 const DRONE_COLORS = {laser:'#FF4056', ram:'#FFCB37'};
 const FLIGHT_BASE_SPEED = 2.24, FLIGHT_PIPE_STEP = 262;
@@ -479,7 +480,6 @@ const CATEGORIES = {
     mocktail:     { name: 'Пиво',       color: '#F4B942', iconCode: '\uf0fc', faClass: 'fa-beer-mug-empty' },
     crystal:      { name: 'Опасные трубы', color: '#FF4A3D', iconCode: '\uf06d', faClass: 'fa-fire' },
     water:        { name: 'Водонапор',  color: '#38BDF8', iconCode: '\uf043', faClass: 'fa-droplet' },
-    snowjet:      { name: 'Снежный напор', color: '#B7ECFF', iconCode: '\uf2dc', faClass: 'fa-snowflake' },
     icecream:     { name: 'Мороженое',  color: '#B5E4FF', iconCode: '\uf810', faClass: 'fa-ice-cream' },
     heart:        { name: 'Жизнь',      color: '#EF4444', iconCode: '\uf004', faClass: 'fa-heart' },
     coin:         { name: 'Монеты',     color: '#FFC53D', iconCode: '\uf51e', faClass: 'fa-coins' },

@@ -67,7 +67,6 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-grid.compact:not(.sets) canvas{height:clamp(64px,9dvh,84px);width:min(96%,102px)}
 .closet-grid.compact b{font-size:11.5px;padding-inline:1px;line-height:1.15;min-height:2.3em}
 @media(min-width:391px) and (max-height:650px){.closet-grid.compact{gap:5px}.closet-grid.compact:not(.sets) button{padding:5px 1px 3px;gap:1px}.closet-grid.compact:not(.sets) canvas{height:61px}.closet-grid.compact b{font-size:9.5px}}
-.dyes button[aria-pressed=true]:not([data-tone=auto]):before,
 .closet-grid:not(.sets) small.wearing{
     position:absolute;top:7px;right:7px;width:20px;height:20px;border-radius:50%;
     background:var(--pick);box-shadow:0 0 0 1px var(--pf-rank,#1d0936);font-size:0;
@@ -83,8 +82,9 @@ html.menu-pc .fit-item canvas{max-height:42px}
 .closet-grid small.owned{color:var(--pf-muted,#bd9cdb)}
 .closet-grid.sets small.wearing{color:var(--pick)}
 .closet-note{font:600 12px/1.38 Onest,sans-serif;color:var(--pf-soft,#d4bee9);min-height:2.76em;display:grid;place-items:center;text-wrap-style:pretty}
-.closet footer{display:grid;grid-template-columns:42px 1fr 1fr;gap:8px}
+.closet footer{display:grid;grid-template-columns:42px 1.4fr 1fr;gap:8px}
 .closet footer button{font-weight:900;font-size:clamp(10px,3vw,12px);padding:0 3px;min-height:44px;text-transform:uppercase}
+.closet footer [data-dress="save"]:enabled{background:#622da4;border-color:#bc8bfa;color:white}
 .closet footer button:disabled{opacity:.68}
 .closet footer button:last-child:enabled{color:white;background:linear-gradient(110deg,#ff7600,#ff982e);border-color:#ffc368}
 .closet button:enabled:active{transform:scale(.97)}
@@ -110,7 +110,7 @@ html.menu-pc .closet-grid.sets b{font-size:12px}
 .closet-grid button[aria-pressed=true]:focus-visible{outline-offset:-4px}
 @media(min-height:741px) and (max-width:699px){.closet-grid.sets canvas{height:clamp(78px,11dvh,100px)}}
 
-html.menu-pc .closet footer{grid-area:actions;grid-template-columns:38px 1.15fr 1fr;gap:5px}
+html.menu-pc .closet footer{grid-area:actions;grid-template-columns:38px 1.4fr 1fr;gap:5px}
 html.menu-pc .closet footer button{font-size:10px}
 @media(max-height:490px){.closet-stage canvas{height:78px}.closet-note{display:none}.closet footer button{min-height:32px}}
 
@@ -158,8 +158,7 @@ html.menu-pc #shGrid .fit-item{font-size:9px}
 .dyes button{width:clamp(29px,9vw,38px);aspect-ratio:1;display:grid;place-items:center;line-height:1;border:3px solid var(--pf-item,#1b092f);background:var(--dye);border-radius:50%;font-weight:900;color:#260b39;padding:0;font-size:16px}
 .dyes button[data-tone=auto]{background:var(--pf-bottom,var(--dye));color:#fff;font-size:13px}
 .dyes button[aria-pressed=true]{position:relative;outline:2px solid var(--pick);outline-offset:-1px}
-.dyes button[aria-pressed=true]:not([data-tone=auto]):before{content:"";inset:0;margin:auto;width:15px;height:15px}
-.dyes button[aria-pressed=true]:not([data-tone=auto]):after{margin:auto;width:15px;height:15px}
+.dyes button[aria-pressed=true]:not([data-tone=auto]):after{margin:auto;width:20px;height:20px}
 html.menu-pc .closet-tools{grid-area:note}
 html.menu-pc .closet-palette{padding:9px}
 html.menu-pc .closet-palette>div{font-size:11px}
@@ -210,102 +209,41 @@ html:not(.menu-pc) .short-list .closet-stage canvas{height:clamp(112px,24dvh,202
     background:var(--pfC);opacity:.74;
 }
 
-html:not(.menu-pc) #pfWin.in-closet:has(.treasures){height:min(calc((100dvh - 24px) / var(--menu-zoom,1)),755px)}
 .closet-scroll{display:contents}
-.closet-scroll.more{--end-fade:24px}
-.closet-scroll.scrolled{--top-fade:18px}
-html:not(.menu-pc) #pfWin .closet:has(.treasures){min-height:0;flex:1 1 auto}
-html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures){
-    display:flex;flex-direction:column;gap:var(--closet-gap);min-height:0;flex:1;
-    overflow-x:hidden;overflow-y:auto;scrollbar-width:none;overscroll-behavior:none;overflow-anchor:none;
-    mask-image:linear-gradient(transparent,#000 var(--top-fade,0px),#000 calc(100% - var(--end-fade,0px)),transparent)
+/* Редкости. Примерка и действия остаются на месте при прокрутке сетки. */
+#pfWin.in-closet:has(.treasures){height:min(calc((100dvh - 24px) / var(--menu-zoom,1)),755px)}
+#pfWin>.closet:has(.treasures){min-height:0;flex:1 1 auto}
+html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:clamp(96px,18dvh,154px)}
+.closet-grid.treasures.more{--end-fade:25px}
+.closet-grid.treasures.scrolled{--top-fade:18px}
+#pfWin .closet-grid.treasures{
+    mask-image:linear-gradient(transparent,#000 var(--top-fade,0px),#000 calc(100% - var(--end-fade,0px)),transparent);
+    grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:max-content;gap:8px;
+    flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;
+    scrollbar-width:thin;scrollbar-color:#ad82ec66 transparent;container-type:inline-size;
 }
-html:not(.menu-pc) .closet-scroll:has(.treasures)>*{flex-shrink:0}
-html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) #closetTabs{margin-inline:0;padding-inline:0}
-html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage{flex:0 1 auto;min-height:124px;container-type:inline-size}
-html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:160px;min-height:0;max-height:100%}
-html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage strong{
-    font-size:clamp(12px,4.85cqw,17px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:20px
-}
-/* Коллекции. Панорама карты и карточки с прогрессом по темам. */
-.closet-scroll:has(.treasures) .closet-stage{
-    border:0;border-radius:16px;box-shadow:none;padding-bottom:15px;
-    background:linear-gradient(180deg,color-mix(in srgb,var(--maplight) 20%,#140829),#130725);
-}
-.closet-scroll:has(.treasures) .closet-stage img{opacity:.82}
-.closet-scroll:has(.treasures) .closet-stage[data-scene="jungle"] img{object-position:100% center}
-html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-tools{margin-block:auto}
-.closet-scroll:has(.treasures) .closet-stage:before{
-    background:linear-gradient(transparent 54%,#100720e8 98%),radial-gradient(ellipse at 50% 45%,color-mix(in srgb,var(--maplight) 44%,transparent),transparent 63%)
-}
-.closet-scroll:has(.treasures) .closet-stage strong{
-    font:900 17px/1.16 Onest,sans-serif;letter-spacing:-.025em;color:#fff;text-shadow:0 2px 3px #10051d
-}
-.closet-scroll:has(.treasures) .closet-stage strong:before,.closet-scroll:has(.treasures) .closet-stage strong:after{
-    content:"✦";color:var(--maplight);font-size:11px;vertical-align:middle;margin:0 8px
-}
-#pfWin .closet-grid.treasures{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;flex-grow:0;container-type:inline-size}
-.treasures .reward-pager{display:flex;align-items:center;justify-content:space-between;grid-column:1/-1}
-#pfWin .reward-pager button{
-    width:var(--win-control);height:var(--win-control);min-height:0;display:grid;place-items:center;
-    padding:0;border-radius:13px;font-size:var(--win-symbol);line-height:1;
-    color:var(--pf-caption,rgba(233,213,255,.8));background:#ffffff0d;border:1px solid #ffffff1a
-}
-#pfWin .reward-pager button i{translate:0 .04em}
-#pfWin .reward-pager button:active{transform:scale(.92)}
-.reward-pager small,.reward-pager strong{display:block}
-#pfWin .reward-pager small{font:900 10px/1.4 Onest;letter-spacing:.13em;color:var(--pf-caption,rgba(233,213,255,.8))}
-.reward-pager strong{font:900 20px/1.25 Onest;color:white;letter-spacing:-.03em}
 #pfWin .treasures .reward-tile{
-    --light:color-mix(in srgb,var(--shine) 60%,white);
-    --edge:color-mix(in srgb,var(--shine) 42%,#281738);
-    position:relative;display:grid;grid-template-rows:56px auto;grid-template-columns:100%;
-    align-content:center;justify-items:center;gap:3px;min-height:88px;padding:4px 2px 7px;
-    background:radial-gradient(ellipse at 50% 30%,color-mix(in srgb,var(--shine) 32%,transparent),transparent 74%),
-        linear-gradient(160deg,#281639,#140b26);
-    border:1px solid var(--edge);border-radius:15px;box-shadow:inset 0 1px #ffffff0a;
+    position:relative;display:grid;box-sizing:border-box;width:100%;aspect-ratio:6/7;min-height:112px;
+    grid-template-rows:1fr 56px 1fr;grid-template-columns:100%;
+    align-items:center;justify-items:center;gap:0;padding:0 2px;
+    background:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--shine) 24%,transparent),transparent 74%),#160c2a;
+    border:1px solid color-mix(in srgb,var(--shine) 38%,#281738);border-radius:15px;
 }
-#pfWin .treasures .reward-tile:before,#pfWin .treasures .reward-tile:after{
-    content:"✦";position:absolute;color:var(--light);top:20%;left:10%;font-size:9px;opacity:.56;
-    text-shadow:9px 16px 1px var(--shine);pointer-events:none
+#pfWin .treasures .reward-tile canvas{grid-row:2;translate:0 -18%;width:80px;height:56px;filter:brightness(0) opacity(.78) drop-shadow(0 0 5px var(--shine))}
+#pfWin .treasures .reward-tile.lit canvas{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--shine) 48%,transparent))}
+#pfWin .treasures .reward-tile b{grid-row:3;translate:0 -3px;padding:0;min-height:0;font:850 clamp(10px,3.55cqw,13px)/1.16 Onest;color:#fff;letter-spacing:-.02em}
+#pfWin .treasures .reward-tile small{position:absolute;top:6px;right:6px;color:#e3defa;font:800 9px/1.2 Onest}
+#pfWin .treasures .reward-tile small i{position:static;color:inherit}
+#pfWin .treasures .reward-tile .look-new{top:5px}
+#pfWin .treasures .reward-tile:has(.look-new) canvas{translate:0 -8%}
+#pfWin .treasures .reward-tile[aria-pressed=true]{border-color:var(--shine);box-shadow:none}
+#pfWin .treasures .reward-tile.worn{
+    --rim:color-mix(in srgb,var(--shine) 68%,white);
+    border-color:var(--rim);box-shadow:inset 0 0 0 2px var(--rim),inset 0 0 16px color-mix(in srgb,var(--shine) 35%,transparent)
 }
-#pfWin .treasures .reward-tile:after{top:29%;left:auto;right:10%;font-size:7px;text-shadow:-8px -11px var(--shine)}
-#pfWin .treasures .reward-tile canvas{width:80px;height:56px;filter:grayscale(.82) brightness(.82)}
-#pfWin .treasures .reward-tile.lit canvas{filter:drop-shadow(0 2px 3px #10071d) drop-shadow(0 0 6px color-mix(in srgb,var(--shine) 56%,transparent))}
-#pfWin .treasures .reward-tile span{display:flex;align-items:center;justify-content:center;gap:7px;line-height:1}
-#pfWin .treasures .reward-tile b{padding:0;min-height:0;font:850 clamp(10px,3.55cqw,13px)/1.16 Onest;color:#fff;letter-spacing:-.02em;overflow-wrap:normal}
-#pfWin .treasures .reward-tile small{font:800 clamp(9px,3.1cqw,11px)/1.2 Onest;white-space:nowrap;color:var(--light)}
-#pfWin .treasures .reward-tile small i{position:static;font-size:.88em;color:inherit}
-#pfWin .treasures .reward-tile.lit small{color:#ffe28d}
-#pfWin .treasures .reward-tile[aria-pressed=true]{border-color:var(--shine);box-shadow:inset 0 0 0 1px var(--shine),0 0 10px color-mix(in srgb,var(--shine) 24%,transparent)}
-#pfWin .treasures .reward-tile.full{
-    grid-column:1/-1;grid-template-columns:28% 1fr;grid-template-rows:auto auto;
-    gap:4px;justify-items:start;min-height:72px;padding:7px 10px 7px 0;text-align:left;
-    background:radial-gradient(ellipse at 18% 30%,#fdac5150,transparent 58%),linear-gradient(120deg,#482244,#251535 65%,#322040);
-    border-color:#c49557
-}
-#pfWin .treasures .full canvas{grid-row:1/3;justify-self:center;width:70px}
-#pfWin .treasures .full:before,#pfWin .treasures .full:after{display:none}
-#pfWin .treasures .full span{align-self:end}
-#pfWin .treasures .reward-tile.full b{color:#ffdc95;font:900 10px/1.1 Onest;letter-spacing:.07em;text-transform:uppercase}
-#pfWin .treasures .full em{font:900 clamp(12px,4.2cqw,15px)/1.15 Onest;color:#fff4d8;align-self:start}
-@container(max-width:290px){
-    #pfWin .treasures .reward-tile span{gap:4px}
-    #pfWin .treasures .reward-tile b{font-size:9.6px}
-}
-@media(min-width:391px) and (max-height:740px){
-    html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:clamp(110px,21dvh,154px)}
-}
-@media(min-width:391px) and (max-height:690px){
-    html:not(.menu-pc) #pfWin .closet:has(.treasures){--closet-gap:7px}
-    html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:104px}
-    .closet-scroll:has(.treasures) .closet-stage{padding-bottom:8px}
-    .closet-scroll:has(.treasures) .closet-stage strong{font-size:14px}
-    #pfWin .closet-grid.treasures{gap:6px}
-    #pfWin .treasures .reward-tile:not(.full){grid-template-rows:46px auto;min-height:69px;padding-block:2px 6px}
-    #pfWin .treasures .reward-tile.full{min-height:60px;padding-block:4px}
-    #pfWin .treasures .reward-tile canvas{height:46px;width:66px}
-    .closet-scroll:has(.treasures) .closet-note{font-size:11px}
+@media(max-height:670px){
+    #pfWin .treasures .reward-tile{grid-template-rows:1fr 44px 1fr;min-height:96px}
+    #pfWin .treasures .reward-tile canvas{height:44px;width:62px}
 }
 
 /* Circle size follows the shorter canvas dimension, independent of the silhouette. */
@@ -318,7 +256,7 @@ html:not(.menu-pc) #pfWin .closet-scroll:has(.treasures) .closet-tools{margin-bl
     content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;border-radius:inherit;
     background:radial-gradient(circle closest-side at 50% 41%,#c49bff50,#bc8aff31 44%,#b07dff0e 74%,transparent) 50% 50% / 120% 120% no-repeat;
 }
-#pfWin .treasures .reward-tile.lit canvas{filter:none}
+
 #shGrid .fit-item.empty-piece{padding-inline:5px;text-align:center}
 .fit-item.empty-piece canvas{grid-column:1;visibility:hidden}
 .fit-item.empty-piece b{grid-area:1/1/3/-1;align-self:center}

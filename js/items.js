@@ -245,36 +245,14 @@ function drawInfiniteFeather(g, color, glow) {
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) {
     const fall=item.pipeFall;
-    if (!fall && !item.angle) return paintToken(ctx,item);
+    if (!fall) return paintToken(ctx,item);
     ctx.save();
     if (fall?.edge) {
         ctx.beginPath();
         ctx.rect(item.x-64,0,128,fall.edge);
         ctx.clip();
     }
-    ctx.translate(item.x,item.y);
-    if (item.angle) ctx.rotate(item.angle);
-    ctx.translate(-item.x,-item.y);
     paintToken(ctx,item);
-    if (fall?.ice) {
-        ctx.translate(item.x,item.y);
-        ctx.globalAlpha=Math.min(1,fall.age/16);
-        const glaze=ctx.createLinearGradient(-18,-28,12,30);
-        glaze.addColorStop(0,'#f1ffffed');
-        glaze.addColorStop(.46,'#9be5ff77');
-        glaze.addColorStop(1,'#589ae6bb');
-        ctx.fillStyle=glaze;
-        ctx.strokeStyle='#c2f8ff';
-        ctx.lineWidth=1.6;
-        ctx.beginPath();
-        for (let i=0;i<9;i++) ctx.lineTo(30*Math.cos(i*.698),30*Math.sin(i*.698));
-        ctx.closePath();ctx.fill();ctx.stroke();
-        ctx.strokeStyle='#ffffffbc';
-        ctx.beginPath();
-        ctx.moveTo(-26,-6);ctx.lineTo(-8,-23);ctx.lineTo(9,-23);
-        ctx.moveTo(20,10);ctx.lineTo(9,21);
-        ctx.stroke();
-    }
     ctx.restore();
 }
 function paintToken(ctx,item) {

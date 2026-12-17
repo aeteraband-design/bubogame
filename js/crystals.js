@@ -3,7 +3,7 @@
 // из верхней трубы вниз или из нижней вверх, пролетают проём и уходят в противоположную трубу. Вылетают случайно, раз за разом —
 // в них можно врезаться. Сколько одновременно летит в одной трубе — по сложности: Суперлайт/Лайт — 1, Медиум/Медиум+ — 2, Хард/Хард+ — 3
 // (дорожки на равном расстоянии по ширине трубы). Попадание снимает пол-жизни. Щит отбивает, ШАЗАМ сдувает.
-// Общий график огня, воды и снега хранится отдельно для каждой темы.
+// Общий график огня и воды хранится отдельно для каждой темы.
 const CRYSTAL = { SEC: 10, GAP: [[80, 140], [68, 123], [58, 107], [50, 93], [42, 80], [35, 68], [28, 58]],   // пауза между шарами из одной трубы, кадры — по уровню сложности (сначала реже)
     COLOR: '#FF4A3D', HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 2, 3, 3], id: 0 };
 let crystalTime = 0;          // сколько кадров ещё идёт эффект
@@ -11,17 +11,17 @@ let crystals = [];            // огненные шары
 let crystalPending = false;   // следующий подходящий значок на пути запускает один из трёх эффектов труб
 let crystalRedK = 0;          // 0..1 — насколько покраснели трубы (плавно)
 
-// Все три эффекта принадлежат обычным городским трубам. Погода от них независима.
-const PIPE_HAZARDS = ['crystal','water','snowjet'];
+// Оба эффекта принадлежат обычным городским трубам. Погода от них независима.
+const PIPE_HAZARDS = ['crystal','water'];
 function cityPipesActive() { return !tutorialSession && CITIES[route.current].id==='city'; }
 function crystalPlanBuild() {
     if (!cityPipesActive()) return [];
     const total = TOTAL_THEMES, f = ADMIN_CFG.crystalFreq | 0;
     const flight = topicFlight(), cached = flight.hazard;
     const kind = i => PIPE_HAZARDS[(i + flight.wins) % PIPE_HAZARDS.length];
-    const oldKey = total + '|' + f, key = oldKey + '|city-trio';
+    const oldKey = total + '|' + f, key = oldKey + '|city-duo';
     if (cached?.key === key) return cached.plan;
-    if (cached?.key === oldKey || cached?.key === oldKey + '|snow' || cached?.key === oldKey + '|climate|city') {
+    if (cached?.key === oldKey + '|city-trio' || cached?.key === oldKey || cached?.key === oldKey + '|snow' || cached?.key === oldKey + '|climate|city') {
         // У начатой темы оставляем прежние точки и отметки о пройденных событиях.
         cached.plan.forEach((point, i) => { if (!point.done) point.kind = kind(i); });
         cached.key = key;
@@ -296,5 +296,5 @@ function crystalHit() {
     invulnerableTime = 70;
     updateLivesHUD(); StorageManager.save();
     triggerTopHUDPop('heart');
-    try { spawnFlyingArrivalFX(owl.x, owl.y, 'other', 'Обжёгся: -0.5 Жизни', CRYSTAL.COLOR, 'fa-heart-crack'); } catch (e) {}
+    try { spawnFlyingArrivalFX(owl.x, owl.y, 'other', HALF_HEART_LOSS, CRYSTAL.COLOR, 'fa-heart-crack'); } catch (e) {}
 }

@@ -35,7 +35,9 @@ function cityPreview(el,i) {
         cache[kind]=thumb.toDataURL();
         cityPictures.delete(i+':'+mode+':false');
     }
-    el.querySelector('img').src=cache[kind];
+    const img=el.querySelector('img');
+    if(i===0)img.style.objectPosition=home?'left':'right';
+    img.src=cache[kind];
 }
 const topicChoices=document.getElementById('topicChoices');
 topicChoices.addEventListener('click',e=>{
@@ -167,14 +169,19 @@ function renderCities() {
         const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${flightColor(t)}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
         const stars=FlightScore.city(c).stars;
         const badge=stars && !locked ? '<span class="city-star-count"><i class="fa-solid fa-star"></i>'+stars+' / 12</span>' : '';
-        return `<button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} style="--city:${c.color}" ${!locked&&route.pending?'disabled':''}>
+        const passed=i<route.unlocked || n>0;
+        const marker=locked?'lock':i===cityChoice?'location-dot':passed?'check':'lock-open';
+        return `<div class="city-stop${i<route.unlocked?' connected':''}" style="--city:${c.color};--next-city:${CITIES[i+1]?.color||c.color}">
+            <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} ${!locked&&route.pending?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
             <small>КАРТА ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
-            ${locked?'<span class="city-lock" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>':''}</span>
-            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>`;
+            </span>
+            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>
+            <span class="city-node" aria-hidden="true"><i class="fa-solid fa-${marker}"></i></span>
+        </div>`;
     }).join('');
     // Сначала видимые карты, не больше одной новой миниатюры за кадр.
-    const cards=[...cityList.children].sort((a,b)=>Math.abs(a.dataset.city-cityChoice)-Math.abs(b.dataset.city-cityChoice));
+    const cards=[...cityList.querySelectorAll('.city-card')].sort((a,b)=>Math.abs(a.dataset.city-cityChoice)-Math.abs(b.dataset.city-cityChoice));
     const paintNext=()=>{
         while (cards.length) {
             const el=cards.shift(), i=Number(el.dataset.city);
@@ -194,7 +201,10 @@ function syncCityChoice(){
         route.unlocked===CITIES.length-1 ? '' :
         'Пройди одну тему, чтобы открыть\nследующую карту.';
     for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){
-        card.setAttribute('aria-pressed',String(Number(card.dataset.city)===cityChoice));
+        const i=Number(card.dataset.city);
+        card.setAttribute('aria-pressed',String(i===cityChoice));
+        const passed=i<route.unlocked || CITIES[i].topics.some(id=>route.flights[id].wins>0);
+        card.nextElementSibling.firstElementChild.className='fa-solid fa-'+(i===cityChoice?'location-dot':passed?'check':'lock-open');
     }
     const action=document.getElementById('cityContinue');
     action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
@@ -207,23 +217,23 @@ cityModal.addEventListener('click',e=>{
     // Только клавиатуре и вспомогательным устройствам нужно вернуть фокус на карту.
     const restoreFocus = e.detail === 0;
     if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(restoreFocus); return; }
-    const card=e.target.closest('[data-city]');
+    const card=e.target.closest('.city-stop')?.querySelector('[data-city]');
     if(card && card.hasAttribute('aria-expanded')) {
         const show=card.getAttribute('aria-expanded')!=='true';
         for(const other of cityModal.querySelectorAll('[aria-expanded]')) {
             const expanded=show&&other===card;
             other.setAttribute('aria-expanded',String(expanded));
-            other.querySelector('.city-lock i').className='fa-solid '+(expanded?'fa-xmark':'fa-lock');
+            other.nextElementSibling.firstElementChild.className='fa-solid '+(expanded?'fa-xmark':'fa-lock');
         }
         return;
     }
     if(card && !card.disabled) {
         cityChoice=Number(card.dataset.city);syncCityChoice();
         const margin=Math.min(58,cityList.clientHeight*.14);
-        const top=card.offsetTop-cityList.scrollTop;
+        const top=card.parentElement.offsetTop-cityList.scrollTop;
         if(top<margin || top+card.offsetHeight>cityList.clientHeight-margin){
             stopCityScroll();
-            cityList.scrollTo({top:card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2,
+            cityList.scrollTo({top:card.parentElement.offsetTop-(cityList.clientHeight-card.offsetHeight)/2,
                 behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
         }
         return; }

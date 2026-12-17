@@ -129,7 +129,7 @@ const forestLife=(()=>{
           cone=null;
           if(!b.angry)catchMeal('icecream',b.x,b.y);
           else if(!shazamBusy() && !invulnerableTime && !shieldTime){
-             spawnFlyingArrivalFX(b.x,b.y,'heart','−½ сердца','#FF6977','fa-heart');
+             spawnFlyingArrivalFX(b.x,b.y,'heart',HALF_HEART_LOSS,'#FF6977','fa-heart');
              if(lives<=.5){handleRunFailure('В сову попала шишка');return}
              lives-=.5;invulnerableTime=70;cityMarkDamage();updateLivesHUD();
              Haptics.hit();StorageManager.save();

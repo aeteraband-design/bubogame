@@ -352,6 +352,7 @@ const visitorArt=(()=>{
     function helicopter(t,dx,dy){
         const edge='#0d0920', rim=moonRim(dx,dy,-13,35,14);
         at(10,9,1,-.28+.17*sin(t*1.35),()=>{
+            ctx.globalAlpha*=.86;
             shape('M-2 0L-50 214H55L2 0Z',grad(0,214,'#ffe9ba25','#ffe4c210','#ffeeb000'));
         });
         // Шасси и ось винта уходят за корпус.
@@ -370,12 +371,12 @@ const visitorArt=(()=>{
             oval(0,0,1.8,1.8,'#241b37',edge,.8);
         });
         oval(10,9,2,1.25,'#d7c1a8');
-        glow(10,9,8,'#ffe9c9',.23);
+        glow(10,9,8,'#ffe9c9',.23*.86);
         oval(-2,-16,3+33*Math.abs(cos(t*31)),1.08,'#433758');
         oval(-2,-16,3,2,'#382c47',edge,1);
         const blink=Math.max(0,cos(t*5))**8;
         oval(-46,-14,1.4,1.4,blink>.35?'#ff8b79':'#90445a');
-        glow(-46,-14,7,'#ff485a',blink*.56);
+        glow(-46,-14,7,'#ff485a',blink*.56*.86);
     }
     function airship(t,dx,dy){
         // Вид строго сбоку. Верхняя и нижняя половины баллона симметричны.
@@ -394,7 +395,7 @@ const visitorArt=(()=>{
         oval(41,0,1.05,1.05,'#bba491');
         const blink=Math.max(0,cos(t*3))**10;
         oval(-44,-16,1.25,1.25,blink>.35?'#e78780':'#774156');
-        glow(-44,-16,6,'#ff6163',blink*.38);
+        glow(-44,-16,6,'#ff6163',blink*.38*.77);
     }
     function sky(t,{dir,altitude,zeppelin,duration}){
         const k=Math.min(height/725,width/338,1.38);
@@ -405,7 +406,7 @@ const visitorArt=(()=>{
         const moon=window.__moonPos;
         const dx=moon?dir*(moon[0]+moon[2]*.5-px):0,dy=moon?moon[1]+moon[2]*.5-y:0;
         at(px,y,size*dir,0,()=>{
-            ctx.globalAlpha=zeppelin?.77:.86;
+            ctx.globalAlpha=1;
             ctx.globalCompositeOperation='source-over';
             if(zeppelin)airship(t,dx,dy);
             else helicopter(t,dx,dy);

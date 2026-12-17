@@ -400,12 +400,13 @@ function winGlowSprite(rgb) {
     return (winGlowCache[rgb] = c);
 }
 // Объёмные многоэтажки и подсветка окон первого города.
-function cityBuildingLayer(i,far,tileW,h,S) {
+function cityBuildingLayer(i,far,tileW,h,S,preview=false) {
     const [ft,fb,nt,nb]=['#140627','#12051e','#190833','#150627'];
     const opts=far
         ? {far:true,minW:62,maxW:124,minH:i ? .52 : .68,maxH:1,top:ft,bottom:fb,gapMin:6,stepX:10,stepY:12,winW:3,winH:4,lit:.15,litA:i ? .55 : .42}
         : {minW:82,maxW:156,minH:.32,maxH:1,top:nt,bottom:nb,gapMin:8,stepX:12,stepY:15,winW:4,winH:5,lit:.18,litA:.72};
-    const H=h*(far ? .68 : .44);
+    // В городе без береговой линии ориентир — силуэт крыш. У миниатюр свой масштаб.
+    const H=h*(!preview && !i ? (far ? .56 : .40) : (far ? .68 : .44));
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
 // Кошка на ближней крыше. Координаты лап относительно карниза, время в секундах.
@@ -729,11 +730,17 @@ function drawCity() {
             }
         }
         ctx.globalAlpha = 1;
-        if (L.catRoof.length && gameActive && !tutorialSession && stormRainK(Math.max(0,stormIntensity))===0) {
+        if (L.catRoof.length && gameActive && !tutorialSession) {
             for(const b of L.catRoof)for(let x=b.x-off;x<width;x+=L.tileW){
                 if(x+b.w<0)continue;
                 const lap=Math.round((cityOffset*L.speed+x-b.x)/L.tileW);
                 if(lap%2 || b!==L.catRoof[Math.abs(lap/2)%L.catRoof.length])continue;
+                // Погода решает, выйдет ли кошка, только при появлении крыши.
+                if (b.catLap!==lap) {
+                    b.catLap=lap;
+                    b.catVisible=stormRainK(Math.max(0,stormIntensity))===0;
+                }
+                if (!b.catVisible) continue;
                 // На плоской крыше чередуем подход к краю и наблюдение за совой.
                 const visit=Math.floor(Math.abs(lap/2)/L.catRoof.length);
                 const mode=b.ledge?Math.abs(lap/2+1)%6:(visit%2?3:5);
@@ -756,37 +763,36 @@ function drawCity() {
 let moonSprite = null;
 let moonPhase = -1, moonRendered = -1;   // фаза луны: доля освещённой части (0.06 — тонкий серп … 1 — полнолуние)
 // Фаза луны растёт вместе с прогрессом сложности: от тонкого серпа в начале до полной луны к концу
-// на экране загрузки луна при каждом запуске своя: тонкий серп, серп, половинка, «пузатая» или полная
-const MOON_MENU_PHASE = [0.12, 0.25, 0.5, 0.72, 1][Math.floor(Math.random() * 5)];
+// Один случайный момент ночи на всю загрузку, включая поворот экрана.
+const loadingMoonPhase = .06 + .94 * Math.random();
 function moonPhaseTarget() {
-    const ss = moonPhaseTarget.__s || (moonPhaseTarget.__s = document.getElementById('startScreen'));
     if (tutorialSession) return 1;
-    if (window.__booting) return 1;
-    if (ss && !ss.classList.contains('hidden')) return .21;
-    let p = 0;
-    try { p = Math.min(1, getTotalCollectedThemes() / TOTAL_THEMES); } catch (e) {}
-    // полная луна наступает, когда начинается последний уровень сложности (Хард+), а не в самом конце
+    if (window.__booting) return loadingMoonPhase;
     const lastLevelStart = (DIFF_LEVELS.length - 1) / DIFF_LEVELS.length;
-    return 0.06 + 0.94 * Math.min(1, p / lastLevelStart);
+    const progress = Math.min(1, getTotalCollectedThemes() / TOTAL_THEMES / lastLevelStart);
+    const target = .06 + .94 * progress;
+    // Общая кривая с появлением логотипа. Высота и фаза меняются вместе.
+    const transition = window.__logoDrop;
+    return transition ? loadingMoonPhase + (target - loadingMoonPhase) * transition.kp : target;
 }
 function drawMoon() {
     const moonRadius = 40;
     const moonX = width > height * 1.15 ? width - 96 : Math.min(width - (route.current===1?80:64), Math.max(416, width * 2 / 3));   // на ПК — у самого края, как на телефоне, не наезжает на логотип
     // В полёте луна поднимается с ростом сложности.
-    const rr = Math.max(0, Math.min(1, ((moonPhase < 0 ? moonPhaseTarget() : moonPhase) - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
+    const target = moonPhaseTarget();
+    const menu = drawMoon.menu ||= document.getElementById('startScreen');
+    const inMenu = !!menu && !menu.classList.contains('hidden');
+    if (moonPhase < 0 || inMenu || window.__booting || window.__logoDrop || tutorialSession ||
+        drawMoon.__menu !== inMenu || target < moonPhase - .05) moonPhase = target;
+    else moonPhase += (target - moonPhase) * Math.min(1, .02 * dtMult);
+    drawMoon.__menu = inMenu;
+    const rr = Math.max(0, Math.min(1, (moonPhase - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
     const rise = height * .455;
     const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
         : Math.round(rise + (130 - rise) * re);
     const half = Math.ceil(moonRadius * 2.8) + 2;
     const S = Math.max(1, viewScale * renderScale);
-    // плавно подтягиваем показанную фазу к целевой — смена почти незаметна
-    const target = moonPhaseTarget();
     if(drawMoon.map!==route.current){moonRendered=-1;drawMoon.map=route.current}
-    // вышли из меню в игру (или вернулись в меню) — луна сразу в нужной фазе, без «откатывания» от прошлой
-    const inMenu = !!(moonPhaseTarget.__s && !moonPhaseTarget.__s.classList.contains('hidden'));
-    if (drawMoon.__menu !== inMenu) { drawMoon.__menu = inMenu; moonPhase = target; moonRendered = -1; }
-    if (moonPhase < 0 || target < moonPhase - 0.05 || (tutorialSession && moonPhase !== target)) { moonPhase = target; moonRendered = -1; }   // новая игра и обучение — сразу нужная фаза
-    else moonPhase += (target - moonPhase) * Math.min(1, 0.02 * dtMult);
     // луна перерисовывается, когда фаза заметно сдвинулась (шаг 0,007 — раньше 0,003: после каждой темы луна перерисовывалась 4–5 раз подряд,
     // и каждая перерисовка с большим мягким свечением давала подёргивание). Холст луны используется повторно, новый не создаётся
     if ((route.current!==1||tutorialSession) && (!moonSprite || Math.abs(moonPhase - moonRendered) > 0.007 || (Math.abs(target - moonPhase) < 0.0005 && Math.abs(moonPhase - moonRendered) > 0.0005))) {
@@ -798,31 +804,7 @@ function drawMoon() {
     const wk = !citySand() && (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.1, 0.85, stormCover) : 0;
     if ((route.current!==1||tutorialSession) && wk > 0.01 && (!moonSpriteW || moonSpriteW.__f !== moonRendered)) { moonSpriteW = moonBuild(moonRendered, half, S, MOON_COL.w, moonSpriteW); moonSpriteW.__f = moonRendered; }
     window.__moonWhite = wk;
-    let x = moonX, y = moonY, size = half * 2;
-    if (inMenu && !window.__booting && !tutorialSession) {
-        // Серп в просвете под GAME. Считываем геометрию только при смене раскладки.
-        const key = [width, height, innerWidth, innerHeight, route.current].join('/');
-        if (drawMoon.layout?.key !== key) {
-            const logo = moonPhaseTarget.__s.querySelector('.menu-logo-wrap span:last-child');
-            const card = document.getElementById('cityButton');
-            const cv = document.getElementById('gameCanvas').getBoundingClientRect();
-            const top = logo?.getBoundingClientRect().bottom;
-            const gap = card?.getBoundingClientRect().top - 42 - top;
-            if (cv.height && top && gap > 0) {
-                const scale = height / cv.height;
-                const r = Math.min(35 / scale, gap * .34);
-                drawMoon.layout = {key, y:(top + Math.min(gap * .55, r + 28) - cv.top) * scale, size:r * 5.7 * scale};
-            }
-        }
-        if (drawMoon.layout?.key === key) {
-            x = width * (route.current === 2 ? .606 : .72);
-            ({y,size} = drawMoon.layout);
-        }
-    } else drawMoon.layout = null;
-    if (route.current===1 && !tutorialSession && !inMenu) {
-        x-=6;
-        y-=Math.min(height*.094,size*.245);
-    }
+    const x = moonX - (route.current===1 && !tutorialSession ? 6 : 0), y = moonY, size = half * 2;
     moonDrawAt(x - size/2, y - size/2, size, citySand()?1-.55*stormCover:1);
     window.__moonPos = [x - size/2, y - size/2, size];
 }
@@ -1257,7 +1239,7 @@ const PIPE_PALETTES = {
         ['#075384','#048ab4','#12d7ec','#96faff','#0eb2d8','#075384'])
 };
 function pipeColors(){
-    return tutorialSession ? PIPE_PALETTES.tutorial : PIPE_PALETTES[CITIES[route.current].id] || PIPE_PALETTES.city;
+    return tutorialSession ? PIPE_PALETTES.city : PIPE_PALETTES[CITIES[route.current].id] || PIPE_PALETTES.city;
 }
 function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
     // Во время загрузки края оранжевые. При появлении меню все трубы плавно меняют цвет вместе.
@@ -1364,54 +1346,6 @@ function pipeSeamSprite(pw) {
 // Верхний край каждой шляпки находится в системе координат трубы.
 // Сугроб растёт внутрь шляпки и не сужает видимый проём.
 const snowCaps=[];
-// Напыление рисуется внутрь обода, чтобы не менять видимую ширину прохода.
-const jetIceSprites = [];
-function drawJetIce(pipe, x, upper, lower, w, capH, heat) {
-    const opacity = Math.min(1, (SNOWJET.SEC * 60 - snowJetTime) / 30, snowJetTime / 48) * (1 - heat);
-    if (opacity <= 0) return;
-    ctx.save();
-    ctx.globalAlpha *= opacity * .77;
-    for (let side = 0; side < 2; side++) {
-        const key = (Math.floor(pipe.top / 11) + side) % 4;
-        const ice = jetIceSprites[key] ||= makeSprite(100, 84, 3, g => {
-            const rng = cityRng(137 + key);
-            const fade = g.createLinearGradient(0, 0, 0, 84);
-            fade.addColorStop(0, '#d9ffffdc');
-            fade.addColorStop(.26, '#85d8ff99');
-            fade.addColorStop(.5, '#a4ebff44');
-            fade.addColorStop(1, '#93dfff00');
-            g.fillStyle = fade;
-            g.fillRect(5, 15, 90, 69);
-            for (let j = 0; j < 54; j++) {
-                const px = 7 + rng() * 86, py = 19 + rng() ** 2 * 57;
-                g.fillStyle = 'rgba(230,255,255,' + (.6 * (1 - py / 80)) + ')';
-                g.beginPath();
-                g.arc(px, py, .3 + rng() * 1.15, 0, Math.PI * 2);
-                g.fill();
-            }
-            g.beginPath(); g.roundRect(0, 0, 100, 19, 6); g.clip();
-            g.fillStyle = fade; g.fillRect(0, 0, 100, 19);
-            for (let j = 0; j < 100;) {
-                const d = 4 + rng() * 9, peak = 5 + rng() * 9;
-                g.fillStyle = '#668dd588';
-                g.beginPath(); g.moveTo(j, 2); g.lineTo(j + d * .42, peak); g.lineTo(j + d, 2); g.fill();
-                g.fillStyle = '#e9ffffbc';
-                g.beginPath(); g.moveTo(j, 2); g.lineTo(j + d * .42, peak); g.lineTo(j + d * .28, 2); g.fill();
-                j += d;
-            }
-            g.fillStyle = '#f5ffff';
-            g.beginPath(); g.moveTo(0, 0); g.lineTo(100, 0); g.lineTo(100, 5);
-            for (let j = 100; j > 0; j -= 5) g.quadraticCurveTo(j - 2, 4 + rng() * 6, j - 5, 3 + rng() * 3);
-            g.fill();
-        });
-        ctx.save();
-        ctx.translate(x, side ? lower : upper + capH);
-        if (!side) ctx.scale(1,-1);
-        ctx.drawImage(ice, 0, 0, w, 84);
-        ctx.restore();
-    }
-    ctx.restore();
-}
 function drawPipeSnow(pipe, x, top, bottom, w, hot) {
     const layer=Math.min(1,STORM.wet*1.35)*(1-Math.min(1,hot*1.3));
     if(layer<.02)return;
@@ -1448,7 +1382,7 @@ function drawPipeSnow(pipe, x, top, bottom, w, hot) {
 }
 function drawPipe(pipe) {
     ctx.save();
-    ctx.translate(pipe.x, 0);   // рисуем в системе координат трубы: градиенты одинаковы для всех труб и создаются один раз
+    ctx.translate(pipe.x+pipePickups.shake(pipe), 0);   // рисуем в системе координат трубы: градиенты одинаковы для всех труб и создаются один раз
 
     const activeSqueeze = currentDifficultySqueeze + (currentCompressionFactor * compressionMaxForLevel());
 
@@ -1559,7 +1493,6 @@ function drawPipe(pipe) {
         ctx.globalAlpha = 1;
     }
 
-    if (snowJetTime > 0 && cityPipesActive()) drawJetIce(pipe,capX,topCapY,bottomY,capW,capH,redK);
     // капельки дождя на верхней грани обеих шляпок (у верхней трубы шляпка перевёрнута — капли всё равно сверху)
     if ((!citySnow() && STORM.wet > 0.03) || pipe._wet > 0.03 || (typeof waterPipeWet === 'function' && waterPipeWet() > 0.03) || (pipe._w && (pipe._w.beads.length || pipe._w.sp.length || pipe._w.drip))) pipeWater(pipe, effectiveTop, topCapY, bottomY, capX, capW);
 

@@ -83,29 +83,27 @@
 @media (prefers-reduced-motion:reduce) {
     #tutorialLaunch.bl-tap.ready { animation:none; }
 }
-#tutorialControls :is(#tutorialContinue,#tutorialStartFlight) { animation:none;box-shadow:0 3px 14px #fe760042 }
+#tutorialControls #tutorialStartFlight { animation:none;box-shadow:0 3px 14px #fe760042 }
 #lessonReminder{position:relative}
 #lessonReminder.hidden{display:none!important}
 #lessonReminder #resumeLesson{padding-inline:38px;min-height:42px}
 #dismissLesson{position:absolute;right:0;top:0;width:42px;height:100%;display:grid;place-items:center;color:var(--map-text,#E1D2FF);font-size:16px;border-radius:14px}
 #dismissLesson:is(:hover,:focus-visible){background:#ffffff14;color:white}
 #dismissLesson:active{transform:scale(.92)}
-:is(#tutorialContinue, #tutorialStartFlight, #tutorialHome) {
+:is(#tutorialStartFlight, #tutorialHome) {
     margin-bottom: 10px;
     min-height: 44px;
     pointer-events: auto;
 }
-:is(#tutorialContinue, #tutorialStartFlight) { min-height: 52px; }
+#tutorialStartFlight { min-height: 52px; }
 @media (max-width: 767px) {
-    :is(#tutorialContinue, #tutorialStartFlight, #tutorialHome) { min-height: max(44px, calc(44px / var(--phone-zoom, 1))); }
-    :is(#tutorialContinue, #tutorialStartFlight) { min-height: max(52px, calc(52px / var(--phone-zoom, 1))); }
+    :is(#tutorialStartFlight, #tutorialHome) { min-height: max(44px, calc(44px / var(--phone-zoom, 1))); }
+    #tutorialStartFlight { min-height: max(52px, calc(52px / var(--phone-zoom, 1))); }
 }
-:is(#tutorialContinue, #tutorialStartFlight, #tutorialHome):focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+:is(#tutorialStartFlight, #tutorialHome):focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 @media (pointer: coarse) {
-    :is(#tutorialContinue, #tutorialStartFlight, #tutorialHome):focus:not(:focus-visible) { outline: none; }
+    :is(#tutorialStartFlight, #tutorialHome):focus:not(:focus-visible) { outline: none; }
 }
-#tutorialOverlay:not(.speaking) #tutorialContinue,
-#tutorialOverlay[data-step="done"] #tutorialContinue,
 #tutorialStartFlight[hidden],
 #tutorialOverlay:not([data-step="done"]) :is(#tutorialStartFlight, #tutorialHome),
 #tutorialOverlay:not(.speaking) .lg-say { display: none; }
@@ -124,7 +122,7 @@
         zoom: var(--window-scale, 1);
         padding-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--window-scale, 1));
     }
-    #tutorialControls :is(#tutorialContinue, #tutorialStartFlight) {
+    #tutorialControls #tutorialStartFlight {
         min-height: max(52px, calc(44px / var(--window-scale, 1)));
     }
     #tutorialControls #tutorialHome { min-height: calc(44px / var(--window-scale, 1)); }

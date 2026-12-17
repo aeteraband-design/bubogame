@@ -818,7 +818,7 @@ const owl = {
             ctx.moveTo(13.2, 0.6); ctx.lineTo(15.4, 0.4); ctx.lineTo(14.5, 0.5 + 6.0 * fz);
             ctx.closePath(); ctx.fill();
             // в дождь или под струёй «Водонапора» замёрзшая сова обрастает льдом
-            const ice = typeof STORM==='undefined'?0:Math.max(STORM.ice||0,gameActive&&!drawScene.__wasMenu?(STORM.jetIce||0):0);
+            const ice = typeof STORM==='undefined'?0:(STORM.ice||0);
             const P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;
             if (ice > 0.02 && P) {
                 // Лёд облепляет сову целиком: льдинки-треугольники разных ледяных оттенков, под разными углами,

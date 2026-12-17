@@ -7,6 +7,7 @@ function session(profile,points,loss,random) {
     const saved={...profile};
     const app=vm.createContext({
         FLIGHT_TOPICS:['art','kino'],selectedTopic:()=> 'art',tutorialSession:false,
+        cityPipesActive:()=>false,waterTime:0,lastSpawnedItemType:'',
         collected:{question:90,wins:0,run:loss?1:3,points},
         items:[],owl:{x:50,radius:12},gameActive:true,
         pfGet:()=>structuredClone(saved),pfStore:(_,p)=>Object.assign(saved,p),PF_KEY:'profile',
@@ -42,6 +43,14 @@ const a=session(old,exact,false,0);
 a.collected.question=89;a.rollWardrobeFind();
 assert.equal(a.wardrobeFindStats().art.strong,0);
 a.collected.question++;a.rollWardrobeFind();
+// Водонапор откладывает выдачу майки, сохраняя уже выигранную награду.
+const city=session(a.pfGet(),exact,false,0);
+city.cityPipesActive=()=>true;
+city.waterTime=420;
+assert.notEqual(city.flightGoalToken(),'wardrobeFind');
+assert.equal(city.wardrobeFindReady(),true);
+city.waterTime=0;
+assert.equal(city.flightGoalToken(),'wardrobeFind');
 const token={type:a.flightGoalToken(),x:100,radius:25};
 assert.equal(token.type,'wardrobeFind');
 a.items.push(token);a.markWardrobeFind(token);

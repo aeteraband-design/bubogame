@@ -1970,7 +1970,13 @@
 
 #startScreen > .menu-logo-wrap .fa-gamepad { line-height: 1; }
 
-#startScreen > .menu-logo-wrap .tracking-tight { font-size: 32px; }
+#startScreen > .menu-logo-wrap .tracking-tight { font-size: 32px; position: relative; isolation: isolate; }
+/* Свет Луны за GAME приглушаем только под буквами. */
+#startScreen > .menu-logo-wrap .tracking-tight::after {
+    content: ""; position: absolute; z-index: -1; pointer-events: none;
+    inset: -65% -13% -65% 37%;
+    background: radial-gradient(ellipse, #100724B0 15%, transparent 72%);
+}
 @media (min-width: 640px) { #startScreen > .menu-logo-wrap .tracking-tight { font-size: 38px; } }
 
 .fly-label-tag.meal-arrival{animation:mealHold 1.3s linear forwards;overflow:hidden;width:max-content}

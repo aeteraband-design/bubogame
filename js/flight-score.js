@@ -122,7 +122,7 @@ const FlightScore = (() => {
         if (p.x+p.width>=owl.x-owl.radius) {
             p.entered=true;
             if (shazamBusy() || invulnerableTime>0 || p.shieldPass || p.shzPass) p.touched=true;
-            if (crystalTime>0 || waterTime>0 || snowJetTime>0) p.dangerous=true;
+            if (crystalTime>0 || waterTime>0) p.dangerous=true;
             if (compressionTime>0 && currentCompressionFactor>0) p.narrow=true;
             return;
         }

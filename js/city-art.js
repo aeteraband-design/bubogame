@@ -46,7 +46,7 @@ function cityFrame(index,home) {
     const [focus,top,height]=cityFrames[index];
     const sky=home?[0,20,0,20,72,0][index]:0;
     const h=height+sky,w=h*(home?1.8:2.2);
-    const x=focus-w*(home ? .43 : .64)+(home&&index===0?24:0);
+    const x=focus-w*(home ? .43 : .64)+(home&&index===0?102:0);
     return {x:Math.max(0,Math.min(1000-w,x)),y:top-sky,w,h};
 }
 // Reuse the finished panorama when quality drops mid-flight.
@@ -102,11 +102,12 @@ function cityPicture(index, preview=false, mountains=false) {
     if(preview && preview!=='album') {
         for(let i=0;i<130;i++)dot(random()*1000,random()*330,.8+random()*1.7,'#F7EDFFB0');
         let [,,,mx,my,r]=cityFrames[index];
+        if(preview===true && index===0)mx=710;
         if(preview==='home'){
             const {x,y,h}=cityFrame(index,true);
             // Одинаковый видимый диаметр при разном масштабе панорам.
             r=h*30/370;
-            mx=x+.43*h;my=y+.212*h;
+            mx=x+(index===0?.35:.43)*h;my=y+.212*h;
         }
         if(CITIES[index].park) {
             const size=r*228/40;
@@ -161,7 +162,7 @@ function cityPicture(index, preview=false, mountains=false) {
         if(mountains){
             const trees=c.trees=document.createElement('canvas');
             trees.width=1000*k;trees.height=80*k;
-            g=trees.getContext('2d');
+            g=trees.getContext('2d',{willReadFrequently:true});
             g.scale(k,k);g.translate(0,-320);
         }
         const forest=cityRng(7212);
@@ -264,9 +265,11 @@ function cityPicture(index, preview=false, mountains=false) {
     if(preview && CITIES[index].park) nightPark.draw(g,1000,540,true);
     else if(preview && port) g.drawImage(harbourSprite(true),0,PIER_TOP,1000,540-PIER_TOP);
     if(preview && !index) {
-        // Только первая карта использует исходные два слоя многоэтажек.
+        // Правый край маршрута проходит по фасаду. Смещаем оба слоя домов вместе.
+        g.save();
+        if(preview===true)g.translate(144,0);
         for(const far of [true,false]){
-            const layer=cityBuildingLayer(index,far,c.width,540,1);
+            const layer=cityBuildingLayer(index,far,c.width,540,1,true);
             const y=c.height-layer.H;
             g.drawImage(layer.canvas,0,y);
             for(const w of layer.windows) if(w.on) {
@@ -276,6 +279,7 @@ function cityPicture(index, preview=false, mountains=false) {
             g.globalAlpha=1;
             for(const b of layer.beacons)dot(b.x,y+b.y,2.4,'#FF6961');
         }
+        g.restore();
     }
     if(preview) shadeRouteBackground(g,index,c.width,c.height,0);
     cityPictures.set(key,c);
@@ -313,7 +317,9 @@ function tileRouteLayer(c,off,w,top=0,h=height-top) {
 function northSceneUnit(bottom){
     return Math.min(height/540,Math.max(height/700,(bottom-26)/394));
 }
-function northLift(){return height*.048}
+// Линия лесного берега (390 + 60) в координатах панорамы высотой 660.
+const ROUTE_SHORE=450/660;
+function northLift(){return height*(394/540-ROUTE_SHORE)}
 function drawRouteSky(mountains=false) {
     const i=route.current;
     if (!i || tutorialSession) return;
@@ -452,9 +458,10 @@ function drawRouteLandmark(i) {
         const off=((cityOffset*.15+720*unit-anchor*width)%w+w)%w;
         ctx.save();ctx.globalAlpha=1;
         const layer=nightPanorama(scene,false,span);
+        if(scene==='jungle')ctx.translate(0,4*unit);
         if(scene==='forest'||scene==='jungle')routeMotion.lagoon(scene,off,unit);
         if(scene==='desert'){
-            ctx.translate(0,-height*.045);
+            ctx.translate(0,-15*unit);   // середина Нила между дальним и ближним берегами
             const step=w/2, half=layer.height/2;
             // Округляем общую границу один раз для обеих половин.
             const px=ctx.getTransform().a;

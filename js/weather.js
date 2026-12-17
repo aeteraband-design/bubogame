@@ -214,7 +214,18 @@ function stormStrike(k) {
 }
 // силуэт разряда: ломаная от низа туч к горизонту (сам низ спрячется за домами), с одной-двумя ветками
 function stormMakeBolt(x0) {
-    const y0 = stormCloudBottom() - 30, y1 = height * (0.6 + Math.random() * 0.12);
+    // Прячем начало внутри ближайшей тучи переднего плана.
+    const layer=stormCloudSet().near;
+    let gap=Infinity, y0=0, origin=x0;
+    for (const c of layer.clouds) {
+        const x=stormCloudX(layer,c), d=Math.abs(x-x0);
+        if (d>=gap) continue;
+        gap=d;
+        origin=x+Math.max(-30,Math.min(30,x0-x));
+        y0=stormCloudY(c,stormCover);
+    }
+    x0=Math.max(8,Math.min(width-8,origin));
+    const y1 = height * (0.6 + Math.random() * 0.12);
     const main = [[x0, y0]];
     let x = x0, y = y0;
     const steps = 9 + Math.floor(Math.random() * 4), dy = (y1 - y0) / steps;
@@ -291,6 +302,12 @@ function stormCloudSet() {
         near:band(.083,1.46,162,15,.94,0)
     };
 }
+function stormCloudX(layer,c) {
+    return (c.x-layer.offset+layer.span)%layer.span-(layer.span-width)/2;
+}
+function stormCloudY(c,cover) {
+    return height*c.y-(1-stormSmooth(c.threshold,c.threshold+.62,cover))*28;
+}
 function stormDrawCloudLayer(layer, sprites, cover) {
     layer.offset=(layer.offset+layer.speed*dtMult/60)%layer.span;
     const mp=window.__moonPos;
@@ -299,10 +316,10 @@ function stormDrawCloudLayer(layer, sprites, cover) {
     for (const c of layer.clouds) {
         const density=stormSmooth(c.threshold,c.threshold+.62,cover);
         if (density<.001) continue;
-        const x=(c.x-layer.offset+layer.span)%layer.span-(layer.span-width)/2;
+        const x=stormCloudX(layer,c);
         const w=c.w*200;
         if (x+w/2<0 || x-w/2>width) continue;
-        const y=height*c.y-(1-density)*28;
+        const y=stormCloudY(c,cover);
         const light=Math.exp(-Math.hypot(x-mx,(y-my)*1.3)/190);
         ctx.globalAlpha=layer.opacity*density*(1-.34*light);
         const cloud=sprites[c.shape], h=c.h*114, ox=x-w/2, oy=y-h/2;
@@ -368,10 +385,16 @@ function stormDrawFlashBack(yb) {
     ctx.globalCompositeOperation = 'source-over';
     const b = STORM.bolt;
     if (!b) return;
+    const stroke = rgb => {
+        const y=b.main[0][1], g=ctx.createLinearGradient(0,y,0,y+42);
+        g.addColorStop(0,'rgba('+rgb+',0)');
+        g.addColorStop(1,'rgb('+rgb+')');
+        return g;
+    };
     const line = (pts) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.35 * f; ctx.strokeStyle = 'rgb(120, 220, 255)'; ctx.lineWidth = 7; line(b.main);   // ореол без размытия (дёшево)
-    ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = '#E8FBFF'; ctx.lineWidth = 2; line(b.main);
+    ctx.globalAlpha = 0.35 * f; ctx.strokeStyle = stroke('120,220,255'); ctx.lineWidth = 7; line(b.main);   // ореол без размытия (дёшево)
+    ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = stroke('232,251,255'); ctx.lineWidth = 2; line(b.main);
     ctx.lineWidth = 1.1; ctx.globalAlpha = 0.7 * f; b.branches.forEach(line);
     ctx.globalAlpha = 1;
 }

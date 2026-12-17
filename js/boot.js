@@ -16,7 +16,9 @@
             window.__bootDone = function () { set(100); };
             setTimeout(function () { set(100); }, 7000);   // страховка
             function ph(a, b) { var t = Math.max(0, Math.min(1, (shown - a) / (b - a))); return t * t * (3 - 2 * t); }
-            var owlOk = true;
+            // owl.js появляется раньше контура, глаз и эффектов из следующих скриптов.
+            var owlOk = false;
+            document.addEventListener('DOMContentLoaded', function () { owlOk = true; }, {once:true});
             // звёзды на фоне — такие же, как в игре: белые точки разного размера, мерцают, у крупных мягкое свечение
             var sc = document.getElementById('blStars'), sctx = sc.getContext('2d'), bgStars = [], starGlow = null, sdpr = 1;
             var starsUntil = Infinity;
@@ -52,7 +54,7 @@
             var LS = { stars: [], acc: 0 };   // звёздочки ускорения для финального вида совы на загрузке
             var MV = { x: 0, y: 0, rot: 0, wing: -1, half: 200 };   // движение совы: прилёт слева прыжками и улёт вправо
             function drawOwl(now, d, fz, ov, fin, stepDt) {   // рисуем сову игры в нужном состоянии (значения игры возвращаем на место сразу после)
-                if (!owlOk) return;
+                if (!entryT0) return;
                 try {
                     if (typeof owl === 'undefined' || typeof ctx === 'undefined' || !owl.draw) return;
                     var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -225,7 +227,7 @@
                     return;
                 }
                 var k = Math.min(3, Math.max(0.3, (now - lastT) / 16.7)); lastT = now;
-                if (!entryT0 && typeof owl !== 'undefined' && owl && owl.draw) entryT0 = now;   // прилёт начинается, когда игра готова рисовать сову
+                if (!entryT0 && owlOk && window.__sceneDrawn && typeof owl !== 'undefined' && owl && owl.draw) entryT0 = now;   // прилёт начинается, когда игра готова рисовать сову
                 var ep = entryT0 ? Math.min(1, (now - entryT0) / 1000 / ENTRY) : 0;
                 var step = (target - shown) * 0.1 * k + 0.35 * k;
                 shown += Math.min(step, 0.5 * k);   // не быстрее ~30% в секунду: состояния совы сменяются плавно, но недолго

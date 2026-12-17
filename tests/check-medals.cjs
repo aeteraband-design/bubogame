@@ -72,7 +72,7 @@ module.exports = function checkMedals() {
     before(18,100);pickup('icecream');expect(18);
     pickup('drink');expect(51,false);pickup('mocktail');expect(51);
     prep(0);
-    pickup('crystal');cityMarkDamage(true);pickup('water');expect(19,false);pickup('snowjet');expect(19);
+    pickup('crystal');cityMarkDamage(true);expect(19,false);pickup('water');expect(19);
     shieldTime=100;crystals.push({x:owl.x,y:owl.y,d:1,vy:0,age:0});crystalUpdate(0,0);expect(21);
     prep(1);
     before(23,20);routeEffects.start();expect(23);routeEffects.reset();
@@ -203,7 +203,7 @@ module.exports.checkBoundaries=function checkBoundaries(){
     const old=structuredClone(route);
     delete old.medalAttempt;
     const active=selectedTopic(),other=selectedTopic(4);
-    old.flights[active].medalRun={19:3,attempt:{half:true,chain:6}};
+    old.flights[active].medalRun={19:7,attempt:{half:true,chain:6}};
     old.flights[other].medalRun={28:1,attempt:{36:1,chain:9}};
     loadRoute({route:old});
     if(route.medalAttempt.chain!==6||!route.medalAttempt.half||topicFlight().medalRun[19]!==3||

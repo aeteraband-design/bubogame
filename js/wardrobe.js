@@ -709,8 +709,12 @@ function paintWardrobeItem(canvas,slot,item,look) {
     g.restore();
 }
 
-const LOOK_ICONS = {neck:'fa-user-tie',pants:'fa-person',shoes:'fa-shoe-prints',treasures:'fa-gem',sets:'fa-shirt',hair:'fa-scissors',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses'};
+const LOOK_ICONS = {neck:'fa-user-tie',pants:'fa-person',shoes:'fa-shoe-prints',treasures:'fa-shirt',hair:'fa-scissors',plumage:'fa-feather',hat:'fa-hat-wizard',glasses:'fa-glasses'};
 function lookTabLabel(slot, name) {
+    if (slot==='sets') return `<svg width="16" height="14" viewBox="0 0 32 28" fill="currentColor" aria-hidden="true">
+        <path d="M6 12 9 3Q10 1 13 2L16 3 20 2Q23 1 24 4L26 12H6ZM2 12H30a1.5 1.5 0 0 1 0 3H2a1.5 1.5 0 0 1 0-3Z"/>
+        <path d="M3 18Q9 16 15 18H17Q23 16 29 18L28 23C27 28 19 28 18 23L17 21H15L14 23C13 28 5 28 4 23Z"/>
+    </svg>${name}`;
     return `<i class="fa-solid ${LOOK_ICONS[slot]}"></i>${name}`;
 }
 const LOOK_TABS = {plumage:'Оперение',hair:'Причёски',hat:'На голову',glasses:'Очки',neck:'Галстуки и бабочки',pants:'Брюки',shoes:'Обувь'};
@@ -856,10 +860,14 @@ function renderFitting(g) {
 // Личная коллекция. До нажатия «Надеть» примерка меняет только локальный черновик.
 const personalWardrobe = (() => {
     let root, draft, slot, frameId, owner, editing, newAtOpen, scrollObserver;
-    const tabs = {sets:'Образы',treasures:'Коллекции',...LOOK_TABS};
+    const tabs = {sets:'Образы',treasures:'Редкости',...LOOK_TABS};
     const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
     const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
     const matches = (a,b)=>same(a,b) && samePiece(a.hair,b.hair) && samePiece(a.glasses,b.glasses) && ['neck','pants','shoes'].every(k=>samePiece(a[k],b[k]));
+    function canSaveOutfit(look) {
+        return Object.keys(look).filter(k=>WARDROBE[k] && look[k].id!==WARDROBE[k][0].id &&
+            (k!=='hair' || look.hat.id==='bare')).length>=2;
+    }
     function outfits(p) {
         if (!Array.isArray(p.outfits)) return [];
         return p.outfits.flatMap((entry,index)=>{
@@ -877,9 +885,7 @@ const personalWardrobe = (() => {
         newAtOpen=newClothes(profile);
         const first=newAtOpen[0];
         slot=Object.keys(WARDROBE).find(k=>WARDROBE[k].some(it=>it.id===first)) || 'sets';
-        const found=rewardPage(first);
-        rewardMap=found<0?route.current:found;
-        if(found>=0)slot='treasures';
+        if (isRarity(first)) slot='treasures';
         previewKey=null;baseLook={...draft};
         editing=outfits(profile).find(o=>matches(draft,o.look));
         const win=document.getElementById('pfWin');
@@ -896,7 +902,7 @@ const personalWardrobe = (() => {
             <div class="closet-grid"></div>
             <div class="closet-tools"><div class="closet-palette" hidden></div><div class="closet-note" role="status"></div></div>
             </div>
-            <footer><button data-dress="reset" aria-label="Отменить примерку"><i class="fa-solid fa-rotate-left"></i></button>
+            <footer><button data-dress="reset" aria-label="Отменить примерку" title="Отменить примерку"><i class="fa-solid fa-rotate-left"></i></button>
                 <button data-dress="save"></button><button data-dress="wear"></button></footer>
             <dialog class="outfit-dialog" aria-labelledby="outfitTitle">
                 <form>
@@ -913,7 +919,7 @@ const personalWardrobe = (() => {
         win.classList.add('in-closet');
         root.classList.toggle('short-list',Math.max(...Object.values(WARDROBE).map(items=>items.filter(it=>ownsLook(profile,it)).length),1+outfits(profile).length+MAP_LOOKS.filter(set=>ownsLook(profile,set.hat)).length)<=4);
         win.append(root);
-        const scroller=root.querySelector('.closet-scroll');
+        const scroller=root.querySelector('.closet-grid');
         const syncEdges=()=>{
             scroller.classList.toggle('more',scroller.scrollHeight-scroller.clientHeight-scroller.scrollTop>1);
             scroller.classList.toggle('scrolled',scroller.scrollTop>1);
@@ -921,8 +927,6 @@ const personalWardrobe = (() => {
         scroller.onscroll=syncEdges;
         scrollObserver=new ResizeObserver(syncEdges);
         scrollObserver.observe(scroller);
-        scrollObserver.observe(scroller.querySelector('.closet-tools'));
-        scrollObserver.observe(scroller.querySelector('.closet-grid'));
         root.addEventListener('click',action);
         root.querySelector('dialog').addEventListener('keydown',e=>e.stopPropagation());
         root.addEventListener('keydown',e=>{ if (e.key==='Escape') close(); });
@@ -959,43 +963,32 @@ const personalWardrobe = (() => {
         dialog.close();
         return true;
     }
-    let rewardMap=0,previewKey=null,baseLook=null;
-    // На каждой странице четыре темы и один из шести призов общей золотой рулетки.
-    function pageItem(key){
-        if(FLIGHT_TOPICS.includes(key))return collectionGear.theme(key);
-        return collectionGear.gold(key==='desert'?'space':key);
-    }
-    function rewardPage(id){
-        return CITIES.findIndex(c=>[c.id,...c.topics].some(k=>pageItem(k).id===id));
-    }
+    let previewKey=null,baseLook=null;
+    const isRarity=id=>FLIGHT_TOPICS.some(key=>collectionGear.theme(key).id===id);
     function treasures(p) {
-        const c=CITIES[rewardMap];
-        return [...c.topics,c.id].map(key=>{
-            const item=pageItem(key), unlock=ownsLook(p,item);
-            const map=key===c.id;
-            return {id:item.id,key,item,unlock,map,label:map?'Золотая рулетка':qzTheme(key).name,
+        const list=FLIGHT_TOPICS.map(key=>{
+            const item=collectionGear.theme(key);
+            return {id:item.id,key,item,unlock:ownsLook(p,item),label:qzTheme(key).name,
                 look:{...(baseLook||draft),[item.slot]:item}};
         });
+        // Порядок не меняется при снятии отметки «Новое» во время примерки.
+        const priority=o=>newAtOpen.includes(o.id)?2:Number(o.unlock);
+        return list.sort((a,b)=>priority(b)-priority(a));
     }
     function renderTreasures(grid,list,current,fresh){
-        const c=CITIES[rewardMap];
-        grid.innerHTML=`<div class="reward-pager">
-          <button data-turn="-1" aria-label="Предыдущая карта"><i class="fa-solid fa-arrow-left"></i></button>
-          <div><small>КАРТА ${rewardMap+1} ИЗ ${CITIES.length}</small><strong>${c.name}</strong></div>
-          <button data-turn="1" aria-label="Следующая карта"><i class="fa-solid fa-arrow-right"></i></button>
-        </div>`+list.map(({id,key,item,unlock,map,label})=>{
+        const top=grid.scrollTop;
+        grid.innerHTML=list.map(({id,key,item,unlock,label})=>{
             const on=current[item.slot].id===id;
-            const status=on?'Надето':fresh.includes(id)?'Новое':unlock?'Открыто':map?'Приз':'';
-            return `<button data-pick="${id}" aria-pressed="${previewKey===key}" class="reward-tile ${unlock?'lit':''} ${map?'full':''}"
-                style="--shine:${map?'#ffcd72':flightColor(qzTheme(key))}">
+            const status=on?'Надето':fresh.includes(id)?'Новое':unlock?'Открыто':'Закрыто';
+            return `<button data-pick="${id}" aria-pressed="${previewKey===key}" class="reward-tile ${unlock?'lit':''} ${on?'worn':''}"
+                style="--shine:${flightColor(qzTheme(key))}" aria-label="${label}, ${status}">
                 <canvas width="240" height="168" aria-hidden="true"></canvas>
-                <span><b>${label}</b>
-                    <small>${unlock?'':'<i class="fa-solid fa-lock"></i> '}${status}</small>
-                </span>
-                ${map?'<em>'+item.name+'</em>':''}
+                <b>${label}</b>
+                ${!unlock?'<small><i class="fa-solid fa-lock"></i></small>':!on&&fresh.includes(id)?'<span class="look-new">Новое</span>':''}
             </button>`;
         }).join('');
         grid.querySelectorAll('canvas').forEach((el,i)=>paintRewardIcon(el,list[i].item));
+        grid.scrollTop=top;
     }
     function options(p) {
         if(slot==='treasures')return treasures(p);
@@ -1088,18 +1081,16 @@ const personalWardrobe = (() => {
         if (!p || identity(p)!==owner || button.classList.contains('closet-back')) { close(); return; }
         const {slot:tab,pick,dress,tone}=button.dataset;
         let msg='';
-        if (button.dataset.turn) {
-            rewardMap=(rewardMap+Number(button.dataset.turn)+CITIES.length)%CITIES.length;
-            draft={...baseLook};previewKey=null;
-        } else if (tone) {
+        if (tone) {
             if (slot==='hair') draft.hat=LOOKS.hat[0];
             draft={...draft,[slot]:tintItem(draft[slot],tone)};
             markLookSeen(p,[draft[slot].id]);
         } else if (tab) {
             if (slot===tab) return;
-            if(slot==='treasures'&&previewKey&&!ownsLook(p,pageItem(previewKey)))draft={...baseLook};
+            if(slot==='treasures'&&previewKey&&!ownsLook(p,collectionGear.theme(previewKey)))draft={...baseLook};
             if(tab==='treasures')baseLook={...draft};
             previewKey=null;
+            root.querySelector('.closet-grid').scrollTop=0;
             slot=tab;
             document.getElementById('pfWin').scrollTop=0;
         } else if (pick) {
@@ -1127,7 +1118,7 @@ const personalWardrobe = (() => {
                 pfPlateSync();
                 pfRenderHero();
                 if(slot==='treasures')baseLook={...draft};
-                msg='Образ надет';
+                msg=slot==='treasures' && previewKey ? 'Редкая вещь надета' : 'Образ надет';
             } catch { msg='Не удалось надеть образ'; }
         }
         render(msg);
@@ -1159,23 +1150,18 @@ const personalWardrobe = (() => {
         if (look.hat.id==='bare' && look.hair.shape) title.push(look.hair.name);
         if (look.glasses!==LOOKS.glasses[0]) title.push(look.glasses.name);
         const stage=root.querySelector('.closet-stage');
-        const preview=slot==='treasures'&&previewKey?pageItem(previewKey):null;
+        const preview=slot==='treasures'&&previewKey?collectionGear.theme(previewKey):null;
         stage.querySelector('strong').textContent=preview?.name || custom?.name || (look[slot]?.name || title.filter(Boolean).slice(0,2).join(' · '));
         stage.style.setProperty('--glow',look.plumage.colors[0]+'55');
         const image=stage.querySelector('img');
-        image.hidden=!selected && slot!=='treasures';
-        if (slot==='treasures') {
-            stage.dataset.scene=CITIES[rewardMap].id;
-            cityPreview(stage,rewardMap);
-            stage.style.setProperty('--maplight',CITIES[rewardMap].color);
-        }
-        else if (selected) cityPreview(stage,CITIES.indexOf(selected.city));
+        image.hidden=!selected || slot==='treasures';
+        if (!image.hidden) cityPreview(stage,CITIES.indexOf(selected.city));
         const fresh=newClothes(p);
         const isNew=set=>fresh.includes(set.plumage.id)||fresh.includes(set.hat.id);
         root.querySelectorAll('[data-slot]').forEach(b=>{
             const key=b.dataset.slot;
             b.setAttribute('aria-pressed',String(key===slot));
-            b.classList.toggle('has-new',key==='treasures'?fresh.some(id=>rewardPage(id)>=0):key==='sets'?MAP_LOOKS.some(isNew):WARDROBE[key].some(it=>fresh.includes(it.id)));
+            b.classList.toggle('has-new',key==='treasures'?fresh.some(isRarity):key==='sets'?MAP_LOOKS.some(isNew):WARDROBE[key].some(it=>fresh.includes(it.id)));
         });
         const tabsList=root.querySelector('#closetTabs');
         if(tabsList.dataset.activeSlot!==slot){
@@ -1219,15 +1205,15 @@ const personalWardrobe = (() => {
         const btn=root.querySelector('[data-dress="wear"]');
         btn.disabled=!dirty||!!locked;
         btn.textContent=locked?'Закрыто':dirty?'Надеть':'Надето';
-        root.querySelector('[data-dress="save"]').disabled=!!locked;
+        root.querySelector('[data-dress="save"]').disabled=!!locked || (!custom && !canSaveOutfit(look));
         root.querySelector('[data-dress="reset"]').disabled=!dirty;
         root.querySelector('[data-dress="save"]').textContent=custom?'Изменить':'Сохранить образ';
         const note=root.querySelector('.closet-note');
         note.hidden=!msg && !root.querySelector('.closet-palette').hidden;
-        const hint=slot!=='treasures'?'':!preview?'Нажми на вещь, чтобы примерить и узнать, как её получить.':
+        const hint=slot!=='treasures'?'':!preview?
+            'Подбирай майки в полёте, чтобы открыть редкие вещи.':
             !locked?'Можно сочетать с другими вещами.':
-            previewKey===CITIES[rewardMap].id?'Эту вещь можно выиграть в золотой рулетке.':
-            'После '+FIND_AT+'-го знака в теме «'+qzTheme(previewKey).name+'» может появиться значок майки. Подбери его!';
+            'После '+FIND_AT+'-го знака в теме «'+qzTheme(previewKey).name+'» может появиться майка. Подбери её!';
         note.textContent=msg || hint || (slot==='sets' ?
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
              selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :

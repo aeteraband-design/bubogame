@@ -157,6 +157,8 @@ function loadRoute(data) {
             if (f.medalRun && typeof f.medalRun==='object' && !Array.isArray(f.medalRun)) {
                 // Старые локальные серии других тем могли пережить поражение.
                 const {attempt,flight,...progress}=f.medalRun;
+                // В старой версии бит 4 обозначал снежный напор.
+                if (19 in progress) progress[19]&=3;
                 next.medalRun=progress;
                 if(id===active && flight) progress.flight={...flight};
             }

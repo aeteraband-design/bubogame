@@ -273,7 +273,7 @@ const routeFauna = (() => {
         lives-=.5;
         cityMarkDamage();
         updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-        spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца',color,'fa-heart-crack',null,'Камень');
+        spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,color,'fa-heart-crack',null,'Камень');
     }
     function moveToss(dt) {
         const b=toss;

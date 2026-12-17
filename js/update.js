@@ -308,7 +308,7 @@ function update() {
     if (!gameActive) return;
     crystalUpdate(currentSpeed, activeSqueeze);   // эффект «Опасные трубы»
     if (!gameActive) return;
-    snowJetUpdate(activeSqueeze);
+    pipePickups.advance(currentSpeed);
     if (typeof waterUpdate === 'function') waterUpdate(currentSpeed, activeSqueeze);
     if (typeof quizUpdate2D === 'function') quizUpdate2D(currentSpeed, activeSqueeze);   // портал в квиз-мир   // эффект «Вода из труб»
     for (let i = items.length - 1; i >= 0; i--) {
@@ -359,10 +359,6 @@ function update() {
             it.y = it.baseY + Math.sin(frame * it.waveSpeed + it.floatOffset) * it.waveAmp;
             it.centerX = it.x;
             it.centerY = it.y;
-
-            if (!it.trail) it.trail = [];
-            it.trail.unshift({ x: it.x, y: it.y });
-            if (it.trail.length > 8) it.trail.pop();
         } else {
             it.x -= currentSpeed * dtMult;
             it.y = it.tutorialStationary ? it.baseY : it.baseY + Math.sin(frame * 0.07 + it.floatOffset) * 3.5;
@@ -373,6 +369,7 @@ function update() {
             items.splice(i,1);
             continue;
         }
+        if (it.fadeAway || pipePickups.reserved(it)) continue;
         if(it.charm && encounters.reveal(it,currentSpeed)){
             items.splice(i,1);
             continue;
@@ -387,6 +384,11 @@ function update() {
         }
         if(it.type==='drone' && shazamBusy()){items.splice(i,1);continue}
         shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
+        if (it.isMoving) {
+            it.trail ??= [];
+            it.trail.unshift({x:it.x,y:it.y});
+            if (it.trail.length>8) it.trail.pop();
+        }
 
         if (Math.hypot(owl.x - it.x, owl.y - it.y) < owl.radius + it.radius && !it.collected) {
             it.collected = true;
@@ -427,9 +429,9 @@ function update() {
                 if (checkVictoryCondition()) return;
             } else if (it.type === 'stamina') {
                 AudioFX.playCollect(true);
-                stamina = Math.min(maxStamina, stamina + 50.0);
+                stamina = Math.min(maxStamina, stamina + 40.0);
                 updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+50% Сил', color: '#67E8F9', icon: 'fa-feather-pointed' };
+                it.pendingFX = { target: 'stamina', text: '+40% Сил', color: '#67E8F9', icon: 'fa-feather-pointed' };
             } else if (it.type === 'infinite') {
                 AudioFX.playStarCollect();
                 infiniteStaminaTime = ADMIN_CFG.infiniteSec * 60;
@@ -471,12 +473,10 @@ function update() {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
                 it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
-            } else if (it.type === 'snowjet') {
-                registerSnowJet();medals.group(19,4,7);
             } else if (it.type === 'water') {
-                registerWater();medals.group(19,2,7);   // Из труб льётся вода
+                pipePickups.prime(it,currentSpeed);medals.group(19,2,3);   // Из труб льётся вода
             } else if (it.type === 'crystal') {
-                registerCrystal();medals.group(19,1,7);
+                registerCrystal();medals.group(19,1,3);
             } else if (it.type === 'icecream' || it.type === 'honey') {
                 collectMeal(it);
             } else if (it.type === 'heart') {
@@ -579,7 +579,6 @@ function buffKeyForLabel(t) {
     if (/^ШАЗАМ \d+с$/i.test(t)) return 'shazam';   // в ШАЗАМе подсказка улетает в таймер ШАЗАМа
     if (/^Замедление \d+с$/i.test(t)) return 'slow';
     if (/^Опасные трубы \d+с$/i.test(t)) return 'crystal';
-    if (/^Снежный напор \d+с$/i.test(t)) return 'snowjet';
     if (/^Водонапор \d+с$/i.test(t)) return 'water';
     if (/переели/i.test(t)) return 'overeat';
     if (/замёрзли|замерзли/i.test(t)) return 'freeze';
@@ -637,9 +636,9 @@ function updateBuffHUD() {
     const drone=encounters.drone;
     if (!drone && !routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
         compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
-        freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && snowJetTime<=0 && !shazamBusy()) return;
+        freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && !shazamBusy()) return;
     const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
-                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + Math.ceil(snowJetTime / 60) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + (drone?drone.kind+Math.ceil((600-drone.age)/60):'');
+                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + (drone?drone.kind+Math.ceil((600-drone.age)/60):'');
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
     // (при продлении эффекта секунда подскакивает вверх — это тоже смена, проверка ниже сработает сразу)
     lastBuffSig = sig;
@@ -697,13 +696,6 @@ function updateBuffHUD() {
             key: 'crystal', left: crystalTime, text: `ОПАСНЫЕ ТРУБЫ: ${Math.ceil(crystalTime / 60)}с`,
             color: '#FF4A3D',   // тот же красный, что у подсказки при взятии
             icon: 'fa-fire'
-        });
-    }
-    if (snowJetTime > 0) {
-        const token = CATEGORIES.snowjet;
-        activeBuffs.push({
-            key: 'snowjet', left: snowJetTime, text: token.name.toUpperCase() + ': ' + Math.ceil(snowJetTime / 60) + 'с',
-            color: token.color, icon: token.faClass
         });
     }
     if (typeof waterTime !== 'undefined' && waterTime > 0) {

@@ -115,6 +115,10 @@ html[data-flight-map] #tapToStartMsg .fa-hand-pointer{color:var(--city)}
 #gameContainer :is(#hazardHint,#iceHint).below .lg-say-b{transform-origin:var(--tx) -8px}
 /* Пауза наследует панель старта. При отсчёте рамка должна оставаться неподвижной. */
 #tapToStartMsg.flight-held .glass-panel{max-width:94%;animation:none}
+@keyframes continueFloat{50%{translate:0 -3px}}
+@media(prefers-reduced-motion:no-preference){
+    #tapToStartMsg.hazard-hint:not(.reading) .glass-panel{animation:continueFloat 1.8s ease-in-out infinite}
+}
 #tapToStartMsg #tapToStartLabel{white-space:nowrap;text-box:trim-both cap alphabetic}
 @media(min-width:380px){#tapToStartMsg .fa-hand-pointer{transform:translateY(.04em)}}
 @supports not (text-box:trim-both cap alphabetic){#tapToStartMsg #tapToStartLabel{transform:translateY(.07em)}}

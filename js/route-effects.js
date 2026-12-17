@@ -1,4 +1,4 @@
-// Особые продукты используют общий счётчик. На Севере эффекты запускают броски. Обычная еда, напитки и снежная струя независимы.
+// Особые продукты используют общий счётчик. На Севере эффекты запускают броски. Обычная еда и напитки независимы.
 function createRouteEffects(preview=false){
  const names=['Замерзание','Гиперактивность','Ледяной плен','Пчелиный переполох','Галлюцинации','Мираж','Дрёма'];
  const rng=cityRng(Date.now()^731);
@@ -241,7 +241,7 @@ function createRouteEffects(preview=false){
     if(bites%5===0&&!master()){
        if(lives<=.5){handleRunFailure('Сову ужалили пчёлы');return}
        lives-=.5;cityMarkDamage();
-       spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack',null,'Укусы пчёл');
+       spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,'#ff667a','fa-heart-crack',null,'Укусы пчёл');
        updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
     }
  }
@@ -343,7 +343,7 @@ function createRouteEffects(preview=false){
     if(lives<=.5){handleRunFailure(reason);return false}
     cityMarkDamage();lives-=.5;
     updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-    spawnFlyingArrivalFX(owl.x,owl.y,'heart','−½ сердца','#ff667a','fa-heart-crack',pair,name);
+    spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,'#ff667a','fa-heart-crack',pair,name);
     return true;
  }
  function northHit(kind){

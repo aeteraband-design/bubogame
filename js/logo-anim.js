@@ -412,8 +412,6 @@
         { id:'iceRain', city:0, state:'freeze', ice:1, text:'Если я замёрзла, под дождём на крыльях растёт лёд!' },
         { id:'watr', city:0, state:'wet', text:'Струя воды сбивает меня вниз. На ускорении сносит слабее.' },
         { id:'fire', city:0, state:'shield', text:'Щит отбивает огненные шары. Включи его, когда трубы покраснеют!' },
-        { id:'snow', city:0, state:'freeze', text:() => `Снежная струя добавляет ${SNOWJET.FREEZE_SEC} с заморозки. Предел — ${SNOWJET.MAX_FREEZE_SEC} с.` },
-        { id:'snowShield', city:0, state:'shield', text:'Со щитом снежная струя толкает слабее и не замораживает меня.' },
         { id:'cold', state:'freeze', city:0, text:() => routeFood.get('icecream').name+' — это +20 сил. Три дуги означают особый эффект!' },
         { id:'drinks', state:'drunk', text:'Три дуги вокруг напитка? От него я опьянею!' },
         { id:'web', city:3, text:'Попали в паутину? Частые взмахи помогут выбраться!' },

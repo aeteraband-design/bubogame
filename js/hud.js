@@ -325,7 +325,7 @@ function buffSplit(t) {
 }
 function buffTxtHtml(text) {
     const sp = buffSplit(text);
-    if (!sp) return text==='−½ сердца' ? text : sentenceCase(text);
+    if (!sp) return text===HALF_HEART_LOSS ? text : sentenceCase(text);
     return `<span class="bt-l">${sentenceCase(sp.label)}</span><span class="bt-t" data-v="${sp.time}">${sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join('')}</span><span class="bt-s">с</span>`;
 }
 function buffTxtSet(el, text) {
@@ -409,8 +409,8 @@ function flyCrystalShards(x,y) {
         [103,45,.38,765,1.04,'#d6aeff'],[12,75,.29,685,.86,'#80efff'],
         [-79,49,.46,730,.98,'#a4beff']
     ];
-    const firstArrival=Math.min(...pieces.map(piece=>piece[3]));
-    let arrived=false;
+    const arrivals=pieces.map(piece=>piece[3]).sort((a,b)=>a-b);
+    let arrived=0;
     function flash(cx,cy,r,alpha){
         const halo=g.createRadialGradient(cx,cy,0,cx,cy,r);
         halo.addColorStop(0,'#fff');halo.addColorStop(.28,'#b4ffffcc');halo.addColorStop(1,'#699aff00');
@@ -465,9 +465,11 @@ function flyCrystalShards(x,y) {
             g.beginPath();g.moveTo(8,0);g.lineTo(-2,-4);g.lineTo(-6,0);g.fill();
             g.restore();
         }
-        if(!arrived && ms>=firstArrival){
-            arrived=true;
-            triggerBadgeAnimation('relic');
+        if(arrived<arrivals.length && ms>=arrivals[arrived]){
+            if (!arrived) triggerBadgeAnimation('relic');
+            // При пропуске кадров несколько одновременных прилётов звучат как один.
+            while (arrived<arrivals.length && ms>=arrivals[arrived]) arrived++;
+            AudioFX.playCrystalChime(arrived-1);
         }
         if(ms>650) flash(tx,ty,9*scale,.36*Math.sin(Math.PI*(ms-650)/390));
         requestAnimationFrame(tick);
@@ -1028,6 +1030,7 @@ function fitFlightToScreen(oldWidth,oldHeight) {
     for (const item of items) {
         const dy=shifts.get(item) ?? item.baseY*(k-1);
         item.x+=dx; item.y+=dy; item.baseY+=dy;
+        if (item.pipeFall) item.pipeFall.y+=dy;
         if (item.centerX!==undefined) { item.centerX+=dx; item.centerY+=dy; }
         for (const point of item.trail || []) { point.x+=dx; point.y+=dy; }
     }
@@ -1068,9 +1071,24 @@ function spawnPipe(startX) {
     };
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
     pipes.push(pipe);
+    if (!options && pipePickups.quiet()) {
+        pipePickups.spawnQuiet(pipe);
+        return;
+    }
     // Пауза выбирается до предметов и событий карты. Часы целей идут и в пустом проёме.
     const mustFill = pickupHistory.recent.length >= 3 && pickupHistory.recent.slice(0,3).every(t=>!t);
-    const empty = !options && !mustFill && Math.random() < .25;
+    const empty = !options && flightGaps.next();
+    // На второй и третьей паузе меняем коридор, не требуя резкого разворота.
+    if (empty && pickupHistory.recent[0]===null && pipes.length>1) {
+        const prev=pipes[pipes.length-2];
+        const from=prev.top+(prev.gap-gap)/2;
+        const range=Math.min(105,(vb.max-vb.min)*.45);
+        const step=range*(.55+Math.random()*.45);
+        let sign=topHeight<from?-1:1;
+        if (from+sign*step<vb.min || from+sign*step>vb.max) sign=-sign;
+        pipe.top=Math.max(vb.min,Math.min(vb.max,Math.round(from+sign*step)));
+        pipe.bottom=height-gap-pipe.top;
+    }
     const itemType = options ? options.itemType : desertDrink(rollPipeItemType(empty));
     if (options ? ['heart', 'question', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
@@ -1102,7 +1120,43 @@ function desertDrink(type){
     return route.current===5 && (type==='drink'||type==='mocktail') &&
         pickupAllowed('egyptBeer') && Math.random()<1/3 ? 'egyptBeer' : type;
 }
+// Перемешиваем только паузы. Вид предмета выбирается позже по состоянию совы.
+const flightGaps = {
+    plan: [],
+    afterWater: false,
+    reset(water=false) {
+        this.plan.length=0;
+        this.afterWater=water;
+    },
+    next() {
+        const recent=pickupHistory.recent;
+        if (this.afterWater) {
+            this.afterWater=false;
+            return false;
+        }
+        if (!this.plan.length) {
+            const n=12+Math.floor(Math.random()*12);
+            const blanks=Math.round(n*.28 + (Math.random()-.5)*2);
+            for (let i=0;i<n;i++) this.plan.push(i<blanks);
+            for (let i=n-1;i>0;i--) {
+                const j=Math.floor(Math.random()*(i+1));
+                [this.plan[i],this.plan[j]]=[this.plan[j],this.plan[i]];
+            }
+        }
+        // Соблюдаем границы серий и на стыке участков, включая события карты.
+        const full=recent.length>=7 && recent.slice(0,7).every(Boolean);
+        const dry=recent.length>=3 && recent.slice(0,3).every(t=>!t);
+        if (full || dry) {
+            const i=this.plan.indexOf(full);
+            if (i!==-1) this.plan.splice(i,1);
+            else this.plan.length=0;
+            return full;
+        }
+        return this.plan.pop();
+    }
+};
 function resetPickupHistory() {
+    flightGaps.reset();
     pickupHistory.recent.length = pickupHistory.dry = pickupHistory.risky = 0;
     lastSpawnedItemType = '';
     pipesSinceIceCream = 0;
@@ -1173,11 +1227,11 @@ function fillFlightGap() {
     const recent=pickupHistory.recent;
     const feather=pickupAllowed('stamina') && !items.some(it=>!it.collected && it.x>owl.x &&
         (it.type==='stamina' || it.type==='infinite'));
-    if (feather && stamina<65 && infiniteStaminaTime<=0) return 'stamina';
+    if (feather && stamina<50 && infiniteStaminaTime<=0) return 'stamina';
     if (coinDue(lv)) return 'coin';
     if (needsHealing() && pickupHistory.dry>=13 && pickupAllowed('heart')) return 'heart';
     if (canAsk && questionClock>=5.0) return 'question';
-    if (feather && stamina<90 && !recent.slice(0,6).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
+    if (feather && stamina<75 && !recent.slice(0,6).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
     const choices=['mocktail','drink','icecream','secret'].filter(pickupAllowed);
     if (choices.length) return desertDrink(choices[Math.floor(Math.random()*choices.length)]);
     if (canAsk) return 'question';
@@ -1185,7 +1239,7 @@ function fillFlightGap() {
     return pickupAllowed('infinite') ? 'infinite' : null;
 }
 
-function rollPipeItemType(empty) {
+function rollPipeItemType(empty,feathersOnly=false) {
     const pickLv = arr => arr[Math.min(arr.length-1,lv)];
     const lv = getDifficultyIndex();
     const injured = needsHealing();
@@ -1207,29 +1261,33 @@ function rollPipeItemType(empty) {
     const rate = staminaDrainMult() * (60*.0462*(window.skStamMul ? skStamMul() : 1)
         + 2*.399*(1 + .5*currentFreezeFactor + .5*currentOvereatFactor));
     const remaining = stamina / rate;
-    const approach = Math.max(0,pipeSpawnX()+35-owl.x) / (60*(speed+1.2));
+    const approach = Math.max(0,pipeSpawnX()+35+(feathersOnly ? 49 : 0)-owl.x) / (60*(speed+1.2));
     const margin = remaining - approach;
     const pendingFeather = items.some(it=>!it.collected && it.x>owl.x && (it.type==='stamina' || it.type==='infinite'));
-    // Три пустых проёма, следующий заполненный и один интервал запаса на пропуск. Подлёт вычтен из margin.
-    const reserve = 5*seconds+.6;
+    // Окно помощи сужается по турам. Время подлёта пера уже вычтено из margin.
+    const reserve = (2.85 + Math.random()*2 - .16*flightIntensity())*seconds + .4;
     const need = !pendingFeather && infiniteStaminaTime<=0 && stamina<maxStamina &&
         margin < reserve;
     const limit = lives<=.5 ? 4 : lives<=1.5 ? 8 : lives<=3 ? 13 : 18;
     const healDue = injured && pickupHistory.dry+1>=limit;
     if (need) {
-        if (pickupAllowed('stamina')) return 'stamina';
-        if (pickupAllowed('infinite')) return 'infinite';
-        // После пропущенного пера экстренная помощь важнее запрета повтора.
+        // При почти пустой шкале к моменту встречи чаще попадается волшебное перо.
+        const magicChance = margin*rate<=10 ? .34 : .055;
+        if (pickupAllowed('infinite') && Math.random()<magicChance) return 'infinite';
+        // При нехватке сил обычное перо может повториться.
         return 'stamina';
+    }
+    if (feathersOnly) {
+        return !pendingFeather && infiniteStaminaTime<=0 && stamina<62 && pickupAllowed('stamina') ? 'stamina' : null;
     }
     if (healDue) { const heal=treatment(); if (heal) return heal; }
     // На короткой дистанции оставляем время на сам эффект до следующего этапа.
     if (FLIGHT_GOAL<100 && crystalPending && cityPipesActive() && crystalTime<=0 &&
-        waterTime<=0 && snowJetTime<=0 && pickupAllowed(crystalPending)) return crystalPending;
+        waterTime<=0 && pickupAllowed(crystalPending)) return crystalPending;
     const goal=flightGoalToken();
     if (goal) return goal;
     if (crystalPending && !cityPipesActive()) crystalPending=false;
-    if (crystalPending && crystalTime<=0 && waterTime<=0 && snowJetTime<=0 &&
+    if (crystalPending && crystalTime<=0 && waterTime<=0 &&
         stamina>=30 && pickupAllowed(crystalPending)) return crystalPending;
 
     if (!pendingFeather && infiniteStaminaTime<=0 && stamina<60 &&
@@ -1242,8 +1300,8 @@ function rollPipeItemType(empty) {
     }
     const r = Math.random();
     let type = null;
-    if (r<.044) type='infinite';
-    else if (r<.110 && stamina<80) type='stamina';
+    if (r<.024) type='infinite';
+    else if (r>=.044 && r<.110 && stamina<80) type='stamina';
     else if (r<.200) type='secret';
     else if (r<.255 && injured) type=treatment();
     else if (r>=.89) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
@@ -1261,7 +1319,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
-            x: px + 35, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
+            x: px + 35 + (pipePickups.quiet() ? 49 : 0), y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
             radius: tokenRadius, type: itemType, isMoving: true, speedX: 1.2, waveAmp: 28, waveSpeed: 0.08, collected: false, floatOffset: Math.random() * Math.PI * 2,
             trail: []
         });
@@ -1314,7 +1372,7 @@ function handleTap(e) {
         const reading=!document.getElementById('hazardHint').hidden;
         if(reading && (performance.now()<hazardUnlockAt || document.getElementById('tapToStartMsg').classList.contains('reading')))return;
         holdFlight(false);
-        if(reading){AudioFX.resume();return;}
+        if(reading){hintResumeMs=320;AudioFX.resume();return;}
     }
     AudioFX.resume();
     if (e && e.clientX && e.clientY && !routeEffects.locked()) {

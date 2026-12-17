@@ -74,7 +74,7 @@ function pickWardrobeFind(it) {
         }});
 }
 function flightGoalToken() {
-    if (wardrobeFindReady() && !(cityPipesActive() && (waterTime>0 || snowJetTime>0))) return 'wardrobeFind';
+    if (wardrobeFindReady() && !(cityPipesActive() && (waterTime>0))) return 'wardrobeFind';
     // Интервал измеряется в секундах движения, чтобы скорость карты не меняла длительность темы.
     const queued = type=>items.some(it=>it.type===type && !it.collected && it.x>owl.x);
     if (collected.relics!==CRYSTAL_MASK && relicClock>=52) {
@@ -93,7 +93,7 @@ let questionClock=0, relicClock=0;
 function collectFlightExtra(it) {
     const bit=1<<Number(it.type.slice(5));
     if (!(bit & CRYSTAL_MASK) || (collected.relics & bit)) return;
-    AudioFX.playThemeCollect();
+    AudioFX.playCrystalChime();
     collected.relics|=bit;
     const full=collected.relics===CRYSTAL_MASK;
     if (full) { runHelp.seeker=false;medals.sync();prepareGoalFigures(); }
