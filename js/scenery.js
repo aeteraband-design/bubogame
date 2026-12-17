@@ -819,52 +819,85 @@ function drawMoon() {
             ({y,size} = drawMoon.layout);
         }
     } else drawMoon.layout = null;
+    if (route.current===1 && !tutorialSession && !inMenu) {
+        x-=6;
+        y-=Math.min(height*.094,size*.245);
+    }
     moonDrawAt(x - size/2, y - size/2, size, citySand()?1-.55*stormCover:1);
     window.__moonPos = [x - size/2, y - size/2, size];
 }
 // луна на холсте: жёлтая, сверху — белая с силой «дождя»
 function parkPlanetSprite() {
-        const scale=Math.min(3,Math.max(1,Math.ceil(viewScale*renderScale)));
-        if(moonDrawAt.density!==scale){
-            moonDrawAt.planet=makeSprite(228,228,scale,g=>{
-                g.translate(114,114);
-                const halo=g.createRadialGradient(0,0,33,0,0,92);
-                halo.addColorStop(0,'#9ecaff50');halo.addColorStop(1,'#9971fa00');
-                g.fillStyle=halo;g.fillRect(-94,-94,188,188);
-                g.rotate(-.34);
-                function rings(front){
-                    const light=g.createLinearGradient(-63,0,63,0);
-                    light.addColorStop(0,'#796ab7');light.addColorStop(.52,'#534e93');light.addColorStop(1,'#8bd2ef');
-                    for(const [r,w,alpha] of [[59,2,.52],[63,4,.83],[67,1,.95]]){
-                        g.beginPath();g.ellipse(0,0,r,r*.235,0,front?0:Math.PI,front?Math.PI:Math.PI*2);
-                        g.strokeStyle=light;g.globalAlpha=alpha*(front?1:.64);g.lineWidth=w;g.stroke();
-                    }
-                    g.globalAlpha=1;
-                }
-                rings(false);
-                g.save();g.beginPath();g.arc(0,0,40,0,Math.PI*2);g.clip();
-                const day=g.createRadialGradient(30,-9,1,13,0,54);
-                day.addColorStop(0,'#75b8d7');day.addColorStop(.57,'#5869ac');day.addColorStop(1,'#363464');
-                g.fillStyle=day;g.fillRect(-41,-41,82,82);
-                for(const [y,w,col] of [[-25,3,'#b3c9f628'],[-20,1,'#e5e6ff55'],[-10,7,'#52438836'],[-5,1.3,'#c7e6ff3d'],[3,3,'#ae88dc4d'],[21,2,'#accedf33']]){
-                    g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(-44,y);g.quadraticCurveTo(0,y+13,44,y);g.stroke();
-                }
-                const shade=g.createRadialGradient(-72,0,62,-72,0,91);
-                shade.addColorStop(0,'#34377e9c');shade.addColorStop(.38,'#373c868c');
-                shade.addColorStop(.68,'#23285668');shade.addColorStop(1,'#20234600');
-                g.fillStyle=shade;g.fillRect(-41,-41,82,82);
-                g.strokeStyle='#16163762';g.lineWidth=5;g.beginPath();g.ellipse(-5,5,63,15,0,0,Math.PI);g.stroke();
-                g.restore();rings(true);
-            });
-            moonDrawAt.density=scale;
+    if (!parkPlanetSprite.image) parkPlanetSprite.image=makeSprite(228,228,3,g=>{
+        g.translate(114,114);
+        g.rotate(-.43);
+        const tau=Math.PI*2;
+        function gradient(f,...colors) {
+            colors.forEach((v,i)=>f.addColorStop(i/(colors.length-1),v));
+            return f;
         }
-    return moonDrawAt.planet;
+        function haze(x,y,r,c) {
+            g.fillStyle=gradient(g.createRadialGradient(x,y,0,x,y,r),c+'52',c+'20',c+'00');
+            g.fillRect(x-r,y-r,2*r,2*r);
+        }
+        function ring(front) {
+            g.save();
+            g.fillStyle=gradient(g.createLinearGradient(-74,0,74,0),'#4a99be','#616db7','#67458c','#b76caa','#599cbb');
+            const start=front?0:Math.PI,end=front?Math.PI:tau;
+            for(const [inner,outer,alpha] of [[49,54,.24],[54,59,.55],[59,63,.75],[65,67,.64],[68,69,.36]]) {
+                g.beginPath();
+                g.ellipse(0,0,outer,outer*.345,0,start,end);
+                g.ellipse(0,0,inner,inner*.345,0,end,start,true);
+                g.closePath();
+                g.globalAlpha=alpha*(front?1:.72);
+                g.fill();
+            }
+            g.restore();
+        }
+        g.fillStyle=gradient(g.createRadialGradient(0,0,31,0,0,102),'#618eff2d','#554bed14','#684bff00');
+        g.fillRect(-104,-104,208,208);
+        haze(17,-23,76,'#538eef');
+        haze(-21,22,69,'#9852c9');
+        ring(false);
+        g.save();
+        g.beginPath();g.arc(0,0,40,0,tau);g.clip();
+        g.fillStyle=gradient(g.createRadialGradient(28,-21,1,16,-7,54),'#77adc8','#3e6ba3','#493e85','#2a1e54','#171538');
+        g.fillRect(-41,-41,82,82);
+        for(const [y,w,c] of [[-30,2,'#9bb8d337'],[-22,6,'#755cd94d'],[-15,1,'#8cbbd355'],[-11,4,'#83a8ca45'],
+            [-4,2,'#5e3a9c66'],[1,6,'#bc83b13d'],[16,6,'#190f4359'],[26,2,'#ce76b943']]) {
+            g.beginPath();g.moveTo(-44,y);g.quadraticCurveTo(0,y+12,44,y);
+            g.lineWidth=w;g.strokeStyle=c;g.stroke();
+        }
+        g.beginPath();g.ellipse(-3,4,59,20,0,0,Math.PI);
+        g.lineWidth=5;g.strokeStyle='#271847aa';g.stroke();
+        // Город подсвечивает нижний край диска. Возвращаем вертикаль после наклона колец.
+        g.save();
+        g.rotate(.43);
+        const bounce=g.createLinearGradient(0,18,0,40);
+        bounce.addColorStop(0,'#e987c400');
+        bounce.addColorStop(.7,'#c664ae26');
+        bounce.addColorStop(1,'#ed92ac65');
+        g.fillStyle=bounce;
+        g.fillRect(-41,18,82,23);
+        haze(-16,40,19,'#ff9779');
+        haze(19,39,14,'#5b95df');
+        g.restore();
+        g.beginPath();g.arc(0,0,39.3,0,tau);
+        g.strokeStyle=gradient(g.createLinearGradient(-35,20,35,-20),'#ff70e544','#8796ff11','#77adc9');
+        g.lineWidth=1.6;g.stroke();
+        g.restore();
+        ring(true);
+        haze(28,-28,16,'#70ddff');
+        haze(-54,12,10,'#7dc5ff');
+        haze(56,10,9,'#fe94e4');
+    });
+    return parkPlanetSprite.image;
 }
 function moonDrawAt(x, y, s, a) {
     const wk = window.__moonWhite || 0;
     if(route.current===1&&!tutorialSession){
         const planet=parkPlanetSprite();
-        ctx.save();ctx.globalAlpha=a*.87*(1-.46*wk);ctx.drawImage(planet,x,y,s,s);ctx.restore();return;
+        ctx.save();ctx.globalAlpha=a;ctx.drawImage(planet,x,y,s,s);ctx.restore();return;
     }
     if (wk < 0.995 || !moonSpriteW) { ctx.globalAlpha = a; ctx.drawImage(moonSprite, x, y, s, s); }
     if (wk > 0.01 && moonSpriteW) { ctx.globalAlpha = a * Math.min(1, wk); ctx.drawImage(moonSpriteW, x, y, s, s); }

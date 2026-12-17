@@ -96,7 +96,7 @@ function collectFlightExtra(it) {
     AudioFX.playThemeCollect();
     collected.relics|=bit;
     const full=collected.relics===CRYSTAL_MASK;
-    if (full) { runHelp.seeker=false;medals.sync(); }
+    if (full) { runHelp.seeker=false;medals.sync();prepareGoalFigures(); }
     showRelicCue(it.type,relicCount(collected));
     updateCollectionHUD();
     StorageManager.save();

@@ -13,7 +13,6 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
     <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><p id="cityHint"></p>
     <div id="cityList" aria-label="Карты" role="group"></div>
     <div class="city-actions">
-        <button id="cityTopicsBtn" type="button"><i class="fa-solid fa-house" aria-hidden="true"></i>В меню</button>
         <button id="cityContinue" type="button" class="btn-bubo"></button>
     </div>
 </section>`;
@@ -198,9 +197,8 @@ function syncCityChoice(){
         card.setAttribute('aria-pressed',String(Number(card.dataset.city)===cityChoice));
     }
     const action=document.getElementById('cityContinue');
-    document.getElementById('cityTopicsBtn').hidden=route.pending;
     action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
-        '<span class="city-play-label font-black"><svg class="city-play-icon" aria-hidden="true" viewBox="0 0 19 21"><path fill="currentColor" d="M.6 2.45C.6.54 2.46-.49 4.12.45L17.58 8.44C19.2 9.38 19.2 11.62 17.58 12.56L4.12 20.55C2.46 21.49.6 20.46.6 18.55Z"/></svg>Играть</span>';
+        '<i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Выбрать карту</span>';
 }
 cityButton.addEventListener('click',e=>{ e.stopPropagation();openCities(); });
 for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event,e=>e.stopPropagation());
@@ -229,17 +227,11 @@ cityModal.addEventListener('click',e=>{
                 behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
         }
         return; }
-    if(e.target.closest('#cityTopicsBtn') && !route.pending) {
-        chooseCity(cityChoice);
-        syncCityMenu();
-        if(restoreFocus)cityButton.focus({preventScroll:true});
-        return;
-    }
     if(e.target.closest('#cityContinue')) {
         if(route.pending) {closeCities();openRoulette({});}
         else if(cityChoice<=route.unlocked && !gameActive){
-            chooseCity(cityChoice);
-            if(route.current===cityChoice)startOrResumeFlight();
+            chooseCity(cityChoice,restoreFocus);
+            syncCityMenu();
         }
     }
 });

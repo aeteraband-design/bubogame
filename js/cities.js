@@ -223,6 +223,7 @@ function applyCityTopics() {
     CATEGORIES.question.color=flightColor(topic);
     for(const card of document.querySelectorAll('.diff-card'))card.style.setProperty('--tour-ink',flightColor(topic));
     configureFlightIcons(topic);
+    prepareGoalFigures();
     document.getElementById('flightTopic').style.setProperty('--topic',flightColor(topic));
     document.getElementById('flightTopicName').textContent=topic.name;
     document.getElementById('flightTopicIcon').className='fa-solid '+topic.icon;

@@ -1,3 +1,27 @@
+function goalFigureUrl(id,unlocked) {
+    return `assets/figures/${id}${unlocked?'':'-mask'}.webp?v=0.18.49`;
+}
+// Держим только картинки текущей карты. При смене темы не ждём сеть в диалоге.
+const goalImages=new Map();
+function prepareGoalFigures() {
+    if (tutorialSession) return;
+    const selected=selectedTopic(), preview=previewAllFigures();
+    const urls=new Set();
+    for (const id of new Set([selected,...CITIES[route.current].topics])) {
+        const unlocked=preview || relicCount(route.flights[id])>=CRYSTAL_GOAL;
+        if (unlocked && id!==selected) continue;
+        const url=goalFigureUrl(id,unlocked);
+        urls.add(url);
+        if (goalImages.has(url)) continue;
+        const img=new Image();
+        goalImages.set(url,img);
+        if (id!==selected) img.fetchPriority='low';
+        img.onerror=()=>{ if (goalImages.get(url)===img) goalImages.delete(url); };
+        img.src=url;
+        img.decode?.().catch(()=>{});
+    }
+    for (const url of goalImages.keys()) if (!urls.has(url)) goalImages.delete(url);
+}
 function figureStage(topic,unlocked){
     const sparkles=[
         topic.id==='russian' ? [19,21,15] : [22,29,17],
@@ -5,7 +29,7 @@ function figureStage(topic,unlocked){
     ];
     return `<div class="figstage${unlocked?' open':''}" role="img" aria-label="Коллекционная фигурка ${unlocked?'открыта':'закрыта'}">
                 <div class="deckLight"></div>
-                <img alt="" class="${unlocked?'figure':'shade'}" src="assets/figures/${topic.id}${unlocked?'':'-mask'}.webp?v=0.18.49">
+                <img alt="" class="${unlocked?'figure':'shade'}" src="${goalFigureUrl(topic.id,unlocked)}">
                 ${unlocked?'':'<i class="fa-solid fa-lock" aria-hidden="true"></i>'}
                 ${sparkles.map(([x,y,r],j)=>`<em aria-hidden="true" style="left:${x}%;top:${y}%;font-size:${r}px;animation-delay:-${j*.83}s">✦</em>`).join('')}
             </div>`;

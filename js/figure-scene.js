@@ -35,8 +35,11 @@ function drawFigureScene(scene,id,card=null) {
     const colors=[MOON_COL.y,null,{...MOON_COL.ice},MOON_COL.forest,MOON_COL.jungle,MOON_COL.dunes];
     const moon=document.createElement('canvas');
     const source=map===1 ? parkPlanetSprite() : moonBuild(1,114,2,colors[map]);
-    moon.width=source.width;moon.height=source.height;
-    moon.getContext('2d').drawImage(source,0,0);
+    const size=map===1 ? Math.ceil(128*Math.min(3,window.devicePixelRatio || 1)) : source.width;
+    moon.width=moon.height=size;
+    const sky=moon.getContext('2d');
+    sky.imageSmoothingQuality='high';
+    sky.drawImage(source,0,0,size,size);
     moon.className='map-moon';
     scene.prepend(lake);
     scene.append(moon);

@@ -108,8 +108,13 @@ function cityPicture(index, preview=false, mountains=false) {
             r=h*30/370;
             mx=x+.43*h;my=y+.212*h;
         }
-        glow(mx,my,r*2.6,'#FFF5C488');dot(mx,my,r,north?'#D6FFFF':'#FFEBBD');
-        dot(mx-r*.37,my-r*.31,r*.17,'#CCADAF3A');dot(mx+r*.27,my+r*.31,r*.25,'#CCADAF3A');
+        if(CITIES[index].park) {
+            const size=r*228/40;
+            g.drawImage(parkPlanetSprite(),mx-size/2,my-size/2,size,size);
+        } else {
+            glow(mx,my,r*2.6,'#FFF5C488');dot(mx,my,r,north?'#D6FFFF':'#FFEBBD');
+            dot(mx-r*.37,my-r*.31,r*.17,'#CCADAF3A');dot(mx+r*.27,my+r*.31,r*.25,'#CCADAF3A');
+        }
     }
     if(north && (mountains || preview)) {
         rect(0,415,1000,125,'#0F193E');

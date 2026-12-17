@@ -9,6 +9,9 @@ const cabins=[
 ]
 let cache
 const lights=[]
+const pavilions=[37,178,245,321,455,604,701,820,994]
+const reflections=[...pavilions,104].sort((a,b)=>a-b)
+function pavilionScale(x){return x===820?1.32:x===701||x===321?1.16:x===245?.76:.81}
 function layer(g,live,t,left,right,beat=null,boost=false){
 const width=span
  const TAU=2*Math.PI,C=Math.cos,S=Math.sin,P=Math.PI,ink='#120F2A';
@@ -41,6 +44,8 @@ const width=span
 
  const hill=x=>447-82*Math.exp(-(((x-63)/44)**2))+27*S((x-91)/25)+Math.max(0,1-x/38)**2*103+Math.max(0,(x-323)/47)**2*93
  const ride=x=>{
+    // Последний гребень — дуга радиуса 20, касательная к подъёму и спуску.
+    if(x>=309.30548&&x<=340.583)return 479.620402-Math.sqrt(400-(x-322.089648)**2)
     const station=Math.min(1,Math.max(0,1-x/47,(x-320)/50))
     return hill(x)+(517-hill(x))*station*station*(3-2*station)
  }
@@ -48,64 +53,145 @@ const width=span
   lights.length=0
   glow(112,475,190,115,'#6651F8',.36)
  glow(300,439,120,145,'#21D1EF',.18)
+ // Сохраняем раскладку и последовательность случайных чисел для остального берега.
+ const towers=[]
  for(let row=0;row<2;row++)for(let x=0;x<span;){
    const w=Math.min(span-x,10+random()*26),h=38+random()*(row?80:119),y=521-h
-   const color=random()<.6?cyan:violet
-   at(x,y,()=>{
-    // Дальние фасады светлее от дымки, но тоже закрывают луну.
-    const wall=row?grad(0,0,w,h,'#192351','#0A102E'):grad(0,0,w,h,'#1c2856','#202453')
-    path('M0 10L'+(w*.55)+' 0H'+w+'V'+h+'H0Z',wall)
-    box(w*.61,1,w*.39,h,row?'#111033':'#171e44')
-    if(h>66 && w>18){
-       box(w*.61,2,1,h-4,color+'44')
-       for(let j=17;j<h-10;j+=19)box(w*.72,j,w*.2,2,color+'61')
-       line('M1 12L'+(w*.55)+' 2H'+w,'#B6CCFF70',1)
-    }
-    g.globalAlpha=row?.88:.51
-    if(random()<.56){box(w*.7,-15,1,17,'#161D42');circle(w*.7,-15,1.3,pink);glow(w*.7,-15,7,7,pink,.6)}
-    if(h>94)neon('M2 32V11L'+(w*.55)+' 2H'+w,color,.85)
-    for(let k=17;k<h;k+=5)if(random()<.63){
-       box(4,k,w*.42,1.1,color+'70')
-       if(row && k===17 && x>35 && x<span-35 && (x<208 || x>735))lights.push([x+4,y+k,w*.42,color])
-    }
-    if(random()<.4)box(w-4,9,1,h*.68,pink+'99')
-   })
+   const color=random()<.6?cyan:violet,antenna=random()<.56
+   const lit=[]
+   for(let k=17;k<h;k+=5)if(random()<.63)lit.push(k)
+   towers.push({row,x,y,w,h,color,antenna,lit,strip:random()<.4})
    x+=w+random()*3
+ }
+ for(const {row,x,y,w,h,color,antenna,lit,strip} of towers){
+   if(w<3)continue
+   const side=w*.55,front=w-side,slope=.65,rise=side*slope
+   const mid=x+side+front/2
+   // У близких по высоте крыш оставляем вывеску переднего здания.
+   const clear=row||!towers.some(b=>b.row&&mid>b.x-5&&mid<b.x+b.w+5&&y>=b.y-17)
+   const rng=cityRng(Math.floor(x*700+37))
+   at(x,y,()=>{
+     const wall=row?grad(0,0,w,h,'#192351','#0A102E'):grad(0,0,w,h,'#1c2856','#202453')
+     const shape='M0 '+rise+'L'+side+' 0H'+w+'V'+h+'H0Z'
+     path(shape,wall)
+     // Верхняя грань ловит свет вывески, низ — свет фонарей на набережной.
+     const glass=row?'#111033':'#171e44'
+     box(side,0,front,h,grad(0,0,0,h,[0,color+(row?'60':'36')],[.04,glass],[.72,glass],[1,row?'#273460':'#202453']))
+     if(row){
+       const spill=clear&&h>73&&w>16?color:violet
+       g.save()
+       g.beginPath();g.rect(side,0,front,h);g.clip()
+       glow(side+front/2,0,front,17,spill,.37)
+       glow(side+front*.32,h-5,front*1.25,32,x%40<20?cyan:pink,.28)
+       g.restore()
+     }
+     // Обе сетки этажей начинаются на общем ребре. Боковая параллельна крыше.
+     function windows(width,slanted){
+       const cols=Math.max(1,Math.floor((width-1)/3.7))
+       const step=width/(cols+1),pane=Math.min(2.1,step*.63)
+       g.save()
+       if(slanted)g.transform(1,-slope,0,1,0,rise)
+       else g.translate(side,0)
+       if(slanted)box(1,4,width-2,h,grad(0,4,0,h,'#5395f83b','#2e437829','#0e193a'))
+       // Полоса и окна каждого этажа используют одну ось и один шаг.
+       const inset=step-pane/2
+       const bandWidth=width-2*inset
+       for(let j=6;j<h-2;j+=5){
+         const accent=slanted&&lit.includes(j+1)
+         const trim=slanted&&row&&h>68&&j===26
+         box(inset,j-.5,bandWidth,.75,trim?color+'76':accent?color+'40':'#091334')
+         for(let u=1;u<=cols;u++){
+           const c=rng()
+           box(inset+step*(u-1),j+1.25,pane,2.25,c>.89?'#ffbb8b99':c>.67?color+'77':'#11204b')
+         }
+       }
+       if(slanted&&row&&lit.includes(17)&&x>35&&x<span-35&&(x<208||x>735))
+         lights.push([x+inset,y+15.5+(side-inset)*slope,bandWidth,color,slope])
+       g.restore()
+     }
+     cut(shape,()=>{windows(side,true);windows(front,false)})
+     box(side-.4,2,.8,h-3,color+'44')
+     const roof='M1 '+(1+(side-1)*slope)+'L'+side+' 1H'+w
+     if(h>66&&w>18)line(roof,'#B6CCFF70',1)
+     if(clear&&h>73&&w>16){
+       rect(side+1,-4,front-2,5,1,'#14193e','#5275ae',.6)
+       box(side+2,-3,front-4,1,color+'90')
+     }
+     g.globalAlpha=row?.88:.51
+     if(clear&&antenna){
+       const end=h>73&&w>16?-4:0
+       box(mid-x-.5,-15,1,15+end,'#474467')
+       circle(mid-x,-15,1.3,pink);glow(mid-x,-15,7,7,pink,.6)
+     }
+     if(h>94)neon('M1 32V'+(1+(side-1)*slope)+'L'+side+' 1H'+w,color,.85)
+     if(strip)box(w-1.35,9,.85,h*.68,pink+'99')
+   })
  }
 
  at(312,0,()=>{
   for(let x=0;x<361;x+=12){
     const y=ride(x)
     line('M'+x+' '+y+'V524L'+(x+12)+' '+(ride(x+12)+7),'#372345',1.55)
+    // Узкий рефлекс на кромке, обращённой к ближайшему фасаду.
+    const building=towers.find(b=>b.row&&b.x+b.w>=312+x)
+    if(!building)continue
+    const edge=building.x+building.w/2<312+x?x-.76:x+.32
+    const top=Math.max(y+5,building.y-6)
+    if(top<510){
+      const tint=building.color
+      box(edge,top,.44,524-top,grad(0,top,0,524,
+        [0,tint+'00'],[.17,tint+'69'],[.52,tint+'18'],[.87,pink+'5c'],[1,pink+'00']))
+    }
  }
- for(let [dy,col,w] of [[5,'#352346',5],[1,'#31203E',2],[0,'#4EDBFF',1.16]]){
+ for(let [dy,col,w] of [[5,'#352346',5],[1,'#31203E',2],[0,'#5395B9',1.08]]){
    g.beginPath();for(let x=0;x<370;x+=2)g.lineTo(x,ride(x)+dy)
    g.strokeStyle=col;g.lineWidth=w;g.stroke()
  }
- for(let x=0;x<373;x+=13)circle(x,ride(x)+2,1.08,'#FA93DF')
-
-   for(let x=0;x<360;x+=24)neon('M'+x+' '+(ride(x)+8)+'l12 22',violet,.7)
+ for(let x=0;x<373;x+=13)circle(x,ride(x)+2,1.08,'#BC76B4')
 
  })
-  for(let x of [37,178,265,321,455,604,701,820,994])at(x,521,()=>{
-    rect(-32,-26,64,28,2,'#100F2E')
-    path('M-39 -25Q-23 -29 -14 -44H14Q24 -30 39 -25Z','#1C1B47')
-    neon('M-38 -25Q-20 -29 -14 -44H14Q20 -29 38 -25',violet,1)
+ for(const x of pavilions)at(x,521,()=>{
+    rect(-32,-26,64,28,2,grad(0,-25,0,1,'#293654','#151233','#12132F','#302044'))
+    const roof='M-38 -25Q-21 -29 -14 -44H14Q21 -29 38 -25Z'
+    path(roof,grad(0,-44,0,-25,'#363263','#191940','#222455'))
+    for(let n=-12;n<=12;n+=4){
+       line('M'+n+' -43Q'+(n*1.35)+' -33 '+(n*2.35)+' -26','#57548a',.7)
+    }
+    neon('M-38 -25Q-21 -29 -14 -44H14Q21 -29 38 -25',violet,1)
     neon('M-37 -24H37',cyan,1.3)
-    for(let z=-26;z<30;z+=8)rect(z,-19,4,12,1,z%3?pink:'#FFB673')
- },x===820?1.32:x===701||x===321?1.16:.81)
-  box(0,522,span,19,'#18182E')
+    rect(-15,-45,30,2,1,'#8e7ae2')
+    box(-31,-22,62,1,'#5478a1')
+    glow(0,-20,38,7,cyan,.17)
+    for(let z=-24;z<=24;z+=8){
+       const warm=(z+8)%24===0
+       const light=warm?'#FFB673':pink
+       glow(z,-12,8,13,light,.28)
+       rect(z-2,-19,4,12,1,grad(0,-19,0,-7,warm?'#ffda93':'#ff9bce',light,warm?'#cd7053':'#b24186'))
+       box(z-2,-14,4,.65,'#31164299')
+    }
+    glow(0,0,32,8,'#ffb068',.16)
+ },pavilionScale(x))
+    box(0,522,span,19,'#18182E')
+    box(0,524,span,1,'#70528c')
+    for(let a=1;a<span;a+=24){
+     rect(a,526,22,6,1,'#10132e','#35355e',.7)
+     box(a+3,527,16,.8,'#558bb399')
+     if(a%48===1){glow(a,524,19,6,'#fe955e',.44);box(a-2,523,4,1.6,'#ffd7af')}
+    }
  for(let x=0;x<span;x+=10){
-    let h=8+random()*8
-    box(x,524-h,1.4,h,'#302038')
-    bulbs([[x,524-h,1.3]],x%40?cyan:pink)
+    const nearby=pavilions.find(center=>Math.abs(center-x)<32*pavilionScale(center))
+    const h=Math.min(8+random()*8,nearby?1+7*pavilionScale(nearby):16)
+    box(x-.55,524-h,1.1,h,'#302038')
+    const lamp=x%40?cyan:pink
+    glow(x,524-h,7,13,lamp,nearby?.15:.21)
+    bulbs([[x,524-h,nearby?1:1.3]],lamp)
  }
  box(0,533,span,260,grad(0,533,0,719,'#252458','#171834','#080B22'))
  for(let j=0;j<570;j++){
    const x=random()*width,y=random()*123
    box(x,y+534,2+random()*12,.64,'#BD91B422')
  }
- for(const x of [37,104,178,265,321,455,604,701,820,994]){
+ for(const x of reflections){
     const f=x===178||x===455||x===820?pink:cyan
     glow(x,551,23,53,f,.1)
     for(let j=0;j<72;j++){
@@ -116,10 +202,11 @@ const width=span
  }
 
  }else if(live===true){
- for(const [x,y,w,col] of lights){
+ for(const [x,y,w,col,slope] of lights){
     const pulse=Math.max(0,S(t*.9+x))**12
     if(pulse>.02 && x<right && x+w>left){
-       g.globalAlpha=pulse*.52;box(x,y,w,1.1,col);g.globalAlpha=1
+       if(pavilions.some(cx=>y>=521-46*pavilionScale(cx)&&Math.abs(x+w/2-cx)<39*pavilionScale(cx)+w/2))continue
+       g.save();g.globalAlpha=pulse*.48;g.transform(1,-slope,0,1,x,y);box(0,0,w,.75,col);g.restore()
     }
  }
  if(left<211&&right>0){
@@ -255,19 +342,36 @@ const width=span
    if(!train.length)return
    // Вагоны проходят за контурами станций, включая скаты и карниз.
    cut('M-15 300H385V469H372Q362 486 343 492H351V531H47V492H55Q35 486 25 469H-15Z',()=>{
-    line('M'+train.map(x=>x+' '+ride(x)).join('L'),'#E09ADB',2.3)
+    line('M'+train.map(x=>x+' '+ride(x)).join('L'),'#996FAD',2)
    for(let x of train)at(x,ride(x),()=>{
 
-     for(let q of [-4,4])circle(q,-.6,1.8,'#2E1938',cyan,.7)
+     for(let q of [-4,4])circle(q,-.6,1.8,'#2E1938','#5499BD',.7)
      g.translate(0,-6)
-     rect(-7,-8,14,12,4,'#29153F','#FF8CBE',1)
-     rect(-5,-6,10,5,2,'#83EDFF');neon('M-6 2H6',pink,1.7)
+     rect(-7,-8,14,12,4,'#26193F','#BD699B',1)
+     glow(0,-3,14,10,cyan,.39)
+     rect(-5,-6,10,5,2,'#79CDE0')
+     line('M-3 -5H3','#B3F5FF',.75)
+     glow(0,2,13,7,pink,.39)
+     neon('M-6 2H6','#C25A9A',1.4)
    },.86,.86,Math.atan((ride(x+1)-ride(x-1))/2))
 
-     glow(train[0],ride(train[0])-8,34,14,pink,.24)
+     glow(train[0],ride(train[0])-8,34,14,pink,.16)
    })
+   // Отражение окна и нижней подсветки дробится на ряби. Под крышей станции оно гаснет.
+   for(const x of train){
+     const y=ride(x),visible=Math.max(0,Math.min(1,(499-y)/22))
+     if(!visible)continue
+     const angle=Math.atan((ride(x+1)-ride(x-1))/2)
+     const cx=x+8*S(angle),cy=533+(533-y+8*C(angle))*.58
+     for(let j=-5;j<=6;j++){
+       const phase=(cy+j*2)*.76+t*3
+       const width=8+4*C(phase*.63+x*.1)
+       g.globalAlpha=visible*(1-Math.abs(j)/7)*(.36+.09*S(phase))
+       box(cx-width/2+4*S(phase*.74+x*.08),cy+j*2,width,1.25,j<0?pink:cyan)
+     }
+   }
  })
- for(const x of [37,104,178,265,321,455,604,701,820,994]){
+ for(const x of reflections){
    if(x<left-22||x>right+22)continue
    for(let j=0;j<15;j++){
      let u=(j/15+t*.12+x*.019)%1

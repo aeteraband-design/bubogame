@@ -305,12 +305,13 @@
     //  АДМИНКА  — только настройки админки к стандартным;
     //  ВСЁ      — и то и другое, и выход из профиля: снова регистрация, как при первом запуске.
     function admResetProgress() {
-        route = freshRoute(); collected = topicFlight(); applyCityTopics();
+        route = freshRoute(); collected = topicFlight();
         try { resetEntireGame({ attempts: MAX_ATTEMPTS }); playDay = todayKey(); zeroDay = ''; } catch (er) {}
         try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку
         try { if (typeof coinsSet === 'function') coinsSet(0); } catch (er) {}
         try { [FIGURE_PREVIEW_KEY, 'bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
+        applyCityTopics();
         try { if (typeof quizMenuBadge === 'function') quizMenuBadge(); } catch (er) {}
         try { if (typeof profResetProgress === 'function') profResetProgress(); } catch (er) {}   // уровень совы, навыки, статистика и запас — с нуля
         try { if (typeof quizResetSeen === 'function') quizResetSeen(); } catch (er) {}
@@ -368,6 +369,7 @@
         } else if (b.dataset.g === 'figures') {
             if (gameActive || tutorialSession || b.disabled) return;
             try { BuboStorage.setItem(FIGURE_PREVIEW_KEY, '1'); } catch {}
+            prepareGoalFigures();
             body.querySelector('.adm-figure-error').hidden = previewAllFigures();
         } else if (b.dataset.g === 'lvl') profAdminLevel();
         else if (b.dataset.g === 'coins') { coinsAdd(1000); pfPlateCoins(); }
