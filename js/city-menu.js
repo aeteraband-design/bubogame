@@ -52,7 +52,7 @@ topicChoices.addEventListener('click',e=>{
 function renderTopicChoices(c) {
     const month=goldMonth();
     document.querySelector('#monthBtn b').textContent=goldMaps(month)+'/'+CITIES.length;
-    const key=[route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].best)].join('|');
+    const key=[FLIGHT_GOAL,route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].best)].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
     topicChoices.innerHTML=c.topics.map(id=>{
@@ -73,7 +73,7 @@ function syncCityMenu() {
     const c=CITIES[route.current], count=getTotalCollectedThemes();
     renderTopicChoices(c);
     const status=route.pending ? (route.prize?'К призу':'Рулетка') : '';
-    const key=[route.current,status].join('|');
+    const key=[FLIGHT_GOAL,route.current,status].join('|');
     if(cityButton.dataset.route!==key) {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);

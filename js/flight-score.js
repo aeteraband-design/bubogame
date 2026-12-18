@@ -1,7 +1,8 @@
 // Очки за прохождение одной темы. Дневной счёт, опыт и кошелёк живут отдельно.
-const FLIGHT_GOAL = (typeof BuboStorage !== 'undefined' && BuboStorage.goal) || 100;
-const FIND_AT = Math.round(FLIGHT_GOAL * .9);
-const ROUND_ENDS = [0,12,25,39,53,68,84,100].map(n => Math.round(n * FLIGHT_GOAL / 100));
+let FLIGHT_GOAL = (typeof BuboStorage !== 'undefined' && BuboStorage.initialGoal) || 100;
+let FIND_AT = Math.round(FLIGHT_GOAL * .9);
+const tourEnds = goal => [0,12,25,39,53,68,84,100].map(n => Math.round(n * goal / 100));
+let ROUND_ENDS = tourEnds(FLIGHT_GOAL);
 const ROUND_GOAL = ROUND_ENDS.length-1, QUIZ_REWARD = 20;
 function roundAt(n) {
     for(let i=1;i<=ROUND_GOAL;i++) if(n<ROUND_ENDS[i])return i-1;
@@ -16,7 +17,7 @@ function migrate77(n) {
 }
 function flightComplete(f) { return f.question === FLIGHT_GOAL; }
 function flightShare(f) { return f.question / FLIGHT_GOAL; }
-const FlightScore = (() => {
+function createFlightScore() {
     const prices = [25, 17, 26], limit = 12, unit = FLIGHT_GOAL;
     const baseMax = FLIGHT_GOAL * prices.reduce((a,b)=>a+b), bonusMax = limit * unit;
     const max = baseMax + bonusMax;
@@ -139,4 +140,13 @@ const FlightScore = (() => {
         s.afterShazam=false;
     }
     return {restore,result,city,current,event,question,miss,hit,gate,stars,thresholds,max,baseMax,bonusMax};
-})();
+}
+// Перестраиваем пороги звёзд и стоимость бонусов вместе с длиной дистанции.
+let FlightScore = createFlightScore();
+function setFlightDistance(goal) {
+    FLIGHT_GOAL = goal;
+    FIND_AT = Math.round(goal * .9);
+    ROUND_ENDS = tourEnds(goal);
+    FlightScore = createFlightScore();
+    CATEGORIES.question.count = TOTAL_THEMES = goal;
+}

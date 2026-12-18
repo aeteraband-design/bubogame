@@ -726,6 +726,7 @@ function snapProgressVisuals() {
 }
 
 function resetTopicRun(flight) {
+    delete flight.goalOrigin;
     delete flight.medalRun;
     delete flight.relicLuck;
     Object.assign(flight, {question:0, mushroomCount:0, nextMushroom:5, fireworksTour:0, run:3, points:FlightScore.restore(), hazard:null, coins:Array(ROUND_GOAL).fill(0)});

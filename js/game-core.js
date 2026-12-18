@@ -493,7 +493,7 @@ const CATEGORIES = {
 };
 CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
-const TOTAL_THEMES = FLIGHT_GOAL;
+let TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
     const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров и собери ' + FLIGHT_GOAL + ' знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
     const el=document.getElementById('rulesGoalText');
@@ -593,7 +593,7 @@ const StorageManager = {
                 if (this.userId) {
                     const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v5');
                     const snap = await getDoc(progressRef);
-                    if (snap.exists()) {
+                    if (snap.exists() && FLIGHT_GOAL === 100) {
                         const data = snap.data();
                         attempts = typeof data.attempts === 'number' ? Math.max(0, Math.min(99, data.attempts)) : attempts;
                         score = typeof data.score === 'number' ? data.score : score;
@@ -645,10 +645,11 @@ const StorageManager = {
         return this.saveRemote();
     },
     async saveRemote() {
-        if (!this.db || !this.userId) return;
+        if (FLIGHT_GOAL !== 100 || !this.db || !this.userId) return;
         try {
             const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
             const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v5');
+            if (FLIGHT_GOAL !== 100) return;
             await setDoc(progressRef, {
                 attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),

@@ -4,7 +4,7 @@ const BuboStorage = (() => {
     if (tutorialSession) {
         const values = new Map(tutorialSession.preferences);
         return Object.freeze({
-            activeVkId: '', goal: tutorialSession.goal,
+            activeVkId: '', initialGoal: tutorialSession.goal,
             getItem(key) { return values.get(key) ?? null; },
             setItem(key, value) { values.set(key, String(value)); },
             removeItem(key) { values.delete(key); }
@@ -71,32 +71,17 @@ const BuboStorage = (() => {
         'bubo_quiz_collection', 'bubo_quiz_seen', 'bubo_quiz_mix', 'bubo_quiz_lvl',
         'bubo_quiz_prog', 'bubo_quiz_sub', 'bubo_quiz_theme', 'bubo_quiz_lv5'
     ]);
-    // Короткие тесты не перезаписывают обычную кампанию или друг друга.
-    const goalKey = localPrefix + campaign + 'adminGoal';
-    const validGoal = n => Number.isInteger(n) && n >= 10 && n <= 100 && n % 10 === 0;
-    let goal = 100;
+    // Дистанция хранится вместе с маршрутом. Старые trial-слоты не трогаем.
+    const localKey = key => localPrefix + (campaignKeys.has(key) ? campaign : '') + key;
+    let initialGoal = 100;
     try {
-        const n = Number(localStorage.getItem(goalKey));
-        if (validGoal(n)) goal = n;
+        const n = JSON.parse(localStorage.getItem(localKey('bubo_owl_flight_progress_v4')))?.route?.flightGoal;
+        if (Number.isInteger(n) && n >= 10 && n <= 100 && n % 10 === 0) initialGoal = n;
     } catch {}
-    const slot = n => localPrefix + campaign + (n === 100 ? '' : 'trial' + n + ':');
-    const localKey = key => (campaignKeys.has(key) ? slot(goal) : localPrefix) + key;
-    function switchGoal(n) {
-        if (!validGoal(n)) throw new RangeError('flight goal');
-        if (n !== 100 && localStorage.getItem(slot(n)+'bubo_profile') === null) {
-            const profile = readProfile(localPrefix);
-            if (!profile) throw new Error('profile');
-            const progress = 'bubo_owl_flight_progress_v4';
-            const settings = JSON.parse(localStorage.getItem(localKey(progress)) || '{}')?.settings;
-            localStorage.setItem(slot(n)+progress, JSON.stringify({settings}));
-            localStorage.setItem(slot(n)+'bubo_profile',profile);
-        }
-        localStorage.setItem(goalKey,String(n));
-    }
 
     return Object.freeze({
-        activeVkId, goal, switchGoal,
-        getItem(key) { return key === 'bubo_profile' && goal === 100 ? readProfile(localPrefix) : localStorage.getItem(localKey(key)); },
+        activeVkId, initialGoal,
+        getItem(key) { return key === 'bubo_profile' ? readProfile(localPrefix) : localStorage.getItem(localKey(key)); },
         setItem(key, value) { localStorage.setItem(localKey(key), value); },
         removeItem(key) {
             if (key === 'bubo_profile') localStorage.setItem(localKey(key), 'null');

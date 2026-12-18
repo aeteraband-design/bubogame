@@ -143,12 +143,12 @@
 #adminModal #admBody .adq-btn[data-confirm]{background:#962448}
 @media(max-width:365px){#adminModal #admBody .adq-opts{grid-template-columns:1fr}#adminModal .adq-filt select{font-size:10px}}
 
-#adminModal .adm-actions :is(.adm-goal,.adm-goal-info,[data-g=goal]){grid-column:1/-1}
-#adminModal .adm-goal{font:800 13px/1.2 Onest,sans-serif;color:white}
+#adminModal .adm-actions :is(.adm-goal,.adm-goal-info){grid-column:1/-1}
+#adminModal .adm-goal{padding-right:7px;font:800 13px/1.2 Onest,sans-serif;color:white}
 #adminModal .adm-goal i{color:#55cfff;font-size:18px}
-#adminModal .adm-goal select{margin-left:auto;background:#361460;border:1px solid #875bd1;border-radius:10px;color:white;font:900 15px Onest,sans-serif;padding:6px 9px}
+#adminModal .adm-goal select{appearance:none;cursor:pointer;margin-left:auto;min-width:76px;text-align:center;text-align-last:center;background:#361460 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 11px center / 12px 12px no-repeat;border:1px solid #875bd1;border-radius:10px;color:white;font:900 15px Onest,sans-serif;padding:6px 26px 6px 8px;height:36px}
 #adminModal .adm-goal-info{font:600 12px/1.35 Onest,sans-serif;color:#d3caeb;padding:0 5px 4px}
-#adminModal .adm-actions [data-g=goal][hidden]{display:none}
+
 #adminModal .adm-note { margin: 10px 4px; font-size: 13px; line-height: 1.45; color: #d3caeb; }
 
 #adminModal .adm-prev{height:clamp(142px,26dvh,240px)}
@@ -159,6 +159,7 @@
 @media(max-height:700px){
     #adminModal #admBody:has([data-g=figures]){gap:5px}
     #adminModal #admBody:has([data-g=figures]) .adm-row{padding-block:5px}
+    #adminModal #admBody:has([data-g=figures]) .adm-goal{padding-right:5px}
     #adminModal .adm-stats{padding-block:6px}
     #adminModal .adm-actions{row-gap:5px}
     #adminModal .adm-chk{padding-block:6px}

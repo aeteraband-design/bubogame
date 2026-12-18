@@ -47,6 +47,45 @@ function topicFlight(i=route.current) { return route.flights[selectedTopic(i)]; 
 function topicAvailable(id) { return id==='all' || route.previousTopics.includes(id) || route.flights[id]?.wins>0; }
 function saveRoute() { return route; }
 
+// При смене цели не выдаём финиш за округление и не списываем попытки.
+// Сохраняем исходную дробь для обратного переключения без потери знаков.
+function changeFlightGoal(goal) {
+    if (goal === FLIGHT_GOAL) return true;
+    if (tutorialSession || !Number.isInteger(goal) || goal < 10 || goal > 100 || goal % 10) return false;
+    const old = FLIGHT_GOAL;
+    const prev = route.flights;
+    const next = structuredClone(prev);
+    for (const f of Object.values(next)) {
+        const scale = (n,from,to) => n===from ? to : Math.min(to-1,Math.round(n*to/from));
+        const values = [f.question,f.points.peak,f.points.first,f.points.clean,f.points.previous,f.bestScore];
+        const ref = f.goalOrigin;
+        const origin = ref && ref.values.every((v,i)=>scale(v,ref.goal*(i===5?80:1),old*(i===5?80:1))===values[i])
+            ? ref : {goal:old,values};
+        f.goalOrigin=origin;
+        [f.question,f.points.peak,f.points.first,f.points.clean,f.points.previous,f.bestScore] =
+            origin.values.map((n,i)=>scale(n,origin.goal*(i===5?80:1),goal*(i===5?80:1)));
+        f.hazard=null;
+    }
+    function apply(n,flights) {
+        setFlightDistance(n);
+        route.flightGoal=n;
+        route.flights=flights;
+        collected=topicFlight();
+    }
+    apply(goal,next);
+    if (!StorageManager.saveLocal()) {
+        apply(old,prev);
+        return false;
+    }
+    crystalPending=false;
+    lastKnownDiffIdx=getDifficultyIndex();
+    buildDiffBars();
+    applyCityTopics();
+    snapProgressVisuals();
+    updateHUDAll();
+    return true;
+}
+
 const OLD_TOPICS = [
     ['music','memes','kino','series','cartoons','games'],
     ['history','geo','lit','art','sport','food'],
@@ -168,6 +207,10 @@ function loadRoute(data) {
                 for(const key of ['first','clean','previous']) points[key]=migrate77(points[key]);
             }
             next.points=FlightScore.restore(points,next.question);
+            const ref=f.goalOrigin;
+            if (current && ref && Number.isInteger(ref.goal) && ref.goal>=10 && ref.goal<=100 && ref.goal%10===0 &&
+                Array.isArray(ref.values) && ref.values.length===6 &&
+                ref.values.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=ref.goal*(i===5?80:1))) next.goalOrigin=ref;
             next.bestScore=next.wins ? Math.min(FlightScore.max,Math.max(0,f.bestScore|0)) : 0;
             next.best=Math.max(FlightScore.stars(next.bestScore,false),Math.min(3,f.best|0));
             next.newOutfit=!!(prev.pending && f.newOutfit);

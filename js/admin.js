@@ -209,8 +209,7 @@
                         ${Array.from({length:10},(_,i)=>(i+1)*10).map(n=>`<option ${n===FLIGHT_GOAL?'selected':''}>${n}</option>`).join('')}
                     </select>
                 </label>
-                <div class="adm-goal-info">Для каждой цели свой прогресс. Выбери 100, чтобы вернуться в обычную игру.</div>
-                <button type="button" data-g="goal" hidden>Применить и перезапустить</button>
+                <div class="adm-goal-info" role="status">Для всех тем. Стандартная цель — 100 вопросов.</div>
                 <button type="button" data-g="maps" aria-live="polite">
                     <i class="fa-solid fa-map"></i><span></span><b></b>
                 </button>
@@ -235,7 +234,12 @@
         tabsEl.closest('.adm-panel').scrollTop = 0;
     }
     body.addEventListener('change', e => {
-        if (e.target.id==='admGoal') body.querySelector('[data-g=goal]').hidden = +e.target.value===FLIGHT_GOAL;
+        if (e.target.id!=='admGoal' || BuboStorage.getItem(AUTH)!=='1') return;
+        const saved=changeFlightGoal(Number(e.target.value));
+        e.target.value=String(FLIGHT_GOAL);
+        body.querySelector('.adm-goal-info').textContent=saved
+            ? 'Для всех тем. Стандартная цель — 100 вопросов.'
+            : 'Не удалось сохранить цель. Проверь свободное место.';
     });
     function renderStats() {
         const maps = body.querySelector('[data-g="maps"]');
@@ -330,7 +334,12 @@
         try { rouletteSpins = 0; if (typeof rwUpdateUI === 'function') rwUpdateUI(); } catch (er) {}
         try { StorageManager.save(); updateHUDAll(); updateMenuVisibility(); renderStats(); } catch (er) {}
     }
-    function admResetCfg() { try { window.applyAdminConfig(ADMIN_DEFAULTS); renderBody(); } catch (er) {} }
+    function admResetCfg() {
+        if (!changeFlightGoal(100)) return false;
+        window.applyAdminConfig(ADMIN_DEFAULTS);
+        renderBody();
+        return true;
+    }
     function admTwoTap(id, label, run) {
         const b = $(id); if (!b) return; let sure = false, t = 0;
         b.dataset.label = label;
@@ -339,7 +348,11 @@
             const lbl = b.querySelector('span');
             if (!sure || !b.classList.contains('sure')) { sure = true; b.classList.add('sure'); lbl.textContent = 'ТОЧНО?'; clearTimeout(t); t = setTimeout(() => { sure = false; b.classList.remove('sure'); lbl.textContent = label; }, 3000); return; }
             sure = false; clearTimeout(t); b.classList.remove('sure');
-            run();
+            if (run()===false) {
+                lbl.textContent='ОШИБКА';
+                setTimeout(()=>{lbl.textContent=label},1500);
+                return;
+            }
             renderStats();
             lbl.textContent = 'ГОТОВО'; setTimeout(() => { if (lbl.textContent === 'ГОТОВО') lbl.textContent = label; admResetSync(); }, 1500);
             admResetSync();
@@ -348,7 +361,8 @@
     admTwoTap('admAttBtn', 'ПРОГРЕСС', admResetProgress);
     admTwoTap('admCfgBtn', 'НАСТРОЙКИ', admResetCfg);
     admTwoTap('admAllBtn', 'ВСЁ', () => {
-        admResetCfg(); admResetProgress();
+        if (!admResetCfg()) return false;
+        admResetProgress();
         try { if (typeof profResetAll === 'function') profResetAll(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_inv_side'); } catch (er) {}
         // окно админки закрываем — сразу регистрация, как при первом запуске
@@ -370,16 +384,6 @@
     body.addEventListener('click', (e) => {
         const b = e.target.closest('[data-g]'); if (!b || tab !== 'game') return;
         if (BuboStorage.getItem(AUTH) !== '1') return;
-        if (b.dataset.g === 'goal') {
-            try {
-                if (!StorageManager.saveLocal()) throw new Error('save');
-                BuboStorage.switchGoal(+$('admGoal').value);
-                location.reload();
-            } catch {
-                body.querySelector('.adm-goal-info').textContent='Не удалось сохранить игру. Проверь свободное место.';
-            }
-            return;
-        }
         if (b.dataset.g === 'maps') {
             if (gameActive || tutorialSession || route.unlocked >= CITIES.length - 1) return;
             const previous = route.unlocked;
