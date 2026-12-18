@@ -150,6 +150,46 @@ const width=span
  for(let x=0;x<373;x+=13)circle(x,ride(x)+2,1.08,'#BC76B4')
 
  })
+ // Низкие декоративные кроны между станциями и за фонарями.
+ function tree(x,h,kind){
+   const rnd=cityRng(x*71)
+   const leaf=kind?'#50447e':'#254d70',rim=kind?'#cd88dc':'#68c4d5'
+   const scale=(h>30?h*.9:h*.97)/32
+   const spread=.92+.22*rnd(),lean=rnd()*4-2
+   at(x,522,()=>{
+     path('M-1.6 0Q-1 -8 -2 -17L1 -24Q0 -11 1.5 0Z','#17132d')
+     const lobes=[[-6,-15-rnd()*4,5+rnd()*2],[6,-16-rnd()*5,5+rnd()*2],[lean,-24,6.7+rnd()*1.8],[-1,-18,6]]
+     for(const [a,b,size] of lobes){
+       const fill=grad(0,b-size,0,b+size,leaf,kind?'#342955':'#1c3551','#10162f')
+       circle(a,b,size*.89,fill)
+       for(let j=0;j<14;j++){
+         const angle=j*TAU/14,rad=size*(.55+.28*rnd())
+         const u=a+C(angle)*rad,v=b+S(angle)*rad*.95,r=size*(.23+rnd()*.23)
+         circle(u,v,r,fill)
+         if(j>6){
+           for(let k=0;k<3;k++)oval(u+rnd()*r-r/2,v-r*.68+rnd(),.48+rnd()*.6,.38,rim+(k?'4c':'77'),null,0,angle-.5)
+         }
+       }
+     }
+     line('M0 0Q-1 -10 1 -21M0 -12Q-5 -14 -7 -19M0 -9Q6 -12 7 -16','#141932',1.25)
+     line('M.5 -1L0 -10L5 -14M0 -13L-5 -16',kind?'#705485':'#40537a',.6)
+     for(let q=0;q<35;q++){
+        const a=rnd()*TAU,r=Math.sqrt(rnd())
+        const u=C(a)*10*r,v=S(a)*8*r-21
+        oval(u,v,.4+rnd()*.65,.35,rnd()>.72?rim+'77':leaf+'be',null,0,a)
+     }
+     glow(-4,-12,9,7,cyan,.16)
+     glow(5,-11,8,7,pink,.13)
+   },(rnd()>.5?1:-1)*scale*spread,scale)
+ }
+ const hedge=cityRng(440)
+ for(let x=2;x<span-3;x+=2.6){
+    if(pavilions.some(cx=>Math.abs(x-cx)<31*pavilionScale(cx)))continue
+    const h=5+hedge()*3+1.6*S(x*.31)
+    oval(x,522-h*.36,4.2,h*.75,grad(0,522-h,0,522,'#24435d','#10162f','#121329'))
+    oval(x,522-h,1.1,.5,'#58bdcb66',null,0,-.4)
+ }
+ for(const [x,h,k] of [[12,23,0],[69,26,0],[82,19,1],[128,23,0],[144,28,1],[213,25,0],[275,20,1],[284,32,0],[367,31,0],[380,19,1],[408,26,0],[420,33,1],[489,23,0],[503,34,0],[519,22,1],[543,27,0],[562,34,1],[573,20,0],[635,26,0],[651,34,1],[661,21,0],[746,24,1],[760,35,0],[772,21,0],[871,26,0],[887,36,0],[902,22,1],[919,27,0],[937,19,0],[948,31,1],[963,22,0],[1028,29,0],[1043,36,1],[1057,23,0],[1070,19,0]])tree(x,h,k)
  for(const x of pavilions)at(x,521,()=>{
     rect(-32,-26,64,28,2,grad(0,-25,0,1,'#293654','#151233','#12132F','#302044'))
     const roof='M-38 -25Q-21 -29 -14 -44H14Q21 -29 38 -25Z'
