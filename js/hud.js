@@ -1212,6 +1212,13 @@ function availableSpecials(lv) {
         { t: 'shield', since: frame - lastShieldSpawnTime, gap: sec(pickLv([30,32,34,36,38,40,42])), p: 0.1125 }
     ];
 }
+// Берём только угощения текущей карты с обычными ограничениями повторов.
+// Пустынное пиво выбирает desertDrink при создании предмета.
+function energyTreat() {
+    const pool=['drink','mocktail','icecream'].filter(pickupAllowed);
+    return pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
+}
+
 // Сначала разрешаем событию карты занять свободный проём.
 // Остаток заполняем только доступными предметами, не перезаписывая уже выбранные.
 function fillFlightGap() {
@@ -1257,7 +1264,14 @@ function rollPipeItemType(empty,feathersOnly=false) {
     const seconds=FLIGHT_PIPE_STEP/(60*speed);
     questionClock+=seconds;
     relicClock+=seconds;
-    if (empty) return null;
+    if (empty) {
+        // Чаще заполняем вторую паузу. После семи значков оставляем передышку.
+        const recent=pickupHistory.recent;
+        const mandatory=recent.length>=7 && recent.slice(0,7).every(Boolean);
+        if (!mandatory && !feathersOnly && infiniteStaminaTime<=0 && stamina<60 &&
+            Math.random()<(recent[0]===null ? .55 : .25)) return energyTreat();
+        return null;
+    }
     const rate = staminaDrainMult() * (60*.0462*(window.skStamMul ? skStamMul() : 1)
         + 2*.399*(1 + .5*currentFreezeFactor + .5*currentOvereatFactor));
     const remaining = stamina / rate;
@@ -1274,7 +1288,14 @@ function rollPipeItemType(empty,feathersOnly=false) {
         // При почти пустой шкале к моменту встречи чаще попадается волшебное перо.
         const magicChance = margin*rate<=10 ? .34 : .055;
         if (pickupAllowed('infinite') && Math.random()<magicChance) return 'infinite';
-        // При нехватке сил обычное перо может повториться.
+        // Под струёй остаются только летящие предметы. В обычном проёме
+        // по мере расхода сил всё чаще чередуем перо с местными угощениями.
+        if (feathersOnly) return pickupAllowed('stamina') ? 'stamina' : null;
+        const variety=.45*Math.max(0,1-stamina/40);
+        if (!pickupAllowed('stamina') || (variety>0 && Math.random()<variety)) {
+            const treat=energyTreat();
+            if (treat) return treat;
+        }
         return 'stamina';
     }
     if (feathersOnly) {
