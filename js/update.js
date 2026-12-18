@@ -482,10 +482,11 @@ function update() {
             } else if (it.type === 'heart') {
                 AudioFX.playStarCollect();
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
+                const beforeHeart = lives;
                 lives = Math.min(maxLives, Math.round((lives + 1.0) * 10) / 10);
                 updateLivesHUD(); StorageManager.save();
                 // при прокачке максимума маленькой подсказки нет — только крупное уведомление внизу
-                it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : '+1.0 Жизнь', color: '#EF4444', icon: 'fa-heart' };
+                it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : lifeChangeText(lives - beforeHeart), color: '#EF4444', icon: 'fa-heart' };
             } else if (CATEGORIES[it.type]?.portion) {
                 collectMeal(it);
             } else if (it.type === 'shield') {
@@ -825,7 +826,7 @@ function collectMeal(it) {
         const before=stamina;
         stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
         updateStaminaHUD();
-        const gain=it.thrown?Math.round(stamina-before):20;
+        const gain=Math.round(stamina-before);
         it.pendingFX = { target: gain?'stamina':'other', text: gain?'+'+gain+'% сил':'Силы полные', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
         if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) {
             it.extraFX = registerIceCream(it.tutorialDemo,it.thrown);
@@ -837,12 +838,9 @@ function collectMeal(it) {
         const healed = lives < maxLives;
         lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
         updateLivesHUD();
-        let text = healed ? '+½ сердца' : '';
-        if(it.thrown){
-            if(healed)pickupHistory.dry=0;
-            else text='Здоровье полное';
-        }
-        const energy=art.id==='banana' ? (it.thrown?0:5) : food.energy;
+        let text = healed ? lifeChangeText(0.5) : '';
+        if (it.thrown && healed) pickupHistory.dry=0;
+        const energy=art.id==='banana' ? (it.thrown?10:5) : food.energy;
         if (energy) {
             const before = stamina;
             stamina = Math.min(maxStamina, stamina + energy);
@@ -850,7 +848,7 @@ function collectMeal(it) {
             const gain = Math.round(stamina - before);
             if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
         }
-        it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text, color: art.color, icon: art.faClass };
+        it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text: text || 'Здоровье полное', color: art.color, icon: art.faClass };
         if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
     }
     StorageManager.save();
@@ -1083,21 +1081,23 @@ function handleSecretRoulette(originX, originY) {
             return { label: `Бонус: Силы ${maxStamina}%`, color: '#67E8F9', icon: 'fa-feather-pointed', target: 'stamina' };
         } },
         { w: 5, run() {
+            const before = lives;
             if (lives < maxLives) {
                 lives = Math.min(maxLives, Math.round((lives + 1.0) * 10) / 10);
                 updateLivesHUD();
                 triggerTopHUDPop('heart');
             }
             AudioFX.playStarCollect();
-            return { label: 'Бонус: +1 Жизнь', color: '#EF4444', icon: 'fa-heart', target: 'heart' };
+            return { label: 'Бонус: ' + lifeChangeText(lives - before), color: '#EF4444', icon: 'fa-heart', target: 'heart' };
         } },
         { w: 6, run() {
+            const before = lives;
             if (lives < maxLives) {
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
                 updateLivesHUD();
             }
             AudioFX.playCollect(true);
-            return { label: 'Бонус: +0.5 Жизни', color: '#F97316', icon: 'fa-pizza-slice', target: 'heart' };
+            return { label: 'Бонус: ' + lifeChangeText(lives - before), color: '#F97316', icon: 'fa-pizza-slice', target: 'heart' };
         } },
         { w: 18, run() {
             shieldTime = Math.max(shieldTime, shieldSecs() * 60);
@@ -1135,7 +1135,7 @@ function handleHit(cause = 'Сова врезалась в трубу', source) 
     owl.vy = -3.8;
     updateLivesHUD(); StorageManager.save();
     triggerTopHUDPop('heart');
-    if(source==='bottle')spawnFlyingArrivalFX(owl.x,owl.y,'heart','−1 сердце','#ff667a','fa-heart-crack',null,'Бутылка');
+    if(source==='bottle')spawnFlyingArrivalFX(owl.x,owl.y,'heart',lifeChangeText(-1),'#ff667a','fa-heart-crack',null,'Бутылка');
     if (source === 'pipe' && previousLives > lives) tutorialSession?.lesson?.onPipeHit?.();
 }
 

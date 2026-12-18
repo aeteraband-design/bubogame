@@ -5,7 +5,7 @@ const routeFauna = (() => {
     const {sin, cos, PI} = Math;
     const recoveryTime = 29;
     let recoil=0, releasePace=1;
-    let trap = null, toss = null, flash = null, stoneHits = 0;
+    let trap = null, toss = null, flash = null;
     const held = () => !!trap && gameActive && !tutorialSession && route.current===3 && !quizActive();
     const count = () => held() ? trap.left : 0;
     // Две струны с разными обертонами. Высота зависит от растяжения и рывков.
@@ -37,7 +37,6 @@ const routeFauna = (() => {
     }
     function reset(newFlight=true) {
         recoil=0;
-        if(newFlight)stoneHits=0;
         forestLife.reset(newFlight);
         silence();
         if (trap) { snap(trap.pipe,trap.life); if(!newFlight)cue('break'); }
@@ -259,13 +258,7 @@ const routeFauna = (() => {
         toss={l,x,y,safe:l.grumpy&&(l.safe||x-owl.x<38),angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};
         cue('swing');
     }
-    // Защита и промахи не увеличивают счётчик. На Харде и Харде+ каждое второе попадание снимает полсердца.
-    function stoneHit(level) {
-        if(++stoneHits<(level>=4?2:3)){
-            energy(-5-level,'fa-meteor',false,'Камень');
-            return;
-        }
-        stoneHits=0;
+    function stoneHit() {
         cue('bump');Haptics.flap();
         const color='#FF797E';
         flash={left:25,color};
@@ -294,7 +287,7 @@ const routeFauna = (() => {
         }
         if(!b.safe && distance<owl.radius+(b.l.grumpy?4:9)){
             b.l.success=1;
-            if(b.l.grumpy)stoneHit(b.l.aim.level);
+            if(b.l.grumpy)stoneHit();
             else catchMeal('pizza',b.x,b.y);
             toss=null;
         }else if(u>1.85 || b.x< -20 || b.y>height+24){b.l.miss=1;toss=null;}

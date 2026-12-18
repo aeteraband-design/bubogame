@@ -1191,7 +1191,7 @@ function visitor(city,p){
    const action=grumpy?dice()<.72:needsHealing()&&dice()<.56&&!CATEGORIES[p.pickup?.type]?.portion&&!pickupHistory.recent.slice(0,2).some(type=>CATEGORIES[type]?.portion)
    return {monkey:true,action,reach:action||dice()<.5,grumpy,side:action?1:dice()<.5?-1:1,phase:dice()*6}
  }
- const guest=forestLife.visit(p)
+ const guest=forestLife.visit(p,quiet)
  if(guest){quiet=4;return guest}
  birdsIn--;spiderIn--
  if(quiet>0){quiet--;return {}}

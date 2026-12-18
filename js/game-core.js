@@ -198,7 +198,12 @@ let width = 0;
 let height = 0;
 
 let lastTime = 0;
-const HALF_HEART_LOSS = '−0,5 сердца';
+function lifeChangeText(amount) {
+    if (!amount) return 'Здоровье полное';
+    const n = Math.abs(amount);
+    return (amount < 0 ? '−' : '+') + String(n).replace('.', ',') + (n === 1 ? ' жизнь' : ' жизни');
+}
+const HALF_HEART_LOSS = lifeChangeText(-0.5);
 let dtMult = 1.0;
 const DRONE_COLORS = {laser:'#FF4056', ram:'#FFCB37'};
 const FLIGHT_BASE_SPEED = 2.24, FLIGHT_PIPE_STEP = 262;

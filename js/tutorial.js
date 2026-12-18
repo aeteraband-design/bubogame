@@ -262,7 +262,7 @@ function startLesson() {
         music: { itemType:'question', intro:'Лови знак вопроса! Собери ' + FLIGHT_GOAL + ' знаков с искрами за 7 туров. После финиша откроется следующая карта.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
-        food: { itemType:'burger', intro:'Бургер вернёт полсердца!', retry:'Лови следующий бургер!' },
+        food: { itemType:'burger', intro:'Бургер вернёт 0,5 жизни!', retry:'Лови следующий бургер!' },
         overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Лови следующий хот-дог!', timer:()=>overeatTime },
         icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Лови следующее мороженое!' },
         freeze: { itemType:'icecream', intro:`С ${portions.ice}‑й порции крылья замёрзнут. В уроке хватит этой. Нажимай чаще!`, retry:'Лови следующее мороженое!', timer:()=>freezeTime },

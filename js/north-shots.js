@@ -36,8 +36,7 @@ const NorthShots = (() => {
             lives+=gain;pickupHistory.dry=0;
             updateLivesHUD();
             StorageManager.save();
-            const label=gain===2?'2 сердца':gain===1?'1 сердце':gain===.5?'½ сердца':'1½ сердца';
-            spawnFlyingArrivalFX(owl.x,owl.y,'heart','+'+label,color,'fa-heart',pair,gold?'Золотая рыбка':'Рыбка');
+            spawnFlyingArrivalFX(owl.x,owl.y,'heart',lifeChangeText(gain),color,'fa-heart',pair,gold?'Золотая рыбка':'Рыбка');
         }else spawnFlyingArrivalFX(owl.x,owl.y,'other','Здоровье полное',color,'fa-heart',pair,gold?'Золотая рыбка':'Рыбка');
         if(extra)spawnFlyingArrivalFX(owl.x,owl.y,extra.target,extra.text,extra.color,extra.icon,pair);
     }

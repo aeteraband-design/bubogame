@@ -2,7 +2,7 @@
 const forestLife=(()=>{
  const size=.61;
  const {sin,cos,PI}=Math, pick=n=>Math.floor(Math.random()*n);
- let next=9+pick(10),cone=null,coat=0;
+ let idleIn=4+pick(3),next=9+pick(10),cone=null,coat=0;
  // Один бюджет для дороги и белок. Пропущенные грибы не копятся.
  function mushroomDue(){
     const f=topicFlight();
@@ -32,9 +32,9 @@ const forestLife=(()=>{
  function reset(flight){
     chase.length=0;
     cone=null;
-    if(flight)next=9+pick(10);
+    if(flight){idleIn=4+pick(3);next=9+pick(10);}
  }
- function visit(p){
+ function visit(p,quiet=0){
     const flight=topicFlight();
     if(flight.hazard?.key!=='forest-1'){
        const kinds=['hive','web','hive','hive','web','hive','hive'];
@@ -53,7 +53,11 @@ const forestLife=(()=>{
        return {point,hive:true,action:true,variant,side:anchor.side,anchor,bees:mounts[variant].guards,
           depth:mounts[variant].depth+pick(26),phase};
     }
-    if(--next>0 || point || p.pickup || pipes.some(g=>g.life?.point && g.x>owl.x))return;
+    // Мирная встреча не занимает слот броска. Оставляем место до следующей белки.
+    --next;
+    --idleIn;
+    const idle=idleIn<=0 && !quiet && (next>=5 || next<=-5);
+    if((!idle && (next>0 || p.pickup)) || point || pipes.some(g=>g.life?.point && g.x>owl.x))return;
     // Оставляем место кисточкам и хвосту даже при приближении камеры.
     const bounds=pipeVerticalBounds(p.gap);
     const above=p.top-bounds.min+19,below=bounds.max-p.top+19;
@@ -65,13 +69,14 @@ const forestLife=(()=>{
        }
     }
     if(!options.length)return;
-    next=15+pick(12);
+    if(idle)idleIn=32+pick(15);
+    else next=15+pick(12);
     const launch=options.filter(a=>a.side<0);
-    const pool=launch.length && mushroomDue()?launch:options;
+    const pool=!idle && launch.length && mushroomDue()?launch:options;
     const a=pool[pick(pool.length)];
     p.forestVariant=a.style;
-    const angry=pick(3)===0;
-    const gift=a.side<0 && !p.pickup && !cone && (angry ? pick(2)===0 : mushroomDue() && pick(5)!==0);
+    const angry=!idle && pick(3)===0;
+    const gift=!idle && a.side<0 && !p.pickup && !cone && (angry ? pick(2)===0 : mushroomDue() && pick(5)!==0);
     if(gift && !angry)reserveMushroom();
     let move=gift?5:pick(4);
     // Для второй ветки и дуги прыжка нужно место над панелью.

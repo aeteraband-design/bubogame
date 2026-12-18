@@ -325,7 +325,7 @@ function buffSplit(t) {
 }
 function buffTxtHtml(text) {
     const sp = buffSplit(text);
-    if (!sp) return text===HALF_HEART_LOSS ? text : sentenceCase(text);
+    if (!sp) return /^[+−]\d+(?:,\d+)? (?:жизн[ьи]|сил)|^\+\d+% сил/.test(text) ? text : sentenceCase(text);
     return `<span class="bt-l">${sentenceCase(sp.label)}</span><span class="bt-t" data-v="${sp.time}">${sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join('')}</span><span class="bt-s">с</span>`;
 }
 function buffTxtSet(el, text) {
