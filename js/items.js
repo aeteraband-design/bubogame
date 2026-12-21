@@ -81,16 +81,19 @@ const crystalFacets=[
     ['M19 20 32 4 45 20Z','#debaff']
 ].map(([d,color])=>[new Path2D(d),color]);
 
-function drawFlightCrystal(g,t=0,preview=false) {
+function drawFlightCrystal(g,t=0,preview=false,hit=null,wave=null) {
     const phase=t*Math.PI*.8, pulse=.5+.5*Math.sin(phase);
     const u=18*Math.cos(phase),v=18*Math.sin(phase);
     const ring=g.createLinearGradient(-u,-v,u,v);
     ['#fff','#85faff','#3282ff','#756aff','#e9ffff'].forEach((col,i)=>ring.addColorStop(i/4,col));
-    g.beginPath();g.arc(0,0,28,0,2*Math.PI);
-    g.shadowColor='#2286ff';g.shadowBlur=8+10*pulse;
-    if(preview){g.fillStyle='#102858b8';g.fill()}
-    g.strokeStyle=ring;g.lineWidth=1.65;g.stroke();g.shadowBlur=0;
-    g.beginPath();g.arc(0,0,25.8,phase+3.55,phase+4.7);g.strokeStyle='#e3ffffa6';g.lineWidth=.85;g.stroke();
+    if(hit&&wave!==null)pressedRim(g,28,'#73E4FF',hit,wave,gfxQuality==='low'?0:13,{line:ring,width:1.65});
+    else{
+        g.beginPath();g.arc(0,0,28,0,2*Math.PI);
+        g.shadowColor='#2286ff';g.shadowBlur=8+10*pulse;
+        if(preview){g.fillStyle='#102858b8';g.fill()}
+        g.strokeStyle=ring;g.lineWidth=1.65;g.stroke();g.shadowBlur=0;
+        g.beginPath();g.arc(0,0,25.8,phase+3.55,phase+4.7);g.strokeStyle='#e3ffffa6';g.lineWidth=.85;g.stroke();
+    }
     g.save();
     g.translate(0,1.9*Math.sin(phase));
     g.shadowColor='#12adff';g.shadowBlur=9+10*pulse;
@@ -123,17 +126,21 @@ function drawFlightCrystal(g,t=0,preview=false) {
     }
 }
 
-function drawWardrobeFind(g,x,y,t=0) {
+function drawWardrobeFind(g,x,y,t=0,hit=null,wave=null) {
     g.save();
     g.translate(x,y);
     const rim=g.createLinearGradient(-18,-18,18,18);
     ['#ffeb8c','#ff88ed','#b080ff','#74eeff','#ffefaa'].forEach((col,i)=>rim.addColorStop(i/4,col));
-    if(gfxQuality!=='low'){g.shadowColor='#dd62ff';g.shadowBlur=15;}
-    g.beginPath();g.arc(0,0,25,0,Math.PI*2);
-    g.fillStyle='#271339';g.fill();
-    g.strokeStyle=rim;g.lineWidth=2.7;g.stroke();g.shadowBlur=0;
-    g.beginPath();g.arc(0,0,21.8,0,Math.PI*2);
-    g.strokeStyle='#ffefff55';g.lineWidth=.8;g.stroke();
+    if(hit&&wave!==null)pressedRim(g,25,'#F193F3',hit,wave,gfxQuality==='low'?0:15,
+        {fill:'#271339',line:rim,width:2.7,inner:'#ffefff55'});
+    else{
+        if(gfxQuality!=='low'){g.shadowColor='#dd62ff';g.shadowBlur=15;}
+        g.beginPath();g.arc(0,0,25,0,Math.PI*2);
+        g.fillStyle='#271339';g.fill();
+        g.strokeStyle=rim;g.lineWidth=2.7;g.stroke();g.shadowBlur=0;
+        g.beginPath();g.arc(0,0,21.8,0,Math.PI*2);
+        g.strokeStyle='#ffefff55';g.lineWidth=.8;g.stroke();
+    }
     g.lineJoin='round';g.lineCap='round';
     const dye=g.createLinearGradient(-12,-13,11,14);
     ['#ffdd9c','#ff92e2','#be94ff','#88caff','#79fffa'].forEach((col,i)=>dye.addColorStop(i/4,col));
@@ -244,18 +251,138 @@ function drawInfiniteFeather(g, color, glow) {
 
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) {
-    const fall=item.pipeFall;
-    if (!fall) return paintToken(ctx,item);
+    if(item.frost)return NorthFrost.draw(ctx,item,paintToken);
+    const fall=item.pipeFall,hit=!item.collected&&item.dent;
+    if(!fall&&!hit)return paintToken(ctx,item);
     ctx.save();
-    if (fall?.edge) {
+    if(fall?.edge){
+        const dir=fall.dir||1,mid=fall.p.x+fall.p.width/2;
+        const depth=dir*(item.y-fall.edge)/item.radius;
+        const opening=Math.max(0,Math.min(1,(1.8+depth)*1.35,(1-depth)*1.75));
+        if(opening>0){
+            ctx.save();ctx.translate(mid,fall.edge);ctx.scale(1,dir);
+            ctx.globalAlpha*=opening;
+            ctx.beginPath();ctx.ellipse(0,1.9,fall.p.width/2-5,3.8,0,0,2*Math.PI);
+            ctx.fillStyle=fall.kind==='fire'?'#430F1B':'#091B46';ctx.fill();
+            ctx.strokeStyle=fall.kind==='fire'?'#FFBC6B':'#7DD9FC';ctx.lineWidth=1.1;
+            ctx.beginPath();ctx.ellipse(0,1.9,fall.p.width/2-5,3.8,0,.03,Math.PI-.03);ctx.stroke();ctx.restore();
+        }
         ctx.beginPath();
-        ctx.rect(item.x-64,0,128,fall.edge);
+        if(dir<0)ctx.rect(item.x-64,fall.edge-2,128,height-fall.edge+2);
+        else ctx.rect(item.x-64,0,128,fall.edge+2);
         ctx.clip();
     }
-    paintToken(ctx,item);
+    if(hit)drawPressedToken(ctx,item,hit);
+    else paintToken(ctx,item);
     ctx.restore();
 }
-function paintToken(ctx,item) {
+// 64 точки, как у щита. Сначала сжатие в месте удара, затем короткое
+// распрямление и затухающая волна. Сама пиктограмма остаётся вертикальной.
+const tokenContour=new Float32Array(128);
+const hitStar=new Path2D('M0 -1C.13 -.23 .18 -.16 .86 0C.18 .13 .13 .23 0 1C-.13 .23 -.18 .13 -.86 0C-.18 -.16 -.13 -.23 0 -1Z');
+function tokenAccent(it){
+    if(it.type.startsWith('relic'))return '#73E4FF';
+    if(it.type==='wardrobeFind')return '#F193F3';
+    if(it.type==='speedup'&&(it.__forceShz||it.__shzLatch))return SHZ_TOKEN.color;
+    return routeFood.get(it.type)?.color||CATEGORIES.question.color;
+}
+// Звёзды выходят из точки удара, а не из уже отлетевшего диска.
+// Все фазы зависят от времени события, перерисовка и пауза ничего не перезапускают.
+function tokenStars(g,it,h){
+    const t=h.t;
+    if(t>=18||goalMotion.matches||!Number.isFinite(h.px+h.py))return;
+    const c=tokenAccent(it),wall=h.kind==='rim',n=gfxQuality==='low'?3:5;
+    g.save();g.translate(h.px,h.py);
+    g.shadowColor=c;g.shadowBlur=n===3?0:6;
+    for(let i=0;i<n;i++){
+        const side=i%2===0?1:-1,k=[1.36,1.5,.11,.73,.77][i];
+        const f=t-[0,1.25,2.1,0,2.8][i],u=f/[17,14,13.4,16.9,11.9][i];
+        if(u<=0||u>=1)continue;
+        const a=h.angle+side*(wall?Math.PI-(.54+k*.73):k);
+        const d=([45,41,31,44,47][i]+2*Math.sin(h.angle+i))*(1-(1-u)**2);
+        const s=[6.22,5.55,3.9,4.64,3.14][i]*Math.min(1,u*7)*Math.sin(Math.PI*(.18+.82*u))**.61;
+        g.save();
+        g.translate(Math.cos(a)*d,Math.sin(a)*d+6*u*u);g.rotate(side*(.21+.89*u+i*.42));
+        g.scale(s,s);
+        g.globalAlpha*=Math.min(1,(1-u)*2.65);
+        g.fillStyle=c;g.fill(hitStar);
+        g.shadowBlur=0;g.scale(.49,.57);g.fillStyle='rgba(255,255,255,.82)';g.fill(hitStar);
+        g.restore();
+    }
+    g.restore();
+}
+function drawPressedToken(g,it,hit){
+    const t=hit.t,wall=hit.kind==='rim',power=hit.power||1;
+    const wave=goalMotion.matches?0:power*(wall?
+        Math.sin(.89+t*.42)*Math.exp(-t*.175):
+        Math.sin(.19+t*.4)*Math.exp(-t*.142))*Math.min(1,(19-t)/5);
+    g.save();g.translate(it.x,it.y);g.rotate(hit.angle);
+    if(wall)g.translate(Math.max(0,wave)*6.45,0);
+    g.scale(1-.065*wave,1+.092*wave);
+    g.rotate(-hit.angle);g.translate(-it.x,-it.y);
+    paintToken(g,it,wave);
+    g.restore();
+    tokenStars(g,it,hit);
+}
+function tokenPaint(g,rad,col){
+    const rgb = parseInt(col.slice(1), 16);
+    const tone = (k, red, green, blue) => {
+        const r = Math.round((rgb >> 16) * k) + red;
+        const g = Math.round(((rgb >> 8) & 255) * k) + green;
+        const b = Math.round((rgb & 255) * k) + blue;
+        return `rgb(${Math.round(r*.9)},${Math.round(g*.9)},${Math.round(b*.9)})`;
+    };
+    const bgGrad = g.createRadialGradient(-rad * .28, -rad * .39, 0, 0, 0, rad);
+    bgGrad.addColorStop(0, tone(.24, 6, 3, 18));
+    bgGrad.addColorStop(.64, tone(.13, 6, 2, 14));
+    bgGrad.addColorStop(1, tone(.065, 6, 2, 12));
+    g.fillStyle = bgGrad;
+}
+// Свет и блик берут цвет самой иконки. Положение обоих считываем с
+// деформированного края, чтобы они оставались на нём на всём пути.
+function pressedRim(g,r,col,hit,wave,blur,special=null){
+    const P=tokenContour,t=hit.t,wall=hit.kind==='rim';
+    const flash=(hit.power||1)*Math.pow(Math.max(0,1-t/18),1.75);
+    const dent=wave*(wall?.59:.99);
+    const wob=goalMotion.matches?0:.61*flash*Math.min(1,t/3);
+    shapeShieldRing(P,64,r,hit.angle,dent,wob,t/60,0,0,0);
+    const i=Math.round(hit.angle*32/Math.PI+64)%64;
+    const x=P[2*i],y=P[2*i+1],rad=r*(.48+.38*flash);
+    g.save();
+    traceShieldRing(g,P,64);
+    if(!special)tokenPaint(g,r,col);
+    else if(special.fill)g.fillStyle=special.fill;
+    if(blur){g.shadowColor=col;g.shadowBlur=blur}
+    if(!special||special.fill)g.fill();
+    g.lineWidth=(special?.width||2)+.55*flash;
+    g.strokeStyle=special?.line||col;g.stroke();g.shadowBlur=0;
+    if(special?.inner){
+        g.save();g.scale(.876,.876);
+        traceShieldRing(g,P,64);g.strokeStyle=special.inner;g.lineWidth=.85;g.stroke();g.restore();
+    }
+    if(flash>.003){
+        const flare=g.createRadialGradient(x,y,0,x,y,rad);
+        flare.addColorStop(0,col);flare.addColorStop(.31,col+'9c');flare.addColorStop(1,col+'00');
+        g.globalAlpha*=flash;
+        g.fillStyle=flare;g.beginPath();g.arc(x,y,rad,0,Math.PI*2);g.fill();
+        // Локальный отсвет сходит на нет без резких концов.
+        g.lineCap='round';g.lineJoin='round';
+        g.beginPath();
+        for(let k=-8;k<=8;k++){
+            const j=((i+k+64)%64)*2;
+            if(k===-8)g.moveTo(P[j],P[j+1]);else g.lineTo(P[j],P[j+1]);
+        }
+        const light=g.createRadialGradient(x,y,0,x,y,.76*r);
+        light.addColorStop(0,col);light.addColorStop(.42,col+'de');light.addColorStop(1,col+'00');
+        g.strokeStyle=light;g.shadowColor=col;g.shadowBlur=blur?9:0;g.lineWidth=2+2.7*flash;g.stroke();
+        g.shadowBlur=0;g.globalCompositeOperation='screen';g.strokeStyle=light;g.lineWidth=1.35;g.stroke();
+        const glint=g.createRadialGradient(x,y,0,x,y,rad*.55);
+        glint.addColorStop(0,'#ffffffbc');glint.addColorStop(.24,col+'9c');glint.addColorStop(1,col+'00');
+        g.fillStyle=glint;g.beginPath();g.arc(x,y,rad*.55,0,Math.PI*2);g.fill();
+    }
+    g.restore();
+}
+function paintToken(ctx,item,wave=null) {
     if (item.collected && item.type==='icecream' && (routeEffects.locked() || item.triggeredSleep)) return;
     ctx.save();
     ctx.translate(item.x, item.y);
@@ -268,13 +395,13 @@ function paintToken(ctx,item) {
     if (item.type.startsWith('relic')) {
         const scale=currentScale*item.radius/28*(item.preview ? 1 : 1.05);
         ctx.scale(scale,scale);
-        drawFlightCrystal(ctx, item.preview || goalMotion.matches ? 0 : frame/48 + (item.floatOffset||0),item.preview);
+        drawFlightCrystal(ctx, item.preview || goalMotion.matches ? 0 : frame/48 + (item.floatOffset||0),item.preview,item.dent,wave);
         ctx.restore();
         return;
     }
     if (item.type === 'wardrobeFind') {
         ctx.scale(currentScale,currentScale);
-        drawWardrobeFind(ctx,0,0,frame/60);
+        drawWardrobeFind(ctx,0,0,frame/60,item.dent,wave);
         ctx.restore();
         return;
     }
@@ -296,24 +423,13 @@ function paintToken(ctx,item) {
     }
     const sBlur = isThematic ? 19 : 11, lowQ = gfxQuality === 'low';
     const devR = tokDevScale(ctx, currentScale, 1.05);   // разрешение заготовки — как у жетона обычного размера
-    {
+    if(wave!==null&&item.dent)pressedRim(ctx,item.radius,col,item.dent,wave,lowQ?0:sBlur);
+    else {
         // тёмный круг с цветным кольцом и светом вокруг — из заготовки
         const rad = item.radius, pad = rad + (lowQ ? 2 : (sBlur * 2 + 4) / devR), bk = (lowQ ? -devR : devR) + col;
         const spr = (item.__bk === bk && item.__bs) ? item.__bs : (item.__bk = bk, item.__bs = tokSprite(`b|${col}|${rad}|${sBlur}|${devR}|${lowQ ? 1 : 0}`, devR, pad, pad, (g) => {
             if (!lowQ) { g.shadowColor = col; g.shadowBlur = sBlur; }
-            // Оттенок рассчитывается один раз при создании спрайта.
-            const rgb = parseInt(col.slice(1), 16);
-            const tone = (k, red, green, blue) => {
-                const r = Math.round((rgb >> 16) * k) + red;
-                const g = Math.round(((rgb >> 8) & 255) * k) + green;
-                const b = Math.round((rgb & 255) * k) + blue;
-                return `rgb(${Math.round(r*.9)},${Math.round(g*.9)},${Math.round(b*.9)})`;
-            };
-            const bgGrad = g.createRadialGradient(-rad * .28, -rad * .39, 0, 0, 0, rad);
-            bgGrad.addColorStop(0, tone(.24, 6, 3, 18));
-            bgGrad.addColorStop(.64, tone(.13, 6, 2, 14));
-            bgGrad.addColorStop(1, tone(.065, 6, 2, 12));
-            g.fillStyle = bgGrad;
+            tokenPaint(g,rad,col);
             g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill();
             g.lineWidth = 2.0;
             g.strokeStyle = col;
@@ -337,7 +453,7 @@ function paintToken(ctx,item) {
             const shimmer = (Math.sin(frame * 0.08 + item.floatOffset + s.phase) + 1) / 2;
             const currentOuter = s.size * (0.55 + shimmer * 0.55);
             const currentInner = currentOuter * 0.28;
-            const alpha = 0.35 + shimmer * 0.65;
+            const alpha = (0.35 + shimmer * 0.65)*(wave===null?1:1-.74*Math.max(0,1-item.dent.t/14));
             drawSparkleStar(s.dx, s.dy, 4, currentOuter, currentInner, '#FFFFFF', alpha);
             drawSparkleStar(s.dx, s.dy, 4, currentOuter * 0.6, currentInner * 0.3, col, alpha * 0.8);
         });

@@ -1,7 +1,7 @@
 // BUBO Quiz Owl Flight — рулетка призов, меню и кнопки, настройки, запуск игры (грузится последним)
 
 // ===================== РУЛЕТКА ПРИЗОВ: окно в стиле остальных меню =====================
-const RL_SPIN_T = 15, RL_FAST_T = 2.5;     // вращение ≈15 с: 2,5 с на полной скорости, потом долгое плавное торможение — в конце лента медленно доползает до приза
+const RL_SPIN_T = 5, RL_FAST_T = .86;
 // В обычной рулетке веса перераспределяются между доступными бонусами. Старые монеты нужны для истории и незабранных призов.
 function rwCoins(n,w) {
     return {icon:'fa-coins',col:'#FFC53D',w,card:String(n),cardSub:'монет',coins:n,
@@ -72,7 +72,10 @@ const NORMAL_WEIGHTS=Object.fromEntries(Object.entries(RL_PRIZES).filter(([id,p]
 let RL_PATTERN=Object.keys(NORMAL_WEIGHTS);
 // Сам финиш не блокирует просмотр другой рулетки.
 function rwModeLocked(){return !!(rw.spinning || rw.prize || route.draw || route.prize);}
-function rwBalance(){return rw.gold ? (route.gold.offer ? 1 : goldCount()) : rouletteSpins;}
+function availableSpins(){
+    return rouletteSpins+goldCount();
+}
+function rwBalance(){return rw.gold ? goldCount() : rouletteSpins;}
 function rwNeedsCrystals(){return FLIGHT_TOPICS.some(id=>relicCount(route.flights[id])<CRYSTAL_GOAL);}
 // Разводим похожие карточки по кольцу. Выигрыш независимо выбирает rwPickPrize.
 function rwGroup(key){
@@ -117,8 +120,17 @@ function rwMode(gold){
     rw.vel=0;rw.drag=null;
     const profile=pfGet();
     rw.month=goldStamp();
-    RL_PATTERN=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).flatMap(k=>k==='wardrobe'?rwWardrobe.map(it=>it.id):[k]).filter(key=>
+    const catalog=Object.keys(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).flatMap(k=>k==='wardrobe'?rwWardrobe.map(it=>it.id):[k]).filter(key=>
         (key!=='seeker'||rwNeedsCrystals()) && !profile?.ownedLooks?.includes(key) && (!rwPhysical(key)||goldRemaining(key)>0));
+    const eligible=gold?catalog:catalog.filter(rwAvailablePrize);
+    rw.single=eligible.length===1;
+    rw.full=eligible.length===0;
+    RL_PATTERN=rw.full?catalog:eligible;
+    const hint=rwEl('rwWindow').querySelector('.rw-hint');
+    rw.hint??=hint.innerHTML;
+    hint.innerHTML=rw.single?'Доступен один приз<br><span class="rw-sep"> · </span>Нажми на карточку, чтобы узнать подробнее':
+        rw.full?'Все запасы полны<br><span class="rw-sep"> · </span>Вращения сохранятся, пока не освободится место':rw.hint;
+    rw.moved=false;
     // Перестраиваем ленту при входе и изменении доступного состава.
     const mode=Number(gold), order=rw.orders[mode];
     if(order.length!==RL_PATTERN.length || RL_PATTERN.some(k=>!order.includes(k)))
@@ -126,9 +138,6 @@ function rwMode(gold){
     RL_PATTERN=rw.orders[mode].slice();
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
-    rwEl('rwWindow').querySelector('.rwp-sub').textContent=gold?
-        (route.gold.offer?'Новое вращение за финиш.\nВращения в запасе не потратятся.':'За все 4 темы карты за месяц.\nПроходки и сертификаты тестовые.'):
-        'За первые 3 темы карты и повторные финиши.\nЗдесь только игровые бонусы.';
     rwBuildWheel();
     rwUpdateUI();
 }
@@ -139,28 +148,43 @@ const rwEl = (id) => document.getElementById(id);
 function rwUpdateUI() {
     const n = rwBalance(), all=rouletteSpins+goldCount();
     const badge = rwEl('rwMenuBadge'), btn = rwEl('openRouletteBtn');
+    const quick=rwEl('monthBtn');
+    if(quick){
+        quick.querySelector('b').textContent=String(goldCount());
+        quick.setAttribute('aria-label','Золотая рулетка. В запасе '+vicSpinsWord(goldCount()));
+    }
     if (badge) { badge.innerText = String(all); badge.classList.toggle('hidden', all <= 0); }
     if (btn) {
-        btn.classList.toggle('has-spins', all > 0);
+        const claim=!!route.draw||rwWaiting()>=0;
+        btn.classList.toggle('has-spins',claim||all>0);
+        if(badge&&claim){
+            badge.classList.remove('hidden');
+            badge.innerHTML='<i class="fa-solid fa-gift" aria-hidden="true"></i>';
+        }
+        btn.setAttribute('aria-label',claim?'Забрать приз':'Рулетка. В запасе '+vicSpinsWord(all));
         btn.classList.toggle('has-gold', goldCount()>0);
     }
-    for(const mode of document.querySelectorAll('[data-wheel]')){
+    for(const mode of document.querySelectorAll('#wheelModes [data-wheel]')){
         const gold=mode.dataset.wheel==='gold';
         mode.setAttribute('aria-pressed',String(gold===!!rw.gold));
-        mode.classList.toggle('has-turns',gold ? !!route.gold.offer || goldCount()>0 : rouletteSpins>0);
+        mode.classList.toggle('has-turns',gold ? goldCount()>0 : rouletteSpins>0);
+        const turns=gold?goldCount():rouletteSpins;
+        mode.setAttribute('aria-label',(gold?'Золотая. За финиш с тремя звёздами':'Обычная. За финиш с одной или двумя звёздами')+'. В запасе '+vicSpinsWord(turns));
         mode.disabled=rwModeLocked();
     }
     const sp = rwEl('rwSpins'); if (sp) sp.innerText = String(n);
     const pill = rwEl('rwSpinsPill'); if (pill) pill.classList.toggle('has', n > 0);
     const spin = rwEl('rwSpinBtn'), lbl = rwEl('rwSpinLabel'), sub = rwEl('rwSpinSub');
-    if (spin && lbl && !rw.spinning) {
+    // При загрузке инвентарь появится позже кнопок. Доступность призов нужна только при открытой ленте.
+    if (spin && lbl && !rw.spinning && !rwEl('rouletteModal').classList.contains('hidden')) {
         if(!rw.gold && n>0 && !Object.keys(NORMAL_WEIGHTS).some(rwAvailablePrize)){
             spin.disabled=true;spin.classList.add('no-spins');
             lbl.innerText='ЗАПАС ПОЛОН';
             if(sub)sub.innerText='ВРАЩЕНИЕ СОХРАНИТСЯ';
             return;
         }
-        spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0); lbl.innerText = 'КРУТИТЬ РУЛЕТКУ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ВРАЩЕНИЙ'; }
+        spin.disabled = n <= 0; spin.classList.toggle('no-spins', n <= 0);
+        lbl.innerText = n>0 ? (rw.single?'ПОЛУЧИТЬ ПРИЗ':'КРУТИТЬ РУЛЕТКУ') : 'НЕТ ВРАЩЕНИЙ'; if (sub) sub.innerText = n > 0 ? 'ОСТАЛОСЬ ВРАЩЕНИЙ: ' + n : 'НЕТ ВРАЩЕНИЙ'; }
 }
 function rwAvailablePrize(key) {
     const p=RL_PRIZES[key];
@@ -171,6 +195,17 @@ function rwAvailablePrize(key) {
     if(key==='seeker')return !runHelp.seeker && rwNeedsCrystals();
     if(['wings','breath'].includes(key))return !runHelp[key];
     return !p.inv || invCount(p.inv)<INV_MAX;
+}
+// Ранее выбранный бонус ждёт места. Повторный вход в рулетку не расходует вращение.
+function rwAwardState(key){
+    const p=RL_PRIZES[key];
+    if(p.look&&pfGet()?.ownedLooks?.includes(key))return 'coins500';
+    if(key==='seeker'&&!rwNeedsCrystals())return 'turn';
+    if(!p.inv&&Object.hasOwn(NORMAL_WEIGHTS,key)&&!rwAvailablePrize(key))return 'wait';
+    return 'give';
+}
+function rwWaiting(){
+    return route.history.findIndex(w=>w.waiting&&Object.hasOwn(RL_PRIZES,w.key)&&rwAwardState(w.key)!=='wait');
 }
 function rwPickPrize() {
     const entries=Object.entries(rw.gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).filter(([k])=>rw.gold||rwAvailablePrize(k));
@@ -254,8 +289,10 @@ function rwLayout() {
     if (old > 0) rw.pos = (rw.pos + oldW/2) * rw.pitch / old - W/2;
     win.style.height = 'auto';
     win.style.justifyContent = 'flex-start';
+    win.classList.toggle('can-scroll',win.scrollHeight>win.clientHeight+1);
     const headPad = parseFloat(getComputedStyle(win.querySelector('.rwp-head') || win).paddingTop) || 0;
     win.style.setProperty('--rw-btn-gap', (parseFloat(getComputedStyle(win).paddingTop) + headPad).toFixed(1) + 'px');
+    if(rw.single)rw.pos=rw.pitch*1.5-W/2;
     rwEnsurePool(); rwRender(rw.pos);
     // тёплое свечение за колесом-эмблемой — всегда ровно вокруг неё, куда бы ни сместилось содержимое
     try {
@@ -267,7 +304,7 @@ function rwLayout() {
     } catch (e) {}
     // фоновые искорки не должны перекрывать ничего в окне (текст, эмблему, ленту, счётчик, кнопки, крестик)
     try {
-        const blocks = [...win.querySelectorAll('.rwp-emblem, .rwp-title, .rwp-sub, #rwReel, .rw-hint, #rwSpinsPill, #rwSpinBtn, #rwLaterBtn, #closeRouletteBtn')].map(e => e.getBoundingClientRect());
+        const blocks = [...win.querySelectorAll('.rwp-emblem, .rwp-title, .rwp-sub, #wheelModes, #rwReel, .rw-hint, #rwSpinsPill, #rwSpinBtn, #rwLaterBtn, #closeRouletteBtn')].map(e => e.getBoundingClientRect());
         win.querySelectorAll('.rwp-spark').forEach(sp => { const r = sp.getBoundingClientRect(); const hit = blocks.some(b => r.left < b.right + 4 && b.left - 4 < r.right && r.top < b.bottom + 4 && b.top - 4 < r.bottom); sp.style.display = hit ? 'none' : ''; });
     } catch (e) {}
 }
@@ -299,6 +336,7 @@ function rwRender(pos) {
     for (let s2 = 0; s2 < N; s2++) {
         const idx = base + ((s2 - bm + N) % N), el = pool[s2];
         if (el._idx !== idx) {
+            el.hidden=rw.single&&idx!==1;
             const key = RL_PATTERN[((idx % n) + n) % n];
             if (el._key !== key) { el._key = key; el.innerHTML = rwCardInner(key); if(RL_PRIZES[key].item)rwPaintGear(el); el.className = 'rw-card'; el.style.cssText = rwCardStyle(key); el._sh = undefined; }
             else el.classList.remove('rw-focus', 'rw-win');
@@ -307,7 +345,7 @@ function rwRender(pos) {
         }
         let wv = 0, ph = 0;
         if (front !== null) { const d = (idx * pitch - pos + pitch / 2 - front) / sig; wv = Math.exp(-d * d) * env; ph = Math.max(-1, Math.min(1, -d / 1.8)); }
-        el.style.transform = `translate3d(${(idx * pitch - pos + RW_GAP / 2).toFixed(2)}px,${(-wv * (rw.ch || 100) * 0.03).toFixed(2)}px,0)`;
+        el.style.transform = `translate3d(${(idx * pitch - pos + RW_GAP / 2).toFixed(2)}px,${(-wv * (rw.ch || 100) * (.006+.024*Math.min(1,Math.max(0,Math.abs((idx+.5)-(pos+rw.vw/2)/pitch)-.42)*2))).toFixed(2)}px,0)`;
         const sh = wv > 0.03 ? wv : 0;
         if (sh > 0 || el._sh !== 0) {
             el._sh = sh;
@@ -327,6 +365,26 @@ function rwSyncWheel(pos) {
 }
 function rwUpdateFocus(pos) {
     const el = rwCenterSlot(pos);
+    // В проёме между карточками свет уменьшается. На высокой скорости нет частого мигания.
+    const ptr=rw.pointer||(rw.pointer=rwEl('rwReel').querySelector('.rw-pointer'));
+    const now=performance.now(),dt=Math.max(1,now-(rw.lastAimAt||now));
+    const rate=dt>125||!Number.isFinite(rw.lastAimPos)?0:Math.abs(pos-rw.lastAimPos)*1000/dt;
+    if(dt>=5||!rw.lastAimAt){
+        rw.lastAimAt=now;rw.lastAimPos=pos;
+        rw.aimSpeed=dt>125?0:Math.max(rate,(rw.aimSpeed||0)*Math.exp(-dt/65));
+    }
+    const u=(pos+rw.vw/2)/rw.pitch;
+    const wave=.5-.5*Math.cos(Math.PI*2*u);
+    const reduced=goalMotion.matches;
+    const strength=reduced?0:Math.max(0,Math.min(1,(rw.pitch*2.7-(rw.aimSpeed||0))/(rw.pitch*1.65)));
+    const light=reduced?.7:wave*strength;
+    const pin=reduced?1:.92+strength*(wave*.28-.20);
+    const a=light.toFixed(2),b=pin.toFixed(2);
+    if(rw.aim!==a||el!==rw.focusEl||el&&!el.style.getPropertyValue('--aim')){
+        if(el)el.style.setProperty('--aim',a);
+        rw.aim=a;
+    }
+    if(rw.pin!==b){ptr.style.opacity=b;rw.pin=b}
     if (el !== rw.focusEl || el && !el.classList.contains('rw-focus')) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
 }
 function rwCenterSlot(pos) {
@@ -351,6 +409,7 @@ function rwIdleLoop(ts) {
     const m = rwEl('rouletteModal');
     if (!m || m.classList.contains('hidden') || rw.spinning) return;
     // На экранах 90–120 Гц медленной прокрутке не нужен каждый кадр.
+    if(rw.single||goalMotion.matches&&!rw.drag&&!rw.vel){rw.wave=null;return}
     if (!rw.drag && Math.abs(rw.vel)<=8 && rw.lastT && ts-rw.lastT<29) {
         rw.idleRAF=requestAnimationFrame(rwIdleLoop);
         return;
@@ -365,10 +424,32 @@ function rwIdleLoop(ts) {
     }
     rw.idleRAF = requestAnimationFrame(rwIdleLoop);
 }
+goalMotion.addEventListener('change',()=>{
+    if(!rwEl('rouletteModal').classList.contains('hidden')&&!rw.spinning&&!rw.prize){
+        rw.wave=null;rwRender(rw.pos);rwStartIdle();
+    }
+});
 function rwStartIdle() { if (!rw.idleRAF) { rw.lastT = 0; rw.idleRAF = requestAnimationFrame(rwIdleLoop); } }
 
 function openRoulette(opts) {
-    const m = rwEl('rouletteModal'); if (!m) return;
+    const m=rwEl('rouletteModal');
+    if(!m||rw.spinning||rw.prize||BuboStorage.stopped)return;
+    if(!route.draw&&!route.pending){
+        const index=rwWaiting();
+        if(index>=0){
+            const [reserved]=route.history.splice(index,1);
+            route.draw={...reserved};
+            delete route.draw.waiting;
+            if(!StorageManager.saveLocal()){
+                route.draw=null;route.history.splice(index,0,reserved);return;
+            }
+        }
+    }
+    if(route.draw&&!Object.hasOwn(RL_PRIZES,route.draw.key)){
+        BuboStorage.freeze('В этой версии нет сохранённого приза. Запись оставлена без изменений.');
+        return;
+    }
+    medals.defer();
     AudioFX.resume();
     const vic = rwEl('rwVictory');
     if (vic) vic.classList.toggle('hidden', !(opts && opts.victory));
@@ -394,26 +475,38 @@ function openRoulette(opts) {
 function closeRoulette() {
     if (rw.spinning || rw.prize) return;
     if (rwEl('rwWindow').inert) { rwHideHistory(); return; }   // приз нужно забрать
-    if (goldChoice(closeRoulette)) return;
     const m = rwEl('rouletteModal'); if (m) m.classList.add('hidden');
+    medals.resume();
     if (AudioFX.mode === 'victory' || AudioFX._pendMode === 'victory') AudioFX.setMode('menu', { fade: true });
 }
 function spinRoulette() {
-    if (rw.spinning || rw.prize || route.draw || rwBalance() <= 0) return;
+    if (BuboStorage.stopped || rw.spinning || rw.prize || route.draw || rwBalance() <= 0) return;
     const viewport = rwEl('rwReel'); if (!viewport) return;
     AudioFX.resume();
-    if(rw.gold && rw.month!==goldStamp())rwMode(true);
+    if(!gameActive)checkDailyReset();
+    if(rw.gold?rw.month!==goldStamp():Object.keys(NORMAL_WEIGHTS).some(k=>rwAvailablePrize(k)!==RL_PATTERN.includes(k))){
+        rwMode(rw.gold);rwLayout();
+        // При смене дня сначала показываем обновлённый набор, затем подтверждаем выбор.
+        return;
+    }
     const prizeKey = rwPickPrize();
     if(!prizeKey){rwUpdateUI();return;}
-    if(rw.gold){
-        if(route.gold.offer)route.gold.offer=false;
-        else route.gold.stock--;
-        goldMonth().spent++;
-    }else rouletteSpins--;
-    const city=rw.gold===finishIsGold ? rw.finishCity : null;
-    route.draw = {key:prizeKey,at:Date.now(),city,gold:rw.gold};
-    StorageManager.saveLocal();
-    StorageManager.save();
+    // Списание и конкретный приз записываются вместе до первого кадра вращения.
+    const old={gold:{...route.gold},regular:rouletteSpins};
+    try{
+        BuboStorage.transaction(()=>{
+            if(rw.gold){
+                if(!useGold())throw Error('Нет золотого вращения');
+            }else rouletteSpins--;
+            const city=rw.gold===finishIsGold ? rw.finishCity : null;
+            route.draw={key:prizeKey,at:Date.now(),city,gold:rw.gold};
+            if(!StorageManager.saveLocal())throw Error('Вращение не сохранено');
+        });
+    }catch(error){
+        route.gold=old.gold;rouletteSpins=old.regular;route.draw=null;
+        if(!BuboStorage.stopped)throw error;
+        return;
+    }
     rwUnflip();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
     { const w = rwEl('rwWindow'); if (w) w.classList.add('rw-is-spinning'); }
@@ -426,12 +519,12 @@ function spinRoulette() {
     const idxs = RL_PATTERN.map((k, i) => k === prizeKey ? i : -1).filter(i => i >= 0);
     const target = idxs[Math.floor(Math.random() * idxs.length)];
     const pitch = rw.pitch, patW = RL_PATTERN.length * pitch, vw = rw.vw;
-    const cTarget = target * pitch + pitch / 2 + (Math.random() - 0.5) * pitch * 0.6;   // не всегда ровно в центре карточки
+    const cTarget = target * pitch + pitch / 2 + (Math.random() - 0.5) * pitch * 0.24;   // не всегда ровно в центре карточки
     const pos0 = ((rw.pos % patW) + patW) % patW;
     rw.pos = pos0; rwRender(pos0);
     const d0 = (((cTarget - vw / 2 - pos0) % patW) + patW) % patW;
     const T = RL_SPIN_T, t1 = RL_FAST_T, vTarget = 1700;
-    const rot = Math.max(8, Math.round((vTarget * (t1 + (T - t1) / 3) - d0) / patW));
+    const rot = Math.max(d0 < 1500 ? 1 : 0, Math.round((vTarget * (t1 + (T - t1) / 3) - d0) / patW));
     const D = d0 + rot * patW;
     const v0 = D / (t1 + (T - t1) / 3);
     const startT = performance.now();
@@ -441,19 +534,20 @@ function spinRoulette() {
         if (el !== focusEl) { if (focusEl) focusEl.classList.remove('rw-focus'); if (el) el.classList.add('rw-focus'); focusEl = el; }
     };
     const frame = (now) => {
-        const t = (now - startT) / 1000;
+        const quiet=goalMotion.matches||document.hidden||rw.single;
+        const t = quiet?T:Math.max(0,(now-startT)/1000);
         let dist;
         if (t <= t1) dist = v0 * t;
         else { const u = Math.min(1, (t - t1) / (T - t1)); dist = v0 * t1 + v0 * (T - t1) / 3 * (1 - Math.pow(1 - u, 3)); }
         // Расстояние считаем в исходных карточках, а центр — в текущих размерах ленты.
         const center = (pos0 + dist + vw / 2) / pitch;
-        const pos = center * rw.pitch - rw.vw / 2;
+        const pos = (rw.single?1.5:center) * rw.pitch - rw.vw / 2;
         rw.pos = pos;
         rwRender(pos);
         const idx = Math.floor(center);
-        if (idx !== lastIdx) {
+        if (!quiet && idx !== lastIdx) {
             lastIdx = idx;
-            if (t > RL_FAST_T + 1.2) setFocus(pos);
+            if (t > RL_FAST_T + .52) setFocus(pos);
             if (now - lastTick > 28) { lastTick = now; AudioFX.playRouletteTick(); }
         }
         if (t < T) { requestAnimationFrame(frame); return; }
@@ -464,7 +558,8 @@ function spinRoulette() {
         rw.spinning = false; rw.prize = prizeKey;
         { const w = rwEl('rwWindow'); if (w) w.classList.remove('rw-is-spinning'); }
         AudioFX.playRouletteWin();
-        setTimeout(() => rwShowResult(prizeKey), 1000);
+        PrizeReveal.highlight(best,prizeKey);
+        setTimeout(()=>rwShowResult(prizeKey,rwCenterSlot(rw.pos)),matchMedia('(prefers-reduced-motion: reduce)').matches?80:302);
     };
     requestAnimationFrame(frame);
 }
@@ -492,47 +587,72 @@ function rwPresent(record, archived=false) {
     rwEl('rwWindow').inert = true;
     rwEl('rwArchive').classList.add('hidden');
     card.style.setProperty('--tone',p.col);
+    card.dataset.wheel=record.gold?'gold':'normal';
     const description = {
         life:'Одно дополнительное сердце для полёта.',
         stamina:'Запас сил вырастет на 20 и сразу заполнится. Бонус останется на всех картах до конца попытки.',
-        a1:'Ещё один полёт сегодня. Собранные вопросы останутся с тобой.',
+        a1:collected.question&&!hasWonGame?'Продолжи полёт с того же тура.<br>Знаки и&nbsp;очки сохранены.':'Ещё одна попытка на&nbsp;сегодня.',
         hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся на всех картах до конца попытки.'
     };
     const extra = key==='bar' ? '1000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
+    const held=p.inv&&invCount(p.inv)>=INV_MAX;
+    const mode=archived?(record.waiting?'wait':'history'):rwAwardState(key);
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
-        archived ? 'Бонус начислен в момент получения.' : description[key] || p.desc;
+        mode==='wait'?'Сейчас нет места. Когда оно освободится, зайди в рулетку и забери приз без нового вращения.':
+        mode==='coins500'?'Такая вещь уже есть. Получишь за неё 500 монет.':
+        mode==='turn'?'Все фигурки собраны. Вместо искателя получишь ещё одно вращение.':
+        archived ? 'Бонус начислен в момент получения.' :
+        held?'Все три заряда на месте. Выигранный заряд добавится, когда потратишь один.':description[key] || p.desc;
     card.innerHTML = `<div class="pr-kicker">${archived?'Из истории выигрышей':'Твой выигрыш'}</div>
         ${rwArtwork(key)}
         <h2 id="prTitle">${rwTitles[key]}</h2>
         ${special ? '<div class="pr-rarity">'+extra+'</div>' : ''}
         <div class="pr-note">${notes}</div>
-        <div class="pr-meta"><span><i class="fa-solid ${city===null?'fa-dice':'fa-'+CITY_CATALOG[city].icon}"></i> ${city===null?'Рулетка':'Награда за «'+CITY_CATALOG[city].name+'»'}</span><span>${rwDate(at)}</span></div>
-        <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':'Забрать приз'}</button>`;
+        <div class="pr-meta"><span><i class="fa-solid ${CITY_CATALOG[city]?'fa-'+CITY_CATALOG[city].icon:'fa-dice'}" aria-hidden="true"></i>${CITY_CATALOG[city]?.name||(record.gold?'Золотая рулетка':'Рулетка')}</span><b aria-hidden="true"></b><time></time></div>
+        <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':mode==='wait'?'Отложить приз':'Забрать приз'}</button>`;
     rwPaintGear(card);
     res.classList.remove('hidden');
     card.scrollTop = 0;
+    const line=card.querySelector('.pr-meta'), time=line.querySelector('time'), date=new Date(at);
+    const long=date.toLocaleDateString('ru-RU',{year:'numeric',month:'long',day:'numeric'}).replace(/\s*г\.$/,'');
+    const hm=date.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+    time.dateTime=date.toISOString();time.title=rwDate(at);
+    const fit=()=>{
+        line.classList.remove('short');
+        time.textContent=long+', '+hm;
+        if(line.scrollWidth>line.clientWidth+1||line.querySelector('span').offsetWidth+time.offsetWidth+26>line.clientWidth){
+            line.classList.add('short');
+            time.textContent=date.toLocaleDateString('ru-RU')+'  '+hm;
+        }
+    };
+    fit();document.fonts.ready.then(()=>{if(line.isConnected)fit()});
+    card._fitMeta?.disconnect();
+    card._fitMeta=new ResizeObserver(()=>{if(line.isConnected)fit()});
+    card._fitMeta.observe(line);
     const action = card.querySelector('button');
     action.addEventListener('click',archived ? rwShowHistory : claimRoulettePrize,{once:true});
     action.focus({preventScroll:true});
 }
-function rwShowResult(key) {
+function rwShowResult(key,source=null) {
     if (!key || rw.prize!==key) return;
     if (!route.draw) route.draw={key,at:Date.now(),city:route.pendingId};
+    const start=PrizeReveal.origin(key,source);
     rwPresent(route.draw);
-    AudioFX.playLevelUp();
-    Haptics.powerup();
+    PrizeReveal.open(start,key);
+    if(source&&!document.hidden)Haptics.powerup();
 }
 function rwShowHistory() {
+    PrizeReveal.clear();
     if (rw.spinning || rw.prize) return;
     rwEl('rwResult').classList.add('hidden');
     rwEl('rwWindow').inert = true;
     const box=rwEl('rwArchive'), list=rwEl('rwList');
     const title=rwEl('rwLogTitle');
     if (!title.previousElementSibling.matches('.gd-hero')) title.insertAdjacentHTML('beforebegin',goldEmblem('trophy'));
-    route.history=route.history.filter(w=>Object.hasOwn(RL_PRIZES,w.key));
-    list.innerHTML=route.history.map(({key,at},index)=>{
+    list.innerHTML=route.history.map(({key,at,waiting},index)=>{
+        if(!Object.hasOwn(RL_PRIZES,key))return '';
         const prize=RL_PRIZES[key];
-        return `<button data-win="${index}" style="--tone:${prize.col}">${prize.item?rwGearIcon(key):`<i class="fa-solid ${prize.icon}"></i>`}<span><b>${rwTitles[key]}</b><small>${rwDate(at)}</small></span><i class="fa-solid fa-chevron-right"></i></button>`;
+        return `<button data-win="${index}" style="--tone:${prize.col}">${prize.item?rwGearIcon(key):`<i class="fa-solid ${prize.icon}"></i>`}<span><b>${rwTitles[key]}</b><small>${waiting?'Ждёт места · ':''}${rwDate(at)}</small></span><i class="fa-solid fa-chevron-right"></i></button>`;
     }).join('') || '<p>Здесь появятся твои призы после первого вращения.</p>';
     rwPaintGear(list);
     box.classList.remove('hidden');
@@ -545,52 +665,72 @@ function rwHideHistory() {
     rwEl('rwWindow').inert=false;
     rwEl('rwHistoryBtn').focus({preventScroll:true});
 }
+function rwGrant(key,p){
+    if(p.look){
+        const profile=pfGet();
+        if(!profile)throw Error('Нет профиля для награды');
+        receiveClothes(profile,[key]);
+        pfStore(PF_KEY,profile);
+    }
+    if(p.attempts){attempts=Math.min(99,attempts+p.attempts);zeroDay=failedTopic='';}
+    if(p.inv)invAdd(p.inv);
+    if(key==='wings'||key==='seeker')runHelp[key]=true;
+    if(key==='breath')runHelp.breath='ready';
+    if(p.extraSpin)rouletteSpins+=p.extraSpin;
+    if(p.coins)coinsAdd(p.coins);
+    if(key==='hearts'||key==='life')grantHeartBonus(key);
+    if(key==='stamina'){maxStamina+=20;stamina=maxStamina;}
+}
 function claimRoulettePrize() {
+    if(rwEl('rwClaimBtn')?.disabled)return;
     const key = rw.prize;
     if (!key) return;
     const p = RL_PRIZES[key];
-    if (!route.draw || route.draw.key!==key) return;
-    if(p.look){
-        const profile=pfGet();
-        if(!profile)return;
-        receiveClothes(profile,[key]);
-        pfStore(PF_KEY,profile);
-        pfPlateSync();
+    if (!route.draw || route.draw.key!==key || BuboStorage.stopped) return;
+    if(p.look&&!pfGet())return;
+    if(!gameActive)checkDailyReset();
+    const completedCity=route.draw.city!=null, paidGold=!!route.draw.gold;
+    const before={attempts,zeroDay,failedTopic,rouletteSpins,lives,maxLives,sixHeartRun,stamina,maxStamina,help:{...runHelp}};
+    const previous={...route,history:route.history.slice(),gold:{...route.gold}};
+    const outfit=collected.newOutfit;
+    const mode=rwAwardState(key);
+    try{
+        BuboStorage.transaction(()=>{
+            if(mode==='give')rwGrant(key,p);
+            if(mode==='coins500')coinsAdd(500);
+            if(mode==='turn')rouletteSpins++;
+            if(mode!=='wait')BuboStorage.setItem('bubo_last_prize',key+':'+Date.now());
+            route.history.unshift(mode==='wait'?{...route.draw,waiting:true}:route.draw);
+            route.draw=null;
+            if(completedCity&&route.pending)cityClaimed();
+            if(!StorageManager.saveLocal())throw Error('Награда не сохранена');
+        });
+    }catch(error){
+        ({attempts,zeroDay,failedTopic,rouletteSpins,lives,maxLives,sixHeartRun,stamina,maxStamina,help:runHelp}=before);
+        Object.assign(route,previous);
+        collected.newOutfit=outfit;
+        invRender();shopSyncBtn();updateHUDAll();
+        BuboStorage.freeze('Не удалось записать приз. Загрузи сохранение и забери его ещё раз.');
+        return;
     }
-    if (p.attempts && !gameActive) checkDailyReset();
-    if (p.attempts) { attempts = Math.min(99,attempts+p.attempts); zeroDay=failedTopic=''; updateAttemptsHUD(); }
-    if (p.inv) invAdd(p.inv);
-    if (key==='wings' || key==='seeker') runHelp[key]=true;
-    if (key==='breath') runHelp.breath='ready';
-    if (p.extraSpin) rouletteSpins += p.extraSpin;
-    if (p.coins && typeof coinsAdd === 'function') coinsAdd(p.coins);
-    if (key === 'hearts' || key === 'life') {
-        grantHeartBonus(key);
-        updateLivesHUD();
-        updateStaminaHUD();
-    }
-    if (key === 'stamina') { maxStamina += 20; stamina = maxStamina; updateStaminaHUD(); }
-    try { BuboStorage.setItem('bubo_last_prize', key + ':' + Date.now()); } catch (e) {}   // пригодится для будущего перехода в чат
-    const win = route.draw;
-    if (win) route.history.unshift(win);
-    route.draw = null;
-    const completedCity = win?.city != null;
-    if (completedCity && route.pending) cityClaimed();
-    StorageManager.save();
+    PrizeReveal.clear();
+    if(p.look)pfPlateSync();
+    updateAttemptsHUD();updateLivesHUD();updateStaminaHUD();
+    if(mode!=='wait'&&!rwPhysical(key))AudioFX.playCredit(paidGold);
     rwEl('rwResult').classList.add('hidden');
     rwEl('rwWindow').inert = false;
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     rw.pool.forEach(el => el.classList.remove('rw-win', 'rw-focus'));
     rw.prize = null; rw.resumeAt = performance.now() + 800;
-    rwMode(rw.gold);
-    StorageManager.saveLocal();
+    rwMode(rw.gold);rwLayout();
+    updateMenuVisibility();
     if (completedCity) { closeRoulette(); openCities(true); }
     else rwStartIdle();
 }
 function initRouletteUI() {
     try { rwBuildWheel(); } catch (e) {}
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
-    on('openRouletteBtn', () => openRoulette({}));
+    on('openRouletteBtn', () => openRoulette({gold:!rouletteSpins&&goldCount()>0}));
     on('closeRouletteBtn', closeRoulette);
     on('rwLaterBtn', closeRoulette);
     rwEl('wheelModes').onclick=e=>{
@@ -624,6 +764,7 @@ function initRouletteUI() {
             if (e.isPrimary===false || e.button!==0) return;
             if(rw.readIndex!=null)clearTimeout(rw.flipTimer);
             rw.moved = false;
+            if(rw.single)return;
             try { vp.setPointerCapture(e.pointerId); } catch (err) {}
             rw.drag = { x: e.clientX, pos: rw.pos, lastX: e.clientX, lastT: performance.now(), z: zoom() }; rw.vel = 0;
             vp.classList.add('rw-grab'); rwStartIdle();
@@ -669,11 +810,11 @@ function initRouletteUI() {
 // Колесо в шапке: сектора берутся из тех же карточек и цветов, что и лента
 function rwBuildWheel() {
     const rot = document.querySelector('#rwWindow .rwp-rotor'); if (!rot) return;
-    const n = RL_PATTERN.length, P = (r, a) => [(50 + r * Math.sin(a)).toFixed(2), (50 - r * Math.cos(a)).toFixed(2)];
+    const n = rw.single?8:RL_PATTERN.length, P = (r, a) => [(50 + r * Math.sin(a)).toFixed(2), (50 - r * Math.cos(a)).toFixed(2)];
     const dark = (h, k) => { const v = parseInt(h.slice(1), 16); return 'rgb(' + [v >> 16, (v >> 8) & 255, v & 255].map(c => Math.round(c * k)).join(',') + ')'; };
     let s = '';
     for (let i = 0; i < n; i++) {
-        const col = RL_PRIZES[RL_PATTERN[i]].col, a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+        const col = RL_PRIZES[RL_PATTERN[i%RL_PATTERN.length]].col, a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
         const ring = (ro, ri, fill) => { const o0 = P(ro, a0), o1 = P(ro, a1), i1 = P(ri, a1), i0 = P(ri, a0); return `<path d="M${o0} A${ro} ${ro} 0 0 1 ${o1} L${i1} A${ri} ${ri} 0 0 0 ${i0} Z" fill="${fill}" stroke="#1d0936" stroke-width="0.35"/>`; };
         s += ring(40, 31, dark(col, 0.95)) + ring(31, 21, dark(col, 0.55));
     }
@@ -691,16 +832,16 @@ function triggerVictory() {
 }
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
-    const n = finishIsGold ? (route.gold.offer?1:goldCount()) : rouletteSpins, btn = rwEl('vicSpinBtn');
-    rwEl('vicHomeBtn').querySelector('span').textContent=route.gold.offer?'В МЕНЮ · ЗАПАС ПОЛОН':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНИТСЯ';
+    const n = finishIsGold ? goldCount() : rouletteSpins, btn = rwEl('vicSpinBtn');
+    rwEl('vicHomeBtn').querySelector('span').textContent=collected.quiz?.award?.practice?'В МЕНЮ · ТРЕНИРОВКА':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНИТСЯ';
     rwEl('vicSpinLabel').innerText = finishIsGold?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
-    if (btn) { btn.disabled = n <= 0; btn.classList.toggle('opacity-50', n <= 0); }
+    if (btn) { btn.hidden=!!collected.quiz?.award?.practice;btn.disabled = n <= 0 || btn.hidden; btn.classList.toggle('opacity-50', btn.disabled); }
 }
-function vicConfetti(on) {
-    const layer = rwEl('vicConfetti'); if (!layer) return;
+function vicConfetti(on,layer=rwEl('vicConfetti'),gilded=false) {
+    if (!layer) return;
     layer.innerHTML = '';
     if (!on || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const cols = ['#FE7600', '#FFD35A', '#A855F7', '#38BDF8', '#F43F5E', '#4ADE80', '#FFFFFF'];
+    const cols = gilded?['#ffcc42','#ffe993','#e9ae2f','#ffdf63','#fff0a5','#f8c13a']:['#FE7600', '#FFD35A', '#A855F7', '#38BDF8', '#F43F5E', '#4ADE80', '#FFFFFF'];
     const N = (typeof gfxQuality !== 'undefined' && gfxQuality === 'low') ? 24 : 46;
     for (let i = 0; i < N; i++) {
         const c = document.createElement('i');
@@ -713,6 +854,8 @@ function vicConfetti(on) {
 }
 function openVictoryModal() {
     clearBonusBanners();
+    medals.defer();
+    document.getElementById('pfLvUp')?.remove();
     const m = rwEl('winModal'); if (!m) return;
     m.classList.remove('hidden');
     vicUpdate(); vicConfetti(true);
@@ -724,20 +867,20 @@ function openVictoryModal() {
     m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
 }
 function closeVictoryModal() {
+    if(collected.quiz?.unseen){delete collected.quiz.unseen;StorageManager.saveLocal()}
     const m = rwEl('winModal'); if (m) m.classList.add('hidden');
     vicConfetti(false);
-    medals.place();
+    medals.place();queueMicrotask(medals.resume);
 }
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };
     on('vicSpinBtn', () => {
-        if ((finishIsGold ? (route.gold.offer?1:goldCount()) : rouletteSpins)<=0) return;
+        if ((finishIsGold ? goldCount() : rouletteSpins)<=0) return;
         closeVictoryModal();
         openRoulette({gold:finishIsGold,finishCity:CITIES[route.current].id});
     });
     on('vicNewGameBtn', () => { closeVictoryModal(); openCities(); });
     function leaveVictory() {
-        if (goldChoice(leaveVictory)) return;
         closeVictoryModal();
         if (AudioFX.mode === 'victory') AudioFX.setMode('menu');
         updateMenuVisibility();

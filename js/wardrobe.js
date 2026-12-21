@@ -16,7 +16,7 @@ const LOOKS = {
         { id:'clear', name:'Без очков' },
         { id:'pilot', name:'Пилот', price:75, level:1 },
         { id:'sunset', name:'Закат', price:125, level:4 },
-        { id:'scholar', name:'Знаток', goal:'qzOk', count:100, reward:'Верные ответы в «Вопросах дня»' }
+        { id:'scholar', name:'Знаток', goal:'qzOk', count:100, reward:'Верные ответы в полёте и Блице' }
     ]
 };
 // Комплекты карт не продаются. Для сохранения используем постоянные id карты,
@@ -119,7 +119,8 @@ function markLookSeen(p,ids) {
     pfRenderTabs();
 }
 function hasMapLook(set) {
-    return !!route.records[CITIES.indexOf(set.city)]?.earnedLook || set.city.topics.every(id=>route.flights[id].best===3);
+    const record=route.records[CITIES.indexOf(set.city)];
+    return !!record?.earnedLook||record?.three>=StarBook.mapGoal;
 }
 function grantMapLook(set) {
     const p=pfGet();
@@ -178,6 +179,7 @@ function drawOwlHair(g, hair) {
 const hatPaths = new Map();
 // Рисуем в координатах головы, чтобы украшения повторяли наклон совы.
 function drawOwlHat(g, id, standalone=false, previewTone, time) {
+    if(g.maskId===id)return rareMask.stamp(g,id,layer=>drawOwlHat(layer,id,false,previewTone,0));
     if(uniqueArt.draw(g,id,standalone))return;
     const scholar=id==='treasure-russian';
     if(scholar)id='academic';
@@ -483,6 +485,7 @@ function drawProfessorGlasses(g) {
 
 // Сова в профиль. Дужка уходит за голову, а линза повторяет масштаб глаза.
 function drawOwlGlasses(g, id, standalone=false, previewTone) {
+    if(g.maskId===id)return rareMask.stamp(g,id,layer=>drawOwlGlasses(layer,id,false,previewTone));
     if(id.startsWith('treasure-'))return collectionGear.worn(g,id);
     if (id === 'clear') return;
     if (id==='professor') return drawProfessorGlasses(g);
@@ -584,12 +587,13 @@ const rewardBounds=new WeakMap();
 const rewardSource=document.createElement('canvas');
 rewardSource.width=320;
 rewardSource.height=256;
-function paintRewardIcon(canvas,item,clock=0){
+function paintRewardIcon(canvas,item,clock=0,conceal=false){
     if(item.sprite&&!item.sprite.naturalWidth){
-        item.sprite.addEventListener('load',()=>paintRewardIcon(canvas,item,clock),{once:true});
+        item.sprite.addEventListener('load',()=>paintRewardIcon(canvas,item,clock,conceal),{once:true});
         return;
     }
     const source=rewardSource.getContext('2d',{willReadFrequently:true});
+    source.silhouette=conceal;
     source.resetTransform();
     source.clearRect(0,0,320,256);
     if(item.sprite)collectionGear.draw(source,item,160,128,240,clock);
@@ -857,9 +861,123 @@ function renderFitting(g) {
     }
     fitFrame = requestAnimationFrame(frame);
 }
+// Силуэт строится отдельно. На экран никогда не отправляем цветную
+// закрытую вещь, даже на один кадр. Геометрия та же, что в полёте.
+const rareMask=(()=>{
+    const cache=new Map();
+    function buffer(w,h){
+        const c=document.createElement('canvas');
+        c.width=w;c.height=h;
+        return c;
+    }
+    function seal(g,flat=false){
+        const c=g.canvas,w=c.width,h=c.height;
+        g.save();g.resetTransform();
+        g.globalCompositeOperation='source-in';
+        const shade=g.createLinearGradient(0,h*.14,0,h*.76);
+        shade.addColorStop(0,flat?'#110927':'#3e226b');
+        shade.addColorStop(1,'#100923');
+        g.fillStyle=shade;g.fillRect(0,0,w,h);g.restore();
+    }
+    // Стекло у пенсне почти прозрачно посередине. Заполняем даже эти
+    // пиксели, иначе внутренняя часть градиента выдаёт материал линзы.
+    function solid(g){
+        const {width:w,height:h}=g.canvas;
+        const a=g.getImageData(0,0,w,h);
+        let count=0;
+        for(let i=3;i<a.data.length;i+=4){
+            const alpha=a.data[i];
+            a.data[i]=alpha>=4?255:alpha*64;
+            if(alpha>=4)count++;
+        }
+        g.putImageData(a,0,0);
+        return count;
+    }
+    function silhouette(key,paint){
+        if(cache.has(key))return cache.get(key);
+        const c=buffer(324,324),g=c.getContext('2d',{willReadFrequently:true});
+        g.silhouette=true;
+        g.setTransform(6,0,0,6,162,210);
+        paint(g);
+        const count=solid(g);
+        seal(g);
+        // Пустой кадр до загрузки изображения не кэшируем.
+        if(!count)return c;
+        const out=buffer(324,324),rim=out.getContext('2d');
+        for(const [x,y] of [[-2,0],[0,-2],[2,0],[0,2]])rim.drawImage(c,x,y);
+        rim.globalCompositeOperation='source-in';
+        rim.fillStyle='#bd91ffe8';rim.fillRect(0,0,324,324);
+        rim.globalCompositeOperation='source-over';rim.drawImage(c,0,0);
+        cache.set(key,out);
+        return out;
+    }
+    function stamp(g,key,paint){
+        const layer=silhouette(key,paint);
+        g.save();
+        g.shadowColor='#cca0ff';g.shadowBlur=5;
+        g.drawImage(layer,-27,-35,54,54);
+        g.restore();
+    }
+    function tile(canvas,item){
+        if(item.sprite&&!item.sprite.naturalWidth){
+            item.sprite.addEventListener('load',()=>{if(canvas.isConnected)tile(canvas,item)},{once:true});
+            return;
+        }
+        const key='tile:'+item.id;
+        if(!cache.has(key)){
+            const image=buffer(canvas.width,canvas.height);
+            image.className='rw-gear';
+            const g=image.getContext('2d',{willReadFrequently:true});
+            paintRewardIcon(image,item,0,true);
+            if(!solid(g))return;
+            seal(g,true);
+            cache.set(key,image);
+        }
+        canvas.getContext('2d').drawImage(cache.get(key),0,0);
+    }
+    let work;
+    function clear(){cache.clear();work=null}
+    function preview(g,look,item,t){
+        const y=182+Math.sin(t*.003)*4;
+        if(!item){paintFitting(g,look,320,y,473,t);return}
+        work??=buffer(640,360).getContext('2d');
+        work.clearRect(0,0,640,360);
+        work.maskId=item.id;
+        try{
+            paintFitting(work,look,320,y,473,t);
+            work.save();
+            work.globalCompositeOperation='source-atop';
+            work.fillStyle='#280e564e';work.fillRect(0,0,640,360);work.restore();
+            g.drawImage(work.canvas,0,0);
+        }finally{work.maskId=null}
+    }
+    return {stamp,tile,preview,clear};
+})();
+
+
 // Личная коллекция. До нажатия «Надеть» примерка меняет только локальный черновик.
 const personalWardrobe = (() => {
-    let root, draft, slot, frameId, owner, editing, newAtOpen, scrollObserver;
+    let root, draft, slot, frameId, owner, editing, newAtOpen, scrollObserver, hiddenItem;
+    function animatePreview(){
+        cancelAnimationFrame(frameId);
+        if(!root)return;
+        drawPreview(performance.now());
+        if(goalMotion.matches)return;
+        let last=performance.now();
+        function paint(t){
+            if(!root||!root.isConnected)return;
+            if(t-last>45){
+                drawPreview(t);last=t;
+            }
+            frameId=requestAnimationFrame(paint);
+        }
+        frameId=requestAnimationFrame(paint);
+    }
+    function drawPreview(t){
+        const g=root.querySelector('.closet-stage canvas').getContext('2d');
+        g.clearRect(0,0,640,360);
+        rareMask.preview(g,draft,hiddenItem,goalMotion.matches?340:t);
+    }
     const tabs = {sets:'Образы',treasures:'Редкости',...LOOK_TABS};
     const identity = p=>JSON.stringify([BuboStorage.activeVkId,p?.created]);
     const same = (a,b)=>samePiece(a.hat,b.hat) && a.plumage===b.plumage;
@@ -932,26 +1050,16 @@ const personalWardrobe = (() => {
         root.addEventListener('keydown',e=>{ if (e.key==='Escape') close(); });
         render();
         root.querySelector('.closet-back').focus({preventScroll:true});
-        const g=root.querySelector('canvas').getContext('2d');
-        let last=-Infinity;
-        function paint(t) {
-            if (!root || !g.canvas.isConnected) return;
-            if (t-last>45) {
-                last=t;
-                g.clearRect(0,0,640,360);
-                paintFitting(g,draft,320,182+Math.sin(t*.003)*4,473,t);
-
-            }
-            frameId=requestAnimationFrame(paint);
-        }
-        paint(performance.now());
+        goalMotion.addEventListener('change',animatePreview);
     }
     function close() {
+        goalMotion.removeEventListener('change',animatePreview);
         if (!root) return false;
         cancelAnimationFrame(frameId);
         scrollObserver.disconnect();
         root.remove();
-        root=editing=draft=newAtOpen=null;
+        root=editing=draft=newAtOpen=previewKey=baseLook=hiddenItem=null;
+        rareMask.clear();
         document.getElementById('pfWin').classList.remove('in-closet');
         document.getElementById('pfWin').scrollTop=0;
         document.querySelector('#pfPane [data-pf="wardrobe"]')?.focus({preventScroll:true});
@@ -987,7 +1095,10 @@ const personalWardrobe = (() => {
                 ${!unlock?'<small><i class="fa-solid fa-lock"></i></small>':!on&&fresh.includes(id)?'<span class="look-new">Новое</span>':''}
             </button>`;
         }).join('');
-        grid.querySelectorAll('canvas').forEach((el,i)=>paintRewardIcon(el,list[i].item));
+        grid.querySelectorAll('canvas').forEach((el,i)=>{
+            const {unlock,item}=list[i];
+            if(unlock)paintRewardIcon(el,item);else rareMask.tile(el,item);
+        });
         grid.scrollTop=top;
     }
     function options(p) {
@@ -1141,6 +1252,11 @@ const personalWardrobe = (() => {
             <div class="dyes">${dj?swatch('auto','В тон очкам','#592698'):''}
             ${Object.entries(colors).map(([key,[name,color,light,dark]])=>swatch(key,name,hair?`linear-gradient(155deg,${light},${color} 52%,${dark})`:color)).join('')}</div>`;
     }
+    function rarityHint(key){
+        const {due,count,left,needed}=StarBook.progress(key);
+        if(due)return '100/100 звёзд · '+(left?'До майки '+left+' '+ruPlural(left,['проём','проёма','проёмов']):'Поймай майку в полёте!');
+        return count+'/100 звёзд · Ещё '+needed+' '+ruPlural(needed,['звезда','звезды','звёзд'])+' до майки';
+    }
     function render(msg) {
         const p=pfGet(), current=savedLook(p), look=draft;
         const dirty=!matches(current,look);
@@ -1151,7 +1267,16 @@ const personalWardrobe = (() => {
         if (look.glasses!==LOOKS.glasses[0]) title.push(look.glasses.name);
         const stage=root.querySelector('.closet-stage');
         const preview=slot==='treasures'&&previewKey?collectionGear.theme(previewKey):null;
-        stage.querySelector('strong').textContent=preview?.name || custom?.name || (look[slot]?.name || title.filter(Boolean).slice(0,2).join(' · '));
+        const locked=preview&&!ownsLook(p,preview);
+        hiddenItem=locked?preview:null;
+        animatePreview();
+        for(const piece of Object.values(look)){
+            const image=piece.profile||piece.sprite;
+            if(image&&!image.complete)image.addEventListener('load',()=>{
+                if(root&&draft===look)drawPreview(performance.now());
+            },{once:true});
+        }
+        stage.querySelector('strong').textContent=locked?'Редкость · '+qzTheme(previewKey).name:preview?.name || custom?.name || (look[slot]?.name || title.filter(Boolean).slice(0,2).join(' · '));
         stage.style.setProperty('--glow',look.plumage.colors[0]+'55');
         const image=stage.querySelector('img');
         image.hidden=!selected || slot==='treasures';
@@ -1187,7 +1312,7 @@ const personalWardrobe = (() => {
             grid.innerHTML=list.map(o=>{
                 const active=slot==='sets'?o===picked:look[slot].id===o.look[slot].id;
                 const on=slot==='sets'?o===worn:current[slot].id===o.look[slot].id;
-                const status=on?'Надето':o.index!=null?'Мой образ':o.set?'За 12 <i class="fa-solid fa-star" aria-label="звёзд"></i>':'Базовый';
+                const status=on?'Надето':o.index!=null?'Мой образ':o.set?'За 5 побед на 3 <i class="fa-solid fa-star" aria-label="звезды"></i>':'Базовый';
                 return `<button class="${slot!=='sets'&&emptyPiece(o.look[slot])?'empty-piece':''}" data-pick="${o.id}" aria-pressed="${active}">
                     ${freshCard(o)?'<span class="look-new">Новое</span>':''}
                     <canvas width="180" height="150"></canvas><b>${pfEsc(o.name)}</b>
@@ -1201,7 +1326,6 @@ const personalWardrobe = (() => {
                 else paintWardrobeItem(canvas,slot,list[i].look[slot],look);
             });
         }
-        const locked=preview&&!ownsLook(p,preview);
         const btn=root.querySelector('[data-dress="wear"]');
         btn.disabled=!dirty||!!locked;
         btn.textContent=locked?'Закрыто':dirty?'Надеть':'Надето';
@@ -1211,13 +1335,13 @@ const personalWardrobe = (() => {
         const note=root.querySelector('.closet-note');
         note.hidden=!msg && !root.querySelector('.closet-palette').hidden;
         const hint=slot!=='treasures'?'':!preview?
-            'Подбирай майки в полёте, чтобы открыть редкие вещи.':
+            'Собери 100 звёзд в одной теме на любых картах. Поймай майку в полёте!':
             !locked?'Можно сочетать с другими вещами.':
-            'После '+FIND_AT+'-го знака в теме «'+qzTheme(previewKey).name+'» может появиться майка. Подбери её!';
-        note.textContent=msg || hint || (slot==='sets' ?
+            rarityHint(previewKey);
+        note.textContent=msg || (hint&&formatOwlSpeech(hint)) || (slot==='sets' ?
             (custom ? 'Выбери другие вещи, чтобы обновить образ или сохранить новый.' :
-             selected ? 'За 12 звёзд на карте «'+selected.city.name+'». Очки выбирай отдельно.' :
-             'Собери свой образ или получи новый за 12 звёзд на одной карте.') :
+             selected ? 'Образ карты «'+selected.city.name+'». Очки выбирай отдельно.' :
+             'Собери свой образ или финишируй 5 раз на три звезды на одной карте.') :
             slot==='hair'?'Выбери причёску и её цвет. Под шапкой причёска скрыта.':
             'Здесь твои вещи из лавки и награды. Менять их можно бесплатно.');
     }

@@ -10,6 +10,8 @@
 #tutorialFrame.ready { visibility: visible; }
 .needs-tutorial :is(#startBtn, #understoodRulesBtn) { display: none !important; }
 .tutorial-flight #bottomHud { visibility: hidden; }
+.tutorial-flight.lesson-ring #bottomHud {visibility:visible;pointer-events:none}
+.tutorial-flight.lesson-ring :is(#goalInfo,#lessonChapter,#attemptsBadge) {display:none!important}
 .tutorial-flight #scoreBadge { display: none; }
 #tutorialOverlay {
     position: absolute;
@@ -39,9 +41,14 @@
     text-align:center;
 }
 :is(#lessonCue,#flightCue).visible {visibility:visible;opacity:1}
-#lessonReward[hidden] {display:none!important}
+#lessonReward[hidden], #lessonReward span[hidden] {display:none!important}
 #lessonCue > div, #lessonReward span {display:flex;align-items:center;justify-content:center;gap:9px}
-#lessonCue #lessonReward {gap:18px}
+#lessonCue #lessonReward {gap:clamp(10px,4vw,16px)}
+#lessonCue:has(#lessonReward:not([hidden])) {padding-inline:clamp(18px,7vw,32px)}
+@media(max-width:355px) {
+    #tutorialOverlay #lessonCue #lessonReward {gap:10px}
+    #tutorialOverlay #lessonCue #lessonReward span {font-size:12px;gap:4px}
+}
 #lessonCue #lessonReward span {font:800 13px/1.3 Onest,sans-serif;gap:6px;white-space:nowrap;}
 :is(#lessonCue,#flightCue) strong {font:900 clamp(14px,4vw,17px)/1.25 Onest,sans-serif;text-wrap-style:auto}
 #lessonCue i {font-size:21px;color:var(--accent);filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent) 56%,transparent))}

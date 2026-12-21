@@ -16,7 +16,7 @@ CITY_CATALOG.forest = {id:'forest', name:'Ночной лес', scene:'forest', 
 CITY_CATALOG.jungle = {id:'jungle', name:'Ночные джунгли', scene:'jungle', color:'#74FFCE', shade:'#087D76', icon:'leaf', rate:.8};
 CITY_CATALOG.desert = {id:'desert', name:'Ночная пустыня', scene:'desert', color:'#FFCB82', shade:'#A74827', icon:'mountain-sun', rate:.8};
 const CITIES = [
-    {...CITY_CATALOG.city, topics:['kino','series','music','humor']},
+    {...CITY_CATALOG.city, name:'Над крышами', topics:['kino','series','music','humor']},
     {...CITY_CATALOG.harbour, park:true, name:'Парк будущего', color:'#D5BAFF', shade:'#6042B5', topics:['cartoons','games','memes','sport']},
     {...CITY_CATALOG.north, topics:['space','phys','chem','math']},
     {...CITY_CATALOG.forest, topics:['lit','russian','art','hp']},
@@ -34,7 +34,8 @@ const COINS_PER_ROUND = 8;
 function freshRoute() {
     return {
         layout:3, figureLayout:1, flightGoal:FLIGHT_GOAL, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
-        selected:CITIES.map(c=>c.topics[0]), records:CITIES.map(()=>({best:0})),
+        pairVersion:1,pairs:{},journal:{},slider:0,serial:0,keys:MapKeys.fresh(),
+        selected:CITIES.map(()=>'all'), records:CITIES.map(()=>({best:0,stars:0,three:0})),
         flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,fireworksTour:0,goalsSeen:false,crystalVersion:1,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
     };
@@ -43,37 +44,62 @@ let route = freshRoute();
 let finishIsGold=false;
 function cityForTopic(id) { return CITIES.findIndex(c=>c.topics.includes(id)); }
 function selectedTopic(i=route.current) { return route.selected[i]; }
-function topicFlight(i=route.current) { return route.flights[selectedTopic(i)]; }
-function topicAvailable(id) { return id==='all' || route.previousTopics.includes(id) || route.flights[id]?.wins>0; }
-function saveRoute() { return route; }
+function topicFlight(i=route.current) { return PairBook.get(i,selectedTopic(i)); }
+function saveRoute() { return {...route,journal:AnswerLog.pack(route.journal)}; }
 
 // При смене цели не выдаём финиш за округление и не списываем попытки.
 // Сохраняем исходную дробь для обратного переключения без потери знаков.
 function changeFlightGoal(goal) {
     if (goal === FLIGHT_GOAL) return true;
     if (tutorialSession || !Number.isInteger(goal) || goal < 10 || goal > 100 || goal % 10) return false;
-    const old = FLIGHT_GOAL;
-    const prev = route.flights;
-    const next = structuredClone(prev);
-    for (const f of Object.values(next)) {
-        const scale = (n,from,to) => n===from ? to : Math.min(to-1,Math.round(n*to/from));
-        const values = [f.question,f.points.peak,f.points.first,f.points.clean,f.points.previous,f.bestScore];
-        const ref = f.goalOrigin;
-        const origin = ref && ref.values.every((v,i)=>scale(v,ref.goal*(i===5?80:1),old*(i===5?80:1))===values[i])
-            ? ref : {goal:old,values};
+    if(gameActive || window.FlightQuiz?.frozen || BuboStorage.stopped)return false;
+    const old=FLIGHT_GOAL, prev=route;
+    const next=structuredClone(prev);
+    const scale=(n,from,to)=>n===from?to:Math.min(to-1,Math.round(n*to/from));
+    const distance=(v,i)=>i===5?80*v:v;
+    function resize(f){
+        const p=f.points,values=[f.question,p.peak,p.first,p.clean,p.previous,f.bestScore];
+        const ref=f.goalOrigin;
+        const origin=ref && Array.isArray(ref.values) && ref.values.length===values.length &&
+            ref.goal>=10 && ref.goal<=100 && ref.goal%10===0 &&
+            ref.values.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=distance(ref.goal,i)&&
+                scale(v,distance(ref.goal,i),distance(old,i))===values[i]) ? ref : {goal:old,values};
         f.goalOrigin=origin;
-        [f.question,f.points.peak,f.points.first,f.points.clean,f.points.previous,f.bestScore] =
-            origin.values.map((n,i)=>scale(n,origin.goal*(i===5?80:1),goal*(i===5?80:1)));
-        f.hazard=null;
+        const before=f.question*25+p.first*17+p.clean*26+old*p.count;
+        const rollback=Math.max(0,(f.keyBest||0)-before);
+        [f.question,p.peak,p.first,p.clean,p.previous,f.bestScore]=origin.values.map((n,i)=>
+            scale(n,distance(origin.goal,i),distance(goal,i)));
+        // Уже оплаченная часть не зависит от того, на какой дистанции открыли меню.
+        if(f.keyBest!=null){
+            const after=f.question*25+p.first*17+p.clean*26+goal*p.count;
+            f.keyBest=after+rollback;
+        }
+        // В журнале сохраняются прежняя позиция показа и выплата. Очередь
+        // не удаляем даже при округлении на границе заключительного участка.
+        if(f.quiz){
+            origin.closed??=!!f.quiz.closed;
+            f.quiz.closed=origin.closed||f.question>=Math.round(goal*.9);
+        }
+        const resizePlan=h=>{
+            for(const mark of h?.plan||[]){
+                const src=mark.distance;
+                if(!src||Math.max(1,scale(src.at,src.goal,old))!==mark.at)mark.distance={at:mark.at,goal:old};
+                mark.at=Math.max(1,scale(mark.distance.at,mark.distance.goal,goal));
+            }
+        };
+        resizePlan(f.hazard);
+        if(f.rest)FlightWorld.resizePlan(f,resizePlan);
     }
-    function apply(n,flights) {
+    for(const f of Object.values(next.flights))resize(f);
+    for(const f of Object.values(next.pairs))resize(f);
+    function apply(n,state){
         setFlightDistance(n);
+        route=state;
         route.flightGoal=n;
-        route.flights=flights;
         collected=topicFlight();
     }
     apply(goal,next);
-    if (!StorageManager.saveLocal()) {
+    if(!StorageManager.saveLocal()){
         apply(old,prev);
         return false;
     }
@@ -145,7 +171,8 @@ function loadRoute(data) {
         route.legacy=prev.legacy||{};
         CITIES.forEach((c,i)=>{
             const old=ids.indexOf(c.id);
-            if(prev.records?.[old]?.earnedLook || (!prev.figureLayout && PRE_FIGURE_TOPICS[c.id]?.every(id=>prev.flights?.[id]?.best===3)))
+            for(const k of ['stars','three'])route.records[i][k]=Math.max(0,prev.records?.[old]?.[k]|0);
+            if(prev.records?.[old]?.earnedLook || (prev.pairVersion!==1 && c.topics.every(id=>prev.flights?.[id]?.best===3)) || (!prev.figureLayout && PRE_FIGURE_TOPICS[c.id]?.every(id=>prev.flights?.[id]?.best===3)))
                 route.records[i].earnedLook=true;
             route.records[i].best=Math.min(3,Math.max(0,prev.records?.[old]?.best|0));
             if (c.topics.includes(prev.selected?.[old])) route.selected[i]=prev.selected[old];
@@ -235,13 +262,18 @@ function loadRoute(data) {
     }
     const parseWin = win => {
         if (typeof win?.key!=='string' || !Number.isFinite(win.at) || !Number.isFinite(new Date(win.at).getTime())) return null;
-        const city=Number.isInteger(win.city)?LEGACY_CITIES[win.city]?.id:win.city;
-        return city===null || Object.hasOwn(CITY_CATALOG,city) ? {key:win.key,at:win.at,city,gold:!!win.gold} : null;
+        const city=Number.isInteger(win.city)?LEGACY_CITIES[win.city]?.id:(win.city??null);
+        return city===null || Object.hasOwn(CITY_CATALOG,city) ? {key:win.key,at:win.at,city,gold:!!win.gold,...(win.waiting===true?{waiting:true}:{})} : null;
     };
     route.history=Array.isArray(prev?.history)?prev.history.map(parseWin).filter(Boolean):[];
     route.draw=parseWin(prev?.draw);
+    MapKeys.load(prev);PairBook.load(prev);MapKeys.migrate(prev);GemBook.restore(prev);
     collected=topicFlight();
-    hasWonGame=flightComplete(collected) && collected.wins>0;
+    hasWonGame=flightComplete(collected) && (collected.quiz?.uid ? !!collected.quiz.complete : collected.wins>0);
+    finishIsGold=!!collected.quiz?.award?.gold;
+    if(route.pending && route.prize && !route.draw){
+        route.draw={key:route.prize,city:route.pendingId,gold:route.gold.pending,at:data.updatedAt||Date.now()};
+    }
     // До 0.18.32 обычное вращение уже входило в баланс, золотое ждало подтверждения.
     // Если крутили другую рулетку, её незабранный приз сохраняется отдельно.
     if (route.pending && !route.prize && route.draw?.city == null) {
@@ -269,7 +301,9 @@ function applyCityTopics() {
     for(const card of document.querySelectorAll('.diff-card'))card.style.setProperty('--tour-ink',flightColor(topic));
     configureFlightIcons(topic);
     prepareGoalFigures();
-    document.getElementById('flightTopic').style.setProperty('--topic',flightColor(topic));
+    const panel=document.getElementById('flightTopic');
+    panel.style.setProperty('--topic',flightColor(topic));
+    panel.style.setProperty('--stage',CITIES[route.current].color);
     document.getElementById('flightTopicName').textContent=topic.name;
     document.getElementById('flightTopicIcon').className='fa-solid '+topic.icon;
     document.getElementById('flightGoal').textContent=FLIGHT_GOAL;
@@ -278,6 +312,7 @@ function applyCityTopics() {
 function cityMarkDamage(lostAttempt=false) {
     if (tutorialSession || route.pending || hasWonGame) return;
     const f=topicFlight();
+    FlightRing.add("damage",-FlightRing.config.damage);
     FlightScore.hit();
     medals.damage(lostAttempt);
     f.run=Math.min(f.run,lostAttempt?1:2);
@@ -285,24 +320,30 @@ function cityMarkDamage(lostAttempt=false) {
 function cityFinish() {
     if (route.pending || hasWonGame || tutorialSession || !flightComplete(collected)) return;
     const f=topicFlight(), city=route.records[route.current];
-    const {total,stars}=FlightScore.result(f);
+    const s=f.quiz;
+    if(!s?.complete || s.award || BuboStorage.stopped)return;
+    const result=FlightScore.result(f), {total,stars}=result;
+    if(FLIGHT_GOAL<70||s.practice){
+        s.award={uid:s.uid,practice:true};
+        hasWonGame=true;finishIsGold=false;
+        StorageManager.saveLocal();return;
+    }
     f.bestScore=Math.max(f.bestScore,total);
     const set=MAP_LOOKS.find(entry=>entry.city===CITIES[route.current]);
     const completed=hasMapLook(set);
+    if(!StarBook.finish(f,stars))return;
     f.best=Math.max(f.best,stars);
     f.newOutfit=!!(!completed && hasMapLook(set) && grantMapLook(set));
     f.wins++;
     city.best=Math.max(city.best,stars);
-    // Финиш сразу открывает карту. Вращение списывается только при запуске рулетки.
-    unlockAfterFinish(CITIES[route.current].id);
-    medals.finish(f);
+    MapKeys.credit(f);
+    if(!PS.wins)s.firstVictory=true;
+    medals.finish(f,result);
     const g=goldMonth();
-    const id=selectedTopic(), first=!g.topics.includes(id);
-    if (first) g.topics.push(id);
-    const map=CITIES[route.current];
-    finishIsGold=first && !g.completed.includes(map.id) && map.topics.every(t=>g.topics.includes(t));
-    if(finishIsGold)g.completed.push(map.id);
-    if (finishIsGold) g.offer=true;
+    // Результат одного прохождения даёт строго один вид вращения, включая повторы.
+    finishIsGold=stars===3;
+    s.award.gold=finishIsGold;
+    if(finishIsGold){g.earned=(g.earned||0)+1;g.waiting=(g.waiting||0)+1}
     else rouletteSpins++;
     hasWonGame = true;
     stamina = maxStamina;
@@ -313,17 +354,18 @@ function cityFinish() {
     pfSaveProg();
     StorageManager.saveLocal();
 }
-function chooseCity(i, restoreFocus=false, topic=selectedTopic(i)) {
-    if (route.pending || gameActive || !CITIES[i]?.topics.includes(topic) || i>route.unlocked) return;
+function chooseCity(i, restoreFocus=false, topic=selectedTopic()) {
+    if (route.pending || gameActive || !PairBook.open(i) || !PairBook.topics().includes(topic)) return;
     if (i!==route.current || topic!==selectedTopic()) {
         medals.endFlight();
         crystalPending=false;
         crystalReset();waterReset();
-        if (i!==route.current) { cityOffset=0; AudioFX.blendMenuMap(); }
+        if (i!==route.current) { cityOffset=0; }
+        if(topic!==selectedTopic())route.slider=PairBook.pageFor(topic);
         route.current=i;
-        route.selected[i]=topic;
+        route.selected.fill(topic);
         collected=topicFlight();
-        hasWonGame=flightComplete(collected) && collected.wins>0;
+        hasWonGame=flightComplete(collected) && (collected.quiz?.uid ? !!collected.quiz.complete : collected.wins>0);
         isFlightPaused = false;
         pausedSnapshot = null;
         if (typeof STORM !== 'undefined') STORM.pausedWx = null;
@@ -343,11 +385,12 @@ function cityClaimed() {
     route.gold.pending=false;
     topicFlight().newOutfit=false;
     route.prize = null;
-    unlockAfterFinish(route.pendingId);
+    // Приз, зарезервированный до появления ключей, сохраняет старое право перехода.
+    unlockLegacyCity(route.pendingId);
     route.pendingId=null;
     return true;
 }
-function unlockAfterFinish(id) {
+function unlockLegacyCity(id) {
     const completed=route.ids.indexOf(id);
     // Сохраняем переход со старой четвёртой карты и из Венеции в Токио.
     const next=completed>=0 ? completed+1 : ({petersburg:4,venice:5}[id]||0);

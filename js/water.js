@@ -7,7 +7,7 @@ const WATERFX = { SEC: 7, COLOR: '#38BDF8', id: 0 };
 let waterTime = 0;          // сколько кадров ещё идёт эффект
 let waterStreams = [];      // потоки воды (каждый — свой набор капель)
 let waterK = 0;             // (не используется для цвета труб)
-function waterReset() { pipePickups.reset(); waterTime = 0; waterStreams.length = 0; waterK = 0; WATERFX.wetT = 0; }
+function waterReset() { window.__owlInWater=0; pipePickups.reset(); waterTime = 0; waterStreams.length = 0; waterK = 0; WATERFX.wetT = 0; }
 // насколько мокрые все трубы после «Водонапора» (0..1) — плавно высыхают
 function waterPipeWet() { return WATERFX.wetT > 0 ? Math.min(0.85, WATERFX.wetT / 600) : 0; }
 
@@ -256,6 +256,7 @@ function waterUpdate(speed, squeeze) {
         if (waterTime <= 0) { WATERFX.wetT = 900; if (!shz) { try { AudioFX.playWaterEnd(); } catch (e) {} } }   // после «Водонапора» трубы ещё ~15 с мокрые, как после дождя
         for (const p of pipes) {
             if (p.x + p.width < -40 || p.x > width + 40) continue;
+            if (p.wardrobe) continue;
             if (p._wId !== WATERFX.id) {
                 p._wId = WATERFX.id;
                 waterStreams.push({ pipe: p, fx: 0.5, on: true, ph: Math.random() * 6.28, sq: squeeze, drops: [], streaks: [], mist: [], foam: [], rip: [], hitK: 0, acc: 0, sacc: 0 });
@@ -269,6 +270,8 @@ function waterUpdate(speed, squeeze) {
     let imp = 0, hits = 0;
     for (let i = waterStreams.length - 1; i >= 0; i--) {
         const s = waterStreams[i], p = s.pipe;
+        if(s.dropSeed==null)s.dropSeed=(gameActive?FlightDice.draw('jet'):Math.random())*4294967296>>>0;
+        const drop=()=>((s.dropSeed=Math.imul(s.dropSeed,1664525)+1013904223>>>0)/4294967296);
         const W = p.width * WK, RATE = DENS * W, IMP = PUSH / (RATE * Math.min(1, 2 * R / W) * 1.8);
         s.sq = squeeze; s.w = W;
         if (s.on && waterTime <= 0) s.on = false;
@@ -280,8 +283,8 @@ function waterUpdate(speed, squeeze) {
             s.acc += RATE * dt;
             while (s.acc >= 1) {
                 s.acc -= 1;
-                const b = Math.random() < 0.55;
-                s.drops.push({ x: cx + (Math.random() - 0.5) * W, y: y0 - 4 - Math.random() * 10, vx: (Math.random() - 0.5) * 0.18, vy: V0 * (0.55 + Math.random() * 0.5) * (b ? 0.85 : 1), r: b ? 1.1 + Math.random() * 1.8 : 1 + Math.pow(Math.random(), 1.7) * 3.4, sx: 0.85 + Math.random() * 0.3, b, ph: Math.random() * 6.28 });   // капли разные: мелкие, крупные, круглые и вытянутые
+                const b = drop() < 0.55;
+                s.drops.push({ x: cx + (drop() - 0.5) * W, y: y0 - 4 - drop() * 10, vx: (drop() - 0.5) * 0.18, vy: V0 * (0.55 + drop() * 0.5) * (b ? 0.85 : 1), r: b ? 1.1 + drop() * 1.8 : 1 + Math.pow(drop(), 1.7) * 3.4, sx: 0.85 + drop() * 0.3, b, ph: drop() * 6.28 });   // капли разные: мелкие, крупные, круглые и вытянутые
             }
             // штрихи «дождя» в потоке
             s.sacc += (0.4 + lv * 0.3) * dt;
@@ -314,7 +317,7 @@ function waterUpdate(speed, squeeze) {
             // значок под струёй: вода чуть-чуть стекает по нему в стороны (капля лишь немного отклоняется и летит дальше)
             if (!d.nudged) for (const it of obst) {
                 const ox = p.x + d.x - it.x, oy = d.y - it.y, rr = (it.radius || 16) + d.r * 0.5;
-                if (ox * ox + oy * oy < rr * rr) { if (gameActive && s.on && !shz) pipePickups.jet(it,p); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + Math.random() * 0.22); d.vy *= 0.92; break; }
+                if (ox * ox + oy * oy < rr * rr) { if (gameActive && s.on && !shz) pipePickups.jet(it,p,ox,oy); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + drop() * 0.22); d.vy *= 0.92; break; }
             }
             if (gameActive) {
                 const wx = p.x + d.x, ddx = wx - owl.x, ddy = d.y - owl.y;
@@ -361,7 +364,7 @@ function waterUpdate(speed, squeeze) {
                 for (let b = a + 1; b < idx.length; b++) {
                     const B = D[idx[b]]; if (B.y - A.y > 10) break; if (B.lk || B.lkd) continue;
                     const dx = B.x - A.x, dy = B.y - A.y, rr = (A.r + B.r) * 1.25;
-                    if (dx * dx + dy * dy < rr * rr && Math.random() < 0.35) { A.lk = B; A.lkT = 0; B.lkd = true; links++; break; }
+                    if (dx * dx + dy * dy < rr * rr && drop() < 0.35) { A.lk = B; A.lkT = 0; B.lkd = true; links++; break; }
                 }
             }
             // пары тянутся друг к другу и сливаются
@@ -383,7 +386,7 @@ function waterUpdate(speed, squeeze) {
             // разрыв
             for (let k = D.length - 1; k >= 0; k--) {
                 const d = D[k];
-                if (!d.b && !d.lk && !d.lkd && d.r > 3.6 && d.vy > 4 && Math.random() < 0.01 * dt) {
+                if (!d.b && !d.lk && !d.lkd && d.r > 3.6 && d.vy > 4 && drop() < 0.01 * dt) {
                     const r2 = d.r / 1.26; d.r = r2; d.vx -= 0.3; d.jig = 1;
                     const c = { x: d.x + 0.5, y: d.y - r2 * 1.6, vx: d.vx + 0.6, vy: d.vy * 0.93, r: r2, sx: d.sx, b: false, ph: d.ph + 1, jig: 1 };
                     D.push(c); d.sep = c; d.sepT = 9;

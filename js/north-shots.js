@@ -1,31 +1,32 @@
 // Бросок из озера. Координаты льдины экранные, а цель и столкновения — в мире игры.
+// Общее время дуги для рыбки, льда и снежка, как в версии 0.18.60.
+const NORTH_THROW_FRAMES=62;
 const NorthShots = (() => {
-    const frames=62;
+    const frames=NORTH_THROW_FRAMES;
     let shot=null, splash=null;
     const clamp=t=>Math.max(0,Math.min(1,t));
     function reset(){ shot=splash=null; }
 
-    function launch({kind,x,y,angle=0,scale=1,onResult}){
+    function launch({kind,x,y,angle=0,scale=1,speed=0,onResult}){
         if(shot || route.current!==2 || !gameActive || waitingFirstTap || flightHeld ||
             tutorialSession || deathFreeze>0 || shazamBusy() || routeEffects.locked())return false;
         if((kind==='fish'||kind==='gold')&&!needsHealing())return false;
         const attack=kind==='snow'||kind==='ice'||kind==='bottle';
         const x0=width/2+(x-width/2)/camZoom, y0=height/2+(y-height/2)/camZoom;
-        const dx=owl.x-x0, dy=owl.y-y0;
-        // Квадратичная дуга проходит через положение совы в момент выпуска.
-        // Высота вершины над верхней точкой зависит от запаса места до края кадра.
-        const arc=Math.min(74,height*.11,Math.max(0,Math.min(y0,owl.y)-25));
+        // Прицел закрепляется при выпуске. Промах по значку не превращается в удар по сове.
+        const aim=NorthFrost.choose(kind,speed,x0);
+        const x1=aim?.x??owl.x,y1=aim?.y??owl.y;
+        const dx=x1-x0,dy=y1-y0;
+        const arc=Math.min(74,height*.11,Math.max(0,Math.min(y0,y1)-25));
         const gravity=(Math.sqrt(Math.max(0,dy)+arc)+Math.sqrt(Math.max(0,-dy)+arc))**2;
         shot={kind,attack,x0,y0,dx,dy,gravity,x:x0,y:y0,scale:scale/camZoom,angle,
-            age:0,onResult,resolved:false};
+            age:0,onResult,resolved:false,target:aim?.target,frames};
         return true;
     }
 
     function collect(kind){
         const gold=kind==='gold', color=gold?'#FFD446':'#66DFEA';
         medals.meal({type:kind});
-        if(gold)medals.add(25);
-        if(new Date().getDay()===4)medals.add(26);
         if(gold)AudioFX.playStarCollect();
         else AudioFX.playCollect(true);
         if(lives!==.5)spawnCollectionStarBurst(owl.x,owl.y,color);
@@ -33,7 +34,7 @@ const NorthShots = (() => {
         const extra=gold?null:registerFood(1);
         const pair=extra?[]:null;
         if(gain){
-            lives+=gain;pickupHistory.dry=0;
+            lives+=gain;pickupHistory.dry=0;FlightSupply.credit();
             updateLivesHUD();
             StorageManager.save();
             spawnFlyingArrivalFX(owl.x,owl.y,'heart',lifeChangeText(gain),color,'fa-heart',pair,gold?'Золотая рыбка':'Рыбка');
@@ -41,7 +42,7 @@ const NorthShots = (() => {
         if(extra)spawnFlyingArrivalFX(owl.x,owl.y,extra.target,extra.text,extra.color,extra.icon,pair);
     }
 
-    function tick(dt){
+    function tick(dt,speed=0){
         if(route.current!==2){reset();return;}
         if(!dt || flightHeld || routeEffects.locked() || deathFreeze>0)return;
         if(splash && (splash.age+=dt)>24)splash=null;
@@ -53,11 +54,17 @@ const NorthShots = (() => {
             return;
         }
         b.age+=dt;
-        const u=b.age/frames;
+        const u=b.age/(b.frames??frames);
         b.x=b.x0+b.dx*u;
         b.y=b.y0+b.dy*u+b.gravity*u*(u-1);
         // До выхода на передний план касание совы на экране не считается попаданием.
-        if(!b.resolved && u>=.88 && u<=1.17){
+        if(b.target){
+            if(!b.resolved&&u>=.88&&u<=1.17&&NorthFrost.impact(b,speed,dt)){
+                shot=null;
+                b.onResult?.(true,b.target);
+                return;
+            }
+        }else if(!b.resolved && u>=.88 && u<=1.17){
             const dx=b.x-owl.x, dy=b.y-owl.y;
             const shield=b.attack && shieldTime>0;
             const radius=shield?Math.max(owl.radius,owlShieldRadius()*owlBodyScale()):owl.radius;
@@ -65,7 +72,6 @@ const NorthShots = (() => {
                 shot=null;
                 const blocked=shield || (b.attack && invulnerableTime>0);
                 b.onResult?.(!blocked);
-                if(b.attack && !blocked)medals.group(28,{snow:1,ice:2,bottle:4}[b.kind],7);
                 if(shield)shieldBump(Math.atan2(dy,dx),.65);
                 else if(!b.attack)collect(b.kind);
                 else if(!blocked && b.kind==='bottle'){
@@ -188,7 +194,7 @@ const NorthShots = (() => {
     function projectile(g,far){
         const b=shot;
         if(!b)return;
-        const u=b.age/frames;
+        const u=b.age/(b.frames??frames);
         // Смена слоя без скачка при ускорении и замедлении камеры.
         const front=clamp((u-.17)/.12);
         if(far?front===1:front===0)return;
@@ -197,10 +203,21 @@ const NorthShots = (() => {
         const size=b.scale+(1-b.scale)*clamp(u/.92)**1.5;
         g.save();
         g.globalAlpha*=far?1-front:front;
+        if(!far&&b.target&&!b.resolved&&!goalMotion.matches){
+            const r=(b.target.radius+6)*(1+.12*(1-u));
+            g.save();
+            g.translate(b.target.x-b.x+x,b.target.y-b.y+y);
+            g.rotate(-.16+u*.44);g.globalAlpha*=Math.min(.92,Math.max(0,(1-u)*5));
+            g.lineWidth=2;g.strokeStyle='#BDFBFF';g.lineCap='round';
+            g.beginPath();
+            for(let i=0;i<4;i++){const a=i*Math.PI/2;g.moveTo(r*Math.cos(a-.25),r*Math.sin(a-.25));g.arc(0,0,r,a-.25,a+.25)}
+            g.stroke();g.restore();
+        }
         draw(g,b.kind,x,y,b.angle+u*(b.dx<0?-1:1)*(b.attack?4.8:2*Math.PI),size*z);
         g.restore();
     }
     function overlay(g){
+        visitorArt.lakeCue(g);
         projectile(g,false);
         if(!splash)return;
         const t=splash.age/24;
@@ -214,5 +231,8 @@ const NorthShots = (() => {
         g.restore();
     }
     function background(g){projectile(g,true);}
-    return {launch,tick,reset,draw,background,overlay};
+    return {buboSnapshot(){return {shot,splash}},
+    buboRestore(data){({shot,splash}=data);},
+    get incoming(){return !!(shot?.attack&&!shot.target&&!shot.resolved)},
+    launch,tick,reset,draw,background,overlay};
 })();

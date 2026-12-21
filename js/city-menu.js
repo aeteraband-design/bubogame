@@ -10,7 +10,7 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
         <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
         <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
     </div>
-    <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><p id="cityHint"></p>
+    <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><div id="cityHint" aria-live="polite"></div>
     <div id="cityList" aria-label="Карты" role="group"></div>
     <div class="city-actions">
         <button id="cityContinue" type="button" class="btn-bubo"></button>
@@ -44,66 +44,199 @@ topicChoices.addEventListener('click',e=>{
     e.stopPropagation();
     const btn=e.target.closest('[data-topic]');
     if (!btn) return;
-    if (btn.dataset.topic===selectedTopic()) { showFlightGoals('menu'); return; }
+    if (topicSlider.blockClick()) return;
+    if (btn.dataset.topic===selectedTopic()) { showFlightGoals('topic'); return; }
     if (route.pending) return;
     chooseCity(route.current,false,btn.dataset.topic);
-    if (!e.detail) topicChoices.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+    if (!e.detail) topicChoices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
 });
+const topicSlider=(()=>{
+    const dots=document.getElementById('topicDots'), area=topicChoices, reduce=matchMedia('(prefers-reduced-motion: reduce)');
+    let press,skip=0,hint,dir=1,peek,anim;
+    const pages=()=>{
+        const [all,...rest]=PairBook.topics(), result=[[all]];
+        for(let i=0;i<rest.length;i+=4) result.push(rest.slice(i,i+4));
+        return result;
+    };
+    function page(){
+        const list=pages();
+        if(!list[route.slider])route.slider=0;
+        return list[route.slider];
+    }
+    function paint(ids){
+        dots.style.setProperty('--map-ink',CITIES[route.current].color);
+        area.classList.toggle('single',ids.length===1);
+        const list=pages();
+        dots.classList.toggle('first',route.slider===0);
+        dots.classList.toggle('last',route.slider===list.length-1);
+        if(dots.children.length!==list.length){
+            dots.innerHTML=list.map((_,i)=>'<button type="button" aria-label="Страница '+(i+1)+' из '+list.length+'" data-page="'+i+'"></button>').join('');
+        }
+        [...dots.children].forEach((el,i)=>el.setAttribute('aria-current',String(i===route.slider)));
+        idle();
+    }
+    function go(i){
+        idle();
+        if(!pages()[i]||i===route.slider||route.pending)return;
+        const sign=Math.sign(i-route.slider);
+        route.slider=i;
+        renderTopicChoices();syncChosenName();
+        area.getAnimations().forEach(a=>a.cancel());
+        if(!reduce.matches)area.animate([{opacity:.55,transform:'translateX('+sign*20+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
+        StorageManager.saveLocal();
+    }
+    function stopPeek(){
+        anim?.cancel();anim=null;
+        if(peek){peek.remove();peek=null}
+    }
+    function available(){
+        return !document.hidden&&!gameActive&&!tutorialSession&&!reduce.matches&&!press&&!route.pending&&
+            !document.querySelector('dialog[open]')&&!document.querySelector('#startScreen').matches('.hidden,.menu-under-pop,[inert]')&&
+            !document.documentElement.classList.contains('needs-tutorial');
+    }
+    function suggest(){
+        if(!available())return;
+        const list=pages();
+        if(route.slider===0)dir=1;
+        if(route.slider===list.length-1)dir=-1;
+        const ids=list[route.slider+dir];if(!ids)return;
+        const delta=dir;
+        peek=document.createElement('div');
+        peek.className='topic-peek'+(dir<0?' previous':'')+(ids.length===1?' single':'');
+        peek.inert=true;peek.setAttribute('aria-hidden','true');
+        peek.innerHTML=topicMarkup(ids,true);
+        area.after(peek);
+        const frames=[{transform:'none'},{transform:'translateX('+(-delta*39)+'px)',offset:.42},
+            {transform:'translateX('+(-delta*39)+'px)',offset:.56},{transform:'none'}];
+        const settings={duration:1250,easing:'ease-in-out'};
+        const running=area.animate(frames,settings);
+        peek.animate(frames,settings);anim=running;
+        running.onfinish=()=>{if(anim===running)stopPeek()};
+        dir*=-1;
+    }
+    function idle(){
+        clearTimeout(hint);stopPeek();
+        if(document.hidden||tutorialSession||reduce.matches)return;
+        hint=setTimeout(function remind(){
+            if(available())suggest();
+            hint=setTimeout(remind,10000);
+        },10000);
+    }
+    reduce.addEventListener('change',idle);
+    addEventListener('blur',idle);
+    const observer=new MutationObserver(idle);
+    observer.observe(document.querySelector('#startScreen'),{attributes:true,attributeFilter:['inert','class']});
+    document.addEventListener('keydown',idle,true);
+    dots.addEventListener('keydown',e=>{
+        if(!e.target.matches('[data-page]'))return;
+        const n=dots.childElementCount;
+        const i={ArrowLeft:route.slider-1,ArrowRight:route.slider+1,Home:0,End:n-1}[e.key];
+        if(!Number.isInteger(i))return;
+        e.preventDefault();e.stopPropagation();
+        go(Math.max(0,Math.min(n-1,i)));dots.children[route.slider].focus({preventScroll:true});
+    });
+
+
+    dots.addEventListener('click',e=>{
+        e.stopPropagation();
+        const b=e.target.closest('[data-page]');
+        if(b)go(+b.dataset.page);
+    });
+    area.addEventListener('pointerdown',e=>{
+        if(!e.isPrimary){press=null;return}
+        skip=0;
+        press=[e.clientX,e.clientY,e.pointerId];idle();area.getAnimations().forEach(a=>a.cancel());
+    });
+    document.addEventListener('pointerup',e=>{
+        if(!press||press[2]!==e.pointerId)return;
+        const dx=e.clientX-press[0],dy=e.clientY-press[1];
+        press=null;idle();
+        if(Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.25){
+            skip=performance.now()+240;
+            go(route.slider-Math.sign(dx));
+        }
+    },true);
+    document.addEventListener('pointercancel',()=>{press=null;idle()});
+    document.addEventListener('visibilitychange',idle);
+    document.addEventListener('pointerdown',idle,true);
+    document.addEventListener('scroll',idle,true);
+    return {page,paint,go,pages,blockClick:()=>performance.now()<skip};
+})();
+
 function renderTopicChoices(c) {
-    const month=goldMonth();
-    document.querySelector('#monthBtn b').textContent=goldMaps(month)+'/'+CITIES.length;
-    const key=[FLIGHT_GOAL,route.current,selectedTopic(),route.pending,...c.topics.map(id=>route.flights[id].question+'-'+route.flights[id].best)].join('|');
+    const quick=document.getElementById('monthBtn');
+    quick.querySelector('b').textContent=String(goldCount());
+    quick.setAttribute('aria-label','Золотая рулетка. В запасе '+vicSpinsWord(goldCount()));
+    const ids=topicSlider.page();
+    const key=[FLIGHT_GOAL,route.current,selectedTopic(),route.pending,route.slider,PairBook.topics().length,...ids.map(id=>{
+        const f=PairBook.get(route.current,id,false);
+        return id+':'+(f?.question||0)+'-'+(f?.best||0);
+    })].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
-    topicChoices.innerHTML=c.topics.map(id=>{
-        const t=qzTheme(id), f=route.flights[id];
-        return `<button type="button" data-topic="${id}" style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
-            <i class="fa-solid fa-circle-info menu-goals" ${selectedTopic()===id?'aria-label="Цели и коллекция"':'aria-hidden="true"'}></i>
+    topicSlider.paint(ids);
+    topicChoices.innerHTML=topicMarkup(ids);
+}
+function topicMarkup(ids,preview=false){
+    return ids.map(id=>{
+        const t=qzTheme(id), f=PairBook.get(route.current,id,false)||{question:0,best:0};
+        return `<button type="button" ${preview?'tabindex="-1"':'data-topic="'+id+'"'} style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
+            <i class="fa-solid fa-circle-info menu-goals" ${selectedTopic()===id?'aria-label="О теме и статистика"':'aria-hidden="true"'}></i>
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
-            ${cityStars(f.best,id)}
+            ${cityStars(f.best,preview?'peek-'+id:id)}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count"><i class="fa-solid fa-circle-question" aria-label="Вопросы"></i>
+            <span class="flight-count"><i class="fa-solid fa-circle-question" aria-label="Знаки вопроса"></i>
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
             </span>
             </button>`;
     }).join('');
+}
+function syncChosenName(){
+    const sub=document.getElementById('startBtnSub');
+    if(!sub||attempts<=0||route.pending||(!hasWonGame&&getTotalCollectedThemes()===TOTAL_THEMES))return;
+    if(topicSlider.page().includes(selectedTopic()))sub.textContent='ОСТАЛОСЬ ПОПЫТОК: '+attempts;
+    else sub.textContent='Тема · '+qzTheme(selectedTopic()).name;
 }
 function syncCityMenu() {
     if (tutorialSession) return;
     const c=CITIES[route.current], count=getTotalCollectedThemes();
     renderTopicChoices(c);
     const status=route.pending ? (route.prize?'К призу':'Рулетка') : '';
-    const key=[FLIGHT_GOAL,route.current,status].join('|');
+    const keys=MapKeys.summary().keys;
+    const key=[FLIGHT_GOAL,route.current,status,keys].join('|');
     if(cityButton.dataset.route!==key) {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);
         cityButton.innerHTML=`<img alt="" width="300" height="162">
-            <span class="city-caption"><small>КАРТА ${route.current+1} ИЗ ${CITIES.length}</small><b>${c.name}</b></span>
-            ${status ? `<span class="city-score">${status}</span>` : ''}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>`;
+            <span class="city-caption"><small>КАРТА ${PairBook.maps().indexOf(route.current)+1} ИЗ ${PairBook.maps().length}</small><b>${c.name}</b></span>
+            ${status ? `<span class="city-score">${status}</span>` : keys?'<span class="keys-ready" aria-label="Ключей для новых карт '+keys+'"><i class="fa-solid fa-key"></i>'+keys+'</span>':''}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>`;
         cityPreview(cityButton,route.current);
     }
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
     if(!hasWonGame && count===TOTAL_THEMES) {
         label.textContent='ЗАВЕРШИТЬ ТЕМУ';
-        sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ВОПРОСОВ`;
+        sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ЗНАКОВ`;
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
         sub.textContent=route.gold.pending?'ЗОЛОТОЕ ВРАЩЕНИЕ':'ТЕМА ПРОЙДЕНА';
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
-    else if (!count && !isFlightPaused && attempts>0) label.textContent='НАЧАТЬ ПОЛЁТ';
+    else if(!count&&!collected.rest&&!isFlightPaused&&attempts>0)label.textContent='НАЧАТЬ ПОЛЁТ';
+    syncChosenName();
 }
 function cityStars(n,id) {
     return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[0,1,2].map(i=>resultStar(id+i,i<n,true)).join('')}</span>`;
 }
 function closeCities(restoreFocus = false){
     stopCityScroll();
+    clearTimeout(cityUnlockTimer);cityUnlockTimer=0;
     cityModal.classList.add('hidden');
+    medals.resume();
     document.getElementById('startScreen').inert=false;
     if (restoreFocus) cityButton.focus({preventScroll:true});
 }
-let cityChoice=0;
+let cityChoice=0,cityUnlockTimer=0;
 const cityList=document.getElementById('cityList');
 let cityScrollFrame=0, cityScrollTarget=0;
 // Маска зависит от оставшегося расстояния. Крайние карты видны целиком на упорах.
@@ -147,34 +280,43 @@ cityList.addEventListener('wheel',e=>{
 },{passive:false});
 function openCities(afterPrize=false) {
     if (tutorialSession || gameActive) return;
-    cityChoice = afterPrize ? route.unlocked : route.current;
+    if(cityUnlockTimer)return;
+    medals.defer();
+    cityChoice=route.current;
     renderCities();
     document.getElementById('startScreen').inert=true;
     cityModal.classList.remove('hidden');
-    const card=cityList.children[cityChoice];
+    const card=cityList.querySelector('[data-city="'+cityChoice+'"]')?.parentElement||cityList.firstElementChild;
     cityList.scrollTop=card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2;
     cityFades();
     document.getElementById('closeCitiesBtn').focus({preventScroll:true});
 }
 function cityUnlockHint(i) {
     if (route.pending) return '<b>Заверши получение награды.</b>После этого можно продолжить маршрут.';
-    return '<b>Пройди одну тему на карте «'+CITIES[i-1].name+'».</b>Следующая карта откроется сразу после финиша.';
+    const state=MapKeys.summary();
+    if(state.keys)return '<b>Все темы будут доступны сразу</b>Выбранная карта останется у тебя.';
+    return '<b>До ключа ещё '+pfFmt(state.remaining)+' '+ruPlural(state.remaining,['очко','очка','очков'])+'</b>Копи очки в полётах на любой карте.';
 }
 function renderCities() {
-    cityList.innerHTML=CITIES.map((c,i)=>{
-        const locked=i>route.unlocked;
-        const n=c.topics.filter(id=>route.flights[id].wins>0).length;
-        const status=locked ? (route.pending && i===route.unlocked+1 ? 'Заверши получение награды' : 'Пройди «'+CITIES[i-1].name+'»') :
-            'Пройдено '+n+' из '+c.topics.length+' тем';
-        const topics=c.topics.map(id=>{const t=qzTheme(id);return `<span><i style="color:${flightColor(t)}" class="fa-solid ${t.icon}"></i>${t.name}</span>`}).join('');
-        const stars=FlightScore.city(c).stars;
-        const badge=stars && !locked ? '<span class="city-star-count"><i class="fa-solid fa-star"></i>'+stars+' / 12</span>' : '';
-        const passed=i<route.unlocked || n>0;
+    cityList.innerHTML=PairBook.maps().map((i,index)=>{
+        const c=CITIES[i];
+        const locked=!PairBook.open(i);
+        const ids=PairBook.topics(), wins=ids.map(id=>PairBook.get(i,id,false)).filter(f=>f?.wins);
+        const status=locked ? '<span class="key-price"><i class="fa-solid fa-key" aria-hidden="true"></i> 1 ключ</span>' : 'Пройдено тем · '+wins.length+' из '+ids.length;
+        const topic=qzTheme(selectedTopic());
+        const pair=PairBook.get(i,topic.id,false);
+        const meter=locked?'<i class="fa-solid fa-lock"></i>Закрыто':
+            '<i class="fa-solid fa-circle-question"></i>'+(pair?.question||0)+' / '+FLIGHT_GOAL;
+        const topics='<span><i style="color:'+flightColor(topic)+'" class="fa-solid '+topic.icon+'"></i>'+topic.name+'</span>'+
+            '<span class="city-meter">'+meter+'</span>';
+        const stars=wins.reduce((n,f)=>n+f.best,0);
+        const badge=stars && !locked ? '<span class="city-star-count" aria-label="Звёзд на карте"><i class="fa-solid fa-star"></i>'+stars+'</span>' : '';
+        const passed=wins.length>0;
         const marker=locked?'lock':i===cityChoice?'location-dot':passed?'check':'lock-open';
-        return `<div class="city-stop${i<route.unlocked?' connected':''}" style="--city:${c.color};--next-city:${CITIES[i+1]?.color||c.color}">
-            <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} ${!locked&&route.pending?'disabled':''}>
+        return `<div class="city-stop${!locked&&PairBook.open(i+1)?' connected':''}" style="--city:${c.color};--next-city:${CITIES[i+1]?.color||c.color}">
+            <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} ${route.pending||route.draw?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
-            <small>КАРТА ${i+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
+            <small>КАРТА ${index+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
             </span>
             <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>
             <span class="city-node" aria-hidden="true"><i class="fa-solid fa-${marker}"></i></span>
@@ -195,20 +337,51 @@ function renderCities() {
     syncCityChoice();
 }
 function syncCityChoice(){
-    const hint=document.getElementById('cityHint');
-    hint.textContent=route.pending ? 'Заверши получение награды, чтобы продолжить.' :
-        isFlightPaused && cityChoice!==route.current ? 'При смене карты полёт начнётся заново. Вопросы и кристаллы\u00a0сохранятся.' :
-        route.unlocked===CITIES.length-1 ? '' :
-        'Пройди одну тему, чтобы открыть\nследующую карту.';
-    for(const card of cityModal.querySelectorAll('[data-city][aria-pressed]')){
-        const i=Number(card.dataset.city);
-        card.setAttribute('aria-pressed',String(i===cityChoice));
-        const passed=i<route.unlocked || CITIES[i].topics.some(id=>route.flights[id].wins>0);
-        card.nextElementSibling.firstElementChild.className='fa-solid fa-'+(i===cityChoice?'location-dot':passed?'check':'lock-open');
+    const hint=document.getElementById('cityHint'),s=MapKeys.summary(),locked=!PairBook.open(cityChoice);
+    const pending=route.pending||route.draw;
+    const full=s.locked===s.keys;
+    const sub=!s.locked?'Все карты открыты':full?'Выбери карту для открытия':
+        'За '+pfFmt(s.price).replace(/ /g,' ')+' очков полёта — ключ от любой карты';
+    hint.innerHTML=pending?'Сначала забери свой приз в рулетке.':
+        '<div class="key-bar"><span class="stock"><i class="fa-solid fa-key" aria-hidden="true"></i>Ключи <b>'+s.keys+'</b></span>'+
+        (full?'<strong>'+sub+'</strong>':'<div class="key-line" role="progressbar" aria-label="К следующему ключу" aria-valuenow="'+s.progress+'" aria-valuemax="'+s.price+'"><b style="width:'+100*s.progress/s.price+'%"></b></div><strong>'+pfFmt(s.progress)+' <small>/ '+pfFmt(s.price)+'</small></strong>')+
+        '</div><div class="key-caption">'+(full?'На каждой карте доступны все темы':sub)+'</div>';
+    for(const card of cityModal.querySelectorAll('.city-card')){
+        const i=Number(card.dataset.city),active=i===cityChoice,available=PairBook.open(i);
+        card.setAttribute(available?'aria-pressed':'aria-expanded',String(active));
+        const passed=PairBook.topics().some(id=>PairBook.get(i,id,false)?.wins);
+        card.nextElementSibling.firstElementChild.className='fa-solid fa-'+(available?(active?'location-dot':passed?'check':'lock-open'):(active&&s.keys?'key':'lock'));
     }
     const action=document.getElementById('cityContinue');
-    action.innerHTML=route.pending ? '<i class="fa-solid fa-dice"></i>'+(route.prize?'Забрать приз':'Вращать рулетку') :
-        '<i class="fa-solid fa-circle-check" aria-hidden="true"></i><span>Выбрать карту</span>';
+    action.disabled=false;
+    const [icon,text]=pending?['dice',route.draw||route.prize?'Забрать приз':'Вращать рулетку']:
+        !locked?['circle-check','Выбрать карту']:s.keys?['key','Открыть за 1 ключ']:['house','В меню'];
+    action.innerHTML='<i class="fa-solid fa-'+icon+'" aria-hidden="true"></i><span>'+text+'</span>';
+    action.setAttribute('aria-label',text+(pending||locked&&!s.keys?'':' · '+CITIES[cityChoice].name));
+}
+function unlockChosenCity(restoreFocus){
+    const i=cityChoice;
+    if(cityUnlockTimer||!MapKeys.unlock(i))return;
+    const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const card=cityList.querySelector('[data-city="'+i+'"]'),action=document.getElementById('cityContinue');
+    action.disabled=true;
+    action.setAttribute('aria-label','Открыта карта «'+CITIES[i].name+'»');
+    action.innerHTML='<i class="fa-solid fa-lock-open"></i><span>Карта открыта!</span>';
+    card.classList.add('unlocking');
+    const balance=document.querySelector('#cityHint .stock b');
+    if(balance)balance.textContent=MapKeys.summary().keys;
+    card.insertAdjacentHTML('beforeend','<span class="unlock-seal" aria-hidden="true"><i></i><b></b>'+
+        Array.from({length:10},(_,i)=>'<em style="--spin:'+36*i+'deg"></em>').join('')+'</span>');
+    syncCityMenu();
+    AudioFX.playUnlock(reduce);Haptics.powerup();
+    cityUnlockTimer=setTimeout(()=>{
+        cityUnlockTimer=0;
+        if(cityModal.classList.contains('hidden'))return;
+        const top=cityList.scrollTop;
+        renderCities();
+        cityList.scrollTop=top;cityFades();
+        if(restoreFocus)action.focus({preventScroll:true});
+    },reduce?440:1040);
 }
 cityButton.addEventListener('click',e=>{ e.stopPropagation();openCities(); });
 for(const event of ['pointerdown','touchstart'])cityModal.addEventListener(event,e=>e.stopPropagation());
@@ -217,16 +390,8 @@ cityModal.addEventListener('click',e=>{
     // Только клавиатуре и вспомогательным устройствам нужно вернуть фокус на карту.
     const restoreFocus = e.detail === 0;
     if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(restoreFocus); return; }
+    if(cityUnlockTimer)return;
     const card=e.target.closest('.city-stop')?.querySelector('[data-city]');
-    if(card && card.hasAttribute('aria-expanded')) {
-        const show=card.getAttribute('aria-expanded')!=='true';
-        for(const other of cityModal.querySelectorAll('[aria-expanded]')) {
-            const expanded=show&&other===card;
-            other.setAttribute('aria-expanded',String(expanded));
-            other.nextElementSibling.firstElementChild.className='fa-solid '+(expanded?'fa-xmark':'fa-lock');
-        }
-        return;
-    }
     if(card && !card.disabled) {
         cityChoice=Number(card.dataset.city);syncCityChoice();
         const margin=Math.min(58,cityList.clientHeight*.14);
@@ -238,8 +403,12 @@ cityModal.addEventListener('click',e=>{
         }
         return; }
     if(e.target.closest('#cityContinue')) {
-        if(route.pending) {closeCities();openRoulette({});}
-        else if(cityChoice<=route.unlocked && !gameActive){
+        if(route.pending||route.draw) {closeCities();openRoulette({});}
+        else if(!PairBook.open(cityChoice)){
+            if(!MapKeys.summary().keys)closeCities(restoreFocus);
+            else unlockChosenCity(restoreFocus);
+        }
+        else if(!gameActive){
             chooseCity(cityChoice,restoreFocus);
             syncCityMenu();
         }
@@ -249,6 +418,7 @@ syncCityMenu();
 
 // Объёмная надпись для заставок, собственные векторные буквы с кириллицей.
 const CITY_LETTERS = {
+    Ш:'M0 0H9V29H12V0H21V29H24V0H33V38H0Z',
     П:'M0 0H31V38H21V9H10V38H0Z',
     Т:'M0 0H32V9H21V38H11V9H0Z',
     Б:'M0 0H28V8H10V13H16Q31 13 31 25Q31 38 16 38H0ZM10 21V30H15Q21 30 21 25Q21 21 15 21Z',
@@ -279,7 +449,7 @@ const CITY_LETTERS = {
 };
 function cityLettering(i) {
     const city=CITIES[i], words=city.name.toUpperCase().split(' ');
-    const widths={Т:32,М:40,Ж:49,Щ:48,Ц:35,К:33,Ю:46,"-":17,Ы:39,Г:27,Д:38,Л:34,У:33,А:35,Е:28};
+    const widths={Ш:33,Т:32,М:40,Ж:49,Щ:48,Ц:35,К:33,Ю:46,"-":17,Ы:39,Г:27,Д:38,Л:34,У:33,А:35,Е:28};
     const lines=words.map((word,row)=>{
         let x=0;
         const paths=[...word].map(ch=>{
@@ -292,7 +462,7 @@ function cityLettering(i) {
         return `<g transform="translate(${150-x*scale/2} ${row ? 62+rowGap : 58-43*scale-rowGap}) scale(${scale}) skewX(-5)">${paths}</g>`;
     }).join('');
     const shade=city.shade || ['#7333D6','#C34414','#1555A4'][i];
-    return `<small>КАРТА ${i+1} ИЗ ${CITIES.length}</small>
+    return `<small>КАРТА ${PairBook.maps().indexOf(i)+1} ИЗ ${PairBook.maps().length}</small>
         <svg viewBox="0 0 300 123" role="img" aria-label="${city.name}">
             <defs>
                 <linearGradient id="cityFace" x2="0%" y2="100%"><stop stop-color="#fff"/><stop offset=".44" stop-color="#fff"/><stop offset="1" stop-color="${city.color}"/></linearGradient>

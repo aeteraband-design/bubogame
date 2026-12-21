@@ -47,7 +47,7 @@ if (!tutorialSession) {
             <div class="pw-core"><i class="fa-solid fa-crown"></i></div></div></div>
         <div class="pw-title"><b id="accessTitle">ПОДПИСКА НА ИГРУ</b><span id="accessStatus"></span></div>
         <div class="pw-plans" role="group" aria-label="Срок подписки">${plans}</div>
-        <div class="pw-note">Одна подписка на всю игру. Сложности вопросов открываются по уровню совы.</div>
+        <div class="pw-note">Одна подписка на всю игру. Сложность вопросов в полёте зависит от тура.</div>
         <div class="pw-note"><b>Тестовая версия</b><br>Оплата пока недоступна. После пробной недели можно продолжать играть бесплатно.</div>
         <button type="button" class="btn-bubo pw-btn" id="accessHome"><i class="fa-solid fa-house"></i>В меню</button>
     </div>`;

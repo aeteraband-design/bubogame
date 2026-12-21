@@ -6,7 +6,7 @@ const routeFauna = (() => {
     const recoveryTime = 29;
     let recoil=0, releasePace=1;
     let trap = null, toss = null, flash = null;
-    const held = () => !!trap && gameActive && !tutorialSession && route.current===3 && !quizActive();
+    const held = () => !!trap && gameActive && !tutorialSession && route.current===3;
     const count = () => held() ? trap.left : 0;
     // Две струны с разными обертонами. Высота зависит от растяжения и рывков.
     let strings=null;
@@ -80,7 +80,7 @@ const routeFauna = (() => {
         l.breakY=Math.max(pipe.top+18,Math.min(pipe.top+pipe.gap-18,owl.y));
     }
     function release() {
-        if (trap && pipes.includes(trap.pipe)) medals.add(31);
+        if (trap && pipes.includes(trap.pipe)) medals.add(24);
         const {pipe,life:l}=trap;
         if(shieldTime>0){
             shieldTouch(0,.98);
@@ -126,7 +126,7 @@ const routeFauna = (() => {
     // Быстрые тапы засчитываем сразу, рвём лишь после видимого натяжения.
     function pull(dt) {
         if(!held()){
-            if(!recoil || !gameActive || tutorialSession || route.current!==3 || quizActive())return dt;
+            if(!recoil || !gameActive || tutorialSession || route.current!==3)return dt;
             recoil=Math.max(0,recoil-dt);
             return dt*(1-(1-releasePace)*smooth(recoil/recoveryTime));
         }
@@ -199,6 +199,7 @@ const routeFauna = (() => {
             }
         }
     }
+    const webThreads=()=>({offset:new Float32Array(rows+1),velocity:new Float32Array(rows+1),contact:new Float32Array(rows+1)});
     function web(p,l,d,top,bottom,dt,speed) {
         if(l.done || trap || d>74)return;
         const v=clamp((owl.y-1-top+15)/(bottom-top+30));
@@ -210,7 +211,7 @@ const routeFauna = (() => {
         const level=Math.round(flightIntensity()),total=2+Math.floor(level/2);
         trap={pipe:p,life:l,total,left:total,age:0,strain:0,pace,
             minStretch:76+level*6,limit:103+level*6,pressure:59+level*4};
-        l.silk={offset:new Float32Array(rows+1),velocity:new Float32Array(rows+1),contact:new Float32Array(rows+1)};
+        l.silk=webThreads();
         owl.vy=Math.max(-.84,Math.min(.84,owl.vy*.23));owl.rotation*=.33;
         if(shieldTime>0){ shieldTouch(0,.85);shieldWob=Math.max(shieldWob,.38); }
         flex(l,d,top,bottom,dt);
@@ -221,6 +222,14 @@ const routeFauna = (() => {
     function monkeyPose(l,t) {
         const swing=sin(t*2.65+l.phase);
         const reach=l.reach||l.action;
+        if(l.grab){
+            const a=l.grab,u=a.reach,b=a.follow||0;
+            // Корпус с наружной стороны. Рабочее плечо всегда ближе к предмету.
+            const hx=-24-7*u-1.6*b,hy=16+2*u+1.35*b;
+            const x=(62+11*swing)*(1-u)+(6-hx+a.shift)*u;
+            const y=(-27-4*swing*swing)*(1-u)+(a.top-hy)*u;
+            return {x,y,hx,hy,swing,angle:0,size:1,ox:0,oy:0};
+        }
         const x=(reach?-67:-51)+swing*(reach?17:9);
         const y=(reach?-25:-27)-5*swing*swing+(reach?2*swing:0);
         const wind=l.wind||0, follow=l.follow||0;
@@ -232,9 +241,23 @@ const routeFauna = (() => {
         const oy=l.grumpy?-4:size*(4*sin(angle)-6*cos(angle));
         return {x,y,swing,hx,hy,angle,size,ox,oy};
     }
+    function stoneProtected(){
+        return shieldTime>0||invulnerableTime>0||shazamBusy();
+    }
+    function incoming(){
+        return !!toss?.l.grumpy || pipes.some(p=>p.lifeCity===4&&p.life?.monkey&&p.life.grumpy&&!p.life.done&&(p.life.aim||p.life.grab?.begun&&!p.life.grab.passed));
+    }
+    // Не начинаем опасный бросок в узкое место и во время других угроз.
+    // У уже летящего камня проверяем фактическую защиту в момент касания.
+    function skipStone(p,gap){
+        return gap<158 || p.pickup?.type==='icecream'||crystalTime>0||waterTime>0||compressionTime>0||
+            speedBoostTime>0||routeEffects.active()||drunkTime>0||overeatTime>0||freezeTime>0||deathFreeze>0;
+    }
     function monkey(p,l,c,top,bottom,d,speed,dt) {
         if(!l.action||l.done||toss||d>274)return;
-        if(!l.grumpy&&!needsHealing()){l.done=true;l.wind=0;return}
+        if(l.grumpy?skipStone(p,bottom-top):!needsHealing()){
+            l.done=true;l.wind=0;l.follow=0;return;
+        }
         if(!l.aim){
             if(d<206 && !l.grumpy){l.done=true;return;}
             l.aim={elapsed:0, level:Math.round(flightIntensity())};
@@ -252,10 +275,10 @@ const routeFauna = (() => {
         const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);
         const x=c+pose.x+pose.hx+pose.ox, y=top+pose.y+pose.hy+pose.oy;
         const frames=l.grumpy?Math.max(32,(d-117)/speed):(d-62)/speed;
-        if(!l.grumpy && (x-owl.x<38 || frames<32))return;
+        if(x-owl.x<38 || frames<32)return;
         // Выбранная при броске точка не следует за совой. После неё снаряд летит дальше по дуге.
         const target=top+(bottom-top)*(l.grumpy?.27:.49);
-        toss={l,x,y,safe:l.grumpy&&(l.safe||x-owl.x<38),angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};
+        toss={l,x,y,angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};
         cue('swing');
     }
     function stoneHit() {
@@ -272,7 +295,7 @@ const routeFauna = (() => {
         const b=toss;
         if(!b)return;
         if(route.current!==4 || (!b.l.grumpy && shazamBusy())){toss=null;return;}
-        if(b.l.grumpy && protectedNow())b.safe=true;
+        const covered=b.l.grumpy&&stoneProtected();
         b.age+=dt;
         const u=b.age/b.frames;
         const flight=b.l.grumpy && u<1 ? u+.55*u*(1-u)**2 : u;
@@ -281,16 +304,17 @@ const routeFauna = (() => {
         const scale=owlBodyScale(),sx=b.x-owl.x-OWL_CX*scale,sy=b.y-owl.y-OWL_CY*scale;
         if(b.l.grumpy && shieldTime>0 && Math.hypot(sx,sy)<=owlShieldRadius()*scale+10*b.size){
             shieldBump(Math.atan2(sy,sx),.9);
-            medals.group(36,2,3,true);
+            medals.combo(2);
             cue('bump');Haptics.flap();b.l.miss=1;toss=null;
             return;
         }
-        if(!b.safe && distance<owl.radius+(b.l.grumpy?4:9)){
+        if(distance<owl.radius+(b.l.grumpy?4:9)){
+            if(covered){b.l.miss=1;toss=null;return;}
             b.l.success=1;
             if(b.l.grumpy)stoneHit();
             else catchMeal('pizza',b.x,b.y);
             toss=null;
-        }else if(u>1.85 || b.x< -20 || b.y>height+24){b.l.miss=1;toss=null;}
+        }else if(u>1.85 || b.x< -20 || b.y>height+24){if(b.l.grumpy&&!covered)FlightRing.add('dodge',1.5,b);b.l.miss=1;toss=null;}
     }
     // У сидящей птицы трель синхронизирована с раскрытием клюва.
     const songs=[
@@ -327,10 +351,10 @@ const routeFauna = (() => {
         }
     }
     function tick(speed,squeeze,dt) {
-        if(tutorialSession || !gameActive || quizActive() || dt<=0)return;
+        if(tutorialSession || !gameActive || dt<=0)return;
         if(flash && (flash.left-=dt)<=0)flash=null;
         if(route.current<3)return;
-        if(route.current===3)forestLife.tick(squeeze,dt);
+        if(route.current===3){routeGates.advanceBirds();forestLife.tick(squeeze,dt)}
         moveToss(dt);
         for(const p of pipes){
             const l=p.life;
@@ -338,9 +362,16 @@ const routeFauna = (() => {
             const c=p.x+p.width/2,d=c-owl.x;
             if(l.hive || l.squirrel)continue;
             if(l.birds)birds(p,l,d,squeeze,dt);
-            if(!l.warnChecked && l.monkey){
-                const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);
+            // Во время торможения сохраняем актуальную точку головы вплоть до остановки.
+            if(l.monkey&&(!l.warnChecked||approachingHint?.source===l)){
+                const pose=monkeyPose(l,datePalmMotion.matches&&!l.action?0:routeClock+(p.artVariant||0)%3*1.41);
                 warnHazard('monkey',l,c+pose.x*l.side,p.top+squeeze+pose.y);
+            }
+            if(l.grab){
+                JungleHands.tick(p,d,squeeze,speed,dt);
+                if(l.miss)l.miss=Math.max(0,l.miss-dt/29);
+                if(l.success)l.success=Math.max(0,l.success-dt/39);
+                continue;
             }
             if(!l.action)continue;
             if(l.spider && !l.done)warnHazard('web',l,c,p.top+p.gap/2);
@@ -363,7 +394,6 @@ const routeFauna = (() => {
             const top=p.top+squeeze, bottom=p.top+p.gap-squeeze;
             if(l.spider){web(p,l,d,top,bottom,dt,speed);continue;}
             const harmful=l.grumpy;
-            if(harmful && (protectedNow() || bottom-top<158 || p.pickup?.type==='icecream'))l.safe=true;
             if(shazamBusy() && !harmful){
                 l.done=true;l.wind=0;continue;
             }
@@ -371,7 +401,16 @@ const routeFauna = (() => {
         }
     }
     const rock=new Path2D('M-10 1L-6 -7L2 -9L9 -4L10 3L4 9L-6 7Z');
-    const banana=new Path2D('M-10 4Q4 6 6 -8L5 -12L9 -12L9 -8C14 3 3 15 -10 8L-12 6Z');
+    const banana=new Path2D('M-11 4.5C-3 5.2 4 1.15 5.13 -6.28Q5.3 -7.5 4.25 -10.73Q3.91 -11.9 5.2 -12.35L7.46 -12.93Q8.55 -13.1 8.86 -11.9L9.48 -7.7C14.3 .25 7.3 12.12 -2.94 10.77Q-7.88 10.31 -11.44 7.65Q-13.35 6.35 -11 4.5Z');
+    const peel=[
+        ['M-11 4.5C-2 5.25 4 1 5.3 -6.9L7 -7.14C6.16 4.48 -.54 8.98 -11 6.47Z','#FFF293'],
+        ['M-9.76 7.23C-1 11.46 8.49 5.21 9.55 -5.96C12.81 6.8 1.12 15.43 -9.76 7.23Z','#EF8423'],
+        ['M-7.15 7.96C3.77 9.39 9.22 -1.12 8.49 -5.7C9.71 -.17 4.82 11.12 -7.15 7.96Z','#FFB408'],
+        ['M4 -11.6L8.57 -12.67Q8.55 -8.87 10.19 -6.61L8.35 -7.18L7.61 -5.41L6.6 -6.44L5 -5.38Z','#A8C833'],
+        ['M4 -11.83L8.65 -13.2L8.87 -11.43L4.38 -10.25Z M-12 3.97L-9.05 4.54L-8.54 6.48L-9.92 8.7L-12.72 7Z','#854324'],
+        ['M5.66 -10.26L6.46 -10.52L7.05 -7.57L6.35 -7.82Z M-.76 4.24Q3.91 1.81 5.04 -3.22Q5.24 2.02 1.16 4.13Q-.35 4.91 -.76 4.24Z','#FFFFDA'],
+        ['M4 6.19a.69 .69 0 1 1 .01 .01 M5.76 4.45a.43 .43 0 1 1 .01 .01 M7 4.96a.45 .45 0 1 1 .01 .01','#AC5021']
+    ].map(([d,c])=>[new Path2D(d),c]);
     function object(g,x,y,stone,angle,scale=1) {
         g.save();g.translate(x,y);g.rotate(angle);g.scale(scale,scale);
         g.lineJoin=g.lineCap='round';
@@ -379,14 +418,19 @@ const routeFauna = (() => {
         grad.addColorStop(0,stone?'#DCB6AF':'#FFF9A8');grad.addColorStop(.6,stone?'#846377':'#FFD333');grad.addColorStop(1,stone?'#46374C':'#FF861D');
         g.fillStyle=grad;g.strokeStyle='#1C1424';g.lineWidth=1.8;
         const path=stone?rock:banana;
-        g.fill(path);g.stroke(path);
-        g.beginPath();
-        if(stone){
+        g.fill(path);
+        if(!stone){
+            g.save();g.clip(banana);
+            for(const [shape,c] of peel){g.fillStyle=c;g.fill(shape)}
+            g.restore();g.stroke(banana);g.restore();return;
+        }
+        g.stroke(path);g.beginPath();
+        {
             g.moveTo(-9,0);g.lineTo(-2,3);g.lineTo(5,0);g.lineTo(8,-5);g.lineTo(9,3);g.lineTo(4,8);g.lineTo(-6,6);
             g.fillStyle='#42263A80';g.fill();
             g.beginPath();g.moveTo(-6,-4);g.lineTo(-1,-6);g.lineTo(3,-5);
-        }else{g.moveTo(-6,6);g.quadraticCurveTo(3,8,7,-2);}
-        g.strokeStyle=stone?'#FFE8C5':'#FFF7AD';g.lineWidth=1.4;g.stroke();
+        }
+        g.strokeStyle='#FFE8C5';g.lineWidth=1.4;g.stroke();
         function facet(d,fill){
             g.fillStyle=fill;g.fill(new Path2D(d));
         }
@@ -397,13 +441,6 @@ const routeFauna = (() => {
             facet('M4 0L8 -3L8 3L3 7Z','#513954');
             facet('M-6 2L-2 3L0 1L-2 5Z','#654B68');
             facet('M-4 -1L-2 -2L-3 0Z M1 -4L3 -5L2 -3Z','#FFF4D4');
-        }else{
-            facet('M-10 5Q3 10 8 -6Q6 10 -7 8Z','#FFF297');
-            facet('M-5 10Q7 9 9 -4Q11 9 -5 10Z','#E67A21');
-            facet('M5 -12L9 -12L9 -10L6 -9Z M-12 6L-10 4L-8 8L-10 8Z','#793128');
-            facet('M6 -9L8 -10L8 -6L7 -5Z','#B3C244');
-            facet('M-5 5Q1 5 4 1Q2 6 -5 6Z','#FFFDEA');
-            facet('M3 7L4 6L5 7L4 8Z M6 4L7 3L7 4Z','#B75823');
         }
         g.restore();
     }
@@ -513,7 +550,7 @@ const routeFauna = (() => {
         g.restore();
     }
     function overlay() {
-        if(!gameActive || tutorialSession || quizActive() || (!toss&&!flash))return;
+        if(!gameActive || tutorialSession || (!toss&&!flash))return;
         const g=ctx;
         g.save();g.lineCap='round';g.lineJoin='round';
         if(toss) {
@@ -531,5 +568,15 @@ const routeFauna = (() => {
         }
         g.restore();
     }
-    return {reset,energy,protectedNow,silence,held,count,tug,pull,tick,overlay,monkeyPose,object,silk,holding:l=>trap?.life===l};
+    return {buboSnapshot(){return {recoil,releasePace,trap,toss,flash}},
+    buboRestore(data){
+        ({recoil,releasePace,trap,toss,flash}=data);
+        // Старый снимок мог хранить сам захват без координат нитей.
+        if(trap){
+            const l=trap.life;
+            if(['offset','velocity','contact'].some(k=>l.silk?.[k]?.length!==rows+1))
+                l.silk={...l.silk,...webThreads()};
+        }
+    },
+    get incoming(){return incoming()},reset,energy,protectedNow,silence,held,count,tug,pull,tick,overlay,monkeyPose,object,silk,holding:l=>trap?.life===l};
 })();

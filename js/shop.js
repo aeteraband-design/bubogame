@@ -27,9 +27,9 @@ function shopOnFlightStart() {
 
 // товары. can() — можно ли купить сейчас (false → кнопка «нельзя» с пояснением why)
 const SHOP_ITEMS = [
-    { key: 'a1', name: '+1 попытка', desc: 'Ещё полёт сегодня', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
+    { key: 'a1', name: '+1 попытка', desc: 'Не сгорит в полночь', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
       can() { return attempts >= 99 ? 'Максимум' : ''; },
-      buy() { attempts = Math.min(99, attempts + 1); zeroDay = failedTopic = ''; } },
+      buy() { if(attempts<99){attempts++;paidAttempts++} zeroDay = failedTopic = ''; } },
     { key: 'life', name: '+1 жизнь', desc: 'Ещё одно сердце', icon: 'fa-heart-circle-plus', col: '#EC4899', price: 80,
       can() { return lives < maxLives ? '' : 'Сердца полные'; },
       buy() { grantHeartBonus('life'); } },
@@ -39,7 +39,7 @@ const SHOP_ITEMS = [
     { key:'wings', name:'Лёгкие крылья', desc:'−20% к расходу сил', icon:'fa-feather', col:'#69DEFF', price:220, help:true,
       can(){return runHelp.wings?'Активно':'';}, buy(){runHelp.wings=true;} },
     { key:'seeker', name:'Искатель сокровищ', desc:'Шанс находки ×2', icon:'fa-compass', col:'#FFC652', price:150, help:true,
-      can(){return topicFlight().relics===CRYSTAL_MASK?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
+      can(){return selectedTopic()==='all'?'Выбери тему':GemBook.full()?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
     { key:'breath', name:'Второе дыхание', desc:'Все сердца на паузе', icon:'fa-heart-pulse', col:'#CA8AFF', price:160, help:true,
       can(){
           if (!isFlightPaused || lives<=0 || deathFreeze>0) return 'На паузе';
@@ -76,33 +76,50 @@ function beginnerShop() {
     return !tutorialSession && PG.lvl <= 3 && !!pfGet();
 }
 const FIRST_ATTEMPT_PRICE = 60;
-function attemptDiscount(stock = shopStock()) {
-    if (attempts > 0 || stock.attemptUsed || !shopLeft('a1',stock) || playDay !== stock.day ||
-        zeroDay !== playDay || !beginnerShop() || pfTodayXp().wins) return null;
-    const d = quizDay(), done = qzBatchDone(d);
-    const earned = (done ? d.res : d.res.slice(0,d.start)).filter(Boolean).length >= 4;
-    const need = Math.max(0,4-d.res.filter(Boolean).length);
-    const secondLater = !d.start && d.nextAt < new Date().setHours(24,0,0,0);
-    return {earned, need, secondLater, done, remaining:d.start+d.limit-d.ids.length};
+const attemptRules={early:true};
+// В старом дневнике оплачены только завершённые подходы. Читаем их один
+// день, без запуска старого квиза, новых выплат и повторной записи ответов.
+function settledAttempts(now){
+    const old=pfLoad('bubo_quiz_day10',null);
+    const date=now.getFullYear()+'-'+(now.getMonth()+1)+'-'+now.getDate();
+    if(old?.d!==date||!Array.isArray(old.ids)||!Array.isArray(old.res)||old.ids.length!==old.res.length)return [];
+    const size=old.limit??10, start=old.start??0;
+    if(!Number.isSafeInteger(size)||size<=0||!Number.isSafeInteger(start)||start<0||start>old.ids.length)return [];
+    const end=old.ids.length>=start+size?start+size:start;
+    return old.ids.slice(0,end).flatMap((id,i)=>Number.isSafeInteger(id)&&id>0?
+        [[id,old.res[i]===1||old.res[i]===true]]:[]);
 }
-function attemptPrice(stock = shopStock()) {
-    return attemptDiscount(stock)?.earned ? FIRST_ATTEMPT_PRICE : attemptItem().price;
+function attemptDiscount(stock=shopStock()) {
+    if(attempts>0 || stock.attemptUsed || !shopLeft('a1',stock) || playDay!==stock.day ||
+        zeroDay!==playDay || !beginnerShop())return null;
+    const daily=pfTodayXp();
+    if(daily.wins)return null;
+    const now=new Date(),day=now.setHours(0,0,0,0);
+    const credited=new Map(settledAttempts(now));
+    const next=now.setHours(24,0,0,0);
+    let seen=0;
+    for(const id in route.journal){
+        const it=route.journal[id];
+        if(!it?.practice&&it?.result&&it.answered>=day&&it.answered<next){
+            seen++;
+            if(!credited.has(+id))credited.set(+id,it.result.ok===true);
+        }
+    }
+    let right=0;
+    for(const ok of credited.values())if(ok)right++;
+    const early=!!(attemptRules.early&&daily.shortStart&&seen<4&&right<4);
+    return {earned:right>=4||early,early,right,seen,need:Math.max(0,4-right)};
+}
+function attemptPrice(stock=shopStock()){
+    return attemptDiscount(stock)?.earned?FIRST_ATTEMPT_PRICE:attemptItem().price;
 }
 function attemptGuide(stock) {
-    if (route.pending || document.documentElement.classList.contains('needs-tutorial')) return null;
-    const discount = attemptDiscount(stock);
-    if (!discount) return null;
-    const {earned,need,done,remaining} = discount;
-    if (earned) {
-        const missing = FIRST_ATTEMPT_PRICE-coinsGet();
-        if (missing<=0) return {id:'na-deal',target:'openShopBtn',text:`Отлично! Теперь в лавке можно купить попытку всего за ${FIRST_ATTEMPT_PRICE} монет!`};
-        return {id:'na-short',target:quizDayLeft()?'openQuizBtn':null,text:`Скидка получена! До покупки попытки не хватает ${missing} ${ruPlural(missing,['монеты','монет','монет'])}.`};
-    }
-    if (done || remaining<need || !quizDayLeft()) return null;
-    const text = !need ? 'Заверши подход в «Вопросах дня», чтобы получить скидку на попытку!' :
-        need===4 ? 'Ответь правильно на 4 вопроса дня, заверши подход и получи скидку на попытку!' :
-        `Ответь правильно ещё на ${need} ${need===1?'вопрос':'вопроса'} и заверши подход, чтобы получить скидку на попытку!`;
-    return {id:'na-questions-'+need,target:'openQuizBtn',text};
+    if(route.pending||document.documentElement.classList.contains('needs-tutorial'))return null;
+    const discount=attemptDiscount(stock);
+    if(!discount?.earned)return null;
+    const n=FIRST_ATTEMPT_PRICE-coinsGet();
+    if(n<=0)return {id:'na-deal',target:'openShopBtn',text:'Есть скидка! Возьми попытку в лавке за '+FIRST_ATTEMPT_PRICE+' монет.'};
+    return {id:'na-short',target:null,text:'Прогресс сохранён. Бесплатные попытки вернутся в полночь.'};
 }
 function shopPrice(it,stock) {
     if (it.key === 'a1') return attemptPrice(stock);
@@ -113,20 +130,16 @@ function shopPrice(it,stock) {
 function attemptCostText(price) {
     return price + ' ' + ruPlural(price, ['монета','монеты','монет']);
 }
-function attemptNext() {
-    const price = attemptPrice();
-    if (!shopLeft('a1',shopStock())) return {quiz:false,label:'Попытки раскуплены · В лавку',afford:false,sale:false,price,soldOut:true};
-    const afford = coinsGet() >= price;
-    const quiz = !afford && quizDayLeft();
-    const sale = price < attemptItem().price;
-    const label = quiz ? 'К вопросам за монетами' : afford
-        ? (sale ? 'Со скидкой · ' : 'Попытка · ') + attemptCostText(price) : 'В лавку';
-    return {quiz, label, sale, afford, price};
+function attemptNext(){
+    const stock=shopStock(), price=attemptPrice(stock), soldOut=!shopLeft('a1',stock);
+    const afford=!soldOut&&coinsGet()>=price;
+    return {afford,soldOut,price,sale:price<attemptItem().price};
 }
-function openAttemptNext() {
-    if (checkDailyReset() || attempts > 0) { updateMenuVisibility(); return; }
-    if (attemptNext().quiz) openQuiz();
-    else openShop();
+function openAttemptNext(){
+    if(checkDailyReset()||attempts>0){updateMenuVisibility();return}
+    if(route.draw||route.pending||(!attemptNext().afford&&availableSpins()))openRoulette({gold:!rouletteSpins});
+    else if(attemptNext().afford)openShop();
+    else showGameOverScreen('Полёт можно продолжить с новой попыткой');
 }
 function shopRemaining(key, left) {
     return `Осталось&nbsp;${left}<small class="sh-total">/${SHOP_LIMITS[key]}</small>`;
@@ -155,12 +168,9 @@ function attemptDeal(price, button) {
 function renderAttemptExit() {
     const button = document.getElementById('earnAttemptBtn');
     const next = attemptNext(), balance = coinsGet();
-    const discount = attemptDiscount();
-    const unlock = next.quiz && discount && !discount.earned && discount.remaining >= discount.need;
-    const sale = next.sale || unlock;
+    const sale=next.sale,home=!next.afford;
     const coin = '<i class="fa-solid fa-coins" aria-hidden="true"></i>';
-    const home = next.soldOut || (!next.afford && !next.quiz);
-    const caption = unlock ? 'Попытка со скидкой' : 'Попытка в лавке';
+    const caption = sale ? 'Попытка со скидкой' : 'Попытка в лавке';
     const cost = next.soldOut ? '<b class="sold">Раскуплено</b>' :
         sale ? attemptDealPrices(FIRST_ATTEMPT_PRICE) : `<b>${coin}${next.price}</b>`;
     const amount = pfFmt(balance);
@@ -169,27 +179,20 @@ function renderAttemptExit() {
     offer.innerHTML =
         `<div class="balance"><span class="caption">У вас</span><b class="${amount.length>7?'large':amount.length>4?'medium':''}">${coin}${amount}</b></div>
         <div class="${sale?'attempt-deal':'balance'}"><span class="caption">${caption}</span>${cost}</div>`;
-    let advice;
-    if (next.soldOut) {
-        advice = 'Сегодня в лавке больше нет попыток.<br>Новый завоз в&nbsp;00:00.';
-    } else if (unlock) {
-        const n = discount.need;
-        const task = n ? `Дайте ${n<4?'ещё ':''}${n} ${n===1?'верный ответ':'верных ответа'} и&nbsp;завершите` : 'Завершите';
-        advice = task+' подход, чтобы получить <b>скидку и&nbsp;монеты</b>.';
-    } else if (next.afford) {
-        advice = next.sale ? '<b>Скидка получена!</b> Купите попытку в&nbsp;лавке и&nbsp;продолжите с&nbsp;того же места.' :
-            'Купите попытку в&nbsp;лавке, чтобы продолжить полёт с&nbsp;того же места.';
-    } else {
-        const n = next.price-balance;
-        const missing = `${n}&nbsp;${ruPlural(n,['монеты','монет','монет'])}`;
-        advice = `До покупки не хватает <b class="missing-coins">${missing}</b>.<br>`+
-            (next.quiz ? 'Заработайте монеты в «Вопросах дня».' : 'Сейчас доступных вопросов нет.');
-    }
-    document.getElementById('attemptAdvice').innerHTML = advice;
-    button.dataset.action = home ? 'home' : next.quiz ? 'quiz' : 'shop';
-    button.querySelector('i').className = 'fa-solid '+(home?'fa-house':next.quiz?'fa-comments':'fa-store');
-    button.querySelector('span').textContent = home ? 'В главное меню' : next.quiz ? 'К вопросам за монетами' : 'В лавку за попыткой';
-    document.getElementById('gameOverOkBtn').classList.toggle('hidden',home);
+    const missing=next.price-balance;
+    const canSpin=availableSpins()>0;
+    const advice=next.soldOut?'Все попытки в лавке раскуплены.':
+        next.afford?'Купи попытку и продолжи с того же тура.':
+        'До покупки не хватает <b class="missing-coins">'+missing+'&nbsp;'+ruPlural(missing,['монеты','монет','монет'])+'</b>.';
+    document.getElementById('attemptAdvice').innerHTML=advice+(canSpin&&home?'<br>В рулетке можно выиграть попытку.':'');
+    button.dataset.action=home?'home':'shop';
+    button.querySelector('i').className='fa-solid '+(home?'fa-house':'fa-store');
+    button.querySelector('span').textContent=home?'В главное меню':'В лавку за попыткой';
+    button.classList.toggle('hidden',home&&canSpin);
+    const spin=document.getElementById('gameOverSpinBtn');
+    spin.classList.toggle('btn-bubo',home&&canSpin);
+    spin.classList.toggle('btn-secondary',!home||!canSpin);
+    document.getElementById('gameOverOkBtn').classList.toggle('hidden',home&&!canSpin);
 }
 
 (function () {
@@ -328,7 +331,7 @@ const SHOP_GROUPS = [
 let supplyClock;
 let shRoot = null, shSure = null, shSureT = 0, shGroup = 0;
 const SHOP_INFO = {
-    a1:'Добавляет одну попытку на сегодня. Она пригодится, когда закончатся сердца.',
+    a1:'Сначала тратятся дневные попытки. Купленная не сгорит в полночь.',
     life:'Добавляет одно сердце, пока есть пустые. Между попытками добавляет сердце к стартовому запасу.',
     hearts:'Заполняет все шесть сердец и повышает максимум до шести на эту попытку.',
     wings:'На полёт и взмахи уходит на 20% меньше сил до конца попытки. Разовые штрафы за препятствия остаются прежними.',
@@ -351,14 +354,23 @@ function showShopInfo(key) {
     d.setAttribute('aria-labelledby','shopInfoTitle');
     d.style.setProperty('--tone',it.col||it.colors?.[0]||'#cca6ff');
     const note=SHOP_INFO[key]+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
-    d.innerHTML=`<div class="sh-info-body">${windowEmblem(it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button">ПОНЯТНО</button>`;
+    d.innerHTML=`<div class="sh-info-body">${windowEmblem(it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button"><span>ПОНЯТНО</span></button>`;
     d.querySelector('h2').textContent=shopText(it.name);
     const stock = shopStock();
     let extra = '', offer = '';
     extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
     if (it.inv) extra += ` В запасе ${invCount(key)}.`;
     if (beginnerShop() && key==='life') extra += ' До конца 3-го уровня первое сердце каждый день стоит 30 монет.';
-    if (beginnerShop() && key==='a1' && !stock.attemptUsed) offer = 'До конца 3-го уровня можно один раз купить попытку за 60 монет. Для этого потрать все попытки без побед за день и набери 4 верных ответа в завершённых подходах «Вопросов дня» сегодня.';
+    if (beginnerShop() && key==='a1' && !stock.attemptUsed) {
+        const deal=attemptDiscount(stock);
+        if(deal?.earned){
+            offer=deal.early?'За две попытки тебе выпало меньше четырёх вопросов.':'У тебя уже есть четыре верных ответа за день.';
+            offer+=' До полуночи можно купить одну попытку за 60 монет. Скидка разовая.';
+        }else if(shopLeft(key,stock)&&!pfTodayXp().wins){
+            offer='До конца 3-го уровня есть разовая скидка. Если за день нет побед и попытки кончились, 4 верных ответа за день снижают цену до 60 монет.';
+            if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
+        }
+    }
     const description=d.querySelector('p');
     description.textContent=formatItemDescription(note+extra);
     if (offer) {
@@ -393,7 +405,7 @@ function shopBuild() {
         <div class="ru-nav"><div id="shTabs" class="sh-tabs ru-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" class="ru-tab" style="--c:${group.color}" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div></div>
         <div class="sh-grid" id="shGrid"></div>
         </div>
-        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span><b>Монеты</b> можно заработать,<br>отвечая на&nbsp;вопросы.</span><button type="button" class="sh-go" data-sh="quiz">ПЕРЕЙТИ<i class="fa-solid fa-arrow-right"></i></button><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Лови <b>монеты</b> в&nbsp;полёте и&nbsp;отвечай на&nbsp;вопросы в&nbsp;пути и&nbsp;в&nbsp;Блице.</span><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
         <div class="sh-foot">
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;
@@ -422,7 +434,6 @@ function shopBuild() {
         const b = e.target.closest('[data-sh]'); if (!b) return;
         const a = b.dataset.sh;
         if (a === 'close') closeShop();
-        else if (a === 'quiz') { closeShop(); if (typeof openQuiz === 'function') openQuiz(); }
         else if (a === 'hideearn') { try { BuboStorage.setItem('bubo_shop_earn_hidden', '1'); } catch (er) {} const el = document.getElementById('shEarn'); if (el) el.classList.add('gone'); shopFit(); }
         else if (shSure === a && navigator.locks) {
             b.disabled = true;
@@ -454,6 +465,13 @@ function formatItemDescription(text) {
         .replace(/(осталось|запасе) (\d+)/gi,'$1\u00a0$2')
         .replace(/([.!?] +\S+?) +/g,'$1\u00a0')
         .replace(/ +(\S+)$/,'\u00a0$1');
+}
+// За уже выигранный заряд, помощь или сердце нельзя повторно списать монеты.
+function shopReserved(key) {
+    const prize=route.draw?.key;
+    if(!prize)return false;
+    if(['life','hearts','breath'].includes(prize)&&['life','hearts','breath'].includes(key))return true;
+    return key===prize;
 }
 function shopRender() {
     const g = document.getElementById('shGrid'); if (!g) return;
@@ -495,7 +513,7 @@ function shopRender() {
         const it = SHOP_ITEMS.find(item => item.key === key);
         const price = shopPrice(it,stock);
         const left = shopLeft(key,stock);
-        const why = price && !left ? 'Раскуплено' : it.can ? it.can() : (it.pend && pend[it.key] ? 'own' : '');
+        const why = shopReserved(key) ? 'В рулетке' : price && !left ? 'Раскуплено' : it.can ? it.can() : (it.pend && pend[it.key] ? 'own' : '');
         const sale = key==='life' && price<it.price;
         const badge = sale ? `<strong class="sh-sale">−${Math.round(100*(1-price/it.price))}%</strong><s>${it.price}</s>` : '';
         const cost = `<i class="fa-solid fa-coins sh-cg"></i><span class="sh-price">${price}</span>${badge}`;
@@ -507,9 +525,9 @@ function shopRender() {
         else btn = `<button type="button" class="sh-buy" data-sh="${it.key}">${cost}</button>`;
         if (key==='breath' && !price && !why)
             btn='<button class="sh-buy" data-sh="breath">'+(shSure===key?'ПРИМЕНИТЬ?':'ИЗ ЗАПАСА')+'</button>';
-        if (key==='a1' && price < it.price) {
+        if (key==='a1' && price < it.price && !why) {
             const action = c < price ? `<div class="sh-buy no">Не хватает ${price - c} мон.</div>`
-                : `<button type="button" class="sh-buy${shSure === key ? ' sure' : ''}" data-sh="a1">${shSure === key ? 'ПОДТВЕРДИТЬ ПОКУПКУ?' : 'КУПИТЬ ПОПЫТКУ'}</button>`;
+                : `<button type="button" class="sh-buy${shSure === key ? ' sure' : ''}" data-sh="a1"><span>${shSure === key ? 'ПОДТВЕРДИТЬ ПОКУПКУ?' : 'КУПИТЬ ПОПЫТКУ'}</span></button>`;
             return attemptDeal(price, action);
         }
         const desc = key === 'life' && lives <= 0 ? 'К началу новой попытки' : it.desc;
@@ -525,7 +543,7 @@ function shopTap(key, button) {
     const stock = shopStock();
     {
         const shown = Number(button?.closest('[data-price]')?.dataset.price);
-        if (checkDailyReset() || shown !== shopPrice(it,stock) || (shown && !shopLeft(key,stock))) {
+        if (checkDailyReset() || shopReserved(key) || shown !== shopPrice(it,stock) || (shown && !shopLeft(key,stock))) {
             shSure = null;
             shopRender();
             return;
@@ -536,37 +554,33 @@ function shopTap(key, button) {
     const price = shopPrice(it,stock);
     const c = coinsGet(); if (c < price) { shopRender(); return; }
     if (it.can && it.can()) { shopRender(); return; }
-    const previous = BuboStorage.getItem(SHOP_STOCK_KEY);
-    const before = {attempts,zeroDay,failedTopic,lives,maxLives,sixHeartRun,stamina,help:{...runHelp}};
+    const before = {attempts,paidAttempts,zeroDay,failedTopic,lives,maxLives,sixHeartRun,stamina,help:{...runHelp}};
     try {
-        if (price) {
-            stock.sold[key] = (stock.sold[key] || 0)+1;
-            if (key==='life') stock.heartUsed = true;
-            if (key==='a1' && price<it.price) stock.attemptUsed = true;
-            BuboStorage.setItem(SHOP_STOCK_KEY,JSON.stringify(stock));
-            BuboStorage.setItem(COINS_KEY,String(c-price));
-        }
-        if (it.inv) {
-            const inv=invGet();
-            inv[key]=invCount(key)+1;
-            BuboStorage.setItem(INV_KEY,JSON.stringify(inv));
-        } else {
-            it.buy();
-            if (!StorageManager.saveLocal()) throw new Error('Покупка не сохранена');
-        }
+        BuboStorage.transaction(()=>{
+            if (price) {
+                stock.sold[key] = (stock.sold[key] || 0)+1;
+                if (key==='life') stock.heartUsed = true;
+                if (key==='a1' && price<it.price) stock.attemptUsed = true;
+                BuboStorage.setItem(SHOP_STOCK_KEY,JSON.stringify(stock));
+                BuboStorage.setItem(COINS_KEY,String(c-price));
+            }
+            if (it.inv) {
+                const inv=invGet();
+                inv[key]=invCount(key)+1;
+                BuboStorage.setItem(INV_KEY,JSON.stringify(inv));
+            } else {
+                it.buy();
+                if (!StorageManager.saveLocal()) throw new Error('Покупка не сохранена');
+            }
+        });
     } catch (error) {
-        ({attempts,zeroDay,failedTopic,lives,maxLives,sixHeartRun,stamina,help:runHelp}=before);
-        try {
-            if (previous===null) BuboStorage.removeItem(SHOP_STOCK_KEY);
-            else BuboStorage.setItem(SHOP_STOCK_KEY,previous);
-            BuboStorage.setItem(COINS_KEY,String(c));
-        } catch {}
+        ({attempts,paidAttempts,zeroDay,failedTopic,lives,maxLives,sixHeartRun,stamina,help:runHelp}=before);
         shopRender();
         return;
     }
     if (it.inv) invRender();
     shopSyncBtn();
-    try { StorageManager.save(); updateHUDAll(); } catch (e) {}
+    try { updateHUDAll(); } catch (e) {}
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     shopRender();
     const tile = document.querySelector(`#shGrid [data-it="${key}"]`); if (tile) tile.classList.add('bought');
@@ -607,14 +621,12 @@ function shopSyncBtn() {
     const b = document.getElementById('openShopBtn'); if (!b || typeof pfLoad !== 'function') return;
     const c = coinsGet(), stock = shopStock();
     const guide = attemptGuide(stock);
-    for (const id of ['openQuizBtn','openShopBtn']) {
-        document.getElementById(id)?.classList.toggle('attempt-guide',guide?.target===id);
-    }
+    b.classList.toggle('attempt-guide',guide?.target===b.id);
     b.classList.toggle('has-c', SHOP_ITEMS.some(it => shopLeft(it.key,stock) && c >= shopPrice(it,stock)));
 }
 (function () {
     const b = document.getElementById('openShopBtn'); if (b) b.addEventListener('click', openShop);
-    const g = document.getElementById('earnAttemptBtn');   // Подход с вопросами или переход в лавку по текущему балансу.
+    const g = document.getElementById('earnAttemptBtn');   // Возврат в меню или переход в лавку по текущему балансу.
     if (g) g.addEventListener('click', (e) => {
         e.stopPropagation();
         const action=g.dataset.action;
@@ -630,7 +642,7 @@ function shopSyncBtn() {
     const st = document.createElement('style');
     st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}#startScreen.menu-under-pop *{animation-play-state:paused!important}';
     document.head.appendChild(st);
-    const POPS = ['cityModal', 'accessModal', 'authModal', 'profModal', 'rouletteModal', 'quizModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
+    const POPS = ['cityModal', 'accessModal', 'authModal', 'profModal', 'rouletteModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
     const sync = () => {
         const ss = document.getElementById('startScreen'); if (!ss) return;
         const any = POPS.some((id) => { const e = document.getElementById(id); return e && !e.classList.contains('hidden') && e.style.display !== 'none' && !e.classList.contains('closing') && e.offsetParent !== null; });

@@ -1,7 +1,7 @@
 // Встречи Ночного леса. Положение для касания и рисунка вычисляется одинаково.
 const forestLife=(()=>{
  const size=.61;
- const {sin,cos,PI}=Math, pick=n=>Math.floor(Math.random()*n);
+ const {sin,cos,PI}=Math, pick=n=>Math.floor(FlightDice.draw('wild')*n);
  let idleIn=4+pick(3),next=9+pick(10),cone=null,coat=0;
  // Один бюджет для дороги и белок. Пропущенные грибы не копятся.
  function mushroomDue(){
@@ -30,11 +30,12 @@ const forestLife=(()=>{
  }
  const chase=[];
  function reset(flight){
-    chase.length=0;
+    // ШАЗАМ сбрасывает опасности каждый кадр. Безопасная погоня живёт до ухода за край.
+    if(flight)chase.length=0;
     cone=null;
     if(flight){idleIn=4+pick(3);next=9+pick(10);}
  }
- function visit(p,quiet=0){
+ function visit(p,quiet=0,decorPick=pick){
     const flight=topicFlight();
     if(flight.hazard?.key!=='forest-1'){
        const kinds=['hive','web','hive','hive','web','hive','hive'];
@@ -42,7 +43,7 @@ const forestLife=(()=>{
     }
     const plan=flight.hazard.plan;
     const point=plan.find(a=>!a.done && a.at<=flight.question);
-    const phase=Math.random()*6,side=pick(2)?1:-1;
+    const phase=FlightDice.draw('wild')*6,side=pick(2)?1:-1;
     if(point && !p.pickup && !pipes.some(g=>g.life?.point===point)){
        if(point.kind==='web')return {point,spider:3,action:true,upper:!!pick(2),side,flank:pick(5)<2,phase};
        // Номер встречи фиксирован в плане темы, независимо от попаданий и прошлых побед.
@@ -56,7 +57,8 @@ const forestLife=(()=>{
     // Мирная встреча не занимает слот броска. Оставляем место до следующей белки.
     --next;
     --idleIn;
-    const idle=idleIn<=0 && !quiet && (next>=5 || next<=-5);
+    // Зрители не занимают свободную ветку, на которой уже пора сыграть встречу.
+    const idle=idleIn<=0 && !quiet && (next>=5 || next<=-5 && !!p.pickup);
     if((!idle && (next>0 || p.pickup)) || point || pipes.some(g=>g.life?.point && g.x>owl.x))return;
     // Оставляем место кисточкам и хвосту даже при приближении камеры.
     const bounds=pipeVerticalBounds(p.gap);
@@ -64,24 +66,27 @@ const forestLife=(()=>{
     const options=[];
     for(const upper of [true,false]){
        for(let style=0;style<4;style++){
+          // Мирная белка садится только на уже выбранный пень. Его силуэт участвует в столкновениях.
+          if(idle && style!==(p.forestVariant??p.artVariant??0)%4)continue;
           const a=routeGates.bough(upper,style);
           if(upper ? above>=a.y+43 : below>=a.y+5)options.push({upper,style,...a});
        }
     }
     if(!options.length)return;
-    if(idle)idleIn=32+pick(15);
+    const select=idle?decorPick:pick;
+    if(idle)idleIn=32+select(15);
     else next=15+pick(12);
     const launch=options.filter(a=>a.side<0);
     const pool=!idle && launch.length && mushroomDue()?launch:options;
-    const a=pool[pick(pool.length)];
+    const a=pool[select(pool.length)];
     p.forestVariant=a.style;
     const angry=!idle && pick(3)===0;
     const gift=!idle && a.side<0 && !p.pickup && !cone && (angry ? pick(2)===0 : mushroomDue() && pick(5)!==0);
     if(gift && !angry)reserveMushroom();
-    let move=gift?5:pick(4);
+    let move=gift?5:select(4);
     // Для второй ветки и дуги прыжка нужно место над панелью.
     if(move===0 && (a.upper?above<a.y+121:below<a.y+52))move=1;
-    return {squirrel:true,side:a.side,upper:a.upper,gift,angry,action:gift,
+    return {squirrel:true,side:a.side,upper:a.upper,gift,angry:gift&&angry,action:gift,
        phase,coat:coat++%3,anchor:a,move,age:0};
  }
  // Четыре яруса или больше, подвес на штатном сучке пня.
@@ -121,7 +126,8 @@ const forestLife=(()=>{
  function tick(sq,dt){
     for(let j=chase.length-1;j>=0;j--){
        const b=chase[j];b.age+=dt;
-       if(b.age>128)chase.splice(j,1);
+       if(b.age>=(b.duration||138))chase.splice(j,1);
+       else routeEffects.followBee(b,dt);
     }
     if(cone){
        const b=cone,u=(b.age+=dt)/54;
@@ -133,13 +139,16 @@ const forestLife=(()=>{
        if(Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+9){
           cone=null;
           if(!b.angry)catchMeal('icecream',b.x,b.y);
-          else if(!shazamBusy() && !invulnerableTime && !shieldTime){
+          else if(!shazamBusy() && invulnerableTime<=0 && shieldTime<=0){
              spawnFlyingArrivalFX(b.x,b.y,'heart',HALF_HEART_LOSS,'#FF6977','fa-heart');
              if(lives<=.5){handleRunFailure('В сову попала шишка');return}
              lives-=.5;invulnerableTime=70;cityMarkDamage();updateLivesHUD();
              Haptics.hit();StorageManager.save();
           }
-       }else if(u>1.55 || b.y>height+16)cone=null;
+        }else if(u>1.55 || b.y>height+16){
+          if(b.angry&&!shazamBusy()&&invulnerableTime<=0&&shieldTime<=0)FlightRing.add('dodge',1.5,b);
+          cone=null;
+       }
     }
     for(const p of pipes){
        const l=p.life;
@@ -155,10 +164,10 @@ const forestLife=(()=>{
              l.wind+=dt;
              if(l.wind>=releaseAt(l) && !l.thrown){
                 l.thrown=true;
-                const hand=arm(l,releaseAt(l)),{x,y,tilt}=pose(l,top,bottom);
+                const when=releaseAt(l),hand=arm(l,when),{x,y,tilt}=pose(l,top,bottom,when);
                 const x0=c+l.side*(x+size*(cos(tilt)*hand.x-sin(tilt)*(hand.y+1)));
                 const y0=y+size*(sin(tilt)*hand.x+cos(tilt)*(hand.y+1));
-                cone={angry:l.angry,angle:l.side*(tilt+hand.a+.04),age:0,x0,y0,x:x0,y:y0,to:owl.x,target:owl.y,arc:Math.min(49,y0*.28)};
+                cone={angry:l.angry,side:l.side,angle:l.side*(tilt+hand.a+.04),age:0,x0,y0,x:x0,y:y0,to:owl.x,target:owl.y,arc:Math.min(49,y0*.28)};
              }
           }
           continue;
@@ -181,13 +190,13 @@ const forestLife=(()=>{
        l.done=true;l.swing=1;
        if(shazamBusy()){
           l.awake=true;
-          for(let j=0;j<m.swarm;j++)chase.push({x,y,age:0,j});
+          for(let j=0;j<m.swarm;j++)chase.push(routeEffects.pursuer(x,y,j));
           continue;
        }
        if(invulnerableTime>0||routeEffects.active())continue;
        l.awake=true;
        routeEffects.start({x,y,swarm:m.swarm});
-       spawnFlyingArrivalFX(owl.x,owl.y,'other','Рой пчёл!','#ffd785','fa-bug');
+       spawnFlyingArrivalFX(owl.x,owl.y,'other',routeEffects.names[3]+'!','#ffd785','fa-bug');
     }
  }
  const ink='#301729',cream='#FFE4AC',rust='#B74222';
@@ -260,8 +269,13 @@ const forestLife=(()=>{
  }
  // Белка въезжает в кадр вместе с веткой и остаётся на ней после броска.
  const ease=u=>u<=0?0:u>=1?1:u*u*(3-2*u);
- function pose(l,top,bottom){
-    const b=l.anchor,age=l.age||0,w=l.wind||0;
+ function nibbling(l){
+    const t=routeClock+l.phase;
+    if(datePalmMotion.matches)return .12;
+    return .22+.78*ease((.48+cos(t*3.2))/1.08);
+ }
+ function pose(l,top,bottom,w=l.wind||0){
+    const b=l.anchor,age=l.age||0;
     const base=b.x-(l.upper?5:3.5);
     const floor=(l.upper?top-b.y:bottom+b.y)-b.r+(l.upper?-1:3.3);
     const tilt=(l.upper?1:-1)*b.angle*.27;
@@ -286,12 +300,12 @@ const forestLife=(()=>{
        flight*(l.upper?.27+.74*u:.85)+.16*air*(2*u-1)+
        (l.angry?-.28*load+.28*release:.05*load-.09*release);
     return {x,y,tilt:lean,perch:jump?tilt+(-.12-tilt)*u:tilt,branchY,bend,air,flight,dip,load,release,sniff,tuck,land,
-       chew:l.move===2?sin((routeClock+l.phase)*16):0,
+       chew:l.move===2?nibbling(l)*sin((routeClock+l.phase)*19):0,
        tail:-1.22*flight-.23*air-.22*dip+.18*air*(2*u-1)+.31*spring+.25*load-.32*release};
  }
  function arm(l,w){
     if(!l.gift){
-       const gnaw=sin((routeClock+l.phase)*16);
+       const bite=l.move===2?nibbling(l):0,gnaw=bite*sin((routeClock+l.phase)*19)+2.5*(1-bite);
        return l.move===2?{x:19+gnaw,y:-20+gnaw*1.3,a:-.36+.24*sin(routeClock*5)}:{x:12,y:-14,a:0};
     }
     const lift=ease(w/16),wind=ease((w-(l.angry?15:12))/(l.angry?9:12));
@@ -415,12 +429,14 @@ const forestLife=(()=>{
        path('M'+(heel+2)+' '+(ankle-1.9)+'Q0 '+(toeY-1.7)+' '+toe+' '+(toeY-2.1),null,'#FFBD62',1.75);
     });
     const nibble=chew*1.6+.5*sin(t*4+coat);
+    const alert=!l.gift&&!datePalmMotion.matches?Math.exp(-(((c+l.side*support.x-owl.x-18)/54)**2)):0;
+    const twitch=alert*Math.pow(Math.max(0,sin(t*9)),4);
     const look=Math.atan2(owl.y-support.y,Math.abs(owl.x-c-l.side*support.x)+30);
-    const head=.07+.26*look+.27*sniff-.14*dip-.48*flight+(l.angry?.26:-.18)*load-.15*release;
+    const head=.07+.26*look+.27*sniff-.22*alert-.14*dip-.48*flight+(l.angry?.26:-.18)*load-.15*release;
     at(5+1.6*toss+3*sniff,-30+.6*nibble+3*sniff-2*toss,head+.04*nibble,1,()=>{
        // Оба уха и глаз поворачиваются вместе с головой.
        function ear(x,y,a,k){
-          at(x,y,a-(l.angry?.52*load:0)+.10*sin(t*7+x)-.26*flight,k,()=>{
+          at(x,y,a-(l.angry?.52*load:0)+.10*sin(t*7+x)-.26*flight-(x<0?.39:.18)*twitch,k,()=>{
              path('M-4 0Q-6 -5 -4 -11Q-4 -15 -7 -19Q-3 -18 -2 -15L-3 -21Q3 -18 4 -10Q6 -4 2 0Z','#A74420',ink,1.35);
              path('M-3 0Q-5 -6 -2 -12Q4 -10 3 -2Q1 1 -3 0Z','#FFAC52',null);
              path('M-2 -1Q-3 -5 -1 -9Q2 -6 1 -2Z','#C95138',null);
@@ -446,9 +462,9 @@ const forestLife=(()=>{
     if((l.gift&&!l.thrown)||l.move===2){
        const mushroom=l.gift&&!l.angry;
        at(hand.x,hand.y+1,hand.a+.04,mushroom?.86:.78,mushroom?cap:pine);
-       if(l.move===2)for(let i=0;i<3;i++){
+       if(l.move===2&&!datePalmMotion.matches)for(let i=0;i<3;i++){
           const u=(t*1.35+i/3)%1;
-          ctx.save();ctx.globalAlpha*=1-u;
+          ctx.save();ctx.globalAlpha*=(1-u)*nibbling(l);
           oval(22+u*(8+i*3),-20+24*u*u,.92,1.5,'#FFD186',null,u*9);ctx.restore();
        }
     }
@@ -463,17 +479,22 @@ const forestLife=(()=>{
     ctx.restore();
  }
  function overlay(){
-    for(const b of chase){
-       const u=b.age/128, t=u*16+b.j*2.4;
-       ctx.save();ctx.globalAlpha*=Math.min(1,3*(1-u));
-       routeEffects.drawBee(b.x+(owl.x-42-b.x)*Math.min(1,u*5)-182*u**3+sin(t)*14,
-          b.y+(owl.y-b.y)*Math.min(.92,u*3)+cos(t)*18,.91-.34*u,1,b.age/60);
-       ctx.restore();
-    }
+    for(const b of chase)routeEffects.chaseBee(b);
     if(!cone)return;
     const start=(cone.angry?.78:.86)*size, approach=Math.min(1,cone.age/(54*.92))**1.5;
     if(!cone.angry)at(cone.x,cone.y,0,.49,()=>routeEffects.warning(routeFood.get('icecream',3).color,0,'icecream'));
-    at(cone.x,cone.y,cone.angle*(1-ease(cone.age/18))+(cone.angry?cone.age*.12:.38*sin(cone.age*.12)),start+(.76-start)*approach,cone.angry?pine:cap);
+    at(cone.x,cone.y,cone.angle*(1-ease(cone.age/18))+(cone.angry?cone.age*.12:.38*sin(cone.age*.12)),start+(.76-start)*approach,()=>{
+       if(cone.side<0)ctx.scale(-1,1);
+       if(cone.angry)pine();else cap();
+    });
  }
- return {mushroomDue,reserveMushroom,reset,visit,tick,draw,overlay};
+ return {buboSnapshot(){return {idleIn,next,cone,coat,chase}},
+    buboRestore(data){({idleIn,next,cone,coat}=data);chase.splice(0,chase.length,...data.chase);},
+    get incoming(){
+       return !!cone?.angry||pipes.some(p=>{
+          const l=p.life;
+          return p.lifeCity===3&&l?.squirrel&&l.angry&&l.gift&&!l.thrown&&l.wind!=null;
+       });
+    },
+    mushroomDue,reserveMushroom,reset,visit,tick,draw,overlay};
 })();

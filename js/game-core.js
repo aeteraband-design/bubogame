@@ -18,7 +18,6 @@ function computeRenderScale() {
 const ADMIN_KEY = 'bubo_admin_cfg_v1';
 // Сброс старых тестовых профилей уже выполнен через отдельное пространство сохранений.
 const ADMIN_DEFAULTS = {
-    quizOn: 0,                           // вопросы и порталы в другой мир: 0 — выключены (по умолчанию), 1 — включены
     overeatEvery: 3, overeatSec: 10,     // порций еды до переедания / его длительность
     drunkEvery: 6, drunkSec: 10,         // напитков до опьянения / его длительность
     freezeEvery: 3, freezeSec: 10,       // порций мороженого до заморозки / её длительность
@@ -34,7 +33,7 @@ const ADMIN_DEFAULTS = {
 const ADMIN_SPEC = {   // [минимум, максимум, шаг]
     overeatEvery: [1, 20, 1], overeatSec: [3, 60, 1], drunkEvery: [1, 30, 1], drunkSec: [3, 60, 1], freezeEvery: [1, 20, 1], freezeSec: [3, 60, 1],
     shieldSec: [3, 60, 1], slowSec: [3, 60, 1], speedSec: [3, 60, 1], compressSec: [3, 60, 1], infiniteSec: [3, 60, 1],
-    crystalFreq: [0, 2, 1], quizOn: [0, 1, 1], stormFreq: [0, 3, 1], shazamEvery: [1, 20, 1], feathersForMax: [1, 30, 1], attempts: [1, 9, 1], maxLives: [5, 6, 1]
+    crystalFreq: [0, 2, 1], stormFreq: [0, 3, 1], shazamEvery: [1, 20, 1], feathersForMax: [1, 30, 1], attempts: [1, 9, 1], maxLives: [5, 6, 1]
 };
 function normalizeAdminCfg(raw) {
     const out = JSON.parse(JSON.stringify(ADMIN_DEFAULTS));
@@ -150,21 +149,39 @@ function updateLivesHUD() {
     if (gameActive && !tutorialSession) medals.health();
 }
 
-function collectFlightQuestion(secret=false) {
-    if (tutorialSession || collected.question>=FLIGHT_GOAL) return;
+// Снимок мира и начисление сохраняются вместе, включая повышение уровня при подборе.
+function saveFlightReward(apply){
+    if(BuboStorage.stopped)return 0;
+    if(tutorialSession)return apply();
+    try{
+        return BuboStorage.transaction(()=>{
+            const result=apply();
+            if(!StorageManager.saveLocal())throw Error('Не удалось сохранить находку');
+            return result;
+        });
+    }catch(error){
+        if(!BuboStorage.stopped)throw error;
+        return 0;
+    }
+}
+function collectFlightQuestion(secret=false){
+    if(tutorialSession||collected.question>=FLIGHT_GOAL)return;
+    saveFlightReward(()=>recordFlightQuestion(secret));
+}
+function recordFlightQuestion(secret){
+    const practice=FlightRing.practice();
     collected.question++;
     // Возврат после штрафа восстанавливает прогресс без повторной выдачи наград.
     if (collected.question > collected.points.peak) {
         FlightScore.question();
-        if (collected.question===FIND_AT) rollWardrobeFind();
-        score++;
-        pfOnFlightQuestion(collected.question);
-        quizOnTheme();
+        MapKeys.credit();
+        FlightRing.add("sign",FlightRing.config.progress);
+        StarBook.check();
+        if(!practice){score++;pfOnFlightQuestion(collected.question)}
         crystalOnTheme();
     }
-    medals.question(secret);
+    if(!practice)medals.question();
     updateCollectionHUD();
-    StorageManager.save();
 }
 // Шарик долетел до «ПОПЫТКИ»: плашка вспыхивает золотом (отдельным слоем — не обрезается), стрелка делает оборот, число переливается
 function flashAttemptsBadge() {
@@ -261,6 +278,14 @@ let deathFreeze = 0, deathFreezeReason = '';   // короткая пауза п
 let lastKnownDiffIdx = -1;
 
 let attempts = MAX_ATTEMPTS;
+// Купленные попытки входят в общий запас. Сначала расходуется дневная часть.
+let paidAttempts = 0;
+// Смена дня возможна до загрузки окна профиля. Резерв не входит в покупки.
+function savedGiftAttempt(){
+    if(tutorialSession)return 0;
+    try{return Number(JSON.parse(BuboStorage.getItem('bubo_achievements'))?.reserve===true)}
+    catch{return 0}
+}
 let score = 0;
 let lives = 3.0;
 let maxLives = ADMIN_CFG.maxLives;
@@ -344,21 +369,20 @@ let FREEZE_TRIGGER = ADMIN_CFG.freezeEvery; // каждое N-е морожен�
 let iceCreamCount = 0;
 let freezeTime = 0;
 let currentFreezeFactor = 0.0;
-function registerIceCream(tutorialDemo = false, squirrel = false) {
+function registerIceCream(tutorialDemo = false, squirrel = false, item = null) {
     if (typeof shazamBusy === 'function' && shazamBusy()) return null;   // в ШАЗАМе не мёрзнем
     if (!tutorialSession && route.current===3 && routeEffects.active()===3) return null; // Не прерываем рой.
     const forest=!tutorialSession && route.current===3;
-    const threshold = (forest?3:FREEZE_TRIGGER) + (window.skTrig ? skTrig('cold') : 0);
+    const threshold = (forest?3:FREEZE_TRIGGER) + (window.skTreatLimit ? skTreatLimit() : 0);
     const demo = tutorialSession && tutorialDemo;
     if (demo) iceCreamCount = threshold - 1;
     if(forest)iceCreamCount=topicFlight().mushroomCount||0;
     iceCreamCount++;
     if(forest)topicFlight().mushroomCount=iceCreamCount%threshold;
-    if (iceCreamCount >= threshold) {   // навык «Стойкость», с 3-й ступени ещё одна порция
+    if (iceCreamCount >= threshold) {   // навык «Стойкость», с 6-й ступени ещё одна порция
         iceCreamCount = 0;
         if (!tutorialSession && route.current) {
-            routeEffects.start();
-            if (squirrel && route.current===3 && routeEffects.active()===4) medals.add(29);
+            routeEffects.start(null,item);
             return null;
         }
         applyFreeze(demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.freezeSec * 60 * (window.skDur ? skDur('cold') : 1));
@@ -372,7 +396,7 @@ function applyFreeze(frames) {
     freezeTime = Math.max(freezeTime, frames);
     if (!starting) return;
     if (gameActive && !tutorialSession) topicFlight().points.freezeHit=false;
-    owl.spinVel = (Math.random() < 0.5 ? -1 : 1) * 0.07;
+    owl.spinVel = (FlightDice.draw('spin') < 0.5 ? -1 : 1) * 0.07;
     AudioFX.playFreeze();
     spawnIceBurst('freeze');
     Haptics.powerup();
@@ -494,13 +518,13 @@ const CATEGORIES = {
     hotdog:       { portion: 1, name: 'Хот-дог',    color: '#FB923C', iconCode: '\uf80f', faClass: 'fa-hotdog' },
     speedup:      { name: 'Ускорение',  color: '#FACC15', iconCode: '\uf0e7', faClass: 'fa-bolt' },
     slowmo:       { name: 'Замедление', color: '#38BDF8', iconCode: '\uf252', faClass: 'fa-hourglass-half' },
-    question:     { name: 'Вопрос',     color: '#FE7600', iconCode: '\uf128', faClass: 'fa-circle-question' }
+    question:     { name: 'Знак вопроса',     color: '#FE7600', iconCode: '\uf128', faClass: 'fa-circle-question' }
 };
 CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
 let TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери одну из четырёх тем. Пройди <b>7 туров и собери ' + FLIGHT_GOAL + ' знаков вопроса</b>, чтобы открыть следующую карту. Крутить рулетку для перехода не нужно.';
+    const html = 'Выбери любую тему на открытой карте. За <b>7 туров</b> собери <b>'+FLIGHT_GOAL+' знаков вопроса</b> и сыграй в Блиц. Очки всех полётов приносят ключи к новым картам.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }
@@ -508,10 +532,19 @@ renderRulesGoal();
 let collected = tutorialSession ? {question:0} : topicFlight();
 
 function loadAttemptDay(data) {
+    if(Number.isSafeInteger(data.paidAttempts)){
+        paidAttempts=Math.max(0,Math.min(attempts,data.paidAttempts));
+    }else{
+        // В старой версии нет счётчика остатка. Засчитываем лишние попытки
+        // только в рамках фактических продаж за тот же день.
+        const stock=JSON.parse(BuboStorage.getItem('bubo_shop_stock')||'null');
+        const sold=stock?.day===data.playDay?stock?.sold?.a1:0;
+        paidAttempts=Number.isSafeInteger(sold)?Math.max(0,Math.min(sold,2,attempts-MAX_ATTEMPTS)):0;
+    }
     playDay = typeof data.playDay === 'string' ? data.playDay : '';
     zeroDay = typeof data.zeroDay === 'string' ? data.zeroDay : '';
     // Старые сохранения не знают тему поражения. Выбранная в меню может быть другой.
-    failedTopic = !attempts && FLIGHT_TOPICS.includes(data.failedTopic) ? data.failedTopic : '';
+    failedTopic = !attempts && typeof data.failedTopic==='string' && (data.route?.pairs?.[data.failedTopic] || FLIGHT_TOPICS.includes(data.failedTopic)) ? data.failedTopic : '';
 }
 const StorageManager = {
     LOCAL_KEY: 'bubo_owl_flight_progress_v4',
@@ -540,7 +573,7 @@ const StorageManager = {
                 loadFlightBonuses(data);
                 if (typeof data.heartOverflow === 'number') heartOverflow = Math.max(0, Math.min(1, data.heartOverflow));
                 loadAttemptDay(data);
-                if (typeof data.rouletteSpins === 'number') rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins));
+                if (Number.isSafeInteger(data.rouletteSpins)) rouletteSpins = Math.max(0,data.rouletteSpins);
                 loadRoute(data);
                 if (data.settings) {
                     if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
@@ -549,14 +582,20 @@ const StorageManager = {
                     if (typeof data.settings.hapticsEnabled === 'boolean') Haptics.enabled = data.settings.hapticsEnabled;
                 }
             }
-        } catch(e) {}
-        try { snapProgressVisuals(); } catch (e) {}   // луна и музыка сразу в положении сохранённого прогресса
+        } catch(e) {
+            console.warn('Не удалось восстановить полёт',e);
+            BuboStorage.freeze?.('Не удалось восстановить полёт. Исходные данные сохранены.');
+            return false;
+        }
+        snapProgressVisuals();
+        return true;
     },
 
     saveLocal() {
         try {
+            if(gameActive&&!tutorialSession&&window.FlightWorld&&!window.FlightQuiz?.frozen)FlightWorld.capture();
             const payload = {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
+                attempts, paidAttempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
                 route: saveRoute(),
                 settings: {
                     musicVolume: AudioFX.musicVolume,
@@ -567,65 +606,24 @@ const StorageManager = {
                 },
                 updatedAt: Date.now()
             };
-            BuboStorage.setItem(this.LOCAL_KEY, JSON.stringify(payload));
+            if(tutorialSession)BuboStorage.setItem(this.LOCAL_KEY,JSON.stringify(payload));
+            else BuboStorage.transaction(()=>{
+                // Знак и его опыт должны восстановиться вместе, в том числе при сбое следующей записи.
+                if(typeof pfSaveProg==='function'){
+                    if(pfProgDirty){pfSaveProg();pfProgDirty=false}
+                    if(pfStatsDirty){pfStore(PS_KEY,PS);pfStatsDirty=false}
+                }
+                BuboStorage.setItem(this.LOCAL_KEY,JSON.stringify(payload));
+            });
             return true;
         } catch(e) { return false; }
     },
 
     async init() {
-        this.loadLocal();
+        if(!this.loadLocal())return;
         updateMenuVisibility();
         updateHUDAll();
 
-        try {
-            if (FLIGHT_GOAL === 100 && !tutorialSession && typeof __firebase_config !== 'undefined') {
-                const { initializeApp } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js");
-                const { getAuth, signInWithCustomToken, signInAnonymously } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js");
-                const { getFirestore, doc, getDoc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-                
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                this.auth = getAuth(app);
-                this.db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(this.auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(this.auth);
-                }
-
-                this.userId = this.auth.currentUser?.uid;
-                if (this.userId) {
-                    const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v5');
-                    const snap = await getDoc(progressRef);
-                    if (snap.exists() && FLIGHT_GOAL === 100) {
-                        const data = snap.data();
-                        attempts = typeof data.attempts === 'number' ? Math.max(0, Math.min(99, data.attempts)) : attempts;
-                        score = typeof data.score === 'number' ? data.score : score;
-                        lives = typeof data.lives === 'number' ? data.lives : lives;
-                        stamina = typeof data.stamina === 'number' ? data.stamina : stamina;
-                        hasStartedCampaign = typeof data.hasStartedCampaign === 'boolean' ? data.hasStartedCampaign : hasStartedCampaign;
-                        hasWonGame = typeof data.hasWonGame === 'boolean' ? data.hasWonGame : hasWonGame;
-                        loadFlightBonuses(data);
-                        if (data.route) {
-                            rouletteSpins = Math.max(0, Math.min(99, data.rouletteSpins | 0));
-                            loadRoute(data);
-                        }
-                        if (data.settings) {
-                            if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
-                            if (typeof data.settings.sfxVolume === 'number') AudioFX.setSfxVolume(data.settings.sfxVolume);
-                            if (typeof data.settings.isMusicMuted === 'boolean') AudioFX.setMuted(data.settings.isMusicMuted);
-                            if (typeof data.settings.hapticsEnabled === 'boolean') Haptics.enabled = data.settings.hapticsEnabled;
-                        }
-                        loadAttemptDay(data);
-                        checkDailyReset();
-                        this.saveLocal();
-                        updateMenuVisibility();
-                        updateHUDAll();
-                    }
-                }
-            }
-        } catch(e) {}
     },
 
     // Во время полёта сохранение собирается в одно раз в ~1,5 с (запись в память браузера и обновление скрытого меню
@@ -649,28 +647,9 @@ const StorageManager = {
         updateMenuVisibility();
         return this.saveRemote();
     },
-    async saveRemote() {
-        if (FLIGHT_GOAL !== 100 || !this.db || !this.userId) return;
-        try {
-            const { doc, setDoc } = await import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js");
-            const progressRef = doc(this.db, 'artifacts', this.appId, 'users', this.userId, 'progress', 'game_state_v5');
-            if (FLIGHT_GOAL !== 100) return;
-            await setDoc(progressRef, {
-                attempts, score, lives, stamina, hasStartedCampaign, hasWonGame, maxStamina, magicFeathersCaught, featherMaxBonus, startLives, maxLives, sixHeartRun, runHelp, rouletteSpins, heartOverflow, zeroDay, failedTopic, playDay,
-                route: saveRoute(),
-                settings: {
-                    musicVolume: AudioFX.musicVolume,
-                    sfxVolume: AudioFX.sfxVolume,
-                    isMusicMuted: AudioFX.isMusicMuted,
-                    isSfxMuted: AudioFX.isSfxMuted,
-                    hapticsEnabled: Haptics.enabled
-                },
-                updatedAt: Date.now()
-            }, { merge: true });
-        } catch(e) {}
-    }
+    async saveRemote() {}
 };
 
-StorageManager.loadLocal();   // полная инициализация (StorageManager.init) — в конце render.js, когда все функции уже загружены
+// Читаем профиль один раз в render.js после загрузки тем, подсчёта звёзд и оформления.
 
 // Частицы взмаха: снежинки (заморозка), пузырьки (опьянение) или привычные кружочки; общая для игры и для тестовой вкладки админки

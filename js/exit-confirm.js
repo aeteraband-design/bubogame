@@ -90,7 +90,7 @@
     const WINDOWS = [
         ['goalsDialog', () => document.getElementById('goalsDialog').close()],
         ['authModal', () => {}],   // регистрация обязательна — «назад» её не закрывает
-        ['profModal', () => { if (!figureGallery.back() && !personalWardrobe.back()) closeProfile(); }],
+        ['profModal', () => { if (!qzHistoryBack() && !figureGallery.back() && !personalWardrobe.back()) closeProfile(); }],
         ['resetConfirmModal', click('resetNoBtn')],
         ['admLogin', hide('admLogin')],
         ['adminModal', click('admClose')],
@@ -98,20 +98,17 @@
         ['rouletteModal', call('closeRoulette', click('closeRouletteBtn'))],
         ['cityModal', click('closeCitiesBtn')],
         ['accessModal', click('closeAccessBtn')],
-        ['quizModal', call('qzNavigateBack', hide('quizModal'))],
         ['shopModal', call('closeShop', hide('shopModal'))],
         ['rulesModal', click('closeRulesBtn')],
         ['settingsModal', click('closeSettingsBtn')],
         ['gameOverModal', () => { try { returnToHome(); } catch (e) { hide('gameOverModal')(); } }]
     ];
-    const quizTrap = () => typeof qzLocksBack === 'function' && qzLocksBack();
 
     function onBack() {
-        const dialog=document.querySelector('dialog.gold-dialog[open],dialog.shop-info-modal[open]');
+        if(window.FlightQuiz?.frozen){FlightCard.unzoom();arm();return}
+        const dialog=document.querySelector('dialog.gold-dialog[open],dialog.shop-info-modal[open],#qpZoom[open]');
         if(dialog){dialog.close();arm();return;}
         if (window.BuboTutorial?.back()) { arm(); return; }
-        // идёт вопрос — назад не работает (js/quiz.js сам возвращает запись)
-        if (quizTrap() && vis('quizModal')) return;
         if (isExitOpen()) { doExit(); return; }   // второй «назад» при открытом вопросе — выходим
         for (const [id, close] of WINDOWS) {
             if (vis(id)) { try { close(); } catch (e) {} arm(); return; }
@@ -138,10 +135,11 @@
 
     // Esc на компьютере — то же, что «назад», только без ухода со страницы
     window.addEventListener('keydown', (e) => {
+        if(window.FlightQuiz?.frozen)return;
         if (e.key !== 'Escape' || e.repeat || document.querySelector('dialog.gold-dialog[open],dialog.shop-info-modal[open]')) return;
         if (window.BuboTutorial?.back()) return;
         if (isExitOpen()) { closeExit(true); return; }
-        for (const [id, close] of WINDOWS) { if (vis(id)) { if (id === 'quizModal' && quizTrap()) return; try { close(); } catch (er) {} return; } }
+        for (const [id, close] of WINDOWS) { if (vis(id)) { try { close(); } catch (er) {} return; } }
     });
 
     // Запись в истории ставим сразу и повторно после первого касания: без действия пользователя

@@ -8,7 +8,7 @@ const CRYSTAL = { SEC: 10, GAP: [[80, 140], [68, 123], [58, 107], [50, 93], [42,
     COLOR: '#FF4A3D', HIT_DMG: 0.5, PER_PIPE: [1, 1, 2, 2, 2, 3, 3], id: 0 };
 let crystalTime = 0;          // сколько кадров ещё идёт эффект
 let crystals = [];            // огненные шары
-let crystalPending = false;   // следующий подходящий значок на пути запускает один из трёх эффектов труб
+let crystalPending = false;   // следующий подходящий значок на пути запускает один из двух эффектов труб
 let crystalRedK = 0;          // 0..1 — насколько покраснели трубы (плавно)
 
 // Оба эффекта принадлежат обычным городским трубам. Погода от них независима.
@@ -41,7 +41,7 @@ function flightHazardPlan(counts,kind) {
         const normal = counts.reduce((a,b)=>a+b,0);
         const size = Math.min(normal, Math.floor(total/3), Math.max(3,Math.round(normal*total/100)));
         for (let i=0;i<size;i++) {
-            const jitter = Math.random() * Math.max(0,total/size-4);
+            const jitter = FlightDice.draw('fire') * Math.max(0,total/size-4);
             const at = Math.round((i+.5)*total/size + jitter/2 - Math.max(0,total/size-4)/4);
             plan.push({at,done:at<now,kind:kind(i)});
         }
@@ -51,7 +51,7 @@ function flightHazardPlan(counts,kind) {
         const length = total / counts.length / count;
         for (let j = 0; j < count; j++) {
             const middle = (group * count + j + .5) * length;
-            const at = Math.round(middle + (Math.random() - .5) * length * .25);
+            const at = Math.round(middle + (FlightDice.draw('fire') - .5) * length * .25);
             if (at < 1 || at >= total || at === plan.at(-1)?.at) continue;
             plan.push({ at, done: at < now, kind: kind(plan.length) });
         }
@@ -206,7 +206,8 @@ function crystalUpdate(speed, squeeze) {
         const N = CRYSTAL.PER_PIPE[lv] || 1;
         for (const p of pipes) {
             if (p.x + p.width < owl.x - 30 || p.x > width - 10) continue;   // трубы на экране впереди и рядом с совой
-            if (p._cId !== CRYSTAL.id) { p._cId = CRYSTAL.id; p._cT = 10 + Math.random() * 50; }
+            if (p.wardrobe) continue;
+            if (p._cId !== CRYSTAL.id) { p._cId = CRYSTAL.id; p._cT = 10 + FlightDice.draw('fire') * 50; }
             // из устьев труб всё время вылетают крошечные огненные искорки
             if (Math.random() < 0.3 * dt && particles.length < 500) {
                 const top = Math.random() < 0.5, sx = p.x + 4 + Math.random() * (p.width - 8), sy = top ? p.top + squeeze + 1 : height - (p.bottom + squeeze) - 1;
@@ -215,13 +216,13 @@ function crystalUpdate(speed, squeeze) {
             p._cT -= dt;
             if (p._cT > 0) continue;
             const G = CRYSTAL.GAP[lv] || CRYSTAL.GAP[0];
-            p._cT = G[0] + Math.random() * (G[1] - G[0]);   // случайно; с ростом сложности — чаще
+            p._cT = G[0] + FlightDice.draw('fire') * (G[1] - G[0]);   // случайно; с ростом сложности — чаще
             const used = new Set(); for (const o of crystals) if (o.pipe === p && !o.kn) used.add(o.lane);
             if (used.size >= N) continue;   // в трубе уже летит столько, сколько можно
             const free = []; for (let k = 0; k < N; k++) if (!used.has(k)) free.push(k);
-            const lane = free[Math.floor(Math.random() * free.length)], d = Math.random() < 0.5 ? 1 : -1;
+            const lane = free[Math.floor(FlightDice.draw('fire') * free.length)], d = FlightDice.draw('fire') < 0.5 ? 1 : -1;
             const x = p.x + (lane + 1) / (N + 1) * p.width;
-            crystals.push({ pipe: p, lane, x, y: d > 0 ? p.top + squeeze - 20 : height - (p.bottom + squeeze) + 20, d, vy: d * (1.6 + Math.random() * 0.8), age: 0, ph: Math.random() * 6.28 });
+            crystals.push({ pipe: p, lane, x:x+speed*dt, y: d > 0 ? p.top + squeeze - 20 : height - (p.bottom + squeeze) + 20, d, vy: d * (1.6 + FlightDice.draw('fire') * 0.8), age: 0, ph: FlightDice.draw('fire') * 6.28 });
         }
     }
     for (let i = crystals.length - 1; i >= 0; i--) {
@@ -253,7 +254,10 @@ function crystalUpdate(speed, squeeze) {
         }
         let gone = c.x < -40 || c.y > height + 30 || c.y < -30;
         if (!inGap) { if (gone) crystals.splice(i, 1); continue; }
-        if (!gone && gameActive && !shz) pipePickups.fire(c);
+        if (!gone && gameActive && !shz) {
+            pipePickups.fire(c,speed*dt);
+            if(c.struck){crystals.splice(i,1);continue}
+        }
         const knock = (pow) => {
             const a = Math.atan2(c.y - owl.y, c.x - owl.x);
             c.kn = true; c.kl = 60; c.kvx = Math.cos(a) * pow + (shz ? 2 : 0); c.kvy = Math.sin(a) * pow - 1;
@@ -264,7 +268,7 @@ function crystalUpdate(speed, squeeze) {
         } else if (!gone && gameActive) {
             const d = Math.hypot(owl.x - c.x, owl.y - c.y);
             if (shieldTime > 0) {
-                if (d < owl.radius * 1.45 + rr * 0.5) { try { shieldBump(Math.atan2(c.y - owl.y, c.x - owl.x), 0.45); } catch (e) {} medals.add(21); knock(5); }
+                if (d < owl.radius * 1.45 + rr * 0.5) { try { shieldBump(Math.atan2(c.y - owl.y, c.x - owl.x), 0.45); } catch (e) {} knock(5); }
             } else if (invulnerableTime <= 0 && d < owl.radius * 0.85 + rr) {
                 crystalBurst(c.x, c.y, 9); gone = true;
                 crystalHit();

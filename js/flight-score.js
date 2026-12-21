@@ -3,7 +3,7 @@ let FLIGHT_GOAL = (typeof BuboStorage !== 'undefined' && BuboStorage.initialGoal
 let FIND_AT = Math.round(FLIGHT_GOAL * .9);
 const tourEnds = goal => [0,12,25,39,53,68,84,100].map(n => Math.round(n * goal / 100));
 let ROUND_ENDS = tourEnds(FLIGHT_GOAL);
-const ROUND_GOAL = ROUND_ENDS.length-1, QUIZ_REWARD = 20;
+const ROUND_GOAL = ROUND_ENDS.length-1;
 function roundAt(n) {
     for(let i=1;i<=ROUND_GOAL;i++) if(n<ROUND_ENDS[i])return i-1;
     return ROUND_GOAL;
@@ -33,6 +33,7 @@ function createFlightScore() {
             peak, first:clamp(raw?.first,peak), clean:clamp(raw?.clean,peak),
             xp:clamp(raw?.xp,10000), coins:clamp(raw?.coins,1000000),
             missed:!!raw?.missed, hit:!!raw?.hit, exhausted:!!raw?.exhausted,
+            afterShazam:!!raw?.afterShazam,drunkHit:!!raw?.drunkHit,freezeHit:!!raw?.freezeHit,
             broken:!!raw?.broken, damaged:!!raw?.damaged,
             previous:clamp(raw ? raw.previous : q,peak), bonuses:{}
         };
@@ -58,13 +59,21 @@ function createFlightScore() {
         const extra=keys.map(k=>[s.bonuses[k].toString(2).split('1').length-1,unit]);
         const bonus=s.count*unit, total=earned+bonus;
         const noLoss = f.run === 3 || f.run === 2;
-        return {base,earned,extra,bonus,total,noLoss,stars:stars(total,noLoss)};
+        let value=f.quiz?.uid?0:stars(total,noLoss);
+        if(f.quiz?.complete){
+            const {normal,blitz}=FlightQuestions.marks(f);
+            value=total>=thresholds[2]&&normal&&blitz?3:total>=thresholds[1]?2:1;
+        }
+        return {base,earned,extra,bonus,total,noLoss,stars:value};
     }
     function city(c) {
-        return c.topics.reduce((a,id)=>{
-            const f=route.flights[id];
-            a.stars+=f.best;
-            a.total+=f.bestScore;
+        const i=CITIES.indexOf(c);
+        return PairBook.topics().reduce((a,id)=>{
+            const f=PairBook.get(i,id,false);
+            if(f){
+                a.stars+=f.best;
+                a.total+=f.bestScore;
+            }
             return a;
         },{stars:0,total:0});
     }
@@ -77,13 +86,14 @@ function createFlightScore() {
         if (s.count>=limit || s.bonuses[key]&bit) return;
         s.bonuses[key]|=bit;
         s.count++;
+        if(!FlightRing.practice())medals.bonus(key);
     }
     function event(key) {
         const s=current();
         if (!s || collected.question>=FLIGHT_GOAL) return;
         const before=s.count;
         add(s,key,roundAt(collected.question));
-        if (s.count!==before) StorageManager.save();
+        if (s.count!==before) {MapKeys.credit();StarBook.check();StorageManager.save()}
     }
     function question() {
         const s=current(), n=collected.question;
@@ -129,13 +139,19 @@ function createFlightScore() {
         }
         p.judged=true;
         if (!p.entered) return;
-        medals.gate(p);
+        StarBook.pass(p);
         const s=current();
         if (!s) return;
         if (!p.touched && !shazamBusy() && invulnerableTime<=0) {
+            if(Math.abs(owl.y-p.top-p.gap/2)<p.gap*.23)FlightRing.add('gate',1,p);
             if (p.dangerous) event('pipes');
             if (p.narrow) event('narrow');
-            if (s.afterShazam) event('shazam');
+            if (s.afterShazam) {
+                // Серия учитывает и чистый проём после повторного ШАЗАМа в том же туре.
+                s.afterShazam=false;
+                medals.add(23);
+                event('shazam');
+            }
         }
         s.afterShazam=false;
     }

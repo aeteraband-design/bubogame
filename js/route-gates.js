@@ -32,6 +32,25 @@ function iceShapes(varV,visit){
   visit(up,rock,blades)
  }
 }
+// Контакт круглого значка с кончиками льдин. Таблица из рисунка не зависит от масштаба экрана и качества.
+const teeth=[0,1,2].map(variant=>{
+ const sides=[];
+ iceShapes(variant,(up,rock,blades)=>{sides[up?0:1]=blades.map(([x,y])=>[x,y])});
+ return sides
+})
+function iceLimits(p,x,r,squeeze){
+ const center=x-p.x-p.width/2
+ const ends=teeth[(p.artVariant??0)%teeth.length]
+ function reach(points){
+   let depth=-r
+   for(const [tip,h] of points){
+     const d=center-tip
+     if(Math.abs(d)<r)depth=Math.max(depth,Math.sqrt(r*r-d*d)-h)
+   }
+   return depth
+ }
+ return {top:p.top+squeeze+reach(ends[0]),bottom:height-p.bottom-squeeze-reach(ends[1])}
+}
 // Снимок непрозрачных пикселей неподвижной части препятствия, один раз на вариант.
 // Живые персонажи, частицы, отблески и полупрозрачные ореолы урон не наносят.
 const profiles=new WeakMap(),cityProfiles=new Map()
@@ -64,6 +83,30 @@ function profile(city,pipe){
  else cityProfiles.set(pipe.width,mask)
  return mask
 }
+// Ближайшая непрозрачная точка льдины. Берём ту же маску и растяжение,
+// что у совы. Нормаль к диску работает и у острия, и сбоку от скалы.
+function iceContact(p,x,y,r,squeeze){
+ const cx=p.x+p.width/2,dx=x-cx,top=p.top+squeeze,bottom=height-p.bottom-squeeze
+ if(Math.abs(dx)>half+r||y>top+bleed+r&&y<bottom-bleed-r)return null
+ const upper=y<(top+bottom)/2,sign=upper?-1:1,edge=upper?top:bottom
+ const d=(y-edge)*sign,length=(upper?top:height-bottom)+30,mask=profile(2,p)
+ let best=r*r,bx=0,by=0
+ const x0=Math.max(-half,Math.floor(dx-r)),x1=Math.min(half,Math.ceil(dx+r))
+ for(let i=Math.max(-bleed,Math.floor(d-r));i<d+r;i++){
+    const v=d-Math.max(i,Math.min(i+1,d)),v2=v*v
+    if(v2>=best)continue
+    const row=Math.min(299,Math.floor(i<158||length<=300?i:158+(i-158)*142/(length-158)))
+    const offset=(upper?upperEnd-1-row:lowerEnd+row)*stride+half
+    for(let j=x0;j<x1;j++){
+       if(!mask[offset+j])continue
+       const u=dx-Math.max(j,Math.min(j+1,dx)),dist=u*u+v2
+       if(dist<best){best=dist;bx=u;by=v*sign}
+    }
+ }
+ if(best>=r*r)return null
+ const dist=Math.sqrt(best)
+ return dist>1e-5?{nx:bx/dist,ny:by/dist,depth:r-dist}:{nx:0,ny:-sign,depth:r}
+}
 function contact(p,squeeze,shield){
  const cx=p.x+p.width/2, dx=owl.x-cx
  const top=p.top+squeeze,bottom=height-p.bottom-squeeze
@@ -73,7 +116,8 @@ function contact(p,squeeze,shield){
  // Повторяем растяжение основания, сохраняя исходные координаты торца.
  const length=(upper?top:height-bottom)+30
  function row(depth){
-    const y=Math.min(299,Math.floor(depth<158||length<=300?depth:158+(depth-158)*142/(length-158)))
+    const y=city===1?Math.floor(parkSource(p.artVariant%3,depth,Math.max(0,squeeze))):
+         Math.min(299,Math.floor(depth<158||length<=300?depth:158+(depth-158)*142/(length-158)))
     return (upper?upperEnd-1-y:lowerEnd+y)*stride+half
  }
  const scale=owlBodyScale(), x0=dx+OWL_CX*scale, y0=owl.y+OWL_CY*scale
@@ -402,17 +446,46 @@ function pine(){
           line('M0 -6L1 0L-1 1M1 0L5 1',navy,2.4);line('M0 -5L1 0L4 1','#FFB755',1)
         })
       }else at(-9,-7,()=>{path('M0 -4L-15 0L-17 5L-12 4L-14 8L1 1Z',back,navy,1.7);line('M-12 4L-5 1',light,1.2)})
-      if(!fly)path('M-5 -12L-20 -17L-17 -12L-20 -12L-10 -7L-5 -6Z',plum,navy,1.42)
-      if(!fly)line('M-18 -14L-12 -11',light,1.15)
+      const flick=fly||datePalmMotion.matches?0:Math.pow(Math.max(0,C(time*3.4+b.phase)),8)
+      if(!fly)at(-6,-9,()=>{
+        path('M1 -3L-14 -8L-11 -3L-14 -3L-4 2L1 3Z',plum,navy,1.42)
+        line('M-12 -5L-6 -2',light,1.15)
+      },1,1,.29*flick)
       path('M-12 -10Q-9 -21 3 -22Q12 -24 13 -15Q14 -4 3 -3Q-7 -1 -12 -10Z',grad(0,-20,1,-2,back,belly,belly,'#FFF1C8'),navy,1.8)
       path('M-7 -6Q2 -6 6 -10Q9 -12 12 -12Q11 -4 3 -4Q-4 -3 -7 -6Z','#FFF1D1')
       const gape=!fly&&b.openUntil>frame?Math.sin((b.openUntil-frame)*Math.PI/6):0
       const singing=gape>0
       const watching=!fly && b.behavior===0
       const toOwl=watching?(owl.x-life.cx-b.side*(b.perch?56:16))*Math.sign(k):0
-      const turn=watching && toOwl< -14?-1:1
       const nod=singing?-.21:watching?.21*Math.tanh((owl.y-y)/54):0
-      g.save();g.translate(1,-14);g.scale(turn,1);g.rotate(nod);g.translate(-1,14)
+      if(watching){
+        // Поворот идёт через анфас. Дальний глаз виден, пока клюв обращён к зрителю.
+        const yaw=Math.max(-1,Math.min(1,(toOwl+14)/29)),p=Math.sin(yaw*P/2),z=Math.abs(p),side=p<0?-1:1
+        const base=8.1*z, tip=16*z, jaw=2.9*gape
+        const shut=(time+b.phase)%3.23<.095
+        g.save();g.translate(1+3.1*p,-19.25-2.2*Math.max(0,-p));g.scale(side,1);g.rotate(nod*z)
+        oval(0,0,9.2,7.7,navy)
+        oval(0,.35,8.35,6.6,back)
+        oval(0,2.4,8.72,5.25,'#FFF5D9',navy,.75)
+        path('M-8 -.8Q-4 -6 0 -3Q4 -6 8 -.8L8 -3Q0 -9 -8 -3Z',plum)
+        line('M-6 -3.2Q0 -7.5 6 -3.2',light,1.2)
+        const eye=(x,alpha)=>{
+          if(alpha<=0)return
+          g.save();g.translate(x*(1-alpha),0);g.scale(alpha,1)
+          if(shut)line('M'+(x-2)+' 0q2 3 4 0',navy,1.6)
+          else{
+            circle(x,.25,3,navy);circle(x,.9,2.08,'#553545')
+            circle(x+.36*z,.32,1.91,'#090819');circle(x+.9*z,-.66,1.02,'#fff')
+          }
+          g.restore()
+        }
+        eye(-4.05+7.25*z,1);eye(4.05+5.7*z,Math.max(0,1-1.45*z*z))
+        const x=base-3*(1-z),v=base+3*(1-z),y=2.5-z
+        path('M'+x+' '+y+'Q'+(base+2*z)+' '+(y+4+jaw)+' '+(tip+1.9*(1-z))+' '+(y+1+jaw)+'L'+v+' '+y+'Z','#F5952E',navy,1)
+        path('M'+x+' '+y+'Q'+base+' '+(y-2.1)+' '+(v+2.6*z)+' '+(y-z)+'L'+tip+' '+(3.9-2.6*z)+'L'+x+' '+(y+.5)+'Z','#FFCD60',navy,1)
+        g.restore()
+      }else{
+        g.save();g.translate(1,-14);g.rotate(nod);g.translate(-1,14)
       path('M-4 -16Q-5 -27 6 -26Q15 -25 14 -14Q11 -16 8 -14L6 -11L2 -15L-3 -13Z',navy,navy,1.4)
       path('M-2 -17Q2 -22 8 -20L13 -18Q13 -14 7 -12Q1 -11 -2 -17Z','#FFF6DD')
       path('M-3 -21Q1 -28 10 -24L13 -21Q7 -24 4 -22Z',back)
@@ -424,25 +497,21 @@ function pine(){
       path('M12 -19.3Q16 -21 20 -17.5L12 -16.9Z','#FFCD60',navy,1.08)
       if(!fly && (time+b.phase)%3.23<.095)line('M5 -17Q8 -14 11 -18',navy,1.7);else {circle(7.7,-18,3.55,navy);circle(7.9,-17.4,2.2,'#553545');circle(8,-18,1.97,'#090819');circle(8.8,-19.2,1.18,'#FFFFFF')}
       line('M14 -18.5L16.3 -18.3','#FFF0AB',.63)
-      g.restore()
+        g.restore()
+      }
       if(fly)at(blue?-3:-5,-11,wing,.9,.95,-.2+.65*stroke)
       else at(blue?2:1,blue?-1:0,()=>{
        path('M0 -10Q0 -17 -8 -15Q-12 -14 -16 -8Q-4 -4 0 -10Z',grad(0,-15,0,-5,back,plum),navy,1.45)
        line('M-10 -12Q-8 -9 -5 -9','#FFEDCF',1.8);line('M-13 -9L-10 -8M-10 -7.5L-8 -7.4',light,1)
        line('M-9 -13.6Q-5 -15 -3 -13',light,1.2)
-      })
+      },1,1,.1*flick+.075*gape)
    },k,Math.abs(k),rot)
  }
  // Птица после взлёта живёт в координатах мира независимо от удаления пня.
  if(life.air){
    for(let j=flying.length-1;j>=0;j--){
-     const b=flying[j],age=Math.max(0,(frame-b.start)/60),t=age-.1*(1-Math.exp(-10*age))
-     const x=b.x+b.dir*b.speed*t*(1-.38*Math.exp(-4*t))
-     const dive=b.perch===2 && b.arc===1
-     const rise=(dive?-1:1)*(b.lift*(1-Math.exp(-2.6*t))+t*24)
-     const y=b.y-rise+(b.arc===2?18:7)*(S(t*(b.arc===2?4:6)+b.phase)-S(b.phase))
-     if(x < -52 || x>width+52 || y < -52 || y>height+52){flying.splice(j,1);continue}
-     bird(x,y,b.dir*b.size,b.dir*((dive?.37:-.39)*(1-Math.exp(-16*age))*Math.exp(-3*t)+.09*C(t*6+b.phase)),b,true)
+     const b=flying[j],{x,y,rot}=birdPath(b)
+     bird(x,y,b.dir*b.size,rot,b,true)
    }
    return
  }
@@ -461,9 +530,11 @@ function pine(){
    let sx=side*(10+7*S(t*1.6)),sy=base+24*S(t*1.8),tilt=-.32*C(t*1.8)
    if(spider===1){
      const y=base-25
-     sx=side*57+5*S(t*2.7);sy=y+40+18*S(t*1.7)
+     const drift=datePalmMotion.matches?0:1
+     const unroll=Math.pow(Math.max(0,S(t*1.46)),3)
+     sx=side*57+drift*(4.8+3*unroll)*S(t*2.7);sy=y+40+drift*(15*S(t*1.7)+10*unroll)
      line('M'+(c+side*57)+' '+(y+3)+'L'+(c+sx)+' '+sy,'#DEF6FF9A',.8)
-     tilt=-.1*S(t*2.7)
+     tilt=-.14*drift*S(t*2.7)
    }else if(spider===2){
      const ox=side*5
      at(c+ox,base,()=>{
@@ -474,7 +545,8 @@ function pine(){
           if(j%3===0)circle(24,0,.9,'#C6FBFF')
        },1,1,j*TAU/9)
      },1,1.22,.13*side)
-     sx=ox+4*S(t);sy=base+6*C(t*1.4);tilt=.22*S(t*1.3)
+     const climb=datePalmMotion.matches?0:1
+     sx=ox+climb*(4*S(t)+6*S(t*.85));sy=base+climb*(7*C(t*1.4)+4*C(t*2.2));tilt=.3*climb*S(t*1.3)
    }
    const holding=routeFauna.holding(life),shock=life.shock||0
    const delight=holding&&life.catchAge>7
@@ -490,8 +562,10 @@ function pine(){
         const legs='#100D25'
         oval(1,3,14,12,'#1B092B61')
         for(let side of [-1,1])at(0,0,()=>{
+          let pair=0
           for(let d of ['M4 -5Q7 -14 13 -15','M5 -3Q14 -11 16 -6','M6 0Q15 -2 17 5']){
-            g.save();g.rotate((shock?-.25:0)+(spider===3?.24:.095)*S(t*8+side+d.length*2));line(d,'#F2A57C6B',3.3);line(d,legs,2.3);g.restore()
+            const beat=datePalmMotion.matches?.04:holding?.29:spider===3?.2:.13
+            g.save();g.rotate((shock?-.25:0)+beat*S(t*(holding?13:8)+side+(pair++)*2.1));line(d,'#F2A57C6B',3.3);line(d,legs,2.3);g.restore()
           }
           // Передняя пара выходит из-под туловища. Голова перекрывает начало лапок.
           const ax=shock?17.1:11.2,ay=shock?1.5:12.4
@@ -689,17 +763,23 @@ function temple(){
    leaf(c+35,y2+66,.75,-.8+breeze)
  }
  if(friends)at(c,y1,()=>{
-   const {grumpy}=life,reach=life.reach||life.action
-   const {swing,x,y,hx,hy,angle,size,ox,oy}=routeFauna.monkeyPose(life,time)
+   const reach=life.reach||life.action, grumpy=life.grumpy&&life.action
+   const reduced=datePalmMotion.matches
+   // Свободная рука приветствует сову. При замахе и выпуске все точки берём из физики.
+   const scene=reduced&&!life.action?0:time
+   const {swing,x,y,hx:handX,hy:handY,angle,size,ox,oy}=routeFauna.monkeyPose(life,scene)
+   const wave=!life.action&&reach&&!reduced ? Math.max(0,S(scene*3+life.phase))**2:0
+   const flap=S(scene*16+life.phase)
+   const hx=handX+wave*(3+3*flap),hy=handY-wave*(24+2*flap)
    const wind=life.wind||0, win=(life.success||0)>.12, missed=(life.miss||0)>.1
    const glance=Math.max(-1,Math.min(1,((owl.x-life.cx)*life.side-x)/64))
    // Обе кисти привязаны к концам лиан в одной системе координат.
-   const hold=y-36
+   const grab=life.grab,u=grab?.reach||0,hold=y-36
    // Обе ветви выходят из одной петли на карнизе. За кистью плеть свисает свободно.
    function hangingVine(side){
-     const px=x+side*20,root=side<0?-54:-31
-     const tail=side*(7+2*C(time*3+life.phase))-swing*4
-     vine('M-16 -126Q'+(root-4)+' -142 '+root+' -113Q'+(px-2*side)+' -87 '+px+' '+hold,4)
+     const px=x+side*20,root=grab?47:side<0?-54:-31
+     const tail=side*(7+2*C(scene*3+life.phase))-swing*4
+     vine('M'+(grab?19:-16)+' -126Q'+(root-4)+' -142 '+root+' -113Q'+(px-2*side)+' -87 '+px+' '+hold,4)
      vine('M'+px+' '+hold+'q0 11 '+tail+' 19q'+(side*4)+' 6 0 11',2.45)
      leaf(px+tail,hold+19,.41,side*.95)
      leaf(px+tail,hold+29,.38,-side*.54)
@@ -707,7 +787,7 @@ function temple(){
    }
    hangingVine(1)
    if(!reach)hangingVine(-1)
-   leaf(-16,-127,.7,1.3);leaf(-16,-127,.56,-1.2)
+   const anchor=grab?19:-16;leaf(anchor,-127,.7,1.3);leaf(anchor,-127,.56,-1.2)
    at(x,y,()=>{
      const edge='#1A1021',fur=grumpy?'#723A40':'#A05335',skin='#FFBF78'
      function limb(d,w=5){line(d,edge,w+3);line(d,fur,w);g.save();g.translate(-.5,-1);line(d,'#E999554D',w*.42);g.restore()}
@@ -721,22 +801,53 @@ function temple(){
          line('M1.55 -2.43C-.02 -2.04 -.59 -.42 .35 .59Q1.39 1.62 2.82 .36','#91442E',.8)
        },mirror*scale,scale,-.11*mirror)
      }
+     // Камень лежит на ладони. Пальцы видны только по бокам и под нижним ребром.
+     function cupStone(){
+       const palm=grad(-2,-3,1,6,'#FFE9B5','#FFBE76','#DB713F')
+       path('M4.6 -2.1Q7 .2 4.7 2.8C2.8 6 -2.1 6.3 -5 4Q-8.3 2.1 -8 -2.3Q-7.5 -4.5 -5.7 -3.2L-3.1 -1.6Q.5 -2.2 4.6 -2.1Z',palm,edge,1.35)
+       routeFauna.object(g,ox,oy,true,angle,size)
+       path('M-3.6 4.35Q-7.7 3.8 -8.13 -1.15Q-8.23 -3.04 -6.9 -2.9Q-5.8 -2.85 -5.37 -.63Q-4.25 -.92 -3.73 .81L-2.9 1.91Q-1.6 2.05 -.67 3.3',palm,edge,1.06)
+       line('M-5.45 -.68L-4.82 1.4M-2.96 1.92L-2.2 2.97','#AE4D2B',.72)
+       path('M4.7 2.95Q6.46 1.37 5.85 -2.46Q5.5 -4.12 4.3 -3.35C3.28 -2.64 3.97 -.73 2.21 .34Q.02 1.55 1.15 2.82',palm,edge,1.14)
+       line('M4.67 -2.1L4.49 -.97M-7.3 -1.66L-7 -.47','#FFF0C0',.83)
+     }
      function hand(x,y){at(x,y,()=>grip(x<0?1:-1,.92))}
-     limb(reach?'M6 4C29 20 47 -7 33 -10C21 -13 21 3 30 0':'M5 6C21 19 39 -2 28 -9C17 -16 11 -1 22 -1',3.65)
+     const curl=reduced?0:.18*S(scene*4+life.phase-.74)-.14*wind
+     at(5,5,()=>limb(reach?'M1 -1C24 15 42 -12 28 -15C16 -18 16 -2 25 -5':'M0 1C16 14 34 -7 23 -14C12 -21 6 -6 17 -6',3.65),1,1,curl)
      limb('M4 0Q24 -7 20 -36',5.3);hand(20,-36)
-     limb(reach?'M-6 0Q-16 7 '+hx+' '+hy:'M-6 -1Q-24 -9 -20 -36',5.4)
+     if(grab){
+       // Плечо за боковым контуром туловища. Два звена одной длины,
+       // локоть наружу при спуске, почти прямой на выпуске.
+       const sx=-9,sy=-1.3,dx=hx-sx,dy=hy-sy
+       const dist=Math.hypot(dx,dy),bend=Math.sqrt(Math.max(0,16.3**2-dist*dist*.25))/dist
+       const ex=sx+dx*.5-dy*bend,ey=sy+dy*.5+dx*bend
+       const a=ex+(sx-ex)*.26,b=ey+(sy-ey)*.26
+       const m=ex+(hx-ex)*.26,n=ey+(hy-ey)*.26
+       limb('M'+sx+' '+sy+'L'+a+' '+b+'Q'+ex+' '+ey+' '+m+' '+n+'L'+hx+' '+hy,5.55)
+       at(hx,hy,()=>{
+         if(grab.gripped)grip()
+         else{
+           const palm=grad(-1,-4,1,6,'#FFE9AD','#FFBB71','#D37949')
+           path('M3 -2C2 -3 2 -6 .1 -5.7Q-1.6 -5.25 -.92 -2.6L-5 -4.6Q-7.9 -5.8 -7.3 -3.25L-5 -1.2Q-9 -2.3 -8.2 .18Q-7.8 1.15 -5.15 1.6Q-8.4 2.6 -6.9 4.14Q-6.1 5 -3 3.7Q-4 6.5 -1.4 5.9Q4 4.33 3 -2Z',palm,edge,1.3)
+           line('M-5 -1.2L-3.1 -.48M-5.15 1.6L-3.11 1.2M-3 3.7L-1.8 2.55','#B55B36',.68)
+         }
+       },.93,.93,-.62*u)
+     }
+     else limb(reach?'M-6 0Q-16 7 '+hx+' '+hy:'M-6 -1Q-24 -9 -20 -36',5.4)
+     if(!grab){
      if(!reach)hand(-20,-36)
      else if(life.action&&!life.done){
        at(hx,hy,()=>{
-         glow(0,-3,19,19,grumpy?'#FF684D':'#CAFF6B',.58+.21*S(time*9))
-         routeFauna.object(g,ox,oy,grumpy,angle,size)
-         grip()
+         glow(0,-3,19,19,grumpy?'#FF684D':'#CAFF6B',.58+(reduced?0:.21*S(time*9)))
+         if(grumpy)cupStone()
+         else{routeFauna.object(g,ox,oy,false,angle,size);grip()}
        })
      }else at(hx,hy,()=>{
        path('M3.3 -2C2 -3 2 -6 .1 -5.7Q-1.6 -5.25 -.92 -2.6L-5 -4.6Q-7.9 -5.8 -7.3 -3.25L-5 -1.2Q-9 -2.3 -8.2 .18Q-7.8 1.15 -5.15 1.6Q-8.4 2.6 -6.9 4.14Q-6.1 5 -3 3.7Q-4 6.5 -1.4 5.9Q4 4.33 3.3 -2Z',skin,edge,1.3)
        line('M-.92 -2.6Q.45 -1.35 .12 .45M-5 -1.2L-3.1 -.48M-5.15 1.6L-3.11 1.2M-3 3.7L-1.8 2.55','#B55B36',.68)
-     },.89,.89,(life.follow||0)*.62)
-     const kick=2*swing+3*(life.follow||0)
+     },.89,.89,(life.follow||0)*.62+wave*(.62+flap*.39))
+     }
+     const kick=2*swing+3*(life.follow||0)+(reduced?0:1.55*C(scene*5.3+life.phase))
      limb('M-5 5Q-13 9 -9 '+(15+kick))
      limb('M5 5Q14 8 9 '+(14-kick))
      for(let [a,b] of [[-10,15+kick],[8,14-kick]])at(a,b,()=>{oval(0,0,4.6,2.9,skin,edge,1.35);line('M-2 -2v1.4M0 -2v1.1','#AD573D',.82)},1,1,-.17)
@@ -747,9 +858,10 @@ function temple(){
        path('M-14 0Q-15 -11 -5 -13L-8 -17Q-4 -17 0 -14L-1 -18Q4 -17 6 -13Q15 -11 14 1Q13 13 0 13Q-13 13 -14 0Z',grad(0,-15,0,12,'#E38D4C','#984631','#602839'),edge,1.85)
        path('M-11 0C-13 -8 -6 -11 -1 -6C4 -11 11 -8 10 -1Q10 1 8 3Q10 11 -2 11Q-14 10 -11 3Z',grad(0,-8,0,11,'#FFCB83','#FFE4AC','#F9AC69'))
        for(let v of [-6.4,3.8]){
-         if(win || (time+life.phase)%3.8<.11){line('M'+(v-2.6)+' 0q2.6 '+(win?-4:3)+' 5.2 0',edge,1.5);continue}
+         if(win || (!wind && !reduced && (scene+life.phase)%3.8<.11)){line('M'+(v-2.6)+' 0q2.6 '+(win?-4:3)+' 5.2 0',edge,1.5);continue}
          oval(v,0,3.15,3.8,'#FFF9E6')
-         oval(v+glance*.92,.66,missed?1.57:2.26,missed?2.12:2.84,edge);circle(v+glance*.92-.7,-.41,.91,'#FFF')
+         const gaze=(glance*(1-u)-u)*.92
+         oval(v+gaze,.66+.53*u,missed?1.57:2.26,missed?2.12:2.84,edge);circle(v+gaze-.7,-.41+.53*u,.91,'#FFF')
          if(grumpy&&!missed)line(v<0?'M-10 -6L-3 -3':'M1 -3L7 -6',edge,2+wind*.65)
          else line('M'+(v-2.4)+' -4.3q1.6 -1.7 3.8 -1.1','#783121',1.12)
        }
@@ -760,7 +872,7 @@ function temple(){
        else if(grumpy&&!win)line('M-6 8Q-2 4 3 7',edge,1.6)
        else path('M-6 5Q-2 7 3 4Q1 10 -4 8Z',edge)
        if((!grumpy||win)&&!missed&&!(life.follow>.56))oval(-1.55,7.47,1.9,.8,'#FB8271')
-     },1,1,(reach?-.28:-.13)+swing*.08+wind*.18-(life.follow||0)*.24+(win?.1*S(time*19):0))
+     },1,1,(reach?-.28:-.13)-.15*u+swing*.08+wind*.18-(life.follow||0)*.24+(win&&!reduced?.1*S(time*19):0)+.16*wave)
    })
  },life.side,1)
  for(let j=0;j<13;j++){
@@ -992,7 +1104,7 @@ function park(){
  function rivet(x,y,r=1.6){
     circle(x,y,r,'#BB8EC3',ink,1.4);circle(x+.2,y-.5,r*.5,'#F5DFFF')
  } function tower(){
-    const metal=across('#181832','#424466','#737995','#40405C','#545675','#ABB9C7','#443753')
+    const metal=across('#181832','#454264','#74749d','#40405C','#545675','#9dadd0','#48395e')
     const graphite=across('#1E162F','#423850','#271F3B','#4E4157','#2B233C')
     const red=across('#472257','#823F85','#BE598F','#60316F','#E777AC')
     function marker(x,y){
@@ -1014,7 +1126,9 @@ function park(){
        if(idx===9){
          // Две зеркальные гидростойки. Шланги уходят за кожух.
          rect(-23,87,46,338,3,graphite,ink,2.4)
-         for(let j=112;j<L+20;j+=27){
+         rect(-7.3,103,14.6,57,3,graphite,ink,1.75)
+         rect(-4,108,8,50,1,metal,ink,1.34)
+         for(let j=166;j<L+20;j+=27){
              rect(-21,j,42,18,3,'#20162C',ink,1.8)
              for(let a=1;a<4;a++)line('M-15 '+(j+a*4.4)+'h30','#433663',2.45)
          }
@@ -1024,12 +1138,12 @@ function park(){
                line(p,ink,5.4)
                line(p,d?'#693C75':'#536088',2.34)
             }
-            rect(12,101,16,130,2,grad(12,0,28,0,'#262343','#878CB4','#FAF3EE','#676388','#433652'),ink,2.2)
-            line('M24 112V190','#FEEBCE',.7)
-            rect(8,177,25,244,3,grad(8,0,33,0,'#30204B','#87488E','#56316C','#30234B'),ink,2.35)
+            rect(12,101,16,130,2,grad(12,0,28,0,'#262343','#7779a6','#b0c1df','#67628f','#433652'),ink,2.2)
+            line('M24 112V190','#c3d6fc',.7)
+            rect(8,177,25,244,3,grad(8,0,33,0,'#30204B','#693d78','#4e3166','#30234B'),ink,2.35)
             rect(8,165,25,17,2,graphite,ink,1.86)
             for(let y of [162,173,192,248,255,318]){
-              rect(6,y,29,6,1.24,grad(6,0,35,0,'#292047','#665486','#BCACE2','#684B84','#282145'),ink,1.41)
+              rect(6,y,29,6,1.24,grad(6,0,35,0,'#292047','#665486','#9c9ad0','#684B84','#282145'),ink,1.41)
             }
             rect(26,224,7,9,1.4,metal,ink,1.45)
             rect(13,204,14,34,2,graphite,ink,1.5)
@@ -1041,11 +1155,11 @@ function park(){
           for(let x of [-23,23]){
              at(x,0,()=>{
                rect(-12,96,24,280,2,'#19152C',ink,2.23)
-               rect(-8,100,16,290,2,grad(-8,0,8,0,'#282640','#8E8FB1','#FFEDCF','#6E6793','#332640'))
+               rect(-8,100,16,290,2,grad(-8,0,8,0,'#282640','#7476a1','#a2add7','#6E6793','#332640'))
                for(let j=114;j<L+16;j+=14){
-                 const f=grad(-15,0,15,0,'#392854','#71509F','#ABA6F4','#C7EDFF','#8275C0','#452F6C')
+                 const f=grad(-15,0,15,0,'#312347','#574277','#8c86bc','#9cb3db','#6d6399','#412f5d')
                  path('M-15 '+j+'q-2 -2 0 -7L12 '+(j+4)+'q5 3 2 8Z',f,ink,1.55)
-                 line('M-11 '+(j-5)+'l18 7','#E5EFFF7D',1.25)
+                 line('M-11 '+(j-5)+'l18 7','#ccdeff61',1.25)
                }
              })
           }
@@ -1061,10 +1175,12 @@ function park(){
        for(let v=100;v<L+20;v+=11)rect(-6.5,v,13,5,1.2,metal,'#110D27',1.8)
        for(let x of [-23,23]){
           rect(x-7,84,14,340,2,metal,ink,2.25)
-          box(x-4,89,6,340,grad(x-4,0,x+2,0,'#2E2B45','#697B94','#B2BCD4','#47435F'))
-          box(x+3,90,1.5,340,'#E6E0ECD5')
+          box(x-4,89,6,340,grad(x-4,0,x+2,0,'#2E2B45','#666d92','#a6b0d0','#47435F'))
+          box(x+3,90,1.5,340,'#b3c3ebc0')
        }
-       for(let y=121;y<L+10;y+=86){
+       for(let y=145;y<L+10;y+=88){
+          rect(-12,y-2,24,9,1.8,graphite,ink,1.6)
+          rect(-7,y,14,2,1,metal)
           for(let x of [-24,24]){
              rect(x-10,y,20,19,3,red,ink,2.2);rivet(x-5,y+5);rivet(x+5,y+14)
              box(x-8,y+8,17,3,'#41224E')
@@ -1172,7 +1288,9 @@ const dice=cityRng(Date.now()), pick=n=>Math.floor(dice()*n)
 const flying=[]
 // Интервалы в проёмах. Отдельная пауза между любыми двумя лесными встречами.
 let birdsIn, spiderIn, monkeyIn, snakeIn, quiet
+let parkLast=0,parkDirection=1;
 function resetWildlife(){
+ parkLast=0;parkDirection=1
  flying.length=0
  quiet=0;birdsIn=7+pick(10);spiderIn=12+pick(13);monkeyIn=9+pick(12);snakeIn=9+pick(12)
 }
@@ -1191,7 +1309,7 @@ function visitor(city,p){
    const action=grumpy?dice()<.72:needsHealing()&&dice()<.56&&!CATEGORIES[p.pickup?.type]?.portion&&!pickupHistory.recent.slice(0,2).some(type=>CATEGORIES[type]?.portion)
    return {monkey:true,action,reach:action||dice()<.5,grumpy,side:action?1:dice()<.5?-1:1,phase:dice()*6}
  }
- const guest=forestLife.visit(p,quiet)
+ const guest=forestLife.visit(p,quiet,pick)
  if(guest){quiet=4;return guest}
  birdsIn--;spiderIn--
  if(quiet>0){quiet--;return {}}
@@ -1239,6 +1357,20 @@ const plumage=[
  ['#492656','#9958AD','#F2A5D7','#FC916E'],
  ['#704333','#DB8C39','#FFE299','#FFCA55']
 ]
+function birdPath(b){
+     const age=Math.max(0,(frame-b.start)/60),t=age-.1*(1-Math.exp(-10*age))
+     const x=b.x+b.dir*b.speed*t*(1-.38*Math.exp(-4*t))
+     const dive=b.perch===2 && b.arc===1
+     const rise=(dive?-1:1)*(b.lift*(1-Math.exp(-2.6*t))+t*24)
+     const y=b.y-rise+(b.arc===2?18:7)*(Math.sin(t*(b.arc===2?4:6)+b.phase)-Math.sin(b.phase))
+     return {x,y,rot:b.dir*((dive?.37:-.39)*(1-Math.exp(-16*age))*Math.exp(-3*t)+.09*Math.cos(t*6+b.phase))}
+}
+function advanceBirds(){
+ for(let j=flying.length-1;j>=0;j--){
+   const {x,y}=birdPath(flying[j])
+   if(x < -52 || x>width+52 || y < -52 || y>height+52)flying.splice(j,1)
+ }
+}
 function drawBirds(){
  if(flying.length)paint(ctx,3,0,0,0,0,true,routeClock,{air:true})
 }
@@ -1284,20 +1416,69 @@ function texture(city,variant){
  }
  return sprite
 }
-function hydraulics(c,top,bottom,idx,pressure){
+// Отсчёт от движущегося торца. Втулки остаются у стены при сжатии и при смене тура.
+// Соединения перекрыты на доли пикселя — иначе две сглаженные границы дают просвет.
+function parkStem(idx,travel,full,strip){
+   const extend=(a,b,y,h=b-a)=>strip(a-.5,b+.5,y-.5,h+1)
+   if(idx===9){
+     // Шток выходит из гильзы. Растягивается только прямой участок с гибким шлангом.
+     strip(-bleed,117.5,-bleed)
+     if(full<=117)return
+     extend(117,158,117,41+travel)
+     if(full<=158+travel)return
+     extend(158,292,158+travel)
+     for(let pos=292+travel;pos<full;pos+=54)extend(238,292,pos)
+   }else if(idx===10){
+     // Спираль движется вместе с головкой за неподвижными подшипниками.
+     strip(-bleed,195.5,-bleed)
+     if(full<=195)return
+     for(let pos=195;pos<full;pos+=70)extend(125,195,pos)
+     for(let pos=201+travel;pos<full;pos+=98)extend(201,217,pos)
+   }else{
+     // Сохраняем одиннадцатипиксельный шаг рейки и ширину направляющей.
+     strip(-bleed,132.5,-bleed)
+     if(full<=132)return
+     for(let pos=132;pos<139+travel&&pos<full;pos+=11)extend(121,132,pos)
+     for(let pos=139+travel;pos<full;pos+=176)extend(139,315,pos)
+   }
+}
+function parkSource(variant,d,travel){
+   if(d<117)return d
+   const z=d-travel
+   if(variant===1){
+      if(z<158)return 117+(d-117)*41/(41+travel)
+      return z<292?z:238+(z-292)%54
+   }
+   if(variant===2){
+      if(z>=201&&(z-201)%98<16)return 201+(z-201)%98
+      return d<195?d:125+(d-195)%70
+   }
+   if(z>=139)return 139+(z-139)%176
+   return d<132?d:121+(d-132)%11
+}
+
+// Замер общего хода, а не таймера бонуса. Учитывает и сужение проёма при смене тура.
+// Все видимые поршни одного мира меняют направление в одном кадре.
+function hydraulics(c,top,bottom,idx,pressure,stroke,menu){
+ if(!menu){
+   const delta=stroke-parkLast
+   if(Math.abs(delta)>1e-6)parkDirection=delta>0?1:-1
+   parkLast=stroke
+ }
+ const inward=menu||stroke<1e-6||parkDirection>0
  for(const dir of [-1,1]){
     ctx.save()
     ctx.translate(c,dir<0?top:bottom)
     ctx.scale(1,dir)
     ctx.lineJoin=ctx.lineCap='round'
     if(idx===9){
-       const cycle=pressure>0?routeClock*4:0
+       // В экранных координатах нижняя головка идёт вниз при разжатии, верхняя при сжатии.
+       const sign=inward?-1:1, alpha=ctx.globalAlpha
        for(let j=0;j<3;j++){
-          const y=57-j*6
+          const y=50+sign*((j-1)*6-1.5)
           ctx.strokeStyle=pressure>0?'#75faff':'#a4d4ff'
-          ctx.globalAlpha*=pressure>0?.38+.62*Math.max(0,Math.cos(cycle*3-j*2)):.8
-          ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-6,y);ctx.lineTo(0,y-3);ctx.lineTo(6,y);ctx.stroke()
-          ctx.globalAlpha=1
+          ctx.globalAlpha=alpha*(pressure>0?.38+.62*Math.max(0,Math.cos(routeClock*12-j*2)):.8)
+          ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-6,y);ctx.lineTo(0,y+3*sign);ctx.lineTo(6,y);ctx.stroke()
        }
     }else if(idx===10){
        const a=Math.PI*(.87+1.295*pressure)
@@ -1315,6 +1496,7 @@ function draw(pipe,top,bottom,menu,mirage=false){
  const variant=variantFor(city,pipe,menu),idx=kinds[city][variant]
  const sprite=texture(city,variant),scale=sprite.width/172
  const c=pipe.width/2
+ const stroke=city===1&&!menu?Math.max(0,currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel()):0
  if(city===3)perches(pipe,c,top,bottom,variant)
  // Продлеваем стволы до края на вытянутых экранах, не растягивая кромки.
  for(const upper of [true,false]){
@@ -1326,27 +1508,8 @@ function draw(pipe,top,bottom,menu,mirage=false){
      const src=upper?upperEnd-end:lowerEnd+start
      ctx.drawImage(sprite,0,src*scale,sprite.width,(end-start)*scale,c-86,upper?edge-y-length:edge+y,172,length)
    }
-   if(city===1 && full>145){
-     const shift=menu?0:currentCompressionFactor*compressionMaxForLevel()
-     if(idx===10){
-       // Винт за один оборот выдвигается на шаг резьбы. Муфты удерживают ось.
-       strip(-bleed,118,-bleed)
-       let y=118
-       const source=146-shift%14
-       while(y<full){
-         const collar=y+84
-         strip(source,source+42,y)
-         strip(source,source+42,y+42)
-         strip(202,216,collar)
-         y=collar+14
-       }
-     }else{
-       // Голова выдвигается, открывая прямой шток над неподвижным цилиндром.
-       const split=idx===9?148:141
-       strip(-bleed,split,-bleed)
-       if(shift>0)strip(split-1,split,split-1,shift+1)
-       strip(split,300,split+shift,Math.max(300,full-shift)-split)
-     }
+   if(city===1){
+     parkStem(idx,stroke,full,strip)
    }else{
      strip(-bleed,h,-bleed)
    if(full>300){
@@ -1355,7 +1518,7 @@ function draw(pipe,top,bottom,menu,mirage=false){
    }
    }
  }
- if(city===1)hydraulics(c,top,bottom,idx,menu?0:currentCompressionFactor)
+ if(city===1)hydraulics(c,top,bottom,idx,menu?0:currentCompressionFactor,stroke,menu)
  if(city===2){
     if(pipe.icePhase==null)pipe.icePhase=(pipe.x*.013+variant*1.83+routeClock*.7+12)%12
     shimmerIce(c,top,bottom,variant,pipe.icePhase)
@@ -1405,5 +1568,20 @@ function draw(pipe,top,bottom,menu,mirage=false){
  }
  if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
 }
-return {bough,birdY,draw,contact,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear()}}
+return {seed(n){dice.state=n},
+ assignVariant(p){
+    if(!route.current||tutorialSession)return;
+    const s=FlightRing.state();
+    const next=s.gates||0;
+    p.artVariant=next%kinds[route.current].length;
+    s.gates=next+1;
+ },
+ buboSnapshot(){return {birdsIn,spiderIn,monkeyIn,snakeIn,quiet,flying,seed:dice.state,parkLast,parkDirection}},
+ buboRestore(data){
+    if(!data)return;
+    dice.state=data.seed;
+    ({birdsIn,spiderIn,monkeyIn,snakeIn,quiet,parkLast=0,parkDirection=1}=data);
+    flying.splice(0,flying.length,...data.flying)
+ },
+ bough,birdY,draw,contact,iceLimits,iceContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();iceSpark=null}}
 })()

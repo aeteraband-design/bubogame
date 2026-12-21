@@ -10,93 +10,170 @@ const BuboStorage = (() => {
             removeItem(key) { values.delete(key); }
         });
     }
-    // На Pages с 0.15.0 регистрация и прогресс начинаются заново. Новый профиль
-    // хранится отдельно, поэтому старая вкладка не может его перезаписать.
-    const hosted = location.hostname === 'aeteraband-design.github.io' && location.pathname.startsWith('/bubogame/');
-    const prefix = hosted ? 'bubo-clean-vk-v4:' : 'bubo-clean-vk-v1:';
-    if (hosted) {
-        // Удаляем только прежние слоты BUBO GAME. Повторный запуск также убирает
-        // записи, которые успела вернуть открытая вкладка старой версии.
-        const oldSlot = /^bubo-clean-vk-v[123]:(?:active$|guest:|account:[a-f0-9]{64}:)/;
-        function removeOldSlots(storage) {
-            for (const key of Object.keys(storage)) {
-                if (oldSlot.test(key)) storage.removeItem(key);
+    // С 0.19.0 у всех новый старт. Вкладки 0.18 продолжают писать в свои ключи.
+    // В хранилище каждого игрока ответ, история и награды сохраняются одной записью.
+    const hosted=location.hostname==='aeteraband-design.github.io'&&location.pathname.startsWith('/bubogame/');
+    const prefix=hosted?'bubo-clean-vk-v5:':'bubo-local-v5:';
+    const selection=prefix+'active';
+    const validId=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
+    function accountSlot(id){
+        if(!validId(id))throw new TypeError('Invalid VK save ID');
+        return prefix+'account:'+id;
+    }
+    let activeVkId='',slot=prefix+'guest';
+    let raw=null, values={}, batch=null, stopped=false, initialGoal=100;
+    const record=value=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+    function preflight(data){
+        if(!record(data))throw Error();
+        // Не допускаем ранней перезаписи старых данных до загрузки модулей игры.
+        const object=key=>{
+            if(!Object.hasOwn(data,key))return;
+            const obj=JSON.parse(data[key]);
+            if(!record(obj))throw Error();
+            return obj;
+        };
+        function whole(n,min=0,max=Number.MAX_SAFE_INTEGER){
+            if(n!==undefined&&(!Number.isSafeInteger(n)||n<min||n>max))throw Error();
+        }
+        const prog=object('bubo_prog');
+        if(prog){
+            whole(prog.v,0,6);whole(prog.xp);whole(prog.pts);
+            whole(prog.lvl,1,99);whole(prog.coinCarry,0,99);
+            whole(prog.drinkFloor,0,10);whole(prog.visionFloor,0,10);
+            if(prog.sk!==undefined){
+                if(!record(prog.sk))throw Error();
+                for(const n of Object.values(prog.sk))whole(n,0,prog.v>=5?10:5);
             }
         }
-        try { removeOldSlots(localStorage); } catch (e) {}
-        try { removeOldSlots(sessionStorage); } catch (e) {}
-    }
-    const sessionKey = prefix + 'active';
-    const isVkId = (id) => typeof id === 'string' && id.length === 64 && /^[a-f0-9]+$/.test(id);
-    const vkPrefix = (id) => {
-        if (!isVkId(id)) throw new TypeError('Invalid VK save ID');
-        return prefix + 'account:' + id + ':';
-    };
-
-    // С 0.18.49 прогресс и одежда начинаются заново. Сохраняем данные
-    // входа отдельно от старой вкладки. Строка null отмечает удалённый профиль.
-    const campaign = 'campaign5:';
-    function readProfile(scope) {
-        const key = scope + campaign + 'bubo_profile';
-        const current = localStorage.getItem(key);
-        if (current !== null) return current === 'null' ? null : current;
-        const old = JSON.parse(localStorage.getItem(scope + 'bubo_profile'));
-        if (!old?.nick) return null;
-        const {nick, mail, ph, created, vk} = old;
-        const fresh = JSON.stringify({nick, mail, ph, created, vk, av:'normal', tutorialPending:true});
-        localStorage.setItem(key, fresh);
-        return fresh;
-    }
-
-    let activeVkId = '';
-    try {
-        // Запоминаем только выбор локального профиля, без токенов VK.
-        const saved = localStorage.getItem(sessionKey);
-        const selected = saved ?? sessionStorage.getItem(sessionKey);
-        if (isVkId(selected) && readProfile(vkPrefix(selected))) {
-            activeVkId = selected;
-            if (saved === null) localStorage.setItem(sessionKey, selected);
-        }
-        sessionStorage.removeItem(sessionKey);
-    } catch (e) {}
-
-    // Keep the clean game's public guest data separate from the previous release.
-    const localPrefix = activeVkId ? vkPrefix(activeVkId)
-        : location.hostname === 'aeteraband-design.github.io' ? prefix + 'guest:' : '';
-    const campaignKeys = new Set([
-        'bubo_profile', 'bubo_owl_flight_progress_v4', 'bubo_hello_day', 'bubo_hint_last', 'bubo_hint_map', 'bubo_hint_q',
-        'bubo_prog', 'bubo_stats', 'bubo_inv', 'bubo_achievements', 'bubo_medals_v1', 'bubo_award_notice',
-        'bubo_coins', 'bubo_attempt_offer', 'bubo_shop_stock', 'bubo_shop_pending', 'bubo_shop_earn_hidden',
-        'bubo_last_prize', 'bubo_first_game_done', 'bubo_wx', 'bubo_quiz_day10',
-        'bubo_quiz_collection', 'bubo_quiz_seen', 'bubo_quiz_mix', 'bubo_quiz_lvl',
-        'bubo_quiz_prog', 'bubo_quiz_sub', 'bubo_quiz_theme', 'bubo_quiz_lv5'
-    ]);
-    // Дистанция хранится вместе с маршрутом. Старые trial-слоты не трогаем.
-    const localKey = key => localPrefix + (campaignKeys.has(key) ? campaign : '') + key;
-    let initialGoal = 100;
-    try {
-        const n = JSON.parse(localStorage.getItem(localKey('bubo_owl_flight_progress_v4')))?.route?.flightGoal;
-        if (Number.isInteger(n) && n >= 10 && n <= 100 && n % 10 === 0) initialGoal = n;
-    } catch {}
-
-    return Object.freeze({
-        activeVkId, initialGoal,
-        getItem(key) { return key === 'bubo_profile' ? readProfile(localPrefix) : localStorage.getItem(localKey(key)); },
-        setItem(key, value) { localStorage.setItem(localKey(key), value); },
-        removeItem(key) {
-            if (key === 'bubo_profile') localStorage.setItem(localKey(key), 'null');
-            else localStorage.removeItem(localKey(key));
-        },
-        getForVk(id, key) { return key === 'bubo_profile' ? readProfile(vkPrefix(id)) : localStorage.getItem(vkPrefix(id) + key); },
-        setForVk(id, key, value) { localStorage.setItem(vkPrefix(id) + (key === 'bubo_profile' ? campaign : '') + key, value); },
-        selectVk(id) {
-            if (id === '') {
-                localStorage.setItem(sessionKey, '');
-                sessionStorage.removeItem(sessionKey);
-                return;
+        object('bubo_stats');object('bubo_profile');object('bubo_inv');
+        // Повреждённая запись не должна выглядеть как первый день и давать второй приз.
+        const rewards=object('bubo_achievements');
+        if(rewards?.v===2){
+            for(const k of ['days','total']){
+                if(rewards[k]===undefined)throw Error();
+                whole(rewards[k]);
             }
-            if (!isVkId(id)) throw new TypeError('Invalid VK save ID');
-            localStorage.setItem(sessionKey, id);
-        },
+            if(!Array.isArray(rewards.paid)||rewards.paid.length!==3||rewards.paid.some(v=>typeof v!=='boolean')||
+               typeof rewards.reserve!=='boolean'||typeof rewards.triple!=='boolean'||
+               typeof rewards.day!=='string'||typeof rewards.last!=='string')throw Error();
+        }
+        const medals=object('bubo_medals_v2');
+        if(medals){
+            if(!record(medals.got)||!record(medals.counts)||!record(medals.food))throw Error();
+            for(const n of Object.values(medals.counts))whole(n);
+            for(const menu of Object.values(medals.food))if(!Array.isArray(menu))throw Error();
+            whole(medals.streak);
+        }
+        if(Object.hasOwn(data,'bubo_coins')){
+            if(!/^\d+$/.test(data.bubo_coins))throw Error();
+            whole(Number(data.bubo_coins));
+        }
+        const flight=object('bubo_owl_flight_progress_v4');
+        if(flight){
+            whole(flight.attempts,0,99);whole(flight.paidAttempts,0,flight.attempts??99);
+        }
+        const stock=object('bubo_shop_stock');
+        if(stock?.sold!==undefined){
+            if(!record(stock.sold))throw Error();
+            for(const n of Object.values(stock.sold))whole(n);
+        }
+        if(flight?.route!==undefined&&!record(flight.route))throw Error();
+        const n=flight?.route?.flightGoal;
+        if(Number.isInteger(n)&&n>=10&&n<=100&&n%10===0)initialGoal=n;
+    }
+    try{
+        const selected=localStorage.getItem(selection);
+        if(validId(selected)){
+            const saved=localStorage.getItem(accountSlot(selected));
+            if(saved!==null){
+                const profile=JSON.parse(JSON.parse(saved).bubo_profile??'null');
+                if(profile?.vk&&profile.nick){
+                    activeVkId=selected;
+                    slot=accountSlot(selected);
+                }
+            }
+        }
+        raw=localStorage.getItem(slot);
+        const data=JSON.parse(raw??'{}');
+        preflight(data);
+        values=data;
+    }catch{freeze('Не удалось прочитать профиль. Исходные данные сохранены.')}
+    const read=key=>Object.hasOwn(batch||values,key)?(batch||values)[key]:null;
+    function freeze(reason){
+        if(stopped)return;
+        stopped=true;
+        const show=()=>{
+            const warning=document.createElement('dialog');
+            warning.className='save-conflict';
+            const p=document.createElement('p');p.textContent=reason;
+            const button=document.createElement('button');button.textContent='Загрузить сохранение';
+            button.className='btn-bubo';button.onclick=()=>location.reload();
+            warning.append(p,button);document.body.appendChild(warning);
+            warning.oncancel=e=>e.preventDefault();
+            warning.showModal();
+        };
+        if(document.body)show();else addEventListener('DOMContentLoaded',show,{once:true});
+    }
+    function commit(next){
+        if(stopped)throw Error('Эта вкладка остановлена');
+        if(localStorage.getItem(slot)!==raw){
+            freeze('Прогресс изменился в другой вкладке. Загрузи свежие данные.');
+            throw Error('Профиль обновился');
+        }
+        try{
+            const text=JSON.stringify(next);
+            if(text!==raw)localStorage.setItem(slot,text);
+            raw=text;values=next;
+        }catch(e){freeze('Не удалось записать прогресс. Осталось предыдущее сохранение.');throw e}
+    }
+    function edit(key,value){
+        const next=batch||{...values};
+        if(value==null)delete next[key];else next[key]=String(value);
+        if(!batch)commit(next);
+    }
+    function transaction(fn){
+        if(batch)return fn();
+        batch={...values};
+        try{
+            const result=fn();
+            if(result?.then)throw Error('Отложенная операция при записи');
+            commit(batch);return result;
+        }finally{batch=null}
+    }
+    addEventListener('storage',e=>{
+        if(e.key===slot&&localStorage.getItem(slot)!==raw)
+            freeze('В другой вкладке продолжили полёт. Загрузи свежие данные.');
+    });
+    function getForVk(id,key){
+        const target=accountSlot(id);
+        if(target===slot)return read(key);
+        const saved=JSON.parse(localStorage.getItem(target)??'{}');
+        if(!record(saved))throw new TypeError('Повреждено сохранение');
+        return Object.hasOwn(saved,key)?saved[key]:null;
+    }
+    function setForVk(id,key,value){
+        if(stopped)throw new Error('Эта вкладка остановлена');
+        const target=accountSlot(id);
+        if(target===slot)return edit(key,value);
+        const previous=localStorage.getItem(target);
+        const saved=JSON.parse(previous??'{}');
+        if(!record(saved))throw new TypeError('Повреждено сохранение');
+        // До первого входа разрешено только создание профиля с ником.
+        const profile=JSON.parse(value);
+        if(key!=='bubo_profile'||!profile?.nick||!profile.vk)throw new TypeError('Invalid VK profile');
+        if(JSON.parse(saved.bubo_profile??'null')?.nick)return;
+        if(localStorage.getItem(target)!==previous)throw new Error('Профиль обновился');
+        localStorage.setItem(target,JSON.stringify({...saved,[key]:String(value)}));
+    }
+    function selectVk(id){
+        if(stopped)throw new Error('Эта вкладка остановлена');
+        if(id===''){localStorage.removeItem(selection);return}
+        const profile=JSON.parse(getForVk(id,'bubo_profile'));
+        if(!profile?.vk||!profile.nick)throw new Error('Не найден профиль VK');
+        localStorage.setItem(selection,id);
+    }
+    return Object.freeze({activeVkId,initialGoal,transaction,freeze,get stopped(){return stopped},
+        getItem:read,setItem:(key,v)=>edit(key,String(v)),removeItem:key=>edit(key,null),
+        selectVk,getForVk,setForVk
     });
 })();

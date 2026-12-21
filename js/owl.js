@@ -266,14 +266,15 @@ const owl = {
     wing: 0,
     visible: true,
     flap() {
+        const previous=this.vy;
         this.vy = this.jump * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.9 : 1);   // в ШАЗАМе взмах мягче — управлять приятнее на скорости
         if (currentFreezeFactor > 0) {
             // замёрзшие крылья слушаются с трудом: взмах слабее и непредсказуемее, сова раскручивается
-            const weak = (Math.random() < 0.3 ? 0.55 : 0.75) + (!tutorialSession && (route.current===0 || route.current===2) && skRank('cold')===5 ? .12 : 0);
+            const weak = (FlightDice.draw('freeze') < 0.3 ? 0.55 : 0.75) + (!tutorialSession && (route.current===0 || route.current===2) && skRank('cold')>=PF_SK_MAX ? .12 : 0);
             this.vy = this.jump * (1 - (1 - weak) * currentFreezeFactor);
-            this.spinVel = Math.max(-0.2, Math.min(0.2, (this.spinVel || 0) + ((Math.random() - 0.5) * 0.14 + 0.03 * Math.sign(this.spinVel || 1)) * currentFreezeFactor));
+            this.spinVel = Math.max(-0.2, Math.min(0.2, (this.spinVel || 0) + ((FlightDice.draw('spin') - 0.5) * 0.14 + 0.03 * Math.sign(this.spinVel || 1)) * currentFreezeFactor));
         }
-        routeEffects.flap();
+        routeEffects.flap(previous);
         this.wing = 1.0;
         AudioFX.playFlap();
         Haptics.flap();
@@ -334,12 +335,8 @@ const owl = {
         if (dr > 0) this.rotation += Math.sin(frame * 0.09) * 0.12 * dr;
         if (this.wing > 0) this.wing -= 0.055 * dtMult;
     },
-    draw(hat = owlLook.hat.id) {
-        if (!this.visible) return;
-        ctx.save();
-        const shz = (typeof SHZ !== 'undefined') ? SHZ : null;
-        if (gameActive && !tutorialSession) lastHeartArt.feathers(ctx);
-        ctx.translate(this.x + (shz ? shz.dx : 0), this.y);
+    advancePose() {
+        const shz=typeof SHZ!=='undefined'?SHZ:null;
         // Наклон вперёд: чуть-чуть с каждым уровнем сложности (к Хард+ около 6°) и ещё немного при ускорении (до ~14° вместе)
         {
             let lvl = 0;
@@ -361,6 +358,15 @@ const owl = {
             if (!target && this.speedSquint < .001) this.speedSquint = 0;
             this.boostK = (this.boostK || 0) + (boostOn - (this.boostK || 0)) * Math.min(1, (relax && boostOn < this.boostK ? relax : 0.07) * dtMult);
         }
+    },
+    draw(hat = owlLook.hat.id) {
+        if (!this.visible) return;
+        ctx.save();
+        const shz = (typeof SHZ !== 'undefined') ? SHZ : null;
+        if (gameActive && !tutorialSession) lastHeartArt.feathers(ctx);
+        ctx.translate(this.x + (shz ? shz.dx : 0), this.y);
+        // Эскизы вне полёта продолжают реагировать на состояние меню.
+        if(!gameActive)this.advancePose();
         const inFlight = !tutorialSession && (gameActive || (waitingFirstTap && lives === .5 && document.getElementById('startScreen').classList.contains('hidden')));
         const heal = inFlight && lastHeartArt.recovery();
         const hurt = inFlight && (lives === .5 || heal?.injured) ? lastHeartArt.pose(heal) : null;
@@ -784,7 +790,10 @@ const owl = {
         }
         ctx.restore();
         // Чашка лежит на краю глаза, но за оправой. Её размер не зависит от масштаба глаза.
-        if(hat==='find-space')uniqueArt.visor(ctx);
+        if(hat==='find-space'){
+            if(ctx.maskId===hat)rareMask.stamp(ctx,'visor',g=>uniqueArt.visor(g));
+            else uniqueArt.visor(ctx);
+        }
         if(owlLook.neck?.bow) OutfitArt.draw(ctx,'neck',owlLook.neck,true);
         if (hat === 'dj'||hat === 'treasure-music') drawHeadphones(ctx, glasses, eyeS,hat);
         if (glasses !== 'clear') {
@@ -908,18 +917,18 @@ const owl = {
 // rot0 — поворот «мира» относительно совы (блик и касания держатся на месте при наклоне совы), shK — доля ШАЗАМа (щит рыжеет и вытягивается)
 const SHS = { pts: new Float32Array(2 * 64) };
 function shAngD(a, b) { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
-function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot) {
-    const N = 64, P = SHS.pts, t = frame / 60;
-    const dent = typeof shieldDent === 'number' ? shieldDent : 0, wob = typeof shieldWob === 'number' ? shieldWob : 0;
+// Один и тот же упругий контур у сферы совы и задетого значка.
+function shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,breath) {
     // форма: вмятина от удара, упругая рябь после удара, еле заметное «дыхание»
     for (let i = 0; i < N; i++) {
         const a = i / N * Math.PI * 2, d = shAngD(a, dentLocal);
         let rr = R * (1 - 0.5 * dent * Math.exp(-(d * d) / 0.55));
-        rr *= 1 + 0.035 * wob * Math.sin(4 * a + t * 22) + 0.012 * Math.sin(3 * a + t * 1.7);
+        rr *= 1 + 0.035 * wob * Math.sin(4 * a + t * 22) + breath * Math.sin(3 * a + t * 1.7);
         if (shK) rr = shazamShieldR(rr, a + shzRot);
         P[i * 2] = Math.cos(a) * rr; P[i * 2 + 1] = Math.sin(a) * rr;
     }
-    const path = () => {
+}
+function traceShieldRing(ctx,P,N) {
         ctx.beginPath();
         let mx = (P[(N - 1) * 2] + P[0]) / 2, my = (P[(N - 1) * 2 + 1] + P[1]) / 2;
         ctx.moveTo(mx, my);
@@ -928,7 +937,13 @@ function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot) {
             ctx.quadraticCurveTo(x, y, (x + P[j * 2]) / 2, (y + P[j * 2 + 1]) / 2);
         }
         ctx.closePath();
-    };
+
+ }
+function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot) {
+    const N = 64, P = SHS.pts, t = frame / 60;
+    const dent = typeof shieldDent === 'number' ? shieldDent : 0, wob = typeof shieldWob === 'number' ? shieldWob : 0;
+    shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,.012);
+    const path=()=>traceShieldRing(ctx,P,N);
     const hue = shK ? 28 : 140 + 18 * Math.sin(t * 0.9);   // зелёный плавно уходит то в бирюзу, то в салатовый
     const hsl = (h, s, l, a) => `hsla(${h.toFixed(1)},${s}%,${l}%,${a.toFixed(3)})`;
     ctx.save();

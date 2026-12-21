@@ -1,7 +1,12 @@
 // ===== Ночной город на горизонте: еле заметный, тёплые окна, бесконечная бесшовная лента в два слоя =====
 let cityOffset = 0;
-let citySprites = null, citySpritesKey = '';
-function cityRng(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+let citySprites = null, citySpritesKey = '', repaintCity = false;
+function invalidateCityLayers(){
+    if(!citySprites?.length)return;
+    repaintCity=true;
+    canvas.__resized=true;
+}
+function cityRng(seed) { let s = seed >>> 0; const rng=() => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; Object.defineProperty(rng,"state",{get(){return s},set(v){s=v>>>0}});return rng; }
 // Строит слой города: силуэты домов рисуются один раз в картинку, а окна живут отдельно (загораются и гаснут)
 function cityShade(hex, k) {
     const n = parseInt(hex.slice(1), 16);
@@ -13,7 +18,7 @@ function buildCityLayer(tileW, H, opt, S, seed) {
     c.width = Math.ceil(tileW * S); c.height = Math.ceil(H * S);
     const g = c.getContext('2d');
     // После потери контекста браузер восстанавливает пустой холст. Пересобираем обе панорамы.
-    const invalidate = () => { if (citySprites?.some(layer => layer.canvas === c)) citySprites = null; };
+    const invalidate = () => { if (citySprites?.some(layer => layer.canvas === c)) invalidateCityLayers(); };
     c.addEventListener("contextlost", invalidate);
     c.addEventListener("contextrestored", invalidate);
     g.scale(S, S);
@@ -532,7 +537,7 @@ function drawCity() {
     if(i) {
         // У панорам уже есть своя застройка и вода. Не строим поверх них
         // старый город и не тратим кадр на подсветку невидимых окон.
-        if (citySprites?.length) { citySprites=[]; citySpritesKey=''; }
+        if (citySprites?.length) { citySprites=[]; citySpritesKey=''; repaintCity=false; }
         if (i===2) drawRouteSky(true);
         else {updateDrawFireworks();drawRouteLandmark(i);}
         shadeRouteBackground(ctx,i,width,height,stormCover);
@@ -540,17 +545,26 @@ function drawCity() {
     }
     const key = `${Math.round(height)}|${S.toFixed(2)}|${gfxQuality}|${i}`;
     // автоматическое понижение качества: высота та же, а чёткость ниже — уже готовый город просто рисуется как есть (без пересборки и рывка)
-    if (citySprites && citySpritesKey !== key && __gfxSoft && citySpritesKey.endsWith('|'+i) && citySpritesKey.split('|')[0] === String(Math.round(height)) && S <= parseFloat(citySpritesKey.split('|')[1])) {
+    if (!repaintCity && citySprites && citySpritesKey !== key && __gfxSoft && citySpritesKey.endsWith('|'+i) && citySpritesKey.split('|')[0] === String(Math.round(height)) && S <= parseFloat(citySpritesKey.split('|')[1])) {
         if (gfxQuality === 'low' && citySprites.length > 1) citySprites = [citySprites[citySprites.length - 1]];
         citySpritesKey = key;
     }
-    if (!citySprites || citySpritesKey !== key) {
+    if (repaintCity || !citySprites || citySpritesKey !== key) {
+        const previous = repaintCity && citySpritesKey === key ? citySprites : null;
+        repaintCity=false;
         citySpritesKey = key;
         const tileW = 1400;
         // дома крупнее и реже; цвета к низу теплеют — в тон свечения города у горизонта
         citySprites = [];
         if (gfxQuality !== 'low') citySprites.push(cityBuildingLayer(i,true,tileW,height,S));
         citySprites.push(cityBuildingLayer(i,false,tileW,height,S));
+        // Фасады статичны, а свет в каждом окне к моменту паузы уже мог измениться.
+        if (previous) citySprites.forEach((layer, n) => {
+            const old=previous[n];
+            if (!old || old.windows.length!==layer.windows.length) return;
+            layer.windows=old.windows;
+            layer.wrapped=old.wrapped;
+        });
     }
     if (!window.__cityHaze || window.__cityHazeH !== height) {
         const hz = ctx.createLinearGradient(0, height * 0.45, 0, height);
@@ -787,7 +801,8 @@ function drawMoon() {
     else moonPhase += (target - moonPhase) * Math.min(1, .02 * dtMult);
     drawMoon.__menu = inMenu;
     const rr = Math.max(0, Math.min(1, (moonPhase - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
-    const rise = height * .455;
+    const park=route.current===1&&!tutorialSession;
+    const rise=height*(park?.311:.455);
     const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
         : Math.round(rise + (130 - rise) * re);
     const half = Math.ceil(moonRadius * 2.8) + 2;
@@ -804,82 +819,128 @@ function drawMoon() {
     const wk = !citySand() && (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.1, 0.85, stormCover) : 0;
     if ((route.current!==1||tutorialSession) && wk > 0.01 && (!moonSpriteW || moonSpriteW.__f !== moonRendered)) { moonSpriteW = moonBuild(moonRendered, half, S, MOON_COL.w, moonSpriteW); moonSpriteW.__f = moonRendered; }
     window.__moonWhite = wk;
-    const x = moonX - (route.current===1 && !tutorialSession ? 6 : 0), y = moonY, size = half * 2;
+    const parkHome=park&&inMenu;
+    const x=parkHome?width*.744:moonX-(park?6:0);
+    const y=parkHome?height*(width/height>.516?.141:.155):moonY;
+    const size=half*2*(parkHome?Math.max(.49,Math.min(.82,height/Math.max(1,width)*.86-1.03)):1);
     moonDrawAt(x - size/2, y - size/2, size, citySand()?1-.55*stormCover:1);
     window.__moonPos = [x - size/2, y - size/2, size];
 }
 // луна на холсте: жёлтая, сверху — белая с силой «дождя»
 function parkPlanetSprite() {
-    if (!parkPlanetSprite.image) parkPlanetSprite.image=makeSprite(228,228,3,g=>{
+    if (parkPlanetSprite.image) return parkPlanetSprite.image;
+    parkPlanetSprite.image=makeSprite(228,228,3,g=>{
         g.translate(114,114);
-        g.rotate(-.43);
+        g.rotate(-.388);
         const tau=Math.PI*2;
-        function gradient(f,...colors) {
-            colors.forEach((v,i)=>f.addColorStop(i/(colors.length-1),v));
+        function gradient(f,colors){
+            colors.forEach(([stop,color])=>f.addColorStop(stop,color));
             return f;
         }
-        function haze(x,y,r,c) {
-            g.fillStyle=gradient(g.createRadialGradient(x,y,0,x,y,r),c+'52',c+'20',c+'00');
-            g.fillRect(x-r,y-r,2*r,2*r);
-        }
-        function ring(front) {
+        function halo(x,y,r,c,a){
             g.save();
-            g.fillStyle=gradient(g.createLinearGradient(-74,0,74,0),'#4a99be','#616db7','#67458c','#b76caa','#599cbb');
-            const start=front?0:Math.PI,end=front?Math.PI:tau;
-            for(const [inner,outer,alpha] of [[49,54,.24],[54,59,.55],[59,63,.75],[65,67,.64],[68,69,.36]]) {
-                g.beginPath();
-                g.ellipse(0,0,outer,outer*.345,0,start,end);
-                g.ellipse(0,0,inner,inner*.345,0,end,start,true);
-                g.closePath();
-                g.globalAlpha=alpha*(front?1:.72);
-                g.fill();
-            }
+            g.globalAlpha*=a;
+            g.fillStyle=gradient(g.createRadialGradient(x,y,0,x,y,r),[[0,c],[.32,c+'8c'],[.7,c+'24'],[1,c+'00']]);
+            g.fillRect(x-r,y-r,2*r,2*r);
             g.restore();
         }
-        g.fillStyle=gradient(g.createRadialGradient(0,0,31,0,0,102),'#618eff2d','#554bed14','#684bff00');
-        g.fillRect(-104,-104,208,208);
-        haze(17,-23,76,'#538eef');
-        haze(-21,22,69,'#9852c9');
-        ring(false);
-        g.save();
-        g.beginPath();g.arc(0,0,40,0,tau);g.clip();
-        g.fillStyle=gradient(g.createRadialGradient(28,-21,1,16,-7,54),'#77adc8','#3e6ba3','#493e85','#2a1e54','#171538');
-        g.fillRect(-41,-41,82,82);
-        for(const [y,w,c] of [[-30,2,'#9bb8d337'],[-22,6,'#755cd94d'],[-15,1,'#8cbbd355'],[-11,4,'#83a8ca45'],
-            [-4,2,'#5e3a9c66'],[1,6,'#bc83b13d'],[16,6,'#190f4359'],[26,2,'#ce76b943']]) {
-            g.beginPath();g.moveTo(-44,y);g.quadraticCurveTo(0,y+12,44,y);
-            g.lineWidth=w;g.strokeStyle=c;g.stroke();
+        const ice=gradient(g.createLinearGradient(-71,12,70,-10),
+            [[0,'#6d87ec'],[.12,'#b3b4f9'],[.31,'#69569d'],[.43,'#7864a0'],[.75,'#e1acbd'],[.87,'#ffdea6'],[1,'#ae91ec']]);
+        // Кольцо рисуем целиком. Планета закрывает дальний полукруг, без стыков на обоих краях.
+        function ring(){
+            g.save();
+            g.beginPath();
+            g.rect(-77,-40,154,80);
+            g.moveTo(-40,0);g.arc(0,0,40,Math.PI,tau);g.closePath();
+            g.clip('evenodd');
+            g.fillStyle=ice;
+            for(const [inner,outer,v] of [[47,51,.24],[51,53,.42],[53,57.5,.9],[57.5,59,.54],
+                [59,62,.93],[64,65.1,.69],[65.1,68,.44],[69,69.8,.72]]){
+                g.beginPath();
+                g.ellipse(0,0,outer,outer*.33,0,0,tau);g.closePath();
+                g.moveTo(inner,0);
+                g.ellipse(0,0,inner,inner*.33,0,0,tau);g.closePath();
+                g.globalAlpha=v;g.fill('evenodd');
+            }
+            g.globalAlpha=.55;
+            g.strokeStyle='#ffeed3';g.lineWidth=.55;
+            g.beginPath();g.ellipse(0,0,61.8,20.4,0,0,tau);g.closePath();g.stroke();
+            // Плавно уводим дальний край в тень, не деля свет на две половины.
+            g.globalAlpha=1;
+            g.fillStyle=gradient(g.createLinearGradient(0,-24,0,5),
+                [[0,'#1b174762'],[.43,'#19133857'],[.8,'#25163717'],[1,'#29134000']]);
+            g.beginPath();
+            g.ellipse(0,0,69.8,69.8*.33,0,0,tau);g.closePath();
+            g.moveTo(47,0);
+            g.ellipse(0,0,47,47*.33,0,0,tau);g.closePath();g.fill('evenodd');
+            g.restore();
         }
-        g.beginPath();g.ellipse(-3,4,59,20,0,0,Math.PI);
-        g.lineWidth=5;g.strokeStyle='#271847aa';g.stroke();
-        // Город подсвечивает нижний край диска. Возвращаем вертикаль после наклона колец.
+        halo(2,1,111,'#5e58dd',.54);
+        halo(18,-21,68,'#739fef',.41);
+        halo(-18,20,63,'#ab54d8',.34);
         g.save();
-        g.rotate(.43);
-        const bounce=g.createLinearGradient(0,18,0,40);
-        bounce.addColorStop(0,'#e987c400');
-        bounce.addColorStop(.7,'#c664ae26');
-        bounce.addColorStop(1,'#ed92ac65');
-        g.fillStyle=bounce;
-        g.fillRect(-41,18,82,23);
-        haze(-16,40,19,'#ff9779');
-        haze(19,39,14,'#5b95df');
+        g.beginPath();g.arc(0,0,39.6,0,tau);g.clip();
+        g.fillStyle=gradient(g.createRadialGradient(25,-29,1,15,-9,58),[
+            [0,'#d7efff'],[.16,'#92c4e7'],[.47,'#6466bf'],[.76,'#392c6f'],[1,'#19163e']]);
+        g.fillRect(-41,-41,82,82);
+        // Дуги широт сужаются к полюсам, тень колец лежит на самом шаре.
+        for(const [lat,weight,tint] of [[-36,2,'#acddff5c'],[-33,.85,'#7767c878'],[-31,1.7,'#efd2ec44'],
+              [-26,4.4,'#a896d67f'],[-21,.8,'#e1f3ff70'],[-17,5,'#ffb8b343'],[-13,1.5,'#ffc98061'],
+              [-9,2.4,'#6350a080'],[-6,1,'#a7c7f250'],[-3,3.8,'#7851a35c'],[1,2.5,'#fdb5cf55'],
+              [5,.87,'#d7c4f96c'],[9,4,'#bd74ab4d'],[19,1,'#c984c460'],[23,3,'#ea99bb42'],[29,1.15,'#edc3cb57']]){
+            const w=Math.sqrt(1600-lat*lat);
+            g.beginPath();g.ellipse(0,lat,w,w*.265,0,0,Math.PI);
+            g.lineWidth=weight;g.strokeStyle=tint;g.stroke();
+        }
+        g.fillStyle=gradient(g.createRadialGradient(28,-24,8,19,-20,61),
+           [[0,'#2d184000'],[.47,'#18112d0c'],[.76,'#100d3d60'],[1,'#1b103e84']]);
+        g.fillRect(-41,-41,82,82);
+        g.beginPath();g.ellipse(-3,4,59,20,0,0,Math.PI);
+        g.lineWidth=4.5;g.strokeStyle='#141238af';g.stroke();
+        g.fillStyle=gradient(g.createRadialGradient(0,0,30,0,0,40),
+            [[0,'#d266de00'],[.62,'#ce70c70b'],[.92,'#ffb2b13a'],[1,'#b8e4ff80']]);
+        g.fillRect(-41,-41,82,82);
         g.restore();
-        g.beginPath();g.arc(0,0,39.3,0,tau);
-        g.strokeStyle=gradient(g.createLinearGradient(-35,20,35,-20),'#ff70e544','#8796ff11','#77adc9');
-        g.lineWidth=1.6;g.stroke();
-        g.restore();
-        ring(true);
-        haze(28,-28,16,'#70ddff');
-        haze(-54,12,10,'#7dc5ff');
-        haze(56,10,9,'#fe94e4');
+        g.beginPath();g.arc(0,0,39.5,0,tau);
+        g.strokeStyle=gradient(g.createLinearGradient(-34,29,25,-35),
+            [[0,'#ff98d88a'],[.46,'#9b8cff44'],[.77,'#adc7ff94'],[1,'#dff6ff']]);
+        g.lineWidth=1.1;g.stroke();
+        ring();
+        halo(22,-30,18,'#8bd6ff',.52);
+        halo(-54,10,12,'#8daeff',.42);
+        halo(56,10,14,'#ffabc3',.37);
     });
     return parkPlanetSprite.image;
+}
+
+// Тонкие кольца готовим один раз в масштабе окна. Два размера — меню и полёт.
+// Покачивание камеры не меняет эти размеры и не запускает повторную фильтрацию.
+const parkPlanets=[];
+function planetForScreen(s,k){
+    const src=parkPlanetSprite(),size=Math.round(s*k);
+    if(size>=src.width*.93||size<=0)return src;
+    const i=s<226?0:1, cached=parkPlanets[i];
+    if(cached?.width===size)return cached;
+    // Браузер берёт слишком мало образцов при сильном уменьшении. Ограничиваем каждый шаг.
+    let prev=src;
+    while(true){
+        const edge=Math.max(size,Math.ceil(prev.width/2));
+        const c=document.createElement('canvas');
+        c.width=c.height=edge;
+        const g=c.getContext('2d');
+        g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+        g.drawImage(prev,0,0,edge,edge);
+        if(edge===size)return parkPlanets[i]=c;
+        prev=c;
+    }
 }
 function moonDrawAt(x, y, s, a) {
     const wk = window.__moonWhite || 0;
     if(route.current===1&&!tutorialSession){
-        const planet=parkPlanetSprite();
-        ctx.save();ctx.globalAlpha=a;ctx.drawImage(planet,x,y,s,s);ctx.restore();return;
+        const k=viewScale*renderScale*WORLD_K,planet=planetForScreen(s,k);
+        // Пиксель в пиксель при спокойной камере. Изображение остаётся на общей матрице камеры.
+        const side=Math.abs(planet.width-s*k)<1?planet.width/k:s;
+        ctx.save();ctx.globalAlpha=a;ctx.drawImage(planet,Math.round(x*k)/k,Math.round(y*k)/k,side,side);ctx.restore();return;
     }
     if (wk < 0.995 || !moonSpriteW) { ctx.globalAlpha = a; ctx.drawImage(moonSprite, x, y, s, s); }
     if (wk > 0.01 && moonSpriteW) { ctx.globalAlpha = a * Math.min(1, wk); ctx.drawImage(moonSpriteW, x, y, s, s); }

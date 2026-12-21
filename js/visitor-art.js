@@ -89,8 +89,44 @@ const visitorArt=(()=>{
     }
     function patrol(d){
         const shot=d.phase==='shot',rush=d.phase==='dash',t=routeClock;
-        const col=DRONE_COLORS[d.kind];
+        const col=DRONE_COLORS[d.kind],still=goalMotion.matches;
+        const aim=d.phase==='aim',power=aim?easeLocal(1-d.left/34):0;
+        const lock=aim?Math.atan2(d.aim-d.y,owl.x-d.x):0;
+        const fly=rush?Math.atan2(d.aim-d.fromY,owl.x-d.fromX):lock;
         ctx.save();
+        if(aim && d.ram){
+            // Таран заранее выдаёт тяга. Стрелки сходятся вдоль оси рывка.
+            at(d.x,d.y,1,lock,()=>{
+                const thrust=still?1:power;
+                ctx.globalAlpha*=.25+.75*thrust;
+                glow(-23,0,15+thrust*6,col,.7);
+                const plume=ctx.createLinearGradient(-9-16*thrust,0,7,0);
+                plume.addColorStop(0,col+'00');plume.addColorStop(.58,col);plume.addColorStop(1,'#fffbe6');
+                for(const sign of [-1,1]){
+                    at(-22,sign*6,1,0,()=>{
+                        const edge=9+16*thrust;
+                        box(-edge,-2.5,edge+12,5,2.5,plume);
+                        oval(3,0,5+7*thrust,1.4,'#fffbe6');
+                    });
+                }
+                at(26+thrust*4,0,.91,0,()=>{
+                    const shapeD='M0 -7L6 0L0 7 M7 -7L13 0L7 7';
+                    shape(shapeD,null,ink,4.4);shape(shapeD,null,col,2.4);
+                });
+            });
+        }
+        if(d.target){
+            const it=d.target,u=easeLocal(1-d.left/d.liftFrames);
+            at(it.x,it.y,1,still?0:.75*(u-1),()=>{
+                ctx.globalAlpha*=Math.min(1,d.left/9)*Math.min(1,u*7);
+                const r=it.radius+4+(still?0:8*(1-u));
+                for(let j=0;j<3;j++){
+                    ctx.rotate(PI*2/3);
+                    ctx.beginPath();ctx.arc(0,0,r,-.33,.33);
+                    paint(null,ink,4);paint(null,col,2.2);
+                }
+            });
+        }
         if(shot){
             const b=d.bolt;
             at(b.x,b.y,1,Math.atan2(b.vy,b.vx),()=>{
@@ -104,10 +140,39 @@ const visitorArt=(()=>{
                 glow(0,0,11,'#ff5876');oval(0,0,4,2.7,'#fff');
             });
         }
-        if(rush)at(d.x,d.y,1,Math.atan2(d.aim-d.fromY,owl.x-d.fromX),()=>{shape('M0 -10L-63 0L0 10Z',col+'99')});
+        if(rush)at(d.x,d.y,1,fly,()=>{
+            const length=still?34:27+39*sin(PI*d.left/19);
+            const tail=ctx.createLinearGradient(-length,0,-12,0);
+            tail.addColorStop(0,col+'00');tail.addColorStop(1,col+'dc');
+            for(const sign of [-1,1]){
+                at(0,sign*6,1,0,()=>{
+                    box(-length,-2.5,length,5,2.5,tail);
+                    box(-length*.7,-1,length*.7,2,1,'#fffbe6');
+                });
+            }
+        });
         const look=d.target||owl;
         const eyeX=Math.tanh((look.x-d.x)/42),eyeY=Math.tanh((look.y-d.y)/42)*2;
-        robot(d.x,d.y,1.04,col,eyeX,eyeY,true,rush?-.35:.07*sin(t*5),d);
+        const recoil=shot&&!still?Math.max(0,1-(d.flight*1.52-d.left)/13):0;
+        const tilt=still?0:(rush?-.32:aim&&d.ram?-.32*power:.07*sin(t*5)*(1-power)+.13*recoil);
+        robot(d.x+4*recoil,d.y,1.04,col,eyeX,eyeY,true,tilt,d);
+        // Выстрел начинает путь в корпусе. Держим свет, пока импульс не минует объектив.
+        const firing=shot?Math.hypot(d.bolt.x-d.x,d.bolt.y-d.y):0;
+        if(aim&&!d.ram||shot&&firing<39){
+            const v=still||shot?1:power;
+            at(d.x,d.y,1,shot?Math.atan2(d.bolt.vy,d.bolt.vx):lock,()=>{
+                ctx.globalAlpha*=shot?1-easeLocal((firing-21)/18):.36+.64*v;
+                const m=24+5*v;
+                glow(m,0,12+9*v,col,.9);
+                oval(m,0,4+2*v,4+2*v,'#841234',ink,2);
+                oval(m,0,4+2*v,4+2*v,null,col,1.8);
+                oval(m,0,1.8+2*v,1.8+2*v,'#fff7e2');
+                if(!still)for(const side of [-1,1]){
+                    const x=m+11-8*v,y=side*(15-9*v);
+                    oval(x,y,1.55,1.55,col);
+                }
+            });
+        }
         ctx.restore();
     }
     function sand(x,y,burst=0){
@@ -129,15 +194,27 @@ const visitorArt=(()=>{
         },1);
     }
     function toucan(x,y,b,fly){
-        const {crest,phase}=b,t=routeClock+phase;
+        const {crest,phase}=b,reduced=datePalmMotion.matches,t=(reduced?0:routeClock)+phase;
         const k=.82*b.scale,dir=fly?b.side:-b.side;
-        const rise=fly?easeLocal(b.age/14):0,beat=sin(t*22),lift=rise*beat;
+        const rise=fly?easeLocal(b.age/14):0;
+        const cycle=t*(crest?23.6:20.8)+.53*sin(t*4.1);
+        const lift=rise*sin(cycle);
+        // Два свиста со вздохом. У короткого эха только первая нота.
+        const syllable=(23-b.sing)/60;
+        const call=b.sing>0&&!reduced ? easeLocal(syllable/.047)*(1-easeLocal((syllable-.095)/.084))+
+            (b.call==='echo'?0:.78*easeLocal((syllable-.185)/.064)*(1-easeLocal((syllable-.269)/.09))) : 0;
         const dark=crest?'#201730':'#0e1227',back=crest?'#372950':'#1c2744';
         const rim=crest?'#57416e':'#334567',bib=crest?'#ffe3ce':'#fff7dd';
         // На взмахе меняется проекция крыла. Концы маховых перьев запаздывают.
         function wing(far){
-            const sweep=sin(t*22-.32);
-            const reach=.08+.92*Math.abs(sweep);
+            const sweep=sin(cycle-.32-(far?.085:0));
+            const reach=sweep*(.92+.08*cos(cycle));
+            // При прохождении горизонтали остаётся кромка сложенных перьев.
+            if(!far&&Math.abs(sweep)<.3){
+                ctx.save();ctx.globalAlpha*=1-easeLocal(Math.abs(sweep)/.3);
+                shape('M-3 -18Q-19 -22 -28 -17Q-13 -13 -3 -16Z',back,ink,1);
+                ctx.restore();
+            }
             at(far?-10:-4,-17,far?.77:1,0,()=>{
                 ctx.transform(1,0,(far?.58:.15)*sweep,1,0,0);
                 const cover=far?dark:grad(-27,30,rim,back,dark);
@@ -146,7 +223,7 @@ const visitorArt=(()=>{
                     shape('M-17 -21L-9 -12M-12 -25L-4 -13M-7 -25L0 -14',null,rim,1);
                     shape('M-13 -8Q-4 -14 5 -7Q7 -1 1 1Q-9 4 -13 -8',back);
                 }
-            },(sweep<0?-1:1)*reach*(far?.8:1));
+            },reach*(far?.8:1));
         }
         at(x,y,k*dir,0,()=>{
             if(fly){
@@ -157,8 +234,10 @@ const visitorArt=(()=>{
                 shape('M-23 -16L-13 -16L-11 -11L-21 -12Z','#ed4740');
                 shape('M-21 -19C-12 -29 2 -26 12 -26L15 -13Q-5 -4 -21 -13Z',grad(-25,17,back,dark),ink);
             }else{
-                shape('M-12 -15L-29 5Q-30 8 -25 9L-19 8L-5 -9Z',back,ink);
-                shape('M-19 -6L-10 -9L-9 -5L-17 -2Z','#ee493a');
+                at(-9,-12,1,.075*sin(t*3.1)+.09*call,()=>{
+                    shape('M-3 -3L-20 17Q-21 20 -16 21L-10 20L4 3Z',back,ink);
+                    shape('M-10 6L-1 3L0 7L-8 10Z','#ee493a');
+                });
                 shape('M-5 -9L-6 0Q-3 -1 -2 1M3 -9L2 0Q5 -1 6 1',null,'#9daccc',2.4);
                 shape('M-19 -12C-18 -23 -11 -28 0 -30Q15 -32 13 -17C12 -3 -9 1 -19 -12Z',grad(-27,22,back,dark),ink);
                 at(-4,-18,1,.04*sin(t*4),()=>{
@@ -166,8 +245,7 @@ const visitorArt=(()=>{
                     shape('M-13 7Q-6 6 -3 3M-10 4L-6 2',null,rim,1.15);
                 });
             }
-            const calling=b.sing>0;
-            at(5+6*rise,-27+5*rise,1,fly?.045*lift:.1*sin(t*2.7)-(calling?.2:0),()=>{
+            at(5+6*rise,-27+5*rise-.85*call,1,fly?.045*lift:.1*sin(t*2.7)-.186*call,()=>{
                 if(crest)shape('M0 -8Q-4 -15 -12 -13L-7 -9Q-14 -11 -15 -7L-6 -5Z','#e37396',dark,1.2);
                 shape('M-12 -1Q-10 -12 1 -11Q11 -11 11 0Q10 10 0 11L-9 10Z',dark);
                 shape('M-5 0Q0 -7 10 -4L10 3Q9 15 -2 14Q-9 13 -7 5Z',bib);
@@ -175,7 +253,7 @@ const visitorArt=(()=>{
                 oval(2.4,-1,4,4,crest?'#a55379':'#39cbe0');
                 if(sin(t*3)>.978)shape('M-1 -1Q2 1 6 -1',null,ink,1.8);
                 else{oval(2.8,-1,3.2,3.5,ink);oval(3.9,-2.4,1.25,1.25,'white')}
-                at(9,3,1,calling?.15+.13*sin(t*40):0,()=>{
+                at(9,3,1,.29*call,()=>{
                     shape('M0 -3Q20 -3 28 4Q13 3 2 4Z',crest?'#de4f60':'#fa7524',ink,1.2);
                 });
                 shape('M8 3L10 -8C24 -10 40 -6 38 11Q28 4 8 3Z',crest?grad(-8,18,'#ffec93','#ff7973','#ed4355'):grad(-8,18,'#fff37c','#ffb612','#ff6922'),ink,1.45);
@@ -261,20 +339,23 @@ const visitorArt=(()=>{
         },1);
     }
     function jungleBug(c,edge,v){
-        const {kind,phase,side,age}=v, start=.55+.11*kind;
-        const walk=age-Math.max(0,Math.min(.24+.08*kind,age-start));
-        const u=Math.min(1,walk/2.65), a=u*(3+kind)+phase;
+        const {kind,phase,side}=v,age=datePalmMotion.matches?.45:v.age;
+        const start=.47+.11*kind+.19*(1+sin(phase)),stop=.21+.08*kind;
+        const pause=easeLocal((age-start+.07)/.14)-easeLocal((age-start-stop+.07)/.14);
+        const ramp=x=>x<-.07?0:x>.07?x:(x+.07)**2/.28;
+        const walk=age-ramp(age-start)+ramp(age-start-stop);
+        const u=Math.min(1,walk/(2.35+.14*kind)), a=u*(3+kind)+phase;
         const x=side*(15*sin(a)+4*(2*u-1)), dx=side*(15*(3+kind)*cos(a)+8);
         const dir=kind===1?-1:1, s=v.upper?-1:1;
         const depth=112+dir*(u-.5)*68;
-        at(c+x,edge+s*depth,.92,Math.atan2(dx,-s*dir*68),()=>{
+        at(c+x,edge+s*depth,.92,Math.atan2(dx,-s*dir*68)+.17*pause*sin(11*age),()=>{
             oval(.7,1.4,6,8,'#0e122c66');
             for(const sign of [-1,1]){
-                const twitch=sin(age*8+phase+sign);
+                const twitch=sin(age*(8+kind)+phase+sign)*(1+.63*pause);
                 ctx.beginPath();ctx.moveTo(sign,-5);ctx.quadraticCurveTo(sign*2,-9,sign*(4+twitch),-10+twitch);
                 paint(null,ink,1.2);
                 for(let j=-1;j<=1;j++){
-                    const step=sin(walk*26+phase)*sign*(j===0?-1:1);
+                    const step=sin(walk*(23+2*kind)+phase)*sign*(j===0?-1:1)*(1-pause*.76);
                     ctx.beginPath();ctx.moveTo(sign*3,j*2);ctx.lineTo(sign*(6+.7*step),j*4+step);
                     ctx.lineTo(sign*8,j*5+step*1.6+1);paint(null,ink,1.45);
                 }
@@ -397,6 +478,45 @@ const visitorArt=(()=>{
         oval(-44,-16,1.25,1.25,blink>.35?'#e78780':'#774156');
         glow(-44,-16,6,'#ff6163',blink*.38*.77);
     }
+    // Дальний борт виден снизу. Чем ближе к луне, тем темнее читается силуэт.
+    function airliner({altitude,elapsed:t,duration,dir,bank}){
+        const scale=Math.min(height/725,width/338,1.38);
+        // Параметры маршрута уже сохранены в полёте. Высота определяет дальность.
+        const far=altitude<.157,k=(far?.35:.49)*scale;
+        const drift=.022*bank,tail=79*scale;
+        const u=t/duration, along=u*(width+2*tail)-tail;
+        const x=dir>0?along:width-along,y=height*altitude+along*drift;
+        const moon=window.__moonPos;
+        const dx=moon?moon[0]+moon[2]*.5-x:width,dy=moon?moon[1]+moon[2]*.5-y:height;
+        const light=Math.max(0,1-Math.hypot(dx/(width*.53),dy/(height*.85)));
+        at(x,y,k*dir,Math.atan(drift*dir),()=>{
+            const haze=(1-.9*stormCover)*(far?.79:1);
+            ctx.globalAlpha=haze;
+            at(0,0,1,0,()=>glow(0,0,91,dir>0?'#9b69bf':'#8c69cc',.15+.09*light),.63);
+            const trail=ctx.createLinearGradient(-230,0,-13,0);
+            trail.addColorStop(0,'#8468b000');trail.addColorStop(.54,'#ac8ece13');trail.addColorStop(1,'#c7ade632');
+            shape('M-3 5.3L-220 2.4L-220 6.8L-3 6.6ZM-1 8.6L-231 9L-231 14L-1 10Z',trail);
+            // Профиль лайнера. Киль выступает над фюзеляжем, гондола видна под крылом.
+            const ink=dir>0?'#140920':'#0e0926';
+            const body='M-31 -3L-37 -18Q-37 -19 -35 -19H-31L-18 -4.5L19 -4.5Q25 -4.5 29 -1L35 2Q38 5 31 6H-8Q-21 6 -29 1L-38 -1.5L-40 -5L-31 -3Z';
+            shape(body,ink);
+            shape('M9 2L-15 8L-21 7L-4 1ZM-3 5L-1 8H5L6 5ZM-4 7H6Q7 7 7 9.5V12H-4Q-7 11 -7 9Q-7 7 -4 7Z',ink);
+            shape('M-19 6.8L-2 2H10L-12 6.8Z',dir>0?'#26102f':'#201337');
+            ctx.globalAlpha=haze*(.35+.24*light);
+            shape('M21 -3L25 -2.6L28 -.3L22 -.4Z','#b7a4d5');
+            const blink=Math.max(0,cos(4.2*t))**14;
+            for(const [a,b,color] of [[-34,-18,'#ff8fa8'],[-18,7,dir>0?'#9accee':'#e6b2df']]){
+                ctx.globalAlpha=haze*(.32+.68*blink);
+                glow(a,b,5.8,color,.62);
+                oval(a,b,1.45,1.35,color);
+                if(blink>.06){
+                    ctx.globalAlpha=haze*blink*.88;
+                    at(a,b,1,0,()=>shape('M-6 0L-.8 -.7L0 -4.7L.8 -.7L6 0L.8 .7L0 4.7L-.8 .7Z','#ffdeee'));
+                }
+            }
+        },k);
+    }
+
     function sky(t,{dir,altitude,zeppelin,duration}){
         const k=Math.min(height/725,width/338,1.38);
         const margin=(zeppelin?44:62)*k;
@@ -538,37 +658,37 @@ const visitorArt=(()=>{
         const flight=topicFlight();
         if(flight.hazard?.key!=='north-1'||!flight.hazard.tours){
             // Preserve a paused flight's completed part and schedule future visits by tour.
-            const plan=[], firstDrunk=Math.random()<.5;
+            const plan=[], firstDrunk=FlightDice.draw('lake')<.5;
             for(let i=0;i<ROUND_GOAL;i++){
                 const start=ROUND_ENDS[i],end=ROUND_ENDS[i+1];
-                const twice=i>1 && Math.random()<.22;
-                const drunk=i<2 ? (i===0)===firstDrunk : Math.random()<.38;
+                const twice=i>1 && FlightDice.draw('lake')<.22;
+                const drunk=i<2 ? (i===0)===firstDrunk : FlightDice.draw('lake')<.38;
                 for(let j=0;j<=(twice?1:0);j++){
-                    const at=start+(j?8:2)+Math.floor(Math.random()*(twice?3:end-start-6));
+                    const at=start+(j?8:2)+Math.floor(FlightDice.draw('lake')*(twice?3:end-start-6));
                     const tipsy=j?!drunk:drunk;
-                    plan.push({at,tipsy,kind:tipsy||Math.random()<.58?'snow':'ice',done:at<flight.question});
+                    plan.push({at,tipsy,kind:tipsy||FlightDice.draw('lake')<.58?'snow':'ice',done:at<flight.question});
                 }
             }
             flight.hazard={key:'north-1',tours:true,plan};
         }
         const point=flight.hazard.plan.find(p=>!p.done && p.at<=flight.question);
-        const roll=Math.random();
+        const roll=FlightDice.draw('lake');
         const quiet=!point && roll>=.42 && roll<.54;
         const tipsy=point?.tipsy;
         const role=quiet?'quiet':tipsy?'tipsy':point?'bully':roll<.30?'seal':roll<.73?'empty':
-            ['solo','pair','group'][Math.floor(Math.random()*3)];
-        const near=tipsy||role==='bully'||Math.random()<.58;
+            ['solo','pair','group'][Math.floor(FlightDice.draw('lake')*3)];
+        const near=tipsy||role==='bully'||FlightDice.draw('lake')<.58;
         const kind=point?(tipsy?'bottle':point.kind):
-            role==='seal'&&near&&needsHealing()&&Math.random()<.55?(Math.random()<.12?'gold':'fish'):null;
-        const duet=role==='pair' && Math.random()<.2;
-        return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:-1, collision:role==='empty' && Math.random()<.46,
-            feint:Math.random()<.32, wave:!near&&Math.random()<.26};
+            role==='seal'&&near&&needsHealing()&&FlightDice.draw('lake')<.55?(FlightDice.draw('lake')<.12?'gold':'fish'):null;
+        const duet=role==='pair' && FlightDice.draw('lake')<.2;
+        return {role,kind,point,near,duet,shape:(firstShelf+lakeIndex)%shelves.length,dir:-1, collision:role==='empty' && FlightDice.draw('lake')<.46,
+            feint:FlightDice.draw('lake')<.32, wave:!near&&FlightDice.draw('lake')<.26};
     }
     // The music scheduler calls this ahead of playback. Use the same audio clock for both beaks.
     function sing(step,start,duration){
         const scene=lakeScene;
         const solo=scene?.role==='tipsy';
-        if((!scene?.duet && !solo) || !gameActive || flightHeld || deathFreeze || quizActive() || tutorialSession || document.hidden ||
+        if((!scene?.duet && !solo) || !gameActive || flightHeld || deathFreeze || tutorialSession || document.hidden ||
             lakeTime<(solo?2.8:3.6) || lakeTime>(solo&&scene.kind?4.7:8.2) || start<AudioFX.ctx.currentTime)return 0;
         if(solo)start+=.56*duration;
         const notes=scene.notes??=[];
@@ -609,12 +729,12 @@ const visitorArt=(()=>{
         lakeTime=lakeIndex=0;
         lakeScene=null;
     }
-    function floe(scene,t,index=lakeIndex){
+    function floe(scene,t,index=lakeIndex,menu=false){
         const scale=Math.min(height/710,width/333,1);
         const depth=scene.near?.79:.28;
         const k=scale*(scene.role==='seal'||scene.role==='empty' ? .44+.36*depth : .30+.20*depth);
         // Keep the entire back edge in water, including at the tallest crest on narrow screens.
-        const limit=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height);
+        const limit=menu?height:(hudBoundsCache?.bottom??height);
         const shore=399*northSceneUnit(limit)-northLift()+19*k;
         const y=shore+Math.max(0,limit-13*k-shore)*depth*.68+1.6*k*sin(2*t+index);
         const x=width/2-(width+172*k)*(t/12-.5);
@@ -637,11 +757,16 @@ const visitorArt=(()=>{
         const base=floe(scene,t);
         const sway=tipsy?.25*sin(t*3.6)+.09*sin(t*5.2):0;
         const aim=tipsy&&!scene.kind?0:1;
-        return {tipsy,gaze:Math.atan2(owl.y-base.y+47*base.k,owl.x-base.x),
-            y:-8-12*cheer, lean:sway+aim*(.2*load-.17*feint-.27*throwArm)+.16*joy*sin(7*age)-.08*down,
+        // Глазами ведёт летящий значок. Победный взмах меняет ласту при каждом отскоке.
+        const target=scene.struck??NorthShots.buboSnapshot().shot?.target;
+        const follow=target&&t>=releaseTime?1-easeLocal((age-1.08)/.25):0;
+        const wave=goalMotion.matches?0:follow*joy*sin(13*age);
+        const focus=follow?target:owl;
+        return {tipsy,gaze:Math.atan2(focus.y-base.y+47*base.k,focus.x-base.x),
+            y:-8-12*cheer, lean:sway+.10*wave+aim*(.2*load-.17*feint-.27*throwArm)+.16*joy*sin(7*age)-.08*down,
             dy:11*scoop+7*down+4*compress, nod:-sway*.65+.24*down+.12*scoop+.12*load-.08*throwArm-.1*joy*sin(7*age),
-            left:tipsy?1.14+.15*sin(t*4.3)+aim*(.87*load+.64*throwArm):.36-1.11*scoop+.15*pack+1.23*load+.87*feint+2.16*throwArm+flap-.38*down,
-            right:.43-1.18*scoop-.15*pack+aim*.58*throwArm+sway+flap-.38*down,
+            left:tipsy?1.14+.15*sin(t*4.3)+aim*(.87*load+.64*throwArm):.36-1.11*scoop+.15*pack+1.23*load+.87*feint+2.16*throwArm+flap-.38*down+.5*wave,
+            right:.43-1.18*scoop-.15*pack+aim*.58*throwArm+sway+flap-.38*down-.5*wave,
             joy,down};
     }
     function sealFin(t){
@@ -676,6 +801,19 @@ const visitorArt=(()=>{
         }
         return 1;
     }
+    function lakeCue(g){
+        const scene=lakeScene;
+        if(!scene?.armed||scene.released||lakeTime>releaseTime)return;
+        const {x,y,k}=floe(scene,lakeTime);
+        NorthFrost.cue(g,scene.kind,width/2+(x-width/2)/camZoom,height/2+(y-height/2-67*k)/camZoom-15,
+            (lakeTime-4.58)/(releaseTime-4.58));
+    }
+    function lakeResult(hit,target){
+        if(!lakeScene)return;
+        lakeScene.hit=hit;
+        if(hit&&target)lakeScene.struck=target;
+        lakeScene.resultTime=lakeTime;
+    }
     function tickLake(dt,speed){
         if(tutorialSession||route.current!==2)return;
         // Keep the throwing animation on its original clock; larger empty slabs drift slower.
@@ -694,11 +832,22 @@ const visitorArt=(()=>{
         // Если сова успела вылечиться, тюлень оставляет рыбку себе.
         if(scene.role==='seal' && scene.kind && scene.released===undefined && !needsHealing())scene.kind=null;
         if(!scene.kind)scene.beat=AudioFX.flightBeat()??lakeTime*1.82;
+        if(scene.kind&&scene.point&&lakeTime>=3.9&&lakeTime<releaseTime){
+            const {x,y,k}=floe(scene,lakeTime);
+            // Во время объяснения льдина не должна закрывать лапу и снежок.
+            const center=width/2+(x-width/2)/camZoom;
+            if(!pipes.some(p=>Math.abs(center-p.x-p.width/2)<p.width/2+27))
+                warnHazard('penguin',scene,x,y-50*k);
+            if(lakeTime>=4.58&&!scene.armed&&!shazamBusy()){
+                scene.armed=true;
+                AudioFX.playFrost('ready');
+            }
+        }
         if(!scene.kind||lakeTime<releaseTime||scene.released!==undefined)return;
         const {x,y,k,angle}=floe(scene,releaseTime),h=held(scene,releaseTime);
-        scene.released=NorthShots.launch({kind:scene.kind,x:x+k*(h.x*cos(angle)-h.y*sin(angle)),
+        scene.released=NorthShots.launch({kind:scene.kind,speed,x:x+k*(h.x*cos(angle)-h.y*sin(angle)),
             y:y+k*(h.y*cos(angle)+h.x*sin(angle)),angle:angle+h.angle,scale:k*h.scale,
-            onResult(hit){scene.hit=hit;scene.resultTime=lakeTime}});
+            onResult:lakeResult});
         if(scene.released && scene.point){
             scene.point.done=true;
             StorageManager.save();
@@ -714,7 +863,7 @@ const visitorArt=(()=>{
             dir:-1,near:index%3===0,shape:index%shelves.length,wave:index%5===4}:lakeScene;
         if(scene.role==='quiet')return;
         const t=menu?(routeClock%17)*12/17:lakeTime,visit=scene.shape;
-        let {x,y,k,angle}=floe(scene,t,index);
+        let {x,y,k,angle}=floe(scene,t,index,menu);
         if(scene.role==='empty' && (menu||scene.collision)){
             // A small faster floe catches the large one, then loses speed without reversing.
             const small=k*.49,other=(visit+1)%shelves.length;
@@ -816,7 +965,8 @@ const visitorArt=(()=>{
                 for(let i=0;i<5;i++)oval(-22+i*5,-7-i*1.6,1.8,1.25,'#537eab');
                 const finAngle=u=>scene.kind?sealFin(t):!fish?-.28+greet*(2.45+.4*sin(t*9)):.83+.09*sin(u*3)-.32*easeLocal((u-4.28)/.36)
                     +1.24*easeLocal((u-4.64)/.30)-2.03*easeLocal((u-4.94)/.65);
-                const tilt=.07*sin(t*3);
+                const success=caught?Math.sin(Math.PI*(t-scene.resultTime)/1.1):0;
+                const tilt=.07*sin(t*3)+(goalMotion.matches?0:success*.18*cos(9*(t-scene.resultTime)));
                 at(-3,-13,1,finAngle(phase)-clap,()=>{
                     shape('M-1 -3C-6 1 -10 14 -6 15C0 16 6 6 6 0',grad(0,14,'#adcde1','#7098c6'),edge,1.4);
                     shape('M-4 12L-1 7M-2 12L1 8',null,'#51759b',1);
@@ -845,8 +995,10 @@ const visitorArt=(()=>{
                 if(fish && play<3.12){
                     const launch=Math.max(0,Math.min(1,(phase-4.94)/.86));
                     const swallow=easeLocal((play-2.94)/.18),turn=easeLocal((play-2.46)/.51);
-                    const h=4*arc*(1-arc)*(play>2?47:38);
-                    const noseX=1-2*turn,noseY=-3-h+11*swallow-7*lift;
+                    // Вдали тюлень меняет высоту и сторону подброса, возвращая рыбку точно на нос.
+                    const flourish=index%3;
+                    const h=4*arc*(1-arc)*(play>2?47:flourish===1?29:flourish===2?43:38);
+                    const noseX=1-2*turn+(flourish-1)*h*.2*sin(play*PI),noseY=-3-h+11*swallow-7*lift;
                     const x=13+noseX*cos(tilt)-noseY*sin(tilt);
                     const y=-32+bounce+noseY*cos(tilt)+noseX*sin(tilt);
                     const palm=Math.min(phase,4.94);
@@ -877,5 +1029,15 @@ const visitorArt=(()=>{
             }
     }
     function easeLocal(v){v=Math.min(1,Math.max(0,v));return v*v*(3-2*v)}
-    return {sing,sky,repair,scarab,jungleBug,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand};
+    return {
+        buboSnapshot(){return route.current===2?{lakeTime,lakeIndex,firstShelf,lakeScene}:null},
+        buboRestore(data){
+            if(route.current!==2||!data)return;
+            ({lakeTime,lakeIndex,firstShelf,lakeScene}=data);
+            const {shot}=NorthShots.buboSnapshot();
+            if(shot)shot.onResult=lakeResult;
+        },
+        get windingUp(){return !!(lakeScene?.armed&&!lakeScene.released&&lakeTime<releaseTime)},
+        lakeCue,sing,sky,airliner,repair,scarab,jungleBug,lake,tickLake,resetLake,dock,branch,toucan,patrol,sand
+    };
 })();

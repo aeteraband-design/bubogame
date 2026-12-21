@@ -43,7 +43,7 @@
             rowDef('attempts', 'Попыток в начале', '', 'fa-rotate-right', '#FE7600', (n) => ruPlural(n, ['попытка', 'попытки', 'попыток'])),
             rowDef('maxLives', 'Макс. сердечек', '', 'fa-heart', '#EF4444', (n) => ruPlural(n, ['сердечко', 'сердечка', 'сердечек'])),
             rowDef('stormFreq', 'Частота гроз', '', 'fa-cloud-rain', '#93C5FD', (n) => ['редко', 'по умолчанию', 'часто', 'очень часто'][n] || ''),
-            rowDef('crystalFreq', 'Ночной город · эффекты труб', '', 'fa-fire', '#FF4A3D', (n) => ['по умолчанию', 'раз за уровень', '2 раза за уровень'][n] || ''),
+            rowDef('crystalFreq', 'Над крышами · эффекты труб', '', 'fa-fire', '#FF4A3D', (n) => ['по умолчанию', 'раз за уровень', '2 раза за уровень'][n] || ''),
         ]
     };
     let tab = 'game';
@@ -72,7 +72,7 @@
                        ['shield', 'Щит', 'fa-shield-halved'], ['speed', 'Ускорение', 'fa-bolt'], ['feather', 'Перо силы', 'fa-feather'],
                        ['shazam','ШАЗАМ','fa-bolt-lightning'], ['wet','Мокрая сова','fa-droplet'],
                        ['hyper','Гиперактивность','fa-bolt'], ['ice','Ледяной плен','fa-cube'],
-                       ['bees','Пчёлы','fa-bugs'], ['vision','Галлюцинации','fa-eye'], ['mirage','Мираж','fa-clone']];
+                       ['bees',routeEffects.names[3],'fa-bugs'], ['vision','Галлюцинации','fa-eye'], ['mirage','Мираж','fa-clone']];
     const specials=['freeze','hyper','ice','bees','vision','mirage'];
     const previewEffects=createRouteEffects(true);
     function clearTest(){
@@ -160,7 +160,7 @@
             ctx=g;
             previewEffects.show(effect,dtF,pv.tap,Number($('admSwarm').value));pv.tap=false;
             if(on.bees){
-                const hits=previewEffects.bites,loss=skRank('cold')===5?0:Math.floor(hits/5)*.5;
+                const hits=previewEffects.bites,loss=skRank('cold')>=PF_SK_MAX?0:Math.floor(hits/5)*.5;
                 const label='Укусы '+hits+' · '+(loss?'−'+String(loss).replace('.',','):'0')+' ♥';
                 if($('admBites').textContent!==label)$('admBites').textContent=label;
             }
@@ -204,12 +204,12 @@
             h += `<div class="adm-actions">
                 <label class="adm-row adm-goal">
                     <i class="fa-solid fa-circle-question"></i>
-                    <span>Вопросов до финиша</span>
-                    <select aria-label="Вопросов до финиша" id="admGoal">
+                    <span>Знаков до финиша</span>
+                    <select aria-label="Знаков до финиша" id="admGoal">
                         ${Array.from({length:10},(_,i)=>(i+1)*10).map(n=>`<option ${n===FLIGHT_GOAL?'selected':''}>${n}</option>`).join('')}
                     </select>
                 </label>
-                <div class="adm-goal-info" role="status">Для всех тем. Стандартная цель — 100 вопросов.</div>
+                <div class="adm-goal-info" role="status">Для всех тем. Стандартная цель — 100 знаков.</div>
                 <button type="button" data-g="maps" aria-live="polite">
                     <i class="fa-solid fa-map"></i><span></span><b></b>
                 </button>
@@ -238,17 +238,17 @@
         const saved=changeFlightGoal(Number(e.target.value));
         e.target.value=String(FLIGHT_GOAL);
         body.querySelector('.adm-goal-info').textContent=saved
-            ? 'Для всех тем. Стандартная цель — 100 вопросов.'
+            ? 'Для всех тем. Стандартная цель — 100 знаков.'
             : 'Не удалось сохранить цель. Проверь свободное место.';
     });
     function renderStats() {
         const maps = body.querySelector('[data-g="maps"]');
         if (maps) {
-            const allOpen = route.unlocked >= CITIES.length - 1;
+            const allOpen = MapKeys.count()===CITIES.length;
             maps.disabled = allOpen;
             maps.querySelector('i').className = 'fa-solid ' + (allOpen ? 'fa-check' : 'fa-map');
             maps.querySelector('span').textContent = allOpen ? 'Все карты открыты' : 'Открыть все карты';
-            maps.querySelector('b').textContent = (route.unlocked + 1) + ' из ' + CITIES.length;
+            maps.querySelector('b').textContent = MapKeys.count() + ' из ' + CITIES.length;
         }
         const figures = body.querySelector('[data-g="figures"]');
         if (figures) {
@@ -295,7 +295,7 @@
         OVEREAT_TRIGGER = ADMIN_CFG.overeatEvery;
         DRUNK_TRIGGER = ADMIN_CFG.drunkEvery;
         FREEZE_TRIGGER = ADMIN_CFG.freezeEvery;
-        if (attempts === oldMax) attempts = MAX_ATTEMPTS;                        // игра ещё не начата — берём новое число попыток
+        if (attempts-paidAttempts-savedGiftAttempt() === oldMax) attempts = Math.min(99,MAX_ATTEMPTS+paidAttempts+savedGiftAttempt());                        // игра ещё не начата — берём новое число попыток
         syncAll();
     };
     function syncAll() {
@@ -316,19 +316,17 @@
     };
 
     // три кнопки сброса внизу окна (каждая — двумя нажатиями: первое — «Точно?»):
-    //  ПРОГРЕСС — игра с нуля, как в новый день у нового игрока: попытки, темы, вопросы дня, монеты, вращения, уровень совы, навыки, статистика, запас.
+    //  ПРОГРЕСС — игра с нуля, как в новый день у нового игрока: попытки, темы, история вопросов, монеты, вращения, уровень совы, навыки, статистика, запас.
     //             Профиль (ник, аватар) и настройки админки остаются;
     //  АДМИНКА  — только настройки админки к стандартным;
     //  ВСЁ      — и то и другое, и выход из профиля: снова регистрация, как при первом запуске.
     function admResetProgress() {
         route = freshRoute(); collected = topicFlight();
         try { resetEntireGame({ attempts: MAX_ATTEMPTS }); playDay = todayKey(); zeroDay = ''; } catch (er) {}
-        try { if (typeof quizResetDay === 'function') quizResetDay(); } catch (er) {}
         try { BuboStorage.removeItem('bubo_shop_earn_hidden'); } catch (er) {}   // подсказка в лавке снова покажется, как новичку
         try { if (typeof coinsSet === 'function') coinsSet(0); } catch (er) {}
-        try { [FIGURE_PREVIEW_KEY, 'bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
+        try { [FIGURE_PREVIEW_KEY, 'bubo_shop_pending', 'bubo_quiz_theme', 'bubo_quiz_lvl', 'bubo_last_prize', 'bubo_quiz_sub', 'bubo_quiz_prog', 'bubo_quiz_day10', 'bubo_quiz_collection', 'bubo_first_game_done', 'bubo_wx'].forEach(k => BuboStorage.removeItem(k)); } catch (er) {}
         applyCityTopics();
-        try { if (typeof quizMenuBadge === 'function') quizMenuBadge(); } catch (er) {}
         try { if (typeof profResetProgress === 'function') profResetProgress(); } catch (er) {}   // уровень совы, навыки, статистика и запас — с нуля
         try { if (typeof quizResetSeen === 'function') quizResetSeen(); } catch (er) {}
         try { rouletteSpins = 0; if (typeof rwUpdateUI === 'function') rwUpdateUI(); } catch (er) {}
@@ -368,13 +366,12 @@
         // окно админки закрываем — сразу регистрация, как при первом запуске
         setTimeout(() => { try { close(); } catch (er) { modal.classList.add('hidden'); } try { if (typeof openAuth === 'function') openAuth('reg'); } catch (er) {} }, 600);
     });
-    // кнопка неактивна, пока сбрасывать нечего: игра как новая (попытки полные, прогресса и вопросов дня нет)
+    // кнопка неактивна, пока сбрасывать нечего: игра как новая (попытки полные, прогресса и вопросов нет)
     function admResetSync() {
         const ab = $('admAttBtn'); if (!ab) return;
         let fresh = false;
         try {
-            const d = typeof quizDay === 'function' ? quizDay() : { ids: [] };
-            fresh = !previewAllFigures() && !route.unlocked && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !d.ids.length && !d.cur && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
+            fresh = !previewAllFigures() && MapKeys.count()===1 && !route.keys.total && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !quizSeen().length && !Object.keys(route.journal).length && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
         } catch (er) {}
         ab.disabled = fresh;
         ab.style.opacity = fresh ? '.4' : ''; ab.style.pointerEvents = fresh ? 'none' : ''; ab.style.filter = fresh ? 'saturate(.4)' : '';
@@ -385,7 +382,7 @@
         const b = e.target.closest('[data-g]'); if (!b || tab !== 'game') return;
         if (BuboStorage.getItem(AUTH) !== '1') return;
         if (b.dataset.g === 'maps') {
-            if (gameActive || tutorialSession || route.unlocked >= CITIES.length - 1) return;
+            if (gameActive || tutorialSession || MapKeys.count()===CITIES.length) return;
             const previous = route.unlocked;
             route.unlocked = CITIES.length - 1;
             const saved = StorageManager.saveLocal();
@@ -418,7 +415,6 @@
             return;
         }
         if (b.dataset.q === 'reset') { quizResetSeen(); renderBody(); }
-        else if (b.dataset.q === 'today') { quizResetDay(); renderBody(); }
     });
     body.addEventListener('click', (e) => {
         const c = e.target.closest('[data-e]'); if (!c || tab !== 'test') return;

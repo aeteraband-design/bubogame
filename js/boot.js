@@ -171,9 +171,7 @@
             function sfx(key, name) {
                 if (SND[key]) return; SND[key] = 1;
                 try { if (typeof AudioFX !== 'undefined' && AudioFX[name]) { if (AudioFX.ctx && AudioFX.ctx.state === 'running') AudioFX[name](); } } catch (e) {}
-                // вибрация — такая же, как у этих событий в игре (браузер пускает её только после первого касания экрана)
-                var HAP = { playFlap: 'flap', playDrunk: 'powerup', playFreeze: 'powerup', playOverEat: 'powerup', playSpeedUpStart: 'powerup', playFreezeEnd: 'hit', playShazamArm: 'powerup', playMaxStaminaChime: 'powerup' };
-                try { if (HAP[name] && typeof Haptics !== 'undefined') Haptics[HAP[name]](); } catch (e) {}
+                // Демонстрация без автоматической вибрации. Отклик даёт нажатие игрока.
             }
             function dismiss() {
                 if (dismissed || !ready) return; dismissed = true; window.__bootIdle = false;
@@ -214,6 +212,9 @@
                     el.remove();
                     oc.width = oc.height = 0;
                     window.__bootDone = null;
+                    if(!tutorialSession && collected.quiz?.unseen && hasWonGame){
+                        AudioFX.setMode('victory');openVictoryModal();
+                    }
                 }, 480);
             }
             el.addEventListener('click', function (e) { e.stopPropagation();
@@ -245,7 +246,7 @@
                     MV.shz = Math.min(1, ct * 1.4);
                     if (ct < 1) { MV.exit = 0; MV.x = -4 * Math.sin(ct * Math.PI); MV.y = 0; MV.rot = 0; MV.wing = -1; MV.charge = ct; }
                     else {
-                        if (!MV.flapped) { MV.flapped = true; try { AudioFX.playShazamLaunch(); } catch (e) {} try { Haptics.powerup(); } catch (e) {} }   // рывок — звук и вибрация запуска ШАЗАМа, как в игре
+                        if (!MV.flapped) { MV.flapped = true; try { AudioFX.playShazamLaunch(); } catch (e) {} }
                         var q = Math.min(1, (now - exitT0 - 600) / 450); MV.exit = q; MV.charge = 0;
                         MV.x = (MV.half + 90) * q * q; MV.y = -6 * q; MV.rot = -0.05; MV.wing = 0;
                     }

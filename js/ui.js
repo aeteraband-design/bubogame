@@ -43,6 +43,8 @@ function armAudioUnlock() {
 armAudioUnlock();
 // Игру свернули / ушли на другую вкладку: музыка затихает, а полёт ставится на паузу (открывается меню)
 function pauseIfHidden() {
+    if(window.FlightQuiz?.frozen){FlightQuiz.suspend();return}
+    if(gameActive&&!tutorialSession)StorageManager.saveLocal();
     if (tutorialSession?.lesson) { tutorialSession.lesson.freeze(); return; }
     let active = false;
     try { active = gameActive; } catch (e) {}
@@ -317,7 +319,8 @@ if (settingsVibeToggle) {
 const startBtn = document.getElementById('startBtn');
 if (startBtn) startBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    startOrResumeFlight();
+    if(!tutorialSession && !route.pending && !route.draw && attempts>0)showFlightGoals('menu');
+    else startOrResumeFlight();
 });
 
 const resetProgressBtn = document.getElementById('resetProgressBtn');
@@ -337,8 +340,8 @@ function openResetConfirm() {
         const total = getTotalCollectedThemes();
         const rows = [];
         if (maxStamina > 100) rows.push(['fa-feather-pointed', '#67E8F9', `Сила: +${Math.round(maxStamina - 100)}% к стартовым 100%`]);
-        if (total > 0) rows.push(['fa-flag-checkered', '#A855F7', `Туры ${completedRounds(collected)}/${ROUND_GOAL} · Вопросы ${collected.question}/${FLIGHT_GOAL}`]);
-        if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Вопросы за день: ${score} шт.`]);
+        if (total > 0) rows.push(['fa-flag-checkered', '#A855F7', `Туры ${completedRounds(collected)}/${ROUND_GOAL} · Знаки ${collected.question}/${FLIGHT_GOAL}`]);
+        if (score > 0) rows.push(['fa-circle-question', '#FE7600', `Знаков за день — ${score}`]);
         list.innerHTML = rows.map(r => `<li><i class="fa-solid ${r[0]}" style="color:${r[1]}"></i><span>${r[2]}</span></li>`).join('');
         list.classList.toggle('hidden', rows.length === 0);
         const intro = document.getElementById('resetLossIntro');
@@ -377,6 +380,12 @@ if (gameOverHomeBtn) gameOverHomeBtn.addEventListener('click', (e) => { e.stopPr
 const gameOverOkBtn = document.getElementById('gameOverOkBtn');
 if (gameOverOkBtn) gameOverOkBtn.addEventListener('click', (e) => { e.stopPropagation(); returnToHome(); });
 
+document.getElementById('gameOverSpinBtn').addEventListener('click',e=>{
+    e.stopPropagation();
+    if(!availableSpins())return;
+    returnToHome();
+    openRoulette({gold:!rouletteSpins});
+});
 initRouletteUI();
 
 function setDynamicFaviconLegacy() {

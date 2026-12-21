@@ -184,9 +184,17 @@ const routeMotion=(()=>{
         ctx.rotate(1.13*dip);
         lakeShape('M-14 -8Q-12 -7 -8 -7C-2 -10 3 -5 5 -11Q9 -12 10 -8L11 -6C14 3 2 4 -6 1Q-11 0 -14 -8Z',chick?'#B99C68':'#89675D',ink);
         lakeShape('M-8 -3Q1 0 7 -5L10 -7Q13 1 4 2L-5 2Z',chick?'#E7BF72':'#BA9181');
+        // Короткое встряхивание крыла идёт из плеча. В кормлении и на повороте крыло прижато.
+        const flap=datePalmMotion.matches?0:Math.pow(Math.max(0,cos((age-3.85)*(chick?1.12:.84))),9)*(1-dip)*(1-turn);
+        if(flap>.01){
+            ctx.save();ctx.translate(3,-6);ctx.rotate(flap*(.52+.39*cos(age*21)));ctx.translate(-3,6);
+        }
         lakeShape('M-12 -7C-8 -6 -4 -10 2 -6Q6 -4 1 -2Q-8 -1 -12 -7',chick?'#725365':'#443952',ink,.65);
         lakeShape('M-10 -6Q-5 -9 1 -6Q-3 -7 -10 -6','#CBAC92');
         if(!chick)lakeShape('M-8 -5L-1 -5L-4 -3L-7 -3Z','#6479AC');
+        if(flap>.01){
+            lakeShape('M-10 -6L-7 -5M-7 -7L-4 -5',null,'#DEB992',.57);ctx.restore();
+        }
         if(!chick){
             lakeShape('M-7 -4Q-4 -5 0 -4M-5 -3L-2 -3',null,'#A594A0',.52);
             lakeShape('M4 -7Q7 -9 6 -11L9 -10Q9 -9 10 -7Q7 -5 4 -7','#CFA88D');
@@ -285,13 +293,13 @@ const routeMotion=(()=>{
                 const v=cycle-.18*j, catchUp=smooth((v-12.55)/1.6);
                 const lag=smooth((v-7.5)/5)-catchUp,rush=sin(PI*catchUp);
                 duck(x-14-19*j+2*sin(time*.78-j)+dip*4-lag*(16+5*j),
-                     435+3*sin(j*2.7+time*.54)+rush*sin(time*14+j),.52+.034*cos(j),time+j,0,true,0,0,rush);
+                     435+3*sin(j*2.7+time*.54)+rush*sin(time*14+j),.52+.034*cos(j),time+j,0,true,0,.7*rush*note(v-13.35),rush);
             }
         }
         lastLakeTime=time;
         const running=!calm&&gameActive&&!waitingFirstTap&&!flightHeld&&!tutorialSession;
-        if(!running||time<prev||time-prev>.5)fishStart=-100;
-        else if(time>prev){
+        if(calm||time<prev||time-prev>.5)fishStart=-100;
+        else if(running&&time>prev){
             const crossed=(period,offset)=>Math.floor((time-offset)/period)>Math.floor((prev-offset)/period);
 
             if(crossed(21,9)&&stormCover<.5){
@@ -300,18 +308,19 @@ const routeMotion=(()=>{
                 fishX=lo+(hi-lo)*(.62+.09*cos(cycle*4));
                 // Не запускаем прыжок за ближней елью.
                 const center=(fishX+fishDirection*16)%1000;
-                if([84,438,893].every(a=>Math.abs(center-a)>68))fishStart=time;
+                if([84,438,893].every(a=>Math.abs(center-a)>68))fishStart=9+21*cycle;
             }
         }
         const age=time-fishStart;
-        if(age>=0&&age<2.1){
-            const duration=.76;
+        if(!calm&&(gameActive||waitingFirstTap)&&age>=0&&age<2.2){
+            const phase=Math.floor(fishStart/21)%3;
+            const duration=[.76,.66,.82][phase],reach=[39,33,43][phase],lift=[84,68,93][phase];
             const x=fishX+span*Math.round(((lo+hi)*.5-fishX)/span),y=459;
             if(age<duration){
                 const v=age/duration;
                 ctx.save();ctx.translate(x,y);ctx.scale(fishDirection,1);
                 ctx.beginPath();ctx.rect(-15,-45,72,45);ctx.clip();
-                ctx.translate(39*v,-84*v*(1-v));ctx.rotate(Math.atan2(84*(2*v-1),39));
+                ctx.translate(reach*v,-lift*v*(1-v));ctx.rotate(Math.atan2(lift*(2*v-1),reach));
                 ctx.scale(1.16,1.16);
                 lakeShape('M-4 -2Q-4 -6 -1 -5L2 -2M-3 2L-1 5L2 2','#667EA1','#131735',.65);
                 ctx.save();ctx.translate(-5,0);ctx.rotate(.36*sin(v*13));
@@ -322,7 +331,7 @@ const routeMotion=(()=>{
                 lakeShape('M-4 0Q1 1 7 0Q2 5 -4 0','#B4CFDF');
                 ctx.fillStyle='#0A1533';ctx.beginPath();ctx.arc(4.8,-.81,.95,0,tau);ctx.fill();ctx.restore();
             }
-            const end=x+fishDirection*39;
+            const end=x+fishDirection*reach;
 
             for(const [u,start] of [[x,0],[end,duration]]){
                 const p=age-start;
@@ -529,12 +538,15 @@ const routeMotion=(()=>{
     }
     const clamp01=v=>Math.min(1,Math.max(0,v));
     function fade(v){v=clamp01(v);return v*v*(3-2*v)}
-    let lastCroak=-Infinity;
+    let lastCroak=-Infinity, croakClock;
     function croak(variant){
         const a=AudioFX;
-        if(!gameActive||waitingFirstTap||flightHeld||tutorialSession||a.isSfxMuted||a.ctx?.state!=='running'||t-lastCroak<10)return;
-        lastCroak=t;
-        const pitch=[228,176,205][variant],now=a.ctx.currentTime;
+        if(!gameActive||waitingFirstTap||flightHeld||isFlightPaused||tutorialSession||a.isSfxMuted||a.ctx?.state!=='running')return;
+        // На другом маршруте и после восстановления время панорамы может пойти назад.
+        const now=a.ctx.currentTime;
+        if(a.ctx===croakClock&&now-lastCroak<10)return;
+        croakClock=a.ctx;lastCroak=now;
+        const pitch=[228,176,205][variant];
         for(let i=0;i<(variant===2?2:1);i++){
             const start=now+i*.21,f=pitch*(1-i*.15);
             for(let j=0;j<6;j++){
@@ -544,7 +556,7 @@ const routeMotion=(()=>{
             }
         }
     }
-    function rockFrog(g,age,puff,variant,catching,arrival=1){
+    function rockFrog(g,age,puff,variant,catching,arrival,t){
         const jump=clamp01(age/.52),arc=4*jump*(1-jump);
         const skin=['#62b957','#48c39b','#90bb56'][variant];
         const landing=fade((arrival-.87)/.13)*(1-fade((arrival-1)/.22));
@@ -574,7 +586,7 @@ const routeMotion=(()=>{
         }
         // Муха летит относительно камня. До касания она не повторяет движение головы.
         const crouch=fade((age+.19)/.19)*(1-fade(jump*5))+.8*landing;
-        const bodyY=1-.21*crouch+.08*sin(3*t)*.3;
+        const bodyY=1-.21*crouch+.024*sin((2.7+.26*variant)*t+2*variant);
         const approach=fade((catching+2.35)/3.18);
         const flyX=-68+49*approach+5*sin(catching*4.6)*(1-.55*approach);
         const flyY=-20+4*sin(5.2*catching)+1.4*cos(8*catching)+7*approach;
@@ -635,7 +647,7 @@ const routeMotion=(()=>{
             oval(0,-8+mouth*1.5,3.8,mouth,'#df647d');
         }else paint('M-6 -9Q0 -6 6 -9',null,ink,.86);
         const tracking=fade((catching+2.23)/.46)*(1-fade((catching-.96)/.36));
-        const open=Math.max(tracking,fade(Math.abs((t+.6)%3.6-.3)*7));
+        const open=Math.max(tracking,fade(Math.abs((t+.6+variant*.83)%3.6-.3)*7));
         const gaze=-1.07*tracking+(1-tracking)*1.04*sin(t*1.6+variant*2);
         const lookY=-.65*tracking+(1-tracking)*.54*cos(t*1.94);
         if(catching>.72 && catching<1.10){
@@ -723,7 +735,7 @@ const routeMotion=(()=>{
         if(!gape)shape('M-41 -2L-40 1L-39 -2ZM-30 -1L-29 1L-28 -1Z','#c7c78c');
         // Одна слезинка после промаха. Координаты привязаны к глазу.
         if(miss>0&&miss<.95){
-            const slide=fade((miss-.18)/.77),size=fade(miss/.24);
+            const slide=fade((miss-.18)/.77),size=fade(miss/.24)*(1-fade((miss-.81)/.14));
             g.save();g.translate(-20-2*slide,-7.8+10*slide);g.scale(size,size);
             shape('M0 -1Q-3.3 2.8 0 3.2Q3.3 2.8 0 -1Z','#72d9f4','#12354b',.55);
             shape('M-.75 1Q-1.6 2.6 -.35 2.35Z','#eeffff');
@@ -734,7 +746,7 @@ const routeMotion=(()=>{
         shape('M-59 1Q-37 3 -23 2T10 1M-19 4Q0 6 22 3M28 3L49 2M52 2Q58 1 67 2M-44 6L-30 6',null,'#438a9a',1);
         g.restore()
     }
-    function jungleRiver(){
+    function jungleRiver(t){
         // Один эпизод на всплытие. Смена места происходит под водой.
         const cycle=Math.floor((t+3)/17),age=(t+3)%17;
         const roll=(cycle*7+2)%20;
@@ -742,9 +754,11 @@ const routeMotion=(()=>{
         const pads=[613,765,223,348,888,73];
         const target=pads[cycle%pads.length];
         const snap=cruising&&roll%3===2;
+        // Перед рывком крокодил притормаживает и отводит голову.
+        const brace=snap?fade((age-8.09)/.4)*(1-fade((age-8.49)/.29)):0;
         const lunge=snap?fade((age-8.52)/.54):0;
         const reverse=cruising&&!snap&&cycle%2;
-        const position=target+(reverse?-1:1)*(cruising?201-14*age-25*lunge:128-12*Math.min(age,2));
+        const position=target+(reverse?-1:1)*(cruising?201-14*age+5*brace-25*lunge:128-12*Math.min(age,2));
         const gape=yawning?fade((age-4)/.85)*(1-fade((age-5.45)/.75)):snap?fade((age-8.44)/.36)*(1-fade((age-8.95)/.18)):0;
         // Не начинать моргание во время зевка и броска. Сон наступает после закрытия пасти.
         const alert=yawning ? age>=3.75&&age<6.7 : snap&&age>=8.25&&age<9.35;
@@ -811,7 +825,7 @@ const routeMotion=(()=>{
                         ctx.beginPath();ctx.rect(-80,-70,140,79);ctx.clip();
                         ctx.translate(26*(1-arrival),21*(1-arrival)-108*arrival*(1-arrival));
                         const catchTime=age-3.1-u%3*.45;
-                        rockFrog(ctx,jump,puff,(u+cycle)%3,catchTime,since/.56);
+                        rockFrog(ctx,jump,puff,(u+cycle)%3,catchTime,since/.56,t);
                         ctx.restore();
                     }
                 }
@@ -877,7 +891,7 @@ const routeMotion=(()=>{
                     const x=base+p.x;
                     if(x<lo-110 || x>hi+110)continue;
                     if(id==='desert')drawDatePalm(ctx,x,p,t);
-                    else palmCrown(ctx,x,p.y,p.s,p.flip,t,p.x*.017);
+                    else palmCrown(ctx,x,p.y,p.s,p.flip,datePalmMotion.matches?0:t,p.x*.017);
                 }
             }
         }
@@ -886,7 +900,7 @@ const routeMotion=(()=>{
             ctx.globalAlpha=opacity;
             desertArt.walk(ctx,lo,hi,span,datePalmMotion.matches?0:t,sandStrength());
         }
-        if(id==='jungle')jungleRiver();
+        if(id==='jungle')jungleRiver(datePalmMotion.matches?4.18:t);
         if(id==='forest'){
             for(let b=Math.floor((lo-25)/1000)*1000;b<hi+25;b+=1000){
                 for(const [u,y,k] of [[22,398,.78],[149,396,.58],[351,397,.9],[408,400,.66],[611,395,.85],[836,395,.95],[951,397,.6]]){
@@ -897,5 +911,12 @@ const routeMotion=(()=>{
         if(id==='forest'||id==='jungle')lights(id,span);
         ctx.restore();
     }
-    return {aurora,lagoon,shore,windows};
+    return {aurora,lagoon,shore,windows,
+        releasePictures(){brushes.clear();curtains.length=0},
+        lakeState(){return {lastLakeTime,fishX,fishStart,fishDirection}},
+        restoreLake(o){
+            lastLakeTime=o?.lastLakeTime??-1;fishX=o?.fishX??0;
+            fishStart=o?.fishStart??-100;fishDirection=o?.fishDirection??1;
+        }
+    };
 })();

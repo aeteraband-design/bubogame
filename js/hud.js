@@ -104,10 +104,21 @@ function triggerMaxStaminaUp() {
 // В частности, отложенная награда за уровень может прийти уже в меню.
 function flightHudVisible() {
     return document.getElementById('topHud')?.offsetParent &&
-        !document.querySelector('#profModal:not(.hidden), #quizModal:not(.hidden), #gameOverModal:not(.hidden), #rouletteModal:not(.hidden), #winModal:not(.hidden)');
+        !document.querySelector('#profModal:not(.hidden), #gameOverModal:not(.hidden), #rouletteModal:not(.hidden), #winModal:not(.hidden)');
 }
 const flightCues=[];
-let flightCueTimer;
+let flightCueTimer, activeCue;
+function pauseFlightCues(ending) {
+    clearTimeout(flightCueTimer);
+    flightCueTimer=null;
+    if(ending)flightCues.length=0;
+    else if(activeCue)flightCues.unshift(activeCue);
+    activeCue=null;
+    document.getElementById('flightCue').classList.remove('visible');
+}
+function resumeFlightCues() {
+    if(!flightCueTimer)nextFlightCue();
+}
 function showFlightCue(event) {
     if (!flightHudVisible()) return;
     flightCues.push(event);
@@ -115,9 +126,10 @@ function showFlightCue(event) {
 }
 function nextFlightCue() {
     flightCueTimer=null;
-    if (!flightCues.length) return;
+    if (!flightCues.length || window.FlightQuiz?.frozen) return;
     if (!flightHudVisible()) { flightCues.length=0; return; }
-    const {title,detail,icon,color,paint,duration=2400}=flightCues.shift();
+    activeCue=flightCues.shift();
+    const {title,detail,icon,color,paint,duration=2400}=activeCue;
     const cue=document.getElementById('flightCue');
     const canvas=cue.querySelector('canvas'), symbol=cue.querySelector('i');
     canvas.hidden=!paint;
@@ -129,15 +141,12 @@ function nextFlightCue() {
     cue.querySelector('span').textContent=detail;
     cue.classList.add('visible');
     flightCueTimer=setTimeout(()=>{
-        cue.classList.remove('visible');
+        activeCue=null;cue.classList.remove('visible');
         flightCueTimer=setTimeout(nextFlightCue,240);
     },duration);
 }
 function clearBonusBanners() {
-    clearTimeout(flightCueTimer);
-    flightCueTimer=null;
-    flightCues.length=0;
-    document.getElementById('flightCue').classList.remove('visible');
+    pauseFlightCues(true);
     fxLayer?.querySelectorAll('.coin-pickup').forEach(el=>el.remove());
 }
 
@@ -338,10 +347,11 @@ function buffTxtSet(el, text) {
     if (tm.dataset.v === sp.time) return;
     tm.dataset.v = sp.time;
     const cells = [...tm.children];
-    if (cells.length !== sp.time.length || el.closest('.buff-tag')?.__arrival) { tm.innerHTML = sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join(''); return; }
+    if (goalMotion.matches || cells.length !== sp.time.length || el.closest('.buff-tag')?.__arrival) { tm.innerHTML = sp.time.split('').map(c => `<span class="bt-c"><b>${c}</b></span>`).join(''); return; }
     sp.time.split('').forEach((c, i) => {
         const cell = cells[i], cur = cell.querySelector('b:not(.out)');
         if (cur && cur.textContent === c) return;
+        cell.querySelector('b.out')?.remove();
         const nb = document.createElement('b'); nb.textContent = c; nb.className = 'in';
         if (cur) { cur.className = 'out'; setTimeout(() => { try { cur.remove(); } catch (e) {} }, 300); }
         cell.appendChild(nb);
@@ -897,18 +907,14 @@ function renderCollectionHUD() {
     const n=collected.question;
     document.getElementById('flightCollected').textContent=n;
     syncFlightGoals();
-    document.getElementById('flightTopic').style.setProperty('--flight-progress', (100*flightShare(collected))+'%');
+    FlightRing.paint(1);
     updateDifficultyHUD();
 }
 
 function checkVictoryCondition() {
     if (!gameActive) return;
     if (!tutorialSession && !route.pending && flightComplete(collected) && !hasWonGame) {
-        cityFinish();
-        gameActive = false;
-        waitingFirstTap = false;
-        triggerVictory();
-        return true;
+        return FlightQuiz.finish();
     }
     return false;
 }
@@ -947,7 +953,7 @@ function updateMenuVisibility() {
     const startBtnLabel = document.getElementById('startBtnLabel');
 
     const total = getTotalCollectedThemes();
-    const hasProgress = hasStartedCampaign || score > 0 || total > 0 || attempts < MAX_ATTEMPTS || isFlightPaused;
+    const hasProgress = total > 0 || !!collected.rest || isFlightPaused;
 
     if (startBtnLabel) {
         startBtnLabel.innerText = (attempts <= 0) ? 'ПОПЫТКИ КОНЧИЛИСЬ' : (hasWonGame ? 'НАЧАТЬ НОВЫЙ ПОЛЕТ' : (hasProgress ? 'ПРОДОЛЖИТЬ ПОЛЁТ' : 'НАЧАТЬ ПОЛЕТ'));
@@ -1021,16 +1027,26 @@ function fitFlightToScreen(oldWidth,oldHeight) {
         const top=Math.max(min,Math.min(max,center*k-half));
         const dy=top-pipe.top;
         if (pipe.pickup) shifts.set(pipe.pickup,dy);
+        if (pipe.findCompanion) shifts.set(pipe.findCompanion,dy);
+        if (pipe.exitFind) shifts.set(pipe.exitFind,dy);
         if (owl.x+owl.radius>pipe.x && owl.x-owl.radius<pipe.x+pipe.width) owlShift=dy;
         pipe.x+=dx;
         pipe.top=top;
         pipe.bottom=height-top-pipe.gap;
     }
     owl.x+=dx; owl.y+=owlShift; owl.baseY+=owlShift;
+    if(routeEffects.napping)routeEffects.shiftRest(owlShift);
     for (const item of items) {
-        const dy=shifts.get(item) ?? item.baseY*(k-1);
+        const free=item.frost||item.kick||item.inPaw;
+        const dy=free?item.y*(k-1):shifts.get(item) ?? item.baseY*(k-1);
+        if(item.frost)item.frost.contact+=dy;
         item.x+=dx; item.y+=dy; item.baseY+=dy;
-        if (item.pipeFall) item.pipeFall.y+=dy;
+        if (item.pipeFall) {
+            item.pipeFall.y+=dy;
+            if(Number.isFinite(item.pipeFall.edge))item.pipeFall.edge+=dy;
+        }
+        if(Number.isFinite(item.kick?.home))item.kick.home+=dy;
+        if(item.dent){item.dent.px+=dx;item.dent.py+=dy}
         if (item.centerX!==undefined) { item.centerX+=dx; item.centerY+=dy; }
         for (const point of item.trail || []) { point.x+=dx; point.y+=dy; }
     }
@@ -1055,7 +1071,15 @@ function spawnPipe(startX) {
     const vb = pipeVerticalBounds(gap);
     let topHeight = Number.isFinite(options?.lane)
         ? Math.round(vb.min + (vb.max - vb.min) * Math.max(0, Math.min(1, options.lane)))
-        : vb.min + Math.floor(Math.random() * Math.max(1, vb.max - vb.min + 1));
+        : vb.min + Math.floor(FlightDice.draw('layout') * Math.max(1, vb.max - vb.min + 1));
+    // На высоких экранах сохраняем всю высоту маршрута, ограничивая
+    // резкий перепад между соседями. Размер проёма и взмах не меняются.
+    if(!options&&FlightSupply.lane==='delta'&&pipes.length){
+        const prev=pipes[pipes.length-1],from=prev.top+(prev.gap-gap)/2;
+        const low=Math.max(vb.min,from-90),high=Math.min(vb.max,from+90);
+        const fraction=(topHeight-vb.min)/Math.max(1,vb.max-vb.min);
+        if(high>low)topHeight=Math.round(low+(high-low)*fraction);
+    }
     if (options) {
         const margin = Math.min(19, (height - gap) / 2);
         topHeight = Math.max(margin, Math.min(height - gap - margin, topHeight));
@@ -1070,7 +1094,16 @@ function spawnPipe(startX) {
         passed: false
     };
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
+    routeGates.assignVariant(pipe);
     pipes.push(pipe);
+    if (!options && StarBook.spawn(pipe)) {
+        recordPickup('wardrobeFind');
+        return;
+    }
+    if (!options && pipePickups.followsDrop(pipe)) {
+        pipePickups.spawnTarget(pipe);
+        return;
+    }
     if (!options && pipePickups.quiet()) {
         pipePickups.spawnQuiet(pipe);
         return;
@@ -1083,7 +1116,7 @@ function spawnPipe(startX) {
         const prev=pipes[pipes.length-2];
         const from=prev.top+(prev.gap-gap)/2;
         const range=Math.min(105,(vb.max-vb.min)*.45);
-        const step=range*(.55+Math.random()*.45);
+        const step=range*(.55+FlightDice.draw('layout')*.45);
         let sign=topHeight<from?-1:1;
         if (from+sign*step<vb.min || from+sign*step>vb.max) sign=-sign;
         pipe.top=Math.max(vb.min,Math.min(vb.max,Math.round(from+sign*step)));
@@ -1102,8 +1135,8 @@ function spawnPipe(startX) {
         }
         // После трёх пауз даже бросок обезьянки не заменяет значок.
         if (mustFill && !pipe.pickup) spawnPipeItem(pipe, fillFlightGap() || 'stamina');
-        if (pipe.pickup?.type==='wardrobeFind') markWardrobeFind(pipe.pickup);
-        recordPickup(pipe.pickup?.type || null);
+        if(route.current===4)JungleHands.plan(pipe);
+        recordPickup(pipe.pickup?.type || null,pipe.pickup);
     }
 }
 
@@ -1114,11 +1147,11 @@ const pickupGaps = {
 function needsHealing(){return lives<maxLives}
 const healingItems = ['heart','apple','pizza','burger','hotdog'];
 const riskyItems = ['secret','drink','mocktail','egyptBeer','oasisWine','icecream'];
-const pickupHistory = { recent:[], dry:0, risky:0 };
+const pickupHistory = { recent:[], dry:0, risky:0, withoutHeal:0 };
 // Пиво делит с чаем и водой их прежние места на маршруте.
 function desertDrink(type){
     return route.current===5 && (type==='drink'||type==='mocktail') &&
-        pickupAllowed('egyptBeer') && Math.random()<1/3 ? 'egyptBeer' : type;
+        pickupAllowed('egyptBeer') && FlightDice.draw('gifts')<1/3 ? 'egyptBeer' : type;
 }
 // Перемешиваем только паузы. Вид предмета выбирается позже по состоянию совы.
 const flightGaps = {
@@ -1128,28 +1161,32 @@ const flightGaps = {
         this.plan.length=0;
         this.afterWater=water;
     },
-    next() {
+    next(reserved=false) {
         const recent=pickupHistory.recent;
-        if (this.afterWater) {
+        if (this.afterWater && !reserved) {
             this.afterWater=false;
             return false;
         }
         if (!this.plan.length) {
-            const n=12+Math.floor(Math.random()*12);
-            const blanks=Math.round(n*.28 + (Math.random()-.5)*2);
+            const n=12+Math.floor(FlightDice.draw('layout')*12);
+            const blanks=Math.round(n*.28 + (FlightDice.draw('layout')-.5)*2);
             for (let i=0;i<n;i++) this.plan.push(i<blanks);
             for (let i=n-1;i>0;i--) {
-                const j=Math.floor(Math.random()*(i+1));
+                const j=Math.floor(FlightDice.draw('layout')*(i+1));
                 [this.plan[i],this.plan[j]]=[this.plan[j],this.plan[i]];
             }
         }
         // Соблюдаем границы серий и на стыке участков, включая события карты.
-        const full=recent.length>=7 && recent.slice(0,7).every(Boolean);
+        // Два соседних места для капли и цели. Если подряд уже шесть
+        // значков, перед такой парой сначала ставим передышку.
+        const pair=crystalPending==='water' && cityPipesActive();
+        const limit=pair?6:7;
+        const full=!reserved && recent.length>=limit && recent.slice(0,limit).every(Boolean);
         const dry=recent.length>=3 && recent.slice(0,3).every(t=>!t);
-        if (full || dry) {
+        if (reserved || full || dry) {
             const i=this.plan.indexOf(full);
-            if (i!==-1) this.plan.splice(i,1);
-            else this.plan.length=0;
+            if(i!==-1)this.plan.splice(i,1);
+            else if(!reserved)this.plan.length=0;
             return full;
         }
         return this.plan.pop();
@@ -1157,13 +1194,14 @@ const flightGaps = {
 };
 function resetPickupHistory() {
     flightGaps.reset();
-    pickupHistory.recent.length = pickupHistory.dry = pickupHistory.risky = 0;
+    pickupHistory.withoutHeal = pickupHistory.recent.length = pickupHistory.dry = pickupHistory.risky = 0;
     lastSpawnedItemType = '';
     pipesSinceIceCream = 0;
     questionClock = relicClock = 0;
 }
 
 function pickupAllowed(type) {
+    if(!FlightSupply.allowed(type))return false;
     if(type==='icecream' && route.current===3 && !forestLife.mushroomDue())return false;
     if ((type==='icecream'||type==='pizza') && routeFood.city()===2) return false;
     if (type === lastSpawnedItemType || shazamBlockedType(type)) return false;
@@ -1173,9 +1211,10 @@ function pickupAllowed(type) {
 }
 
 // Учитываем реальный проём после добавления событий карты, включая пустые.
-function recordPickup(type) {
+function recordPickup(type,item) {
     if(route.current===3 && type==='icecream')forestLife.reserveMushroom();
     const h = pickupHistory;
+    FlightSupply.record();
     h.recent.unshift(type);
     if (h.recent.length > APPLE_GAP) h.recent.pop();
     if (type) {
@@ -1191,7 +1230,11 @@ function recordPickup(type) {
     if (type === 'speedup') lastSpeedSpawnTime = frame;
     if (type === 'slowmo') lastSlowSpawnTime = frame;
     if (type === 'shield') lastShieldSpawnTime = frame;
-    if (type === 'coin') collected.coins[getDifficultyIndex()]++;
+    if (type === 'coin') {
+        const lv=getDifficultyIndex();
+        collected.coins[lv]++;
+        if(item)item.coinOffer=lv;
+    }
     if (type && type === crystalPending) crystalPending = false;
 }
 
@@ -1199,7 +1242,7 @@ const specialKeys=['compress','speedup','slowmo','shield'];
 // Четыре окна за тур. Сначала даём место лечению, вопросам и опасностям карты.
 function coinDue(lv) {
     const n=collected.coins[lv];
-    return n<COINS_PER_ROUND && collected.question-ROUND_ENDS[lv] >= 1+Math.floor(n*(ROUND_ENDS[lv+1]-ROUND_ENDS[lv])/COINS_PER_ROUND)
+    return FLIGHT_GOAL>=70 && !collected.quiz?.practice && n<COINS_PER_ROUND && collected.question-ROUND_ENDS[lv] >= 1+Math.floor(n*(ROUND_ENDS[lv+1]-ROUND_ENDS[lv])/COINS_PER_ROUND)
         && pickupAllowed('coin');
 }
 function availableSpecials(lv) {
@@ -1216,7 +1259,7 @@ function availableSpecials(lv) {
 // Пустынное пиво выбирает desertDrink при создании предмета.
 function energyTreat() {
     const pool=['drink','mocktail','icecream'].filter(pickupAllowed);
-    return pool.length ? pool[Math.floor(Math.random()*pool.length)] : null;
+    return pool.length ? pool[Math.floor(FlightDice.draw('gifts')*pool.length)] : null;
 }
 
 // Сначала разрешаем событию карты занять свободный проём.
@@ -1228,8 +1271,8 @@ function fillFlightGap() {
 
     const lv=getDifficultyIndex();
     if (!specialKeys.includes(lastSpawnedItemType)) {
-        const ready=availableSpecials(lv).filter(s=>s.since>=s.gap && pickupAllowed(s.t) && (s.t!=='shield'||Math.random()<.75));
-        if (ready.length) return ready[Math.floor(Math.random()*ready.length)].t;
+        const ready=availableSpecials(lv).filter(s=>s.since>=s.gap && pickupAllowed(s.t) && (s.t!=='shield'||FlightDice.draw('gifts')<.75));
+        if (ready.length) return ready[Math.floor(FlightDice.draw('gifts')*ready.length)].t;
     }
     const recent=pickupHistory.recent;
     const feather=pickupAllowed('stamina') && !items.some(it=>!it.collected && it.x>owl.x &&
@@ -1240,22 +1283,22 @@ function fillFlightGap() {
     if (canAsk && questionClock>=5.0) return 'question';
     if (feather && stamina<75 && !recent.slice(0,6).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
     const choices=['mocktail','drink','icecream','secret'].filter(pickupAllowed);
-    if (choices.length) return desertDrink(choices[Math.floor(Math.random()*choices.length)]);
+    if (choices.length) return desertDrink(choices[Math.floor(FlightDice.draw('gifts')*choices.length)]);
     if (canAsk) return 'question';
     if (feather) return 'stamina';
     return pickupAllowed('infinite') ? 'infinite' : null;
 }
 
-function rollPipeItemType(empty,feathersOnly=false) {
+function rollPipeItemType(empty,feathersOnly=false,afterDrop=false) {
     const pickLv = arr => arr[Math.min(arr.length-1,lv)];
     const lv = getDifficultyIndex();
     const injured = needsHealing();
     const forest = CITIES[route.current].scene === 'forest';
     const food = routeFood.city() === 3 ? ['pizza','burger'] : ['pizza','burger','hotdog'];
-    const pick = list => list[Math.floor(Math.random()*list.length)];
+    const pick = list => list[Math.floor(FlightDice.draw('gifts')*list.length)];
     function treatment() {
-        if (pickupAllowed('heart') && Math.random() < .25) return 'heart';
-        if (forest && pickupAllowed('apple') && Math.random() < .25) return 'apple';
+        if (pickupAllowed('heart') && FlightDice.draw('gifts') < .25) return 'heart';
+        if (forest && pickupAllowed('apple') && FlightDice.draw('gifts') < .25) return 'apple';
         return pick(food.filter(pickupAllowed)) || (pickupAllowed('heart') ? 'heart' : null);
     }
 
@@ -1264,12 +1307,15 @@ function rollPipeItemType(empty,feathersOnly=false) {
     const seconds=FLIGHT_PIPE_STEP/(60*speed);
     questionClock+=seconds;
     relicClock+=seconds;
+    // Обычная неподвижная цель, без потери гарантированного лечения,
+    // кристалла коллекции или следующего знака при смыве.
+    if(afterDrop) return coinDue(lv)?'coin':energyTreat()||'mocktail';
     if (empty) {
         // Чаще заполняем вторую паузу. После семи значков оставляем передышку.
         const recent=pickupHistory.recent;
         const mandatory=recent.length>=7 && recent.slice(0,7).every(Boolean);
-        if (!mandatory && !feathersOnly && infiniteStaminaTime<=0 && stamina<60 &&
-            Math.random()<(recent[0]===null ? .55 : .25)) return energyTreat();
+        if (!mandatory && !(crystalPending==='water' && recent.length>=6 && recent.slice(0,6).every(Boolean)) && !feathersOnly && infiniteStaminaTime<=0 && stamina<60 &&
+            FlightDice.draw('gifts')<(recent[0]===null ? .55 : .25)) return energyTreat();
         return null;
     }
     const rate = staminaDrainMult() * (60*.0462*(window.skStamMul ? skStamMul() : 1)
@@ -1279,57 +1325,67 @@ function rollPipeItemType(empty,feathersOnly=false) {
     const margin = remaining - approach;
     const pendingFeather = items.some(it=>!it.collected && it.x>owl.x && (it.type==='stamina' || it.type==='infinite'));
     // Окно помощи сужается по турам. Время подлёта пера уже вычтено из margin.
-    const reserve = (2.85 + Math.random()*2 - .16*flightIntensity())*seconds + .4;
-    const need = !pendingFeather && infiniteStaminaTime<=0 && stamina<maxStamina &&
+    const reserve = (2.85 + FlightDice.draw('gifts')*2 - .16*flightIntensity())*seconds + .4;
+    const requested = !pendingFeather && infiniteStaminaTime<=0 && stamina<maxStamina &&
         margin < reserve;
     const limit = lives<=.5 ? 4 : lives<=1.5 ? 8 : lives<=3 ? 13 : 18;
-    const healDue = injured && pickupHistory.dry+1>=limit;
+    const plan=feathersOnly?null:FlightSupply.assist(requested,margin,seconds,rate,limit,pendingFeather);
+    const need=plan?plan.need:requested;
+    const healDue=plan?.repair;
+    if(plan?.first){
+        const heal=FlightSupply.treatment(requested||stamina<40,treatment);
+        if(heal)return heal;
+    }
     if (need) {
         // При почти пустой шкале к моменту встречи чаще попадается волшебное перо.
         const magicChance = margin*rate<=10 ? .34 : .055;
-        if (pickupAllowed('infinite') && Math.random()<magicChance) return 'infinite';
+        if (pickupAllowed('infinite') && FlightDice.draw('gifts')<magicChance) return 'infinite';
         // Под струёй остаются только летящие предметы. В обычном проёме
         // по мере расхода сил всё чаще чередуем перо с местными угощениями.
         if (feathersOnly) return pickupAllowed('stamina') ? 'stamina' : null;
         const variety=.45*Math.max(0,1-stamina/40);
-        if (!pickupAllowed('stamina') || (variety>0 && Math.random()<variety)) {
+        if (!pickupAllowed('stamina') || (variety>0 && FlightDice.draw('gifts')<variety)) {
             const treat=energyTreat();
             if (treat) return treat;
         }
-        return 'stamina';
+        if(!FlightSupply.energy()||pickupAllowed('stamina'))return 'stamina';
     }
     if (feathersOnly) {
         return !pendingFeather && infiniteStaminaTime<=0 && stamina<62 && pickupAllowed('stamina') ? 'stamina' : null;
     }
-    if (healDue) { const heal=treatment(); if (heal) return heal; }
+    if (healDue && !plan.first) { const heal=FlightSupply.treatment(stamina<40,treatment); if (heal) return heal; }
     // На короткой дистанции оставляем время на сам эффект до следующего этапа.
     if (FLIGHT_GOAL<100 && crystalPending && cityPipesActive() && crystalTime<=0 &&
         waterTime<=0 && pickupAllowed(crystalPending)) return crystalPending;
     const goal=flightGoalToken();
-    if (goal) return goal;
+    if (goal==='question') return goal;
+    // Кристалл занимает случайный бонус или свободное место.
+    // Лечение, еда, перья, монеты и назначенные препятствия сохраняют приоритет.
     if (crystalPending && !cityPipesActive()) crystalPending=false;
     if (crystalPending && crystalTime<=0 && waterTime<=0 &&
         stamina>=30 && pickupAllowed(crystalPending)) return crystalPending;
 
     if (!pendingFeather && infiniteStaminaTime<=0 && stamina<60 &&
-        pickupAllowed('stamina') && Math.random() < (stamina<40 ? .4 : .10)) return 'stamina';
+        pickupAllowed('stamina') && FlightDice.draw('gifts') < (stamina<40 ? .4 : .10)) return 'stamina';
     if (coinDue(lv)) return 'coin';
     const specials=availableSpecials(lv);
     if (!specialKeys.includes(lastSpawnedItemType)) {
-        const hit = specials.find(s=>s.since>=s.gap && pickupAllowed(s.t) && Math.random()<s.p);
-        if (hit) return hit.t;
+        const hit = specials.find(s=>s.since>=s.gap && pickupAllowed(s.t) && FlightDice.draw('gifts')<s.p);
+        if (hit) return goal||hit.t;
     }
-    const r = Math.random();
+    const r = FlightDice.draw('gifts');
     let type = null;
     if (r<.024) type='infinite';
     else if (r>=.044 && r<.110 && stamina<80) type='stamina';
     else if (r<.200) type='secret';
-    else if (r<.255 && injured) type=treatment();
+    else if (r<.255 && injured && !(plan?.stock?.hp)) type=FlightSupply.treatment(stamina<40,treatment);
     else if (r>=.89) type=pick(['drink','drink','drink','drink','mocktail','mocktail','mocktail','icecream','icecream','icecream']);
-    if (forest && type==='icecream' && Math.random()<.5) type='honey';
-    if (type && pickupAllowed(type) && !(pendingFeather && ['infinite','stamina'].includes(type))) return type;
-    if (pickupAllowed('icecream') && (pipesSinceIceCream>=44 || Math.random()<pickLv([.075,.075,.068,.058,.043,.028,.02]))) return 'icecream';
-    return null;
+    if (forest && type==='icecream' && FlightDice.draw('gifts')<.5) type='honey';
+    if (type && pickupAllowed(type) && !(pendingFeather && ['infinite','stamina'].includes(type))) {
+        return goal&&type==='secret'?goal:type;
+    }
+    if (pickupAllowed('icecream') && (pipesSinceIceCream>=44 || FlightDice.draw('gifts')<pickLv([.075,.075,.068,.058,.043,.028,.02]))) return 'icecream';
+    return goal;
 }
 
 function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
@@ -1341,15 +1397,16 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
             x: px + 35 + (pipePickups.quiet() ? 49 : 0), y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
-            radius: tokenRadius, type: itemType, isMoving: true, speedX: 1.2, waveAmp: 28, waveSpeed: 0.08, collected: false, floatOffset: Math.random() * Math.PI * 2,
+            radius: tokenRadius, type: itemType, isMoving: true, speedX: 1.2, waveAmp: 28, waveSpeed: 0.08, collected: false, floatOffset: FlightDice.draw('gifts') * Math.PI * 2,
             trail: []
         });
     } else {
         items.push({
             x: px + pipeWidth / 2, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
-            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: Math.random() * Math.PI * 2, coins: coinVal
+            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: FlightDice.draw('gifts') * Math.PI * 2, coins: coinVal
         });
     }
+    if(!tutorialSession&&itemType.startsWith('relic'))GemBook.assign(items.at(-1));
     if (!tutorialSession) pipe.pickup=items[items.length-1];
     else {
         pipe.tutorialItem = items[items.length - 1];
@@ -1388,6 +1445,7 @@ function createTapRipple(clientX, clientY) {
 }
 
 function handleTap(e) {
+    if(sceneUnavailable||window.FlightQuiz?.frozen)return;
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap()) return;
     if (flightHeld) {
         const reading=!document.getElementById('hazardHint').hidden;
@@ -1413,6 +1471,9 @@ function handleTap(e) {
         const tapMsg = document.getElementById('tapToStartMsg');
         if (tapMsg) tapMsg.classList.add('hidden');
         
+        // Первый тап после меню возвращает тот же кадр с той же скоростью.
+        // Купленное «на старт» срабатывает на следующем новом вылете.
+        if(!tutorialSession&&FlightWorld.takeOff())return;
         if (pipes.length === 0) spawnInitialPipes();
         if (typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
 
@@ -1422,7 +1483,6 @@ function handleTap(e) {
     if (!gameActive) return;
     if (routeEffects.wake(e) || routeEffects.chip(e)) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
-    if (typeof quizActive === 'function' && quizActive() && QZ.phase === 'read') return;   // в другом мире пока читаешь вопрос — сова парит сама
     if (!routeFauna.tug()) owl.flap();
 }
 
@@ -1431,7 +1491,7 @@ window.addEventListener('keydown', (e) => {
         if (goalsDialog.open || container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
         if (flightHeld && e.repeat) return;
         if (e.code === 'Space' && e.target.closest?.(tutorialSession ? 'button' : '#startBtn, #rulesTutorialBtn')) return;
-        e.preventDefault(); if (!e.repeat || (!routeEffects.napping && !routeEffects.locked() && !routeFauna.held())) handleTap({});
+        e.preventDefault(); if (!e.repeat || (!routeEffects.napping && !routeEffects.locked() && !routeFauna.held())) handleTap({keyboard:true});
     }
 });
 

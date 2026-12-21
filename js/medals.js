@@ -1,9 +1,10 @@
-// Постоянные достижения. Отдельно от выплат и ежедневных испытаний.
+// Только достижения. Номера нового списка не совпадают со старыми.
 const medals = (() => {
-    const key = 'bubo_medals_v1';
-    const targets = {3:100,4:500,5:6,6:4,7:24,8:24,9:50,10:100,13:50,17:6,18:100,
-        20:25,23:20,27:5,30:10,31:10,33:10,35:20,39:50,48:100,50:24};
-    const dishes = [
+    const key='bubo_medals_v2', legacyKey='bubo_medals_v1';
+    const targets={2:10,3:3,4:6,5:20,6:100,7:100,8:40,9:5,10:15,11:5,12:50,13:50,14:2,
+        15:2000,16:75,17:2,18:24,19:10,20:10,22:6,23:2,24:10,26:10,27:100,28:100,29:100,
+        30:10,31:50,32:10,33:3,34:750,35:750,37:24,38:24,39:8,40:99,42:100};
+    const dishes=[
         ['pizza','burger','hotdog','icecream','drink','mocktail'],
         ['pop','donut','candy','shake','lemon','volt'],
         ['steak','bun','wine','cocoa','fish','gold'],
@@ -11,142 +12,149 @@ const medals = (() => {
         ['banana','pine','mango','punch','coco','orchid'],
         ['dates','bread','fig','mint','water','pear','egyptBeer','oasisWine']
     ];
-    function read() {
-        const s = pfLoad(key,null);
-        return {got:s?.got || {}, counts:s?.counts || {}, food:s?.food || {}};
-    }
-    function commit(s, ids, silent=false) {
-        const fresh = ids.filter(n => !s.got[n]);
-        for (const n of fresh) s.got[n] = Date.now();
-        try { BuboStorage.setItem(key,JSON.stringify(s)); } catch { return; }
-        if (!silent) for (const n of fresh) enqueue(n);
-    }
-    function add(n, count) {
-        if (tutorialSession) return;
-        const s=read();
-        if (s.got[n]) return;
-        const next = count ?? (s.counts[n] || 0)+1;
-        s.counts[n] = Math.min(next,targets[n] || 1);
-        commit(s,next >= (targets[n] || 1) ? [n] : []);
-    }
-    // Для старых профилей учитываем только сохранившиеся факты.
-    function sync(silent=false) {
-        if (tutorialSession || !pfGet()) return;
-        const s=read(), before=JSON.stringify(s.counts);
-        const flights=FLIGHT_TOPICS.map(id=>route.flights[id]);
-        const won=f=>f.wins>0 || f.best>0;
-        const done=flights.filter(won).length;
-        const cities=CITIES.map(c=>c.topics.filter(id=>won(route.flights[id])).length);
-        const unlocked=cities.reduce((v,n,i)=>n?Math.min(i+2,CITIES.length):v,1);
-        const values={
-            1:Number(done>0 || flights.some(f=>roundAt(Math.max(f.question,f.points?.peak||0))>0)),
-            2:Number(done>0 || PS.wins>0), 3:PS.q, 4:PS.q, 5:unlocked, 6:Math.max(...cities),
-            7:done,8:flights.filter(f=>f.best===3).length,48:PS.qzOk,
-            50:flights.filter(f=>relicCount(f)===CRYSTAL_GOAL).length
-        };
-        const ids=[];
-        for (const [id,value] of Object.entries(values)) {
-            const n=+id, target=targets[n]||1;
-            s.counts[n]=Math.min(target,Math.max(s.counts[n]||0,value||0));
-            if (s.counts[n]===target && !s.got[n]) ids.push(n);
+    const eligible=()=>!tutorialSession && !BuboStorage.stopped &&
+        !(gameActive && (FLIGHT_GOAL<70 || collected?.quiz?.practice));
+    function read(currentAnswer){
+        const data=pfLoad(key,null);
+        if(data)return data;
+        // Архив v1 остаётся на месте. Переносим только подтверждённые факты,
+        // в том числе первый случай, когда раньше не требовалось повторений.
+        const old=pfLoad(legacyKey,{}), got={}, counts={};
+        const mapping={1:[1,1],4:[15,500],6:[32,4],7:[18,24],8:[37,24],10:[28,100],
+            13:[29,50],17:[4,6],18:[16,100],27:[11,5],31:[24,10],32:[36,1],
+            36:[21,1],39:[13,50],41:[25,1],42:[14,1],47:[30,1],48:[6,100],50:[38,24]};
+        for(const [prev,[id,limit]] of Object.entries(mapping)){
+            const target=targets[id]||1, value=old.got?.[prev]?limit:old.counts?.[prev]||0;
+            if(value)counts[id]=Math.min(target,value);
+            if(value>=target&&old.got?.[prev])got[id]=old.got[prev];
         }
-        if (ids.length || before!==JSON.stringify(s.counts)) commit(s,ids,silent);
+        // Сохранившийся журнал позволяет восстановить лучшую серию ответов.
+        let streak=0, best=0;
+        for(const row of Object.values(route.journal||{}).filter(x=>x.result&&!x.practice&&x.result!==currentAnswer).sort((a,b)=>a.answered-b.answered)){
+            streak=row.result.ok?streak+1:0;best=Math.max(streak,best);
+        }
+        counts[10]=Math.min(15,best);
+        counts[34]=Math.min(750,FLIGHT_TOPICS.reduce((n,id)=>n+GemBook.count(id),0));
+        return {got,counts,food:old.food||{},streak};
+    }
+    const tasted=s=>dishes.filter((menu,i)=>menu.filter(food=>s.food[i]?.includes(food)).length>=5).length;
+    function commit(s,values,silent=false){
+        const fresh=[];
+        for(const [id,count] of Object.entries(values)){
+            const target=targets[id]||1;
+            const value=Math.min(target,Math.max(s.counts[id]||0,count||0));
+            if(value)s.counts[id]=value;
+            if(value>=target&&!s.got[id]){s.got[id]=Date.now();fresh.push(+id)}
+        }
+        const data=JSON.stringify(s);
+        if(BuboStorage.getItem(key)!==data)BuboStorage.setItem(key,data);
+        if(!silent && fresh.length)enqueue(...fresh);
         return s;
     }
-
-    // Попытка общая для карт. Смена темы завершает вылет, пауза сохраняет его.
-    const topic = () => topicFlight().medalRun ??= {};
-    const run = () => route.medalAttempt ??= {};
-    const flight = () => topic().flight ??= {};
-    function endFlight() {
-        if (!tutorialSession && topicFlight()?.medalRun) delete topicFlight().medalRun.flight;
-    }
-    function group(n,bit,all,perFlight=false) {
-        if (tutorialSession) return;
-        const r=perFlight?flight():topic();
-        r[n]=(r[n]||0)|bit;
-        if (r[n]===all) add(n);
-    }
-    function meal(it) {
-        if (tutorialSession) return;
-        const map=route.current, id=routeFood.get(it.type)?.id || it.type;
-        if (id==='burger' && !map) add(10);
-        if (!map && ['pizza','burger','hotdog'].includes(id))
-            group(11,{pizza:1,burger:2,hotdog:4}[id],7,true);
-        if (id==='icecream') add(18);
-        if (id==='pear') add(39);
-        if (id==='banana' && it.thrown) { add(35);group(36,1,3,true); }
-        if (!dishes[map].includes(id)) return;
-        const s=read(), list=s.food[map]??=[];
-        if (list.includes(id)) return;
-        list.push(id);
-        const total=dishes.filter((menu,i)=>menu.every(food=>s.food[i]?.includes(food))).length;
-        s.counts[17]=total;
-        commit(s,total===6?[51,17]:total?[51]:[]);
-    }
-    function effect(id) {
-        if (id===1) add(23);
-        if (id===4) add(30);
-        if (id===5) {add(37); if (drunkTime>0) add(40);}
-    }
-    function drink() {
-        if (tutorialSession) return;
-        add(12);
-        if (overeatTime>0) add(15);
-        if (routeEffects.active()===5) add(40);
-    }
-    function eat() {
-        if (tutorialSession) return;
-        flight().gaps=0;
-        add(9);
-        if (drunkTime>0) add(15);
-    }
-    function gate(p) {
-        if (tutorialSession || overeatTime<=0) return;
-        const r=flight();
-        r.gaps=p.touched?0:(r.gaps||0)+1;
-        if (r.gaps===5) add(16,5);
-    }
-    function health() {
-        if (tutorialSession || !lives || !route?.flights || hasWonGame) return;
-        const r=run();
-        if (lives===.5) r.half=true;
-        else {
-            r.chain=0;
-            if (r.half && lives>=maxLives) {r.half=false;add(42);}
+    function crystal(){
+        // В первом снимке коллекции уже есть только что полученный кристалл.
+        const known=!!BuboStorage.getItem(key);
+        if(known)add(34);
+        else if(eligible()){
+            const s=read();commit(s,{34:s.counts[34]});
         }
     }
-    function damage(lost) {
-        if (tutorialSession) return;
-        if (lost) {
-            delete route.medalAttempt;
-            endFlight();
-        } else {
-            const f=flight();
-            f.gaps=0;
-            if (drunkTime>0) f.drunkDamage=true;
+    function add(id,amount=1){
+        if(!eligible())return;
+        const s=read();
+        if(!s.got[id])commit(s,{[id]:(s.counts[id]||0)+amount});
+    }
+    function skills(){
+        const ranks=PF_SK.map(x=>skRank(x.k));
+        return {19:Math.max(...ranks),39:ranks.filter(n=>n>=10).length,40:PG.lvl};
+    }
+    function sync(silent=false){
+        if(!eligible()||!pfGet())return;
+        const s=read(), topics=PairBook.topics(), subjects=topics.filter(id=>id!=='all');
+        const maps=CITIES.map((_,i)=>topics.map(id=>PairBook.get(i,id,false)).filter(Boolean));
+        const won=f=>f&&(f.wins>0||f.best>0);
+        const cities=maps.map(fs=>fs.filter(won).length);
+        const wins=maps.map(fs=>fs.reduce((total,f)=>total+(f.wins||0),0));
+        const results=id=>[route.flights[id],...CITIES.map((_,i)=>PairBook.get(i,id,false))];
+        const done=subjects.filter(id=>results(id).some(won)).length;
+        const stars=subjects.filter(id=>results(id).some(f=>f?.best===3)).length;
+        const daily=pfAwards.record();
+        return commit(s,{
+            1:Number(done>0 || PS.wins>0 || maps.some(fs=>fs.some(f=>won(f)||(!f.quiz?.practice&&FLIGHT_GOAL>=70&&roundAt(Math.max(f.question,f.points?.peak||0))>0)))),
+            2:PS.qzOk,3:cities.filter(Boolean).length,4:tasted(s),6:PS.qzOk,15:PS.q,18:done,
+            22:wins.filter(n=>n>=5).length,32:Math.max(...cities),35:PS.qzOk,37:stars,
+            38:subjects.filter(id=>GemBook.full(id)).length,41:Number(!!daily.triple),42:daily.total,
+            ...skills()
+        },silent);
+    }
+    function meal(it){
+        if(!eligible())return;
+        const map=route.current, id=routeFood.get(it.type)?.id||it.type;
+        if(!dishes[map]?.includes(id))return;
+        if(id==='banana' && it.thrown)combo(1);
+        const s=read(),foods=s.food[map]??=[], foodId=({burger:28,pear:13,icecream:16,fish:20,gold:20})[id];
+        if(foods.includes(id)&&(!foodId||s.got[foodId]))return;
+        if(!foods.includes(id))foods.push(id);
+        const values={4:tasted(s)};
+        if(foodId)values[foodId]=(s.counts[foodId]||0)+1;
+        commit(s,values);
+    }
+    // Вылет сохраняется при паузе, но заканчивается при смене темы или потере попытки.
+    function combo(bit){
+        if(!eligible())return;
+        const r=topicFlight().medalRun??={};
+        r.bananaStone=(r.bananaStone||0)|bit;
+        if(r.bananaStone===3)add(21);
+    }
+    function endFlight(){
+        if(!tutorialSession && topicFlight()?.medalRun)delete topicFlight().medalRun.bananaStone;
+    }
+    function health(){
+        if(!eligible()||!lives||!route?.flights||hasWonGame)return;
+        if(lives===.5)(route.medalAttempt??={}).half=true;
+        else if(route.medalAttempt?.half && lives>=maxLives){
+            delete route.medalAttempt.half;add(14);
         }
     }
-    function question(secret) {
-        if (tutorialSession) return;
-        const r=run();
-        r.chain=lives===.5?(r.chain||0)+1:0;
-        if (r.chain===10) add(43,10);
-        if (secret && collected.question===FLIGHT_GOAL) add(46);
-        if (collected.question===ROUND_ENDS[1]) add(1);
-        if (PS.q>=100) add(3,PS.q);
-        if (PS.q>=500) add(4,PS.q);
+    function damage(lost){
+        if(!tutorialSession&&lost){delete route.medalAttempt;endFlight()}
     }
-    function finish(f) {
-        if (lives===.5) add(41);
-        if (f.run===3 && !f.points.damaged) add(44);
+    function question(){
+        if(!eligible())return;
+        if(collected.question===ROUND_ENDS[1]||PS.q===2000)commit(read(),{
+            1:Number(collected.question>=ROUND_ENDS[1]),15:PS.q
+        });
+    }
+    function answer(q,ok){
+        if(!eligible())return;
+        const s=read(q.answers?.at(-1));
+        s.streak=ok?Math.min(15,s.streak+1):0;
+        const values={2:PS.qzOk,6:PS.qzOk,10:s.streak,35:PS.qzOk};
+        if(q.blitzAsked===5 && q.blitzRight===5 && q.blitz?.size===5 && !q.perfectCounted){
+            q.perfectCounted=true;
+            values[30]=(s.counts[30]||0)+1;
+        }
+        commit(s,values);
+    }
+    function finish(f,result){
+        if(!eligible() || f.quiz.medalsCounted)return;
+        f.quiz.medalsCounted=true;
+        const s=read(), q=f.quiz, values={25:Number(lives===.5)};
+        const more=(id,n=1)=>values[id]=(s.counts[id]||0)+n;
+        if(result.stars===3 && result.noLoss && q.blitz?.size===5 && q.blitzAsked===5 && q.blitzRight===5)more(17);
+        if(f.points.clean>=80)more(26);
+        more(27,result.stars);
+        if(result.total>=7000)more(31);
+        if(q.asked>=5 && q.right===q.asked)more(33);
+        commit(s,values);
         sync();
     }
-    function answer(d,ok,remaining) {
-        if (tutorialSession || !ok) return;
-        if (remaining>0 && remaining<=1000) add(49);
-        if (qzBatchDone(d) && d.res.slice(d.start).every(Boolean)) add(47);
-        if (PS.qzOk>=100) add(48,PS.qzOk);
+    function bonus(label){
+        const n=({cool:5,energy:8,pipes:9,narrow:12})[label];
+        if(n)add(n);
+    }
+    function daily(total,triple){
+        if(eligible())commit(read(),{41:Number(triple),42:total});
     }
     let serial=0;
     function art(b) {
@@ -155,9 +163,9 @@ const medals = (() => {
             .replace('<svg ','<svg aria-hidden="true" ');
     }
     const glue=s=>s.replace(/(^|\s)(на|по|с|из|и|в|от|во|к|без|за|у|до|\d+) /gi,'$1$2 ');
-    function list() {
-        const s=sync(true)||read();
-        const cards=medalArt.map(b=>{
+    function list(ids=null) {
+        const s=ids?read():sync(true)||read();
+        const cards=medalArt.filter(b=>!ids||ids.includes(b.number)).map(b=>{
             const n=b.number, done=!!s.got[n], target=targets[n];
             const value=done?target:Math.min(target,s.counts[n]||0);
             const meter=target?'<div class="meter"><span style="--pct:'+100*value/target+'%"></span>'+value+' / '+target+'</div>':'';
@@ -165,6 +173,7 @@ const medals = (() => {
                 '<div><strong>'+glue(b.name)+'</strong>'+glue(b.goal)+meter+'</div>'+
                 (done?'<i class="fa-solid fa-check" aria-label="Открыто"></i>':'')+'</div>';
         });
+        if(ids)return cards.join('');
         return '<div class="goals-heading">Открыто<b>'+medalArt.filter(b=>s.got[b.number]).length+' из '+cards.length+'</b></div>'+cards.join('');
     }
     function scroll(win, on) {
@@ -201,10 +210,8 @@ const medals = (() => {
     }
 
     // Собственная очередь не сбрасывается при очистке подсказок в конце полёта.
-    // Для еды и льда берём цвет самого предмета, для остальных — светлую грань значка.
-    const titleTints={15:'#ffdb79',27:'#81d5ff',30:'#c49aff',35:'#ffe06e'};
     const queue=[];
-    let cue, timer, observer;
+    let cue,timer,observer,active,scheduled=false;
     function fitTitle(title, name) {
         const block=title.parentElement;
         block.style.removeProperty('width');
@@ -235,48 +242,96 @@ const medals = (() => {
         const rect=host.getBoundingClientRect();
         const panel=anchor.getBoundingClientRect();
         if (rect.height && panel.height) {
-            cue.style.bottom=((rect.bottom-panel.top)*host.offsetHeight/rect.height+12)+'px';
+            const scale=rect.height/host.offsetHeight;
+            cue.style.bottom=((rect.bottom-panel.top)/scale+12)+'px';
+            if(anchor.id==='bottomHud'){
+                const size=cue.getBoundingClientRect().height;
+                // Панель масштабируется отдельно. У длинной подписи две строки.
+                const gap=(size+12*scale)*anchor.offsetHeight/panel.height+9;
+                anchor.style.setProperty('--award-space',Math.ceil(gap)+'px');
+            }
         } else cue.style.removeProperty('bottom');
     }
     function show(){
-        // Следующее уведомление не должно закрывать варианты нового вопроса.
-        if (cue || !queue.length || qzLocksBack()) return;
-        const b=medalArt[queue.shift()-1];
+        if(cue||!queue.length||window.FlightQuiz?.frozen||BuboStorage.stopped||
+            document.querySelector('#winModal:not(.hidden),#rouletteModal:not(.hidden),#cityModal:not(.hidden),#profModal:not(.hidden),#gameOverModal:not(.hidden),dialog[open]'))return;
+        const batch=queue.splice(0), ids=[...new Set(batch.flatMap(x=>x.ids))];
+        const coins=batch.reduce((n,x)=>n+x.coins,0), titles=batch.flatMap(x=>x.titles);
+        const present=batch.find(x=>x.present)?.present||'';
+        const b=ids.length?medalArt.find(x=>x.number===ids[0]):null;
+        const money='+'+coins+' '+ruPlural(coins,['монета','монеты','монет']);
+        const spare=present==='attempt';
+        const name=b?.name||(spare?'+1 запасная попытка':titles.length>1?'Выполнено заданий · '+titles.length:titles[0]||money);
+        let caption=ids.length>1?'Новых достижений · '+ids.length:b?'Достижение открыто!':
+            present&&!titles.length?'Подарок за полёты':titles.length>1?'Испытания выполнены!':'Испытание выполнено!';
+        if(coins&&(titles.length||b))caption=b||present?'За '+(present?'день':'испытания')+' · '+money:caption+'  '+money;
+        if(ids.length>1&&coins)caption=ids.length+' '+ruPlural(ids.length,['медаль','медали','медалей'])+' · За задания '+money;
+        if(spare&&b)caption+=' · +1 попытка';
+        active={ids,coins,titles,present};
         cue=document.createElement('div');
-        cue.className='medal-cue';
+        cue.className='medal-cue';cue.dataset.number=b?.number||'daily';
         cue.setAttribute('role','status');
-        cue.style.setProperty('--medal-accent',b.color);
-        cue.style.setProperty('--medal-title',titleTints[b.number] || b.color);
-        cue.innerHTML=art(b)+'<div><span>Достижение открыто!</span><strong></strong></div>';
+        cue.style.setProperty('--medal-accent',b?.color||'#66efd3');
+        cue.style.setProperty('--medal-title',b?.color||'#ffda73');
+        cue.innerHTML=(b?art(b):'<i class="daily-burst fa-solid '+(present?'fa-gift':'fa-calendar-check')+'"></i>')+'<div><span></span><strong></strong></div>';
+        cue.querySelector('span').textContent=caption;
         const host=document.getElementById('gameContainer');
         host.append(cue);
         const title=cue.querySelector('strong');
         let width;
         function layout(){
-            if (title.isConnected && width!==host.clientWidth) {
-                width=host.clientWidth;
-                fitTitle(title,b.name);
+            if(title.isConnected && width!==host.clientWidth){
+                width=host.clientWidth;fitTitle(title,name);
             }
             place();
         }
         observer=new ResizeObserver(layout);
-        for (const el of [host,...host.querySelectorAll('#bottomHud,#winWindow,.win-btns')]) observer.observe(el);
+        for(const el of [host,cue,...host.querySelectorAll('#bottomHud,#winWindow,.win-btns')])observer.observe(el);
         layout();
-        try { AudioFX.playLevelUp(); } catch {}
-        timer=setTimeout(()=>{observer?.disconnect();cue.remove();cue=null;show()},3000);
+        try { if(b)AudioFX.playLevelUp();else AudioFX.playStarCollect() } catch {}
+        timer=setTimeout(()=>{observer.disconnect();cue.remove();cue=null;active=null;show()},3000);
     }
-    function enqueue(n) {
-        queue.push(n);
-        if (!cue) show();
+    // Одновременные награды собираются после завершения записи, без очереди из пяти плашек.
+    // С начала финишного опроса сохраняем награды вместе с ответами. Так даже
+    // при перезапуске во время Блица они попадут в итоги ровно один раз.
+    function push(event){
+        const q=collected?.quiz;
+        if(q&&(q.finishing||flightComplete(collected)&&(!hasWonGame||q.unseen))&&!q.practice){
+            const r=q.finishPrizes??={ids:[],coins:0};
+            r.ids=[...new Set([...r.ids,...event.ids])];
+            r.coins+=event.coins;
+            if(event.present)r.present=event.present;
+            return;
+        }
+        queue.push(event);
+        if(!scheduled){scheduled=true;queueMicrotask(()=>{scheduled=false;show()})}
+    }
+    function enqueue(...ids){push({ids,coins:0,titles:[]})}
+    function notify(titles,coins,present=''){push({ids:[],coins,titles,present})}
+    function defer(){
+        if(!cue)return;
+        clearTimeout(timer);observer?.disconnect();
+        queue.unshift(active);
+        cue.remove();cue=null;active=null;
+    }
+    function receipt(q){
+        const r=q.finishPrizes;
+        if(!r)return '';
+        const badges=r.ids.map(n=>medalArt.find(b=>b.number===n)).filter(Boolean);
+        const coins=r.coins?'+'+r.coins+' '+ruPlural(r.coins,['монета','монеты','монет']):'';
+        const extra=[r.present==='attempt'?'Запасная попытка':null,coins].filter(Boolean).join(' · ');
+        const symbols=badges.length?badges.slice(0,3).map(art).join(''):'<i class="fa-solid '+(r.present?'fa-gift':'fa-calendar-check')+'"></i>';
+        const label=badges.length===1?'Новое достижение':'Новые достижения · '+badges.length;
+        const daily=extra?(r.present?'За полёты':'За испытания')+' · '+extra:'';
+        const content='<div>'+symbols+'</div><div><strong>'+(badges.length?label:daily)+'</strong>'+
+            (badges.length&&extra?'<span>'+daily+'</span>':'')+'</div>';
+        return badges.length?'<button type="button" class="won-awards" aria-expanded="false" aria-controls="resultsSheet">'+content+
+            '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>':'<div class="won-awards">'+content+'</div>';
     }
     function reset(){
-        clearTimeout(timer);observer?.disconnect();
-        cue?.remove();cue=null;queue.length=0;
-        BuboStorage.removeItem(key);
+        defer();queue.length=0;
+        BuboStorage.removeItem(key);BuboStorage.removeItem(legacyKey);
     }
-    return {endFlight,
-        beginDrink(){flight().drunkDamage=false;},
-        endDrink(){add(13);if (!flight().drunkDamage) add(14);},
-        miss(){if (!tutorialSession) run().chain=0;},add,group,meal,effect,drink,eat,gate,health,damage,question,finish,answer,
-        list,scroll,place,resume:show,reset,sync};
+    return {defer,endFlight,add,crystal,combo,meal,health,damage,question,finish,answer,bonus,daily,notify,
+        list,scroll,place,resume:show,reset,sync,receipt};
 })();

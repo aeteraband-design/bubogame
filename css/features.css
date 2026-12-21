@@ -54,13 +54,13 @@
 /* Конфетти остаётся за результатом и не перекрывает текст и кнопки. */
 #winModal>#winWindow { z-index:1; }
 #vicConfetti { position:absolute; inset:0; overflow:hidden; pointer-events:none; z-index:8; }
-#vicConfetti .wc { position: absolute; top: -24px; display: block; opacity: 0.95; will-change: transform;
+:is(#vicConfetti,.pr-burst) .wc { position: absolute; top: -24px; display: block; opacity: 0.95; will-change: transform;
     animation: wcFall var(--d) linear var(--delay) infinite; }
 @keyframes wcFall {
     0% { transform: translate3d(0, -30px, 0) rotate(0deg) rotateY(0deg); }
     100% { transform: translate3d(var(--dx), calc(100dvh + 60px), 0) rotate(var(--r)) rotateY(720deg); }
 }
-@media (prefers-reduced-motion: reduce) { #vicConfetti .wc { animation-duration: calc(var(--d) * 2); } }
+@media (prefers-reduced-motion: reduce) { :is(#vicConfetti,.pr-burst) .wc { animation-duration: calc(var(--d) * 2); } }
 
 /* ===== Подтверждение «Начать заново» ===== */
 #resetConfirmModal .rc-ico { width: 56px; height: 56px; margin: 0 auto; border-radius: 18px; display: flex; align-items: center; justify-content: center; font-size: 24px; color: #fff;
@@ -290,7 +290,7 @@ html.hud-ll #buffBar .buff-tag { align-self: flex-start !important; }
 
 
 
-#startScreen #openRouletteBtn.rw-menu-btn i, #startScreen #openQuizBtn.rw-menu-btn i, #startScreen #openShopBtn.rw-menu-btn i { font-size: 17px !important; }
+#startScreen #openRouletteBtn.rw-menu-btn i, #startScreen #openShopBtn.rw-menu-btn i { font-size: 17px !important; }
 
 /* ===== Окно правил — в стиле вопросов и лавки ===== */
 #rulesModal { background: rgba(20, 3, 38, 0.25); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
@@ -344,7 +344,6 @@ html.hud-ll #buffBar .buff-tag { align-self: flex-start !important; }
 #rlWin { --xc: #FE7600; } #qzWin { --xc: #38BDF8; } #shWin { --xc: #FFC53D; } #rwWindow { } #settingsModal { } #adminModal { --xc: #FE7600; }
 #settingsModal > .glass-panel, #adminModal .adm-panel { position: relative; }
 
-#startScreen #openQuizBtn.rw-menu-btn i.fa-comments { transform: translateY(.5px); }
 
 /* рулетка: чуть больше воздуха над крутящимся колесом сверху */
 #rouletteModal #rwWindow .rwp-head { padding-top: 12px !important; }
@@ -673,14 +672,12 @@ html #rouletteModal > .glass-panel { max-width: calc(380px * var(--menu-zoom, 1)
 #startScreen .menu-detail { font-size: var(--menu-detail); line-height: 1.25; }
 #startScreen .menu-label, #openRulesBtn, #openSettingsBtn, #resumeLesson { font-size: var(--menu-text); line-height: 1.25; }
 #startScreen .menu-value { font-size: var(--menu-value); line-height: 1.25; }
-#startScreen #openRouletteBtn.rw-menu-btn, #startScreen #openQuizBtn.rw-menu-btn, #startScreen #openShopBtn.rw-menu-btn {
+#startScreen #openRouletteBtn.rw-menu-btn, #startScreen #openShopBtn.rw-menu-btn {
     width: var(--menu-top-size) !important; height: var(--menu-top-size) !important; border-radius: 14px !important;
 }
 #startScreen #openRouletteBtn.rw-menu-btn { right: 14px !important; }
-#startScreen #openQuizBtn.rw-menu-btn { right: calc(22px + var(--menu-top-size)) !important; }
-#startScreen #openShopBtn.rw-menu-btn { right: calc(30px + 2 * var(--menu-top-size)) !important; }
+#startScreen #openShopBtn.rw-menu-btn { right: calc(22px + var(--menu-top-size)) !important; }
 #startScreen #openRouletteBtn.rw-menu-btn i, #startScreen #openShopBtn.rw-menu-btn i { font-size: 18px !important; }
-#startScreen #openQuizBtn.rw-menu-btn i.fa-comments { font-size: 17px !important; }
 #menuCoins { height: var(--menu-top-size) !important; border-radius: 14px !important; gap: 7px !important; padding: 0 12px 0 10px !important; font-size: 15.5px !important; }
 #menuCoins .mc-coin { font-size: 16.5px !important; }
 #menuCoins .mc-tw:nth-of-type(2) { left: 7px !important; top: 3px !important; }

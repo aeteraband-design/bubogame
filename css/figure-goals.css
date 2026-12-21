@@ -9,9 +9,44 @@
         var(--horizon) 76%,color-mix(in srgb,var(--tone) 11%,#030714) 86%)
 }
 #goalsDialog.figure-goals .album-stars{opacity:.9}
+/* У темы в меню своя статистика. В полёте показываем текущие очки и ответы. */
+#goalsDialog.figure-goals .topic-summary{margin:12px 5px 0;display:grid;gap:12px}
+#goalsDialog .topic-summary p{margin:0 auto;width:97%;text-align:center;text-wrap:balance;color:#f5edff;font:650 13px/1.36 Onest,sans-serif}
+#goalsDialog .topic-summary>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:center;padding:12.5px 1px 8.5px;border:1px solid color-mix(in srgb,var(--tone) 28%,transparent);border-radius:15px;background:color-mix(in srgb,var(--tone) 7%,#10091fe6)}
+#goalsDialog .topic-summary>div>div{display:grid;gap:4px;text-align:center;align-content:center}
+#goalsDialog .topic-summary>div>div+div{border-left:1px solid color-mix(in srgb,var(--tone) 20%,transparent)}
+#goalsDialog .topic-summary span{font:740 12px/1.25 Onest,sans-serif;color:var(--panel-ink);display:flex;align-items:center;justify-content:center;gap:5px}
+#goalsDialog .topic-summary i{font-size:12px;color:var(--tone)}
+#goalsDialog .topic-summary b{font:900 19px/1.14 Onest,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+#goalsDialog .topic-summary small{color:var(--panel-ink);font:800 15px/1.1 Onest,sans-serif}
+#goalsDialog.figure-goals[data-view]:has(.topic-summary) .figstage{height:clamp(101px,calc(32dvh - 164px),125px);margin-top:7px}
+#goalsDialog.figure-goals[data-topic=all]:has(.topic-summary) .figstage{height:clamp(104px,calc(55dvh - 345px),133px);background:none}
+#goalsDialog.figure-goals[data-topic=all] .figstage::before{
+    inset:-16px 3%;opacity:1;
+    background:radial-gradient(ellipse closest-side,color-mix(in srgb,var(--tone) 39%,transparent),color-mix(in srgb,var(--tone) 14%,transparent) 48%,transparent 100%)
+}
+#goalsDialog.figure-goals[data-topic=all] .figstage .symbol{font-size:72px}
+#goalsDialog.figure-goals .goal-home{
+    position:relative;z-index:5;flex:none;width:calc(100% - 46px);margin:9px auto 0;
+    display:flex;align-items:center;justify-content:center;gap:8px;min-height:42px;
+    border-radius:15px;cursor:pointer;color:#fff;font:900 11px/1.2 Onest,sans-serif;letter-spacing:.03em
+}
+#goalsDialog.figure-goals .goal-home i{color:#ff831a;font-size:12px}
+#goalsDialog.figure-goals[data-topic=all] .figstage .symbol::after,
+#goalsDialog.figure-goals[data-topic=all] .figstage::after{content:none}
+#goalsDialog.figure-goals[data-view=live] .topic-summary{margin-top:14px}
+#goalsDialog.figure-goals:is([data-view=topic],[data-view=live]):not([data-topic=all]) .star-guide{gap:6px;padding-block:10px;margin-block:12px}
+#goalsDialog.figure-goals:has(.topic-summary) .goal-shirt{margin-top:12px}
+#goalsDialog.figure-goals[data-view=topic]:not([data-topic=all]) .topic-summary{gap:9px;margin-top:10px}
+@media(max-height:710px){
+ #goalsDialog.figure-goals[data-topic=all]:has(.topic-summary) .figstage{height:77px}
+ #goalsDialog.figure-goals[data-topic=all] .figstage .symbol{font-size:54px}
+}
+
 #goalsDialog.figure-goals .goals-kicker{translate:0 6px}
 #goalsDialog.figure-goals.briefing #goalsTitle.collection-title{margin:8.3px auto 13.3px;width:89%}
 #goalsDialog.figure-goals .btn-bubo{z-index:5}
+#goalsDialog.figure-goals .flight-launch>div{translate:0 2px}
 #goalsDialog.figure-goals.album .flight-goals-scroll{
     flex:0 1 auto;padding-bottom:0;overflow:hidden auto;--fade:0px;--clear:0px;--top-fade:0px;
     mask-image:linear-gradient(transparent,black var(--top-fade),black calc(100% - var(--fade)),transparent)

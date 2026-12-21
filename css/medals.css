@@ -30,7 +30,7 @@
     box-shadow:0 0 22px color-mix(in srgb,var(--medal-accent) 34%,transparent),0 4px 10px #0003;
     text-align:left;animation:medalCue 3s ease both
 }
-#gameContainer:has(>.medal-cue) #flightCue.visible{bottom:calc(100% + 94px)}
+#gameContainer:has(>.medal-cue) #flightCue{bottom:calc(100% + var(--award-space,110px))}
 .medal-cue svg{flex:none;width:44px;height:44px;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--medal-accent) 35%,transparent))}
 .medal-cue>div{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;min-width:0}
 .medal-cue strong{

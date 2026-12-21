@@ -36,6 +36,7 @@ function shazamSyncBtn() {
     const sig = SHZ.state;
     if (sig === shzBtnSig && shzBtn) return;   // ничего не поменялось — интерфейс не трогаем (вызывается каждый кадр)
     shzBtnSig = sig;
+    if(document.getElementById('invBar')?.childElementCount&&typeof invRender==='function')invRender();
     const b = shazamBtnEl(); if (!b) return;
     const show = false;   // кнопка пока не используется — ШАЗАМ включается сам
     b.classList.toggle('show', show);
@@ -59,6 +60,7 @@ function shzEvery() { return Math.max(1, (typeof ADMIN_CFG !== 'undefined' && AD
 function shazamOnSpeedup() {
     if (shazamBusy()) { speedBoostTime = 0; return false; }   // во время ШАЗАМа ускорения не считаются
     SHZ.count++;
+    if(!tutorialSession)FlightRing.state().boosts=SHZ.count;
     if (SHZ.count % shzEvery() === 0 && SHZ.state === 'idle') { shazamStart(); return true; }
     return false;
 }

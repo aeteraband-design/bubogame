@@ -1,0 +1,190 @@
+// Банк один на профиль. Бронируется только текущая карточка.
+// Срок ответа абсолютный, счётчик полёта на него не влияет.
+const FlightQuestions=(()=>{
+    const levels=['s','l','m','x'];
+    const conf=FlightRing.config;
+    const plan=()=>conf.blitz===3?['s','m','x']:['s','l','m','m','x'];
+    const prices=()=>conf.blitz===3?(conf.shortBudget?[5,9,15]:[10,16,22]):[5,7,9,12,15];
+    function save(){
+        AnswerLog.changed(route.journal);
+        if(!StorageManager.saveLocal())throw Error('Не удалось записать этап вопроса');
+    }
+    function find(id){return QUIZ_QUESTIONS.find(q=>q.id===id)}
+    function eligible(topic=selectedTopic()){
+        if(!qzBankReady)throw Error('Банк ещё не загружен');
+        const seen=new Set(quizSeen());
+        return QUIZ_QUESTIONS.filter(q=>(topic==='all'||q.theme===topic)&&!seen.has(q.id)&&!route.journal[q.id]);
+    }
+    // Последние вопросы оставляем к финишу без бронирования конкретных ID.
+    // Банк по-прежнему общий. В другой паре игрок может встретить их раньше.
+    const target=size=>size?Math.max(1,size-1):0;
+    function stock(s, topic=selectedTopic()){
+        if(!qzBankReady)return null;
+        const left=eligible(topic).length;
+        const queued=s?.queue?.filter(e=>!e.result&&e.id).length||0;
+        const count=left+queued, cap=plan().length;
+        const keep=conf.reserveFinish!==false;
+        const road=s?.asked||0;
+        const finalOnly=!s?.queue?.length&&(count===0||keep&&(count<=1||road>0&&count<=cap));
+        const needed=keep&&!s?.closed&&!s?.finishing&&!road&&count>1?1:0;
+        const size=s?.blitz?.size??Math.min(cap,count-needed);
+        return {count,finalOnly,size,target:target(size)};
+    }
+    function refresh(s){
+        if(!qzBankReady||s.complete||s.blitz||s.finishing||s.queue.length)return;
+        const info=stock(s);
+        s.empty=info.count===0;
+        s.finalOnly=info.finalOnly;
+        s.noRoad=!s.asked&&info.finalOnly&&(!s.closed||!!s.noRoad);
+    }
+    function mix(a,rand){
+        for(let i=a.length-1;i>0;i--){
+            const j=Math.floor(rand()*(i+1));[a[i],a[j]]=[a[j],a[i]];
+        }
+        return a;
+    }
+    function nextBlitz(s){
+        const i=s.blitzAsked;
+        if(!s.blitz||i>=s.blitz.size)return;
+        const ev={key:s.uid+'/b'+(i+1),tour:ROUND_GOAL,lvl:s.blitz.levels[i],at:FLIGHT_GOAL,
+            blitz:i+1,prize:s.blitz.prices[i],time:s.seconds};
+        s.queue.push(ev);return ev;
+    }
+    function startBlitz(s){
+        if(!s.blitz){
+            const size=Math.min(plan().length,eligible().length);
+            s.blitz={size,levels:plan(),prices:prices(),target:target(size)};
+            if(!size)s.empty=true;
+        }
+        if(!s.queue.length)nextBlitz(s);
+        save();
+    }
+    // Предпочитаем ближайший уровень. При равной дистанции растём, не опускаемся.
+    function reserve(s,ev,failed=new Set()){
+        if(ev.id){
+            const same=find(ev.id);
+            if(!same||route.journal[ev.id]?.key!==ev.key)throw Error('Нужна прежняя карточка');
+            return same;
+        }
+        FlightRing.practice(s);
+        const all=eligible();
+        if(!all.length){
+            s.empty=true;
+            if(ev.blitz){
+                s.blitz.size=s.blitzAsked;s.blitz.target=target(s.blitzAsked);
+            }
+            s.queue.length=0;save();return null;
+        }
+        let pool=all.filter(q=>!failed.has(q.id));
+        if(failed.size>=2&&pool.some(q=>!q.photo))pool=pool.filter(q=>!q.photo);
+        if(!pool.length)throw Error('Нет готовых изображений');
+        const seed=ev.seed??(ev.seed=FlightDice.draw('card')*4294967296>>>0);
+        const rand=cityRng(seed);
+        const wanted=levels.indexOf(ev.lvl);
+        const nearest=levels.slice().sort((a,b)=>Math.abs(levels.indexOf(a)-wanted)-Math.abs(levels.indexOf(b)-wanted)||levels.indexOf(b)-levels.indexOf(a));
+        const order=selectedTopic()==='all'?new Map():null;
+        if(order){
+            let recent=null;
+            for(const a of Object.values(route.journal)){
+                if(a.topic!=='all')continue;
+                order.set(a.theme,Math.max(order.get(a.theme)||0,a.shown||1));
+                if(a.shown&&(!recent||recent.shown<a.shown))recent=a;
+            }
+            if(recent&&pool.some(q=>q.theme!==recent.theme))pool=pool.filter(q=>q.theme!==recent.theme);
+        }
+        const lvl=nearest.find(l=>pool.some(q=>q.lvl===l));
+        let group=pool.filter(q=>q.lvl===lvl);
+        if(order){
+            const least=Math.min(...group.map(q=>order.get(q.theme)||0));
+            group=group.filter(q=>(order.get(q.theme)||0)===least);
+        }
+        const q=group[Math.floor(rand()*group.length)];
+        const level=qzLevel(q.lvl);
+        Object.assign(ev,{id:q.id,order:mix(['A','B','C','D'],rand).join(''),actual:q.lvl,
+            prize:s.practice?0:ev.blitz?ev.prize:level.coins,seconds:level.seconds,phase:'loading'});
+        route.journal[q.id]={key:ev.key,theme:q.theme,topic:selectedTopic(),lvl:q.lvl,wanted:ev.lvl,reserved:Date.now()};
+        save();return q;
+    }
+    async function prepare(s,ev){
+        await qzLoadBank();
+        const failed=new Set();
+        for(;;){
+            const q=reserve(s,ev,failed);
+            if(!q||!q.photo)return q;
+            try{
+                const img=new Image();img.src=q.photo.src;
+                await img.decode();
+                if(!img.naturalWidth)throw Error('Нет фото');
+                return q;
+            }catch(err){
+                // Уже увиденный вопрос при перезагрузке никогда не подменяем.
+                if(ev.deadline){
+                    if(!ev.result&&Date.now()>=ev.deadline)decide(s,ev,-1);
+                    // На уже сыгранной карточке не задерживаем игрока из-за сбоя иллюстрации.
+                    if(ev.result)return {...q,photo:null};
+                    throw err;
+                }
+                if(failed.size>=2)throw err;
+                failed.add(q.id);delete route.journal[q.id];
+                delete ev.id;delete ev.order;delete ev.actual;save();
+            }
+        }
+    }
+    function show(ev,now=Date.now()){
+        if(ev.deadline)return;
+        BuboStorage.transaction(()=>{
+            ev.open=now;
+            ev.ready=now+Math.round(conf.read*1000);
+            ev.deadline=ev.ready+ev.seconds*1000;
+            ev.phase='ask';
+            route.journal[ev.id].shown=now;
+            quizMarkSeen(ev.id);save();
+        });
+    }
+    function decide(s,ev,index,now=Date.now()){
+        if(ev!==s.queue[0]||ev.phase!=='ask'||now<ev.ready||BuboStorage.stopped)return false;
+        const item=route.journal[ev.id],q=find(ev.id);
+        if(!q||!item||item.key!==ev.key||item.result)return false;
+        const timeout=now>=ev.deadline;
+        if(!timeout&&(!Number.isInteger(index)||index<0||index>=4))return false;
+        const ok=!timeout&&ev.order[index]===q.correct;
+        BuboStorage.transaction(()=>{
+            const practice=FlightRing.practice(s);
+            const complete=ev.blitz&&s.blitz.size===s.blitz.levels.length&&s.blitzRight+1===s.blitz.size;
+            const bonus=ok&&!practice&&complete?Math.max(0,conf.perfectBonus|0):0;
+            const coins=ok&&!practice?ev.prize+bonus:0;
+            if(coins)coinsAdd(coins);
+            if(ev.blitz){s.blitzAsked++;if(ok)s.blitzRight++}
+            else{s.asked++;if(ok)s.right++}
+            const xp=practice?0:profOnQuiz(ok,ev.actual,ev.blitz,s);
+            const a={key:ev.key,id:ev.id,blitz:ev.blitz||0,ok,timeout,coins,xp,
+                chosen:timeout?'':ev.order[index],wanted:ev.lvl,actual:ev.actual,tour:ev.tour,ms:Math.min(now,ev.deadline)-ev.ready};
+            if(practice)item.practice=true;
+            if(bonus)a.bonus=bonus;
+            ev.result=a;ev.phase='explain';item.result=a;item.answered=now;
+            s.answers.push(a);
+            if(!practice){medals.answer(s,ok);pfAwards.update();}
+            s.coins+=coins;s.xp+=xp;
+            collected.points.coins+=coins;collected.points.xp+=xp;
+            pfSaveProg();pfStore(PS_KEY,PS);
+            save();
+        });
+        return true;
+    }
+    function advance(s){
+        const ev=s.queue[0];
+        if(!ev?.result||ev.phase!=='explain')return false;
+        s.queue.shift();s.next=s.seconds+conf.minimum;s.wait=0;
+        if(ev.blitz)nextBlitz(s);
+        else refresh(s);
+        return true;
+    }
+    const needed=asked=>Math.ceil(7*asked/10);
+    function marks(f){
+        const s=f.quiz;
+        const normal=s.asked>0?s.right>=needed(s.asked):!!(s.noRoad||s.empty);
+        const blitz=s.blitzAsked?s.blitzAsked===s.blitz?.size&&s.blitzRight>=target(s.blitzAsked):!!s.empty;
+        return {normal,blitz};
+    }
+    return {find,eligible,plan,prices,stock,refresh,save,startBlitz,reserve,prepare,show,decide,advance,marks,needed};
+})();

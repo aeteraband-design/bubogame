@@ -1,4 +1,22 @@
-.glinks{display:flex;gap:10px}.glinks .look-link{flex:1;padding:0 4px;gap:6px;min-width:0}
+#pfWin .qz-top{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:-4px}
+#pfWin .qz-emb2{position:relative;width:106px;height:106px;display:flex;align-items:center;justify-content:center}
+#pfWin .qz-glow{position:absolute;inset:14px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.28),rgba(168,85,247,.12) 55%,transparent 72%);animation:qzPulse 3.2s ease-in-out infinite}
+@property --qzA{syntax:'<angle>';inherits:false;initial-value:0deg}
+#pfWin .qz-ring{position:absolute;inset:6px;border-radius:50%;padding:1.5px;background:conic-gradient(from var(--qzA),rgba(56,189,248,0) 0deg,#7DD3FC 70deg,#C4A1FF 140deg,rgba(168,85,247,0) 200deg,rgba(56,189,248,0) 360deg);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;animation:qzRing 3.6s linear infinite}
+#pfWin .qz-core{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+#pfWin .qz-core i{font-size:44px;background:linear-gradient(110deg,#7DD3FC 0%,#E0F2FE 22%,#7DD3FC 40%,#C4A1FF 60%,#7DD3FC 80%,#E0F2FE 100%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 6px rgba(56,189,248,.45));animation:qzFlow 4.5s linear infinite}
+#pfWin .qz-tw{position:absolute;font-style:normal;font-size:var(--s);color:#E0F2FE;text-shadow:0 0 8px #38BDF8;animation:qzTw 2.4s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes qzRing{to{--qzA:360deg}}
+@keyframes qzFlow{to{background-position:-250% 0}}
+@keyframes qzPulse{0%,100%{opacity:.6;transform:scale(.95)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes qzTw{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:1;transform:scale(1.1)}}
+#pfWin .qz-title2{text-align:center}
+#pfWin .qz-title2 b{display:block;font-weight:900;font-size:22px;letter-spacing:.02em;line-height:1;background:linear-gradient(90deg,#7DD3FC,#E0F2FE 45%,#C4A1FF);-webkit-background-clip:text;background-clip:text;color:transparent}
+#pfWin .pf-foot:has(.glinks){grid-auto-flow:row;gap:10px}
+#pfWin:has(.glinks){scroll-padding-bottom:118px}
+.glinks{display:flex;gap:10px}
+.glinks .look-link i:first-child{width:17px;font-size:14px;line-height:1}
+.glinks .look-link{flex:1;padding:0 4px;gap:6px;min-width:0}
 #pfWin.in-closet:has(.gallery){height:fit-content!important;min-height:0!important}
 #pfWin>.closet.gallery{display:flex;gap:13px;flex:none!important;container-type:inline-size}
 #pfWin #toys.look-link{background:linear-gradient(110deg,#2446d9,#1678f5 35%,#47cbff 50%,#1678f5 65%,#2446d9) 0 0/220% 100%;border-color:#8cefff;animation-name:btnFlow,gemBreath;box-shadow:0 4px 18px #9951ff73}
@@ -23,7 +41,8 @@
 .gallery .folio{display:grid;grid-template-columns:repeat(2,1fr);gap:3.3cqw}
 .gallery .tile{position:relative;display:grid;justify-items:center;align-content:center;overflow:hidden;border-radius:5.2cqw;isolation:isolate;border:1px solid color-mix(in srgb,var(--t) 58%,transparent);background:radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--t) 37%,#1d1036),transparent 68%),linear-gradient(160deg,color-mix(in srgb,var(--t) 16%,#10092b),#0b071c);color:white;padding:3.4cqw 0 3.8cqw;gap:2.4cqw;box-shadow:inset 0 1px 0 #ffffff17}
 .gallery .tile .toy{height:44cqw;aspect-ratio:1;position:relative;display:grid;place-items:center}
-.gallery .tile .toy:before{content:'';position:absolute;width:72%;height:7%;bottom:0;background:radial-gradient(ellipse,#08031dee,transparent 70%)}
+.gallery .tile .toy:before{content:'';position:absolute;left:50%;top:94.42%;translate:-50% -50%;width:74%;height:11%;background:radial-gradient(closest-side,#08031dee 54%,transparent)}
+.gallery .tile:is([data-id=art],[data-id=history],[data-id=russian],[data-id=lit]) .toy:before{top:95.42%;height:8.1%}
 .gallery .tile img{height:100%;width:100%;position:absolute;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--t) 22%,transparent))}
 .gallery .tile b{font:850 4.25cqw/1.26 Onest;letter-spacing:-.025em;color:color-mix(in srgb,var(--t) 30%,white)}
 .gallery .sum i{color:#ffd37c}.gallery .sum b{color:white}
@@ -92,5 +111,19 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
 
 .gallery .band canvas,.gallery .band:before{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
 .gallery .band:before{content:"";background:var(--shade);z-index:-1}
-#pfWin #toys .fa-gem{font-size:15px;line-height:1;transform:translateY(.6px);color:#fff;filter:none;text-shadow:none}
+#pfWin #toys .fa-gem{transform:translateY(.45px);color:#fff;filter:none;text-shadow:none}
 @media(prefers-reduced-motion:reduce){#pfWin .gallery .qz-core .fa-gem{animation:none}}
+
+/* До готовности кристалла держим силуэт. Обычная картинка появится только при полном открытии. */
+#pfWin > .gallery:has(.book){margin-inline:-16px}
+#pfWin .gallery .book{margin-inline:0;container-type:inline-size;overflow-x:hidden}
+.gallery .toy canvas.gem-art{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;filter:drop-shadow(.6px -.6px .6px #edfaff) drop-shadow(0 0 7px color-mix(in srgb,var(--t) 45%,transparent))}
+.gallery .toy:has(.gem-art[data-drawn]) img{visibility:hidden}
+.gallery .toy .gem-art:not([data-drawn]){visibility:hidden}
+#pfWin .gallery .tile small,#pfWin .gallery .caption b{display:flex;align-items:center;justify-content:center;gap:6px;line-height:1.28}
+#pfWin .gallery .tile small{font-size:clamp(12px,3.8cqw,14px);font-weight:850;font-variant-numeric:tabular-nums}
+#pfWin .gallery .tile small .fa-circle-check{color:#8bf3ab}
+#pfWin .gallery .caption{width:100%;gap:10px;font-weight:650;text-wrap:balance}
+#pfWin .gallery .caption i{margin:0}
+#pfWin .gallery .caption .gem-track{width:100%;margin:1px 0 2px}
+#pfWin .gallery .go{min-height:max(50px,calc(44px / var(--window-scale,1)))}

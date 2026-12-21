@@ -74,12 +74,10 @@
             pfSet(profile);
             return true;
         }
-        function flightButton() {
+        function canChooseMap() {
             const profile = currentOwner();
-            if (!completed || !profile || profile.tutorialPending || !(attempts > 0) ||
-                document.documentElement.classList.contains('needs-tutorial')) return null;
-            const button = document.getElementById('startBtn');
-            return button && !button.disabled ? button : null;
+            return completed && profile && !profile.tutorialPending && !gameActive &&
+                !BuboStorage.stopped && !route.pending && !route.draw;
         }
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
@@ -96,7 +94,7 @@
             get step() { return step; },
             get hitExplained() { return hitExplained; },
             get exhaustionExplained() { return exhaustionExplained; },
-            get canStartFlight() { return flightFrame === frame && !!flightButton(); },
+            get canStartFlight() { return flightFrame === frame && !!canChooseMap(); },
             checkpoint(nextStep) {
                 if (flightFrame !== frame || completed) return;
                 const next = PF_TUTORIAL_STEPS.indexOf(nextStep);
@@ -143,41 +141,46 @@
             },
             reward: null,
             complete() {
-                if (flightFrame !== frame || completed || step !== 'narrow') return;
-                completed = true;
-                if (editOwner(profile => {
-                    delete profile.tutorialPending;
-                    delete profile.tutorialSkipped;
-                    delete profile.tutorialStep;
-                    delete profile.tutorialStepVersion;
-                    delete profile.tutorialHitExplained;
-                    delete profile.tutorialExhaustionExplained;
-                    return true;
-                })) {
-                    if (initial) {
-                        coinsAdd(PF_XP.tutorialCoins);
-                        pfXpAdd(PF_XP.tutorial);
-                        this.reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins };
-                    }
-                    window.__owlSayNext = { id: 'tutorial-complete', text: 'Теперь можно лететь! Лови знаки вопроса с искрами.' };
+                if (flightFrame !== frame || completed || step !== 'blitz' || BuboStorage.stopped) return false;
+                let reward = null;
+                try {
+                    const ok = BuboStorage.transaction(() => {
+                        if (!editOwner(profile => {
+                            delete profile.tutorialPending;
+                            delete profile.tutorialSkipped;
+                            delete profile.tutorialStep;
+                            delete profile.tutorialStepVersion;
+                            delete profile.tutorialHitExplained;
+                            delete profile.tutorialExhaustionExplained;
+                            return true;
+                        })) return false;
+                        if (initial) {
+                            coinsAdd(PF_XP.tutorialCoins);
+                            pfXpAdd(PF_XP.tutorial);
+                            reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins, key: MapKeys.learn() };
+                            if (!StorageManager.saveLocal()) throw Error('Не удалось сохранить урок');
+                        }
+                        return true;
+                    });
+                    if (!ok) return false;
+                } catch (e) {
+                    if (!BuboStorage.stopped) throw e;
+                    return false;
                 }
+                this.reward = reward;
+                completed = true;
+                updateMenuVisibility();
+                window.__owlSayNext = { id: 'tutorial-complete', text: reward?.key ?
+                    'Ключ у тебя! Открой любую карту и выбери тему.' : 'Теперь можно лететь! Выбери карту и тему.' };
+                return true;
             },
             playFinishSound() {
                 if (flightFrame === frame && completed) AudioFX.playTutorialFinish();
             },
             startFlight() {
-                if (flightFrame !== frame || !flightButton()) return;
-                closeLesson(true);
-                const button = flightButton();
-                if (container.inert || !button) {
-                    AudioFX.setMode('menu', { fade: true });
-                    return;
-                }
-                button.click();
-                if (document.getElementById('startScreen')?.classList.contains('hidden')) {
-                    canvas.tabIndex = -1;
-                    canvas.focus({ preventScroll: true });
-                }
+                if (flightFrame !== frame || !canChooseMap()) return;
+                closeLesson();
+                openCities();
             },
             exit: closeLesson
         };
@@ -241,7 +244,7 @@ function startLesson() {
     const chapters = {
         flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Знак вопроса', drink: 'Коктейль', drunk: 'Опьянение',
         food: 'Еда', overeat: 'Переедание', icecream: 'Мороженое', freeze: 'Замерзание', feather: 'Перо сил',
-        exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы'
+        exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы', blitz: 'Блиц'
     };
     const keys = Object.keys(chapters);
     const units = [
@@ -252,14 +255,14 @@ function startLesson() {
         ['Замерзание','snowflake',['icecream','freeze']],
         ['Запас сил','feather-pointed',['feather','exhaust']],
         ['Навыки','graduation-cap',['skills','practice']],
-        ['Финиш','flag-checkered',['narrow']]
+        ['Финиш','flag-checkered',['narrow','blitz']]
     ];
     const chapter = document.getElementById('lessonChapter');
     const portions = tutorialSession.portions;
     const pickups = {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
         // Сохраняем ключ шага для продолжения начатого урока.
-        music: { itemType:'question', intro:'Лови знак вопроса! Собери ' + FLIGHT_GOAL + ' знаков с искрами за 7 туров. После финиша откроется следующая карта.', retry:'Лови следующий знак вопроса!' },
+        music: { itemType:'question', intro:'Цель полёта — '+FLIGHT_GOAL+' знаков. Лови первый! Когда кольцо внизу заполнится, я остановлюсь для вопроса.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт 0,5 жизни!', retry:'Лови следующий бургер!' },
@@ -271,7 +274,7 @@ function startLesson() {
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
     const lateDialogueGap = 156;
-    const narrowIntro = 'Проёмы сужаются! Пройди три без касаний, и обучение завершится.';
+    const narrowIntro = 'К финишу проходы сужаются. Пролети три подряд без касаний. За флажком — Блиц!';
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
     let exhaustionExplained = tutorialSession.exhaustionExplained, exhaustionDemo = false;
@@ -299,7 +302,8 @@ function startLesson() {
         const reward = final && tutorialSession.reward;
         rewardRow.hidden = !reward;
         if (reward) {
-            const [xp, coins] = rewardRow.querySelectorAll('b');
+            const [xp, coins, key] = rewardRow.querySelectorAll('b');
+            key.parentElement.hidden = !reward.key;
             xp.textContent = '+' + reward.xp + ' опыта';
             coins.textContent = '+' + reward.coins + ' монет';
         }
@@ -324,6 +328,7 @@ function startLesson() {
         chapter.querySelector('span').textContent=(unit+1)+' / '+units.length;
         chapter.style.setProperty('--tone',['#FFB36B','#FF839E','#54E6D1','#FFB36B','#82E6FF','#71ECB4','#D5ACFF','#FFD36A'][unit]);
         overlay.dataset.step = step;
+        if(step!=='music')container.classList.remove('lesson-ring');
     }
 
     function place() {
@@ -334,7 +339,7 @@ function startLesson() {
         const item = pickupPipe()?.tutorialItem;
         const head = y - 25 * scale;
         const hudBottom = document.getElementById('topHud').getBoundingClientRect().bottom - area.top;
-        const footerTop = controls.getBoundingClientRect().top - area.top;
+        const footerTop = (container.classList.contains('lesson-ring')?collection:controls).getBoundingClientRect().top - area.top;
         function fit(rightEdge) {
             fitFlightSpeech(bubbleBody, Math.min(step === 'skills' ? 254 : 230, rightEdge - 16));
             const w = bubbleBody.offsetWidth, h = bubbleBody.offsetHeight;
@@ -422,7 +427,7 @@ function startLesson() {
         prompt.querySelector('.hint-ring')?.remove();
         hazardUnlockAt=0;
         acknowledge?.();
-        if (currentNotice) return;
+        if (currentNotice || mode==='example') return;
         mode = 'ready';
     }
 
@@ -448,12 +453,92 @@ function startLesson() {
         if (step !== 'done') tutorialSession.checkpoint(step);
     }
 
+    // Флажок отмечает третье чистое прохождение. Подбирать его и менять траекторию не нужно.
+    function drawFinishFlag(){
+        if(step!=='narrow'||clean!==2)return;
+        const p=pipes.find(p=>p.tutorialTag?.group===group&&!p.tutorialTag.counted&&!p.tutorialTouched&&p.x+p.width>=owl.x-owl.radius);
+        if(!p||p.x>width+22)return;
+        const clock=reducedMotion.matches?0:frame*.09;
+        const stem=p.x+p.width/2-18,base=p.top+(p.tutorialItem? -51:p.gap/2);
+        ctx.save();
+        ctx.translate(stem,base);
+        const halo=ctx.createRadialGradient(18,0,10,18,0,51);
+        halo.addColorStop(0,'#ffb32673');halo.addColorStop(1,'#ffb32600');
+        ctx.fillStyle=halo;ctx.fillRect(-34,-52,105,104);
+        ctx.lineJoin='round';ctx.lineCap='round';
+        const path=(x,y)=>[x*40,-19+28*y+4*x+Math.sin(x*5-clock)*x*4.4];
+        const patch=(x,y,w,h)=>{
+            ctx.beginPath();ctx.moveTo(...path(x,y));
+            for(let s=1;s<=12;s++)ctx.lineTo(...path(x+w*s/12,y));
+            for(let s=12;s>=0;s--)ctx.lineTo(...path(x+w*s/12,y+h));
+            ctx.closePath();
+        };
+        patch(0,0,1,1);ctx.strokeStyle='#2e1145';ctx.lineWidth=7;ctx.stroke();
+        ctx.strokeStyle='#fff4a8';ctx.lineWidth=3.5;ctx.stroke();
+        ctx.fillStyle='#ffdd5b';ctx.fill();
+        ctx.fillStyle='#501f73';
+        for(let i=0;i<5;i++)for(let j=0;j<4;j++)if((i+j)%2===0){
+            patch(i/5,j/4,1/5,1/4);ctx.fill();
+        }
+        patch(0,0,1,1);const shine=ctx.createLinearGradient(0,0,40,0);
+        shine.addColorStop(0,'#fff5');shine.addColorStop(.38,'#4c13282a');shine.addColorStop(.75,'#feffd744');shine.addColorStop(1,'#8023330a');
+        ctx.fillStyle=shine;ctx.fill();
+        ctx.beginPath();ctx.moveTo(-2,22);ctx.lineTo(-2,-22);
+        ctx.lineWidth=8;ctx.strokeStyle='#361346';ctx.stroke();
+        ctx.lineWidth=4;ctx.strokeStyle='#ffe898';ctx.stroke();
+        ctx.beginPath();ctx.arc(-2,-23,3.8,0,Math.PI*2);ctx.fillStyle='#fff6bb';ctx.fill();
+        drawSparkleStar(45,-18,4,4+Math.sin(clock),1.25,'#fff5ae',.95);
+        drawSparkleStar(22,20,4,3.5-Math.sin(clock),1,'#ffdf69',.9);
+        ctx.restore();
+    }
+    // Два локальных примера без чтения банка. Рамка и кольцо рисуются как в полёте.
+    function showLessonRing(){
+        container.classList.add('lesson-ring');
+        const panel=document.getElementById('flightTopic');
+        panel.style.setProperty('--topic',CATEGORIES.question.color);
+        panel.style.setProperty('--stage',CITIES[0].color);
+        document.getElementById('flightTopicIcon').className='fa-solid fa-graduation-cap';
+        document.getElementById('flightTopicName').textContent='Учебный полёт';
+        document.getElementById('flightCollected').textContent='0';
+        document.getElementById('flightGoal').textContent=FLIGHT_GOAL;
+        updateDifficultyHUD();
+        FlightRing.paint(0,100-FlightRing.config.progress);
+    }
+    function lessonQuestion(){
+        mode='example';
+        hideCue();
+        FlightQuiz.example({
+            lvl:'s',question:'Что вернёт целую жизнь?',
+            options:{A:'Бургер',B:'Перо',C:'Сердце',D:'Коктейль'},correct:'C',
+            why:'Сердце вернёт целую жизнь, бургер — половину. После отсчёта продолжишь с того же места.'
+        },false,()=>{
+            change('drink');
+            ramp=0;lastTime=0;
+            canvas.focus({preventScroll:true});
+            mode='flying';
+        });
+    }
+    function blitzIntro(){
+        const n=FlightQuestions.plan().length;
+        speak('На финише — Блиц. Для третьей звезды нужно '+(n-1)+' из '+n+' верных ответов. Попробуй последний вопрос!',()=>{
+            mode='example';
+            FlightQuiz.example({
+                lvl:'s',question:'За что дают ключи от карт?',
+                options:{A:'За перья',B:'За очки',C:'За сердца',D:'За монеты'},correct:'B',
+                why:'Каждые '+pfFmt(MapKeys.price)+' очков полёта дают ключ. Его можно потратить на любую закрытую карту.'
+            },true,()=>{
+                if(tutorialSession.complete())finishLesson();
+                else tutorialSession.exit();
+            });
+        });
+    }
     function finishLesson() {
         startFlight.hidden = !tutorialSession.canStartFlight;
         change('done');
         showCue('Обучение пройдено!', 'fa-flag-checkered', '#FFD36A', true);
         mode = 'done';
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) vicConfetti(true);
+        overlay.prepend(document.getElementById('vicConfetti'));
+        vicConfetti(true);
         tutorialSession.playFinishSound();
         if (!matchMedia('(pointer: coarse)').matches) (startFlight.hidden ? home : startFlight).focus({ preventScroll: true });
     }
@@ -509,7 +594,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('За новый уровень получишь очки обучения. «Крепкая голова» сокращает опьянение, «Крепкий желудок» — переедание, а «Стойкость» — действие особых угощений.', () => {
+        speak('За новый уровень получишь очки обучения. В профиле за них и монеты можно улучшить щит или научиться тратить меньше сил.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);
@@ -546,13 +631,29 @@ function startLesson() {
 
     function checkPickup(pickup, ahead) {
         if (pickupCaught) {
+            if(step==='music'){
+                FlightRing.paint(dtMult,100);
+                const p=pickupPipe();
+                if(frame>=dialogueAfter&&(!p||p.x+p.width<owl.x-owl.radius-4)){
+                    FlightRing.paint(0,100);
+                    lessonQuestion();
+                }
+                return;
+            }
             if (pickup.timer() <= 0) nextPickupStage();
             return;
         }
         const item = pickupPipe()?.tutorialItem;
         if (!item) return;
         if (item.collected) {
-            if (pickup.timer) {
+            if(step==='music'){
+                pickupCaught=true;
+                dialogueAfter=frame+31;
+                document.getElementById('flightCollected').textContent='1';
+                collected.question=1;
+                updateDifficultyHUD();
+                FlightRing.paint(1,100);
+            } else if (pickup.timer) {
                 pickupCaught = true;
                 // После подбора даём испытать эффект в полёте без второй паузы.
             } else {
@@ -565,6 +666,7 @@ function startLesson() {
         } else if (pickup.intro && !pickupExplained && item.x <= ahead && item.x + item.radius < width &&
                    (frame >= dialogueAfter || item.x <= owl.x + owl.radius + item.radius + 90)) {
             pickupExplained = true;
+            if(step==='music')showLessonRing();
             speak(pickup.intro);
         }
     }
@@ -613,7 +715,7 @@ function startLesson() {
         if (loss && !(staminaLoss && shrinking)) {
             if (staminaLoss) {
                 const text = loss === 'stamina'
-                    ? 'Силы закончились. Я потерял часть здоровья, зато запас сил снова полный. Лови перья по пути.'
+                    ? 'Без сил я теряю сердце. Запас сил снова полный! Лови перья и напитки, чтобы пополнять его в пути.'
                     : 'Силы закончились. Обычно это стоит сердца. Здесь я оставлю тебе последнее и восстановлю запас сил.';
                 if (!exhaustionExplained || step === 'exhaust') speak(text, step === 'exhaust' ? enterSkills : undefined);
                 if (!exhaustionExplained) {
@@ -655,8 +757,8 @@ function startLesson() {
             narrowIntroPending = false;
             speak(narrowIntro);
         } else if (step === 'narrow' && clean >= 3) {
-            tutorialSession.complete();
-            finishLesson();
+            change('blitz');
+            blitzIntro();
         }
     }
 
@@ -679,6 +781,7 @@ function startLesson() {
     }
 
     tutorialSession.lesson = {
+        drawFinishFlag,
         // Один коэффициент для совы, труб, предметов и таймеров. Длительность в реальном времени.
         timeScale(ms) {
             if (braking) {
@@ -778,6 +881,8 @@ function startLesson() {
             speak('Пройди два обычных проёма без касаний.');
         } else if (step === 'narrow') {
             speak(narrowIntro);
+        } else if (step === 'blitz') {
+            blitzIntro();
         } else {
             speak('Продолжим с последнего этапа. Следи за предметом впереди.');
         }

@@ -2,7 +2,8 @@ function updateFlightEffectFactors(dt) {
     const fStep = 0.025 * dt, dStep = 0.02 * dt;
     const fDelta = Math.max(-fStep, Math.min(fStep, (freezeTime > 0 ? 1 : 0) - currentFreezeFactor));
     const oDelta = Math.max(-dStep, Math.min(dStep, (overeatTime > 0 ? 1 : 0) - currentOvereatFactor));
-    const dDelta = Math.max(-dStep, Math.min(dStep, (drunkTime > 0 ? 1 : 0) - currentDrunkFactor));
+    const sway=drunkTime>0||currentDrunkFactor>0?skSway():1;
+    const dDelta = Math.max(-dStep*sway, Math.min(dStep*sway, (drunkTime > 0 ? sway : 0) - currentDrunkFactor));
     currentFreezeFactor += fDelta;
     currentOvereatFactor += oDelta;
     currentDrunkFactor += dDelta;
@@ -13,6 +14,35 @@ function updateFlightEffectFactors(dt) {
         currentOvereatFactor=SHZ.outgoing.food*alpha;
     }
     return !!(fDelta || oDelta || dDelta);
+}
+
+// Показываем изменение шкалы с тем же округлением, что и в HUD.
+function restoreFlightEnergy(it,units,art=routeFood.get(it.type)) {
+    const before=Math.round(stamina);
+    stamina=Math.min(maxStamina,stamina+units);
+    const gain=Math.round(stamina)-before;
+    it.pendingFX={target:gain?'stamina':'other',text:gain?'+'+gain+'% сил':'Силы полные',color:art.color,icon:art.faClass};
+    updateStaminaHUD();
+}
+// Вся анимация настоящей цели идёт через её игровую координату.
+// Обычный полёт, урок, броски, смыв и находки сохраняют свою траекторию.
+function pickupAltitude(it,squeeze,vision){
+    if(it.tutorialStationary)return it.baseY;
+    const flying=it.isMoving,phase=frame*(flying?it.waveSpeed:.07)+it.floatOffset;
+    const base=flying?it.waveAmp:3.5;
+    const sway=currentDrunkFactor;
+    if(!(sway||vision)||tutorialSession||it.findTopic||it.kick||it.pipeFall||it.drift||it.inPaw)
+        return it.baseY+Math.sin(phase)*base;
+    // У каждого предмета своя фаза. Вход и выход зависят от силы эффекта.
+    const delta=vision?vision*(1.55*Math.sin(it.floatOffset*2.7)+.62*Math.sin(frame*.042+it.floatOffset)):0;
+    let amplitude=base+(flying?4*sway+3*vision:11.5*sway+8.5*vision);
+    for(const p of pipes){
+        if(it.x<p.x-it.radius-9||it.x>p.x+p.width+it.radius+9)continue;
+        const space=Math.min(it.baseY-p.top,height-p.bottom-it.baseY)-squeeze-it.radius-6;
+        // Перо может обогнать свой проём. Не переносим его в центр следующего.
+        amplitude=Math.min(amplitude,Math.max(0,space));
+    }
+    return it.baseY+Math.sin(phase+delta)*amplitude;
 }
 
 function update() {
@@ -51,7 +81,6 @@ function update() {
     shazamUpdate();
     if (!gameActive) return;
     frame += dtMult;
-    if (typeof quizActive === 'function' && quizActive()) { quizUpdate(); return; }   // квиз-мир: свой полёт, обычный мир стоит
 
     if (infiniteStaminaTime > 0) {
         infiniteStaminaTime -= dtMult;
@@ -114,14 +143,13 @@ function update() {
         }
         if (drunkTime <= 0) {
             if (!tutorialSession && !topicFlight().points.drunkHit) FlightScore.event('cool');
-            if (!tutorialSession) medals.endDrink();
-            drunkTime = 0; window.__soberLv = -1; AudioFX.playDrunkEnd(); }
+            if (!tutorialSession) {if(lives>0)medals.add(29);FlightRing.add("effect",4)}
+            drunkTime = 0; window.__sobRate=1; window.__soberLv = -1; AudioFX.playDrunkEnd(); }
     }
     if (freezeTime > 0) {
         freezeTime -= dtMult;
         if (freezeTime <= 0) {
             if (!tutorialSession && !topicFlight().points.freezeHit) FlightScore.event('cool');
-            medals.add(20);
             freezeTime = 0; AudioFX.playFreezeEnd(); spawnIceBurst('thaw'); Haptics.hit(); }
     }
     // заморозка в дождь: капли на сове тоже замерзают — лёд налипает со временем (за 10 с — до максимума), сова тяжелеет
@@ -151,6 +179,7 @@ function update() {
     }
 
     if (invulnerableTime > 0) invulnerableTime -= dtMult;
+    if(window.FlightQuiz?.guarded)invulnerableTime=Math.max(1,invulnerableTime);
     if (tutorialSession && invulnerableTime <= 0 && lives <= 1 && startLives > lives) {
         const previousLives = lives;
         lives = Math.min(startLives, maxLives);
@@ -213,8 +242,9 @@ function update() {
     prevDistMult = distMult;
     if (gameActive && Math.abs(dRatio - 1) > 1e-6 && Math.abs(dRatio - 1) < 0.05) {
         for (const it of items) {
+            if(it.frost||it.kick||it.pipeFall||it.inPaw)continue;
             for (const p of pipes) {
-                if (p.x > owl.x && Math.abs(it.x - (p.x + p.width / 2)) < 60) { it.x += (p.x - owl.x) * (dRatio - 1); break; }
+                if (p.x > owl.x && (p.exitFind===it || it.findTopic&&p.pickup===it || Math.abs(it.x - (p.x + p.width / 2)) < 60)) { it.x += (p.x - owl.x) * (dRatio - 1); break; }
             }
         }
         let newestX = -1e9;
@@ -299,8 +329,8 @@ function update() {
     routeFauna.tick(currentSpeed,activeSqueeze,dtMult);
     if (!gameActive) return;
     encounters.tick(currentSpeed,activeSqueeze,dtMult);
-    if (gameActive && !tutorialSession && route.current===2 && !quizActive() && !deathFreeze) {
-        NorthShots.tick(dtMult);
+    if (gameActive && !tutorialSession && route.current===2 && !deathFreeze) {
+        NorthShots.tick(dtMult,currentSpeed);
         if (flightHeld || routeEffects.locked() || deathFreeze || !gameActive) return;
         visitorArt.tickLake(dtMult,currentSpeed);
         if (flightHeld) return;
@@ -310,7 +340,7 @@ function update() {
     if (!gameActive) return;
     pipePickups.advance(currentSpeed);
     if (typeof waterUpdate === 'function') waterUpdate(currentSpeed, activeSqueeze);
-    if (typeof quizUpdate2D === 'function') quizUpdate2D(currentSpeed, activeSqueeze);   // портал в квиз-мир   // эффект «Вода из труб»
+    const pickupVision=routeEffects.pickupVision();
     for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
 
@@ -354,14 +384,16 @@ function update() {
             continue;
         }
 
-        if (it.isMoving) {
-            it.x -= (currentSpeed + (it.speedX || 1.2)) * dtMult;
-            it.y = it.baseY + Math.sin(frame * it.waveSpeed + it.floatOffset) * it.waveAmp;
-            it.centerX = it.x;
-            it.centerY = it.y;
-        } else {
-            it.x -= currentSpeed * dtMult;
-            it.y = it.tutorialStationary ? it.baseY : it.baseY + Math.sin(frame * 0.07 + it.floatOffset) * 3.5;
+        if(it.inPaw&&it.pawFrame===frame){
+            // Координаты уже заданы рукой либо полётом после броска.
+        }else if(it.frost){
+            if(NorthFrost.step(it,currentSpeed,activeSqueeze,dtMult)){
+                items.splice(i,1);
+                continue;
+            }
+        }else {
+            it.x -= (currentSpeed + (it.isMoving?(it.speedX||1.2):0)) * dtMult;
+            it.y = pickupAltitude(it,activeSqueeze,pickupVision);
             it.centerX = it.x;
             it.centerY = it.y;
         }
@@ -369,7 +401,7 @@ function update() {
             items.splice(i,1);
             continue;
         }
-        if (it.fadeAway || pipePickups.reserved(it)) continue;
+        if (it.fadeAway || it.pipeFall || pipePickups.reserved(it)) continue;
         if(it.charm && encounters.reveal(it,currentSpeed)){
             items.splice(i,1);
             continue;
@@ -390,19 +422,21 @@ function update() {
             if (it.trail.length>8) it.trail.pop();
         }
 
-        if (Math.hypot(owl.x - it.x, owl.y - it.y) < owl.radius + it.radius && !it.collected) {
+        if (Math.hypot(owl.x - it.x, owl.y - it.y) < skPickupRadius(it) && !it.collected) {
             it.collected = true;
             it.pipeFall=null;
+            if(it.frost)it.frost=null;
             it.isCollecting = true;
             it.shrinkStep = 0;
             it.scale = 1.0;
-            Haptics.collectTheme();
+            if(!it.findTopic)Haptics.collectTheme();
 
             if (tutorialSession && it.type === 'tutorialFinish') {
                 AudioFX.playCollect(false);
                 continue;
             }
 
+            if(!it.findTopic)FlightRing.pickup(it);
             const collectX = it.x;
             const collectY = it.y;
 
@@ -414,9 +448,9 @@ function update() {
                 encounters.launch(it,activeSqueeze);
             } else if (shzBlock) {
                 AudioFX.playCollect(true);   // в ШАЗАМе эффект не включается
-                if (it.type === 'infinite') { stamina = maxStamina; updateStaminaHUD(); it.pendingFX = { target: 'stamina', text: '+100% Сил', color: '#00F0FF', icon: 'fa-feather-pointed' }; }
+                if(it.type==='infinite')restoreFlightEnergy(it,maxStamina,{color:'#00F0FF',faClass:'fa-feather-pointed'});
             } else if (it.type==='wardrobeFind') {
-                pickWardrobeFind(it);
+                StarBook.collect(it);
             } else if (it.type.startsWith('relic')) {
                 collectFlightExtra(it);
                 items.splice(i,1); // Вспышка и осколки заменяют стандартное сжатие.
@@ -425,13 +459,11 @@ function update() {
             } else if (it.type === 'question') {
                 AudioFX.playThemeCollect();
                 collectFlightQuestion();
-                it.pendingFX = {target:'question', text:'+1 Вопрос', color:CATEGORIES.question.color, icon:CATEGORIES.question.faClass};
+                it.pendingFX = {target:'question', text:'+1 знак', color:CATEGORIES.question.color, icon:CATEGORIES.question.faClass};
                 if (checkVictoryCondition()) return;
             } else if (it.type === 'stamina') {
                 AudioFX.playCollect(true);
-                stamina = Math.min(maxStamina, stamina + 40.0);
-                updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+40% Сил', color: '#67E8F9', icon: 'fa-feather-pointed' };
+                restoreFlightEnergy(it,40,{color:'#67E8F9',faClass:'fa-feather-pointed'});StorageManager.save();
             } else if (it.type === 'infinite') {
                 AudioFX.playStarCollect();
                 infiniteStaminaTime = ADMIN_CFG.infiniteSec * 60;
@@ -449,34 +481,29 @@ function update() {
                 if (maxUp) setTimeout(() => showFlightCue({title:'Запас сил вырос!',detail:'+20% к максимуму',icon:'fa-feather-pointed',color:'#75F5B8'}), 900);   // уведомление внизу, над панелью тем
             } else if (it.type === 'drink') {
                 AudioFX.playCollect(true);
-                stamina = Math.min(maxStamina, stamina + 15.0);   // коктейль
-                updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+15% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
+                restoreFlightEnergy(it,15);StorageManager.save();
                 if (!tutorialSession || it.tutorialDemo) it.extraFX = registerDrink(it.tutorialDemo);
             } else if (it.type === 'oasisWine') {
                 if(!shazamBusy()){
                     const loss=Math.min(10,stamina);
                     stamina=Math.max(0,stamina-loss);
                     it.extraFX=registerDrink(false,it.type);
-                    if (it.cobraWine) medals.add(38);
                     const wine=routeFood.get(it.type);
-                    it.pendingFX={target:'stamina',text:'−'+Math.round(loss)+'% Сил',color:wine.color,icon:wine.faClass};
+                    it.pendingFX={target:'stamina',text:'−'+(Math.round(loss)||'<1')+'% сил',color:wine.color,icon:wine.faClass};
                     updateStaminaHUD();StorageManager.save();
                 }
             } else if (it.type === 'mocktail' || it.type === 'egyptBeer') {
                 AudioFX.playCollect(true);
-                stamina = Math.min(maxStamina, stamina + 10.0);   // пиво
-                updateStaminaHUD(); StorageManager.save();
-                it.pendingFX = { target: 'stamina', text: '+10% Сил', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
+                restoreFlightEnergy(it,10);StorageManager.save();
                 it.extraFX=registerDrink(false,it.type);
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
-                try { AudioFX.playStarCollect(); AudioFX.playCollect(true); Haptics.collectTheme(); } catch (e) {}
-                it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
+                AudioFX.playCoin();
+                if(n)it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
             } else if (it.type === 'water') {
-                pipePickups.prime(it,currentSpeed);medals.group(19,2,3);   // Из труб льётся вода
+                pipePickups.prime(it,currentSpeed);   // Из труб льётся вода
             } else if (it.type === 'crystal') {
-                registerCrystal();medals.group(19,1,3);
+                registerCrystal();
             } else if (it.type === 'icecream' || it.type === 'honey') {
                 collectMeal(it);
             } else if (it.type === 'heart') {
@@ -484,6 +511,7 @@ function update() {
                 // максимум сердец фиксирован (5); 6 — только из рулетки. Полный запас — сердце не копится
                 const beforeHeart = lives;
                 lives = Math.min(maxLives, Math.round((lives + 1.0) * 10) / 10);
+                if(lives>beforeHeart)FlightSupply.credit();
                 updateLivesHUD(); StorageManager.save();
                 // при прокачке максимума маленькой подсказки нет — только крупное уведомление внизу
                 it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : lifeChangeText(lives - beforeHeart), color: '#EF4444', icon: 'fa-heart' };
@@ -494,7 +522,7 @@ function update() {
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
                 shieldAppearAnim = 12;
                 Haptics.powerup();
-                it.pendingFX = { target: 'other', text: `Щит ${shieldSecs()}с`, color: '#22C55E', icon: 'fa-shield-halved' };
+                it.pendingFX = { target: 'other', text: skShieldText(), color: '#22C55E', icon: 'fa-shield-halved' };
             } else if (it.type === 'compress') {
                 AudioFX.playCompressStart((1 - currentCompressionFactor) / COMPRESS_STEP / 60);
                 compressionTime = ADMIN_CFG.compressSec * 60;
@@ -517,6 +545,7 @@ function update() {
                 Haptics.powerup();
                 it.pendingFX = { target: 'other', text: `Замедление ${ADMIN_CFG.slowSec}с`, color: '#38BDF8', icon: 'fa-hourglass-half' };
             } else if (it.type === 'secret') {
+                medals.add(7);
                 const rouletteResult = handleSecretRoulette(collectX, collectY);
                 if (!gameActive) return;
                 if (rouletteResult.target === 'question' && checkVictoryCondition()) return;
@@ -540,12 +569,12 @@ function update() {
 
             continue;
         }
-        if (it.type==='question' && !it.pipeFall && !it.kick && !it.collected && !it.missed && it.x+it.radius<owl.x-owl.radius) {
+        if (it.type==='question' && !it.pipeFall && !it.kick && !it.frost && !it.collected && !it.missed && it.x+it.radius<owl.x-owl.radius) {
             it.missed=true;
-            medals.miss();
             FlightScore.miss();
         }
-        if (it.x < -40) items.splice(i, 1);
+        if (it.afterGate) StarBook.depart(it);
+        if (!it.frost && it.x < -40) items.splice(i, 1);
     }
 }
 
@@ -616,10 +645,26 @@ function sendTagToTimer(tag, key) {
         // Отдельный translate не конфликтует с transform при перестановке таймеров.
         // Не запускаем прокрутку цифр поверх движения всей плашки.
         // В WebKit смена 10 → 09 приходится ещё на подлёт к панели.
-        const arrival = timer.animate([
-            { translate: `${dx}px ${dy}px`, scale: `${from.width / to.width} 1` },
-            { translate: '0px 0px', scale: '1 1' }
-        ], { delay: 20, fill: 'backwards', duration: 650, easing: 'cubic-bezier(.42,0,.22,1)' });
+        if(goalMotion.matches)return;
+        const path=[{translate:`${dx}px ${dy}px`,scale:`${from.width / to.width} 1`,offset:0}];
+        // У верхнего таймера подлёт идёт сбоку от уже читаемых строк.
+        const lower=Array.from(timer.parentElement.children)
+            .filter(r=>r!==timer&&!r.dataset.leaving&&r.style.opacity!=='0')
+            .map(r=>r.getBoundingClientRect()).filter(r=>r.top>=to.bottom-1&&r.top<from.bottom);
+        if(lower.length&&dy>0){
+            const box=container.getBoundingClientRect();
+            const left=to.left+to.width/2<box.left+box.width/2;
+            const edge=left?Math.max(...lower.map(r=>r.right)):Math.min(...lower.map(r=>r.left));
+            const room=(left?box.right-edge:edge-box.left)-12*z;
+            const k=Math.min(1,room/to.width);
+            const sx=(edge+(left?1:-1)*(6*z+to.width*k/2)-to.left-to.width/2)/z;
+            const below=(Math.max(...lower.map(r=>r.bottom))+6*z-to.top)/z;
+            if(k<.63||dy<below)return;
+            path.push({translate:`${sx}px ${Math.max(below,dy*.28)}px`,scale:String(k),offset:.5},
+                      {translate:`${sx}px 0px`,scale:String(k),offset:.7});
+        }
+        path.push({translate:'0px 0px',scale:'1 1',offset:1});
+        const arrival = timer.animate(path, { delay: 20, fill: 'backwards', duration: 650, easing: 'cubic-bezier(.42,0,.22,1)' });
         timer.classList.add('in-flight');
         timer.__arrival = arrival;
         arrival.onfinish = arrival.oncancel = () => {
@@ -823,13 +868,9 @@ function collectMeal(it) {
     medals.meal(it);
     if (it.type==='icecream'||it.type==='honey') {
         AudioFX.playCollect(true);
-        const before=stamina;
-        stamina = Math.min(maxStamina, stamina + 20.0);   // мороженое
-        updateStaminaHUD();
-        const gain=Math.round(stamina-before);
-        it.pendingFX = { target: gain?'stamina':'other', text: gain?'+'+gain+'% сил':'Силы полные', color: routeFood.get(it.type).color, icon: routeFood.get(it.type).faClass };
+        restoreFlightEnergy(it,20);
         if (it.type==='icecream' && (!tutorialSession || it.tutorialDemo)) {
-            it.extraFX = registerIceCream(it.tutorialDemo,it.thrown);
+            it.extraFX = registerIceCream(it.tutorialDemo,it.thrown,it);
             if(routeEffects.active()===6 && !iceCreamCount)it.triggeredSleep=true;
         }
     } else {
@@ -839,14 +880,18 @@ function collectMeal(it) {
         lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);
         updateLivesHUD();
         let text = healed ? lifeChangeText(0.5) : '';
+        if (healed)FlightSupply.credit();
         if (it.thrown && healed) pickupHistory.dry=0;
         const energy=art.id==='banana' ? (it.thrown?10:5) : food.energy;
         if (energy) {
             const before = stamina;
             stamina = Math.min(maxStamina, stamina + energy);
             updateStaminaHUD();
-            const gain = Math.round(stamina - before);
-            if (gain > 0) text += (healed ? ' · ' : '') + '+' + gain + '% сил';
+            const delta = stamina-before;
+            if(delta>0){
+                const gain=delta<.5?Math.round(delta*10)/10:Math.round(delta);
+                text+=(healed?' · ':'')+(gain?'+'+String(gain).replace('.',','):'<0,1')+'% сил';
+            }
         }
         it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text: text || 'Здоровье полное', color: art.color, icon: art.faClass };
         if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
@@ -874,7 +919,6 @@ function registerFood(portion, tutorialDemo = false) {
     if (foodPortions >= threshold) {
         foodPortions -= threshold;   // лишняя половинка идёт в следующий счёт
         overeatTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.overeatSec * 60 * (window.skDur ? skDur('food') : 1);
-        medals.eat();
         AudioFX.playOverEat();
         Haptics.powerup();
         return { target: 'other', text: 'Вы переели!', color: '#FB923C', icon: 'fa-burger' };
@@ -889,14 +933,12 @@ function registerDrink(tutorialDemo = false,type='drink') {
     const demo = tutorialSession && tutorialDemo;
     if (demo || type==='oasisWine') drinkCount = threshold - 1;
     drinkCount++;
-    if (drinkCount >= threshold) {   // навык «Крепкая голова»
+    if (drinkCount >= threshold) {   // навык «Ясная голова»
         drinkCount = 0;
         if (!tutorialSession && drunkTime<=0) {
             topicFlight().points.drunkHit=false;
-            medals.beginDrink();
         }
         drunkTime = demo ? TUTORIAL_EFFECT_FRAMES : ADMIN_CFG.drunkSec * 60 * (window.skDur ? skDur('drunk') : 1);
-        medals.drink();
         AudioFX.playDrunk();
         Haptics.powerup();
         return { target: 'other', text: 'Вы опьянели!', color: '#2DD4BF', icon: 'fa-face-dizzy' };
@@ -911,12 +953,12 @@ function resetOvereatDrunk() {
     visitorArt.resetLake();
     encounters.reset();
     foodPortions = 0; drinkCount = 0;
+    window.__sobRate=1; window.__soberLv=-1;
     overeatTime = 0; drunkTime = 0;
     currentOvereatFactor = 0; currentDrunkFactor = 0;
     iceCreamCount = route.current===3 ? (topicFlight()?.mushroomCount||0) : 0; freezeTime = 0; currentFreezeFactor = 0;
     crystalReset();
     if (typeof waterReset === 'function') waterReset();
-    if (typeof QZ !== 'undefined' && QZ.on) { QZ.on = false; quizUI(false); }
     owl.spinAngle = 0; owl.spinVel = 0;
     owl.drunkOffset = 0;
     owl.radius = owl.baseRadius;
@@ -963,7 +1005,7 @@ function pickWeightedNoRepeat(tag, options) {
     return o;
 }
 function pickWeighted(options) {
-    let r = Math.random() * options.reduce((sum, o) => sum + o.w, 0);
+    let r = FlightDice.draw('secret') * options.reduce((sum, o) => sum + o.w, 0);
     for (const o of options) { if ((r -= o.w) < 0) return o; }
     return options[options.length - 1];
 }
@@ -971,6 +1013,7 @@ function pickWeighted(options) {
 // Из 400 равновероятных долей 58 зарезервированы под монеты и знаки.
 // Если списать нечего или штраф повторяется, разыгрываем обычный эффект тура.
 function secretChange(roll) {
+    if (roll<40 && (FLIGHT_GOAL<70||collected.quiz?.practice))return 0;
     if (roll < 20) return 5;
     if (roll < 40) return __lastPick.neg !== 'coins' && flightCoinBalance >= 5 &&
         collected.points.coins >= 5 && coinsGet() >= flightStartingCoins + 5 ? -5 : 0;
@@ -987,17 +1030,14 @@ function applySecretChange(delta) {
         collected.points.coins += delta;
         coinsAdd(delta);
     } else if (loss) {
-        medals.miss();
-        const previousRound=roundAt(collected.question);
         collected.question += delta;
-        if (roundAt(collected.question)<previousRound) medals.add(45);
         updateCollectionHUD();
     } else {
         collectFlightQuestion(true);
     }
     if (loss) { AudioFX.playHit(); Haptics.hit(); }
     else { AudioFX.playStarCollect(); Haptics.powerup(); }
-    const noun = coins ? 'монет' : delta === -3 ? 'вопроса' : 'вопрос';
+    const noun = coins ? 'монет' : delta === -3 ? 'знака' : 'знак';
     return {
         label: (loss ? 'Штраф: −' : 'Бонус: +') + Math.abs(delta) + ' ' + noun,
         target: coins ? 'other' : 'question',
@@ -1009,12 +1049,12 @@ function applySecretChange(delta) {
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
     if (!tutorialSession) {
-        const delta = secretChange(Math.floor(Math.random() * 400));
+        const delta = secretChange(Math.floor(FlightDice.draw('secret') * 400));
         if (delta) return applySecretChange(delta);
     }
     const negativeChance = getDifficultyMultipliers().negChance;
 
-    if (Math.random() < negativeChance) {
+    if (FlightDice.draw('secret') < negativeChance) {
         return pickWeightedNoRepeat('neg', [
             { w: 25, kind: 'life', run() {
                 if (lives <= 1) {
@@ -1104,7 +1144,7 @@ function handleSecretRoulette(originX, originY) {
             shieldAppearAnim = 12;
             AudioFX.playShieldCollect();
             Haptics.powerup();
-            return { label: `Щит ${shieldSecs()}с`, color: '#22C55E', icon: 'fa-shield-halved' };
+            return { label: skShieldText(), color: '#22C55E', icon: 'fa-shield-halved' };
         } },
         { w: 17, run() {
             speedBoostTime = 0;
@@ -1188,11 +1228,12 @@ function triggerOwlFeatherExplosion() {
 
 function handleRunFailure(reason, opts) {
     if (!gameActive || tutorialSession) return;
-    runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && topicFlight().relics===CRYSTAL_MASK});
+    delete collected.rest;
+    runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && !GemBook.eligible()});
+    cityMarkDamage(true);
     gameActive = false;
     waitingFirstTap = false;
     isFlightPaused = false;
-    cityMarkDamage(true);
     lives = 0;
     if (sixHeartRun) {
         sixHeartRun = false;
@@ -1200,10 +1241,18 @@ function handleRunFailure(reason, opts) {
     }
     resetRunStamina();
     if (attempts > 0) {
+        const spentGift=attempts===paidAttempts+1 && savedGiftAttempt();
         attempts--;
+        paidAttempts=Math.min(paidAttempts,attempts);
+        if (attempts === 0) { zeroDay = todayKey(); failedTopic = PairBook.key(route.current,selectedTopic()); }
         pfRecordAttemptLoss();
+        if(spentGift){
+            BuboStorage.transaction(()=>{
+                pfAwards.spendReserve();
+                if(!StorageManager.saveLocal())throw Error('Не удалось сохранить расход попытки');
+            });
+        }
     }
-    if (attempts === 0) { zeroDay = todayKey(); failedTopic = selectedTopic(); }
     // Вне полёта save() сразу записывает результат, даже если закрыть игру во время анимации.
     StorageManager.save();
     updateLivesHUD();
@@ -1246,11 +1295,22 @@ function showGameOverScreen(reason) {
     $('finalAttemptsLabel').textContent = ruPlural(attempts, ['Попытка', 'Попытки', 'Попыток']);
     $('gameOverReason').textContent = reason;
     const has = attempts > 0;
-    $('gameOverSave').textContent = has ? 'Ваш текущий прогресс сохранён' : 'Кристаллы сохранены';
+    $('gameOverSave').textContent = 'Прогресс сохранён · '+qzTheme(selectedTopic()).name;
+    $('gameOverSave').closest('.go-stats').style.setProperty('--saved-topic',tone);
+    $('gameOverSave').closest('.go-stats').style.setProperty('--saved-map',CITIES[route.current].color);
+    $('attemptResetTime').textContent='В 00:00 '+(MAX_ATTEMPTS===1?'появится ещё одна попытка':'снова '+MAX_ATTEMPTS+' '+ruPlural(MAX_ATTEMPTS,['попытка','попытки','попыток']));
+    const spin=$('gameOverSpinBtn'), n=availableSpins();
+    spin.querySelector('b').textContent=n;
+    spin.classList.remove('btn-bubo');spin.classList.add('btn-secondary');
+    spin.classList.toggle('hidden',!n);
+    spin.setAttribute('aria-label','В рулетку. '+n+' '+ruPlural(n,['вращение','вращения','вращений']));
     if ($('gameOverTitle')) $('gameOverTitle').innerText = has ? 'ПОПЫТКА ПОТЕРЯНА' : 'ПОПЫТКИ ЗАКОНЧИЛИСЬ!';
     const modalEl = $('gameOverModal');
     if (modalEl) modalEl.classList.toggle('go-none', !has);
     if ($('goIcon')) $('goIcon').className = 'fa-solid ' + (has ? 'fa-heart-crack' : 'fa-hourglass-end');
+    for(const id of ['gameOverOkBtn','gameOverHomeBtn']){
+        $(id).querySelector('span').textContent=n&&(has||attemptNext().afford)?'В меню':'В главное меню';
+    }
     const contBtn = $('continueAttemptBtn'), restartBtn = $('restartFromGameOverBtn'), homeBtn = $('gameOverHomeBtn'), okBtn = $('gameOverOkBtn');
     if (contBtn) contBtn.classList.toggle('hidden', !has);
     if (restartBtn) restartBtn.classList.add('hidden');

@@ -1,12 +1,4 @@
-/* Коллекция в том же окне, что и «Вопросы дня». */
-#qzWin .qc-link {
-    display:inline-flex;align-items:center;justify-content:center;gap:8px;
-    background:#38bdf81a;color:#a6e3ff;border:1px solid #38bdf861;border-radius:20px;
-    margin-top:10px;padding:7px 13px;font:800 13px/1.3 Onest,sans-serif;cursor:pointer;
-}
-#qzWin .qc-link i:last-child {font-size:10px}
-#quizModal #qzWin:has(.qc) {padding:10px 14px 14px;overflow:hidden auto;overscroll-behavior:contain}
-#qzWin .qc {
+#pfWin .qc {
     --blue:#79d5ff;--muted:#c9b9e6;--line:#ac82fb40;
     color:white;font:650 13px/1.35 Onest,sans-serif;
     display:flex;flex-direction:column;gap:12px;
@@ -16,7 +8,7 @@
 .qc button:focus-visible,.qc summary:focus-visible {outline:2px solid #78d5ff;outline-offset:-3px}
 .qc h2 {font:900 18px/1.15 Onest,sans-serif;color:#dcf4ff}
 .qc h2 i {margin-right:3px}
-#quizModal #qzWin :is(.win-back,button.qz-x){background:#38bdf81f;color:#82d8ff;border:1px solid #53c5ff77}
+#pfWin .qc-back{background:#38bdf81f;color:#82d8ff;border:1px solid #53c5ff77}
 .qc-stats {
     display:grid;grid-template-columns:repeat(2,1fr);text-align:center;align-items:center;
     background:linear-gradient(100deg,#6ac9ff24,#bc86ff17);border:1px solid #8bc6ff4a;
@@ -63,7 +55,7 @@
 .qc-empty {text-wrap-style:pretty;line-height:1.55;padding:22px 10px;border-radius:14px;text-align:center;color:var(--muted);background:#10072469}
 .qc-empty i {display:block;margin-bottom:12px;font-size:28px;color:var(--blue)}
 @media (hover:hover) {
-    #qzWin .qc-link:hover,.qc button:hover,.qc summary:hover {filter:brightness(1.2)}
+    .qc button:hover,.qc summary:hover {filter:brightness(1.2)}
     .qc-row:hover {border-color:var(--qc)}
 }
 @media (max-width:319px) {
@@ -73,8 +65,18 @@
     .qc-name>i {width:16px;font-size:14px}
 }
 
-/* Список продолжается под нижним краем. Конечную карточку показываем целиком. */
-#qzWin .qc.has-more::after {
-    content:"";position:sticky;bottom:-14px;flex:none;height:36px;margin:-48px -14px 0;
-    background:linear-gradient(transparent,#15072bee 90%);pointer-events:none
-}
+
+#pfWin .qc header{padding:0;display:grid;grid-template-columns:38px minmax(0,1fr) 38px;align-items:center;gap:8px;text-align:center}
+#pfWin .qc .qc-back{position:static;width:38px;height:38px;display:grid;place-items:center;align-self:center;border-radius:13px;font-size:15px}
+#pfWin .qc .qc-levels.pinned::before{display:none}
+#pfWin .qc .qc-levels{position:relative;top:auto;margin:0;padding:0;min-width:0;background:transparent}
+.qc-row{color:white;min-height:56px}
+.qc-name{min-width:0}
+.qc-name>i{flex:none}
+.qc .qc-result{float:right;font-weight:750}
+.qc .right{color:#89f1b3}
+.qc .miss,.qc-wrong{color:#ffc19e}
+.qc-wrong{margin-bottom:6px}
+.qc .qc-zoom{display:inline-flex;align-items:center;gap:7px;margin-top:12px;padding:8px 11px;font-size:12px;border-radius:12px;background:#38bdf823;color:var(--blue)}
+.qc .qp-shot{margin-top:9px}
+.qc-kept{text-align:center;color:var(--muted);font:600 12px/1.4 Onest,sans-serif;text-wrap:balance}

@@ -202,7 +202,7 @@
         const cs = getComputedStyle(ss);
         if (cs.visibility === 'hidden' || +cs.opacity < 0.5) return false;
         // открыто окно поверх меню — не отвлекаем
-        return !['#quizModal', '#shopModal', '#rouletteModal', '#settingsModal', '#rulesModal', '#adminModal', '#authModal', '#profModal'].some(s => { const m = document.querySelector(s); return m && !m.classList.contains('hidden') && m.offsetParent !== null; });
+        return !['#shopModal', '#rouletteModal', '#settingsModal', '#rulesModal', '#adminModal', '#authModal', '#profModal'].some(s => { const m = document.querySelector(s); return m && !m.classList.contains('hidden') && m.offsetParent !== null; });
     }
     // холст свечения — ровно во всю ширину экрана меню: свечение не обрезается у логотипа и не создаёт прокрутку вбок
     function spanCanvas() {
@@ -379,12 +379,7 @@
     const plN = (n, f) => f[(n % 10 === 1 && n % 100 !== 11) ? 0 : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 1 : 2];
     // Выбираем награду при показе, а не при создании очереди подсказок.
     function mapRewardHint() {
-        const city = CITIES[route.current];
-        const set = MAP_LOOKS.find(item => item.city.id === city.id);
-        const text = hasMapLook(set)
-            ? `Образ «${set.name}» уже в гардеробе. Примерим?`
-            : `За 12 звёзд на этой карте дают образ «${set.name}»!`;
-        return {id:'outfit', state:'reward-'+city.id, text};
+        return {id:'outfit',state:'shirt-'+selectedTopic(),text:StarBook.hint()};
     }
     const HINTS = window.LOGO_HINTS = window.LOGO_HINTS || [
         // Полёт и запас
@@ -395,7 +390,7 @@
         { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е перо с ∞ даёт +20 к запасу сил до конца попытки.` },
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
         { id:'star', text:'Секретная звезда может дать бонус, а может и отнять сердце!' },
-        { id:'food', state:'fat', text:'Еда вернёт 0,5 жизни. Три дуги вокруг неё? Я переем!' },
+        { id:'food', state:'fat', text:'Еда вернёт 0,5 жизни. Три мигающие дуги? Я переем!' },
         { id:'coin', text:'Лови золотые монеты в полёте. Их можно потратить в лавке!' },
         { id:'qatt', text:'Ещё одну попытку можно купить в лавке или выиграть в рулетке.' },
         { id:'paus', text:'Пауза сохранится, пока открыта вкладка и выбрана та же тема.' },
@@ -412,11 +407,11 @@
         { id:'iceRain', city:0, state:'freeze', ice:1, text:'Если я замёрзла, под дождём на крыльях растёт лёд!' },
         { id:'watr', city:0, state:'wet', text:'Струя воды сбивает меня вниз. На ускорении сносит слабее.' },
         { id:'fire', city:0, state:'shield', text:'Щит отбивает огненные шары. Включи его, когда трубы покраснеют!' },
-        { id:'cold', state:'freeze', city:0, text:() => routeFood.get('icecream').name+' — это +20 сил. Три дуги означают особый эффект!' },
-        { id:'drinks', state:'drunk', text:'Три дуги вокруг напитка? От него я опьянею!' },
+        { id:'cold', state:'freeze', city:0, text:() => routeFood.get('icecream').name+' — это +20 сил. Три мигающие дуги — будет особый эффект!' },
+        { id:'drinks', state:'drunk', text:'Три мигающие дуги вокруг напитка? От него я опьянею!' },
         { id:'web', city:3, text:'Попали в паутину? Частые взмахи помогут выбраться!' },
         { id:'stone', city:4, text:'Банан от обезьянки вернёт 0,5 жизни и 10 единиц сил!' },
-        { id:'ice', city:2, state:'freeze', text:() => `Попали в лёд? Быстро нажми ${skRank('cold')===5?'три раза':'пять раз'} подряд!` },
+        { id:'ice', city:2, state:'freeze', text:() => `Попали в лёд? Быстро нажми ${skRank('cold')>=PF_SK_MAX?'три раза':'пять раз'} подряд!` },
         { id:'mirage', city:5, text:'Полупрозрачные колонны — мираж. Сквозь них можно пролететь!' },
         { id:'volt', city:1, state:'speed', text:'После энергетика я могу взмахнуть крыльями дважды за одно нажатие!' },
         { id:'apple', city:3, text:'Лесное яблоко вернёт 0,5 жизни и добавит сил.' },
@@ -428,18 +423,18 @@
         { id:'outfit', resolve:mapRewardHint },
         { id:'tint', state:'dressed', text:'В гардеробе можно менять цвет очков и наушников. Попробуй!' },
         { id:'outfitSave', state:'dressed', text:'В гардеробе можно сохранить свой образ и дать ему имя.' },
-        { id:'badge', text:'Точка на аватаре? Есть награда, обновка или очки обучения.' },
+        { id:'badge', text:'Точка на аватаре? Есть обновка или очки обучения!' },
         { id:'flightStats', text:'После победы нажми на счёт. Там видно, за что начислены очки.' },
-        { id:'roul', text:() => `7 значков и ${FLIGHT_GOAL} вопросиков в одной теме — и можно крутить рулетку!` },
-        { id:'prizes', text:'В рулетке можно выиграть ШАЗАМ, шесть сердец или 300 монет!' },
-        { id:'quiz', text:'За верные ответы в «Вопросах дня» дают монеты!' },
-        { id:'streak', text:() => `${QZ_STREAK} верных ответов подряд — ещё ${QZ_STREAK_COINS} монет! Бонус дают раз в день.` },
-        { id:'perfect', text:() => `Раз в день за подход без ошибок дают ещё ${QZ_PERFECT_COINS} монет!` },
-        { id:'goals', text:'В профиле открой «Цели». Забери награды за испытания до полуночи!' },
-        { id:'medals', text:'После первой победы забери оперение «Заря» в разделе «Цели».' },
-        { id:'skills', state:'shield', text:'Каждая ступень «Крепкого щита» даёт ещё секунду защиты.' },
-        { id:'collection', text:'Хочешь повторить ответы? Открой «Мою коллекцию» в «Вопросах дня».' },
-        { id:'unlock', text:'Пройденную тему можно выбрать в «Вопросах дня».' }
+        { id:'roul', text:'Заверши полёт и Блиц, чтобы получить вращение рулетки!' },
+        { id:'prizes', text:'За три звезды получишь золотое вращение!' },
+        { id:'quiz', text:'За верный ответ в пути или Блице дадут монеты и опыт.' },
+        { id:'streak', text:'Пока читаешь вопрос, силы и время усилений не тратятся.' },
+        { id:'perfect', text:'Пройди 10 полных Блицев без ошибок и получи достижение!' },
+        { id:'goals', text:'Нажми на ракету! Там три задания на день. Монеты придут сразу.' },
+        { id:'medals', text:'В профиле открой «Цели» и посмотри свои достижения.' },
+        { id:'skills', state:'shield', text:'Каждая ступень «Крепкого щита» даёт ещё полсекунды защиты.' },
+        { id:'collection', text:'Ответы с пояснениями найдёшь в профиле. Открой «Вопросы».' },
+        { id:'unlock', text:'Все темы доступны на каждой открытой карте.' }
     ];
     const GREET = { id: 'hello', text: () => { try { const p = typeof pfGet === 'function' && pfGet(); if (p) return `Привет, ${p.nick}!`; } catch (e) {} return 'Привет!'; } };
     const TUTORIAL_START = { id: 'tutorial-start', text: 'Пройдём обучение или сразу в полёт?' };
@@ -464,9 +459,9 @@
         const next = attemptNext();
         const tips = [];
         if (!next.sale && next.afford) tips.push({id:'na-shop', text:`На попытку хватает! В лавке она стоит ${attemptCostText(next.price)}.`});
-        if (next.quiz) tips.push({id:'na-quiz', text:'В «Вопросах дня» можно заработать монеты на попытку!'});
-        if (rouletteSpins > 0) tips.push({id:'na-spin', text:'Есть вращение! В рулетке можно выиграть попытку.'});
-        tips.push({id:'na-midnight', text:'Если к полуночи попыток не останется, тему последнего поражения придётся начать заново.'});
+        if (rouletteSpins>0) tips.push({id:'na-spin', text:'В обычной рулетке можно выиграть попытку.'});
+        else if(goldCount())tips.push({id:'na-spin',text:'В золотой рулетке можно выиграть монеты на попытку.'});
+        tips.push({id:'na-midnight', text:'В полночь вернутся попытки. Знаки и очки сохранятся!'});
         return tips.find(t => !recent.includes(t.id));
     }
     const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0; } catch (e) { return false; } };
@@ -635,9 +630,50 @@
         dots.forEach((d, i) => { const s = ds[i][1]; d.style.top = (i ? span * 0.7 - s * u / 2 : -s * u * 0.2).toFixed(1) + 'px'; });   // большой наполовину заходит под облачко
     }
     // показ: кружок у совы → средний → верхний → облачко; скрытие — в обратном порядке
+    // Маркер живёт ровно столько, сколько реплика. Рисуем с небольшим нахлёстом,
+    // измеряя видимую кнопку после масштабирования и без изменения зоны нажатия.
+    const owlMarker=(()=>{
+        let active;
+        const buttons={
+            awards:'openDailyBtn',goals:'openDailyBtn',shop:'openShopBtn',coin:'openShopBtn',
+            'na-shop':'openShopBtn','na-spin':'openRouletteBtn',spin:'openRouletteBtn',
+            collection:'profPlate',skills:'profPlate',medals:'profPlate'
+        };
+        function hide(now){
+            const svg=active;
+            if(!svg)return;
+            active=null;
+            if(now||matchMedia('(prefers-reduced-motion: reduce)').matches)svg.remove();
+            else{
+                svg.classList.add('vanish');
+                setTimeout(()=>svg.remove(),390);
+            }
+        }
+        function show(h){
+            hide(true);
+            const el=document.getElementById(h.target||buttons[h.id]);
+            const menu=document.getElementById('startScreen');
+            if(!el||!menu.contains(el)||!el.offsetWidth)return;
+            const r=el.getBoundingClientRect(),m=menu.getBoundingClientRect();
+            const z=menu.offsetWidth/m.width,w=r.width*z,hgt=r.height*z;
+            const pen=document.createElementNS('http://www.w3.org/2000/svg','svg');
+            pen.setAttribute('viewBox','0 0 '+w+' '+hgt);
+            pen.setAttribute('aria-hidden','true');
+            pen.setAttribute('class','owl-marker');
+            pen.dataset.for=el.id;
+            const s=hgt/44;
+            Object.assign(pen.style,{width:w+'px',height:hgt+'px',left:((r.left-m.left)*z+menu.scrollLeft)+'px',top:((r.top-m.top)*z+menu.scrollTop)+'px'});
+            const x=w/s,mid=x*.5,edge=x+4;
+            const path='M'+(mid+8)+' -3 C'+(mid-3)+' -9 -6 -3 -5 23 C-4 44 5 51 '+(mid+5)+' 48 Q'+(edge+1)+' 45 '+edge+' 18 C'+(edge-1)+' 2 '+(x-5)+' -6 '+(mid-10)+' -3 Q'+(mid-18)+' -2 '+(mid-20)+' 1';
+            pen.innerHTML='<g transform="scale('+s+')" fill="none" stroke-linecap="round"><path pathLength="1" stroke="#ff9a22" stroke-width="4" opacity=".58" d="'+path+'"/><path pathLength="1" stroke="#ffe875" stroke-width="2.55" d="'+path+'"/></g>';
+            menu.append(pen);active=pen;
+        }
+        return {show,hide};
+    })();
     function sayShow(h, L) {
         if (!h) return;
         sayClear();
+        owlMarker.show(h);
         sayNow = h; sayT.textContent = formatOwlSpeech(String(typeof h.text === 'function' ? h.text() : h.text));
         say.style.setProperty('--sc', (state && state.line) || '#C4A1FF');
         [sayB, ...dots].forEach(e => e.classList.remove('v', 'h'));
@@ -648,6 +684,7 @@
     }
     function sayHide(now) {
         if (!sayNow && say.style.display === 'none') return;
+        owlMarker.hide(now);
         sayNow = null; sayClear();
         if (now) { [sayB, ...dots].forEach(e => e.classList.remove('v', 'h')); say.style.display = 'none'; return; }
         const swap = (e) => { if (e.classList.contains('v')) { e.classList.remove('v'); e.classList.add('h'); } };

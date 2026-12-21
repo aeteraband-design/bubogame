@@ -1,68 +1,89 @@
 // BUBO Quiz Owl Flight — звук, музыка и вибрация (грузится первым)
 
 const Haptics = {
-    enabled: true,
+    _enabled: true,
+    get enabled() { return this._enabled; },
+    set enabled(on) {
+        this._enabled = !!on;
+        if (!this._enabled) this.cancel();
+    },
+    cancel() {
+        this._down = this._pending = this._batch = null;
+    },
     vibrate(pattern) {
-        if (!this.enabled) return;
-        try {
-            // все вибрации на ~8% длиннее — лучше ощущаются (паузы в узоре не трогаем)
-            pattern = (Array.isArray(pattern) ? pattern : [pattern]).map((d, i) => i % 2 === 0 ? Math.round(d * 1.08) : d);
-            if (navigator.vibrate) { navigator.vibrate(pattern); return; }
-            this.iosVibrate(pattern);   // iPhone: у Safari нет navigator.vibrate, используем встроенный отклик переключателя (iOS 17.4+)
-        } catch(e) {}
+        if (!this.enabled || document.hidden || navigator.userActivation?.hasBeenActive === false) return;
+        const pulse = Array.isArray(pattern) ? pattern : [pattern];
+        // Подбор и его эффект, удар и поражение могут произойти в одном шаге.
+        // Отдаём самый заметный сигнал один раз, до следующего кадра.
+        if (this._batch) {
+            if (pulse[0] > this._batch.pulse[0]) this._batch.pulse = pulse;
+            return;
+        }
+        const batch = this._batch = {pulse};
+        queueMicrotask(() => {
+            if (batch !== this._batch) return;
+            this._batch = null;
+            if (!this.enabled || document.hidden) return;
+            try {
+                if (typeof navigator.vibrate === 'function') navigator.vibrate(batch.pulse);
+                else this.iosVibrate(batch.pulse);
+            } catch (e) {}
+        });
     },
-    // На iPhone вибрацию даёт нажатие на скрытый переключатель <input type="checkbox" switch>; работает в Safari iOS 17.4 и новее.
-    // Надёжнее всего срабатывает в момент касания экрана (взмах, нажатие кнопок); из игровых событий — по возможности
-    // Важно: iOS разрешает отклик только в «настоящем» жесте — когда палец ОТПУСКАЕТ экран (touchend / pointerup / click),
-    // а не в момент касания (touchstart). Взмах совы срабатывает на касании, поэтому отклик откладываем до отпускания пальца —
-    // это доли секунды. Отложенный отклик старше 0,8 с выбрасываем, чтобы не дрожало невпопад.
     iosVibrate(pattern) {
-        const arr = Array.isArray(pattern) ? pattern : [pattern];
-        if (this._gesture) { this.iosPlay(arr); return; }
-        // игровое событие без касания (поймал тему, удар, бонус): сразу пробуем отдать отклик (iOS разрешает его ещё какое-то время
-        // после последнего касания), и на всякий случай повторяем на ближайшем отпускании пальца. Лучше лишний лёгкий отклик, чем никакого
-        if (!this._down) this.iosPlay(arr);   // палец сейчас на экране — отдадим при отпускании, без двойного щелчка
-        const sum = (a) => a.reduce((x, y) => x + y, 0);
-        if (!this._pending || sum(arr) >= sum(this._pending) || performance.now() - this._pendingT > 1200) { this._pending = arr; this._pendingT = performance.now(); }
+        if (!this.enabled || document.hidden) return;
+        // Не повторяем игровое событие при следующем касании. Для взмаха
+        // ждём только завершения этого же короткого касания.
+        if (!this._down) { this.iosPlay(pattern); return; }
+        if (!this._pending || pattern[0] > this._pending[0]) this._pending = pattern;
     },
-    // узор → не больше двух щелчков: первый сразу (внутри жеста), второй через 90 мс, пока жест ещё «свежий»
-    iosPlay(arr) {
-        this.iosTick();
-        if (arr.length > 2 && arr[2] > 0) setTimeout(() => this.iosTick(), 90);
-    },
-    // как в библиотеке ios-haptics: каждый раз новый скрытый переключатель в <head>, нажатие и удаление — так iOS отдаёт отклик надёжнее
-    iosTick() {
+    iosPlay() {
+        let label;
         try {
-            const lb = document.createElement('label');
-            lb.ariaHidden = 'true'; lb.style.display = 'none';
-            const inp = document.createElement('input');
-            inp.type = 'checkbox'; inp.setAttribute('switch', '');
-            lb.appendChild(inp);
-            ['click', 'change'].forEach(t => lb.addEventListener(t, (e) => e.stopPropagation()));
-            document.head.appendChild(lb);
-            lb.click();
-            document.head.removeChild(lb);
+            const input = document.createElement('input');
+            if (!('switch' in input)) return;
+            input.type = 'checkbox';
+            input.setAttribute('switch', '');
+            label = document.createElement('label');
+            label.ariaHidden = 'true';
+            label.style.display = 'none';
+            label.appendChild(input);
+            for (const t of ['click', 'change']) label.addEventListener(t, e => e.stopPropagation());
+            document.head.appendChild(label);
+            label.click();
         } catch (e) {}
+        finally { label?.remove(); }
     },
     flap() { this.vibrate(8); },
-    collectTheme() { this.vibrate([35, 25, 45]); },
-    powerup() { this.vibrate([45, 30, 60]); },
-    hit() { this.vibrate([70, 35, 90]); },
-    death() { this.vibrate([120, 50, 160, 50, 240]); }
+    collectTheme() {
+        const now = performance.now();
+        if (now - this._lastCollect < 110 || !this.enabled || document.hidden) return;
+        this._lastCollect = now;
+        this.vibrate(13);
+    },
+    answer(ok) { this.vibrate(ok ? 17 : [15, 32, 13]); },
+    powerup() { this.vibrate([23, 24, 32]); },
+    hit() { this.vibrate([37, 26, 55]); },
+    death() { this.vibrate([60, 42, 90]); }
 };
 
-// iPhone: отклик разрешён только в жесте, который iOS считает «активацией» — отпускание пальца (touchend / pointerup), клик, клавиша.
-// В этот момент проигрываем отложенный отклик; на время обработки события разрешаем и прямые вызовы.
-['touchstart', 'pointerdown'].forEach((ev) => document.addEventListener(ev, () => { Haptics._down = true; }, true));
-document.addEventListener('touchcancel', () => { Haptics._down = false; }, true);
-['touchend', 'pointerup', 'click', 'keydown'].forEach((ev) => document.addEventListener(ev, () => {
-    Haptics._down = false; Haptics._gesture = true; Haptics._lastAct = performance.now();
-    if (Haptics._pending) {
-        const pd = Haptics._pending; Haptics._pending = null;
-        if (performance.now() - (Haptics._pendingT || 0) < 1200) Haptics.iosPlay(pd);
-    }
-    setTimeout(() => { Haptics._gesture = false; }, 0);
-}, true));
+// На устройствах без Vibration API переключатель может дать один системный щелчок.
+// Отменённое касание, второй палец или уход в фон сбрасывают ожидание.
+document.addEventListener('pointerdown', e => {
+    Haptics._pending = null;
+    Haptics._down = e.isPrimary === false ? null : {id:e.pointerId, time:performance.now()};
+}, true);
+document.addEventListener('pointerup', e => {
+    const down = Haptics._down, pending = Haptics._pending;
+    Haptics._pending = Haptics._down = null;
+    if (pending && down && e.pointerId === down.id && performance.now() - down.time < 180 &&
+        Haptics.enabled && !document.hidden) Haptics.iosPlay(pending);
+}, true);
+for (const name of ['pointercancel','touchcancel','visibilitychange']) {
+    document.addEventListener(name, () => Haptics.cancel(), true);
+}
+window.addEventListener('pagehide', () => Haptics.cancel(), true);
+window.addEventListener('blur', () => Haptics.cancel());
 
 const TUTORIAL_NOTE_STEP = 60 / 128 / 4;
 
@@ -121,7 +142,7 @@ const AudioFX = {
     tutorialBassPulse: [1, 0, 0, 1.5, 0, 0, 2, 0, 1, 0, 0, 1.5, 0, 1, 0, 0],
     gameBass:   [146.83, 146.83, 174.61, 146.83, 196.00, 174.61, 130.81, 164.81],
     gameArp:    [293.66, 349.23, 440.00, 587.33, 523.25, 440.00, 349.23, 392.00],
-    // вопросы дня — своя музыка «на подумать» для каждого уровня: Суперлайт и Лайт — мягкая колыбельная, Средне — живее, Сложно — напряжённее, но дружелюбно
+    // вопросы — своя музыка «на подумать» для каждого уровня: Суперлайт и Лайт — мягкая колыбельная, Средне — живее, Сложно — напряжённее, но дружелюбно
     thinkLv: 's',
     _thinkSet() {
         const lv = this.thinkLv;
@@ -189,7 +210,10 @@ const AudioFX = {
                     this.limiter.release.setValueAtTime(0.12, this.ctx.currentTime);
                     this.master.connect(this.makeup);
                     this.makeup.connect(this.limiter);
-                    this.limiter.connect(this.fadeGain);
+                    this.questionGain=this.ctx.createGain();
+                    this.questionGain.gain.value=window.FlightQuiz?.frozen?.38:1;
+                    this.limiter.connect(this.questionGain);
+                    this.questionGain.connect(this.fadeGain);
                     this.fadeGain.connect(this.ctx.destination);
                     // Едва слышный фоновый шум (около −70 дБ) не даёт звуковой карте ноутбука/колонок «засыпать» между звуками,
                     // из-за этого начало звука иногда обрезалось и слышались щелчки
@@ -296,17 +320,28 @@ const AudioFX = {
         this.setMuted(!this.isMusicMuted);
     },
 
-    // Смена карты внутри меню. Уже запланированные ноты звучат до nextNoteTime.
-    blendMenuMap() {
-        if (this.mode!=='menu' || this._pendMode || this.isMusicMuted ||
-            this.ctx?.state!=='running' || !this.musicTimer || !this.musicGain) return;
-        const now=this.ctx.currentTime, gain=this.musicGain.gain;
-        const edge=Math.max(now+.06,Math.min(now+.36,this.nextNoteTime || now));
-        const start=gain.value;
-        gain.cancelScheduledValues(now);
-        gain.setValueAtTime(start,now);
-        gain.linearRampToValueAtTime(this.musicVolume*.22,edge);
-        gain.linearRampToValueAtTime(this.musicVolume,edge+.55);
+    // Продолжаем общую сетку. При быстрой прокрутке берём последний выбор.
+    menuTarget() {
+        try {
+            const base=[140,134,116,124,144,128][route.current] || 140;
+            return base + 2 * getDifficultyIndex();
+        } catch { return 140; }
+    },
+    menuPulse() {
+        const target=this.menuTarget();
+        if (!this.step || !this.menuBpm) {
+            this.menuBpm=target;
+            this.menuMap=route.current;
+        }
+        // Новая инструментовка вступает на четверти. Тональность не плывёт.
+        if (this.menuCandidate!==route.current) {
+            this.menuCandidate=route.current;
+            this.menuSince=this.step;
+        }
+        if (this.menuMap!==this.menuCandidate && this.step-this.menuSince<4) return;
+        if (this.step%4===0) this.menuMap=this.menuCandidate;
+        const delta=target-this.menuBpm;
+        this.menuBpm+=Math.sign(delta)*Math.min(Math.abs(delta),1.5);
     },
 
     // Смена музыки: плавное затухание старой и мягкое вступление новой
@@ -394,9 +429,9 @@ const AudioFX = {
     _modeStep(m) {
         if (m === 'profile') return { d: 60 / 96 / 2, p: 1 };
         if (m === 'tutorial') return { d: TUTORIAL_NOTE_STEP, p: 1 };
-        let d = m === 'game' ? 0.185 : (m === 'death' ? 0.56 : (m === 'victory' ? 0.2 : (m === 'quiz' ? 0.3 : (m === 'shop' ? 0.19 : (m === 'library' ? 0.34 : (m === 'menu' ? 60 / 140 / 4 : (m === 'workshop' ? 0.2 : (m === 'think' ? this._thinkD() : 0.29)))))))), p = 1;
+        let d = m === 'game' ? 0.185 : (m === 'death' ? 0.56 : (m === 'victory' ? 0.2 : (m === 'quiz' ? 0.3 : (m === 'shop' ? 0.19 : (m === 'library' ? 0.34 : (m === 'menu' ? 15 / (this.menuBpm || this.menuTarget()) : (m === 'workshop' ? 0.2 : (m === 'think' ? this._thinkD() : 0.29)))))))), p = 1;
         if (m === 'game') {
-            try { const diff = getDifficultyMultipliers(); if (diff.musicTempoMult) { d /= diff.musicTempoMult; p *= diff.musicTempoMult; } } catch (e) {}
+            try { const diff = getDifficultyMultipliers(); if (diff.musicTempoMult) { const rate=this._tmS || diff.musicTempoMult; d /= rate; p *= rate; } } catch (e) {}
             const sf = this.speedFactor || 1; d /= sf; p *= sf;
         }
         return { d, p };
@@ -484,7 +519,7 @@ const AudioFX = {
     _wantMode() {
         if (window.BuboTutorial?.musicActive) return 'tutorial';
         const vis = (id) => { const el = document.getElementById(id); return !!(el && !el.classList.contains('hidden') && el.offsetParent !== null); };
-        if (['quizModal', 'shopModal', 'rouletteModal', 'rulesModal', 'settingsModal', 'gameOverModal', 'winModal', 'bootLoader'].some(vis)) return null;
+        if (['shopModal', 'rouletteModal', 'rulesModal', 'settingsModal', 'gameOverModal', 'winModal', 'bootLoader'].some(vis)) return null;
         const ss = document.getElementById('startScreen');
         if (ss && !ss.classList.contains('hidden')) return 'menu';
         return 'game';
@@ -632,6 +667,54 @@ const AudioFX = {
             this._toneSweep(t + 0.32, 0.5, 784, 784, 3000, 1800, 0.028, 'triangle', 0.08);
         } catch (e) {}
     },
+    playQuizFeedback(ok) {
+        if (this.ctx?.state !== 'running' || this.isSfxMuted || !this.sfxVolume || document.hidden) return;
+        const t = this.ctx.currentTime;
+        if (ok) {
+            this._toneSweep(t,.115,659,659,2800,1850,.11,'sine',.006);
+            this._toneSweep(t+.071,.18,988,988,3200,2100,.094,'sine',.008);
+        } else {
+            this._toneSweep(t,.16,392,293.66,1450,840,.11,'triangle',.012);
+        }
+    },
+    playCoin() {
+        if (this.ctx?.state !== 'running' || this.isSfxMuted || !this.sfxVolume || document.hidden) return;
+        const t = this.ctx.currentTime;
+        if (t - this._lastCoin < .085) return;
+        this._lastCoin = t;
+        this._toneSweep(t,.12,988,1318.51,3300,2200,.086,'sine',.004);
+    },
+    playFrost(kind,hit=0) {
+        if(this.ctx?.state!=='running'||this.isSfxMuted||this.sfxVolume===0)return;
+        const t=this.ctx.currentTime;
+        const chime=(d,p,v,len)=>{
+            const o=this.ctx.createOscillator(),a=this.ctx.createGain();
+            o.type='sine';o.frequency.value=p;
+            a.gain.setValueAtTime(.0001,t+d);
+            a.gain.linearRampToValueAtTime(v,t+d+.006);
+            a.gain.exponentialRampToValueAtTime(.0001,t+d+len);
+            o.connect(a);a.connect(this.sfxGain||this.ctx.destination);
+            o.start(t+d);o.stop(t+d+len+.01);
+        };
+        if(kind==='ready'){
+            chime(0,587,.056,.23);chime(.09,880,.046,.24);
+        }else if(kind==='snow'){
+            this._noiseBand(t,.135,1460,310,1,.132,.065);
+            this._toneSweep(t,.115,230,97,1350,420,.065,'sine',.10);
+            chime(.045,1175,.046,.41);chime(.08,1760,.024,.37);
+        }else if(kind==='tap'){
+            const p=hit===1?784:988;
+            chime(0,p,.061,.27);chime(.008,p*2.013,.028,.14);
+            this._noiseBand(t,.054,1930,620,1.15,.095,.07);
+        }else if(kind==='crack'){
+            this._noiseBand(t,.063,2390,950,1.35,.112,.062);
+            this._toneSweep(t,.083,961,631,3200,1300,.048,'triangle',.04);
+            chime(.024,1175,.045,.36);
+        }else if(kind==='burst'){
+            this._noiseBand(t,.123,3120,1140,1.55,.085,.08);
+            [1568,2349,1976,1175,3136].forEach((p,i)=>chime(i*.034,p,.046-i*.005,.51-i*.032));
+        }
+    },
     playIceChip() {
         if (this.ctx?.state !== 'running' || this.isSfxMuted) return;
         const t = this.ctx.currentTime;
@@ -642,6 +725,24 @@ const AudioFX = {
     playIceHeartbeat() {
         if (this.ctx?.state !== 'running' || this.isSfxMuted) return;
         this._toneSweep(this.ctx.currentTime,.13,175,70,480,165,.23,'triangle',.06);
+    },
+    playTokenContact(kind) {
+        if(this.ctx?.state!=='running'||this.isSfxMuted||this.sfxVolume===0)return;
+        const t=this.ctx.currentTime;
+        if(kind==='sink'){
+            this._toneSweep(t,.16,440,156,1850,640,.046,'sine',.065);
+            this._toneSweep(t+.06,.135,263,112,1440,510,.029,'sine',.075);
+        }else if(kind==='rim'){
+            this._toneSweep(t,.071,281,173,1240,670,.064,'triangle',.04);
+            this._toneSweep(t+.022,.123,523,795,2300,1600,.047,'sine',.065);
+        }else if(kind==='fire'){
+            this._noiseBand(t,.133,2100,450,1.25,.12,.046);
+            this._toneSweep(t,.105,270,99,1300,550,.084,'triangle',.046);
+            this._noiseBand(t+.041,.06,3100,1520,1.42,.057,.03);
+        }else{
+            this._toneSweep(t,.094,432,740,1900,2400,.067,'sine',.05);
+            this._toneSweep(t+.052,.105,626,1030,2100,3200,.042,'sine',.06);
+        }
     },
     playJetCharge(seconds) {
         if (!this.ctx || this.ctx.state!=='running') return;
@@ -761,8 +862,8 @@ const AudioFX = {
                             this.nextNoteTime += TUTORIAL_NOTE_STEP;
                             continue;
                         }
-                        let d = (this.mode === 'game') ? 0.185 : (this.mode === 'death' ? 0.56 : (this.mode === 'victory' ? 0.2 : (this.mode === 'quiz' ? 0.3 : (this.mode === 'shop' ? 0.19 : (this.mode === 'library' ? 0.34 : (this.mode === 'menu' ? 60 / 140 / 4 : (this.mode === 'workshop' ? 0.2 : (this.mode === 'think' ? this._thinkD() : 0.29))))))));
-                        if (this.mode !== 'death' && this.mode !== 'victory' && this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // в меню темп всегда стандартный — не зависит ни от сложности, ни от ускорения
+                        let d = (this.mode === 'game') ? 0.185 : (this.mode === 'death' ? 0.56 : (this.mode === 'victory' ? 0.2 : (this.mode === 'quiz' ? 0.3 : (this.mode === 'shop' ? 0.19 : (this.mode === 'library' ? 0.34 : (this.mode === 'menu' ? this._modeStep('menu').d : (this.mode === 'workshop' ? 0.2 : (this.mode === 'think' ? this._thinkD() : 0.29))))))));
+                        if (this.mode !== 'death' && this.mode !== 'victory' && this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // в меню отдельная сетка
                             const diff = getDifficultyMultipliers();
                             if (diff.musicTempoMult) d /= (this._tmS || diff.musicTempoMult);
                             d /= this.updateSpeedFactor();
@@ -847,7 +948,7 @@ const AudioFX = {
         }
         let pitchMultiplier = 1.0;
 
-        if (this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // музыка меню всегда в стандартном темпе и высоте — сложность и ускорение на неё не влияют
+        if (this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // в меню сохраняем строй
             const diff = getDifficultyMultipliers();
             if (diff.musicTempoMult) {   // темп и высота нового уровня меняются плавно (≈4 такта), а не рывком
                 if (this.step === 0 || !this._tmS) this._tmS = diff.musicTempoMult;
@@ -1058,9 +1159,10 @@ const AudioFX = {
                 g.gain.value = vol; g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
                 ns.connect(fl); fl.connect(g); g.connect(out); ns.start(now); ns.stop(now + dur + 0.02);
             };
-            const phrase=routeScore.phrase(s,true);
-            if(phrase && route.current>1){
-                const map=route.current, k=st>>1;
+            this.menuPulse();
+            const phrase=routeScore.phrase(s,true,this.menuMap);
+            if(phrase && this.menuMap>1){
+                const map=this.menuMap, k=st>>1;
                 // На Севере оставляем место для послезвучия колокольчиков.
                 if(st===0 || (map===2 && st===8)){
                     phrase.chord.forEach(f=>tone('sine',f/2,map===2?.083:.048,1.42,.16,980));
@@ -1087,7 +1189,7 @@ const AudioFX = {
             // мелодия
             const f = this._menuNote(s);
             if (phrase) {
-                if(st%2===0)routeScore.voice(route.current,(type,f,v,d,end)=>tone(type,f,v,d,.005,3600,end),noise,st/2,phrase.lead[st/2],.97*phrase.level,1,loop,0);
+                if(st%2===0)routeScore.voice(this.menuMap,(type,f,v,d,end)=>tone(type,f,v,d,.005,3600,end),noise,st/2,phrase.lead[st/2],.97*phrase.level,1,loop,0);
             } else if (f) {
                 const up = loop ? 2 : 1;
                 tone('triangle', f * up, loop ? 0.2 : 0.26, 0.2, 0.006, 3200);
@@ -1484,6 +1586,21 @@ const AudioFX = {
                 osc.stop(now + index * 0.05 + 0.25);
             });
         } catch(e) {}
+    },
+    playUnlock(reduced=false) {
+        const ctx=this.ctx;
+        if(ctx?.state!=='running'||!this.sfxGain||this.isSfxMuted)return;
+        // Короткое касание язычка, затем лёгкое созвучие при подъёме дужки.
+        const open=reduced ? .06 : .32;
+        for(const [delay,hz,vol,duration] of [[0,360,.052,.054],[.023,735,.021,.062],
+            [open,523.25,.085,.38],[open+.055,784,.067,.43],[open+.12,1046.5,.043,.47]]){
+            const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+delay;
+            o.type=duration<.1?'triangle':'sine';
+            o.frequency.setValueAtTime(hz,t);
+            g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(vol,t+.006);
+            g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+            o.connect(g);g.connect(this.sfxGain);o.start(t);o.stop(t+duration+.01);
+        }
     },
     playFinishStar(index) {
         const ctx=this.ctx;
@@ -2181,6 +2298,38 @@ const AudioFX = {
                 });
             });
         } catch (e) {}
+    },
+    playPrizeLift(){
+        const ctx=this.ctx;
+        if(!ctx||ctx.state!=='running'||!this.sfxGain||document.hidden||this.isSfxMuted)return;
+        const t=ctx.currentTime;
+        // Шелест переворота и лёгкий, растущий по высоте выдох на отрыве.
+        this._whoosh(t+.125,.28,1650,490,.11);
+        this._whoosh(t+.435,.41,490,4850,.26);
+        this._glide(t+.527,.32,392,1244,.031);
+    },
+    playCredit(gold=false){
+        const ctx=this.ctx;
+        if(!ctx||ctx.state!=='running'||!this.sfxGain||document.hidden||this.isSfxMuted)return;
+        const t=ctx.currentTime;
+        const ring=(delay,f,amp,length,fall=1)=>{
+            const o=ctx.createOscillator(),g=ctx.createGain(),a=t+delay;
+            o.type='sine';o.frequency.setValueAtTime(f,a);
+            o.frequency.exponentialRampToValueAtTime(f*fall,a+length);
+            g.gain.setValueAtTime(.0001,a);
+            g.gain.linearRampToValueAtTime(amp,a+.004);
+            g.gain.exponentialRampToValueAtTime(.0001,a+length);
+            o.connect(g);g.connect(this.sfxGain);o.start(a);o.stop(a+length+.005);
+        };
+        // Защёлка, две разные монеты и короткий отклик колокольчика кассы.
+        this._whoosh(t,.048,1540,400,.29);ring(0,395,.18,.082,.48);
+        this._whoosh(t+.059,.063,2700,889,.19);ring(.059,825,.09,.062,.77);
+        for(const [delta,pitch,volume,len] of [[.078,1046.5,.10,.26],[.152,1567.98,.12,.43],[.222,2093,.08,.51]]){
+            ring(delta,pitch,volume,len);
+            ring(delta+.002,pitch*2.013,volume*.24,len*.44);
+            ring(delta+.003,pitch*.5,volume*.6,len*.78);
+        }
+        if(gold){ring(.302,2637,.052,.58);ring(.316,1318.5,.056,.55)}
     },
     playRouletteTick() {
         try {

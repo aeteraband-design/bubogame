@@ -11,42 +11,46 @@
     <link rel="icon" type="image/png" href="icons/icon-192.png?v=8">
     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>BUBOGAME v0.18.60</title>
+    <title>BUBOGAME v0.19.0</title>
     <!-- Font Awesome 6 Free -->
-    <link rel="stylesheet" href="css/fontawesome.css?v=0.18.60">
+    <link rel="stylesheet" href="css/fontawesome.css?v=0.19.0">
     <!-- Onest: локальные файлы -->
-    <link rel="stylesheet" href="css/fonts.css?v=0.18.60">
+    <link rel="stylesheet" href="css/fonts.css?v=0.19.0">
 
-    <script src="js/save-storage.js?v=0.18.60"></script>
-    <script src="js/music-hold.js?v=0.18.60"></script>
-    <link rel="stylesheet" href="css/style.css?v=0.18.60">
-    
-    
-<link rel="stylesheet" href="css/admin.css?v=0.18.60" id="adminStyle">
+    <script src="js/save-storage.js?v=0.19.0"></script>
+    <script src="js/music-hold.js?v=0.19.0"></script>
+    <link rel="stylesheet" href="css/style.css?v=0.19.0">
+
+
+<link rel="stylesheet" href="css/admin.css?v=0.19.0" id="adminStyle">
     <!-- Tailwind: готовый файл стилей вместо онлайн-компилятора (тот следил за каждым изменением страницы и пересобирал стили прямо во время игры) -->
-    <link rel="stylesheet" href="css/tailwind.css?v=0.18.60">
+    <link rel="stylesheet" href="css/tailwind.css?v=0.19.0">
+
 </head>
 <body class="flex items-center justify-center h-full w-full">
     <!-- ЭКРАН ЗАГРУЗКИ: свои стили (не зависят от Tailwind); логотип ставится ровно на место логотипа главного меню -->
-    <link rel="stylesheet" href="css/boot.css?v=0.18.60">
-    <link rel="stylesheet" href="css/features.css?v=0.18.60">
-    <link rel="stylesheet" href="css/rules.css?v=0.18.60">
-    <link rel="stylesheet" href="css/settings.css?v=0.18.60">
-    <link rel="stylesheet" href="css/profile.css?v=0.18.60">
-    <link rel="stylesheet" href="css/tutorial.css?v=0.18.60">
-    <link rel="stylesheet" href="css/cities.css?v=0.18.60">
-    <link rel="stylesheet" href="css/route-theme.css?v=0.18.60">
-    <link rel="stylesheet" href="css/victory.css?v=0.18.60">
-    <link rel="stylesheet" href="css/access.css?v=0.18.60">
-    <link rel="stylesheet" href="css/wardrobe.css?v=0.18.60">
-    <link rel="stylesheet" href="css/windows.css?v=0.18.60">
-    <link rel="stylesheet" href="css/photo-quiz.css?v=0.18.60">
-    <link rel="stylesheet" href="css/collection.css?v=0.18.60">
-    <link rel="stylesheet" href="css/medals.css?v=0.18.60">
-    <link rel="stylesheet" href="css/achievements.css?v=0.18.60">
-    <link rel="stylesheet" href="css/flight-menu.css?v=0.18.60">
-    <link rel="stylesheet" href="css/figure-goals.css?v=0.18.60">
-    <link rel="stylesheet" href="css/figure-gallery.css?v=0.18.60">
+    <link rel="stylesheet" href="css/boot.css?v=0.19.0">
+    <link rel="stylesheet" href="css/features.css?v=0.19.0">
+    <link rel="stylesheet" href="css/rules.css?v=0.19.0">
+    <link rel="stylesheet" href="css/settings.css?v=0.19.0">
+    <link rel="stylesheet" href="css/profile.css?v=0.19.0">
+    <link rel="stylesheet" href="css/tutorial.css?v=0.19.0">
+    <link rel="stylesheet" href="css/cities.css?v=0.19.0">
+    <link rel="stylesheet" href="css/route-theme.css?v=0.19.0">
+    <link rel="stylesheet" href="css/victory.css?v=0.19.0">
+    <link rel="stylesheet" href="css/access.css?v=0.19.0">
+    <link rel="stylesheet" href="css/wardrobe.css?v=0.19.0">
+    <link rel="stylesheet" href="css/windows.css?v=0.19.0">
+    <link rel="stylesheet" href="css/photo-quiz.css?v=0.19.0">
+    <link rel="stylesheet" href="css/collection.css?v=0.19.0">
+    <link rel="stylesheet" href="css/medals.css?v=0.19.0">
+    <link rel="stylesheet" href="css/achievements.css?v=0.19.0">
+    <link rel="stylesheet" href="css/flight-menu.css?v=0.19.0">
+    <link rel="stylesheet" href="css/figure-goals.css?v=0.19.0">
+    <link rel="stylesheet" href="css/flight-card.css?v=0.19.0">
+    <link rel="stylesheet" href="css/experiment.css?v=0.19.0">
+    <link rel="stylesheet" href="css/figure-progress.css?v=0.19.0">
+    <link rel="stylesheet" href="css/figure-gallery.css?v=0.19.0">
     <div id="bootLoader">
         <canvas class="bl-stars" id="blStars"></canvas>
         <div class="bl-haze"></div>
@@ -62,10 +66,10 @@
             </div>
             <div class="bl-tap" id="blGo">Тапни, чтобы продолжить</div>
         </div>
-        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.18.60</div>
+        <div id="buildTag" style="display:block;position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none;user-select:none;font:600 7px/1 monospace;color:rgba(255,255,255,.3);letter-spacing:.04em">v0.19.0</div>
     </div>
     <div id="menuHalo"><div class="mh"></div></div>   <!-- свечение совы с экрана загрузки остаётся и в главном меню -->
-    <script src="js/boot.js?v=0.18.60"></script>
+    <script src="js/boot.js?v=0.19.0"></script>
     <div id="gameContainer" class="relative w-full h-full max-w-md max-h-[920px] aspect-[9/16] shadow-2xl overflow-hidden flex flex-col justify-between bg-[#140326]">
         <!-- СТАРТОВЫЙ ЭКРАН / ГЛАВНОЕ МЕНЮ -->
         <div id="startScreen" class="absolute inset-0 z-30 flex flex-col justify-between p-3 bg-[#140326]/20 overflow-y-auto custom-scroll">
@@ -74,16 +78,21 @@
                 <i class="fa-solid fa-dice text-xs"></i>
                 <span id="rwMenuBadge" class="rw-badge hidden">0</span>
             </button>
-            <button id="openQuizBtn" class="rw-menu-btn h-9 w-9 rounded-xl bg-[#1d0936]/90 border border-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center shadow-lg transition-all active:scale-95 shrink-0" title="Вопросы">
-                <i class="fa-solid fa-comments text-xs"></i>
-            </button>
             <button id="openShopBtn" class="rw-menu-btn h-9 w-9 rounded-xl bg-[#1d0936]/90 border border-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center shadow-lg transition-all active:scale-95 shrink-0" title="Лавка">
                 <i class="fa-solid fa-store text-xs"></i>
+            </button>
+            <button id="openDailyBtn" type="button" class="rw-menu-btn" aria-label="Испытания сегодня">
+                <svg class="daily-rocket" viewBox="0 0 32 32" width="22" height="22" aria-hidden="true">
+                    <path fill="currentColor" fill-rule="evenodd" d="M29 3C22 2 14 6 10 14L18 22C26 18 30 10 29 3ZM20.5 8.3a3.2 3.2 0 1 1 0 6.4 3.2 3.2 0 0 1 0-6.4Z"/>
+                    <path fill="currentColor" d="M13.5 9.5C9.2 9 5 10 2.3 14.8l7.8.9ZM22.5 18.5c.5 4.3-.5 8.5-5.3 11.2l-.9-7.8Z"/>
+                    <path fill="currentColor" d="m8.6 15.7 7.7 7.7-2 2-7.7-7.7Z"/>
+                    <path fill="currentColor" d="M6.5 20.1C3.9 21 3 25.2 2 30c5-1.1 9.1-1.9 10-4.5Z"/>
+                </svg>
             </button>
             <button id="openAdminBtn" class="rw-menu-btn h-9 w-9 rounded-xl bg-[#1d0936]/90 border border-[#782CE9]/60 text-purple-200 hover:text-white flex items-center justify-center shadow-lg transition-all active:scale-95 shrink-0" title="Админка">
                 <i class="fa-solid fa-sliders text-xs"></i>
             </button>
-            
+
             <div class="menu-logo-wrap px-1 w-full flex items-center justify-center">
                 <div class="flex items-center space-x-2.5 filter drop-shadow-[0_2px_20px_rgba(254,118,0,0.65)]">
                     <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#FE7600] to-[#782CE9] flex items-center justify-center shadow-lg border border-white/30 shrink-0">
@@ -102,11 +111,12 @@
                 <div id="statsCard" class="glass-panel-menu rounded-2xl shadow-xl text-left">
                     <div class="topic-heading">
                         <span><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Выбери тему</span>
-                        <button id="monthBtn" type="button" aria-label="Золотые вращения за месяц"><i class="fa-solid fa-dice"></i> <b>0/6</b></button>
+                        <button id="monthBtn" type="button" aria-label="Золотая рулетка"><i class="fa-solid fa-dice"></i> <b>0</b></button>
                         <span id="menuAttempts"><i class="fa-solid fa-rotate-right"></i><span>Попытки:</span><strong id="menuAttemptsVal">2</strong></span>
                     </div>
-                    <div id="topicChoices" role="group" aria-label="Тема полёта"></div>
+                    <div id="topicViewport"><div id="topicChoices" role="group" aria-label="Тема полёта"></div></div>
                     <div id="menuDiffCard" class="diff-card space-y-1" data-prefix="menu"></div>
+                    <div id="topicDots" role="group" aria-label="Страницы тем"></div>
                 </div>
                 <div id="lessonReminder" class="hidden">
                     <button id="resumeLesson" type="button" class="btn-secondary w-full py-3 rounded-2xl text-[11px] uppercase tracking-wider font-black flex items-center justify-center space-x-2">
@@ -188,13 +198,14 @@
                 <div id="lessonReward" hidden>
                     <span><i class="fa-solid fa-graduation-cap" aria-hidden="true"></i><b></b></span>
                     <span><i class="fa-solid fa-coins" aria-hidden="true"></i><b></b></span>
+                    <span hidden><i class="fa-solid fa-key" aria-hidden="true"></i><b>+1 ключ</b></span>
                 </div>
             </div>
             <div class="lg-say"><div class="lg-say-b"><span role="status"></span></div></div>
             <div id="tutorialControls" class="absolute left-3.5 right-3.5 bottom-3.5">
                 <p id="tutorialLaunch" class="bl-tap ready hidden text-center" role="status">Тапни, чтобы взлететь</p>
                 <button id="tutorialStartFlight" type="button" hidden class="tutorial-primary btn-bubo w-full py-2 px-3 rounded-2xl flex flex-col items-center justify-center shadow-2xl active:scale-95 transition-all">
-                    <span class="flex items-center space-x-2"><i class="fa-solid fa-play text-[13px] text-white font-black" aria-hidden="true"></i><span class="text-[15px] font-black tracking-wider uppercase text-white">Начать полёт</span></span>
+                    <span class="flex items-center space-x-2"><i class="fa-solid fa-map-location-dot text-[13px] text-white font-black" aria-hidden="true"></i><span class="text-[15px] font-black tracking-wider uppercase text-white">Выбрать карту и тему</span></span>
                 </button>
                 <button id="tutorialHome" type="button" class="btn-secondary w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider font-black flex items-center justify-center space-x-2">
                     <i class="fa-solid fa-house text-xs font-black text-[#FE7600]" aria-hidden="true"></i><span class="font-black text-white">В главное меню</span>
@@ -228,10 +239,13 @@
             </div>
             <div id="flightTopic" class="topic-panel glass-panel rounded-2xl shadow-2xl">
                 <div class="topic-ring">
+                    <svg class="charge-arc" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
+                        <circle cx="24" cy="24" r="22" transform="rotate(-90 24 24)" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+                    </svg>
                     <i id="flightTopicIcon" class="fa-solid"></i>
                 </div>
                 <div class="flight-details">
-                    <div class="flight-name-row"><strong id="flightTopicName" class="topic-name"></strong><button id="goalInfo" type="button" aria-label="Цели и коллекция"><i class="fa-solid fa-circle-info"></i></button></div>
+                    <div class="flight-name-row"><strong id="flightTopicName" class="topic-name"></strong><button id="goalInfo" type="button" aria-label="Статистика и цели полёта"><i class="fa-solid fa-chart-simple"></i></button></div>
                     <div class="flight-count">
                         <span><i id="icon_question" class="fa-solid fa-circle-question" aria-hidden="true"></i>
                         <span id="cnt_question" class="topic-value"><strong id="flightCollected"></strong><span class="goal-max">/<span id="flightGoal"></span></span></span></span>
@@ -408,15 +422,14 @@
             <div class="go-stats">
                 <div class="go-st" style="--c:#FFA53E"><i class="fa-solid fa-rotate-right"></i><span id="finalAttemptsLabel">попыток</span><b id="finalAttempts"></b></div>
                 <div class="go-st" style="--c:#C18AFF"><i class="fa-solid fa-flag-checkered"></i><span>Туры</span><b><strong id="finalRounds"></strong><small>/7</small></b></div>
-                <div class="go-st" style="--c:#5AD6FF"><i class="fa-solid fa-circle-question"></i><span>Вопросы</span><b><strong id="finalTokens"></strong><small>/100</small></b></div>
+                <div class="go-st" style="--c:#5AD6FF"><i class="fa-solid fa-circle-question"></i><span>Знаки</span><b><strong id="finalTokens"></strong><small>/100</small></b></div>
                 <div id="gameOverInfo">
                     <div><i class="fa-solid fa-circle-check" aria-hidden="true"></i><span id="gameOverSave">Ваш текущий прогресс сохранён</span></div>
                 </div>
             </div>
 
             <div id="gameOverNext">
-                <div><i class="fa-solid fa-circle-info" aria-hidden="true"></i>В&nbsp;00:00 станут доступны две попытки</div>
-                <span>Без дополнительной попытки после полуночи тему придётся начать&nbsp;заново.</span>
+                <div><i class="fa-solid fa-clock" aria-hidden="true"></i><b id="attemptResetTime"></b></div>
             </div>
             <div id="attemptOffer" class="offer"></div>
             <div id="attemptAdvice" class="advice"></div>
@@ -435,6 +448,9 @@
                 <button id="earnAttemptBtn" class="hidden btn-bubo w-full py-3 rounded-2xl uppercase tracking-wider flex items-center justify-center space-x-2 font-black shadow-xl active:scale-95 transition-all">
                     <i class="fa-solid fa-store text-sm" aria-hidden="true"></i>
                     <span class="font-black"></span>
+                </button>
+                <button id="gameOverSpinBtn" class="hidden btn-secondary w-full py-2.5 rounded-2xl uppercase tracking-wider flex items-center justify-center space-x-2 font-black active:scale-95 transition-all">
+                    <i class="fa-solid fa-dice" aria-hidden="true"></i><span>В рулетку</span><b></b>
                 </button>
                 <button id="gameOverOkBtn" class="hidden btn-secondary w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider flex items-center justify-center space-x-2 font-black active:scale-95 transition-all">
                     <i class="fa-solid fa-house text-xs" aria-hidden="true"></i>
@@ -494,27 +510,36 @@
             </button>
 
             <div class="rwp-head">
-                <div class="rwp-emblem"><div class="rwp-emblem-glow"></div><svg class="rwp-wheel" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rwpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,0.30)"/><stop offset="1" stop-color="rgba(255,255,255,0.08)"/></linearGradient><radialGradient id="rwpEdge" cx="50" cy="50" r="40" gradientUnits="userSpaceOnUse"><stop offset="0.72" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(10,2,25,0.35)"/></radialGradient><radialGradient id="rwpCoreG" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.7" stop-color="#F1E9FF"/><stop offset="1" stop-color="#D9C9F7"/></radialGradient><linearGradient id="rwpShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,0.35)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient></defs><circle cx="50" cy="50" r="49" fill="url(#rwpRim)" stroke="rgba(255,255,255,0.22)" stroke-width="0.8"/><circle cx="50" cy="50" r="40.8" fill="#1d0936"/><g class="rwp-rotor"><path d="M39.65 11.36 A40 40 0 0 1 60.35 11.36 L58.02 20.06 A31 31 0 0 0 41.98 20.06 Z" fill="#e96c00"/><path d="M41.98 20.06 A31 31 0 0 1 58.02 20.06 L55.44 29.72 A21 21 0 0 0 44.56 29.72 Z" fill="#9d4900"/><path d="M60.35 11.36 A40 40 0 0 1 78.28 21.72 L71.92 28.08 A31 31 0 0 0 58.02 20.06 Z" fill="#7f54e2"/><path d="M58.02 20.06 A31 31 0 0 1 71.92 28.08 L64.85 35.15 A21 21 0 0 0 55.44 29.72 Z" fill="#563998"/><path d="M78.28 21.72 A40 40 0 0 1 88.64 39.65 L79.94 41.98 A31 31 0 0 0 71.92 28.08 Z" fill="#ce4fe8"/><path d="M71.92 28.08 A31 31 0 0 1 79.94 41.98 L70.28 44.56 A21 21 0 0 0 64.85 35.15 Z" fill="#8a359c"/><path d="M88.64 39.65 A40 40 0 0 1 88.64 60.35 L79.94 58.02 A31 31 0 0 0 79.94 41.98 Z" fill="#29c3af"/><path d="M79.94 41.98 A31 31 0 0 1 79.94 58.02 L70.28 55.44 A21 21 0 0 0 70.28 44.56 Z" fill="#1b8376"/><path d="M88.64 60.35 A40 40 0 0 1 78.28 78.28 L71.92 71.92 A31 31 0 0 0 79.94 58.02 Z" fill="#33ade4"/><path d="M79.94 58.02 A31 31 0 0 1 71.92 71.92 L64.85 64.85 A21 21 0 0 0 70.28 55.44 Z" fill="#227599"/><path d="M78.28 78.28 A40 40 0 0 1 60.35 88.64 L58.02 79.94 A31 31 0 0 0 71.92 71.92 Z" fill="#e03956"/><path d="M71.92 71.92 A31 31 0 0 1 58.02 79.94 L55.44 70.28 A21 21 0 0 0 64.85 64.85 Z" fill="#97273a"/><path d="M60.35 88.64 A40 40 0 0 1 39.65 88.64 L41.98 79.94 A31 31 0 0 0 58.02 79.94 Z" fill="#e96c00"/><path d="M58.02 79.94 A31 31 0 0 1 41.98 79.94 L44.56 70.28 A21 21 0 0 0 55.44 70.28 Z" fill="#9d4900"/><path d="M39.65 88.64 A40 40 0 0 1 21.72 78.28 L28.08 71.92 A31 31 0 0 0 41.98 79.94 Z" fill="#7f54e2"/><path d="M41.98 79.94 A31 31 0 0 1 28.08 71.92 L35.15 64.85 A21 21 0 0 0 44.56 70.28 Z" fill="#563998"/><path d="M21.72 78.28 A40 40 0 0 1 11.36 60.35 L20.06 58.02 A31 31 0 0 0 28.08 71.92 Z" fill="#ce4fe8"/><path d="M28.08 71.92 A31 31 0 0 1 20.06 58.02 L29.72 55.44 A21 21 0 0 0 35.15 64.85 Z" fill="#8a359c"/><path d="M11.36 60.35 A40 40 0 0 1 11.36 39.65 L20.06 41.98 A31 31 0 0 0 20.06 58.02 Z" fill="#29c3af"/><path d="M20.06 58.02 A31 31 0 0 1 20.06 41.98 L29.72 44.56 A21 21 0 0 0 29.72 55.44 Z" fill="#1b8376"/><path d="M11.36 39.65 A40 40 0 0 1 21.72 21.72 L28.08 28.08 A31 31 0 0 0 20.06 41.98 Z" fill="#33ade4"/><path d="M20.06 41.98 A31 31 0 0 1 28.08 28.08 L35.15 35.15 A21 21 0 0 0 29.72 44.56 Z" fill="#227599"/><path d="M21.72 21.72 A40 40 0 0 1 39.65 11.36 L41.98 20.06 A31 31 0 0 0 28.08 28.08 Z" fill="#e03956"/><path d="M28.08 28.08 A31 31 0 0 1 41.98 20.06 L44.56 29.72 A21 21 0 0 0 35.15 35.15 Z" fill="#97273a"/></g><circle cx="50" cy="50" r="40" fill="url(#rwpEdge)"/><circle cx="50" cy="51.2" r="22.4" fill="rgba(10,2,25,0.45)"/><circle cx="50" cy="50" r="21" fill="url(#rwpCoreG)"/><path d="M17 40 A35 35 0 0 1 83 40 C70 31 30 31 17 40 Z" fill="url(#rwpShine)"/></svg><i class="fa-solid fa-gamepad rwp-core-ico"></i><div class="rwp-pin"></div></div>
+                <div class="rwp-emblem"><div class="rw-halo" aria-hidden="true">
+                    <i></i><i></i><i></i><i></i><i></i><i></i></div><div class="rwp-emblem-glow"></div><svg class="rwp-wheel" viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="rwpRim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,0.30)"/><stop offset="1" stop-color="rgba(255,255,255,0.08)"/></linearGradient><radialGradient id="rwpEdge" cx="50" cy="50" r="40" gradientUnits="userSpaceOnUse"><stop offset="0.72" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(10,2,25,0.35)"/></radialGradient><radialGradient id="rwpCoreG" cx="42%" cy="36%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.7" stop-color="#F1E9FF"/><stop offset="1" stop-color="#D9C9F7"/></radialGradient><linearGradient id="rwpShine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,0.35)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient></defs><circle cx="50" cy="50" r="49" fill="url(#rwpRim)" stroke="rgba(255,255,255,0.22)" stroke-width="0.8"/><circle cx="50" cy="50" r="40.8" fill="#1d0936"/><g class="rwp-rotor"><path d="M39.65 11.36 A40 40 0 0 1 60.35 11.36 L58.02 20.06 A31 31 0 0 0 41.98 20.06 Z" fill="#e96c00"/><path d="M41.98 20.06 A31 31 0 0 1 58.02 20.06 L55.44 29.72 A21 21 0 0 0 44.56 29.72 Z" fill="#9d4900"/><path d="M60.35 11.36 A40 40 0 0 1 78.28 21.72 L71.92 28.08 A31 31 0 0 0 58.02 20.06 Z" fill="#7f54e2"/><path d="M58.02 20.06 A31 31 0 0 1 71.92 28.08 L64.85 35.15 A21 21 0 0 0 55.44 29.72 Z" fill="#563998"/><path d="M78.28 21.72 A40 40 0 0 1 88.64 39.65 L79.94 41.98 A31 31 0 0 0 71.92 28.08 Z" fill="#ce4fe8"/><path d="M71.92 28.08 A31 31 0 0 1 79.94 41.98 L70.28 44.56 A21 21 0 0 0 64.85 35.15 Z" fill="#8a359c"/><path d="M88.64 39.65 A40 40 0 0 1 88.64 60.35 L79.94 58.02 A31 31 0 0 0 79.94 41.98 Z" fill="#29c3af"/><path d="M79.94 41.98 A31 31 0 0 1 79.94 58.02 L70.28 55.44 A21 21 0 0 0 70.28 44.56 Z" fill="#1b8376"/><path d="M88.64 60.35 A40 40 0 0 1 78.28 78.28 L71.92 71.92 A31 31 0 0 0 79.94 58.02 Z" fill="#33ade4"/><path d="M79.94 58.02 A31 31 0 0 1 71.92 71.92 L64.85 64.85 A21 21 0 0 0 70.28 55.44 Z" fill="#227599"/><path d="M78.28 78.28 A40 40 0 0 1 60.35 88.64 L58.02 79.94 A31 31 0 0 0 71.92 71.92 Z" fill="#e03956"/><path d="M71.92 71.92 A31 31 0 0 1 58.02 79.94 L55.44 70.28 A21 21 0 0 0 64.85 64.85 Z" fill="#97273a"/><path d="M60.35 88.64 A40 40 0 0 1 39.65 88.64 L41.98 79.94 A31 31 0 0 0 58.02 79.94 Z" fill="#e96c00"/><path d="M58.02 79.94 A31 31 0 0 1 41.98 79.94 L44.56 70.28 A21 21 0 0 0 55.44 70.28 Z" fill="#9d4900"/><path d="M39.65 88.64 A40 40 0 0 1 21.72 78.28 L28.08 71.92 A31 31 0 0 0 41.98 79.94 Z" fill="#7f54e2"/><path d="M41.98 79.94 A31 31 0 0 1 28.08 71.92 L35.15 64.85 A21 21 0 0 0 44.56 70.28 Z" fill="#563998"/><path d="M21.72 78.28 A40 40 0 0 1 11.36 60.35 L20.06 58.02 A31 31 0 0 0 28.08 71.92 Z" fill="#ce4fe8"/><path d="M28.08 71.92 A31 31 0 0 1 20.06 58.02 L29.72 55.44 A21 21 0 0 0 35.15 64.85 Z" fill="#8a359c"/><path d="M11.36 60.35 A40 40 0 0 1 11.36 39.65 L20.06 41.98 A31 31 0 0 0 20.06 58.02 Z" fill="#29c3af"/><path d="M20.06 58.02 A31 31 0 0 1 20.06 41.98 L29.72 44.56 A21 21 0 0 0 29.72 55.44 Z" fill="#1b8376"/><path d="M11.36 39.65 A40 40 0 0 1 21.72 21.72 L28.08 28.08 A31 31 0 0 0 20.06 41.98 Z" fill="#33ade4"/><path d="M20.06 41.98 A31 31 0 0 1 28.08 28.08 L35.15 35.15 A21 21 0 0 0 29.72 44.56 Z" fill="#227599"/><path d="M21.72 21.72 A40 40 0 0 1 39.65 11.36 L41.98 20.06 A31 31 0 0 0 28.08 28.08 Z" fill="#e03956"/><path d="M28.08 28.08 A31 31 0 0 1 41.98 20.06 L44.56 29.72 A21 21 0 0 0 35.15 35.15 Z" fill="#97273a"/></g><circle cx="50" cy="50" r="40" fill="url(#rwpEdge)"/><circle cx="50" cy="51.2" r="22.4" fill="rgba(10,2,25,0.45)"/><circle cx="50" cy="50" r="21" fill="url(#rwpCoreG)"/><path d="M17 40 A35 35 0 0 1 83 40 C70 31 30 31 17 40 Z" fill="url(#rwpShine)"/></svg><i class="fa-solid fa-gamepad rwp-core-ico"></i><div class="rwp-pin"></div></div>
                 <div class="rwp-title"><span class="rwp-t1">Рулетка</span> <span class="rwp-t2">призов</span></div>
-                <div id="wheelModes"><button data-wheel="normal">Обычная</button><button data-wheel="gold">Золотая</button></div>
-                <div class="rwp-sub"></div>
+                <div class="rwp-sub">За каждый финиш — одно вращение</div>
+                <div id="wheelModes" role="group" aria-label="Рулетки">
+                    <button data-wheel="normal" aria-label="Обычная. За финиш с одной или двумя звёздами">Обычная<span aria-hidden="true"><i class="fa-solid fa-star"></i><em>или</em><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span></button>
+                    <button data-wheel="gold" aria-label="Золотая. За финиш с тремя звёздами">Золотая<span aria-hidden="true"><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i></span></button>
+                </div>
             </div>
 
             <div id="rwReel" class="rw-reel">
                 <div id="rwTrack" class="rw-track"></div>
-                <div class="rw-pointer"></div>
+                <div class="rw-pointer" aria-hidden="true">
+                    <svg viewBox="0 0 32 25" preserveAspectRatio="none" focusable="false">
+                        <path id="pickTip" d="M3.3 1H28.7Q30.5 1 29.5 2.7L18.1 20.3Q16 23.3 13.9 20.3L2.5 2.7Q1.5 1 3.3 1Z" fill="var(--pin-main)"/>
+                    </svg>
+                    <svg viewBox="0 0 32 25" preserveAspectRatio="none" focusable="false"><use href="#pickTip"/></svg>
+                </div>
                 <div class="rw-reel-ring" aria-hidden="true"></div>
             </div>
             <div class="rw-hint">Потяни ленту, чтобы посмотреть все призы<br><span class="rw-sep"> · </span>Нажми на карточку, чтобы узнать подробнее</div>
 
             <div class="pr-tools">
-                <div id="rwSpinsPill"><i class="fa-solid fa-dice"></i><span>Вращения:</span><b id="rwSpins">0</b></div>
+                <div id="rwSpinsPill" role="status" aria-live="polite" aria-atomic="true"><i class="fa-solid fa-dice" aria-hidden="true"></i><span>Вращения</span><b id="rwSpins">0</b></div>
                 <button type="button" id="rwHistoryBtn"><i class="fa-solid fa-clock-rotate-left"></i><span>История</span></button>
             </div>
 
             <div class="rw-btns space-y-2">
                 <button id="rwSpinBtn" class="btn-bubo rw-spin-btn w-full py-3.5 rounded-2xl text-[13px] uppercase tracking-wider flex items-center justify-center space-x-2 shadow-2xl font-black shrink-0">
-                    <i class="fa-solid fa-rocket text-sm text-white font-black"></i>
+                    <i class="fa-solid fa-rocket rw-rocket" aria-hidden="true"></i>
                     <span id="rwSpinLabel" class="font-black text-white">КРУТИТЬ РУЛЕТКУ</span>
                 </button>
                 <button id="rwLaterBtn" class="btn-secondary w-full py-2.5 rounded-2xl text-[11px] uppercase tracking-wider shrink-0 font-black flex items-center justify-center space-x-2">
@@ -537,101 +562,114 @@
         </div>
     </div>
 
-    <script src="js/route-score.js?v=0.18.60"></script>
-    <script src="js/audio.js?v=0.18.60"></script>
-    <script src="js/flight-score.js?v=0.18.60"></script>
-    <script src="js/month.js?v=0.18.60"></script>
-    <script src="js/cities.js?v=0.18.60"></script>
+    <script src="js/route-score.js?v=0.19.0"></script>
+    <script src="js/audio.js?v=0.19.0"></script>
+    <script src="js/flight-score.js?v=0.19.0"></script>
+    <script src="js/month.js?v=0.19.0"></script>
+    <script src="js/map-keys.js?v=0.19.0"></script>
+    <script src="js/pairs.js?v=0.19.0"></script>
+    <script src="js/cities.js?v=0.19.0"></script>
     <dialog id="goalsDialog" aria-labelledby="goalsTitle"></dialog>
-    <script src="js/looks-city-park.js?v=0.18.60"></script>
-    <script src="js/looks-north-forest.js?v=0.18.60"></script>
-    <script src="js/looks-jungle-desert.js?v=0.18.60"></script>
-    <script src="js/collection-art.js?v=0.18.60"></script>
-    <script src="js/flight-goals.js?v=0.18.60"></script>
-    <script src="js/figure-scene.js?v=0.18.60"></script>
-    <script src="js/figure-goals.js?v=0.18.60"></script>
-    <script src="js/game-core.js?v=0.18.60"></script>
-    <script src="js/clothing.js?v=0.18.60"></script>
-    <script src="js/wardrobe.js?v=0.18.60"></script>
-    <script src="js/owl.js?v=0.18.60"></script>
-    <script src="js/hud.js?v=0.18.60"></script>
-    <script src="js/scenery.js?v=0.18.60"></script>
-    <script src="js/route-food.js?v=0.18.60"></script>
-    <script src="js/route-effects.js?v=0.18.60"></script>
-    <script src="js/items.js?v=0.18.60"></script>
-    <script src="js/shazam.js?v=0.18.60"></script>
-    <script src="js/crystals.js?v=0.18.60"></script>
-    <script src="js/pipe-pickups.js?v=0.18.60"></script>
-    <script src="js/water.js?v=0.18.60"></script>
-    <script src="js/menu-fx.js?v=0.18.60"></script>
-    <script src="js/quiz.js?v=0.18.60"></script>
-    <script src="js/quiz-bank.js?v=0.18.60"></script>
+    <script src="js/looks-city-park.js?v=0.19.0"></script>
+    <script src="js/looks-north-forest.js?v=0.19.0"></script>
+    <script src="js/looks-jungle-desert.js?v=0.19.0"></script>
+    <script src="js/collection-art.js?v=0.19.0"></script>
+    <script src="js/flight-goals.js?v=0.19.0"></script>
+    <script src="js/figure-scene.js?v=0.19.0"></script>
+    <script src="js/figure-goals.js?v=0.19.0"></script>
+    <script src="js/flight-ring.js?v=0.19.0"></script>
+    <script src="js/flight-questions.js?v=0.19.0"></script>
+    <script src="js/game-core.js?v=0.19.0"></script>
+    <script src="js/clothing.js?v=0.19.0"></script>
+    <script src="js/wardrobe.js?v=0.19.0"></script>
+    <script src="js/owl.js?v=0.19.0"></script>
+    <script src="js/flight-supply.js?v=0.19.0"></script>
+    <script src="js/hud.js?v=0.19.0"></script>
+    <script src="js/scenery.js?v=0.19.0"></script>
+    <script src="js/figure-crystal.js?v=0.19.0"></script>
+    <script src="js/route-food.js?v=0.19.0"></script>
+    <script src="js/route-effects.js?v=0.19.0"></script>
+    <script src="js/items.js?v=0.19.0"></script>
+    <script src="js/shazam.js?v=0.19.0"></script>
+    <script src="js/crystals.js?v=0.19.0"></script>
+    <script src="js/pipe-pickups.js?v=0.19.0"></script>
+    <script src="js/water.js?v=0.19.0"></script>
+    <script src="js/menu-fx.js?v=0.19.0"></script>
+    <script src="js/quiz.js?v=0.19.0"></script>
+    <script src="js/quiz-bank.js?v=0.19.0"></script>
     <template id="qzSources">
-    <script src="quiz-new/music.js?v=0.18.60"></script>
-    <script src="quiz-new/kino.js?v=0.18.60"></script>
-    <script src="quiz-new/series.js?v=0.18.60"></script>
-    <script src="quiz-new/cartoons.js?v=0.18.60"></script>
-    <script src="quiz-new/games.js?v=0.18.60"></script>
-    <script src="quiz-new/memes.js?v=0.18.60"></script>
-    <script src="quiz-new/hp.js?v=0.18.60"></script>
-    <script src="quiz-new/lit.js?v=0.18.60"></script>
-    <script src="quiz-new/history.js?v=0.18.60"></script>
-    <script src="quiz-new/geo.js?v=0.18.60"></script>
-    <script src="quiz-new/chem.js?v=0.18.60"></script>
-    <script src="quiz-new/phys.js?v=0.18.60"></script>
-    <script src="quiz-new/space.js?v=0.18.60"></script>
-    <script src="quiz-new/nature.js?v=0.18.60"></script>
-    <script src="quiz-new/sport.js?v=0.18.60"></script>
-    <script src="quiz-new/food.js?v=0.18.60"></script>
-    <script src="quiz-new/art.js?v=0.18.60"></script>
-    <script src="quiz-new/humor.js?v=0.18.60"></script>
-    <script src="quiz-new/transport.js?v=0.18.60"></script>
-    <script src="quiz-new/logic.js?v=0.18.60"></script>
-    <script src="quiz-new/geometry.js?v=0.18.60"></script>
-    <script src="quiz-new/math.js?v=0.18.60"></script>
-    <script src="quiz-new/russian.js?v=0.18.60"></script>
-    <script src="quiz-new/myth.js?v=0.18.60"></script>
-    <script src="js/quiz-bank-build.js?v=0.18.60"></script>
-    <script src="js/photo-questions.js?v=0.18.60"></script>
-    <script src="js/brand-questions.js?v=0.18.60"></script>
+    <script src="quiz-new/music.js?v=0.19.0"></script>
+    <script src="quiz-new/kino.js?v=0.19.0"></script>
+    <script src="quiz-new/series.js?v=0.19.0"></script>
+    <script src="quiz-new/cartoons.js?v=0.19.0"></script>
+    <script src="quiz-new/games.js?v=0.19.0"></script>
+    <script src="quiz-new/memes.js?v=0.19.0"></script>
+    <script src="quiz-new/hp.js?v=0.19.0"></script>
+    <script src="quiz-new/lit.js?v=0.19.0"></script>
+    <script src="quiz-new/history.js?v=0.19.0"></script>
+    <script src="quiz-new/geo.js?v=0.19.0"></script>
+    <script src="quiz-new/chem.js?v=0.19.0"></script>
+    <script src="quiz-new/phys.js?v=0.19.0"></script>
+    <script src="quiz-new/space.js?v=0.19.0"></script>
+    <script src="quiz-new/nature.js?v=0.19.0"></script>
+    <script src="quiz-new/sport.js?v=0.19.0"></script>
+    <script src="quiz-new/food.js?v=0.19.0"></script>
+    <script src="quiz-new/art.js?v=0.19.0"></script>
+    <script src="quiz-new/humor.js?v=0.19.0"></script>
+    <script src="quiz-new/transport.js?v=0.19.0"></script>
+    <script src="quiz-new/logic.js?v=0.19.0"></script>
+    <script src="quiz-new/geometry.js?v=0.19.0"></script>
+    <script src="quiz-new/math.js?v=0.19.0"></script>
+    <script src="quiz-new/russian.js?v=0.19.0"></script>
+    <script src="quiz-new/myth.js?v=0.19.0"></script>
+    <script src="js/quiz-bank-build.js?v=0.19.0"></script>
+    <script src="js/photo-questions.js?v=0.19.0"></script>
+    <script src="js/brand-questions.js?v=0.19.0"></script>
     </template>
-    <script src="js/photo-quiz.js?v=0.18.60"></script>
-    <script src="js/collection.js?v=0.18.60"></script>
-    <script src="js/shop.js?v=0.18.60"></script>
-    <script src="js/weather.js?v=0.18.60"></script>
-    <script src="js/update.js?v=0.18.60"></script>
-    <script src="js/desert-art.js?v=0.18.60"></script>
-    <script src="js/landmarks.js?v=0.18.60"></script>
-    <script src="js/city-art.js?v=0.18.60"></script>
-    <script src="js/route-motion.js?v=0.18.60"></script>
-    <script src="js/route-fauna.js?v=0.18.60"></script>
-    <script src="js/forest.js?v=0.18.60"></script>
-    <script src="js/north-shots.js?v=0.18.60"></script>
-    <script src="js/visitor-art.js?v=0.18.60"></script>
-    <script src="js/route-encounters.js?v=0.18.60"></script>
-    <script src="js/route-gates.js?v=0.18.60"></script>
-    <script src="js/night-park.js?v=0.18.60"></script>
-    <script src="js/render.js?v=0.18.60"></script>
-    <script src="js/wheel.js?v=0.18.60"></script>
-    <script src="js/ui.js?v=0.18.60"></script>
-    <script src="js/inventory.js?v=0.18.60"></script>
-    <script src="js/rules.js?v=0.18.60"></script>
-<script src="js/admin.js?v=0.18.60"></script>
-<script src="js/text-measure.js?v=0.18.60"></script>
-<script src="js/fullscreen.js?v=0.18.60"></script>
-<script src="js/settings-ui.js?v=0.18.60"></script>
-<script src="js/exit-confirm.js?v=0.18.60"></script>
-<script src="js/logo-anim.js?v=0.18.60"></script>
-<script src="js/vk-auth.js?v=0.18.60"></script>
-    <script src="js/medal-art.js?v=0.18.60"></script>
-    <script src="js/medals.js?v=0.18.60"></script>
-    <script src="js/achievements.js?v=0.18.60"></script>
-    <script src="js/profile.js?v=0.18.60"></script>
-    <script src="js/figure-gallery.js?v=0.18.60"></script>
-<script src="js/victory.js?v=0.18.60"></script>
-<script src="js/city-menu.js?v=0.18.60"></script>
-<script src="js/access.js?v=0.18.60"></script>
-<script src="js/scrollbars.js?v=0.18.60"></script>
-<script src="js/tutorial.js?v=0.18.60"></script>
+    <script src="js/photo-quiz.js?v=0.19.0"></script>
+    <script src="js/collection.js?v=0.19.0"></script>
+    <script src="js/shop.js?v=0.19.0"></script>
+    <script src="js/weather.js?v=0.19.0"></script>
+    <script src="js/update.js?v=0.19.0"></script>
+    <script src="js/desert-art.js?v=0.19.0"></script>
+    <script src="js/landmarks.js?v=0.19.0"></script>
+    <script src="js/city-art.js?v=0.19.0"></script>
+    <script src="js/route-motion.js?v=0.19.0"></script>
+    <script src="js/route-fauna.js?v=0.19.0"></script>
+    <script src="js/jungle-hands.js?v=0.19.0"></script>
+    <script src="js/forest.js?v=0.19.0"></script>
+    <script src="js/north-frost.js?v=0.19.0"></script>
+    <script src="js/north-shots.js?v=0.19.0"></script>
+    <script src="js/visitor-art.js?v=0.19.0"></script>
+    <script src="js/route-encounters.js?v=0.19.0"></script>
+    <script src="js/route-gates.js?v=0.19.0"></script>
+    <script src="js/night-park.js?v=0.19.0"></script>
+    <script src="js/render.js?v=0.19.0"></script>
+    <script src="js/prize-reveal.js?v=0.19.0"></script>
+    <script src="js/wheel.js?v=0.19.0"></script>
+    <script src="js/ui.js?v=0.19.0"></script>
+    <script src="js/inventory.js?v=0.19.0"></script>
+    <script src="js/rules.js?v=0.19.0"></script>
+<script src="js/admin.js?v=0.19.0"></script>
+<script src="js/text-measure.js?v=0.19.0"></script>
+<script src="js/fullscreen.js?v=0.19.0"></script>
+<script src="js/settings-ui.js?v=0.19.0"></script>
+<script src="js/exit-confirm.js?v=0.19.0"></script>
+<script src="js/logo-anim.js?v=0.19.0"></script>
+<script src="js/vk-auth.js?v=0.19.0"></script>
+    <script src="js/medal-art.js?v=0.19.0"></script>
+    <script src="js/medals.js?v=0.19.0"></script>
+    <script src="js/achievements.js?v=0.19.0"></script>
+    <script src="js/training.js?v=0.19.0"></script>
+    <script src="js/profile.js?v=0.19.0"></script>
+    <script src="js/figure-gallery.js?v=0.19.0"></script>
+<script src="js/victory.js?v=0.19.0"></script>
+<script src="js/flight-world.js?v=0.19.0"></script>
+<script src="js/flight-card.js?v=0.19.0"></script>
+<script src="js/flight-quiz.js?v=0.19.0"></script>
+<script src="js/city-menu.js?v=0.19.0"></script>
+<script src="js/access.js?v=0.19.0"></script>
+<script src="js/scrollbars.js?v=0.19.0"></script>
+<script src="js/tutorial.js?v=0.19.0"></script>
 </body>
 </html>

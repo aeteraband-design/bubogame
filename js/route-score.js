@@ -55,8 +55,7 @@ const routeScore=(()=>{
     [38,4,7,62,63,66,67,69,70,74,0],[43,3,7,70,0,67,69,70,72,74,0],
     [39,4,7,75,74,70,0,67,69,67,63],[38,4,7,66,67,69,66,63,0,62,0]
  ],[0,7,12,7,0,12,0,7],[1,.2,.3,.62,.86,.27,.68,.16],[[70,0,67,63],[67,66,62,0]]);
- function phrase(step,menu=false){
-    const map=typeof route==='undefined'?0:route.current;
+ function phrase(step,menu=false,map=typeof route==='undefined'?0:route.current){
     if(!tracks[map])return null;
     return tracks[map][Math.floor(step/(menu?16:8))%tracks[map].length];
  }

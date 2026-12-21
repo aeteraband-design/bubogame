@@ -1,98 +1,64 @@
-// Стартовые карточки и награды за полёты образуют единый банк викторины.
-function qzCollectionLink() {
-    return '<button type="button" class="qc-link" data-qa="collection"><i class="fa-solid fa-book-open"></i>Моя коллекция<i class="fa-solid fa-chevron-right"></i></button>';
-}
-
-// Индекс содержит только неизменяемые карточки. История и награды всегда из текущего профиля.
-let qzBankIndex;
-function qzIndexedPool(theme, level) {
-    if (!qzBankIndex || qzBankIndex.size !== QUIZ_QUESTIONS.length) {
-        const pools = new Map();
-        for (const q of QUIZ_QUESTIONS) {
-            const key = q.theme + '/' + q.lvl;
-            if (!pools.has(key)) pools.set(key, []);
-            pools.get(key).push(q);
-        }
-        qzBankIndex = {size:QUIZ_QUESTIONS.length, pools};
-    }
-    return qzBankIndex.pools.get(theme + '/' + level) || [];
-}
+// В истории видны только законченные ответы. Бронь и показ закрывают
+// отбор на всех картах, но сами по себе не открывают решение в профиле.
 function qzCollectionData() {
-    const key = 'bubo_quiz_collection';
-    let saved = '';
-    try { saved = BuboStorage.getItem(key) || ''; } catch (e) {}
-    let ids = [];
-    try { ids = JSON.parse(saved || '[]'); } catch (e) {}
-    // Собранные карточки остаются у игрока при перестановке или дополнении базы.
-    // Само количество всегда определяется финишами в этом профиле.
-    const awarded = new Set(Array.isArray(ids) ? ids : []);
-    const history = quizSeen();
-    const seen = new Map((Array.isArray(history) ? history : []).map((id, i) => [id, i]));
-    const topics = new Map();
-    const order = new Set([...FLIGHT_TOPICS, ...QZ_THEMES.map(t => t.id)]);
-    for (const id of order) {
-        if (id === 'all') continue;
-        topics.set(id, { ...qzTheme(id), cards: [], played: [], total: 0, levels: QZ_LEVELS.map(l => ({ ...l, pool: [] })) });
+    const readIds = raw => {
+        try {
+            const ids = JSON.parse(raw || '[]');
+            return Array.isArray(ids) ? ids.map(Number).filter(Number.isSafeInteger) : [];
+        } catch { return []; }
+    };
+    const awarded = new Set(readIds(BuboStorage.getItem('bubo_quiz_collection')));
+    const seen = new Map(), topics = new Map();
+    for (const id of quizSeen()) {
+        const item = route.journal[id];
+        if (!item || item.result) seen.set(id, seen.size);
     }
-    for (const [id,t] of topics) {
-        for (const lv of t.levels) {
-            lv.pool = qzIndexedPool(id, lv.id);
-            t.total += lv.pool.length;
-            for (const q of lv.pool) if (seen.has(q.id)) t.played.push(q);
-        }
+    // Сохраняем также завершённые записи при переносе неполного старого списка.
+    for (const [id, entry] of Object.entries(route.journal)) {
+        if(entry.result && !seen.has(+id)) seen.set(+id, seen.size);
     }
-    const keep = [];
-    const starter={s:4,l:3,m:2,x:1};
-    for (const [id, t] of topics) {
-        if (!t.total) { topics.delete(id); continue; }
-        // В старом маршруте у уже открытой темы не было отдельного счётчика побед.
-        const wins = (route.flights[id]?.wins || 0) + Number(route.previousTopics.includes(id));
-        t.open = topicAvailable(id);
-        t.city = CITIES[cityForTopic(id)];
-        t.played.sort((a, b) => seen.get(b.id) - seen.get(a.id));
-        // Остаток награды переносим в доступные уровни, сохраняя выданные карточки.
-        const quota=wins*(QUIZ_REWARD/4)+(route.flights[id]?.oldWins||0);
-        const groups=t.levels.map(lv=>{
-            const cards=lv.pool.filter(q=>awarded.has(q.id));
-            return {lv,cards,n:Math.max(cards.length,Math.min(lv.pool.length,starter[lv.id]+quota))};
-        });
-        const unlocked=q=>Math.min(t.total,10+4*q);
-        // Для итогов сравниваем квоты до и после финиша, даже если банк загрузился позже.
-        t.added=wins ? unlocked(quota)-unlocked(quota-QUIZ_REWARD/4) : 0;
-        let left=unlocked(quota)-groups.reduce((sum,g)=>sum+g.n,0);
-        while(left>0) for(const g of groups) if(left>0 && g.n<g.lv.pool.length){g.n++;left--}
-        for (const {lv,cards,n} of groups) {
-            const free=lv.pool.filter(q=>!awarded.has(q.id));
-            // Перемешиваем типы заданий, чтобы иллюстрации попадались с самого начала.
-            const photos=free.filter(q=>q.photo), texts=free.filter(q=>!q.photo);
-            while(cards.length<n){
-                const photo=photos.length && (!texts.length || cards.length%6===2);
-                cards.push((photo?photos:texts).shift());
-            }
-            t.cards.push(...cards);
-            keep.push(...cards.map(q => q.id));
-        }
-        t.next = Math.min(QUIZ_REWARD,t.total-t.cards.length);
+    for (const id of PairBook.topics()) {
+        if (id !== 'all') topics.set(id, {...qzTheme(id), played:[], cards:[], total:0, levels:QZ_LEVELS});
     }
-    const next = JSON.stringify(keep);
-    if (next !== saved && (keep.length || saved)) {
-        try { BuboStorage.setItem(key, next); } catch (e) {}
+    let collected = 0;
+    for (const q of QUIZ_QUESTIONS) {
+        const t = topics.get(q.theme);
+        if (!t) continue;
+        t.total++;
+        if (seen.has(q.id)) t.played.push(q);
+        if (awarded.has(q.id) || seen.has(q.id)) { t.cards.push(q); collected++; }
     }
-    return { topics, seen, collected: keep.length };
+    for (const t of topics.values()) t.played.sort((a,b) => seen.get(b.id) - seen.get(a.id));
+    return {topics,seen,collected};
 }
 
-function qzOpenCollection() {
-    const body = qzBody(), win = document.getElementById('qzWin');
-    if (!body || win.classList.contains('busy') || !['intro', 'ready', 'pick', 'done'].includes(QS.phase)) return;
-    const prev = QS.phase, oldScroll = win.scrollTop;
-    const { topics, seen } = qzCollectionData();
+function qzHistoryBack() {
+    const zoom = document.getElementById('qpZoom');
+    if (zoom?.open) { zoom.close(); return true; }
+    const back = document.querySelector('#pfPane .qc-back');
+    if (!back || pfTab !== 'questions') return false;
+    back.click(); return true;
+}
+
+async function qzOpenCollection(body) {
+    const win = body.closest('#pfWin');
+    body.innerHTML = '<section class="qc"><p class="qc-empty">Загружаем историю…</p></section>';
+    const root = body.firstElementChild;
+    try {
+        await qzLoadBank();
+        if (!root.isConnected) return;
+        qzRenderHistory(win, root);
+    } catch (e) {
+        if (!root.isConnected) return;
+        root.innerHTML = '<button type="button" class="qc-empty">Не удалось загрузить историю. Попробовать ещё раз</button>';
+        root.firstElementChild.onclick = () => qzOpenCollection(body);
+    }
+}
+
+function qzRenderHistory(win, root) {
+    const { topics, seen, collected } = qzCollectionData();
     const history = [...topics.values()].filter(t => t.played.length);
     const played = history.reduce((s, t) => s + t.played.length, 0);
-    clearTimeout(qzCountdown);
-    QS.phase = 'collection';
-    body.innerHTML = '<section class="qc"></section>';
-    win.scrollTop = 0;
-    const root = body.firstElementChild;
     const icon = name => `<i class="fa-solid ${name}" aria-hidden="true"></i>`;
     let topic, filter, origin = 0;
     function header(title, back) {
@@ -105,9 +71,9 @@ function qzOpenCollection() {
     function overview() {
         root.style.removeProperty('--topic-ink');
         topic = null;
-        root.innerHTML = header('Моя коллекция', 'К выбору темы')
+        root.innerHTML = (collected>played ? `<div class="qc-kept">Карточек в коллекции — ${pfFmt(collected)}.<br>Ответы открываются после игры.</div>` : '')
             + (played ? `<div class="qc-stats">
-                <div>Сыграно вопросов<b>${played}</b></div>
+                <div>Вопросов сыграно<b>${pfFmt(played)}</b></div>
                 <div>Тем в коллекции<b>${history.length}</b></div>
             </div>
             <div class="qc-cols"><span>Темы</span><span>Сыграно</span></div>
@@ -117,18 +83,25 @@ function qzOpenCollection() {
                     <span>${t.played.length}<small> / ${t.total}</small>${meter(t.played.length, t.total)}</span>
                     ${icon('fa-chevron-right')}
                 </button>`).join('')}</div>` :
-                `<p class="qc-empty">${icon('fa-book-open')}Здесь появятся сыгранные вопросы.<br>После игры можно будет посмотреть ответы и пояснения.</p>`);
+                `<p class="qc-empty">${icon('fa-book-open')}Здесь появятся вопросы из полётов и Блица. После игры можно будет посмотреть ответы и пояснения.</p>`);
         win.scrollTop = origin;
     }
 
     function question(q) {
         if (!seen.has(q.id)) return '';
         const lv = qzLevel(q.lvl);
-        const text = `<small style="color:${lv.col}">${lv.name}</small>${q.question}${qzPhoto(q,true)}`;
-        return `<details><summary>${text}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
+        const result = route.journal[q.id]?.result;
+        const text = qzText;
+        const outcome = result ? (result.timeout ? 'Время вышло' : result.ok ? 'Верно' : 'Ошибка') : '';
+        const status = outcome ? `<b class="qc-result ${result.ok?'right':'miss'}">${outcome}</b>` : '';
+        const picked = result?.chosen && !result.ok && q.options[result.chosen];
+        const pic = q.photo ? `<button type="button" class="qc-zoom" data-qc="zoom" data-id="${q.id}">${icon('fa-magnifying-glass-plus')}Увеличить фото</button>` : '';
+        return `<details data-card="${q.id}"><summary><small style="color:${lv.col}">${lv.name}${status}</small>
+            ${text(q.question)}${qzPhoto(q,true)}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
             <div class="qc-solution">
-                <div class="qc-answer">${icon('fa-check')}<span>${q.options[q.correct]}</span></div>
-                ${qzWhy(q)}
+                ${picked?`<div class="qc-wrong">Твой ответ — ${text(picked)}</div>`:''}
+                <div class="qc-answer">${icon('fa-check')}<span>${text(q.options[q.correct])}</span></div>
+                ${qzWhy(q)}${pic}
             </div></details>`;
     }
 
@@ -140,7 +113,7 @@ function qzOpenCollection() {
         const levels = t.levels.filter(lv => rows.some(q => q.lvl === lv.id));
         const tabs = [{id:'', name:'Все', col:'#c4a1ff'}, ...levels];
         root.innerHTML = header(`<span style="color:${t.col}">${icon(t.icon)}</span> ${t.name}`, 'К списку тем')
-            + (levels.length > 1 ? `<div class="ru-nav"><div id="qcTabs" class="ru-tabs" role="group" aria-label="Сложность">
+            + (levels.length > 1 ? `<div class="ru-nav qc-levels"><div id="qcTabs" class="ru-tabs" role="group" aria-label="Сложность">
                 ${tabs.map(lv => `<button type="button" class="ru-tab" style="--c:${lv.col}" data-qc="level" data-qc-level="${lv.id}" aria-pressed="${filter === lv.id}">
                     ${icon(lv.id ? 'fa-circle' : 'fa-layer-group')}${lv.name}</button>`).join('')}
             </div></div>` : '')
@@ -154,10 +127,14 @@ function qzOpenCollection() {
         if (!b) return;
         const action = b.dataset.qc;
         if (action === 'back') {
-            if (topic) { overview(); return; }
-            if (prev === 'pick') qzRenderPick();
-            else qzRenderReady();
-            win.scrollTop = oldScroll;
+            const id = topic.id;
+            overview();
+            root.querySelector('[data-qc-topic="'+id+'"]')?.focus({preventScroll:true});
+            return;
+        }
+        if (action === 'zoom') {
+            const row = topic?.played.find(q=>q.id===Number(b.dataset.id));
+            if (row?.photo && seen.has(row.id)) qzPhotoZoom(row);
             return;
         }
         if (action === 'topic') {

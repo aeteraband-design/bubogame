@@ -29,7 +29,7 @@ const WX = {
     on: false, left: -1, peak: 0
 };
 let stormCover = 0;   // 0..1: сколько туч собралось (темнеют облака, небо, наплывают тучи)
-function wxRand(a, b) { return a + Math.random() * (b - a); }
+function wxRand(a, b) { return a + FlightDice.draw('storm') * (b - a); }
 function wxFreq() { let f = 1; try { f = ADMIN_CFG.stormFreq; } catch (e) {} return WX.FREQ[Math.max(0, Math.min(3, f | 0))] || WX.FREQ[1]; }
 // админка поменяла частоту гроз — применяем сразу к текущей игре (и к погоде, сохранённой на время паузы)
 function wxAdminFreqChanged(oldF, newF) {
@@ -89,8 +89,8 @@ function wxTick() {
         }
         try { BuboStorage.removeItem('bubo_wx'); } catch (e) {}   // новая игра — своя случайная погода
         if (wxFirstGame()) { WX.left = Math.max(wxRand(F.first[0], F.first[1]), wxRand(75, 100)); return; }   // самая первая игра: первые ~1,5 мин без дождя
-        if (Math.random() < F.none) WX.left = 1e9;   // в этой игре грозы не будет
-        else if (Math.random() < F.start) {
+        if (FlightDice.draw('storm') < F.none) WX.left = 1e9;   // в этой игре грозы не будет
+        else if (FlightDice.draw('storm') < F.start) {
             wxStart(); if (citySand()) return;
             stormCover = 1; stormIntensity = WX.peak; STORM.fade = 1;
             STORM.cl = null; STORM.sndFast = true; STORM.wet = 1;   // тучи расставятся сразу по всему небу, звук — без нарастания
@@ -119,7 +119,7 @@ function stormInMenu() {
 function stormClearNow() {
     STORM.snow.length=0; STORM.snowHits.length=0;
     stormIntensity = 0; stormCover = 0; STORM.fade = 0; STORM.drops.length = 0; STORM.flashT0 = -1; STORM.flash = 0; STORM.bolt = null; STORM.nextAt = 0; STORM.wet = 0;
-    STORM.cl = null; WX.on = false; WX.left = -1;
+    STORM.cl = null; WX.on = false; WX.left = -1; WX.peak=0;
 }
 function stormUpdate() {
     if (!WX.firstDone && STORM.flightT > 0 && !gameActive) {   // первая игра закончилась: поражение или выход в меню

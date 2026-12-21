@@ -1,4 +1,4 @@
-// Предметы коллекций имеют отдельные id. Комплекты за 12 звёзд остаются независимыми.
+// Предметы коллекций имеют отдельные id. Комплекты за пять финишей на три звезды остаются независимыми.
 const collectionGear = (() => {
     const designs=window.relicLooks, gear=new Map(), images=new Map();
     const goldKeys=['city','harbour','forest','jungle','space','north'], themes=new Map();
@@ -86,6 +86,7 @@ const collectionGear = (() => {
         g.translate(x,y);
         g.scale(size/100,size/100);
         g.drawImage(im,-50,-50,100,100);
+        if(g.silhouette){g.restore();return}
         const t=clock*3, key=item.collection, side=im===item.profile;
         if(key==='series'){
             const screens=side?[[51,39,34,16]]:[[11,42,28,14],[61,42,28,14]];

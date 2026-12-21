@@ -1,0 +1,126 @@
+/* Общая сцена фигурки, от силуэта к открытой модели. */
+#goalsDialog.figure-goals[open]{
+    --panel-ink:color-mix(in srgb,var(--tone) 65%,white);
+    --gem:#72e3ff;
+    --base:#100b23;
+    background:linear-gradient(180deg,color-mix(in srgb,var(--tone) 18%,#08091c),var(--night) 27%,#10091f 70%,color-mix(in srgb,var(--tone) 8%,#090617));
+    padding-bottom:18px
+}
+#goalsDialog.figure-goals.briefing #goalsTitle.collection-title{margin:8px auto 15px}
+#goalsDialog .goal-counter{font:800 13px/1.3 Onest,sans-serif;display:flex;align-items:center;justify-content:space-between;gap:6px;color:#fff}
+#goalsDialog .goal-counter>span{display:flex;align-items:center;gap:6px;min-height:20px}
+#goalsDialog .goal-counter b{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+#goalsDialog .goal-counter small{font-size:13px;font-weight:750;color:#c3b9dd}
+#goalsDialog .goal-counter i{color:var(--tone);font-size:15px}
+#goalsDialog .goal-road{margin:0 5px}
+#goalsDialog.figure-goals :is(.goal-road-bar,.gem-track){margin-inline:1px}
+.goal-road-bar,.gem-track{height:6px;border-radius:20px;position:relative;display:block;margin:7px auto 0;background:#0e0921;box-shadow:0 0 0 1px color-mix(in srgb,var(--tone,#73ddff) 48%,#23162e)}
+.goal-road-bar>i,.gem-track>i{background:var(--tone);display:block;height:100%;border-radius:8px;box-shadow:0 0 8px color-mix(in srgb,var(--tone) 50%,transparent)}
+.goal-road-bar>b{position:absolute;height:10px;width:1px;top:-2px;background:#d2ccef73}
+.gem-track{--tone:#6fe6ff;background:#0d0b23}
+.gem-track>i{background:linear-gradient(90deg,#389cff,#74efff);transition:width .34s ease-out}
+#goalsDialog.figure-goals .figstage{height:clamp(170px,calc(46dvh - 134px),245px);margin-top:7px}
+#goalsDialog.figure-goals .figstage:has(.symbol):after{width:53%;left:23.5%}
+#goalsDialog.figure-goals .figstage:has(.deckLight)::after{content:none}
+/* Эллипс опоры. В исходниках диаметром 600 px ширина основания 324 px.
+   Центр и кривизну его нижней кромки измеряем по маске. Помост, блик и сова
+   всегда используют одну квадратную область, включая сжатие окна по высоте. */
+#goalsDialog.figure-goals .deckLight{
+ inset:auto auto -.1%;height:98.6%;aspect-ratio:1;width:auto;background:none;
+ --axis:566;--depth:24
+}
+#goalsDialog:is([data-topic=art],[data-topic=history]) .deckLight{--axis:571;--depth:18.5}
+#goalsDialog[data-topic=russian] .deckLight{--axis:572;--depth:18}
+#goalsDialog[data-topic=lit] .deckLight{--axis:573.5;--depth:16}
+#goalsDialog:is([data-topic=phys],[data-topic=chem],[data-topic=myth],[data-topic=humor]) .deckLight{--axis:565;--depth:25}
+#goalsDialog:is([data-topic=geo],[data-topic=nature],[data-topic=games],[data-topic=memes],[data-topic=transport]) .deckLight{--axis:567;--depth:22.5}
+#goalsDialog:is([data-topic=kino],[data-topic=logic],[data-topic=series]) .deckLight{--axis:565;--depth:24}
+#goalsDialog .base-orbit{
+ position:absolute;box-sizing:border-box;left:50%;top:calc((var(--axis) + .5)*100%/600);
+ translate:-50% -50%;width:74%;height:calc(74%*var(--depth)/162);border-radius:50%;
+ border:1px solid color-mix(in srgb,var(--tone) 90%,white);
+ background:radial-gradient(closest-side,#07021c 68%,color-mix(in srgb,var(--tone) 22%,transparent) 98%);
+ box-shadow:0 0 11px color-mix(in srgb,var(--tone) 68%,transparent),inset 0 0 8px var(--tone);opacity:.77
+}
+.figstage .gem-art{position:absolute;inset:auto auto -.1%;height:98.6%;max-width:none;aspect-ratio:1;width:auto;z-index:2;translate:0 5px;
+  filter:drop-shadow(.6px -.6px .6px #edfaff) drop-shadow(0 0 9px color-mix(in srgb,var(--tone) 54%,transparent))}
+.figstage:has(.gem-art[data-drawn]) .shade{visibility:hidden}
+#goalsDialog .gem-progress,#goalsDialog .goal-mixed{margin:18px 5px 0}
+#goalsDialog .gem-progress .goal-counter i{font-size:14px;color:var(--gem)}
+#goalsDialog .gem-progress .goal-counter>span:first-child i{font-size:12px;color:var(--panel-ink)}
+#goalsDialog .gem-progress.unsealed .goal-counter>span:first-child,#goalsDialog .gem-progress.unsealed .goal-counter>span:first-child i{color:#8bf3ab}
+#goalsDialog .goal-mixed{display:grid;gap:2px;color:var(--panel-ink);font:730 13px/1.3 Onest,sans-serif}
+#goalsDialog .goal-mixed b{color:#fff;font-size:15px}
+#goalsDialog.figure-goals .star-guide{display:grid;gap:9px;padding:14px 15px;margin:16px auto 16px;top:0;box-sizing:border-box;font:650 13px/1.25 Onest,sans-serif;width:calc(100% - 10px);text-align:left}
+.star-guide>div{display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center}
+.star-guide>div>b{display:flex;justify-content:center;gap:2px;font-size:14px;color:#ffda69;filter:drop-shadow(0 1px 3px #ffd14933)}
+.star-guide strong{color:var(--panel-ink);font-weight:900;white-space:nowrap}
+.star-guide .goal-accuracy{display:flex;justify-content:center;gap:0;margin:1px -3px -1px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--tone) 21%,transparent)}
+.star-guide .goal-accuracy span{display:flex;align-items:center;gap:5px;font-weight:750;justify-content:center;flex:1}
+.star-guide .goal-accuracy span+span{border-left:1px solid #fff3}
+.star-guide .goal-accuracy span b{font-weight:900;color:#92e9c7}
+.star-guide .goal-accuracy span i{color:#86eaba;font-size:14px}
+.star-guide .goal-accuracy span+span :is(b,i){color:#d8afff}
+@media(max-height:700px){
+ #goalsDialog.figure-goals .figstage{height:clamp(120px,calc(78dvh - 364px),182px);margin-top:5px}
+ #goalsDialog.figure-goals .star-guide{margin:13px auto 12px;gap:6px;padding:11px 12px}
+ #goalsDialog .gem-progress,#goalsDialog .goal-mixed{margin-top:13px}
+}
+@media(prefers-reduced-motion:reduce){.gem-track>i{transition:none}}
+
+
+/* Вещь одной темы копится на всех картах. Силуэт остаётся сюрпризом. */
+#goalsDialog .goal-shirt{
+ display:grid;grid-template-columns:16px 1fr auto;align-items:center;text-align:left;gap:4px 6px;
+ margin:16px 5px 0;font:750 13px/1.26 Onest,sans-serif
+}
+.goal-shirt .fa-shirt{color:#ffbbeb;filter:drop-shadow(0 0 5px #f483d944)}
+.goal-shirt>i{font-size:13px;width:16px;text-align:center}
+.goal-shirt strong{color:white;font:900 14px/19px Onest,sans-serif}
+.goal-shirt>span{grid-column:1/-1;color:#dbd1e9;font:650 12px/1.3 Onest,sans-serif;text-wrap:pretty}
+.goal-shirt>span .fa-shirt{font-size:11px;vertical-align:0}
+.goal-shirt .shirt-count{color:#ffda69;display:flex;align-items:center;gap:5px;font:900 15px/19px Onest,sans-serif;font-variant-numeric:tabular-nums}
+.goal-shirt .shirt-count b{font:inherit}
+.goal-shirt small{font-size:13px;font-weight:750;color:#d6cce3}
+.goal-shirt.earned i{color:#95f5bb}
+@media(max-height:700px){#goalsDialog .goal-shirt{margin-top:13px}}
+
+@media(min-height:701px) and (max-height:798px){
+ #goalsDialog.figure-goals:has(.goal-shirt) .figstage{height:clamp(135px,calc(89dvh - 476px),245px)}
+}
+
+@media(prefers-reduced-motion:reduce){.gem-track>i{transition:none}}
+
+.star-guide .goal-accuracy .goal-notice{display:block;text-wrap:balance;line-height:1.35;text-align:center;color:var(--panel-ink)}
+.star-guide .goal-notice i{margin-right:7px}
+
+/* Перелив на матовой поверхности. Размеры повторяют холст в цели и в обоих видах галереи. */
+.gem-sheen{
+ position:absolute;display:block;overflow:hidden;pointer-events:none;aspect-ratio:1;
+ -webkit-mask:var(--shape) center/100% 100% no-repeat;mask:var(--shape) center/100% 100% no-repeat;
+}
+.figstage .gem-sheen{inset:auto auto -.1%;height:98.6%;width:auto;translate:0 5px;z-index:3}
+.gallery .toy .gem-sheen{inset:0;width:100%;height:100%}
+.gem-sheen>svg,.gem-sheen>.gem-lens,.gem-sheen::before{
+ display:block;position:absolute;inset:0;width:100%;height:100%;pointer-events:none
+}
+.gem-sheen>svg{z-index:2;fill:#fff;filter:drop-shadow(0 0 1.6px #87dbff)}
+.gem-sheen path{opacity:.53}
+.gem-sheen .gem-dust{fill:#fffcea;opacity:.63}
+.gem-sheen>.gem-lens{
+ --glass:linear-gradient(112deg,transparent 43%,#000 50%,transparent 57%);
+ -webkit-mask:var(--glass) 50% 50% / 300% 100% no-repeat;
+ mask:var(--glass) 50% 50% / 300% 100% no-repeat;opacity:0
+}
+.gem-sheen::before{
+ content:"";z-index:1;opacity:.58;
+ background:linear-gradient(112deg,transparent 38%,#dcfbff0d 42%,#c2fff834 47%,#fff7fd59 49%,#def5ff18 51%,#e0c8ff39 53%,#ffdfe912 56%,transparent 59%) 50% 50%/300% 100% no-repeat
+}
+@media(prefers-reduced-motion:no-preference){
+ :is(.figstage,.single) .gem-sheen::before{animation:gem-sweep 5.3s linear infinite;opacity:1}
+ :is(.figstage,.single) .gem-sheen>.gem-lens{animation:gem-unveil 5.3s linear infinite;opacity:.85}
+ :is(.figstage,.single) .gem-sheen path:not(.gem-dust){animation:gem-glint 5.3s ease-in-out infinite;animation-delay:calc(var(--delay) - 5.3s)}
+}
+@keyframes gem-sweep{0%{background-position:100% 50%}80%,100%{background-position:0 50%}}
+@keyframes gem-unveil{0%{mask-position:100% 50%}80%,100%{mask-position:0 50%}}
+@keyframes gem-glint{0%,100%{opacity:.18}6%{opacity:.43}13%{opacity:.99}21%{opacity:.12}47%{opacity:.32}66%{opacity:.17}85%{opacity:.44}}

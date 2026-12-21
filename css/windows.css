@@ -109,8 +109,6 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 @keyframes prSpark{0%{scale:.7;opacity:.5}100%{scale:1.15;opacity:1}}
 
 /* В ленте ось обоих указателей проходит через середину линии. */
-#rwReel .rw-pointer{width:2px!important;margin-left:0!important;transform:translateX(-50%);transition:opacity .2s}
-#rwReel .rw-pointer::before,#rwReel .rw-pointer::after{margin-left:0!important;transform:translateX(-50%)}
 #rwReel .rw-back-face{
     padding:calc(var(--cw)*.075);
     background:linear-gradient(155deg,var(--ct4),transparent 72%),#190c2d;
@@ -121,25 +119,23 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     font:600 clamp(12px,calc(var(--cw)*.095),17px)/1.32 Onest,sans-serif;
     color:#fff9ff;text-wrap-style:auto;overflow-wrap:anywhere;
 }
-#rwWindow{--pointer:#ff8a1f}
-#rwWindow.is-gold{--pointer:#ffe27a}
+#rwWindow{--pin-main:#ff851a;--pin-glow:#ff7f0bc2}
+#rwWindow.is-gold{--pin-main:#ffce48;--pin-glow:#ffbe389f}
 #rwReel .rw-pointer{
-    background:var(--pointer)!important;
-    box-shadow:0 0 6px var(--pointer),0 0 13px var(--pointer)!important;
+    width:35px!important;left:50%;margin:0!important;transform:translateX(-50%);pointer-events:none;
+    background:none!important;box-shadow:none!important;border:0;transition:opacity .2s
 }
-#rwReel .rw-pointer::before{border-top-color:var(--pointer)!important}
-#rwReel .rw-pointer::after{border-bottom-color:var(--pointer)!important}
-#rwReel .rw-pointer::before,#rwReel .rw-pointer::after{filter:drop-shadow(0 0 4px var(--pointer))}
-#rwReel:has(.rw-flipped) .rw-pointer{
-    background:color-mix(in srgb,var(--pointer) 14%,transparent)!important;
-    box-shadow:none!important;
+#rwReel .rw-pointer::before,#rwReel .rw-pointer::after{content:none!important}
+#rwReel .rw-pointer svg{
+    position:absolute;width:100%;height:22.65625px;left:0;top:0;display:block;
+    filter:drop-shadow(0 0 3.5px var(--pin-glow));
 }
+#rwReel .rw-pointer svg+svg{top:auto;bottom:0;transform:rotate(180deg)}
 /* Диск, указатель и геймпад масштабируются вместе. */
 #rwWindow .rwp-emblem{--disc:clamp(86px,25vw,106px);width:var(--disc);height:var(--disc)}
 #rwWindow.rw-short .rwp-emblem{--disc:72px}
 #rwWindow .rwp-core-ico{font-size:calc(var(--disc)*.23);line-height:1}
 #rwWindow .rwp-pin{top:calc(var(--disc)*-.045);border-left-width:calc(var(--disc)*.085);border-right-width:calc(var(--disc)*.085);border-top-width:calc(var(--disc)*.145)}
-#rwWindow.rw-short .rwp-sub{display:none!important}
 @media (prefers-reduced-motion:no-preference){
     .pr-art::before{animation:prRays 64s linear infinite}
 }
@@ -150,59 +146,59 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 
 /* Эталонная ширина приза — 160px. --cwd меняется вместе с высотой карточки.
    На маленьких экранах сохраняем минимальный размер текста. */
-#rwReel .rw-front{
+:is(#rwReel,.pr-lift) .rw-front{
     --title-size:19;--caption-size:15.7;
     background:radial-gradient(ellipse at 50% 27%,var(--ct3),transparent 65%),linear-gradient(145deg,var(--tt),#1a0c32 87%),#1d1034;
     box-shadow:inset 0 0 0 1.4px var(--ct2);
 }
-#rwReel .rw-front .rw-top{
+:is(#rwReel,.pr-lift) .rw-front .rw-top{
     position:relative;flex:0 0 57%;background:none!important;
 }
-#rwReel .rw-front .rw-top:before{
+:is(#rwReel,.pr-lift) .rw-front .rw-top:before{
     content:'';position:absolute;width:52%;aspect-ratio:1;border-radius:50%;
     background:linear-gradient(145deg,var(--ct4),#180a2e66);box-shadow:inset 0 0 0 1px var(--ct2),0 0 calc(var(--cwd)*.12) var(--ct4);
 }
-#rwReel .rw-front .rw-top:after{
+:is(#rwReel,.pr-lift) .rw-front .rw-top:after{
     content:'✦';position:absolute;left:15%;top:24%;font-size:calc(var(--cwd)*.059);line-height:1;
     color:color-mix(in srgb,var(--c) 55%,white);text-shadow:calc(var(--cwd)*.63) calc(var(--cwd)*.32) 0 var(--c);
 }
-#rwReel .rw-front .rw-ico{
+:is(#rwReel,.pr-lift) .rw-front .rw-ico{
     position:relative;font-size:calc(var(--cwd)*.273)!important;line-height:1;
     text-shadow:0 0 calc(var(--cwd)*.08) var(--ct2)!important;
 }
 /* Оптический центр без нижней тени. Кольцо и искры остаются на месте. */
 /* Оптические поправки относятся к рисунку внутри неподвижного кольца. */
-#rwReel .rw-front .rw-ico.fa-ticket{translate:-.012em .035em;scale:.94}
-#rwReel .rw-front .rw-ico.fa-shield-halved{translate:.02em .05em}
-#rwReel .rw-front .rw-ico:is(.fa-heart,.fa-heart-pulse){translate:0 .065em}
-#rwReel .rw-front .rw-ico.fa-heart-circle-plus{translate:-.025em .012em;scale:.90}
-#rwReel .rw-front .rw-ico:is(.fa-hourglass-half,.fa-bolt){translate:0 .03em}
-#rwReel .rw-front .rw-ico.fa-rotate-right{translate:-.012em .05em}
-#rwReel .rw-front .rw-ico.fa-bolt-lightning{translate:.018em .066em}
-#rwReel .rw-front .rw-ico.fa-compass{translate:-.015em .04em;scale:.91}
-#rwReel .rw-front .rw-ico.fa-coins{translate:-.016em .035em;scale:.94}
-#rwReel .rw-front .rw-ico:is(.fa-feather,.fa-feather-pointed){translate:-.033em .05em;scale:.95}
-#rwReel .rw-front .rw-ico.fa-martini-glass-citrus{translate:0 .055em;scale:.94}
-#rwReel .rw-front .rw-bot{
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-ticket{translate:-.012em .035em;scale:.94}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-shield-halved{translate:.02em .05em}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico:is(.fa-heart,.fa-heart-pulse){translate:0 .065em}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-heart-circle-plus{translate:-.025em .012em;scale:.90}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico:is(.fa-hourglass-half,.fa-bolt){translate:0 .03em}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-rotate-right{translate:-.012em .05em}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-bolt-lightning{translate:.018em .066em}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-compass{translate:-.015em .04em;scale:.91}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-coins{translate:-.016em .035em;scale:.94}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico:is(.fa-feather,.fa-feather-pointed){translate:-.033em .05em;scale:.95}
+:is(#rwReel,.pr-lift) .rw-front .rw-ico.fa-martini-glass-citrus{translate:0 .055em;scale:.94}
+:is(#rwReel,.pr-lift) .rw-front .rw-bot{
     position:relative;gap:calc(var(--cwd)*.038);padding:0 3.125% calc(var(--cwd)*.0125)!important;
     background:linear-gradient(to bottom,#11062526,#10051e4a)!important;
 }
-#rwReel .rw-front .rw-bot:before{
+:is(#rwReel,.pr-lift) .rw-front .rw-bot:before{
     content:'';position:absolute;inset:0 12% auto;height:1px;
     background:linear-gradient(90deg,transparent,var(--ct2),transparent);
 }
-#rwReel .rw-front .rw-name{
+:is(#rwReel,.pr-lift) .rw-front .rw-name{
     color:#fff!important;font-weight:800!important;font-size:max(12.5px,calc(var(--cwd)*var(--title-size)/160))!important;letter-spacing:-.025em!important;line-height:1.04;
 }
-#rwReel .rw-front .rw-sub{
+:is(#rwReel,.pr-lift) .rw-front .rw-sub{
     min-height:0;margin:0!important;font-weight:600!important;line-height:1.2;white-space:normal!important;text-wrap-style:auto;
     font-size:max(10.5px,calc(var(--cwd)*var(--caption-size)/160))!important;color:color-mix(in srgb,var(--c) 43%,white)!important;
 }
-#rwReel .rw-front:is([data-prize=speed],[data-prize^=pass],[data-prize=hearts]){--title-size:17.92}
-#rwReel .rw-front[data-prize=slow]{--title-size:16.8}
-#rwReel .rw-front[data-prize=shazam]{--title-size:20.64}
-#rwReel .rw-front[data-prize=discTeam]{--title-size:17.92}
-#rwReel .rw-front[data-prize=hearts]{--caption-size:14.5}
+:is(#rwReel,.pr-lift) .rw-front:is([data-prize=speed],[data-prize^=pass],[data-prize=hearts]){--title-size:17.92}
+:is(#rwReel,.pr-lift) .rw-front[data-prize=slow]{--title-size:16.8}
+:is(#rwReel,.pr-lift) .rw-front[data-prize=shazam]{--title-size:20.64}
+:is(#rwReel,.pr-lift) .rw-front[data-prize=discTeam]{--title-size:17.92}
+:is(#rwReel,.pr-lift) .rw-front[data-prize=hearts]{--caption-size:14.5}
 
 #statsCard .topic-heading{
     display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
@@ -378,33 +374,22 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 
 /* Золотая рулетка */
 #rwWindow.is-gold{
-    --gold-ink:#311320;
+    --gold-ink:#38161b;
     --xc:var(--gold-ink)!important;
-    --sbTone:#713917;
-    --sbLayers:linear-gradient(125deg,#b76625 0%,#c7843b 17%,#d39c4f 36%,#d09646 54%,#c47e30 72%,#b56523 100%);
+    --sbTone:#84461d;
+    --sbLayers:radial-gradient(74% 48% at 50% 12%,#fff5b590,transparent 89%),linear-gradient(147deg,#d6913c 0%,#edbb62 37%,#e0a344 68%,#cc8031 100%);
     background:var(--sbLayers);
-    border-color:#ffe8a6!important;
+    border-color:#ffe698!important;
+    box-shadow:inset 0 1px 5px #fff3bb7a,0 12px 58px #0f021999;
 }
 #rwWindow.is-gold .rwp-blob{display:none}
 #rwWindow.is-gold .rwp-emblem-glow{background:radial-gradient(circle,#fff6b8,transparent 70%)}
 #rwWindow.is-gold .rwp-title{
-    background-image:linear-gradient(100deg,#301126 30%,#692519 44%,#301126 55%);
+    background-image:linear-gradient(100deg,#301126 30%,#5e271f 44%,#301126 55%);
     filter:none!important;
 }
-#rwWindow.is-gold :is(.rwp-sub,.rw-hint){color:var(--gold-ink)!important}
-#rwWindow.is-gold :is(#wheelModes,#rwSpinsPill,#rwHistoryBtn,#rwLaterBtn,#closeRouletteBtn){
-    background:linear-gradient(110deg,#ffe6ab,#f3cc7e);
-    border-color:#fff6c8;color:var(--gold-ink);
-}
-#rwWindow.is-gold #rwSpinsPill{
-    background:rgba(91,48,8,.16);
-    border-color:#ffe39a;box-shadow:none;
-}
-#rwWindow.is-gold #wheelModes button:not([aria-pressed=true]){color:var(--gold-ink)}
-#rwWindow.is-gold :is(#rwHistoryBtn,#rwLaterBtn,#rwSpinsPill) i{color:var(--gold-ink)!important}
-#rwWindow.is-gold :is(#rwSpins,#rwLaterLabel,#closeRouletteBtn){color:var(--gold-ink)!important}
 #rwWindow.is-gold #rwSpinBtn.no-spins{
-    background:linear-gradient(110deg,#704521,#80552c);
+    background:linear-gradient(110deg,#5b3727,#69382a);
     border-color:#b78345;box-shadow:0 2px 8px #50270024;
 }
 #rwWindow.is-gold #rwSpinBtn.no-spins > :is(i, #rwSpinLabel){color:#ffeac4;opacity:.82}
@@ -413,8 +398,6 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 #rwWindow.is-gold #rwReel .rw-reel-ring{
     background:conic-gradient(from var(--rwp-ang),#ff9400,#ffbe21 40deg,#fff3a1 70deg,#ffae13 115deg,#ff9300 185deg,#ffcc30 225deg,#fff6ae 245deg,#ffc121 282deg,#ff9400 330deg);
 }
-#rwWindow #rwReel .rw-pointer::before{top:3px!important}
-#rwWindow #rwReel .rw-pointer::after{bottom:3px!important}
 
 /* Лавка и цели сохраняют клавиатурное управление общей ленты. */
 #shWin #shTabs,#pfWin #goalTabs{
@@ -468,7 +451,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     }
     #rouletteModal #rwWindow .rw-btns::before{top:0;bottom:-16px;background:linear-gradient(transparent,#1d0936 14px,#1d0936)}
     #rouletteModal #rwWindow.is-gold .rw-btns::before{
-        background:linear-gradient(transparent,#c98236 14px,#bb712c);
+        background:linear-gradient(transparent,#d7923c 20px,#ce8432);opacity:0
     }
     dialog.gold-dialog.gd-calendar{width:366px}
     dialog.gold-dialog{zoom:var(--window-scale,1);width:366px;max-width:none;max-height:calc(94dvh / var(--window-scale,1))}
@@ -536,9 +519,9 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 
 #qzWin .mix-link:has(.fa-lock){opacity:.58}
 
-#rwReel .rw-front[data-prize^="treasure-"] .rw-top:before{display:none}
+:is(#rwReel,.pr-lift) .rw-front[data-prize^="treasure-"] .rw-top:before{display:none}
 .rw-top .rw-gear{position:relative;width:49%;height:auto;filter:drop-shadow(0 0 7px var(--ct2))}
 .rw-front[data-prize="treasure-north"] .rw-gear{width:56%}
-#rwReel .rw-front[data-prize="treasure-space"],#rwReel .rw-front[data-prize="treasure-forest"]{--title-size:17}
+:is(#rwReel,.pr-lift) .rw-front[data-prize="treasure-space"],:is(#rwReel,.pr-lift) .rw-front[data-prize="treasure-forest"]{--title-size:17}
 .pr-art .rw-gear{position:absolute;width:148px;height:148px;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 0 12px color-mix(in srgb,var(--tone) 40%,transparent))}
 #rwList .rw-gear{width:35px;height:35px}

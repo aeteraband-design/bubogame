@@ -15,12 +15,26 @@ const encounters = (() => {
     }
     // У фоновых встреч свой генератор, чтобы они не меняли последовательность атак.
     const sceneryRandom=cityRng(Date.now()^8463), decorPick=n=>Math.floor(sceneryRandom()*n);
-    let nextDecor,skyTime,pass;
+    let nextDecor,skyTime,pass,liner;
+    function nextPlane(n=0){
+        const origin=collected?.quiz?.origin??1705;
+        const roll=cityRng(origin^Math.imul(n+1,190339));
+        return {n,dir:roll()>.5?1:-1,bank:roll()<.5?1:-1,
+            duration:27+3*roll(),wait:n?60+roll()*37:17+roll()*16,elapsed:0,altitude:.137+roll()*.041};
+    }
+    function farSky(dt){
+        if(!liner)liner=nextPlane();
+        if(liner.wait>0){liner.wait-=dt/60;return}
+        if(!liner.elapsed&&(pass||stormCover>.42||shazamBusy()))return;
+        liner.elapsed+=dt/60;
+        if(liner.elapsed>=liner.duration)liner=nextPlane(liner.n+1);
+    }
     // Один общий пролёт на ступень темы. После нового финиша ступени открываются заново.
     function citySky(dt){
+        farSky(dt);
         const before=skyTime;
         skyTime+=dt/60;
-        if(skyTime<0)return;
+        if(skyTime<0||liner.elapsed>0&&!pass)return;
         if(!pass){
             const f=topicFlight(),level=getDifficultyIndex(),last=f.sky;
             const seen=last?.wins===f.wins?last.seen:0;
@@ -38,7 +52,7 @@ const encounters = (() => {
     }
     const flyers=[],beetles=[];
     function reset(){
-        nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;beetles.length=0;
+        nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;liner=null;beetles.length=0;
         drone=dust=null; flyers.length=0;
         lastMask=null; firstDock=true; nextDock=2+pick(2); nextActivation=6+pick(3); nextBird=4+pick(5); nextSpell=6+pick(4);
     }
@@ -113,8 +127,9 @@ const encounters = (() => {
             const ready=nextActivation<=0 && !shazamBusy() && compressionTime<=0 && stamina>=30;
             const active=ready && !item;
             if((--nextDock<=0 && !ready) || active){
-                const upper=p.top>=74 && (p.bottom<74 || !!pick(2));
-                const state=firstDock?2:pick(3);
+                // Только сторона стартующего дрона меняет траекторию. Подсветка и пустые доки живут отдельно.
+                const upper=p.top>=74 && (p.bottom<74 || !!(active?pick(2):decorPick(2)));
+                const state=firstDock?2:decorPick(3);
                 const kind=active?nextKind():kinds[decorPick(kinds.length)];
                 p.dock={upper,on:state===1,watch:state===2,kind};
                 if(active){
@@ -157,10 +172,10 @@ const encounters = (() => {
     function hit(d){
         if(!d.hit && stamina>=15 && !routeFauna.protectedNow()){
             d.hit=true;
-            if(d.ram){medals.group(24,1,3);routeFauna.energy(-5,'fa-robot',true,'Таран дрона');return}
+            if(d.ram){routeFauna.energy(-5,'fa-robot',true,'Таран дрона');return}
             AudioFX.playHit();Haptics.hit();
             if(lives<=.5){handleRunFailure('В сову попал лазер дрона');return}
-            cityMarkDamage();lives-=.5;invulnerableTime=70;medals.group(24,2,3);
+            cityMarkDamage();lives-=.5;invulnerableTime=70;
             updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
             spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,'#ff667a','fa-heart-crack',null,'Лазер дрона');
         }
@@ -213,7 +228,6 @@ const encounters = (() => {
             d.y=d.fromY+(it.y-d.fromY)*u-28*Math.sin(Math.PI*u);
             if(d.left<=0){
                 items.splice(items.indexOf(it),1);
-                if(it.type==='question'){medals.add(22);medals.miss();}
                 sound('steal');
                 spawnFlyingArrivalFX(d.x,d.y,'other','Дрон украл значок','#ffbd86','fa-robot');
                 d.intercept=false;d.target=null;d.phase='follow';d.left=75;d.above*=-1;
@@ -252,7 +266,7 @@ const encounters = (() => {
     }
     function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}
     function tick(speed,sq,dt){
-        if(!gameActive||tutorialSession||quizActive()||dt<=0)return;
+        if(!gameActive||tutorialSession||dt<=0)return;
         if(route.current===0){citySky(dt);return}
         if(route.current!==1 && route.current!==4 && route.current!==5)return;
         if(route.current===1)updateDrone(dt,speed,sq);
@@ -306,6 +320,9 @@ const encounters = (() => {
     function reveal(it,speed){
         const fake=it.type==='phantom';
         if(!it.charm)return false;
+        // Происхождение сохраняется и при раннем снятии маски. Достижение
+        // выдаётся только если сова действительно выпила это вино.
+        if(it.type==='oasisWine')it.cobraWine=true;
         if(shazamBusy()||stormCover>=.8||routeEffects.active()){
             it.charm=null;
             return fake;
@@ -314,7 +331,6 @@ const encounters = (() => {
         const safe=Math.max(116,Math.min(width-owl.x-57,44*speed));
         it.ripple=Math.max(it.ripple||0,ease(1-(remaining-safe)/54));
         if(remaining>safe)return false;
-        if(it.type==='oasisWine')it.cobraWine=true;
         it.charm=null;
         crumble(it);
         return fake;
@@ -325,7 +341,7 @@ const encounters = (() => {
             drawToken({...it,x:it.x+(drone.x-it.x)*u,y:it.y+(drone.y-it.y)*u,scale:1-.93*u});
             return;
         }
-        if(!it.charm){drawToken(it);return}
+        if(!it.charm){drawToken(it);if(it.holdingSide)JungleHands.grip(ctx,it);return}
         const fake=it.type==='phantom';
         if(shazamBusy()||stormCover>=.8||routeEffects.active()){
             if(!fake)drawToken(it);
@@ -380,8 +396,9 @@ const encounters = (() => {
         a._toneSweep(time,.125,108*pitch,91*pitch,330,170,gain*(pulse%2?.005:.009),'triangle',.24);
     }
     function sky(){
-        if(!gameActive || tutorialSession || route.current!==0 || !pass)return;
-        visitorArt.sky(skyTime,pass);
+        if(!gameActive || tutorialSession || route.current!==0)return;
+        if(liner?.elapsed>0)visitorArt.airliner(liner);
+        else if(pass)visitorArt.sky(skyTime,pass);
     }
     function draw(){
         if(tutorialSession)return;
@@ -398,5 +415,7 @@ const encounters = (() => {
             }
         }
     }
-    return {get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
+    return {seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
+    buboRestore(data){({drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
+    get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
 })();

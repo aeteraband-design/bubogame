@@ -1,6 +1,7 @@
 // ===== ЗАПАС ЭФФЕКТОВ: щит, ускорение, замедление и ШАЗАМ покупаются в лавке и лежат в запасе (до 3 каждого вида) =====
 // В полёте — столбик квадратных кнопок (как пауза и нотка) с иконкой и числом; нажал — эффект включился.
 // С какой стороны столбик — выбирается в настройках.
+let invEl = null;
 const INV_KEY = 'bubo_inv', INV_MAX = 3, INV_SIDE_KEY = 'bubo_inv_side';
 const INV_TYPES = [
     { key: 'shield', icon: 'fa-shield-halved', col: '#22C55E' },
@@ -10,16 +11,34 @@ const INV_TYPES = [
 ];
 function invGet() { try { const o = JSON.parse(BuboStorage.getItem(INV_KEY)); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
 function invCount(k) { return Math.max(0, Math.min(INV_MAX, invGet()[k] | 0)); }
-function invSetCount(k, n) { const o = invGet(); o[k] = Math.max(0, Math.min(INV_MAX, n | 0)); try { BuboStorage.setItem(INV_KEY, JSON.stringify(o)); } catch (e) {} invRender(); }
-function invAdd(k) { invSetCount(k, invCount(k) + 1); }
+function invSetCount(k,n) {
+    const o=invGet();
+    // Вне трёх ячеек остаются только ранее оплаченные или уже выбранные призы.
+    const total=Math.max(0,n|0)+Math.max(0,o.held?.[k]|0);
+    o[k]=Math.min(INV_MAX,total);
+    if(total>INV_MAX)(o.held??={})[k]=total-INV_MAX;
+    else if(o.held){
+        delete o.held[k];
+        if(!Object.keys(o.held).length)delete o.held;
+    }
+    BuboStorage.setItem(INV_KEY,JSON.stringify(o));
+    invRender();
+}
+function invAdd(k) { invSetCount(k,invCount(k)+1); }
+function invLabel(k) {
+    const held=invGet().held?.[k]|0;
+    return invCount(k)+(held>0?'+'+held:'');
+}
 function invSideLeft() { try { return BuboStorage.getItem(INV_SIDE_KEY) !== '0'; } catch (e) { return true; } }   // по умолчанию — слева
 // старые покупки «на старт полёта» переходят в запас, чтобы ничего не пропало
 (function () {
     try {
         if (typeof shopPend !== 'function') return;
-        const p = shopPend(); let ch = false;
-        ['shield', 'slow', 'shazam'].forEach((k) => { if (p[k]) { const o = invGet(); o[k] = Math.min(INV_MAX, (o[k] | 0) + 1); BuboStorage.setItem(INV_KEY, JSON.stringify(o)); ch = true; } });
-        if (ch) shopSetPend({});
+        const p=shopPend(), keys=INV_TYPES.map(it=>it.key).filter(k=>p[k]);
+        if(keys.length&&!tutorialSession)BuboStorage.transaction(()=>{
+            for(const k of keys){invAdd(k);delete p[k];}
+            BuboStorage.setItem(SHOP_PEND_KEY,JSON.stringify(p));
+        });
     } catch (e) {}
 })();
 
@@ -29,16 +48,18 @@ function invCanUse(k) {
     if (!fly) return false;
     const busy = typeof shazamBusy === 'function' && shazamBusy();
     if (k === 'shazam') return typeof SHZ !== 'undefined' && SHZ.state === 'idle';
-    if (k === 'speed' || k === 'slow') return !busy;
+    if (k === 'speed' || k === 'slow' || k === 'shield') return !busy;
     return true;
 }
 function invUse(k, btn) {
     if (invCount(k) <= 0 || !invCanUse(k)) return;
+    // Списание обновляет панель и удаляет прежнюю кнопку.
+    const from = btn?.getBoundingClientRect?.();
     let label = null;
     try {
         if (k === 'shield') {
             AudioFX.playShieldCollect(); shieldTime = Math.max(shieldTime, shieldSecs() * 60); shieldAppearAnim = 12;
-            label = [`Щит ${shieldSecs()}с`, '#22C55E', 'fa-shield-halved'];
+            label = [skShieldText(), '#22C55E', 'fa-shield-halved'];
         } else if (k === 'speed') {
             AudioFX.playStarCollect(); slowMotionTime = 0;
             speedBoostTime = ADMIN_CFG.speedSec * 60; const shz = shazamOnSpeedup(); AudioFX.onSpeedChanged();
@@ -53,17 +74,19 @@ function invUse(k, btn) {
     } catch (e) { return; }
     invSetCount(k, invCount(k) - 1);
     // подсказка вылетает из кнопки и улетает в таймер — как при подборе значка
-    if (label && btn && typeof spawnFlyingArrivalFX === 'function') {
+    if (label && from?.width && typeof spawnFlyingArrivalFX === 'function') {
         try {
-            const cv = document.getElementById('gameCanvas'), cr = cv.getBoundingClientRect(), br = btn.getBoundingClientRect();
-            const x = (br.left + br.width / 2 - cr.left) * width / cr.width, y = (br.top + br.height / 2 - cr.top) * height / cr.height;
+            const cr = document.getElementById('gameCanvas').getBoundingClientRect();
+            const scale=viewScale*WORLD_K;
+            const x=width/2+((from.left+from.width/2-cr.left)/scale-width/2)/camZoom;
+            const y=height/2+((from.top+from.height/2-cr.top)/scale-height/2)/camZoom;
             spawnFlyingArrivalFX(x, y, 'other', label[0], label[1], label[2]);
         } catch (e) {}
     }
     try { StorageManager.save(); } catch (e) {}
 }
 
-let invEl = null;
+
 function invBuild() {
     if (invEl) return invEl;
     const host = document.getElementById('gameContainer'); if (!host) return null;
@@ -87,7 +110,7 @@ function invRender() {
     const el = invBuild(); if (!el) return;
     const show = invVisible();
     el.className = (invSideLeft() ? 'l' : 'r') + (show ? '' : ' hidden');
-    const html = INV_TYPES.filter((t) => invCount(t.key) > 0).map((t) => `<button type="button" class="inv-b${invCanUse(t.key) ? '' : ' off'}" data-k="${t.key}" style="--c:${t.col}" aria-label="${t.key}"><i class="fa-solid ${t.icon}"></i><span class="inv-n">${invCount(t.key)}</span></button>`).join('');
+    const html = INV_TYPES.filter((t) => invCount(t.key) > 0).map((t) => `<button type="button" class="inv-b${invCanUse(t.key) ? '' : ' off'}" data-k="${t.key}" style="--c:${t.col}" aria-label="${t.key}"><i class="fa-solid ${t.icon}"></i><span class="inv-n">${invLabel(t.key)}</span></button>`).join('');
     if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
     if (show) invPlace();
 }
