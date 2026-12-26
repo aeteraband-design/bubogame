@@ -886,6 +886,7 @@ function pfRenderPane() {
         }).join('') + `</div><div class="sk-note">Очки обучения можно копить. Нажми на значок информации, чтобы посмотреть все десять ступеней.</div>`;
     } else if (pfTab === 'stats') {
         const daily = pfTodayXp();
+        const subjects = PairBook.topics().filter(id=>id!=='all');
         const info = pfLvInfo(PG.xp), t = Math.round(PS.time || 0), hh = Math.floor(t / 3600), mm = Math.floor(t % 3600 / 60);
         const since = p.created ? new Date(p.created).toLocaleDateString('ru-RU') : '—';
         h += pfFlightRecords() + `<div class="pf-stats">`
@@ -901,7 +902,7 @@ function pfRenderPane() {
             + pfStatTile('fa-coins', '#FFC53D', 'Монеты в полёте сегодня', pfFmt(daily.found || 0))
             + pfStatTile('fa-circle-question', '#FE7600', 'Собрано знаков', pfFmt(PS.q))
             + pfStatTile('fa-trophy', '#FACC15', 'Рекорд знаков за день', pfFmt(PS.best))
-            + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Пройдено тем', FLIGHT_TOPICS.filter(id=>CITIES.some((_,i)=>PairBook.get(i,id,false)?.wins>0)).length+' / '+FLIGHT_TOPICS.length)
+            + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Пройдено тем', subjects.filter(id=>CITIES.some((_,i)=>PairBook.get(i,id,false)?.wins>0)).length+' / '+subjects.length)
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
             + pfStatTile('fa-rotate-right', '#FB923C', 'Попыток сыграно', pfFmt(PS.att))
             + pfStatTile('fa-coins', '#FFC53D', 'Монет заработано', pfFmt(PS.coins))

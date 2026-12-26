@@ -4,7 +4,9 @@
 button.qp-shot{cursor:zoom-in}
 .qp-shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 .qp-shot.full img{object-fit:cover}
-.qp-shot.white{background:#fff}
+.qp-shot.white,#qpZoom.white{background:#fff}
+.qp-shot.black,#qpZoom.black{background:#000}
+.qp-shot.dark,#qpZoom.dark{background:#1a1428}
 .qp-blur{position:absolute;inset:-15px;background-size:cover;background-position:center;filter:blur(16px);opacity:.52}
 .qp-shot i{position:absolute;bottom:7px;right:7px;padding:8px;font-size:12px;background:#1a1025ad;border:1px solid #ffffff53;color:white;border-radius:10px}
 .qp-why{text-align:center;font:600 13px/1.35 Onest,sans-serif;color:#eee6ff;overflow-wrap:anywhere}
@@ -12,7 +14,10 @@ button.qp-shot{cursor:zoom-in}
 .qp-why a{text-decoration:underline;text-underline-offset:2px;color:inherit}
 #qpZoom{position:fixed;inset:0;margin:auto;padding:0;max-width:98vw;max-height:96dvh;border:0;background:none;color:white}
 #qpZoom::backdrop{background:#090315f5}
-#qpZoom img{display:block;width:96vw;height:92dvh;object-fit:contain}
+.qp-shot.blur,#qpZoom.blur{filter:none}
+#qpZoom.blur{overflow:hidden;background:#100a21}
+#qpZoom.blur::before{content:'';position:absolute;inset:-16px;background:var(--photo) center/cover no-repeat;opacity:.52;filter:blur(16px)}
+#qpZoom img{position:relative;display:block;width:96vw;height:92dvh;object-fit:contain}
 #qpZoom button{position:absolute;right:10px;top:10px;border:1px solid #fff5;background:#18092bd9;width:42px;height:42px;border-radius:50%}
 .qc .qp-shot,.adq-card .qp-shot{height:135px;margin:9px auto}
 /* Путь к льготной попытке. Подсветка не меняет размер кнопок. */

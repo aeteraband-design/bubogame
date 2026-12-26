@@ -50,25 +50,42 @@ const FlightQuestions=(()=>{
             blitz:i+1,prize:s.blitz.prices[i],time:s.seconds};
         s.queue.push(ev);return ev;
     }
-    function startBlitz(s){
+    function startBlitz(s,aerial=false){
         if(!s.blitz){
-            const size=Math.min(plan().length,eligible().length);
-            s.blitz={size,levels:plan(),prices:prices(),target:target(size)};
+            // Пока сеть догружает темы, сохраняем заработанный порог.
+            // Число доступных карточек уточняется до первой брони.
+            const size=qzBankReady?Math.min(plan().length,eligible().length):plan().length;
+            const track=aerial?(plan().length===3?['l','m','x']:['l','m','m','x','x']):plan();
+            s.blitz={size,levels:track,prices:prices(),target:target(size),aerial};
+            if(!qzBankReady)s.blitz.awaitingBank=true;
             if(!size)s.empty=true;
         }
-        if(!s.queue.length)nextBlitz(s);
-        save();
+        syncBlitz(s);
+        if(!aerial){
+            if(!s.queue.length)nextBlitz(s);
+            save();
+        }
+    }
+    function syncBlitz(s){
+        const b=s.blitz;
+        if(!b?.awaitingBank||!qzBankReady)return;
+        b.size=Math.min(b.levels.length,eligible().length);
+        b.target=target(b.size);
+        if(!b.size)s.empty=true;
+        if(s.sky?.leg===3)s.sky.limit=b.size;
+        delete b.awaitingBank;
     }
     // Предпочитаем ближайший уровень. При равной дистанции растём, не опускаемся.
-    function reserve(s,ev,failed=new Set()){
+    function reserve(s,ev,failed=new Set(),preview=false){
         if(ev.id){
             const same=find(ev.id);
             if(!same||route.journal[ev.id]?.key!==ev.key)throw Error('Нужна прежняя карточка');
             return same;
         }
-        FlightRing.practice(s);
+        if(!preview)FlightRing.practice(s);
         const all=eligible();
         if(!all.length){
+            if(preview)return null;
             s.empty=true;
             if(ev.blitz){
                 s.blitz.size=s.blitzAsked;s.blitz.target=target(s.blitzAsked);
@@ -99,20 +116,39 @@ const FlightQuestions=(()=>{
             group=group.filter(q=>(order.get(q.theme)||0)===least);
         }
         const q=group[Math.floor(rand()*group.length)];
+        if(preview)return q;
         const level=qzLevel(q.lvl);
-        Object.assign(ev,{id:q.id,order:mix(['A','B','C','D'],rand).join(''),actual:q.lvl,
-            prize:s.practice?0:ev.blitz?ev.prize:level.coins,seconds:level.seconds,phase:'loading'});
+        Object.assign(ev,{id:q.id,order:q.fixedOrder?'ABCD':mix(['A','B','C','D'],rand).join(''),actual:q.lvl,
+            prize:s.practice?0:ev.blitz?ev.prize:level.coins,seconds:q.timerSeconds,phase:'loading'});
         route.journal[q.id]={key:ev.key,theme:q.theme,topic:selectedTopic(),lvl:q.lvl,wanted:ev.lvl,reserved:Date.now()};
         save();return q;
     }
+    // Смотрим следующий шаг потока, не тратя его. Бронь и журнал пока не меняются.
+    let warmKey='',picture=null;
+    function cool(){warmKey='';picture=null}
+    function warm(s,lvl){
+        if(!qzBankReady||!lvl||s.empty||s.streams?.card==null||s.complete)return;
+        const seed=FlightDice.next(s.streams.card),key=s.uid+'/'+lvl+'/'+seed;
+        if(warmKey===key)return;
+        warmKey=key;picture=null;
+        const q=reserve(s,{lvl,seed},new Set(),true);
+        if(!q)return;
+        document.fonts.load('900 18px Onest',q.question).catch(()=>{});
+        if(q.photo&&!q.anagramRows){
+            const img=new Image();picture=img;img.src=q.photo.src;
+            img.decode().catch(()=>{if(picture===img)picture=null});
+        }
+    }
     async function prepare(s,ev){
         await qzLoadBank();
+        if(ev.blitz)syncBlitz(s);
         const failed=new Set();
         for(;;){
             const q=reserve(s,ev,failed);
-            if(!q||!q.photo)return q;
+            if(!q||!q.photo||q.anagramRows)return q;
             try{
-                const img=new Image();img.src=q.photo.src;
+                const img=picture?.getAttribute('src')===q.photo.src?picture:new Image();
+                if(img!==picture)img.src=q.photo.src;
                 await img.decode();
                 if(!img.naturalWidth)throw Error('Нет фото');
                 return q;
@@ -130,11 +166,13 @@ const FlightQuestions=(()=>{
             }
         }
     }
-    function show(ev,now=Date.now()){
+    function readMs(q){return q.readSeconds*1000}
+    function show(ev,now=Date.now(),intro=0){
         if(ev.deadline)return;
         BuboStorage.transaction(()=>{
-            ev.open=now;
-            ev.ready=now+Math.round(conf.read*1000);
+            ev.open=now+intro;
+            ev.ready=ev.open+readMs(find(ev.id));
+            if(ev.hint)BuboStorage.setItem('bubo_replacement_seen','1');
             ev.deadline=ev.ready+ev.seconds*1000;
             ev.phase='ask';
             route.journal[ev.id].shown=now;
@@ -175,16 +213,21 @@ const FlightQuestions=(()=>{
         const ev=s.queue[0];
         if(!ev?.result||ev.phase!=='explain')return false;
         s.queue.shift();s.next=s.seconds+conf.minimum;s.wait=0;
-        if(ev.blitz)nextBlitz(s);
-        else refresh(s);
+        if(ev.blitz){
+            if(!ev.sky)nextBlitz(s);
+        }else refresh(s);
         return true;
     }
     const needed=asked=>Math.ceil(7*asked/10);
     function marks(f){
         const s=f.quiz;
         const normal=s.asked>0?s.right>=needed(s.asked):!!(s.noRoad||s.empty);
-        const blitz=s.blitzAsked?s.blitzAsked===s.blitz?.size&&s.blitzRight>=target(s.blitzAsked):!!s.empty;
+        const b=s.blitz;
+        // В небе цель определяется запасом на старте, а не тем, сколько
+        // вопросов игрок сумел открыть. Четыре верных уже выполняют цель 4/5.
+        const blitz=b?.aerial&&b.size>0?s.blitzRight>=b.target:
+            s.blitzAsked?s.blitzAsked===b?.size&&s.blitzRight>=target(s.blitzAsked):!!s.empty;
         return {normal,blitz};
     }
-    return {find,eligible,plan,prices,stock,refresh,save,startBlitz,reserve,prepare,show,decide,advance,marks,needed};
+    return {find,eligible,plan,prices,stock,refresh,save,startBlitz,nextBlitz,syncBlitz,reserve,warm,cool,prepare,show,readMs,decide,advance,marks,needed};
 })();

@@ -1,4 +1,4 @@
-// Журнал растёт до 3096 записей. Сохраняем один раз имена полей и не дублируем
+// Журнал растёт вместе с банком. Сохраняем один раз имена полей и не дублируем
 // ID, уровень и ключ внутри каждого результата. Рабочие объекты остаются прежними.
 const AnswerLog=(()=>{
     const memo=new WeakMap();
@@ -12,11 +12,11 @@ const AnswerLog=(()=>{
         for(const id of ids){
             const e=journal[id],r=e.result;
             // Незаконченные события и неизвестные имена полей сохраняем целиком.
-            if(!r||!e.answered||!e.shown||!e.reserved||r.key!==e.key||r.id!==+id||
+            if(!r||!e.answered||!e.shown||!e.reserved||r.key!==e.key||String(r.id)!==id||
                 r.wanted!==e.wanted||r.actual!==e.lvl||Object.keys(e).length!==9||Object.keys(r).length!==12){
                 data.other[id]=e; continue;
             }
-            data.rows.push([+id,e.key,e.theme,e.topic,e.lvl,e.wanted,e.reserved,
+            data.rows.push([r.id,e.key,e.theme,e.topic,e.lvl,e.wanted,e.reserved,
                 e.shown-e.reserved,e.answered-e.shown,r.blitz,r.ok,r.timeout,r.coins,r.xp,r.chosen,r.tour,r.ms]);
         }
         memo.set(journal,{length:ids.length,data});

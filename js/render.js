@@ -4,6 +4,14 @@
 let waveSurface;
 function draw(preview) {
     const main=ctx;
+    const sky=!preview&&SkyFlight.current();
+    if(sky){
+        const z=viewScale*renderScale*WORLD_K;
+        ctx.setTransform(z,0,0,z,0,0);
+        ctx.save();
+        try{SkyFlight.draw(ctx,sky)}finally{ctx.restore()}
+        return;
+    }
     const lens=!preview&&gameActive&&route.current===3&&ctx.canvas===canvas&&routeEffects.pickupVision()>0;
     const scale=viewScale*renderScale*WORLD_K;
     const longest=lens?Math.max(canvas.width,canvas.height):0;
@@ -134,7 +142,7 @@ function drawParticleList(list) {
     });
 }
 
-function drawScene(preview,output=ctx) {
+function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     // Непрозрачный градиент неба сам заполняет холст целиком.
     if (!preview) stormUpdate();
     ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
@@ -174,6 +182,7 @@ function drawScene(preview,output=ctx) {
         const mr = dsEl.h.firstElementChild && dsEl.h.firstElementChild.getBoundingClientRect();   // base — центр свечения без сдвига (с учётом зума)
         if (cr.height && mr && mr.height) { const base = mr.top + mr.height / 2 - (dsEl.h.__dy || 0), dy = Math.round((cr.top + MENU_PIPE.cy / height * cr.height - base) * 2) / 2; if (dsEl.h.__dy !== dy) { dsEl.h.__dy = dy; dsEl.h.style.transform = 'translateY(' + dy + 'px)'; } }
     }   // свечение совы — только в меню
+    if(skyDrop)ctx.translate(0,skyDrop);
     drawMoon();
     stormDrawBack();      // гроза: тучи, зарницы и разряды — позади домов
     // фон на загрузке может ускоряться (сова в ускорении, рывок ШАЗАМа) — после загрузки плавно возвращается к обычному
@@ -194,6 +203,7 @@ function drawScene(preview,output=ctx) {
     if (gameActive || waitingFirstTap || isStartMenuOpen || isGameOverOpen) {
         drawClouds();
     }
+    if(backgroundOnly)return;
 
     ctx.save();
     if (Math.abs(camZoom - 1) > 0.0005) { ctx.translate(width / 2, height / 2); ctx.scale(camZoom, camZoom); ctx.translate(-width / 2, -height / 2); }
@@ -480,6 +490,7 @@ function holdFlight(on) {
     if (flightHeld === on) return;
     if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
     flightHeld = on;
+    if(SkyFlight.current())SkyFlight.hud();
     lastTime = 0;
     if (on) {
         routeEffects.hideIceHint();
@@ -537,6 +548,7 @@ canvas.addEventListener('contextlost',()=>{
 // на них могут исчезнуть. Следующий кадр заново создаст только нужные
 // слои. Координаты, физика, генераторы маршрута и выплаты не меняются.
 function releaseFlightPictures(){
+    SkyArt.release();
     invalidateCityLayers();
     cityPictures.clear();activeNight=null;
     nightPark.release();routeGates.release();routeMotion.releasePictures();
@@ -715,6 +727,7 @@ function startOrResumeFlight(briefedTopic=null) {
     if (hasWonGame) startNewQuestKeepScore();
     if(!tutorialSession){
         const current=FlightRing.state();
+        SkyFlight.init(current);
         if(qzBankReady)FlightQuestions.refresh(current);
         StarBook.check();
         FlightDice.init(current);SHZ.count=current.boosts||0;
@@ -823,6 +836,7 @@ function startOrResumeFlight(briefedTopic=null) {
     });
     if(!tutorialSession){
         FlightQuiz.restore();FlightWorld.preview();
+        if(collected.quiz?.sky)SkyFlight.hud(collected.quiz.sky);
         if (!FlightQuiz.frozen&&!collected.goalsSeen)showFlightGoals('start');
         if(!qzBankReady){
             const f=collected;
@@ -973,6 +987,7 @@ function returnToHome() {
     }
 
     gameActive = false; waitingFirstTap = true;
+    SkyFlight.hide();
     cutGameSfx();   // длинные звуки эффектов игры (ускорение, замедление, ШАЗАМ, вода…) обрываем мягко, в меню их не слышно
     AudioFX.setMode('menu');
     StorageManager.save(); updateMenuVisibility();

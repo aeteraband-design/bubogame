@@ -17,7 +17,7 @@ const figureGallery=(()=>{
         const done=n===ids.length?'<i class="fa-solid fa-circle-check" aria-hidden="true"></i>':'';
         return done+n+' из '+ids.length;
     }
-    const topics=()=>PairBook.topics().filter(id=>id!=='all'&&FLIGHT_TOPICS.includes(id));
+    const topics=()=>PairBook.topics().filter(hasTopicFigure);
     function paint(){
         const id=++renderId;
         const center=innerHeight/2;
@@ -66,7 +66,7 @@ const figureGallery=(()=>{
             book.style.setProperty('--lower',book.scrollHeight-book.scrollTop-book.clientHeight<2?'0px':innerHeight<600?'6px':'16px');
         };
         book.scrollTop=restore?scroll:0;
-        if(!restore&&selectedTopic()!=='all'){
+        if(!restore&&hasTopicFigure(selectedTopic())){
             const current=rows.find(el=>el.dataset.id===selectedTopic());
             if(current)book.scrollTop=Math.max(0,current.offsetTop-book.clientHeight*.35);
         }

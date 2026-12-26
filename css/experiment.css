@@ -126,14 +126,16 @@
 .gain-source .fa-graduation-cap{color:#8ee7ff}
 @media (max-width:359px),(max-height:649px){
     .fq-icon i{translate:none}
-    .fq-option b{padding-top:2px}
 }
 
-#winModal #vicConfetti{z-index:0}
+#winModal #vicConfetti{z-index:8}
 
-#topicViewport{position:relative;display:flow-root;margin-inline:-9px;padding-inline:9px;overflow:clip;overflow-clip-margin:0}
-#startScreen .topic-peek{position:absolute;inset-block-start:0;inset-inline-start:calc(100% - 1px);width:calc(100% - 18px);pointer-events:none}
-#startScreen .topic-peek.previous{inset-inline-start:auto;inset-inline-end:calc(100% - 1px)}
+#topicViewport{position:relative;display:flow-root;margin-inline:calc(-1 * var(--topic-inset));padding-inline:var(--topic-inset);overflow:clip;overflow-clip-margin:0}
+/* Ширина дорожки равна одной странице с промежутком. Обе страницы едут вместе. */
+#topicTrack{--page-gap:var(--topic-gap);position:relative;display:flow-root;padding-right:var(--page-gap);margin-right:calc(-1 * var(--page-gap))}
+#topicViewport{touch-action:pan-y}
+#startScreen .topic-peek{position:absolute;top:0;left:100%;width:calc(100% - var(--page-gap));pointer-events:none}
+#startScreen .topic-peek.previous{left:-100%}
 #startScreen #topicDots{position:relative}
 
 @media(prefers-reduced-motion:reduce){
@@ -401,17 +403,21 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 #rouletteModal #rwWindow.is-gold #rwSpinBtn.no-spins{color:#ffe8b2}
 
 /* Выбор любой карты и один общий счётчик полётных очков. */
-#cityButton .keys-ready,.key-price,.key-bar .stock{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#ffdb78;font-weight:900;white-space:nowrap}
+#cityButton .keys-ready,.key-price,.city-counts .stock{display:inline-flex;align-items:center;justify-content:center;gap:6px;color:#ffdb78;font-weight:900;white-space:nowrap}
 #cityButton .keys-ready{font-size:14px;letter-spacing:0}
 #cityButton .keys-ready i{font-size:13px}
 #cityHint{max-width:none;width:100%;margin:12px auto 14px}
-#cityHint .key-bar{display:flex;align-items:center;justify-content:space-between;font:800 14px/1.3 Onest,sans-serif;gap:13px;font-variant-numeric:tabular-nums;color:#fff}
+#cityHint .city-counts{display:flex;align-items:center;justify-content:center;gap:12px;font:800 14px/1.3 Onest,sans-serif;color:#e4d7fa}
+.city-counts>span{display:inline-flex;align-items:center;gap:5px;font-weight:inherit}
+.city-counts b{font-weight:900;color:#fff}
+.city-counts .stock::before{content:'';width:1px;height:13px;background:#d7baff52;margin-right:6px}
+#cityHint .key-bar{display:flex;margin-top:5px;align-items:center;justify-content:space-between;font:800 14px/1.3 Onest,sans-serif;gap:13px;font-variant-numeric:tabular-nums;color:#fff}
 .key-bar strong{white-space:nowrap;font-weight:900}
 .key-bar strong small{color:#d0bce6;font:700 13px/1 Onest,sans-serif}
-.key-bar .stock b{font-size:16px}
+.city-counts .stock b{color:inherit}
 .key-line{flex:1;background:#130721;box-shadow:0 0 0 1px #b592644a;border-radius:20px;height:7px;position:relative}
 .key-line b{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#ff9829,#ffeb8c);box-shadow:0 0 8px #fbc25370}
-#cityHint .key-caption{color:#dfd2f3;margin:6px auto 0;font:650 12px/1.32 Onest,sans-serif;text-align:center;text-wrap:balance}
+#cityHint .key-caption{color:#dfd2f3;margin:5px auto 0;font:650 12px/1.32 Onest,sans-serif;text-align:center;text-wrap-style:pretty}
 #cityWindow .city-card[aria-expanded=true]{box-shadow:0 0 0 1.5px var(--city),0 0 13px color-mix(in srgb,var(--city) 39%,transparent)}
 #cityWindow .city-card[aria-expanded=true] .city-scene img{opacity:.94;filter:none}
 #cityWindow .city-card[aria-expanded=true] .city-instruction{line-height:1.26;gap:2px}

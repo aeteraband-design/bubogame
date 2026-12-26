@@ -45,21 +45,7 @@ function pickupAltitude(it,squeeze,vision){
     return it.baseY+Math.sin(phase+delta)*amplitude;
 }
 
-function update() {
-    if (deathFreeze > 0) {
-        deathFreeze -= dtMult;
-        if (deathFreeze <= 0) { deathFreeze = 0; handleRunFailure(deathFreezeReason); }
-        return;
-    }
-    if (routeEffects.locked()) return;
-    const wasFlying = gameActive;
-    routeEffects.tick(dtMult);
-    // Прерываем только кадр поражения. В следующих кадрах перья ещё разлетаются.
-    if (wasFlying && !gameActive) return;
-    owl.update();
-    updateSpeedStars();
-    updateIceShards();
-
+function advanceFlightParticles() {
     for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
         pt.x += pt.vx * dtMult; 
@@ -77,6 +63,29 @@ function update() {
             particles.splice(i, 1);
         }
     }
+}
+
+function update() {
+    if (deathFreeze > 0) {
+        deathFreeze -= dtMult;
+        if (deathFreeze <= 0) { deathFreeze = 0; handleRunFailure(deathFreezeReason); }
+        return;
+    }
+    if (routeEffects.locked()) return;
+    if(SkyFlight.transition()){
+        advanceFlightParticles();
+        return;
+    }
+    const sky=SkyFlight.current();
+    const wasFlying = gameActive;
+    if(!sky)routeEffects.tick(dtMult);
+    // Прерываем только кадр поражения. В следующих кадрах перья ещё разлетаются.
+    if (wasFlying && !gameActive) return;
+    owl.update();
+    updateSpeedStars();
+    updateIceShards();
+
+    advanceFlightParticles();
 
     shazamUpdate();
     if (!gameActive) return;
@@ -91,7 +100,10 @@ function update() {
         updateStaminaHUD();
     }
 
-    if (stamina <= 25 && infiniteStaminaTime <= 0) {
+    // Воздушный поток удерживает сову на последнем сердце даже без сил.
+    // После спуска шанс поймать настоящее перо, без автоматического лечения.
+    const gliding=lives<=1&&(sky||items.some(it=>it.skyRescue&&!it.collected&&it.x>=owl.x-owl.radius-it.radius));
+    if (stamina <= 25 && infiniteStaminaTime <= 0 && !(gliding&&stamina===0)) {
         lowStaminaSoundTimer += dtMult;
         const alertInterval = stamina <= 12 ? 85 : 120;
         if (lowStaminaSoundTimer >= alertInterval) {
@@ -103,7 +115,7 @@ function update() {
         lowStaminaSoundTimer = 0;
     }
 
-    if (stamina <= 0 && infiniteStaminaTime <= 0) {
+    if (!gliding && stamina <= 0 && infiniteStaminaTime <= 0) {
         handleStaminaDepletion();
         return;
     }
@@ -190,7 +202,7 @@ function update() {
     updateBuffHUD();
 
     // Ограничение полёта (потолок и пол)
-    if (owl.y + owl.radius > height) {
+    if (!sky && owl.y + owl.radius > height) {
         if (!shazamBusy() && shieldTime>0) FlightScore.hit();
         owl.y = height - owl.radius;
         if (shieldTime <= 0 && invulnerableTime <= 0 && !shazamBusy()) {
@@ -199,7 +211,7 @@ function update() {
             if (shieldTime > 0 && owl.vy > 0.5) shieldBump(Math.PI / 2, owl.vy / 8);
             owl.vy = -3.8; // Пружиним вверх
         }
-    } else if (owl.y - owl.radius < 0) {
+    } else if (!sky && owl.y - owl.radius < 0) {
         if (!shazamBusy() && shieldTime>0) FlightScore.hit();
         owl.y = owl.radius;
         if (shieldTime <= 0 && invulnerableTime <= 0 && !shazamBusy()) {
@@ -227,6 +239,7 @@ function update() {
     spacingT = Math.min(1, spacingT + dtMult / SPACING_RAMP_FRAMES);
     spacingFactor = spacingFrom + (spTarget - spacingFrom) * (spacingT * spacingT * (3 - 2 * spacingT));
 
+    if(sky){SkyFlight.advance(sky);return}
     pipeDistanceTracker += currentSpeed * dtMult;
     cityOffset += currentSpeed * dtMult;   // ночной город уезжает назад вместе с полётом (медленнее — он далеко)
     
@@ -256,7 +269,7 @@ function update() {
         if (newestX > -1e8) pipeDistanceTracker = pipeSpawnX() - newestX;
     }
 
-    if (pipeDistanceTracker >= targetPipeDistance) {
+    if (pipeDistanceTracker >= targetPipeDistance && !SkyFlight.pending()) {
         // страховка: новая труба никогда не появляется слишком близко к предыдущей
         let newestPipeX = -1e9;
         for (const q of pipes) if (q.x > newestPipeX) newestPipeX = q.x;
@@ -340,6 +353,11 @@ function update() {
     if (!gameActive) return;
     pipePickups.advance(currentSpeed);
     if (typeof waterUpdate === 'function') waterUpdate(currentSpeed, activeSqueeze);
+    updateFlightItems(currentSpeed,activeSqueeze);
+}
+
+// И в небе, и под облаками предмет использует один обработчик подбора и подсказок.
+function updateFlightItems(currentSpeed,activeSqueeze) {
     const pickupVision=routeEffects.pickupVision();
     for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
@@ -1228,6 +1246,7 @@ function triggerOwlFeatherExplosion() {
 
 function handleRunFailure(reason, opts) {
     if (!gameActive || tutorialSession) return;
+    SkyFlight.loss();
     delete collected.rest;
     runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && !GemBook.eligible()});
     cityMarkDamage(true);

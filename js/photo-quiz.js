@@ -10,29 +10,37 @@ function qzText(t,compact=false){
             (m,w,i,s)=>i&&/[\p{L}\p{N}_]/u.test(s[i-1])?m:w+'\u00a0');
     if(compact)return qzEscape(line);
     const safe=qzEscape(line.replace(/([.!?] )([«„“"\p{L}][^ \u00a0]*) +(?=\S)/gu,'$1$2\u00a0'));
-    return safe.replace(/ ([^ ]+ [^ ]+)$/u,' <span class="qz-pair">$1</span>');
+    return safe.replace(/ ([^ ]*[^ .!?] [^ ]+)$/u,' <span class="qz-pair">$1</span>');
+}
+// Вопросы в полёте и архив используют одни и те же строки из банка.
+function qzAnagram(rows,ink){
+    const longest=Math.max(...rows.map(r=>Array.from(r).length));
+    const color=ink?';--ink:'+qzEscape(ink):'';
+    const tiles=rows.map(row=>'<div class="fq-letter-row">'+Array.from(row,
+        letter=>'<span>'+qzEscape(letter)+'</span>').join('')+'</div>').join('');
+    return '<div class="fq-anagram" role="img" aria-label="Перемешанные буквы: '+
+        qzEscape(rows.join(' / '))+'" style="--letters:'+longest+color+'">'+tiles+'</div>';
 }
 function qzPhoto(q, preview=false) {
+    if(q.anagramRows?.length)return qzAnagram(q.anagramRows,qzTheme(q.theme).col);
     const f=q.photo;
     if (!f) return '';
     const img='<img alt="Иллюстрация к вопросу" '+(preview?'loading="lazy" ':'')+'src="'+f.src+'">';
-    const backdrop=f.fit==='contain'?'<span class="qp-blur" aria-hidden="true" style="background-image:url('+f.src+')"></span>':'';
-    if (preview) return '<div class="qp-shot '+f.fit+'">'+img+'</div>';
+    const backdrop=f.fit==='blur'?'<span class="qp-blur" aria-hidden="true" style="background-image:url('+f.src+')"></span>':'';
+    if (preview) return '<div class="qp-shot '+f.fit+'">'+backdrop+img+'</div>';
     return '<button type="button" class="qp-shot '+f.fit+'" data-zoom="'+f.code+'" aria-label="Увеличить изображение">'+backdrop+img+
         '<i class="fa-solid fa-magnifying-glass-plus"></i></button>';
 }
 function qzWhy(q) {
     if (!q.why) return '';
-    const f=q.photo;
-    const link=(url,caption)=>'<a target="_blank" rel="noopener noreferrer" href="'+qzEscape(url)+'">'+qzEscape(caption)+'</a>';
-    return '<div class="qp-why">'+qzText(q.why)+(f?'<small>'+link(f.url,f.author)+' · '+
-        (f.terms?link(f.terms,f.license):qzEscape(f.license))+'</small>':'')+'</div>';
+    return '<div class="qp-why">'+qzText(q.why)+'</div>';
 }
 function qzPhotoZoom(q) {
     const dialog=document.createElement('dialog');
-    dialog.id='qpZoom';
+    dialog.id='qpZoom';dialog.className=q.photo.fit;
     dialog.setAttribute('aria-label','Увеличенная фотография');
-    dialog.innerHTML='<img src="'+q.photo.src+'" alt="Иллюстрация к вопросу"><button aria-label="Закрыть фото"><i class="fa-solid fa-xmark"></i></button>';
+    dialog.innerHTML='<img src="'+(q.photo.zoomSrc||q.photo.src)+'" alt="Иллюстрация к вопросу"><button aria-label="Закрыть фото"><i class="fa-solid fa-xmark"></i></button>';
+    if(q.photo.fit==='blur')dialog.style.setProperty('--photo','url("'+new URL(q.photo.src,document.baseURI).href+'")');
     dialog.onclick=e=>{e.stopPropagation();dialog.close()};
     for (const event of ['pointerdown','touchstart','keydown']) dialog.addEventListener(event,e=>e.stopPropagation());
     dialog.onclose=()=>dialog.remove();

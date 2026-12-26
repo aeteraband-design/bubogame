@@ -8,7 +8,7 @@ function prepareGoalFigures() {
     const selected=selectedTopic(), preview=previewAllFigures();
     const urls=new Set();
     for (const id of new Set([selected,...CITIES[route.current].topics])) {
-        if(id==="all")continue;
+        if(!hasTopicFigure(id))continue;
         const unlocked=preview || relicCount(route.flights[id])>=CRYSTAL_GOAL;
         if (unlocked && id!==selected) continue;
         const url=goalFigureUrl(id,unlocked);
@@ -37,7 +37,7 @@ function figureStage(topic,unlocked){
 }
 
 function wardrobeGoal(id){
-    if(id==='all')return '';
+    if(!hasTopicFigure(id))return '';
     const {count,due,left,owned}=StarBook.progress(id);
     const icon='<i class="fa-solid fa-shirt" role="img" aria-label="значок одежды"></i>';
     const detail=owned?'Вещь уже в гардеробе совы.':due?
@@ -63,6 +63,7 @@ const topicDescriptions={
     cartoons:'Мультфильмы, их герои и миры, в которых они живут.',
     games:'Видеоигры, знакомые герои и правила игровых миров.',
     memes:'Шутки, картинки и фразы, которые подхватил интернет.',
+    internet:'Поисковики, соцсети и истории популярных сайтов.',
     hp:'Тайны школы волшебства, заклинания и магические существа.',
     lit:'Книги, писатели и герои с любимых страниц.',
     history:'Люди, события и открытия, которые меняли мир.',
@@ -101,11 +102,12 @@ function renderFigureGoals(source='info') {
     const live=source==='info';
     d.dataset.view=live?'live':source;
     const collection=source==='collection', f=topicFlight(), topic=qzTheme(selectedTopic());
-    const mixed=topic.id==='all';
-    const crystals=GemBook.count(topic.id), unlocked=crystals>=CRYSTAL_GOAL || previewAllFigures();
+    const mixed=topic.id==='all', figure=hasTopicFigure(topic.id);
+    const crystals=figure?GemBook.count(topic.id):0, unlocked=crystals>=CRYSTAL_GOAL || previewAllFigures();
     const rounds=completedRounds(f), level=DIFF_LEVELS[Math.min(rounds,DIFF_LEVELS.length-1)];
     const stars=n=>'<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(n);
     d.dataset.topic=topic.id;
+    d.toggleAttribute('data-symbol',!figure);
     d.style.setProperty('--tone',flightColor(topic));
     d.style.removeProperty('--ground');
     d.classList.add('album','briefing','figure-goals');
@@ -121,8 +123,8 @@ function renderFigureGoals(source='info') {
                 <span><i class="fa-solid fa-circle-question"></i>Знаки <b>${f.question}<small>/${FLIGHT_GOAL}</small></b></span></div>
                 <div class="goal-road-bar" aria-hidden="true"><i style="width:${100*flightShare(f)}%"></i>${ROUND_ENDS.slice(1,-1).map(n=>'<b style="left:'+100*n/FLIGHT_GOAL+'%"></b>').join('')}</div>
             </div>
-            ${mixed?'<div class="figstage"><i class="fa-solid fa-brain symbol"></i></div>':figureStage(topic,unlocked)}
-            ${mixed?'':
+            ${figure?figureStage(topic,unlocked):'<div class="figstage"><i class="fa-solid '+topic.icon+' symbol" aria-hidden="true"></i></div>'}
+            ${!figure?'':
             `<div class="gem-progress${unlocked?' unsealed':''}">
                 <div class="goal-counter">
                   <span><i class="fa-solid ${unlocked?'fa-circle-check':'fa-lock'}"></i>${unlocked?'Фигурка открыта':'Фигурка · '+GemBook.percent()+'%'}</span>
@@ -130,7 +132,7 @@ function renderFigureGoals(source='info') {
                 </div>
                 ${GemBook.meter(topic.id)}
             </div>`}
-            ${mixed||live||source==='topic'?topicSummary(topic,f,live):''}
+            ${!figure||live||source==='topic'?topicSummary(topic,f,live):''}
             ${wardrobeGoal(topic.id)}
             <div class="sky-panel star-guide">
                <div><b>${stars(1)}</b><span>Собери <strong>${FLIGHT_GOAL} знаков</strong></span></div>
@@ -156,7 +158,7 @@ function renderFigureGoals(source='info') {
         const info=FlightQuestions.stock(s,topic.id);
         if(!info)return;
         const {count,size,target}=info;
-        if(!count&&!s?.blitz){
+        if(!count&&!size){
             if(!s?.asked)d.querySelector('.goal-answer-tail').textContent='';
             guide.innerHTML='<span class="goal-notice"><i class="fa-solid fa-book-open"></i>Все вопросы сыграны'+(s?.asked?'<br>В пути нужно 70% верных ответов':'')+'</span>';
         }else if(count<=FlightQuestions.plan().length+1||s?.blitz){
@@ -174,7 +176,7 @@ function renderFigureGoals(source='info') {
     });
     let confirmed=false;
     d.querySelector('.win-x').onclick=()=>d.close();
-    if(!mixed&&!unlocked)CrystalFigure.show(d,topic.id);
+    if(figure&&!unlocked)CrystalFigure.show(d,topic.id);
     d.querySelector('.btn-bubo').onclick=()=>{
         confirmed=true;d.close();
         if (menu) startOrResumeFlight(topic.id);

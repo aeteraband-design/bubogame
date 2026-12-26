@@ -33,14 +33,18 @@ function renderWinQuiz(node,f) {
     }
     node.textContent=formatOwlSpeech(hint).replace(/(\d+) из\s+(\d+)/g,'$1\u00a0из\u00a0$2');
 }
+// Знак «+» ставим только у положительной суммы. За полёт возможны и списания.
+const flightGainLabel=n=>(n>0?'+':'')+pfFmt(n);
 function questionSources(f){
     const s=f.quiz;
     const entries=[['За полёт',f.points.coins-s.coins,f.points.xp-s.xp]];
     for(const blitz of [false,true]){
         const a=s.answers.filter(x=>!!x.blitz===blitz);
+        if(!a.length)continue;
         entries.push([blitz?'Блиц':'В пути',a.reduce((n,x)=>n+x.coins,0),a.reduce((n,x)=>n+x.xp,0)]);
     }
-    return '<div class="gain-source">'+entries.map(([name,c,x])=>'<span>'+name+'</span><b>+'+c+' <i class="fa-solid fa-coins" aria-label="монет"></i></b><b>+'+x+' <i class="fa-solid fa-graduation-cap" aria-label="опыта"></i></b>').join('')+'</div>';
+    if(!entries.some(([,c,x])=>c||x))return '';
+    return '<div class="gain-source">'+entries.map(([name,c,x])=>'<span>'+name+'</span><b>'+flightGainLabel(c)+' <i class="fa-solid fa-coins" aria-label="монет"></i></b><b>'+flightGainLabel(x)+' <i class="fa-solid fa-graduation-cap" aria-label="опыта"></i></b>').join('')+'</div>';
 }
 
 function resultStar(index,earned,compact=false) {
@@ -91,7 +95,8 @@ function showCityResult() {
     scroll.scrollTop=0;
     win.querySelector('#resultsSheet')?.remove();
     win.style.setProperty('--tone',flightColor(meta));
-    const correct=(n,count)=>count?n+'<small>/'+count+'</small>':'<small class="no-cards">Нет заданий</small>';
+    const count=(n,max)=>max?n+'<small>/'+max+'</small>':
+        '<small class="no-cards">Нет заданий</small>';
     const stat=(icon,n,label,ink)=>`<div class="earn" style="--ink:${ink}">
         <i class="fa-solid ${icon}" aria-hidden="true"></i><div><div class="kind">${label}</div><span class="amount">${n}</span></div></div>`;
     result.innerHTML=`
@@ -108,44 +113,30 @@ function showCityResult() {
         <button id="flightScore" aria-expanded="false" aria-controls="resultsSheet" title="Как начислены очки" aria-label="${pfFmt(total)} ${pointsLabel(total)}. Посмотреть расчёт">
             <b>${pfFmt(total)}</b><span>${pointsLabel(total)}</span><i class="fa-solid fa-circle-info"></i>
         </button>
-        <div class="win-gains">
-          ${stat('fa-flag-checkered',completedRounds(f)+'<small>/'+ROUND_GOAL+'</small>','Туры','var(--pale)')}
-          ${stat('fa-circle-question',f.question+'<small>/'+FLIGHT_GOAL+'</small>','Знаки','var(--pale)')}
-          ${stat('fa-coins','+'+coins,'Монеты','#ffda72')}
-          ${stat('fa-graduation-cap','+'+xp,'Опыт','#8ee7ff')}
-          ${stat('fa-circle-check',correct(f.quiz.right,f.quiz.asked),'Верно в&nbsp;пути','#70efba')}
-          ${stat('fa-bolt',correct(f.quiz.blitzRight,f.quiz.blitzAsked),'Блиц','#cfabff')}
-        </div>`;
+        <div class="win-gains win-stats" role="group" aria-label="Полёт и вопросы">
+          ${stat('fa-flag-checkered',count(completedRounds(f),ROUND_GOAL),'Туры','var(--pale)')}
+          ${stat('fa-circle-question',count(f.question,FLIGHT_GOAL),'Знаки','var(--pale)')}
+          ${stat('fa-circle-check',count(f.quiz.right,f.quiz.asked),'Верно в&nbsp;пути','#70efba')}
+          ${stat('fa-bolt',count(f.quiz.blitzRight,f.quiz.blitzAsked),'Верно в&nbsp;Блице','#cfabff')}
+        </div>
+        <div class="star-note" role="status"></div>
+        ${coins||xp?`<div class="win-paid">Получено за полёт и ответы</div>
+        <div class="win-gains win-pay" role="group" aria-label="Получено за полёт и ответы">
+          ${stat('fa-coins',flightGainLabel(coins),'Монеты','#ffda72')}
+          ${stat('fa-graduation-cap',flightGainLabel(xp),'Опыт','#8ee7ff')}
+        </div>`:f.quiz.award?.practice?'<div class="win-paid">Тренировка без наград</div>':''}`;
     const notice=win.querySelector('.win-text');
-    notice.innerHTML='<div class="star-note" role="status"></div>';
-    renderWinQuiz(notice.firstElementChild,f);
+    notice.replaceChildren();
+    renderWinQuiz(result.querySelector('.star-note'),f);
     notice.insertAdjacentHTML('beforeend',medals.receipt(f.quiz));
-    if(id!=='all'){
-    const crystals=GemBook.count(id);
-    if(crystals>=CRYSTAL_GOAL){
-        const card=document.createElement('button');
-        card.type='button';
-        card.className='prize'+(c.scene==='forest'?' forest-figure':'');
-        card.dataset.topic=id;
-        card.style.setProperty('--tone',flightColor(meta));
-        card.setAttribute('aria-label','Фигурка открыта! Посмотреть коллекцию темы');
-        card.innerHTML=`<div class="art">${figureStage(meta,true)}</div><strong>ФИГУРКА<br><b>ОТКРЫТА!</b></strong><i class="fa-solid fa-chevron-right"></i>`;
-        notice.append(card);
-        drawFigureScene(card.querySelector('.figstage'),id,card);
-    }else notice.insertAdjacentHTML('beforeend',`<button type="button" class="win-collection" aria-label="Открыть фигурку темы, собрано ${crystals} из ${CRYSTAL_GOAL} кристаллов">
-        <span><i class="fa-solid fa-gem"></i> Кристаллы <b>${crystals}<small>/${CRYSTAL_GOAL}</small></b><i class="fa-solid fa-chevron-right"></i></span>
-        ${GemBook.meter(id)}
-    </button>`);
-    notice.querySelector('.win-collection,.prize').onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
-    }
-    const item=id!=='all'&&f.quiz.prize&&collectionGear.theme(id);
+    const item=hasTopicFigure(id)&&f.quiz.prize&&collectionGear.theme(id);
     if(item&&item.id===f.quiz.prize&&ownsLook(pfGet(),item)){
         notice.insertAdjacentHTML('beforeend','<div class="won-item"><canvas class="rw-gear" width="160" height="160" aria-hidden="true"></canvas>'+
             '<div><span>Теперь в гардеробе</span><b>'+pfEsc(item.name)+'</b></div></div>');
         paintRewardIcon(notice.querySelector('.won-item canvas'),item);
     }
-    if (f.newOutfit) {
-        const set=MAP_LOOKS.find(entry=>entry.city===c);
+    const set=f.newOutfit&&MAP_LOOKS.find(entry=>entry.city===c);
+    if(set&&hasMapLook(set)&&ownsLook(pfGet(),set.hat)&&ownsLook(pfGet(),set.plumage)){
         notice.insertAdjacentHTML("beforeend",`<div class="won-look"><canvas width="240" height="220" aria-hidden="true"></canvas>
             <div><span>Новый образ</span><b>${set.name}</b><span>Уже в гардеробе</span></div>
             <strong aria-label="Пять финишей на три звезды"><i class="fa-solid fa-star" aria-hidden="true"></i> 5/5</strong></div>`);
@@ -172,13 +163,39 @@ function showCityResult() {
     if(level){
         notice.insertAdjacentHTML('beforeend','<div class="won-level"><b>Уровень '+Number(level.level)+'</b><span>'+(level.points?'+'+Number(level.points)+' '+pfPl(level.points,['очко','очка','очков'])+' обучения · ':'')+'+'+Number(level.coins)+' монет</span></div>');
     }
+    if(hasTopicFigure(id)){
+        // Открытие отмечаем только в том полёте, где взят последний кристалл.
+        const paid=f.quiz.gemsPaid||[], last=GemBook.data(id).lastGift;
+        const full=GemBook.full(id),crystals=GemBook.count(id);
+        const card=document.createElement('button');
+        card.type='button';
+        if(full&&last&&paid.includes(last)){
+            card.className='prize'+(c.scene==='forest'?' forest-figure':'');
+            card.dataset.topic=id;
+            card.style.setProperty('--tone',flightColor(meta));
+            card.setAttribute('aria-label','Фигурка открыта! Посмотреть коллекцию темы');
+            card.innerHTML=`<div class="art">${figureStage(meta,true)}</div><strong>ФИГУРКА<br><b>ОТКРЫТА!</b></strong><i class="fa-solid fa-chevron-right"></i>`;
+        }else{
+            card.className='win-collection';
+            const picked=paid.length?'<em>+'+paid.length+'</em>':'';
+            const status=full?'<i class="fa-solid fa-circle-check"></i> Фигурка в коллекции':
+                '<i class="fa-solid fa-gem"></i> Кристаллы '+picked+'<b>'+count(crystals,CRYSTAL_GOAL)+'</b>';
+            card.innerHTML='<span>'+status+'<i class="fa-solid fa-chevron-right"></i></span>'+(full?'':GemBook.meter(id));
+            card.setAttribute('aria-label',full?'Посмотреть фигурку в коллекции':
+                'Коллекция темы. Кристаллы: '+crystals+' из '+CRYSTAL_GOAL+'. За этот полёт: '+paid.length);
+        }
+        notice.append(card);
+        if(card.classList.contains('prize'))drawFigureScene(card.querySelector('.figstage'),id,card);
+        card.onclick=()=>{if(performance.now()>=rwEl('winModal').__lockUntil)showFlightGoals('collection')};
+    }
     const sync=()=>scroll.classList.toggle('more',scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop>1);
     scroll.onscroll=sync;
     scroll.resizeObserver?.disconnect();
     scroll.resizeObserver=new ResizeObserver(sync);
     for(const node of [scroll,result,notice])scroll.resizeObserver.observe(node);
     const button=document.getElementById('flightScore');
-    const [rounds,questions,cash,experience]=result.querySelectorAll('.amount');
+    const [rounds,questions]=result.querySelectorAll('.win-stats .amount');
+    const [cash,experience]=result.querySelectorAll('.win-pay .amount');
     const value=button.querySelector('b');
     const awards=notice.querySelector('button.won-awards');
     button.onclick=()=>openSheet(button,'score');
@@ -203,17 +220,17 @@ function showCityResult() {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const start=performance.now();
     let sounded=0;
-    const set=(node,text)=>{if(node.data!==text) node.data=text};
+    const setCounter=(node,text)=>{if(node.data!==text) node.data=text};
     function animate(now) {
         if (!button.isConnected || rwEl('winModal').classList.contains('hidden')) return;
         const t=Math.max(0,now-start);
         const k=1-Math.max(0,1-t/duration)**2;
         const score=Math.round(total*k);
         value.textContent=pfFmt(score);
-        set(rounds.firstChild,String(Math.round(completedRounds(f)*k)));
-        set(questions.firstChild,String(Math.round(f.question*k)));
-        set(cash.firstChild,'+'+Math.round(coins*k));
-        set(experience.firstChild,'+'+Math.round(xp*k));
+        setCounter(rounds.firstChild,String(Math.round(completedRounds(f)*k)));
+        setCounter(questions.firstChild,String(Math.round(f.question*k)));
+        if(cash)setCounter(cash.firstChild,flightGainLabel(Math.round(coins*k)));
+        if(experience)setCounter(experience.firstChild,flightGainLabel(Math.round(xp*k)));
         while(sounded<stars && (sounded===0?t>=260:score>=FlightScore.thresholds[sounded])){
             if(!document.hidden && !win.classList.contains('show-details') && t-impact(FlightScore.thresholds[sounded])<180)
                 AudioFX.playFinishStar(sounded);

@@ -1,2 +1,4 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+# Preserve the original artwork, including the line endings of supplied SVGs.
+new-question-images/*.svg -text -diff

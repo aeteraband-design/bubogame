@@ -19,8 +19,8 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launc
 
 #startScreen #startBtn.no-attempts>*{top:1.35px}
 #startScreen #menuDiffCard .diff-mask{inset:0 auto 0 0;height:auto}
-#startScreen :is(#topicChoices,.topic-peek){grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:8px 12px}
-#startScreen #statsCard{padding:9px 10px 11px}
+#startScreen :is(#topicChoices,.topic-peek){grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--topic-gap);margin-block:8px 12px}
+#startScreen #statsCard{--topic-inset:10px;--topic-gap:6px;padding:9px var(--topic-inset) 11px}
 #startScreen :is(#topicChoices,.topic-peek) button{height:60px;align-items:center;justify-items:start;gap:4px 6px;grid-template-columns:34px max-content minmax(0,1fr);grid-template-rows:17px 15px;--flight-ring-size:34px;--light-y:24px;--light-x:24px;padding:0 8px;border-radius:13px;font-variant-numeric:tabular-nums}
 #startScreen :is(#topicChoices,.topic-peek) .topic-ring{grid-area:1/1/3/2;justify-self:center;transform:none}
 #startScreen :is(#topicChoices,.topic-peek) .topic-ring i{font-size:17px;width:calc(var(--flight-ring-size) - 4px);height:calc(var(--flight-ring-size) - 4px)}
@@ -48,8 +48,8 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launc
 @media(max-width:319px){
 html:not(.needs-tutorial) #startScreen .flight-actions{grid-template-columns:52px minmax(0,1fr) 52px}
 html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesBtn,#openSettingsBtn){height:52px}
-#startScreen #statsCard{padding:8px 9px 9px}
-#startScreen :is(#topicChoices,.topic-peek){margin-block:6px 11.5px;gap:5px}
+#startScreen #statsCard{--topic-inset:9px;--topic-gap:5px;padding:8px var(--topic-inset) 9px}
+#startScreen :is(#topicChoices,.topic-peek){margin-block:6px 11.5px}
 #startScreen :is(#topicChoices,.topic-peek) button{gap:3px 6px;padding-inline:6px;grid-template-columns:33px max-content minmax(0,1fr);--flight-ring-size:33px}
 #startScreen :is(#topicChoices,.topic-peek) button .topic-name{font-size:11.7px}
 #startScreen :is(#topicChoices,.topic-peek) .flight-count{font-size:11px;gap:3px}

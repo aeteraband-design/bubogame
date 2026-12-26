@@ -284,7 +284,7 @@ function layoutHintTag(tag, sx, sy, pair) {
     const maxY=(bottomHud.offsetHeight ? bottomHud.getBoundingClientRect().top-frame.top-6 : frame.height-8)-h;
     const maxX=frame.width-w-8;
     const blocked=[];
-    for(const el of document.querySelectorAll('#buffBar .buff-tag, #hudFxLayer .fly-label-tag')){
+    for(const el of document.querySelectorAll('#buffBar .buff-tag, #hudFxLayer .fly-label-tag, #skyClock:not([hidden])')){
         if(group.includes(el))continue;
         if(el.classList.contains('fly-label-tag')){
             // Резервируем также путь короткого всплытия при исчезновении.
@@ -1473,7 +1473,13 @@ function handleTap(e) {
         
         // Первый тап после меню возвращает тот же кадр с той же скоростью.
         // Купленное «на старт» срабатывает на следующем новом вылете.
-        if(!tutorialSession&&FlightWorld.takeOff())return;
+        if(!tutorialSession&&FlightWorld.takeOff()){
+            if(SkyFlight.current()){
+                SkyFlight.hud();
+                if(SkyFlight.current().phase==='ready')SkyFlight.tap();
+            }
+            return;
+        }
         if (pipes.length === 0) spawnInitialPipes();
         if (typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
 
@@ -1481,6 +1487,7 @@ function handleTap(e) {
         return;
     }
     if (!gameActive) return;
+    if (SkyFlight.tap()) return;
     if (routeEffects.wake(e) || routeEffects.chip(e)) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
     if (!routeFauna.tug()) owl.flap();

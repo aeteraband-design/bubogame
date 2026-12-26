@@ -39,7 +39,7 @@ const SHOP_ITEMS = [
     { key:'wings', name:'Лёгкие крылья', desc:'−20% к расходу сил', icon:'fa-feather', col:'#69DEFF', price:220, help:true,
       can(){return runHelp.wings?'Активно':'';}, buy(){runHelp.wings=true;} },
     { key:'seeker', name:'Искатель сокровищ', desc:'Шанс находки ×2', icon:'fa-compass', col:'#FFC652', price:150, help:true,
-      can(){return selectedTopic()==='all'?'Выбери тему':GemBook.full()?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
+      can(){return !hasTopicFigure(selectedTopic())?'Выбери тему':GemBook.full()?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
     { key:'breath', name:'Второе дыхание', desc:'Все сердца на паузе', icon:'fa-heart-pulse', col:'#CA8AFF', price:160, help:true,
       can(){
           if (!isFlightPaused || lives<=0 || deathFreeze>0) return 'На паузе';
@@ -86,8 +86,8 @@ function settledAttempts(now){
     const size=old.limit??10, start=old.start??0;
     if(!Number.isSafeInteger(size)||size<=0||!Number.isSafeInteger(start)||start<0||start>old.ids.length)return [];
     const end=old.ids.length>=start+size?start+size:start;
-    return old.ids.slice(0,end).flatMap((id,i)=>Number.isSafeInteger(id)&&id>0?
-        [[id,old.res[i]===1||old.res[i]===true]]:[]);
+    return old.ids.slice(0,end).flatMap((id,i)=>qzValidId(qzId(id))?
+        [[qzId(id),old.res[i]===1||old.res[i]===true]]:[]);
 }
 function attemptDiscount(stock=shopStock()) {
     if(attempts>0 || stock.attemptUsed || !shopLeft('a1',stock) || playDay!==stock.day ||
@@ -102,7 +102,7 @@ function attemptDiscount(stock=shopStock()) {
         const it=route.journal[id];
         if(!it?.practice&&it?.result&&it.answered>=day&&it.answered<next){
             seen++;
-            if(!credited.has(+id))credited.set(+id,it.result.ok===true);
+            if(!credited.has(qzId(id)))credited.set(qzId(id),it.result.ok===true);
         }
     }
     let right=0;

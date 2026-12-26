@@ -1,4 +1,4 @@
-// Два счётчика: знаки ведут к финишу, кольцо — к ближайшему вопросу.
+// Внизу знаки ведут к подъёму. Над облаками кольцо показывает сбор до карточки.
 const FlightRing=(()=>{
     const config={rhythm:'ring',fade:1,damage:4,minimum:8,grace:5,progress:7,blitz:5,read:5,entry:'safe',returnMode:'same',background:'frost',brakeMs:420};
     let display=0,painted=-1,last=null,el,trail;
@@ -18,34 +18,19 @@ const FlightRing=(()=>{
         if(FLIGHT_GOAL<70)(s||state()).practice=true;
         return FLIGHT_GOAL<70||!!s?.practice;
     }
-    function enqueue(s){
-        const level=getDifficultyIndex(),lvl=['s','s','l','l','m','m','x'][level];
-        const event={key:s.uid+'/q'+(++s.serial),tour:level+1,lvl,at:collected.question,time:s.seconds};
-        s.queue.push(event);
-        if(s.queue.length===1)s.wait=0;
-        s.dirty=true;
-    }
     function add(kind,n,obj=null){
         if(tutorialSession||!gameActive||hasWonGame||!n)return;
         const s=state();
-        if(s.closed||s.complete||s.blitz||s.empty||s.finalOnly)return;
+        if(s.closed||s.complete||s.blitz||s.sky)return;
         if(obj){
             const name='paid_'+kind;
             if(obj[name])return;
             obj[name]=s.uid;
         }
         const sign=kind==='sign';
-        if(collected.question>FIND_AT)return;
-        if(kind==='damage'&&n<0)n*=skChargeLoss();
+        if(!sign)return;
         s.totals[kind]=(s.totals[kind]||0)+n;
-        if(n>0)s.idle=0;
-        if(config.rhythm==='ring'){
-            s.charge=Math.max(0,s.charge+n);
-            while(s.charge>=100){s.charge-=100;enqueue(s)}
-        }else if(sign&&(config.rhythm==='ten'?collected.question%10===0:ROUND_ENDS.includes(collected.question))){
-            enqueue(s);
-        }
-        if(sign&&collected.question>=FIND_AT)s.closed=true;
+        if(collected.question>=FIND_AT)s.closed=true;
         const target=document.querySelector('#flightTopic .topic-ring');
         if(target&&!goalMotion.matches&&!window.__quiet019){
             const k=n<0?.91:n>=6?1.19:n>=1?1.095:1.04;
@@ -65,27 +50,19 @@ const FlightRing=(()=>{
         if(!gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||dt<=0)return;
         const s=state();
         const sec=dt/60;
-        s.seconds+=sec;
+        if(!s.sky||s.sky.phase==='fly')s.seconds+=sec;
         if(s.queue.length)s.wait+=sec;
-        if(s.closed||s.empty||s.finalOnly||config.rhythm!=='ring')return;
-        if(!items.some(it=>!it.collected&&!it.pipeFall&&!it.fadeAway&&!pipePickups.reserved(it)&&it.x>owl.x+owl.radius&&it.x<width&&it.y>0&&it.y<height&&
-           !['water','crystal','snowjet','drone','phantom','hive','web'].includes(it.type)))return;
-        s.idle+=sec;
-        const decay=Math.min(sec,Math.max(0,s.idle-config.grace))*config.fade*skChargeLoss();
-        if(s.charge>0&&decay){
-            s.totals.fade=(s.totals.fade||0)+Math.min(s.charge,decay);
-            s.charge=Math.max(0,s.charge-decay);
-        }
     }
     function paint(dt=0,example=null){
         if(tutorialSession&&example===null||window.__quiet019)return;
-        const s=collected.quiz, target=example!==null?clamp(example):s?.queue?.length?100:clamp(s?.charge||0);
+        const s=collected.quiz, sky=example===null&&s?.skyDone!=null;
+        const target=example!==null?clamp(example):s?.queue?.length?100:sky?SkyFlight.progress(s):clamp(s?.charge||0);
         if(last!==collected||goalMotion.matches||!dt){display=target;last=collected}
         else display+=(target-display)*(1-Math.exp(-dt/5));
         if(Math.abs(target-display)<.06)display=target;
         const n=Math.round(display*10);
-        const end=(s?.closed||s?.finalOnly||s?.empty)&&!s.queue.length;
-        const flags=n+(s?.empty?16000:0)+(target===100?2000:0)+(end?4000:0)+(s?.idle>config.grace?8000:0);
+        const end=example===null&&(sky?s.skyDone===7&&!s.sky:s?.closed||s?.finalOnly||s?.empty)&&!s.queue.length;
+        const flags=(sky&&s.sky?64000:0)+n+(s?.empty?16000:0)+(target===100?2000:0)+(end?4000:0)+(s?.idle>config.grace?8000:0);
         if(flags===painted&&dt)return;
         painted=flags;el??=document.getElementById('flightTopic');
         el.style.setProperty('--charge',n/10+'%');
@@ -97,7 +74,7 @@ const FlightRing=(()=>{
         el.classList.toggle('ring-final',!!end);
         const ring=el.querySelector('.topic-ring'),final=!!end;
         ring.setAttribute('role','progressbar');
-        ring.setAttribute('aria-label',s?.empty?'Все вопросы сыграны':final?'Дальше Блиц':'До вопроса');
+        ring.setAttribute('aria-label',final?'Дальше Блиц':sky&&!s.sky?'До подъёма в небо':'До вопроса');
         ring.setAttribute('aria-valuenow',String(final?100:Math.floor(target)));
     }
     return {config,state,practice,add,pickup,tick,paint};
@@ -120,11 +97,12 @@ const FlightDice=(()=>{
         }
         return s.streams;
     }
+    const next=n=>(Math.imul(n,1664525)+1013904223)>>>0;
     function draw(key){
         const src=!tutorialSession&&collected?.quiz?.streams;
         if(!src||!Object.hasOwn(src,key))return Math.random();
-        src[key]=(Math.imul(src[key],1664525)+1013904223)>>>0;
+        src[key]=next(src[key]);
         return src[key]/4294967296;
     }
-    return {init,draw};
+    return {init,draw,next};
 })();

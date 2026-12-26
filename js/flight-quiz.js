@@ -11,6 +11,10 @@ window.FlightQuiz=(()=>{
     const event=()=>state().queue[0];
     const audio=on=>{
         const a=AudioFX;
+        if(!sample&&!tutorialSession){
+            a._inQuestion=on;
+            a.setMode(on?'quiz':a._inSky?'sky':'game');
+        }
         if(!a.ctx||!a.questionGain)return;
         const gain=a.questionGain.gain,t=a.ctx.currentTime;
         gain.cancelScheduledValues(t);
@@ -43,15 +47,18 @@ window.FlightQuiz=(()=>{
     function check(){
         if(tutorialSession||active||!gameActive||waitingFirstTap||hasWonGame||BuboStorage.stopped)return;
         const s=state();
+        if(s.closed&&!s.finishing&&!s.blitz&&!s.queue.length&&!s.sky)bank.warm(s,'l');
         if(s.dirty){delete s.dirty;bank.save()}
         if(document.hidden||flightHeld||deathFreeze||lives<=0)return;
         if(stopDue(s))freeze();
     }
     function stopDue(s){
         if(s.finishing)return true;
-        if(routeEffects.active()===6||StarBook.blocking()){brake=0;return}
         const ev=s.queue[0];
         if(!ev){brake=0;return}
+        // В небе эффекты карты уже заморожены и не могут закончиться сами.
+        if(ev.sky){brake=0;return s.sky?.phase==='question'}
+        if(routeEffects.active()===6||StarBook.blocking()){brake=0;return}
         if(approachingHint||s.seconds<s.next&&!s.closed)return;
         const limit=s.closed?.75:2.6;
         // У границы 90/63 не даём следующему знаку или звезде обогнать
@@ -80,7 +87,15 @@ window.FlightQuiz=(()=>{
     function finish(){
         if(tutorialSession||hasWonGame||route.pending||!flightComplete(collected))return false;
         const s=state();
-        s.closed=true;s.finishing=true;s.dirty=true;
+        s.closed=true;s.dirty=true;
+        // Сотый знак открывает последний подъём. Сохранённый классический
+        // Блиц версии 0.19 доигрывается без смены уже выданных вопросов.
+        if(!s.finishing&&!s.complete&&!s.blitz&&!s.queue.length&&!(s.skyDone&4)){
+            s.skyDone|=3;
+            return false;
+        }
+        if(s.sky)return false;
+        s.finishing=true;
         return true;
     }
     function restore(){
@@ -103,10 +118,15 @@ window.FlightQuiz=(()=>{
         cancelAnimationFrame(frameId);
         current=null;
         if(s.returning){askReturn();return}
-        card.message(s.finishing?'Блиц':'Вопрос','Готовим задание…');
+        // При обычной загрузке остаётся кадр полёта или предыдущий ответ.
+        // Подсказка появляется только при действительно медленной сети.
+        const late=setTimeout(()=>{
+            if(active&&token===epoch&&!current)card.message('Вопрос','Ждём загрузку задания…');
+        },2400);
         try{
             await qzLoadBank();
             if(!active||token!==epoch)return;
+            if(s.blitz?.awaitingBank)bank.syncBlitz(s);
             if(!s.queue.length&&s.finishing){
                 if(!s.blitz)bank.startBlitz(s);
                 if(!s.queue.length){settle();return}
@@ -119,22 +139,42 @@ window.FlightQuiz=(()=>{
                 if(s.finishing){settle();return}
                 card.message('Все вопросы сыграны','Продолжай полёт. Звёзды зависят от очков и уже данных ответов.','fly','К полёту');return;
             }
+            await document.fonts.ready;
+            if(!active||token!==epoch)return;
+            if(!ev.sky&&ev.blitz===1&&!ev.deadline&&!s.blitz.intro&&!document.hidden){
+                const duration=BlitzIntro.show();
+                SkyArt.sound('blitz');
+                await new Promise(resolve=>setTimeout(resolve,duration));
+                BlitzIntro.hide();
+                if(!active||token!==epoch)return;
+                s.blitz.intro=true;
+            }
+            if(!ev.deadline&&document.hidden){
+                waitForTap=true;card.message('Вопрос готов','Начни, когда будешь готов.','open','Открыть вопрос');return;
+            }
             current=q;
             card.question(s,ev,q);
             if(ev.result)return;
-            await document.fonts.ready;
-            if(q.photo)await card.el.querySelector('.fq-photo img').decode();
-            if(!active||token!==epoch)return;
+            const img=card.el.querySelector('.fq-photo img');
+            if(img){
+                // Не показываем готовую панель на мгновение перед её взлётом.
+                card.el.classList.add('waiting');
+                await img.decode();
+                if(!active||token!==epoch)return;
+                card.el.classList.remove('waiting');
+            }
             if(!ev.deadline){
                 if(document.hidden){waitForTap=true;card.message('Вопрос готов','Начни, когда будешь готов.','open','Открыть вопрос');return}
-                bank.show(ev);
+                const intro=ev.sky||ev.blitz?card.unfold():0;
+                bank.show(ev,Date.now(),intro);
+                if(ev.blitz&&ev.blitz<s.blitz.size)bank.warm(s,s.blitz.levels[ev.blitz]);
             }
             tick();
         }catch(e){
             if(token!==epoch||BuboStorage.stopped)return;
             console.warn('Вопрос не готов',e.message);
             card.message('Не удалось открыть вопрос','Сохранили полёт. Попробуй загрузить задание ещё раз.','open','Повторить');
-        }
+        }finally{clearTimeout(late)}
     }
     function tick(){
         if(!active||BuboStorage.stopped)return;
@@ -142,6 +182,15 @@ window.FlightQuiz=(()=>{
         if(!ev||ev.phase!=='ask')return;
         const now=Date.now();
         if(now>=ev.deadline){pick(-1);return}
+        // Как на циферблате. При возврате не воспроизводим пропущенные тики.
+        const left=ev.deadline-now,second=Math.ceil(left/1000);
+        if(now>=ev.ready&&second<=3&&second<(ev.tickSecond??(ev.warned?3:4))){
+            ev.tickSecond=second;
+            if(!document.hidden&&second*1000-left<300){
+                SkyArt.sound('tick');
+                Haptics.vibrate(11);
+            }
+        }
         card.timer(ev,now);
         frameId=requestAnimationFrame(tick);
     }
@@ -175,11 +224,15 @@ window.FlightQuiz=(()=>{
             if(ev.blitz){s.blitzAsked++;if(ev.result.ok)s.blitzRight++}
         }else try{if(!bank.decide(s,ev,i))return}
         catch(e){if(BuboStorage.stopped)return;throw e}
-        cancelAnimationFrame(frameId);card.question(s,ev,current);
-        if(!document.hidden&&!ev.result.timeout){
-            Haptics.answer(ev.result.ok);
-            AudioFX.playQuizFeedback(ev.result.ok);
+        cancelAnimationFrame(frameId);card.question(s,ev,current);card.outcomeMotion();
+        if(document.hidden)return;
+        if(ev.result.timeout){
+            // Срок мог истечь давно, пока вкладка была заморожена.
+            if(Date.now()-ev.deadline<300)SkyArt.sound('timeout');
+            return;
         }
+        Haptics.answer(ev.result.ok);
+        AudioFX.playQuizFeedback(ev.result.ok);
     }
     function settle(){
         const s=state();
@@ -193,7 +246,7 @@ window.FlightQuiz=(()=>{
         triggerVictory();
     }
     function close(){
-        ++epoch;cancelAnimationFrame(frameId);card.close();audio(false);
+        ++epoch;cancelAnimationFrame(frameId);BlitzIntro.hide();card.close();audio(false);bank.cool();
         active=false;current=null;waitForTap=false;lastTime=0;brake=0;countAt=0;
     }
     function askReturn(){
@@ -202,9 +255,16 @@ window.FlightQuiz=(()=>{
     }
     function resume(){
         const s=state();s.returning=true;if(!sample)bank.save();
+        if(s.sky&&!document.hidden){
+            AudioFX.skyMix(true);audio(false);
+            SkyArt.sound('exit');
+        }
         if(document.hidden||sceneUnavailable||waitForTap){askReturn();return}
-        countLast=countAt=performance.now();
-        card.count(3);
+        const fold=!!s.sky&&!goalMotion.matches&&card.el.querySelector('.fq-panel')?.dataset.view==='answer';
+        countLast=performance.now();
+        const travel=fold?card.fold():0;
+        countAt=countLast+travel;
+        if(!travel)card.count(3);
         frameId=requestAnimationFrame(countdown);
     }
     function countdown(now){
@@ -214,6 +274,7 @@ window.FlightQuiz=(()=>{
         // Скачок часов не заменяет игроку пропущенный отсчёт.
         if(now-countLast>420){askReturn();return}
         countLast=now;
+        if(now<countAt){frameId=requestAnimationFrame(countdown);return}
         const step=Math.floor((now-countAt)/500);
         if(step<3||pressed.size){
             card.count(step>=3?'•':3-step);
@@ -222,7 +283,7 @@ window.FlightQuiz=(()=>{
         if(sample)return finishExample();
         const s=state();motion(s);
         FlightWorld.shift(suspendedAt);
-        close();FlightRing.paint();bank.save();medals.resume();resumeFlightCues();
+        close();FlightRing.paint(s.sky?1:0);bank.save();medals.resume();resumeFlightCues();
     }
     function act(action){
         if(!active||BuboStorage.stopped)return;
@@ -291,6 +352,7 @@ window.FlightQuiz=(()=>{
     }
     function motion(s){
         delete s.paused;delete s.returning;brake=0;ramp=540;
+        SkyFlight.afterCard(s);
         correction=s.guard&&conf.returnMode==='correct'?planReturn():null;
         if(s.guard)protect=120;
         s.guard=false;

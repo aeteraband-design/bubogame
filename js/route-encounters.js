@@ -193,6 +193,8 @@ const encounters = (() => {
         if(d.age>=600 && d.phase==='follow'){leave(d);return}
         // Начатый рывок и выстрел доигрываем. Защиту проверяем при попадании.
         if(d.phase==='follow'){
+            // После последнего знака тура уходим, пока игра ждёт свободный вход в небо.
+            if(SkyFlight.pending()){leave(d);updateBuffHUD();return}
             const k=1-Math.pow(.94,dt);
             d.x+=(Math.min(width-45,owl.x+184+d.offset)-d.x)*k;
             d.y+=(Math.min(height-78,Math.max(84,owl.y+d.above*(d.ram?68:96)+23*Math.sin(d.age*.047)))-d.y)*k;

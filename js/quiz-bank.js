@@ -1,10 +1,7 @@
-// ===== БАЗА ВОПРОСОВ ПО ТЕМАМ =====
-// Формат строки: [уровень, вопрос, ВЕРНЫЙ ответ, неверный, неверный, неверный, пояснение, постоянный ID] — варианты в игре перемешиваются.
-// Уровни: 's' — суперлайт, 'l' — лайт, 'm' — средне, 'x' — сложно (уровень без вопросов в игре не показывается). Если ID не указан, он вычисляется из темы и текста вопроса. При правке опубликованного вопроса сохраняйте его ID.
-// Темы и их цвета — QZ_THEMES ниже; тема «Обо всём» берёт вопросы из всех тем сразу.
-
+// Актуальный пакет вопросов. Состав проверяем при загрузке каждой темы.
 const QZ_THEMES = [
     { id: 'all', name: 'Обо всём', icon: 'fa-brain', col: '#4ADE80' },
+    { id: 'internet', name: 'Интернет', icon: 'fa-globe', col: '#6BD7EB' },
     { id: 'logic', name: 'Логика', icon: 'fa-puzzle-piece', col: '#FBBF24' },
     { id: 'transport', name: 'Транспорт', icon: 'fa-car', col: '#67E8F9' },
     { id: 'math', name: 'Математика', icon: 'fa-calculator', col: '#F9A8D4' },
@@ -38,5 +35,14 @@ const QZ_LEVELS = [
     { id: 'x', seconds: 25, name: 'Сложно', coins: 10, col: '#F87171' }
 ];
 
+// Сохранённые старые номера остаются числами. Новые ID имеют вид NEW-…
+function qzId(value) {
+    return typeof value==='string'&&/^\d+$/.test(value)?Number(value):value;
+}
+function qzValidId(id) {
+    return Number.isSafeInteger(id)&&id>0||typeof id==='string'&&/^NEW-[A-Z0-9._-]+$/i.test(id);
+}
+const QZ_COUNTS = {"art":164,"cartoons":170,"chem":161,"food":173,"games":170,"geo":172,"geometry":153,"history":171,"hp":163,"humor":159,"internet":161,"kino":171,"lit":176,"logic":174,"math":164,"memes":141,"music":160,"myth":162,"nature":171,"phys":166,"russian":180,"series":171,"space":160,"sport":164,"transport":160};
+const QZ_TOTAL = Object.values(QZ_COUNTS).reduce((a,b)=>a+b,0);
 const QZ_BANK = Object.create(null);
 function QZ_SET(theme, rows) { QZ_BANK[theme] = rows; }

@@ -227,7 +227,7 @@ const AudioFX = {
 
                     this.musicGain = this.ctx.createGain();
                     this.musicGain.gain.setValueAtTime(this.isMusicMuted ? 0 : this.musicVolume, this.ctx.currentTime);
-                    this.musicGain.connect(this.master || this.ctx.destination);
+                    this.connectFlightMix();
                     this.ctx.onstatechange = () => {
                         if (this.ctx && this.ctx.state === 'running') {
                             this.ready = true;
@@ -268,6 +268,44 @@ const AudioFX = {
         } catch (e) {}
     },
 
+    // Та же мелодия и тот же музыкальный такт. Вверху приподнимается
+    // верхняя середина, отступает бас и слышны два ранних отражения.
+    connectFlightMix() {
+        const c=this.ctx, output=this.master||c.destination;
+        this._skyBass=c.createBiquadFilter();this._skyBass.type='lowshelf';
+        this._skyBass.frequency.value=355;this._skyBass.gain.value=0;
+        this._skyAir=c.createBiquadFilter();this._skyAir.type='peaking';
+        this._skyAir.frequency.value=2300;this._skyAir.Q.value=.58;this._skyAir.gain.value=0;
+        this.musicGain.connect(this._skyBass);this._skyBass.connect(this._skyAir);
+        this._skyAir.connect(output);
+        this._reflections=c.createGain();this._reflections.gain.value=0;
+        this._reflections.connect(output);
+        const cut=c.createBiquadFilter();cut.type='highpass';cut.frequency.value=570;
+        this._skyAir.connect(cut);
+        for(const [t,p] of [[.073,-.64],[.119,.64]]){
+            const d=c.createDelay(.15);d.delayTime.value=t;cut.connect(d);
+            if(c.createStereoPanner){
+                const pan=c.createStereoPanner();pan.pan.value=p;d.connect(pan);pan.connect(this._reflections);
+            }else d.connect(this._reflections);
+        }
+        this.skyMix(this._inSky);
+    },
+    skyMix(on) {
+        this._inSky=!!on;
+        const leg=collected?.quiz?.sky?.leg;
+        if(on&&leg)this._skyLeg=leg;
+        const mode=this._pendMode||this.mode;
+        if(!this._inQuestion&&(mode==='game'||mode==='sky')&&on!==(mode==='sky')){
+            this.setMode(on?'sky':'game');
+        }
+        if(!this.ctx||!this._skyBass)return;
+        const now=this.ctx.currentTime;
+        const finalSky=on&&this._skyLeg===3;
+        for(const [param,value] of [[this._skyBass.gain,finalSky?-2.5:-8],[this._skyAir.gain,finalSky?2.1:1.8],[this._reflections.gain,finalSky ? .082 : .126]]){
+            param.cancelScheduledValues(now);
+            param.setTargetAtTime(on?value:0,now,on?.42:.31);
+        }
+    },
     updateMusicUI() {
         const icon = document.getElementById('musicToggleIcon');
         const slash = document.getElementById('musicMuteSlash');
@@ -346,6 +384,7 @@ const AudioFX = {
 
     // Смена музыки: плавное затухание старой и мягкое вступление новой
     setMode(newMode, opts) {
+        if(newMode==='game'&&this._inSky)newMode='sky';
         const eff = this._pendMode || this.mode;
         if (eff === newMode) {
             if (this._pendMode && this._pendMode === this.mode) { clearTimeout(this._fadeT); this._pendMode = null; this._stopAt = 0; this._fadeIn(); }
@@ -368,7 +407,7 @@ const AudioFX = {
         while (st % per !== 0) { T += d; st++; }
         if (T - nowT < 0.09) T += d * per;
         if (T - nowT > 0.65) T = nowT + 0.65;
-        const energetic = (m) => m === 'menu' || m === 'game' || m === 'shop' || m === 'victory' || m === 'tutorial';
+        const energetic = (m) => m === 'sky' || m === 'menu' || m === 'game' || m === 'shop' || m === 'victory' || m === 'tutorial';
         const calm = (m) => m === 'profile' || m === 'library' || m === 'quiz' || m === 'death';
         const kind = newMode === 'workshop' || from === 'workshop' ? 'ws' : (energetic(from) && energetic(newMode) ? 'ee' : (energetic(from) && calm(newMode) ? 'ec' : (calm(from) && energetic(newMode) ? 'ce' : 'cc')));
         this._pendMode = newMode; this._stopAt = T;
@@ -426,10 +465,12 @@ const AudioFX = {
         }, Math.max(0, (T - nowT) * 1000 - 70));
     },
     // длина шага и высота музыки режима (в игре — с учётом сложности, ускорения и замедления)
+    _quizBeat() { return collected?.quiz?.blitz ? .255 : .30; },
     _modeStep(m) {
+        if (m === 'sky') return {d:this._skyBeat(),p:1};
         if (m === 'profile') return { d: 60 / 96 / 2, p: 1 };
         if (m === 'tutorial') return { d: TUTORIAL_NOTE_STEP, p: 1 };
-        let d = m === 'game' ? 0.185 : (m === 'death' ? 0.56 : (m === 'victory' ? 0.2 : (m === 'quiz' ? 0.3 : (m === 'shop' ? 0.19 : (m === 'library' ? 0.34 : (m === 'menu' ? 15 / (this.menuBpm || this.menuTarget()) : (m === 'workshop' ? 0.2 : (m === 'think' ? this._thinkD() : 0.29)))))))), p = 1;
+        let d = m === 'game' ? 0.185 : (m === 'death' ? 0.56 : (m === 'victory' ? 0.2 : (m === 'quiz' ? this._quizBeat() : (m === 'shop' ? 0.19 : (m === 'library' ? 0.34 : (m === 'menu' ? 15 / (this.menuBpm || this.menuTarget()) : (m === 'workshop' ? 0.2 : (m === 'think' ? this._thinkD() : 0.29)))))))), p = 1;
         if (m === 'game') {
             try { const diff = getDifficultyMultipliers(); if (diff.musicTempoMult) { const rate=this._tmS || diff.musicTempoMult; d /= rate; p *= rate; } } catch (e) {}
             const sf = this.speedFactor || 1; d /= sf; p *= sf;
@@ -480,6 +521,7 @@ const AudioFX = {
         else if (m === 'tutorial') f = this.tutorialLead[Math.floor(s / 16) % this.tutorialLead.length][s16];
         else if (m === 'profile') f = this.profileLead[s % 64];
         else if (m === 'shop') f = this._shopNote(s);
+        else if (m === 'sky') f = this._skyNote(s);
         else if (m === 'quiz') f = (ph ? this.quizMelody2 : this.quizMelody)[s16];
         else if (m === 'library') f = this._libraryNote(s);
         else if (m === 'victory') f = this._victoryNote(s);
@@ -493,8 +535,8 @@ const AudioFX = {
         for (let s = 0; s < 4; s++) { const f = this._melodyAt(m, s, p); if (f) return f; }
         return 440;
     },
-    _rootOf(m) { return { profile: 98, think: 130.81, workshop: 110.00, library: 146.83, menu: 146.83, game: 146.83, shop: 130.81, victory: 130.81, tutorial: this.tutorialRoots[0], quiz: 110.00, death: 110.00 }[m] || 130.81; },
-    _modeTone(m) { return { profile: 'soft', library: 'soft', shop: 'pluck', game: 'pluck', victory: 'brass', tutorial: 'pluck', quiz: 'soft', death: 'soft' }[m] || 'tri'; },
+    _rootOf(m) { return { sky: this._skyLeg===3?110:146.83, profile: 98, think: 130.81, workshop: 110.00, library: 146.83, menu: 146.83, game: 146.83, shop: 130.81, victory: 130.81, tutorial: this.tutorialRoots[0], quiz: 110.00, death: 110.00 }[m] || 130.81; },
+    _modeTone(m) { return { sky:'bell', profile: 'soft', library: 'soft', shop: 'pluck', game: 'pluck', victory: 'brass', tutorial: 'pluck', quiz: 'soft', death: 'soft' }[m] || 'tri'; },
     _transNote(t, f, dur, tone, last) {
         const ctx = this.ctx;
         if (!this._stingGain) { this._stingGain = ctx.createGain(); this._stingGain.connect(this.master || ctx.destination); }
@@ -522,7 +564,8 @@ const AudioFX = {
         if (['shopModal', 'rouletteModal', 'rulesModal', 'settingsModal', 'gameOverModal', 'winModal', 'bootLoader'].some(vis)) return null;
         const ss = document.getElementById('startScreen');
         if (ss && !ss.classList.contains('hidden')) return 'menu';
-        return 'game';
+        if(this._inQuestion)return 'quiz';
+        return this._inSky?'sky':'game';
     },
     // страховка от «застревания»: потерянный таймер перехода, не та музыка для экрана, громкость, упавшая в ноль
     _watchdog() {
@@ -540,7 +583,7 @@ const AudioFX = {
             if (performance.now() < (this._silentUntil || 0)) return;   // пауза после крушения — так задумано
             if (!this.musicTimer && !(window.__musicHold && document.getElementById('bootLoader'))) { this.startMusicLoop(); return; }   // музыка остановилась и не запустилась снова
             const want = this._wantMode();
-            if (want && this.mode !== want && (this.mode === 'menu' || this.mode === 'game' || this.mode === 'library' || this.mode === 'workshop' || this.mode === 'quiz' || this.mode === 'shop' || this.mode === 'tutorial')) {
+            if (want && this.mode !== want && (this.mode === 'sky' || this.mode === 'menu' || this.mode === 'game' || this.mode === 'library' || this.mode === 'workshop' || this.mode === 'quiz' || this.mode === 'shop' || this.mode === 'tutorial')) {
                 this.setMode(want, { fade: true });
                 return;
             }
@@ -854,15 +897,15 @@ const AudioFX = {
                     // ноты ставятся заранее (на 0.35 с вперёд) точно по времени аудио — подвисания игры музыку не рвут
                     while (this.nextNoteTime < t + 0.35 && !(this._stopAt && this.nextNoteTime >= this._stopAt - 0.001)) {
                         this.playMusicStep(this.nextNoteTime);
-                        if (this.mode === 'profile') {
-                            this.nextNoteTime += this._modeStep('profile').d;
+                        if (this.mode === 'profile'||this.mode === 'sky') {
+                            this.nextNoteTime += this._modeStep(this.mode).d;
                             continue;
                         }
                         if (this.mode === 'tutorial') {
                             this.nextNoteTime += TUTORIAL_NOTE_STEP;
                             continue;
                         }
-                        let d = (this.mode === 'game') ? 0.185 : (this.mode === 'death' ? 0.56 : (this.mode === 'victory' ? 0.2 : (this.mode === 'quiz' ? 0.3 : (this.mode === 'shop' ? 0.19 : (this.mode === 'library' ? 0.34 : (this.mode === 'menu' ? this._modeStep('menu').d : (this.mode === 'workshop' ? 0.2 : (this.mode === 'think' ? this._thinkD() : 0.29))))))));
+                        let d = (this.mode === 'game') ? 0.185 : (this.mode === 'death' ? 0.56 : (this.mode === 'victory' ? 0.2 : (this.mode === 'quiz' ? this._quizBeat() : (this.mode === 'shop' ? 0.19 : (this.mode === 'library' ? 0.34 : (this.mode === 'menu' ? this._modeStep('menu').d : (this.mode === 'workshop' ? 0.2 : (this.mode === 'think' ? this._thinkD() : 0.29))))))));
                         if (this.mode !== 'death' && this.mode !== 'victory' && this.mode !== 'menu' && this.mode !== 'quiz' && this.mode !== 'shop' && this.mode !== 'library' && this.mode !== 'workshop' && this.mode !== 'think') {   // в меню отдельная сетка
                             const diff = getDifficultyMultipliers();
                             if (diff.musicTempoMult) d /= (this._tmS || diff.musicTempoMult);
@@ -931,11 +974,56 @@ const AudioFX = {
         if(f){note(f,.195,.92);note(f*2,.048,.31,'triangle');}
         if(beat===7&&!f)note(chord[3]*2,.064,.84);
     },
+    // Используем мелодии самой BUBO. Наверху звучит арфа, на последнем
+    // подъёме — более быстрый мотив мастерской без бытовых шумов.
+    _skyBeat() {
+        const step=this._skyLeg===3 ? .166 : this._skyLeg===2 ? .192 : .207;
+        return step/(1+((this.speedFactor||1)-1)*.45);
+    },
+    _skyNote(s) {
+        return this._skyLeg===3?this._workshopNote(s):this._libraryNote(s)*2;
+    },
+    _skyStep(now) {
+        this.updateSpeedFactor();
+        const s=this.step,beat=s%8,bar=Math.floor(s/8)%4;
+        const final=this._skyLeg===3,upper=this._skyLeg===2||final;
+        const chord=final?this.wsChords[bar]:this.libChords[bar];
+        const bass=final?this.wsRoots[bar]:chord[0]/2;
+        const span=this._skyBeat(),f=this._skyNote(s);
+        const note=(type,hz,vol,len,rise,delay=0,end=0)=>{
+            const o=this.ctx.createOscillator(),env=this.ctx.createGain(),t=now+delay;
+            o.type=type;o.frequency.setValueAtTime(hz,t);
+            if(end)o.frequency.exponentialRampToValueAtTime(end,t+len*.77);
+            env.gain.setValueAtTime(.0001,t);
+            env.gain.linearRampToValueAtTime(vol,t+rise);
+            env.gain.exponentialRampToValueAtTime(.0001,t+len);
+            o.connect(env);env.connect(this.musicGain);
+            o.start(t);o.stop(t+len+.012);
+        };
+        if(!beat){
+            chord.slice(0,3).forEach((v,i)=>note('sine',v,.081,span*9,.11,i*.047));
+        }
+        if(!(beat%4)||final&&beat===6){
+            note('triangle',bass,final ? .24:.28,span*4,.014);
+            note('sine',118,final ? .34:.24,.21,.006,0,49);
+        }
+        if(f){
+            note('triangle',f,final ? .166:.121,span*2.8,.016);
+            note('sine',f,.088,span*3.1,.021);
+            if(!beat||beat===4||upper&&beat===6)note('sine',2*f,.042,span*3.4,.009);
+        }
+        if(upper&&beat%2)note('sine',bass*2,final ? .122:.084,span*1.6,.01);
+    },
     playMusicStep(when) {
         if (!this.ctx || !this.musicGain) return;
         if (this.isMusicMuted && this.musicGain.gain.value < 0.02) return;   // при выключении ноты звучат, пока громкость падает, и обрываются только в самом конце
         if (this.ctx.state !== 'running') return;
         const now = when || this.ctx.currentTime;
+        if (this.mode === 'sky') {
+            this._skyStep(now);
+            this.step++;
+            return;
+        }
         if (this.mode === 'profile') {
             this._profileStep(now);
             this.step++;

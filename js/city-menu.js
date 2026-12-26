@@ -52,7 +52,8 @@ topicChoices.addEventListener('click',e=>{
 });
 const topicSlider=(()=>{
     const dots=document.getElementById('topicDots'), area=topicChoices, reduce=matchMedia('(prefers-reduced-motion: reduce)');
-    let press,skip=0,hint,dir=1,peek,anim;
+    const viewport=document.getElementById('topicViewport'),track=document.getElementById('topicTrack');
+    let press,skip=0,hint,dir=1,anim,jump;
     const pages=()=>{
         const [all,...rest]=PairBook.topics(), result=[[all]];
         for(let i=0;i<rest.length;i+=4) result.push(rest.slice(i,i+4));
@@ -74,20 +75,52 @@ const topicSlider=(()=>{
         }
         [...dots.children].forEach((el,i)=>el.setAttribute('aria-current',String(i===route.slider)));
         idle();
+        showNeighbors(list);
     }
-    function go(i){
-        idle();
-        if(!pages()[i]||i===route.slider||route.pending)return;
-        const sign=Math.sign(i-route.slider);
-        route.slider=i;
-        renderTopicChoices();syncChosenName();
-        area.getAnimations().forEach(a=>a.cancel());
-        if(!reduce.matches)area.animate([{opacity:.55,transform:'translateX('+sign*20+'px)'},{opacity:1,transform:'none'}],{duration:240,easing:'ease-out'});
-        StorageManager.saveLocal();
+    // Соседние темы уже видны в покое. Сдвигается одна непрерывная дорожка.
+    function showNeighbors(list,from=route.slider){
+        track.querySelectorAll('.topic-peek').forEach(el=>el.remove());
+        for(const side of [-1,1]){
+            const index=Math.sign(from-route.slider)===side?from:route.slider+side;
+            const ids=list[index];
+            if(!ids)continue;
+            const peek=document.createElement('div');
+            peek.index=index;
+            peek.className='topic-peek'+(side<0?' previous':'')+(ids.length===1?' single':'');
+            peek.inert=true;peek.setAttribute('aria-hidden','true');
+            peek.innerHTML=topicMarkup(ids,true);
+            track.append(peek);
+        }
     }
     function stopPeek(){
         anim?.cancel();anim=null;
-        if(peek){peek.remove();peek=null}
+        track.style.transform='';
+        if(jump){jump=false;showNeighbors(pages())}
+    }
+    function animate(frames,settings){
+        const running=anim=track.animate(frames,settings);
+        running.onfinish=()=>{if(anim===running)stopPeek()};
+    }
+    const translate=ratio=>'translateX('+ratio*100+'%)';
+    function settle(from){
+        track.style.transform='';
+        if(reduce.matches||Math.abs(from)<.002){stopPeek();return}
+        animate([{transform:translate(from)},{transform:'translateX(0%)'}],
+            {duration:125+190*Math.abs(from),easing:'cubic-bezier(.2,.72,.24,1)'});
+    }
+    function go(i,drag=0){
+        const list=pages(),old=route.slider;
+        if(!list[i]||i===old||route.pending){settle(drag);return}
+        route.slider=i;
+        renderTopicChoices();syncChosenName();
+        // Новая страница становится основной сразу. Старую доводим до края
+        // с тем же смещением, которое было под пальцем в момент отпускания.
+        if(!reduce.matches){
+            // При переходе через несколько точек до доводки видна исходная страница.
+            if(Math.abs(i-old)>1){jump=true;showNeighbors(list,old)}
+            settle(Math.sign(i-old)+drag);
+        }
+        StorageManager.saveLocal();
     }
     function available(){
         return !document.hidden&&!gameActive&&!tutorialSession&&!reduce.matches&&!press&&!route.pending&&
@@ -99,28 +132,24 @@ const topicSlider=(()=>{
         const list=pages();
         if(route.slider===0)dir=1;
         if(route.slider===list.length-1)dir=-1;
-        const ids=list[route.slider+dir];if(!ids)return;
-        const delta=dir;
-        peek=document.createElement('div');
-        peek.className='topic-peek'+(dir<0?' previous':'')+(ids.length===1?' single':'');
-        peek.inert=true;peek.setAttribute('aria-hidden','true');
-        peek.innerHTML=topicMarkup(ids,true);
-        area.after(peek);
-        const frames=[{transform:'none'},{transform:'translateX('+(-delta*39)+'px)',offset:.42},
-            {transform:'translateX('+(-delta*39)+'px)',offset:.56},{transform:'none'}];
-        const settings={duration:1250,easing:'ease-in-out'};
-        const running=area.animate(frames,settings);
-        peek.animate(frames,settings);anim=running;
-        running.onfinish=()=>{if(anim===running)stopPeek()};
+        if(!list[route.slider+dir])return;
+        const shift='translateX('+(-dir*39)+'px)';
+        animate([{transform:'none'},{transform:shift,offset:.42},{transform:shift,offset:.56},{transform:'none'}],
+            {duration:1250,easing:'ease-in-out'});
         dir*=-1;
     }
     function idle(){
-        clearTimeout(hint);stopPeek();
+        press=null;stopPeek();scheduleHint();
+    }
+    function scheduleHint(){
+        clearTimeout(hint);
         if(document.hidden||tutorialSession||reduce.matches)return;
+        // Отсчёт от открытия меню или окончания жеста. На средней странице
+        // suggest чередует стороны, на краю показывает доступную соседку.
         hint=setTimeout(function remind(){
             if(available())suggest();
-            hint=setTimeout(remind,10000);
-        },10000);
+            hint=setTimeout(remind,4000);
+        },2000);
     }
     reduce.addEventListener('change',idle);
     addEventListener('blur',idle);
@@ -142,23 +171,54 @@ const topicSlider=(()=>{
         const b=e.target.closest('[data-page]');
         if(b)go(+b.dataset.page);
     });
-    area.addEventListener('pointerdown',e=>{
-        if(!e.isPrimary){press=null;return}
+    viewport.addEventListener('pointerdown',e=>{
+        if(!e.isPrimary||e.button!==0||route.pending)return;
+        clearTimeout(hint);
         skip=0;
-        press=[e.clientX,e.clientY,e.pointerId];idle();area.getAnimations().forEach(a=>a.cancel());
-    });
-    document.addEventListener('pointerup',e=>{
-        if(!press||press[2]!==e.pointerId)return;
-        const dx=e.clientX-press[0],dy=e.clientY-press[1];
-        press=null;idle();
-        if(Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.25){
-            skip=performance.now()+240;
-            go(route.slider-Math.sign(dx));
+        const box=track.getBoundingClientRect();
+        // При повторном свайпе подхватить ещё движущуюся страницу без скачка.
+        let start=0;
+        if(anim){
+            const frame=viewport.getBoundingClientRect(),width=area.getBoundingClientRect().width;
+            start=(box.left-frame.left-(frame.width-width)/2)/box.width;
+            anim.cancel();anim=null;
+            track.style.transform=translate(start);
         }
-    },true);
-    document.addEventListener('pointercancel',()=>{press=null;idle()});
+        press={id:e.pointerId,x:e.clientX,y:e.clientY,width:box.width,start,shift:start,list:pages()};
+    });
+    function drag(e){
+        if(!press||press.id!==e.pointerId)return;
+        const dx=e.clientX-press.x,dy=e.clientY-press.y;
+        if(!press.moving){
+            if(Math.abs(dx)<6||Math.abs(dx)<=Math.abs(dy)*1.25)return;
+            press.moving=true;
+            if(viewport.hasPointerCapture(e.pointerId)===false&&e.type==='pointermove')viewport.setPointerCapture(e.pointerId);
+        }
+        if(reduce.matches)return;
+        const pos=Math.max(-1,Math.min(1,press.start+dx/press.width));
+        const index=route.slider-Math.sign(pos),ids=pos?press.list[index]:null;
+        // Лёгкое сопротивление на краях без перехода с последней страницы на первую.
+        press.shift=ids?pos:pos*.16;
+        track.style.transform=translate(press.shift);
+    }
+    function release(e){
+        if(!press||press.id!==e.pointerId)return;
+        if(e.type==='pointerup')drag(e);
+        const {x,y,moving,shift}=press;
+        press=null;
+        const dx=e.clientX-x,dy=e.clientY-y;
+        if(moving)skip=performance.now()+240;
+        // Если перехватили доводку и старая страница ещё в кадре, сначала закончим этот переход.
+        if(e.type==='pointerup'&&moving&&shift*dx>=0&&Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.25){
+            go(route.slider-Math.sign(dx),shift);
+        }else settle(shift);
+        scheduleHint();
+    }
+    document.addEventListener('pointermove',drag,true);
+    document.addEventListener('pointerup',release,true);
+    document.addEventListener('pointercancel',release,true);
     document.addEventListener('visibilitychange',idle);
-    document.addEventListener('pointerdown',idle,true);
+    document.addEventListener('pointerdown',e=>{if(!viewport.contains(e.target))idle()},true);
     document.addEventListener('scroll',idle,true);
     return {page,paint,go,pages,blockClick:()=>performance.now()<skip};
 })();
@@ -291,11 +351,12 @@ function openCities(afterPrize=false) {
     cityFades();
     document.getElementById('closeCitiesBtn').focus({preventScroll:true});
 }
-function cityUnlockHint(i) {
+function cityUnlockHint() {
     if (route.pending) return '<b>Заверши получение награды.</b>После этого можно продолжить маршрут.';
     const state=MapKeys.summary();
     if(state.keys)return '<b>Все темы будут доступны сразу</b>Выбранная карта останется у тебя.';
-    return '<b>До ключа ещё '+pfFmt(state.remaining)+' '+ruPlural(state.remaining,['очко','очка','очков'])+'</b>Копи очки в полётах на любой карте.';
+    const points=pfFmt(state.remaining).replace(/ /g,' ')+' '+ruPlural(state.remaining,['очко','очка','очков']);
+    return '<b>Ключей нет</b>Набери ещё '+points+' на любой карте.';
 }
 function renderCities() {
     cityList.innerHTML=PairBook.maps().map((i,index)=>{
@@ -313,12 +374,12 @@ function renderCities() {
         const badge=stars && !locked ? '<span class="city-star-count" aria-label="Звёзд на карте"><i class="fa-solid fa-star"></i>'+stars+'</span>' : '';
         const passed=wins.length>0;
         const marker=locked?'lock':i===cityChoice?'location-dot':passed?'check':'lock-open';
-        return `<div class="city-stop${!locked&&PairBook.open(i+1)?' connected':''}" style="--city:${c.color};--next-city:${CITIES[i+1]?.color||c.color}">
+        return `<div class="city-stop" style="--city:${c.color}">
             <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} ${route.pending||route.draw?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
             <small>КАРТА ${index+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
             </span>
-            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint(i)+'</span>':''}</span></button>
+            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint()+'</span>':''}</span></button>
             <span class="city-node" aria-hidden="true"><i class="fa-solid fa-${marker}"></i></span>
         </div>`;
     }).join('');
@@ -336,21 +397,32 @@ function renderCities() {
     paintNext();
     syncCityChoice();
 }
-function syncCityChoice(){
-    const hint=document.getElementById('cityHint'),s=MapKeys.summary(),locked=!PairBook.open(cityChoice);
-    const pending=route.pending||route.draw;
-    const full=s.locked===s.keys;
-    const sub=!s.locked?'Все карты открыты':full?'Выбери карту для открытия':
+function renderCityHint(s){
+    const hint=document.getElementById('cityHint');
+    if(route.pending||route.draw){
+        hint.textContent='Сначала забери свой приз в рулетке.';
+        return;
+    }
+    const full=s.keys===s.locked;
+    const caption=!s.locked?'На каждой карте доступны все темы':full?'Выбери карту для открытия':
         'За '+pfFmt(s.price).replace(/ /g,' ')+' очков полёта — ключ от любой карты';
-    hint.innerHTML=pending?'Сначала забери свой приз в рулетке.':
-        '<div class="key-bar"><span class="stock"><i class="fa-solid fa-key" aria-hidden="true"></i>Ключи <b>'+s.keys+'</b></span>'+
-        (full?'<strong>'+sub+'</strong>':'<div class="key-line" role="progressbar" aria-label="К следующему ключу" aria-valuenow="'+s.progress+'" aria-valuemax="'+s.price+'"><b style="width:'+100*s.progress/s.price+'%"></b></div><strong>'+pfFmt(s.progress)+' <small>/ '+pfFmt(s.price)+'</small></strong>')+
-        '</div><div class="key-caption">'+(full?'На каждой карте доступны все темы':sub)+'</div>';
+    hint.innerHTML=`<div class="city-counts">
+        <span>Открыто <b>${CITIES.length-s.locked} из ${CITIES.length}</b></span>
+        <span class="stock"><i class="fa-solid fa-key" aria-hidden="true"></i>Ключи <b>${s.keys}</b></span>
+    </div>`+(full?'':`<div class="key-bar">
+        <div class="key-line" role="progressbar" aria-label="К следующему ключу" aria-valuenow="${s.progress}" aria-valuemax="${s.price}"><b style="width:${100*s.progress/s.price}%"></b></div>
+        <strong>${pfFmt(s.progress)} <small>/ ${pfFmt(s.price)}</small></strong>
+    </div>`)+`<div class="key-caption">${caption}</div>`;
+}
+function syncCityChoice(){
+    const s=MapKeys.summary(),locked=!PairBook.open(cityChoice);
+    const pending=route.pending||route.draw;
+    renderCityHint(s);
     for(const card of cityModal.querySelectorAll('.city-card')){
         const i=Number(card.dataset.city),active=i===cityChoice,available=PairBook.open(i);
         card.setAttribute(available?'aria-pressed':'aria-expanded',String(active));
         const passed=PairBook.topics().some(id=>PairBook.get(i,id,false)?.wins);
-        card.nextElementSibling.firstElementChild.className='fa-solid fa-'+(available?(active?'location-dot':passed?'check':'lock-open'):(active&&s.keys?'key':'lock'));
+        card.nextElementSibling.firstElementChild.className='fa-solid fa-'+(available?(active?'location-dot':passed?'check':'lock-open'):'lock');
     }
     const action=document.getElementById('cityContinue');
     action.disabled=false;
@@ -368,8 +440,7 @@ function unlockChosenCity(restoreFocus){
     action.setAttribute('aria-label','Открыта карта «'+CITIES[i].name+'»');
     action.innerHTML='<i class="fa-solid fa-lock-open"></i><span>Карта открыта!</span>';
     card.classList.add('unlocking');
-    const balance=document.querySelector('#cityHint .stock b');
-    if(balance)balance.textContent=MapKeys.summary().keys;
+    renderCityHint(MapKeys.summary());
     card.insertAdjacentHTML('beforeend','<span class="unlock-seal" aria-hidden="true"><i></i><b></b>'+
         Array.from({length:10},(_,i)=>'<em style="--spin:'+36*i+'deg"></em>').join('')+'</span>');
     syncCityMenu();

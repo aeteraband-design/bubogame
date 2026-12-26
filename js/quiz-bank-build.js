@@ -1,17 +1,19 @@
-// ===== СБОРКА БАЗЫ ВОПРОСОВ: подключается после всех файлов quiz-bank*.js =====
-// ---------- сборка общей базы ----------
-function qzHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 100000 + (Math.abs(h) % 899999999); }
-(function () {
-    const seenIds = new Set();
-    Object.keys(QZ_BANK).forEach((t) => {
-        QZ_BANK[t].forEach((r) => {
-            const [lv, q, A, B, C, D, why, savedId] = r;
-            // Сохраняем историю и коллекцию при редактировании текста.
-            const id = savedId ?? qzHash(t + '|' + q);
-            if (seenIds.has(id)) return;   // одинаковый вопрос дважды не добавляем
-            seenIds.add(id);
-            QUIZ_QUESTIONS.push({ id, theme: t, lvl: lv, question: q, options: {A, B, C, D}, correct: 'A', why });
-        });
-        delete QZ_BANK[t]; // После сборки исходные строки больше не нужны.
-    });
+// Одна сборка после всех тем. До успешной проверки не меняем видимую коллекцию.
+(() => {
+    const ids=new Set(),numbers=new Set(),cards=[];
+    for(const [name,count] of Object.entries(QZ_COUNTS)){
+        const rows=QZ_BANK[name];
+        if(!Array.isArray(rows)||rows.length!==count)return;
+        for(const q of rows){
+            const options=['A','B','C','D'].map(k=>q.options?.[k]);
+            if(!qzValidId(q.id)||ids.has(q.id)||!Number.isSafeInteger(q.number)||q.number<1||numbers.has(q.number)||
+                q.theme!==name||!QZ_LEVELS.some(l=>l.id===q.lvl)||!q.question||!q.why||
+                new Set(options).size!==4||options.some(o=>typeof o!=='string'||!o.trim())||!options.includes(q.options[q.correct])||
+                ![5,10].includes(q.readSeconds)||![10,15,20,25,30].includes(q.timerSeconds))return;
+            ids.add(q.id);numbers.add(q.number);cards.push(q);
+        }
+    }
+    cards.sort((a,b)=>a.number-b.number);
+    QUIZ_QUESTIONS.push(...cards);
+    for(const id of Object.keys(QZ_BANK))delete QZ_BANK[id];
 })();

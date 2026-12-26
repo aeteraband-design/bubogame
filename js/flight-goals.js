@@ -9,12 +9,14 @@ const GemBook=(()=>{
     }
     function restore(prev){
         route.mastery={};
-        for(const id of ['all',...FLIGHT_TOPICS]){
+        // Звёзды сохраняются у всех тем, включая темы без коллекционной награды.
+        for(const id of PairBook.topics()){
             const f=route.flights[id];
             if(f)f.owner=id;
             const old=prev?.mastery?.[id];
             const m=data(id);
             StarBook.load(m,old,id);
+            if(!hasTopicFigure(id))continue;
             if(old?.version===2){
                 for(const k of ['units','three'])m[k]=Math.max(0,old[k]|0);
                 m.units=Math.min(unit,m.units);
@@ -36,9 +38,9 @@ const GemBook=(()=>{
     const ratio=(id=selectedTopic())=>data(id).units/unit;
     const percent=(id=selectedTopic())=>Math.floor(data(id).units*100/unit);
     const count=(id=selectedTopic())=>Math.floor(data(id).units*CRYSTAL_GOAL/unit);
-    const full=(id=selectedTopic())=>data(id).units>=unit;
-    // «Обо всём» и тренировка не расходуют Искателя. Здесь нет кристаллов.
-    const eligible=()=>FLIGHT_GOAL>=70&&!collected.quiz?.practice&&selectedTopic()!=='all'&&!full();
+    const full=(id=selectedTopic())=>hasTopicFigure(id)&&data(id).units>=unit;
+    // В тренировке и темах без фигурки нет кристаллов, Искатель не расходуется.
+    const eligible=()=>FLIGHT_GOAL>=70&&!collected.quiz?.practice&&hasTopicFigure(selectedTopic())&&!full();
     function assign(it){
         const s=FlightRing.state();
         s.gemSerial=(s.gemSerial||0)+1;
@@ -46,7 +48,7 @@ const GemBook=(()=>{
     }
     function earn(it){
         const id=selectedTopic(),s=FlightRing.state();
-        if(FlightRing.practice(s)||id==='all'||full()||it.paidGem||!it.type.startsWith('relic'))return false;
+        if(FlightRing.practice(s)||!hasTopicFigure(id)||full()||it.paidGem||!it.type.startsWith('relic'))return false;
         if(!it.gemId)assign(it);
         s.gemsPaid??=[];
         if(!it.gemId.startsWith(s.uid+'/g')||s.gemsPaid.includes(it.gemId))return false;
@@ -81,15 +83,15 @@ function configureFlightIcons() {
 const StarBook=(()=>{
     const goal=100,gap=10,mapGoal=5;
     const value=(n,cap=1e8)=>Number.isSafeInteger(n)?Math.min(cap,Math.max(0,n)):0;
-    const valid=id=>id!=='all'&&FLIGHT_TOPICS.includes(id);
     function load(m,old,id){
         // Старые рекорды известны, неизвестные звёзды прошлых финишей не восстанавливаем из рекорда.
         m.stars=value(old?.stars);
         m.three=value(old?.three);
+        if(!hasTopicFigure(id))return;
         m.shown=value(old?.shown);
         m.missed=value(old?.missed);
         m.granted=!!old?.granted;
-        m.due=valid(id)&&!m.granted&&(!!old?.due||m.stars>=goal);
+        m.due=!m.granted&&(!!old?.due||m.stars>=goal);
         m.left=m.due?value(old?.left,gap):0;
         if(old?.origin)m.origin=old.origin;
         if(old?.gift)m.gift=old.gift;
@@ -100,18 +102,18 @@ const StarBook=(()=>{
         return FlightScore.thresholds.filter(n=>score>=n).length;
     }
     function entitled(id=selectedTopic()){
-        return valid(id)&&(!!GemBook.data(id).granted||ownsLook(pfGet(),collectionGear.theme(id)));
+        return hasTopicFigure(id)&&(!!GemBook.data(id).granted||ownsLook(pfGet(),collectionGear.theme(id)));
     }
     function progress(id=selectedTopic()){
         const m=GemBook.data(id);
-        const owned=entitled(id),due=valid(id)&&m.due&&!owned;
+        const owned=entitled(id),due=hasTopicFigure(id)&&m.due&&!owned;
         const count=owned||due?goal:Math.min(goal,value(m.stars));
         return {count,owned,due,left:due?m.left:0,needed:goal-count};
     }
     function check(completed=false){
         if(tutorialSession||hasWonGame||route.pending||FLIGHT_GOAL<70||collected.quiz?.practice)return false;
         const id=selectedTopic();
-        if(!valid(id))return false;
+        if(!hasTopicFigure(id))return false;
         const m=GemBook.data(id);
         if(m.granted||m.due||value(m.stars)<goal-3)return false;
         const upcoming=completed?0:tier();
@@ -140,7 +142,7 @@ const StarBook=(()=>{
     function available(){
         if(tutorialSession||hasWonGame||route.pending||collected.question>=FLIGHT_GOAL||FLIGHT_GOAL<70||collected.quiz?.practice)return;
         const m=route.mastery?.[selectedTopic()];
-        return m?.due&&!m.granted&&valid(selectedTopic())?m:null;
+        return m?.due&&!m.granted&&hasTopicFigure(selectedTopic())?m:null;
     }
     // Новый проём создаётся до проверки выхода из старого. Считаем и тот,
     // который уже сдвинулся за сову, но ещё не был зачтён в этом кадре.
@@ -287,7 +289,7 @@ const StarBook=(()=>{
         return true;
     }
     function hint(id=selectedTopic()){
-        if(!valid(id))return 'Собери 100 звёзд в одной теме на любых картах и поймай майку!';
+        if(!hasTopicFigure(id))return 'Собери 100 звёзд в одной теме на любых картах и поймай майку!';
         const {owned,due,count,left}=progress(id),name='«'+qzTheme(id).name+'»';
         if(owned)return name+' · Редкая вещь уже в гардеробе!';
         if(due)return name+' · '+(left?'До майки '+left+' '+ruPlural(left,['проём','проёма','проёмов'])+'.':'Поймай майку в полёте!');
@@ -360,9 +362,9 @@ function showRelicCue(type,count) {
 }
 function syncFlightGoals() {
     if (tutorialSession) return;
-    document.getElementById('relicBadge').hidden=selectedTopic()==='all';
     const badge=document.getElementById('relicBadge');
-    if(selectedTopic()==='all')return;
+    badge.hidden=!hasTopicFigure(selectedTopic());
+    if(badge.hidden)return;
     document.getElementById('relicValue').textContent=GemBook.percent();
     badge.querySelector('.goal-max').textContent='%';
     badge.title=GemBook.count()+' из '+CRYSTAL_GOAL+' кристаллов';

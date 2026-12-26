@@ -566,28 +566,27 @@ function drawCity() {
             layer.wrapped=old.wrapped;
         });
     }
-    if (!window.__cityHaze || window.__cityHazeH !== height) {
-        const hz = ctx.createLinearGradient(0, height * 0.45, 0, height);
-        hz.addColorStop(0, 'rgba(254, 140, 60, 0)');
-        hz.addColorStop(1, 'rgba(254, 140, 60, 0.11)');
-        window.__cityHaze = hz; window.__cityHazeH = height;
+    // Как в исходном городе, свет равномерный по ширине. К финишу
+    // фиолетовая дымка за крышами и на фасадах немного теплеет.
+    const progress=tutorialSession||window.__booting?0:Math.min(1,getTotalCollectedThemes()/TOTAL_THEMES);
+    const heat=Math.round(progress*progress*(3-2*progress)*80)/80;
+    let mist=drawCity.mist;
+    if(!mist||mist.h!==height||mist.heat!==heat){
+        const gradient=(start,alpha,red,green,blue)=>{
+            const shade=ctx.createLinearGradient(0,height*start,0,height);
+            const c=[red+(234-red)*heat,green+(86-green)*heat,blue+(110-blue)*heat].map(Math.round).join(',');
+            shade.addColorStop(0,'rgba('+c+',0)');
+            shade.addColorStop(.52,'rgba('+c+','+alpha*.37+')');
+            shade.addColorStop(1,'rgba('+c+','+alpha+')');
+            return shade;
+        };
+        mist=drawCity.mist={h:height,heat,
+            sky:gradient(.43,.139+.021*heat,187,94,225),
+            far:gradient(.44,.082,171,87,227),
+            near:gradient(.64,.046,186,95,210)};
     }
-    ctx.fillStyle = window.__cityHaze;
-    ctx.fillRect(0, height * 0.45, width, height * 0.55);
-    // с ростом сложности дымка внизу чуть теплеет и становится оранжевее, как у труб (до +5% на последнем уровне)
-    let warm = 0;
-    try { warm = Math.max(0, Math.min(1, getTotalCollectedThemes() / Math.max(1, TOTAL_THEMES * (DIFF_LEVELS.length - 1) / DIFF_LEVELS.length))); } catch (e) {}
-    if (warm > 0.02) {
-        if (!window.__cityGlow || window.__cityGlowH !== height) {
-            const gl = ctx.createLinearGradient(0, height * 0.4, 0, height);
-            gl.addColorStop(0, 'rgba(254, 110, 0, 0)'); gl.addColorStop(1, 'rgba(254, 110, 0, 0.09)');
-            window.__cityGlow = gl; window.__cityGlowH = height;
-        }
-        ctx.globalAlpha = warm; ctx.fillStyle = window.__cityGlow;
-        ctx.fillRect(0, height * 0.4, width, height * 0.6);
-        ctx.globalAlpha = 1;
-    }
-
+    ctx.fillStyle=mist.sky;
+    ctx.fillRect(0,height*.43,width,height*.57);
     encounters.sky();
     const fwL = fireworks.length ? fwLightsNow() : [];
     citySprites.forEach((L, li) => {
@@ -683,6 +682,11 @@ function drawCity() {
             }
             if (typeof stormCityLayerLight === 'function' && stormCover > 0.02) stormCityLayerLight(L, li, off, y0);   // в дождь: засветы от луны на крышах и стенах (до ближнего слоя — не ложатся поверх него)
         }
+        // Стёкла, огни и кошка остаются чёткими поверх дымки.
+        const far=li<citySprites.length-1;
+        ctx.fillStyle=far?mist.far:mist.near;
+        const top=height*(far?.44:.64);
+        ctx.fillRect(0,top,width,height-top);
         // жизнь в окнах: свет то загорается, то гаснет, плавно
         for (let t = 0; t < 2; t++) {
             const wn = L.windows[Math.floor(Math.random() * L.windows.length)];
@@ -764,14 +768,6 @@ function drawCity() {
         if (li === citySprites.length - 2) updateDrawFireworks();   // фейерверки — за ближним городом
     });
     if (citySprites.length === 1) updateDrawFireworks();
-    // низ домов мягко тонет в тёплом свечении города
-    if (!window.__cityWarm || window.__cityWarmH !== height) {
-        const wg = ctx.createLinearGradient(0, height * 0.72, 0, height);
-        wg.addColorStop(0, 'rgba(254, 140, 60, 0)'); wg.addColorStop(1, 'rgba(254, 140, 60, 0.07)');
-        window.__cityWarm = wg; window.__cityWarmH = height;
-    }
-    ctx.fillStyle = window.__cityWarm;
-    ctx.fillRect(0, height * 0.72, width, height * 0.28);
 }
 
 let moonSprite = null;

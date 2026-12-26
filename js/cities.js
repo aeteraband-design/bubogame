@@ -23,7 +23,9 @@ const CITIES = [
     {...CITY_CATALOG.jungle, topics:['nature','geo','transport','food']},
     {...CITY_CATALOG.desert, topics:['history','myth','geometry','logic']}
 ];
+// Темы вопросов берём из PairBook. Только эти темы имеют фигурку и вещь.
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
+function hasTopicFigure(id) { return FLIGHT_TOPICS.includes(id); }
 // Состав карт до переноса трёх тем. Права на комплекты и вращения сохраняем по карте.
 const PRE_FIGURE_TOPICS = {
     city:['kino','series','music','transport'],

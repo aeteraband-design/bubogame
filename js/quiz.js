@@ -2,6 +2,8 @@
 const QUIZ_QUESTIONS = [];
 const QUIZ_SEEN_KEY = 'bubo_quiz_seen';
 const QZ_LETTERS = ['A', 'B', 'C', 'D'];
+// Буква на экране обозначает позицию. Ключи ответов в банке и журнале остаются латинскими.
+const QZ_LABELS = 'АБВГ';
 // четыре разных цвета (без зелёного и красного — это «верно»/«неверно»), соседи по сетке не похожи: оранжевый, бирюзовый, синий, розовый; буквы белые
 const QZ_BALL_COL = { A: '#FF7A00', B: '#00BFC4', C: '#2F5BFF', D: '#FF4FA3' };
 let qzBankReady = false, qzBankRequest = null;
@@ -24,31 +26,19 @@ function qzLoadSource(src) {
     }
     return qzSources.get(src);
 }
-// Отсутствие части темы нельзя принять за исчерпание вопросов. Иначе при
-// сбое пакета игра сможет дать звезду за задания, до которых игрок не дошёл.
+// Отсутствие пакета нельзя принять за исчерпание вопросов.
 async function qzAssemble(){
     const sources=[...document.querySelector('#qzSources').content.querySelectorAll('script')].map(s=>s.getAttribute('src'));
     const themes=sources.filter(src=>src.startsWith('quiz-new/'));
-    const requireData=ok=>{if(!ok)throw Error('Банк вопросов загружен не полностью')};
     const states=await Promise.allSettled(themes.map(qzLoadSource));
     const failed=states.find(it=>it.status==='rejected');
     if(failed)throw failed.reason;
     const ids=QZ_THEMES.filter(t=>t.id!=='all').map(t=>t.id);
-    requireData(ids.length===24&&ids.every(id=>QZ_BANK[id]?.length===(id==='transport'?84:120)));
-    const parts=sources.filter(src=>!themes.includes(src));
-    // 2844 текстовых, затем 216 с фотографиями и 36 с эмблемами.
-    const expected=[2844,3060,3096];
-    requireData(parts.length===expected.length);
-    for(const [i,src] of parts.entries()){
-        await qzLoadSource(src);
-        requireData(QUIZ_QUESTIONS.length===expected[i]);
+    if(ids.length!==Object.keys(QZ_COUNTS).length||ids.some(id=>QZ_BANK[id]?.length!==QZ_COUNTS[id])){
+        throw Error('Банк вопросов загружен не полностью');
     }
-    const unique=new Set();
-    for(const q of QUIZ_QUESTIONS){
-        requireData(Number.isSafeInteger(q.id)&&!unique.has(q.id)&&ids.includes(q.theme)&&
-            q.question&&q.options?.[q.correct]&&q.why&&QZ_LEVELS.some(l=>l.id===q.lvl));
-        unique.add(q.id);
-    }
+    await qzLoadSource(sources.find(src=>src.startsWith('js/quiz-bank-build.js')));
+    if(QUIZ_QUESTIONS.length!==QZ_TOTAL)throw Error('Не удалось собрать банк вопросов');
     qzBankReady=true;
 }
 function qzLoadBank() {
@@ -66,7 +56,7 @@ function qzLoadBank() {
 function quizSeen() {
     const ids = JSON.parse(BuboStorage.getItem(QUIZ_SEEN_KEY) || '[]');
     if (!Array.isArray(ids)) throw Error('Не удалось прочитать историю вопросов');
-    return ids.map(Number).filter(Number.isSafeInteger);
+    return ids.map(qzId).filter(qzValidId);
 }
 function quizMarkSeen(id) {
     const ids = quizSeen();
@@ -80,7 +70,7 @@ function quizResetSeen() {
     const keep = Object.entries(route.journal).filter(([,e])=>!e.result);
     BuboStorage.transaction(()=>{
         route.journal = Object.fromEntries(keep);
-        BuboStorage.setItem(QUIZ_SEEN_KEY,JSON.stringify(keep.filter(([,e])=>e.shown).map(([id])=>+id)));
+        BuboStorage.setItem(QUIZ_SEEN_KEY,JSON.stringify(keep.filter(([,e])=>e.shown).map(([id])=>qzId(id))));
         if (!StorageManager.saveLocal()) throw Error('Не удалось сбросить историю');
     });
 }
@@ -154,9 +144,9 @@ function quizAdminHtml() {
 }
 function qzAdminCard(q, n, seen) {
     const was = seen.has(q.id), th = qzTheme(q.theme), lv = qzLevel(q.lvl);
-    return `<div class="adq-card${was ? ' seen' : ''}"><div class="adq-head"><span class="adq-chip" style="color:${th.col};background:${th.col}22">${th.name}</span><span class="adq-chip" style="color:${lv.col}">${lv.name} · ${lv.coins}</span>${was ? '<span class="adq-chip seen">уже был</span>' : ''}<span class="adq-num">№${n + 1}</span></div>`
+    return `<div class="adq-card${was ? ' seen' : ''}"><div class="adq-head"><span class="adq-chip" style="color:${th.col};background:${th.col}22">${th.name}</span><span class="adq-chip" style="color:${lv.col}">${lv.name} · ${lv.coins}</span>${was ? '<span class="adq-chip seen">уже был</span>' : ''}<span class="adq-num">№${q.number}</span></div>`
         + `<div class="adq-q">${qzEscape(q.question)}</div>${qzPhoto(q,true)}${qzWhy(q)}<div class="adq-opts">`
-        + QZ_LETTERS.filter(L => q.options[L] !== undefined).map(L => `<div class="adq-o${L === q.correct ? ' ok' : ''}"><b style="background:${QZ_BALL_COL[L]}">${L}</b><span>${qzEscape(q.options[L])}</span>${L === q.correct ? '<i class="fa-solid fa-check"></i>' : ''}</div>`).join('')
+        + QZ_LETTERS.filter(L => q.options[L] !== undefined).map(L => `<div class="adq-o${L === q.correct ? ' ok' : ''}"><b style="background:${QZ_BALL_COL[L]}">${QZ_LABELS[QZ_LETTERS.indexOf(L)]}</b><span>${qzEscape(q.options[L])}</span>${L === q.correct ? '<i class="fa-solid fa-check"></i>' : ''}</div>`).join('')
         + `</div></div>`;
 }
 function qzAdminMore(body) {

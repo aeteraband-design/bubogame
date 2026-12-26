@@ -4,7 +4,7 @@ function qzCollectionData() {
     const readIds = raw => {
         try {
             const ids = JSON.parse(raw || '[]');
-            return Array.isArray(ids) ? ids.map(Number).filter(Number.isSafeInteger) : [];
+            return Array.isArray(ids) ? ids.map(qzId).filter(qzValidId) : [];
         } catch { return []; }
     };
     const awarded = new Set(readIds(BuboStorage.getItem('bubo_quiz_collection')));
@@ -15,7 +15,7 @@ function qzCollectionData() {
     }
     // Сохраняем также завершённые записи при переносе неполного старого списка.
     for (const [id, entry] of Object.entries(route.journal)) {
-        if(entry.result && !seen.has(+id)) seen.set(+id, seen.size);
+        if(entry.result && !seen.has(qzId(id))) seen.set(qzId(id), seen.size);
     }
     for (const id of PairBook.topics()) {
         if (id !== 'all') topics.set(id, {...qzTheme(id), played:[], cards:[], total:0, levels:QZ_LEVELS});
@@ -94,8 +94,8 @@ function qzRenderHistory(win, root) {
         const text = qzText;
         const outcome = result ? (result.timeout ? 'Время вышло' : result.ok ? 'Верно' : 'Ошибка') : '';
         const status = outcome ? `<b class="qc-result ${result.ok?'right':'miss'}">${outcome}</b>` : '';
-        const picked = result?.chosen && !result.ok && q.options[result.chosen];
-        const pic = q.photo ? `<button type="button" class="qc-zoom" data-qc="zoom" data-id="${q.id}">${icon('fa-magnifying-glass-plus')}Увеличить фото</button>` : '';
+        const picked = result?.chosen && !result.ok && result.chosen !== q.correct && q.options[result.chosen];
+        const pic = q.photo&&!q.anagramRows ? `<button type="button" class="qc-zoom" data-qc="zoom" data-id="${q.id}">${icon('fa-magnifying-glass-plus')}Увеличить фото</button>` : '';
         return `<details data-card="${q.id}"><summary><small style="color:${lv.col}">${lv.name}${status}</small>
             ${text(q.question)}${qzPhoto(q,true)}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
             <div class="qc-solution">
@@ -133,7 +133,7 @@ function qzRenderHistory(win, root) {
             return;
         }
         if (action === 'zoom') {
-            const row = topic?.played.find(q=>q.id===Number(b.dataset.id));
+            const row = topic?.played.find(q=>q.id===qzId(b.dataset.id));
             if (row?.photo && seen.has(row.id)) qzPhotoZoom(row);
             return;
         }
