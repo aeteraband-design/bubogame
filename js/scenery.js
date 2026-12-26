@@ -1149,12 +1149,13 @@ function updateSpeedStars() {
 function drawSpeedStars() {
     if (!speedStars.length) return;
     ctx.save();
+    const alpha=ctx.globalAlpha;
     for (const s of speedStars) {
         const sz = s.size * (0.6 + 0.4 * s.life);
-        ctx.globalAlpha = Math.max(0, s.life) * 0.1;
+        ctx.globalAlpha = alpha*Math.max(0, s.life) * 0.1;
         ctx.fillStyle = s.color;
         ctx.beginPath(); ctx.arc(s.x, s.y, sz * 1.2, 0, Math.PI * 2); ctx.fill();   // мягкое свечение
-        ctx.globalAlpha = Math.max(0, s.life) * 0.85;   // ненавязчиво
+        ctx.globalAlpha = alpha*Math.max(0, s.life) * 0.85;   // ненавязчиво
         ctx.save();
         ctx.translate(s.x, s.y); ctx.rotate(s.rot);
         ctx.beginPath();                                                          // четырёхлучевая звёздочка

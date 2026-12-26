@@ -119,8 +119,8 @@ window.SkyAmbience=(()=>{
         }
         g.restore();
     }
-    function beams(g,t,moon,second){
-        g.save();g.translate(moon+14,127);
+    function beams(g,t,moon,second,span){
+        g.save();g.translate(moon+14,skyMoon.y(span));
         g.rotate(.50+.04*sin(.19*t));
         for(let i=0;i<3;i++){
             const tilt=[-.21,.02,.15][i],w=[30,39,15][i];
@@ -165,11 +165,11 @@ window.SkyAmbience=(()=>{
         const lift=(1-clamp(rise))*32;
         g.save();
         g.globalAlpha*=smooth((rise-.35)/.31);
-        const moon=296+Math.max(0,span-390)*.76-.18*t-1.6*travel;
+        const moon=skyMoon.x(span,travel),moonY=skyMoon.y(span)-lift;
         const mask=new Path2D();
         mask.rect(-1,-1,span+2,846);
-        mask.moveTo(moon,95-lift);
-        mask.arc(moon,127-lift,32,-PI/2,PI/2);
+        mask.moveTo(moon,moonY-32);
+        mask.arc(moon,moonY,32,-PI/2,PI/2);
         mask.closePath();
         g.clip(mask,'evenodd');
         g.drawImage(scene.sky,0,0,span,844);
@@ -185,7 +185,7 @@ window.SkyAmbience=(()=>{
             }
             g.restore();
         }
-        if(city===4)beams(g,t,moon,second||blitz);
+        if(city===4)beams(g,t,moon,second||blitz,span);
         if(blitz||city===3||city===5)dust(g,t,travel,city,scene.halo,full,span);
         g.restore();
     }

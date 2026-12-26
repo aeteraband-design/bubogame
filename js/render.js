@@ -85,25 +85,26 @@ function flapBubbleSprite() {
 }
 // Отрисовка списка частиц (снежинки, пузырьки, кружочки, перья и т. д.) — общая для игры и для тестовой вкладки
 function drawParticleList(list) {
+    const alpha=ctx.globalAlpha;
     list.forEach(pt => {
         if ((pt.kind === 'wdrop' || pt.kind === 'wbub') && typeof waterDrawPart === 'function') { waterDrawPart(pt); return; }   // брызги «Водонапора»
         if (pt.kind === 'snow' || pt.kind === 'bubble') {
             const spr = pt.kind === 'snow' ? flapSnowSprite() : flapBubbleSprite(), s = pt.size * 2;
-            ctx.globalAlpha = Math.max(0, Math.min(1, pt.alpha));
+            ctx.globalAlpha = alpha*Math.max(0, Math.min(1, pt.alpha));
             if (pt.kind === 'snow') {
                 ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.angle); ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.restore();
             } else ctx.drawImage(spr, pt.x - s / 2, pt.y - s / 2, s, s);
-            ctx.globalAlpha = 1;
+            ctx.globalAlpha = alpha;
             return;
         }
         if (pt.kind==='glass') {
             ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(pt.angle);
-            ctx.globalAlpha=pt.alpha;ctx.fillStyle=pt.color;
+            ctx.globalAlpha=alpha*pt.alpha;ctx.fillStyle=pt.color;
             ctx.beginPath();ctx.moveTo(-1,-3);ctx.lineTo(1,-2);ctx.lineTo(.4,4);ctx.fill();
             ctx.restore();
         } else if (pt.isRing) {
             ctx.save();
-            ctx.globalAlpha = Math.max(0, pt.alpha);
+            ctx.globalAlpha = alpha*Math.max(0, pt.alpha);
             ctx.strokeStyle = pt.color;
             ctx.lineWidth = 1.6;
             ctx.shadowColor = pt.color;
@@ -114,17 +115,17 @@ function drawParticleList(list) {
             ctx.restore();
         } else if (pt.isFeather) {
             ctx.save();
-            ctx.globalAlpha = Math.max(0, pt.alpha);
+            ctx.globalAlpha = alpha*Math.max(0, pt.alpha);
             ctx.translate(pt.x, pt.y);
             ctx.rotate(pt.angle || 0);
             ctx.scale(pt.size / 17, pt.size / 17);
             lastHeartArt.drawFeather(ctx, pt.tone);
             ctx.restore();
         } else if (pt.isStar) {
-            drawSparkleStar(pt.x, pt.y, 4, pt.size, pt.size * 0.28, pt.color, pt.alpha);
+            drawSparkleStar(pt.x, pt.y, 4, pt.size, pt.size * 0.28, pt.color, alpha*pt.alpha);
         } else if (pt.isWisp) {
             ctx.save();
-            ctx.globalAlpha = Math.max(0, pt.alpha);
+            ctx.globalAlpha = alpha*Math.max(0, pt.alpha);
             ctx.fillStyle = pt.color;
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
@@ -132,7 +133,7 @@ function drawParticleList(list) {
             ctx.restore();
         } else {
             ctx.save();
-            ctx.globalAlpha = Math.max(0, pt.alpha);
+            ctx.globalAlpha = alpha*Math.max(0, pt.alpha);
             ctx.fillStyle = pt.color;
             ctx.beginPath();
             ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
@@ -536,19 +537,22 @@ function advanceSceneMotion(){
     }
 }
 
-// Без изображения игрок не видит препятствий. После восстановления даём ему
-// выбрать момент продолжения тем же способом, что при возврате из фона.
-let sceneUnavailable=false;
+// Пока графика недоступна, gameLoop не двигает мир, а handleTap не принимает ввод.
+// На коротком сбросе восстанавливаем тот же кадр без лишнего окна. При долгом
+// перерыве, как после сворачивания, игрок сам выбирает момент продолжения.
+let sceneUnavailable=false,sceneLostAt=null;
 canvas.addEventListener('contextlost',()=>{
     sceneUnavailable=true;
     lastTime=0;
-    if(gameActive&&!tutorialSession&&!waitingFirstTap&&!flightHeld)holdFlight(true);
+    if(gameActive&&!tutorialSession&&!waitingFirstTap&&!flightHeld&&!window.FlightQuiz?.frozen)
+        sceneLostAt??=performance.now();
 });
 // При возврате 2D-контекста размеры холстов сохраняются, а рисунки
 // на них могут исчезнуть. Следующий кадр заново создаст только нужные
 // слои. Координаты, физика, генераторы маршрута и выплаты не меняются.
 function releaseFlightPictures(){
     SkyArt.release();
+    OutfitArt.release();
     invalidateCityLayers();
     cityPictures.clear();activeNight=null;
     nightPark.release();routeGates.release();routeMotion.releasePictures();
@@ -574,6 +578,10 @@ canvas.addEventListener('contextrestored',()=>{
     lastTime=0;
     canvas.__resized=true;
     releaseFlightPictures();
+    const longBreak=sceneLostAt!=null&&performance.now()-sceneLostAt>=250;
+    sceneLostAt=null;
+    // Не снимаем ручную паузу, подсказку или паузу скрытой вкладки.
+    if(longBreak&&!flightHeld)holdFlight(true);
 });
 function gameLoop(timestamp) {
     if(BuboStorage.stopped)return;

@@ -249,22 +249,16 @@
 .fq-outcome.wrong{font-size:23px}
 .fq-outcome i{translate:0 .5px;text-shadow:0 1px 3px #10051f4d}
 #fqLayer .fq-feedback p{color:#f8f2ff;line-height:1.4;text-wrap-style:pretty}
-.fq-result:has(.fq-pay){margin:-5px -6px -3px 0}
-.fq-pay{
-    display:flex;flex:none;gap:0;align-items:center;margin-left:auto;padding:2px 3px;
-    background:linear-gradient(112deg,#ffaf342e,#ffb44414 51%,#9352df27);
-    border:1px solid #ffc25077;border-radius:11px
-}
+.fq-result:has(.fq-pay){justify-content:center;white-space:nowrap}
+.fq-pay{display:flex;align-items:center;gap:1.25em;margin-left:.75em}
 .fq-win-amount{
-    display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;
-    padding:0 6px 2px;min-width:45px;box-sizing:border-box;line-height:1;font-size:14px;
-    white-space:nowrap;color:#ffdc69
+    display:flex;flex-direction:row-reverse;align-items:center;gap:.34em;
+    line-height:1;color:#ffdc69
 }
 .fq-win-amount b{font-weight:900;font-variant-numeric:tabular-nums}
-.fq-win-amount i{font-size:13px;text-shadow:0 0 8px #f7a62273}
+.fq-win-amount i{font-size:.84em;text-shadow:0 0 8px #f7a62273}
 .fq-win-amount.xp{color:#fff}
-.fq-win-amount.xp i{color:#cd90ff;font-size:14px;text-shadow:0 0 8px #b052ff66}
-.fq-win-amount+.fq-win-amount{border-left:1px solid #ffdc7e32}
+.fq-win-amount.xp i{color:#cd90ff;font-size:1em;text-shadow:0 0 8px #b052ff66}
 #fqLayer>.fq-confetti{position:absolute;inset:0;pointer-events:none;z-index:5}
 @media(prefers-reduced-motion:no-preference){
     .fq-outcome.fq-reveal.correct i{animation:fq-yes .4s ease-out}

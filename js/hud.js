@@ -231,6 +231,7 @@ function updateDifficultyHUD() {
         }
     });
 
+    if(typeof SkyFlight!=='undefined')SkyFlight.routeHint();
     if (lastKnownDiffIdx < 0) {
         lastKnownDiffIdx = info.idx;
     } else if (info.idx !== lastKnownDiffIdx) {
@@ -1419,6 +1420,8 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
 function spawnInitialPipes() {
     routeGates.resetWildlife();
     encounters.reset();
+    // На повторной попытке у самого подъёма не вставляем ещё одну обычную трубу.
+    if(!tutorialSession&&SkyFlight.pending()){pipeDistanceTracker=0;return}
     const spawnLine = pipeSpawnX();
     const firstX = tutorialSession ? spawnLine : Math.min(spawnLine, owl.x + 383);
     let px = firstX, last = firstX;

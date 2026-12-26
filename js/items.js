@@ -417,9 +417,11 @@ function paintToken(ctx,item,wave=null) {
 
     {
         const R = item.radius * (isThematic ? 1.5 : 1.43);   // свечение выходит за кольцо вдвое меньше
-        ctx.globalAlpha = isThematic ? 0.42 : 0.35;   // ореол вдвое мягче
+        // Наследуем затухание слоя при открытии вопроса и уходе под облака.
+        const alpha=ctx.globalAlpha;
+        ctx.globalAlpha = alpha*(isThematic ? 0.42 : 0.35);
         ctx.drawImage(tokenHalo(col), -R, -R, R * 2, R * 2);
-        ctx.globalAlpha = 1;
+        ctx.globalAlpha = alpha;
     }
     const sBlur = isThematic ? 19 : 11, lowQ = gfxQuality === 'low';
     const devR = tokDevScale(ctx, currentScale, 1.05);   // разрешение заготовки — как у жетона обычного размера

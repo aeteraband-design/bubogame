@@ -173,21 +173,33 @@ finish(g,lens,'glass');g.clip(lens);line(new Path2D('M-7 2L0 -7'),'#ffffff85',1.
 g.restore()}
 const cache=new Map();
 const bounds={hat:[-26,-32,48,32],neck:[-4,-6,26,24],pants:[-18,2,34,18],shoes:[-10,-9,21,18]};
+function paint(g,slot,item,front){
+    if(item.id==='cap')drawOwlHat(g,'cap');
+    else if(slot==='hat'||slot==='shoes')decorate(g,slot==='hat'?'hat':'shoe',item.styleNo);
+    else clothes(g,slot==='pants'?1:item.bow?3:4,front,item.styleNo);
+}
 function draw(g,slot,item,front=false){
-    const n=item?.styleNo;
-    if(!n&&item?.id!=='cap')return;
+    if(!item?.styleNo&&item?.id!=='cap')return;
     const key=item.id==='cap'?'cap:'+owlLook.plumage.ink:front?item.id+':front':item.id;
     const [x,y,w,h]=bounds[slot];
-    let tile=cache.get(key);
-    if(!tile){
-        tile=document.createElement('canvas');tile.width=w*8;tile.height=h*8;
-        const c=tile.getContext('2d');c.scale(8,8);c.translate(-x,-y);
-        if(item.id==='cap')drawOwlHat(c,'cap');
-        else if(slot==='hat'||slot==='shoes')decorate(c,slot==='hat'?'hat':'shoe',n);
-        else clothes(c,slot==='pants'?1:item.bow?3:4,front,n);
-        cache.set(key,tile);
+    let c=cache.get(key);
+    if(!c||c.isContextLost?.()){
+        const tile=document.createElement('canvas');tile.width=w*8;tile.height=h*8;
+        c=tile.getContext('2d');
+        if(!c||c.isContextLost?.()){
+            // Пока отдельный холст недоступен, рисуем ту же вещь прямо на сове.
+            g.save();paint(g,slot,item,front);g.restore();
+            return;
+        }
+        // Слой одежды может потерять рисунок независимо от основного холста.
+        const invalidate=()=>{if(cache.get(key)===c)cache.delete(key)};
+        tile.addEventListener('contextlost',invalidate);
+        tile.addEventListener('contextrestored',invalidate);
+        c.scale(8,8);c.translate(-x,-y);
+        paint(c,slot,item,front);
+        cache.set(key,c);
     }
-    g.drawImage(tile,x,y,w,h);
+    g.drawImage(c.canvas,x,y,w,h);
 }
-return {draw,frames:newFrames,clipTemple,finish};
+return {draw,frames:newFrames,clipTemple,finish,release:()=>cache.clear()};
 })();

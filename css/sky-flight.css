@@ -36,3 +36,14 @@ html.hud-ll #skyClock{left:auto;right:var(--sky-inset)}
     @keyframes sky-breathe{to{translate:0 -3px;box-shadow:0 6px 18px #30115f94,0 0 18px #ddaaff99}}
     @keyframes sky-time{to{box-shadow:0 0 10px #ff40668a;border-color:#ffafc4}}
 }
+#diffCard>div:first-child{position:relative}
+#skyRouteHint{
+    position:absolute;left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;
+    color:#e3d6fc;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em
+}
+#skyRouteHint:is([data-cue="near"],[data-cue="charged"]){color:var(--focus);text-shadow:0 0 7px color-mix(in srgb,var(--topic) 45%,transparent)}
+#skyRouteHint[data-cue="return"]{color:#ffcb98}
+@media(prefers-reduced-motion:no-preference){
+    #skyRouteHint[data-cue="charged"]{animation:sky-charged .66s ease-out}
+    @keyframes sky-charged{0%{opacity:.62;scale:.99}52%{text-shadow:0 0 8px var(--topic);color:white}}
+}

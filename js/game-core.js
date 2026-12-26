@@ -84,6 +84,7 @@ function buildDiffBars() {
                     <i class="fa-solid fa-flag-checkered" aria-hidden="true"></i>
                     <span>ТУР <strong id="${dId(prefix, 'Label')}" class="diff-label font-black"></strong> <b class="tour-total font-black">ИЗ ${ROUND_GOAL}</b></span>
                 </div>
+                ${prefix?'':'<span id="skyRouteHint" hidden></span>'}
                 <div id="${dId(prefix, 'Percent')}" class="diff-percent font-black"></div>
             </div>
             <div class="diff-bar">

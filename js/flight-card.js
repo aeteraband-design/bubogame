@@ -178,10 +178,8 @@ const FlightCard=(()=>{
     }
     function question(s,ev,q){
         const t=qzTheme(selectedTopic()),result=ev.result,answer=!!result,lv=qzLevel(ev.actual||q.lvl);
-        // На границе HUD уже считает следующий тур. У карточки — пройденный
-        // рубеж, по которому мы попали в облака, в том числе у сохранённого входа.
         const heading=ev.blitz?'Блиц · '+ev.blitz+' из '+s.blitz.size:
-            ev.sky===1||ev.sky===2?'После '+(ev.sky===1?3:6)+'-го тура':'Тур '+ev.tour+' из '+ROUND_GOAL;
+            ev.sky===1||ev.sky===2?'Подъём '+ev.sky+' из 2':'Тур '+ev.tour+' из '+ROUND_GOAL;
         const budget=ev.blitz?Math.max(0,s.blitz.size-s.blitz.target-(s.blitzAsked-s.blitzRight)):0;
         let blurb='';
         if(ev.blitz){
@@ -327,7 +325,7 @@ const FlightCard=(()=>{
     function slide(leaving){
         stopMotion();
         if(goalMotion.matches||!panel.animate||document.hidden)return 0;
-        const ms=leaving?788:752,travel=Math.ceil((el.clientHeight+panel.offsetHeight)*.5)+50;
+        const ms=leaving?788:894,travel=Math.ceil((el.clientHeight+panel.offsetHeight)*.5)+50;
         const edges=[],k=SkyFlight.current();
         const side=(k?.opened||0)%2?-1:1;
         const w=panel.offsetWidth,h=panel.offsetHeight;
@@ -352,10 +350,10 @@ const FlightCard=(()=>{
             // начинается только после полной остановки на исходной сетке.
             for(let i=0;i<=36;i++){
                 const f=i/36,r=1-f;
-                key(f*.72,-side*7*r*r,(travel+7)*r*r*(1+.58*f)-7,
+                key(f*.76,-side*7*r*r,(travel+7)*r*r*(1+1.86*f)-7,
                     side*(2.78*r-.28*f),1.005-.105*r**1.4);
             }
-            key(.81,0,-4,-side*.12,1.003);
+            key(.84,0,-4,-side*.12,1.003);
             key(.93,0,-.4,0,1.0003);
             key(1,0,0,0,1);
         }

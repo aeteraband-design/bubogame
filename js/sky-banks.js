@@ -273,12 +273,12 @@
     }
     const speed=[17,34,72,120,164],wind=[1.8,3.7,5.8,8.3,11.3];
     const altitude=[54,95,148,210,265], sink=[15,26,21,20,19];
-    function cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints){
+    function cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints,windTravel){
         const {top}=ridges[i];
         const colors=tints?tints[i]:ridges[i].colors;
         if(banks[i]?.colors!==colors)banks[i]={colors,canvas:bank(i,colors)};
         const tex=banks[i].canvas;
-        const scroll=(travel*speed[i]+(t-3.7)*wind[i])%period;
+        const scroll=((travel+windTravel*i*i/16)*speed[i]+(t-3.7)*wind[i])%period;
         const y=top-altitude[i]*lift+Math.sin(.9*t+2*i)*(i+.5)+sink[i]*k+Math.sin(travel*1.3+i)*k*(i+3);
         const wide=Math.min(1,margin/450);
         const sx=1-(1-open)*(.20+.029*i)+slip*(.055+.059*i)+wide*(.11+.065*i);
@@ -297,7 +297,12 @@
         g.restore();
     }
     window.releaseSkyBanks=()=>{banks.length=0};
-    window.highSide=(g,t,rise,travel=0,slip=0,city=0,leg=1,open=1,span=390)=>{
+    // Небо и маска света используют одну точку. Ожидание тапа не уводит луну.
+    window.skyMoon={
+        x:(span,travel)=>span*.74-6*(1-Math.exp(-travel/34)),
+        y:span=>149+Math.min(19,(span-390)*.22)
+    };
+    window.highSide=(g,t,rise,travel=0,slip=0,city=0,leg=1,open=1,span=390,windTravel=0)=>{
         const margin=Math.max(0,(span-390)*.5);
         const lift=1-Math.max(0,Math.min(1,rise));
         const f=Math.max(0,Math.min(1,travel/1.1)),k=f*f*(3-2*f);
@@ -310,10 +315,10 @@
         light(g,367+margin*.62,396-56*lift,191+margin*.5,303,blitz?'#ff6436':evening?'#d04eac':'#a54bcb',.32,.37);
         light(g,200,600-52*lift,310+margin*.82,149,blitz?'#ffdd88':evening?'#ffb1ba':'#ffa6d8',.81);
         starlight(g,t,rise);wideStars(g,t,rise,margin);
-        moon(g,296+margin*.52-.18*t-1.6*travel,127-lift*32);
+        moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32);
         distantClouds(g,t,travel,k,lift,open,margin,leg);
         for(let i=0;i<ridges.length;i++){
-            cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints);
+            cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints,windTravel);
             if(i===0)light(g,188,590-lift*62,240,111,blitz?'#ffdf8a':evening?'#ffceca':'#ffc6eb',.48);
             if(i===1)light(g,213,638-lift*105,185,76,blitz?'#ff9855':evening?'#ff9fc4':'#ffa8ee',.33);
             if(i===2 && margin>0){

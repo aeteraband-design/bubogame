@@ -45,6 +45,9 @@ const SkyArt=(()=>{
             else ping(1030,360,.32,.098);
             return;
         }
+        if(kind==='return'){
+            ping(960,740,.21,.045);ping(720,550,.34,.043,.19);return;
+        }
         if(kind==='vent'){
             // Тихий шелест лопастей различим ещё до подхвата струёй.
             AudioFX._whoosh(now,.64,330,680,.074);
@@ -179,12 +182,12 @@ const SkyArt=(()=>{
             const x=p.x+dx*a+arc*(16*p.turn*(1-a)-min(72,dy*.193)*a*a);
             const y=p.y+dy*a;
             if(j)dot(g,x,y,(p.last?2.8:2.15)*(1-j/8)*arc,j<3?'#ffffffe6':k.color+'bb');
-            else mark(g,k,0,x,y,(p.last?1.12:1)*(1-.36*smooth(.42,1,v)));
+            else mark(g,k,0,x,y,1-.36*smooth(.42,1,v),p.last&&v<.87);
         }
     }
     function reveal(k,b,trail){
         const age=k.chargedAt==null?2:k.elapsed-k.chargedAt+(k.phase==='unlock'?k.t:0);
-        const burst=age>=.34&&age<.59;
+        const burst=age>=.36&&age<1.09;
         if(goalMotion.matches||!(k.phase==='fly'||k.phase==='unlock')||!burst&&!trail.length){
             if(flare)flare.hidden=true;
             return;
@@ -195,12 +198,13 @@ const SkyArt=(()=>{
         g.clearRect(left,top,w,h);
         for(const p of trail)credit(g,k,b,p);
         if(!burst)return;
-        const s=smooth(.34,.59,age);
+        const s=smooth(.36,1.09,age);
         g.save();g.globalAlpha=sin(s*PI);
         for(let j=0;j<7;j++){
-            const angle=(j-3)*.51,dist=22+(24+j%2*9)*s;
+            const angle=(j-3)*.39,dist=20+(31+j%2*13)*s;
             const x=b.ringX+sin(angle)*dist,y=b.ringY-cos(angle)*dist;
-            star(g,x,y,(j%2?3:5.4)*(1-s*.4),j%2?k.color:'#fff');
+            if(j%2)mark(g,k,j,x,y,.46+.13*sin(s*PI));
+            else star(g,x,y,(j===6||!j?3.5:5)*(1-s*.4),j%4?k.color:'#fff');
         }
         g.restore();
     }
@@ -227,7 +231,8 @@ const SkyArt=(()=>{
             g.beginPath();g.moveTo(x,y);g.lineTo(x+2,y+(26+62*rnd(j))*strength);g.stroke();
         }
         for(let i=0;i<24;i++){
-            const u=(.75*rnd(16+i)+k.clock*1.5)%1,x=owl.x-9+sin(9*u+i+3*k.clock)*(21+u*52),y=owl.y+u*234+11;
+            const u=(.75*rnd(16+i)+k.clock*1.5)%1,x=owl.x-9+sin(9*u+i+3*k.clock)*(21+u*52);
+            const y=owl.y+(k.phase==='down'?-1:1)*(u*234+11);
             g.globalAlpha=strength*(1-u);
             if(i%3===0)star(g,x,y,3.8,'#fff2a1');
             else dot(g,x,y,2.2*(1-u)+.7,i%2?'#7af7ff':'#ffb4fe');
@@ -237,11 +242,33 @@ const SkyArt=(()=>{
     function backdrop(g,k,t,rise,release){
         const scale=height/844,span=max(390,width/scale);
         const travel=k.distance/182+(k.coast||0);
-        const slip=goalMotion.matches||k.phase==='down'?0:
+        const slip=goalMotion.matches?0:(k.phase==='down'?1-smooth(0,.61,k.t):1)*
             (.73*pulse(k.elapsed,.32,.176)+.16*pulse(k.elapsed,k.lastTap+.087,.086)+.22*max(0,gameSpeedFactor-1));
         g.save();g.translate((width-span*scale)*.5,0);g.scale(scale,scale);
-        highSide(g,t,rise,travel,slip,route.current,k.leg,release,span);
+        highSide(g,t,rise,travel,slip,route.current,k.leg,release,span,k.windTravel||0);
         SkyAmbience.draw(g,t,rise,travel,route.current,k.leg,gfxQuality,span);
+        g.restore();
+    }
+    function airLines(g,k,b){
+        if(!k.wind||k.wind<.02||goalMotion.matches)return;
+        // Короткие блики набегают по периферии. В центре остаётся чистая дорожка.
+        const alpha=g.globalAlpha,span=width+166;
+        const distance=k.distance+(k.coast||0)*182;
+        g.save();g.lineCap='round';
+        for(let i=0;i<15;i++){
+            const layer=rnd(i+46),length=22+60*layer;
+            const x=width+55-((rnd(i+201)*span+distance*(1.85+1.54*layer))%span);
+            const y=(i%2?b.top:b.floor)+(i%2?1:-1)*(.055+.166*rnd(i+14))*(b.floor-b.top);
+            const a=k.wind*alpha*(.2+.22*layer)*smooth(0,62,Math.abs(y-owl.y));
+            if(a<.008)continue;
+            g.lineWidth=.7+layer*1.1;
+            g.strokeStyle=i%3?'#eff4ff':'#c6dcff';
+            for(let j=0;j<3;j++){
+                g.globalAlpha=a*(1-j*.3);
+                g.beginPath();g.moveTo(x+length*j/3,y);g.lineTo(x+length*(j+1)/3,y);g.stroke();
+            }
+            if(i%4===0){g.globalAlpha=a*1.7;star(g,x,y,2.4+1.8*layer,'#fff')}
+        }
         g.restore();
     }
     function front(g,t,rise,side,leg){
@@ -252,7 +279,7 @@ const SkyArt=(()=>{
     function draw(g,k,b,each,trail,sparkles){
         const gate=k.phase==='gate',up=k.phase==='up',down=k.phase==='down';
         const flying=!gate&&!up&&k.phase!=='ready'&&!down;
-        const t=k.t+1.12,rise=gate?0:down?1-smooth(.09,1.31,k.t):up?smooth(1.46,2.68,t):1;
+        const t=k.t+1.12,rise=gate?0:down?1-smooth(.53,2.28,k.t):up?smooth(1.46,2.68,t):1;
         const opening=up?smooth(2.24,3.8,t):1;
         if(rise<.585){
             g.save();
@@ -278,20 +305,33 @@ const SkyArt=(()=>{
         }
         if(flying||down){
             g.save();
-            if(down)g.globalAlpha*=1-smooth(0,.35,k.t);
-            const fading=k.phase==='unlock'?smooth(.03,.46,k.t):k.phase==='question'?1:0;
-            if(fading<1){
+            const unlock=k.phase==='unlock';
+            if(down)g.globalAlpha*=k.fromCard?0:1-smooth(.14,.72,k.t);
+            const fading=unlock?smooth(.14,.94,k.t):k.phase==='question'?1:0;
+            if(g.globalAlpha>0&&fading<1){
                 g.save();
                 g.globalAlpha*=1-fading;
+                airLines(g,k,b);
                 shazamDrawStreaks();
-                each(k,(i,x,y,last)=>mark(g,k,i,x,y,1,last));
+                if(unlock||down)g.translate(-182*((k.coast||0)-(k.glide||0)),0);
+                if(k.cool>0)g.globalAlpha*=smooth(0,.24,.55-k.cool);
+                each(k,(i,x,y,last)=>mark(g,k,i,x,y,1,last),true);
                 items.forEach(encounters.drawPickup);
                 g.restore();
             }
             glints(g,k,b,trail,sparkles);
             g.restore();
         }
-        if(gate||k.phase==='fly'){drawParticleList(particles);drawSpeedStars()}
+        const coast=(down&&!k.fromCard)||k.phase==='unlock';
+        if(gate||k.phase==='fly'||coast){
+            g.save();
+            if(coast)g.globalAlpha*=1-smooth(0,.46,k.t);
+            if(!coast||k.t<.46){
+                drawParticleList(particles);
+                drawSpeedStars();
+            }
+            g.restore();
+        }
         const zoom=gate?1:up||k.phase==='ready'?1+.36*smooth(1.37,1.91,t)+.34*smooth(2.33,2.76,t)-.32*smooth(3.21,3.86,t):
             down?1:1+.38*(1-smooth(0,.61,k.elapsed));
         const squint=owl.speedSquint;
@@ -305,9 +345,18 @@ const SkyArt=(()=>{
             }
             g.globalAlpha*=1-.96*particles;
         }
+        if(down||gate){
+            const lens=1+(camZoom-1)*(down?smooth(1.38,2.39,k.t):1-smooth(0,.66,k.t));
+            g.translate(width/2,height/2);g.scale(lens,lens);g.translate(-width/2,-height/2);
+        }
         g.translate(owl.x,owl.y);g.scale(zoom,zoom);g.translate(-owl.x,-owl.y);
         try{drawFlightOwl()}finally{g.restore();owl.speedSquint=squint}
-        if(k.phase==='fly'){drawShieldBubbles();shazamDrawFx();drawIceShards()}
+        if(k.phase==='fly'||coast&&k.t<.46){
+            g.save();
+            if(coast)g.globalAlpha*=1-smooth(0,.46,k.t);
+            drawShieldBubbles();shazamDrawFx();drawIceShards();
+            g.restore();
+        }
         if(up||down)front(g,t,rise,true,k.leg);
         reveal(k,b,trail);
         if(up||k.phase==='ready'&&t<4.2)drops(g,t);

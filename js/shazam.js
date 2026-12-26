@@ -236,9 +236,10 @@ function shazamUpdate() {
 // полосы скорости поверх города
 function shazamDrawStreaks() {
     if (!SHZ.streaks.length) return;
+    const alpha=ctx.globalAlpha;
     ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = 1.3;
     for (const s of SHZ.streaks) {
-        ctx.globalAlpha = s.a * Math.max(0.3, SHZ.blur);
+        ctx.globalAlpha = alpha*s.a * Math.max(0.3, SHZ.blur);
         ctx.strokeStyle = '#FFC48A';
         ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x + s.len, s.y); ctx.stroke();
     }
@@ -248,9 +249,10 @@ function shazamDrawStreaks() {
 function shazamDrawFx() {
     shazamDrawSparks();
     if (!SHZ.rings.length) return;
+    const alpha=ctx.globalAlpha;
     ctx.save();
     for (const r of SHZ.rings) {
-        ctx.globalAlpha = Math.max(0, r.a); ctx.strokeStyle = '#FF9A3C'; ctx.lineWidth = 2.2; ctx.shadowColor = '#FF7A00'; ctx.shadowBlur = 10;
+        ctx.globalAlpha = alpha*Math.max(0, r.a); ctx.strokeStyle = '#FF9A3C'; ctx.lineWidth = 2.2; ctx.shadowColor = '#FF7A00'; ctx.shadowBlur = 10;
         ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r * 1.25, r.r, 0, 0, Math.PI * 2); ctx.stroke();
     }
     ctx.restore();
@@ -370,10 +372,11 @@ function shazamUpdateSparks() {
 // звёздочка с четырьмя лучами (без кружков), мерцает и тает
 function shazamDrawSparks() {
     const sp = SHZ.sparks; if (!sp.length) return;
+    const alpha=ctx.globalAlpha;
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     for (const p of sp) {
         const k = p.life, tw = 0.75 + 0.25 * Math.sin(p.rot * 9), s = p.s * (0.5 + 0.5 * k) * tw, w = s * 0.22;
-        ctx.globalAlpha = Math.min(1, k * 2) * 0.95 * (p.a || 1);
+        ctx.globalAlpha = alpha*Math.min(1, k * 2) * 0.95 * (p.a || 1);
         if (typeof tokenHalo === 'function') { const g = s * 2.6; ctx.globalAlpha *= 0.55; ctx.drawImage(tokenHalo(p.hc), p.x - g, p.y - g, g * 2, g * 2); ctx.globalAlpha /= 0.55; }
         ctx.fillStyle = p.c;
         const c = Math.cos(p.rot), si = Math.sin(p.rot);
