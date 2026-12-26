@@ -1599,8 +1599,7 @@ function draw(pipe,top,bottom,menu,mirage=false){
     life.cx=pipe.x+c
     life.menu=decor
     if(city===3 && !decor)forestLife.draw(life,c,top,bottom)
-    const actor=city===4&&!decor?JungleHands.greeting(pipe,top):life
-    paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,actor)
+    paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,life)
  }
  if(city===5 && idx===6){
     ctx.save();ctx.translate(c,top-37)

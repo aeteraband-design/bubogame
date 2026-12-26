@@ -391,7 +391,6 @@ const encounters = (() => {
             drawToken({...it,x:it.x+(drone.x-it.x)*u,y:it.y+(drone.y-it.y)*u,scale:1-.93*u});
             return;
         }
-        if(route.current===4&&it.type==='question')it=JungleHands.picture(it);
         if(!it.charm){drawToken(it);if(it.holdingSide)JungleHands.grip(ctx,it);return}
         const fake=it.type==='phantom';
         if(shazamBusy()||stormCover>=.8||routeEffects.active()){

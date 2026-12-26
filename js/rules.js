@@ -188,7 +188,7 @@ function syncPinnedTabs(panel) {
                 + CITIES.map((city, i) => {
                     if (i===2) return '';
                     const item = routeFood.get('icecream',i);
-                    const description=i===3 ? 'Галлюцинации после '+(3+skTreatLimit(3))+' мухоморов. Считаются и грибы от белок. '+effects[4] : i===4 ? 'Три быстрых взмаха до посадки прогонят сон. Если сова уже спит на колонне, быстро тапни по ней пять раз. Загорятся все пять точек, и сова проснётся.' : effects[i];
+                    const description=i===3 ? 'Галлюцинации после '+(3+skTreatLimit(3))+' мухоморов. Считаются и грибы от белок. '+effects[4] : i===4 ? 'Сонная сова сядет на следующую колонну. Быстро тапни по сове пять раз. Когда она проснётся и отряхнётся, тапни по экрану, чтобы продолжить полёт.' : effects[i];
                     return hint(item.faClass, item.color, item.name, description);
                 }).join(''))
             + fold('danger', 'Опасности на картах',

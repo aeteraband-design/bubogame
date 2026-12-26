@@ -13,32 +13,17 @@ function createRouteEffects(preview=false){
  let drowsy=0,awake=0;
  // Дрёма у колонны. Пока мир замер, только эта анимация получает реальное время.
  let nap=null, resume=0;
- const wardGoal=3;
  const wakeGoal=5,wakeWindow=28,wakeDecay=18;
  const liftTime=n=>32*(n.recovery??1),rustleTime=30;
  const smoothNap=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
  let source=null,quiet=0,fatigue=0,pickupDt=0;
- // Пока сова ещё не пошла на посадку, три отдельных взмаха отгоняют сон.
- // Для пробуждения на самой опоре по-прежнему нужны пять точных нажатий.
- function warded(){return id===6&&!preview&&taps>=wardGoal}
- function wakeFlap(first){
-    // Третий взмах не отправляет сову в потолок исходной колонны.
-    // Дальше сразу действует обычная гравитация. Нет скрытого автопилота.
-    const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
-    const speed=FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor;
-    let room=owl.y-owl.radius-8;
-    for(const p of pipes){
-       if(p.x+p.width<owl.x-owl.radius||p.x>owl.x+owl.radius+speed*24)continue;
-       room=Math.min(room,owl.y-p.top-squeeze-owl.radius-10);
-    }
-    const safe=Math.sqrt(2*owl.gravity*Math.max(0,room));
-    owl.vy=Math.max(-safe,first?owl.jump*.68:owl.vy);
- }
+ // Орхидея определяет только одну следующую опору. Взмахи
+ // поддерживают высоту, но не сдвигают цель посадки.
  function nextRest(){
     return pipes.find(p=>p!==source && p.x+p.width/2>owl.x);
  }
  function glide(dt,fall){
-    if(active()!==6 || nap || shazamBusy() || warded())return;
+    if(active()!==6 || nap || shazamBusy())return;
     const ahead=nextRest(),dx=ahead?ahead.x+ahead.width/2-owl.x:FLIGHT_PIPE_STEP;
     const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
     const speed=FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor;
@@ -72,7 +57,7 @@ function createRouteEffects(preview=false){
     return {join,level,margin};
  }
  function approach(){
-    if(shazamBusy()||warded())return;
+    if(shazamBusy())return;
     const p=nextRest();
     if(!p)return;
     const dx=p.x+p.width/2-owl.x;
@@ -221,12 +206,6 @@ function createRouteEffects(preview=false){
     }
  }
  function sleepMarks(){
-    if(!nap&&!preview){
-       ctx.save();ctx.translate(owl.x-2,owl.y);
-       ctx.globalAlpha*=warded()?smoothNap((pulse-8)/18):smoothNap(age()*9);
-       tapDots(wardGoal,taps,26,true,1);
-       ctx.restore();
-    }
     if(!nap||nap.step==='land')return;
     const rising=nap.step==='rise';
     // Точки остаются на опоре. На пятом тапе виден полностью заполненный ряд.
@@ -534,8 +513,7 @@ function createRouteEffects(preview=false){
     if(!active() || id===2)return null;
     const a=routeFood.get(id===3?'honey':'icecream',effectMap[id]);
     if(id===5)return {key:'special',left,text:'Мираж: '+Math.ceil(left/60)+'с',color:'#FFC675',svgIcon:'<svg width="16" height="14" viewBox="0 0 24 20"><path fill="#FFE5AA" d="M1 17L9 3L17 17ZM15 9L18 5L24 17H20Z"/><path fill="#D88A48" d="M9 3L7 17H17ZM18 5L17 12L20 17H24Z"/></svg>'};
-    const napText=preview||nap?names[id]:warded()?'Сон прошёл!':'Быстро тапай!';
-    return {key:'special'+id,left,text:id===6?napText:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
+    return {key:'special'+id,left,text:id===6?names[id]:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
  }
  function flap(previous=owl.vy){
     const k=active();
@@ -545,10 +523,6 @@ function createRouteEffects(preview=false){
        kick=rng()<chance?10+Math.floor(rng()*7):0;
     }
     if(k===6){
-       if(!preview&&!nap&&awake<18&&taps<wardGoal&&++taps===wardGoal){
-          pulse=42;updateBuffHUD();wakeFlap(true);return;
-       }
-       if(warded()){wakeFlap(false);return}
        const effort=(master()?.63:.53)*(1-.81*fatigue);
        owl.vy=previous+(owl.vy-previous)*effort;
        awake=18;quiet=0;
@@ -559,7 +533,7 @@ function createRouteEffects(preview=false){
     if(fleeing.length){
        escapeFrame+=dt;
        if(escapeFrame>=192)fleeing.length=0;
-       else for(let j=fleeing.length-1;j>=0;j--)if(followBee(fleeing[j],dt))fleeing.splice(j,1);
+       else for(const b of fleeing)followBee(b,dt);
     }
     if(fading){
        total+=dt;fading=Math.max(0,fading-dt);
@@ -582,11 +556,6 @@ function createRouteEffects(preview=false){
        if(safe>-.99*vy+.25){
           owl.vy=Math.max(-safe,vy+owl.jump*.4);owl.wing=1;burst=10;sound([940]);
        }
-    }
-    if(warded()){
-       drowsy*=Math.exp(-dt/4);
-       if(!pulse)finish();
-       return;
     }
     if(id===6){
        quiet+=dt;
@@ -771,15 +740,6 @@ function createRouteEffects(preview=false){
     const tau=9+((b.j||0)%5)*1.25;
     b.trackY??=b.y;
     b.trackY+=(owl.y-b.trackY)*(1-Math.exp(-dt/tau));
-    // При ШАЗАМе завершаем только декоративную погоню до следующего ствола.
-    // Ориентир — его ближний край. Разлёт не откатывается, если меняется скорость.
-    const finish=owl.radius+10;
-    for(const p of pipes){
-       if(p.x<=owl.x||p.life?.awake)continue;
-       const lead=105+7*((b.j||0)%5);
-       b.exit=Math.max(b.exit||0,phaseIn(finish+lead-(p.x-owl.x),0,lead));
-    }
-    return b.exit>=1;
  }
  function pursuer(x,y,j,size=.91,t=0,alpha=1,face=1){
     const lane=j%lanes.length;
@@ -799,7 +759,7 @@ function createRouteEffects(preview=false){
     const lane=b.lane??(i%lanes.length),[back,lift,drift]=lanes[lane];
     const phase=i*2.39,t=elapsed/60,beat=datePalmMotion.matches?0:1;
     const u=Math.min(1,elapsed/(22+(i*7)%17)),join=u*u*(3-2*u);
-    const chase=Math.max(b.exit||0,(elapsed-drift)/(life-drift));
+    const chase=Math.max(0,(elapsed-drift)/(life-drift));
     const extra=(owl.x+width*.26)*chase*chase;
     let push=6*sin(t*7+phase)+2.6*sin(t*11+phase*.47);
     let wave=5*sin(phase+t*7.6);
@@ -935,7 +895,7 @@ function createRouteEffects(preview=false){
  // После остановки полёта оба слоя дрёмы продолжают идти по часам посадки и сна.
  const dreamTime=()=>age()+(nap?.clock||0)/60;
  // Убираем свет по мере взлёта, а последние искры — при встряхивании.
- const dreamFade=()=>warded()?smoothNap((pulse-25)/17):nap?.step==='rise'?1-smoothNap(nap.elapsed/(liftTime(nap)+rustleTime*.65)):1;
+ const dreamFade=()=>nap?.step==='rise'?1-smoothNap(nap.elapsed/(liftTime(nap)+rustleTime*.65)):1;
  function pollen(){
     const elapsed=dreamTime(),t=datePalmMotion.matches?0:elapsed,power=dreamFade()*opacity()*Math.min(1,elapsed*3,left/24);
     ctx.save();ctx.translate(owl.x,owl.y);

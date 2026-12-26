@@ -126,7 +126,8 @@ const forestLife=(()=>{
  function tick(sq,dt){
     for(let j=chase.length-1;j>=0;j--){
        const b=chase[j];b.age+=dt;
-       if(b.age>=(b.duration||138)||routeEffects.followBee(b,dt))chase.splice(j,1);
+       if(b.age>=(b.duration||138))chase.splice(j,1);
+       else routeEffects.followBee(b,dt);
     }
     if(cone){
        const b=cone,u=(b.age+=dt)/54;

@@ -121,46 +121,5 @@ const JungleHands=(()=>{
     const fingers=new Path2D('M-4.9 .1Q-4.4 -4 -.2 -4.1Q4.6 -4.3 5.2 .3L5.1 2.1Q4.6 4.7 2 3Q1 5.7 -1.5 3.62Q-4 5 -4.75 2.45Z');
     const creases=new Path2D('M-1.6 3.45L-1.7 .3M2 3L1.8 .12');
     const light=new Path2D('M-3.38 .15L-3.31 1.24M.1 .1L.17 1.8M3.55 .05L3.65 .91');
-    // Мирный дозор. Меняем только позу и рисунок знака вдали от совы.
-    // Реальные координаты, хват бросающей обезьяны и подбор остаются в симуляции.
-    // Состояние жеста сохраняется в life вместе с трубой, рисунок нужен только на один кадр.
-    const pictures=new WeakMap();
-    function greeting(p,top){
-        const l=p.life,it=p.pickup;
-        if(!l?.monkey||l.action||l.grumpy||l.grab||l.aim||l.done||it?.type!=='question'||
-            tutorialSession||datePalmMotion.matches||p.findCompanion||p.exitFind)return l;
-        const d=it.x-owl.x;
-        let a=l.greeting;
-        if(!a){
-            if(d<240||!free(it)||it.isMoving||it.frost||it.inPaw||p.toucans||p.gap<170||
-               lives<=.5||stamina<27||collected.question<3||collected.question>=FLIGHT_GOAL-2||
-               routeFauna.protectedNow()||FlightQuiz.guarded||routeFauna.incoming||gameSpeedFactor>1.05)return l;
-            a={side:-l.side,rest:false};
-            l.greeting=a;
-        }
-        // Перед захватом при разгоне остаёмся на лиане. Если знак уже в руке,
-        // он успеет вернуться в проём ещё во время зарядки ШАЗАМа.
-        if(!a.reaching&&d<=240){
-            if(routeFauna.protectedNow()||FlightQuiz.guarded||gameSpeedFactor>1.05)a.rest=true;
-            a.reaching=true;
-        }
-        const side=a.side,r=it.radius,mid=p.x+p.width/2;
-        if(d<=Math.max(100,skPickupRadius(it)+35)||!free(it)||it.inPaw||it.frost||
-           it.y-top<r+35||shazamActive())a.rest=true;
-        const u=Math.min(1,Math.max(0,(150-d)/50)),lift=smooth((175-d)/25);
-        const hold=!a.rest&&d<=175&&d>150,reach=a.rest?0:smooth((240-d)/65)*(1-smooth(u));
-        const grab={gripped:hold,reach,follow:a.rest?0:4*u*(1-u),shift:(it.x-mid)*side+lift*3,
-            top:it.y-top-Math.sqrt(r*r-36)-lift*16};
-        if(!a.rest&&d<=175){
-            const x=it.x+side*((1-u)*lift*3+Math.sin(Math.PI*u)*8);
-            const y=it.y-(1-u)*(16*lift+64*u);
-            pictures.set(it,{frame,x,y,holdingSide:hold?side:0});
-        }else pictures.delete(it);
-        return {...l,action:true,reach:true,side,grab};
-    }
-    function picture(it){
-        const a=pictures.get(it);
-        return a?.frame===frame&&!it.collected?{...it,x:a.x,y:a.y,holdingSide:a.holdingSide}:it;
-    }
-    return {plan,tick,grip,greeting,picture};
+    return {plan,tick,grip};
 })();
