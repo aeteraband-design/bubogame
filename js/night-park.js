@@ -98,7 +98,8 @@ const width=span
  for(const [x,y,tint] of [[0,422,violet],[206,437,cyan],[311,413,pink],[488,403,violet],[715,395,cyan],[886,404,pink],[1080,422,violet]]){
    glow(x,y,139,92,tint,.168)
  }
- const frost=['#56D9FF','#B398FF','#FF69B3','#59E6FA']
+ // Огни аттракционов ярче холодных фасадов за ними.
+ const frost=['#71B5E4','#9F99DC','#CF80B3','#76B9CB']
  const far=cityRng(2294)
  for(let x=0;x<span;){
    const w=Math.min(span-x,12+Math.floor(far()*22))
@@ -164,7 +165,7 @@ const width=span
        box(5.5,-4,w-11,.85,c+'B0')
      }else if(!compact&&form===5)cap(4,-3,w-8,4)
      // Плоскость фасада параллельна камере. Объём создают углубления и свет.
-     const shell=grad(0,0,w,0,[0,trim],[.08,'#18224B'],[.46,'#12152F'],[.94,'#1D2653'],[1,'#343669'])
+     const shell=grad(0,0,w,0,[0,'#1d2244'],[.08,'#111735'],[.58,'#141935'],[.91,'#2B3764'],[1,'#56628D'])
      rect(0,0,w,h,1.2,shell,'#110e2b',1.05)
      box(.7,.5,w-1.4,1.2,c+'87')
      box(1,2.4,w-2,3.8,grad(0,2,0,6,c+'4a',dark))
@@ -184,7 +185,7 @@ const width=span
        const warm=r()>.82,occupied=r()>.42
        for(let i=0;i<col;i++){
          const on=r()>(occupied?.46:.87),u=inset+i*pitch+.2,k=pitch-1.52
-         const light=warm?(r()<.32?'#ffcd926b':'#ff977e91'):c+(r()>.29?'61':'87')
+         const light=warm?(r()<.32?'#ffcd925b':'#ff977e78'):c+(r()>.29?'54':'74')
          box(u,j+.5,k,floor-2.6,on?light:'#12173a')
          if(on&&((n*3+i+x)%4===0||warm)){
              glow(u+k/2,j+1.6,k*1.65,4.7,warm?'#ff8b89':c,.35)
@@ -227,7 +228,7 @@ const width=span
        }
      }
      if(form!==1){
-       glow(m,2,w*.91,11,c,.40)
+       glow(m,2,w*.91,11,c,.28)
        box(w*.2,1.25,w*.6,.9,c+'cc')
      }
      const lip=form===1||form===2||form===4?c:violet
@@ -246,10 +247,16 @@ const width=span
        const col=form===1||form===3?pink:c
        box(vert-.9,4,2.1,h*.64,col+'26')
        box(vert-.3,4,.72,h*.61,col+'b1')
-       glow(vert,29,6,36,col,.3)
+       glow(vert,29,6,36,col,.2)
      }
      if(form===5)glow(m,15,w*.82,23,c,.35)
      if(!compact&&x%3===0)glow(m,h-34,w*1.1,38,form===4?cyan:pink,.17)
+     // Свет Сатурна мягко ложится на верхний правый угол. Контровой свет
+     // ограничен стеной, слева и у основания башня остаётся в тени.
+     const reach=Math.min(h*.68,w*1.65)
+     box(.8,2,w-1.6,h-3,grad(0,2,0,h,'#0c143000','#0c113546','#1111368a'))
+     box(.8,2,w-1.6,reach,grad(w,2,w*.5,reach,'#a8c9ff36','#7d9bff0e','#7d9bff00'))
+     box(w-1.65,1.5,.87,reach,grad(0,2,0,reach,'#c7e1ffae','#abc8ff00'))
      box(.75,h-36,w-1.5,35,grad(0,h-36,0,h,'#19225000','#26265e95'))
    })
  }
@@ -396,8 +403,10 @@ const width=span
     }else if(u<.19){
        const at=u/.19
        g.globalAlpha=.69*S(P*at)
-       box(x,y+len*at,w,6,'#cbf3ff')
-       box(x-.55,y+len*at-4,w+1.1,10,c+'63')
+       // Учитываем высоту ореола на обоих концах световой дорожки.
+       const top=y+Math.max(0,len-10)*at
+       box(x,top+4,w,6,'#cbf3ff')
+       box(x-.55,top,w+1.1,10,c+'63')
     }
  }
  g.globalAlpha=1
@@ -750,6 +759,9 @@ const width=span
 }
 function draw(g,w,h,preview=false){
  const menu=!preview&&!window.__booting&&!gameActive&&!sceneMenu.classList.contains("hidden")
+ // До показа меню плавно поднимаем берег вместе с выездом труб.
+ const boot=!preview&&window.__booting&&!sceneMenu.classList.contains("hidden")
+ const t=boot&&window.__bootPipes?Math.min(1,(performance.now()-MENU_PIPE.t0)/1050):0
  const scale=h/736
  const k=preview?(cache?.k??1):routeDetail(span,736)
  if(!preview && cache?.k>k)cache={k,c:reducePanorama(cache.c,span*k,460*k)}
@@ -775,19 +787,26 @@ function draw(g,w,h,preview=false){
  }
  g.save()
  const unit=scale
- if(menu){g.fillStyle="#090C22";g.fillRect(0,h*.75,w,h*.25);g.translate(0,-h*.212)}
- if(!menu&&!preview)g.translate(0,h*ROUTE_SHORE-533*unit)
+ if(menu||boot){
+    g.fillStyle="#090C22";g.fillRect(0,h*.75,w,h*.25)
+    const rise=menu?1:t*t*(3-2*t)
+    g.translate(0,(h*ROUTE_SHORE-533*unit)*(1-rise)-h*.212*rise)
+ }else if(!preview)g.translate(0,h*ROUTE_SHORE-533*unit)
  g.scale(unit,scale)
- const offset=preview?-340:menu?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
+ const offset=preview?-340:menu||boot?104-w/unit*.35+cityOffset*.24/unit:((cityOffset*.17/unit)%span+span)%span
  const first=-((offset%span+span)%span)
  g.fillStyle='#080B22';g.fillRect(0,533,w/unit,238)
+ // Общая граница секций попадает в один пиксель. Нахлёст на долю
+ // пикселя удваивал яркость световой дымки вертикальной полосой.
+ const px=g.getTransform().a
  for(let x=first;x<w/unit;x+=span){
     g.save();g.translate(x,0)
-    g.drawImage(cache.c,0,300,span+.65,460)
+    const left=Math.round(x*px)/px,right=Math.round((x+span)*px)/px
+    g.drawImage(cache.c,left-x,300,right-left,460)
     layer(g,true,preview?0:routeClock,-x,w/unit-x,preview?null:AudioFX.flightBeat(),!preview && gameActive && shazamActive())
     g.restore()
  }
- const seed=preview||menu?43151:(collected?.quiz?.origin??43151)
+ const seed=preview||menu||boot?43151:(collected?.quiz?.origin??43151)
  layer(g,'traffic',preview?0:routeClock,0,w/unit,null,false,seed)
  g.restore()
 }

@@ -1,0 +1,47 @@
+#rwWindow.rw-desert:not(.is-gold) .rwp-title{
+    background-image:linear-gradient(104deg,#ffcb82 30%,#fff0c4 41%,#fff9e8 45%,#ffcb82 56%);
+    filter:drop-shadow(0 1px 8px #fda82e44)!important;
+}
+
+/* Один и тот же силуэт сверху и снизу. */
+#rouletteModal #rwReel .rw-pointer{width:39px!important}
+#rouletteModal #rwReel .rw-pointer svg{height:20px}
+#rwReel .rw-card.rw-win{--pin-main:var(--c);--pin-glow:var(--ct2)}
+
+/* Над обоими окнами, без области захвата касаний. */
+#rouletteModal>.pr-burst{z-index:40;pointer-events:none;animation:pr-fall .38s both}
+#rouletteModal>.pr-burst .wc{opacity:.83;pointer-events:none}
+#rouletteModal>.pr-burst.pr-golden .wc{box-shadow:0 0 3px #ffd65ba3,0 0 7px #ffbd3640}
+#rouletteModal>.pr-burst.pr-golden .wc:nth-child(5n){
+    height:12px!important;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%);
+}
+#rouletteModal #rwResCard[data-wheel]{
+    --tint:color-mix(in srgb,var(--tone) 84%,white);
+    border-color:color-mix(in srgb,var(--tone) 80%,transparent);
+    box-shadow:inset 0 0 18px color-mix(in srgb,var(--tone) 9%,transparent),0 12px 58px #09011699,
+        0 0 30px color-mix(in srgb,var(--tone) 23%,transparent);
+}
+#rwResCard[data-wheel] .pr-kicker{color:color-mix(in srgb,var(--tone) 69%,white)}
+#rwResCard[data-wheel] .pr-art::before{
+    background:repeating-conic-gradient(from 6deg,var(--tone) 0deg 7deg,transparent 10deg 24deg);opacity:.2;
+}
+#rwResCard[data-wheel] .pr-art>span{color:color-mix(in srgb,var(--tone) 46%,white);text-shadow:0 0 9px var(--tone)}
+#rwResCard[data-wheel] .pr-art>i{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--tone) 58%,transparent))}
+
+/* У списка есть запас и для накладного скроллбара. Само окно и колесо неподвижны. */
+#rouletteModal #rwWindow[inert]{pointer-events:none;overscroll-behavior:none}
+#rwArchive #rwLog{overflow:clip;overscroll-behavior:none}
+#rwArchive #rwLog>:not(#rwList){flex-shrink:0}
+#rwArchive #rwList{
+    min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;
+    margin-right:-12px;padding-right:12px;scroll-padding-block:18px;
+}
+#rwList button>span{min-width:0;overflow-wrap:anywhere}
+#rwList button:last-child{scroll-margin-bottom:0}
+#rwList:focus-visible,#rwList button:focus-visible{outline:2px solid #ffda8d;outline-offset:-2px;border-radius:14px}
+#rwList::-webkit-scrollbar{width:5px}
+#rwList::-webkit-scrollbar-thumb{background:#cb8b46aa;border-radius:6px}
+@media(max-height:500px){
+    #rwArchive #rwLog{--section-emblem:58px;gap:8px;padding-block:10px}
+    #rwLogTitle{font-size:20px}
+}

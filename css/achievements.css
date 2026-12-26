@@ -30,7 +30,7 @@ html[data-flight-map="5"] #startScreen{--daily-tone:#ffbd8b;--spin-tone:#92e7ff;
 #startScreen #openRouletteBtn.rw-menu-btn{--notice:var(--spin-tone)!important}
 #startScreen #openRouletteBtn.rw-menu-btn>i{color:var(--spin-tone)!important}
 #startScreen #openRouletteBtn .rw-badge{background:var(--spin-tone);color:var(--map-deep)}
-#startScreen #openDailyBtn .daily-rocket{display:block;width:22px;height:22px;flex:none}
+#startScreen #openDailyBtn .daily-rocket{display:block;width:22px;height:22px;flex:none;translate:.3px 0}
 #startScreen #openDailyBtn.all-done{--tint:#7cfdcd}
 .owl-marker path:first-child{stroke:var(--pen-shadow)}
 .owl-marker path:last-child{stroke:var(--pen)}
@@ -82,6 +82,7 @@ html[data-flight-map="5"] #startScreen{--daily-tone:#ffbd8b;--spin-tone:#92e7ff;
 .gift-steps i{height:6px;border-radius:3px;background:#d9b8ff32}
 .gift-steps i.filled{background:#5deac4}
 .gift-panel p{color:#e6d9fc;font:650 12px/1.36 Onest,sans-serif;text-align:center;text-wrap-style:pretty;margin:12px 0 0}
+.gift-panel .gift-status{color:#ffdcab;font-weight:800;margin-top:6px}
 .gift-foot{text-align:center;color:var(--pf-soft,#ccb6e8);font:650 11px/1.33 Onest,sans-serif;margin:1px 0 2px;text-wrap-style:pretty}
 .daily-burst{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:#345466;color:#79f1d0;font-size:21px}
 .vic-kicker .vic-first{color:#ffdc72}

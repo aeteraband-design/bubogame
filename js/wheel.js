@@ -1,7 +1,7 @@
 // BUBO Quiz Owl Flight — рулетка призов, меню и кнопки, настройки, запуск игры (грузится последним)
 
 // ===================== РУЛЕТКА ПРИЗОВ: окно в стиле остальных меню =====================
-const RL_SPIN_T = 5, RL_FAST_T = .86;
+const RL_SPIN_T = 15, RL_FAST_T = .86;
 // В обычной рулетке веса перераспределяются между доступными бонусами. Старые монеты нужны для истории и незабранных призов.
 function rwCoins(n,w) {
     return {icon:'fa-coins',col:'#FFC53D',w,card:String(n),cardSub:'монет',coins:n,
@@ -30,7 +30,7 @@ const RL_PRIZES = {
         desc:'Шанс встретить кристалл удвоится до потери попытки или открытия фигурки.'},
     breath:{icon:'fa-heart-pulse',col:'#FF89AC',w:4000,card:'Второе',cardSub:'дыхание',title:'ВТОРОЕ ДЫХАНИЕ',sub:'Помощь',
         desc:'На паузе зайди через домик в лавку. Все сердца бесплатно.'},
-    shield:rwStock('shield','Щит','fa-shield-halved','#4ADE80',12000),
+    shield:rwStock('shield','Щит','fa-shield-halved','#459FFF',12000),
     speed:rwStock('speed','Ускорение','fa-bolt','#FACC15',5000),
     slow:rwStock('slow','Замедление','fa-hourglass-half','#38BDF8',6000),
     shazam:rwStock('shazam','ШАЗАМ','fa-bolt-lightning','#FF7A00',7000),
@@ -138,6 +138,7 @@ function rwMode(gold){
     RL_PATTERN=rw.orders[mode].slice();
     rw.pool.forEach(card=>{card._idx=null;card.classList.remove('rw-win','rw-focus');});
     rwEl('rwWindow').classList.toggle('is-gold',gold);
+    rwEl('rwWindow').classList.toggle('rw-desert',CITIES[route.current]?.id==='desert');
     rwBuildWheel();
     rwUpdateUI();
 }
@@ -407,7 +408,7 @@ function rwReadTimeout(){
 function rwIdleLoop(ts) {
     rw.idleRAF = 0;
     const m = rwEl('rouletteModal');
-    if (!m || m.classList.contains('hidden') || rw.spinning) return;
+    if (!m || m.classList.contains('hidden') || rw.spinning || rwEl('rwWindow').inert) return;
     // На экранах 90–120 Гц медленной прокрутке не нужен каждый кадр.
     if(rw.single||goalMotion.matches&&!rw.drag&&!rw.vel){rw.wave=null;return}
     if (!rw.drag && Math.abs(rw.vel)<=8 && rw.lastT && ts-rw.lastT<29) {
@@ -480,7 +481,7 @@ function closeRoulette() {
     if (AudioFX.mode === 'victory' || AudioFX._pendMode === 'victory') AudioFX.setMode('menu', { fade: true });
 }
 function spinRoulette() {
-    if (BuboStorage.stopped || rw.spinning || rw.prize || route.draw || rwBalance() <= 0) return;
+    if (BuboStorage.stopped || rw.spinning || rw.prize || route.draw || rwEl('rwWindow').inert || rwBalance() <= 0) return;
     const viewport = rwEl('rwReel'); if (!viewport) return;
     AudioFX.resume();
     if(!gameActive)checkDailyReset();
@@ -642,11 +643,19 @@ function rwShowResult(key,source=null) {
     if(source&&!document.hidden)Haptics.powerup();
 }
 function rwShowHistory() {
-    PrizeReveal.clear();
     if (rw.spinning || rw.prize) return;
+    PrizeReveal.clear();
     rwEl('rwResult').classList.add('hidden');
     rwEl('rwWindow').inert = true;
+    rw.drag=null;rw.vel=0;
     const box=rwEl('rwArchive'), list=rwEl('rwList');
+    // После просмотра отдельной записи сохраняем тот же список, фокус и прокрутку.
+    if(rw.historyFocus?.isConnected){
+        box.classList.remove('hidden');
+        rw.historyFocus.focus({preventScroll:true});
+        rw.historyFocus=null;
+        return;
+    }
     const title=rwEl('rwLogTitle');
     if (!title.previousElementSibling.matches('.gd-hero')) title.insertAdjacentHTML('beforebegin',goldEmblem('trophy'));
     list.innerHTML=route.history.map(({key,at,waiting},index)=>{
@@ -656,14 +665,17 @@ function rwShowHistory() {
     }).join('') || '<p>Здесь появятся твои призы после первого вращения.</p>';
     rwPaintGear(list);
     box.classList.remove('hidden');
-    rwEl('rwHistoryClose').focus({preventScroll:true});
+    list.scrollTop=0;
+    list.focus({preventScroll:true});
 }
 function rwHideHistory() {
     if (rw.prize || rw.spinning) return;
     rwEl('rwArchive').classList.add('hidden');
     rwEl('rwResult').classList.add('hidden');
     rwEl('rwWindow').inert=false;
+    rw.historyFocus=null;
     rwEl('rwHistoryBtn').focus({preventScroll:true});
+    rwStartIdle();
 }
 function rwGrant(key,p){
     if(p.look){
@@ -743,6 +755,15 @@ function initRouletteUI() {
     };
     on('rwSpinBtn', spinRoulette);
     const logList=rwEl('rwList');
+    logList.tabIndex=0;
+    logList.setAttribute('role','region');
+    logList.setAttribute('aria-labelledby','rwLogTitle');
+    rwEl('rouletteModal').addEventListener('keydown',e=>{
+        if(e.key!=='Escape'||e.repeat||rw.spinning||rw.prize||!rwEl('rwWindow').inert)return;
+        e.preventDefault();
+        e.stopPropagation();
+        if(rw.historyFocus)rwShowHistory();else rwHideHistory();
+    });
     const fadeHistory=()=>{
         logList.style.setProperty('--fade-top',logList.scrollTop>1?'18px':'0px');
         logList.style.setProperty('--fade-bottom',logList.scrollHeight-logList.clientHeight-logList.scrollTop>1?'22px':'0px');
@@ -754,7 +775,10 @@ function initRouletteUI() {
     on('rwLogBack',rwHideHistory);
     rwEl('rwList').addEventListener('click',e=>{
         const entry=e.target.closest('[data-win]');
-        if(entry && !rw.prize) rwPresent(route.history[Number(entry.dataset.win)],true);
+        if(entry && !rw.prize){
+            rw.historyFocus=entry;
+            rwPresent(route.history[Number(entry.dataset.win)],true);
+        }
     });
     const vp = rwEl('rwReel');
     if (vp) {

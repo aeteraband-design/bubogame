@@ -127,6 +127,7 @@ window.FlightQuiz=(()=>{
             await qzLoadBank();
             if(!active||token!==epoch)return;
             if(s.blitz?.awaitingBank)bank.syncBlitz(s);
+            SkyFlight.syncLimit(s);
             if(!s.queue.length&&s.finishing){
                 if(!s.blitz)bank.startBlitz(s);
                 if(!s.queue.length){settle();return}
@@ -137,9 +138,9 @@ window.FlightQuiz=(()=>{
             if(!active||token!==epoch)return;
             if(!q){
                 if(s.finishing){settle();return}
-                card.message('Все вопросы сыграны','Продолжай полёт. Звёзды зависят от очков и уже данных ответов.','fly','К полёту');return;
+                card.message(bank.emptyTitle(),'Продолжай полёт. Звёзды зависят от очков и уже данных ответов.','fly','К полёту');return;
             }
-            await document.fonts.ready;
+            await qzWaitForAsset(document.fonts.ready);
             if(!active||token!==epoch)return;
             if(!ev.sky&&ev.blitz===1&&!ev.deadline&&!s.blitz.intro&&!document.hidden){
                 const duration=BlitzIntro.show();
@@ -159,7 +160,7 @@ window.FlightQuiz=(()=>{
             if(img){
                 // Не показываем готовую панель на мгновение перед её взлётом.
                 card.el.classList.add('waiting');
-                await img.decode();
+                await qzWaitForAsset(img.decode(),bank.find(ev.id)?.photo?.src);
                 if(!active||token!==epoch)return;
                 card.el.classList.remove('waiting');
             }
@@ -287,7 +288,12 @@ window.FlightQuiz=(()=>{
     }
     function act(action){
         if(!active||BuboStorage.stopped)return;
-        if(action==='open'){waitForTap=false;load();return}
+        if(action==='open'){
+            const button=card.el.querySelector('[data-fq="open"]');
+            if(button?.disabled)return;
+            if(button)button.disabled=true;
+            waitForTap=false;load();return;
+        }
         if(action==='fly'){waitForTap=false;resume();return}
         if(action!=='next')return;
         const s=state(),ev=event();

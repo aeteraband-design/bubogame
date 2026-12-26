@@ -759,6 +759,16 @@ function pfFlightRecords() {
         <div class="pf-records">${maps}<p>До ${pfFmt(FlightScore.max)} очков за тему и ${pfFmt(FlightScore.max * ids.length)} за карту. Здесь собраны лучшие результаты. Нажми на карту, чтобы увидеть темы.${Object.values(route.pairs).some(f=>f.best&&!f.bestScore)?' Звёзды за старые победы сохранены. Очки считаются с обновления.':''}</p></div>`;
 }
 function pfStatTile(icon, c, lbl, val) { return `<div class="pf-st" style="--c:${c}"><span><i class="fa-solid ${icon}"></i>${lbl}</span><b>${val}</b></div>`; }
+function pfSkillOffer(s,coins){
+    const rank=skRank(s.k);
+    if(rank>=PF_SK_MAX)return {s,rank,group:2};
+    const price=pfSkCost(s,rank),level=PG.lvl<price.level?price.level:0;
+    const points=price.pts-PG.pts,money=price.coins-coins;
+    const needs=[];
+    if(points>0)needs.push(points+' '+ruPlural(points,['очко','очка','очков']));
+    if(money>0)needs.push(money+' '+ruPlural(money,['монета','монеты','монет']));
+    return {s,rank,price,level,needs,group:level||needs.length?1:0};
+}
 function pfSkillValue(s,rank){
     switch(s.k){
         case 'shield':return skDecimal(ADMIN_CFG.shieldSec+rank/2)+' с защиты';
@@ -863,20 +873,28 @@ function pfRenderPane() {
             const coins=move.back?' Возврат за покупки — '+pfFmt(move.back)+' '+ruPlural(move.back,['монета','монеты','монет'])+'.':'';
             h+='<div class="sk-transfer"><b>Перенос навыков</b><span>'+ranks+'Очки после переноса — '+pfFmt(move.points)+'.'+coins+'</span></div>';
         }
-        h += `<div class="sk-grid">` + PF_SK.map(s => {
-            const r = skRank(s.k), max = r >= PF_SK_MAX;
+        const offers = PF_SK.map(s=>pfSkillOffer(s,c)).sort((a,b)=>a.group-b.group);
+        h += `<div class="sk-grid">` + offers.map(({s,rank:r,group,price,level,needs}) => {
+            const max = group===2;
             // кольцо из 10 делений вокруг значка: изученные ступени горят цветом навыка
             const R = 29, C = 2 * Math.PI * R, seg = C / PF_SK_MAX, gap = 5;
             const arcs = Array.from({ length: PF_SK_MAX }, (_, i) => `<circle cx="33" cy="33" r="${R}" fill="none" stroke="${i < r ? s.col : 'rgba(255,255,255,.13)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(seg - gap).toFixed(2)} ${(C - seg + gap).toFixed(2)}" transform="rotate(${-90 + i * 360 / PF_SK_MAX + gap / C * 180} 33 33)"${i < r ? ` style="filter:drop-shadow(0 0 3px ${s.col})"` : ''}/>`).join('');
             let btn, levelHint = '';
             if (max) btn = `<div class="sk-b done"><i class="fa-solid fa-crown"></i>МАКСИМУМ</div>`;
             else {
-                const k = pfSkCost(s, r);
-                levelHint = PG.lvl < k.level ? `<div class="sk-level"><i class="fa-solid fa-lock"></i> С ${k.level}‑го уровня совы</div>` : '';
-                const cost = `<span class="c"><i class="fa-solid fa-graduation-cap"></i>${k.pts}</span><span class="c"><i class="fa-solid fa-coins"></i>${k.coins}</span>`;
-                if (PG.lvl < k.level || PG.pts < k.pts || c < k.coins) btn = `<div class="sk-b no">${levelHint ? '' : '<i class="fa-solid fa-lock"></i>'}${cost}</div>`;
-                else if (pfSure === s.k) btn = `<button type="button" class="sk-b sure" data-pf="sk:${s.k}">ИЗУЧИТЬ?</button>`;
-                else btn = `<button type="button" class="sk-b" data-pf="sk:${s.k}"><i class="fa-solid fa-arrow-up"></i>${cost}</button>`;
+                const {pts,coins}=price;
+                const label=pts+' '+ruPlural(pts,['очко','очка','очков'])+' обучения, '+coins+' '+ruPlural(coins,['монета','монеты','монет']);
+                const cost=`<span class="c"><i class="fa-solid fa-graduation-cap"></i>${pts}</span><span class="c"><i class="fa-solid fa-coins"></i>${coins}</span>`;
+                if(group===1){
+                    const reasons=[];
+                    if(level)reasons.push('С '+level+'‑го уровня совы');
+                    if(needs.length)reasons.push('Ещё '+needs.join(' и '));
+                    levelHint=`<div class="sk-level">${reasons.map(text=>'<span>'+text+'</span>').join('')}</div>`;
+                    btn=`<div class="sk-b no" role="img" aria-label="Цена — ${label}"><i class="fa-solid fa-lock"></i>${cost}</div>`;
+                }else{
+                    const sure=pfSure===s.k;
+                    btn=`<button type="button" class="sk-b${sure?' sure':''}" data-pf="sk:${s.k}" aria-label="${sure?'Подтвердить':'Изучить'} «${s.name}», ${label}">${sure?'Изучить?':'<i class="fa-solid fa-arrow-up"></i>'}${cost}</button>`;
+                }
             }
             const fx = `<div class="sk-value">Сейчас<b>${pfSkillValue(s,r)}</b></div>`
                 + (max ? '' : `<div class="sk-value next">После улучшения<b>${pfSkillValue(s,r+1)}</b></div>`);
@@ -957,8 +975,26 @@ function pfSkTap(k) {
     const s = PF_SK.find(x => x.k === k); if(!s||BuboStorage.stopped||tutorialSession)return;
     const r = skRank(k); if (r >= PF_SK_MAX) return;
     const kc = pfSkCost(s, r), np = kc.pts, nc = kc.coins;
-    if (PG.lvl < kc.level || PG.pts < np || coinsGet() < nc) { pfRenderPane(); return; }
-    if (pfSure !== k) { pfSure = k; clearTimeout(pfSureT); pfSureT = setTimeout(() => { pfSure = null; if (pfTab === 'skills') pfRenderPane(); }, 3000); pfRenderPane(); pfFeedback(); return; }
+    const refresh=(hero=false)=>{
+        const was=document.activeElement,focused=was?.dataset.pf==='sk:'+k;
+        const keyboard=focused&&was.matches(':focus-visible');
+        if(hero)pfRenderHero();
+        pfRenderPane();
+        const card=pfRoot.querySelector(`.sk-t[data-sk="${k}"]`);
+        if(focused)card?.querySelector('button.sk-b:not([disabled])')?.focus({preventScroll:!keyboard});
+        if(focused&&!card?.contains(document.activeElement))card?.querySelector('.sk-info')?.focus({preventScroll:!keyboard});
+        return card;
+    };
+    if (PG.lvl < kc.level || PG.pts < np || coinsGet() < nc) { refresh(); return; }
+    if (pfSure !== k) {
+        pfSure=k;clearTimeout(pfSureT);
+        pfSureT=setTimeout(()=>{
+            if(pfSure!==k)return;
+            pfSure=null;
+            if(pfTab==='skills'&&!pfRoot.classList.contains('hidden'))refresh();
+        },3000);
+        refresh();pfFeedback();return;
+    }
     pfSure = null; clearTimeout(pfSureT);
     if(BuboStorage.stopped||tutorialSession)return;
     const updated={...PG,pts:PG.pts-np,sk:{...PG.sk,[k]:r+1}};
@@ -975,8 +1011,8 @@ function pfSkTap(k) {
     medals.sync();
     shopSyncBtn();
     pfFeedback(true);
-    pfRenderHero(); pfRenderPane(); pfPlateSync();
-    const card = document.querySelector(`#pfPane .sk-t[data-sk="${k}"]`); if (card) card.classList.add('up');
+    refresh(true)?.classList.add('up');
+    pfPlateSync();
     pfToast(document.getElementById('pfWin'), `${s.name} · ступень ${r + 1}`);
 }
 function pfToast(win, msg, kind) {

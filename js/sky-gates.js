@@ -215,69 +215,100 @@ window.SkyGates=(()=>{
         arrows(g,t,p,lightSource.edge,lightSource.star);
     }
 
-    // Парк будущего. Разомкнутый контур и световые частицы над магнитным диском.
-    const emitter=new Path2D('M-42 -3Q-47 -2 -39 7L-29 12Q0 21 29 12L39 7Q47 -2 42 -3Z');
+    // Парк будущего. Из световой щели над турбиной поднимается двухцветный поток.
     function park(g,t,p,q){
-        const alpha=g.globalAlpha,h=194+p*229,cy=-h/2-2;
+        const alpha=g.globalAlpha,h=231+p*244;
         const pulse=.5+.5*sin(t*4);
         const pink='#ff84e9',ice='#80fdff';
-        haze(g,0,cy,81,.83*h,'#467cff76');
-        oval(g,0,cy,48,.5*h,linear(g,-46,cy,46,cy,'#2478ae93','#1a1543be','#692b9ab2'));
-        haze(g,0,-34,42,113,'#5dffff6b');
-        // Мелкие квадраты движутся вверх по параллельным дорожкам.
-        for(let i=0;i<18+28*q;i++){
-            const u=frac(rand(i+100)+t*(.33+.36*rand(i+190))+.5*p);
-            const x=(rand(i+490)-.5)*79*Math.sqrt(4*u*(1-u)),y=-h*u;
-            const size=.7+rand(381+i)*2.1;
-            g.globalAlpha=alpha*sin(u*PI)*(.64+.3*sin(6*t+i));
-            g.fillStyle=i%3?ice:'#ffaff9';g.fillRect(x,y,size,size);
-            if(!(i%5)){g.globalAlpha*=.39;g.fillRect(x,y+size,size*.6,9+.022*h)}
+        routeGates.drawParkLift(g);
+        // Окно заменяет манометр между штатными габаритными огнями поршня.
+        g.fillStyle=linear(g,-32,37,32,89,'#a8b8da','#42456d','#272840','#636083');
+        g.beginPath();g.roundRect(-32,35.5,64,54,6);g.fill();
+        g.strokeStyle='#16142c';g.lineWidth=1.8;g.stroke();
+        g.fillStyle=linear(g,0,38,0,88,'#10112f','#201c46','#0b0e2b');
+        g.beginPath();g.roundRect(-29.5,37.5,59,50,5.5);g.fill();
+        g.strokeStyle='#191431';g.lineWidth=1.35;g.stroke();
+        // Гнутые лопасти под тёмным стеклом. Неподвижный блик и
+        // меняющийся в повороте цвет отделяют вращение от движения опоры.
+        g.save();g.translate(0,62.5);g.scale(.94,.94);
+        haze(g,0,0,33,36,'#514cf198');
+        const blade=linear(g,0,-24,0,-4,'#c3a9ff','#6576d2','#473f93');
+        const rotation=goalMotion.matches ? 0 : t*3.4+.68*p;
+        g.save();g.rotate(rotation);
+        for(let i=0;i<6;i++){
+            const light=.5+.5*sin(rotation+i*tau/6);
+            fillPath(g,parkVane,blade);
+            g.globalAlpha=alpha*light*.49;fillPath(g,parkVane,ice);g.globalAlpha=alpha;
+            stroke(g,parkVaneEdge,ice,1.35);
+            g.rotate(tau/6);
+        }
+        g.restore();
+        disk(g,0,0,6.6,'#161138');disk(g,0,0,4.7,'#4d83cb');
+        disk(g,0,0,3.2,'#d7ffff');glow(g,0,0,14,'#5eeffd99');
+        haze(g,-15,-21,23,13,'#6adbff37');
+        haze(g,16,19,21,17,'#ff7ac83f');
+        g.restore();
+
+        // Свет из прорези турбины. Дорожки вертикальны, без контура
+        // вокруг совы. На взлёте растёт только высота и скорость потока.
+        const beam=linear(g,0,-h,0,-3,'#488ffa00','#77aaff30','#51cbff79','#77efffb9','#c9ffffeb');
+        const strands=q>.4?9:5;
+        g.fillStyle=beam;
+        g.globalAlpha=alpha/strands;
+        for(let i=0;i<strands;i++){
+            const w=9+29*i/(strands-1);
+            g.fillRect(-w,-h,2*w,h-3);
         }
         g.globalAlpha=alpha;
-        const rim=linear(g,-48,cy,48,cy,ice,'#b3baff',pink);
-        function arc(rx,ry,a,b,width,color){
-            g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.ellipse(0,cy,rx,ry,0,a,b);g.stroke();
+        haze(g,-21,-h*.31,33,h*.59,'#27ceff58');
+        haze(g,22,-h*.29,34,h*.57,'#db7dff5e');
+        haze(g,0,-36,47,85,'#73f9ff5b');
+        // У нитей светлый верхний конец и короткий исчезающий след.
+        for(let i=0;i<10+8*q;i++){
+            const u=frac(rand(i+247)+t*(.68+.26*rand(i+324))+.71*p);
+            const x=(rand(i+142)-.5)*67,y=-5-u*h;
+            const len=12+rand(417+i)*28;
+            const ink=i%4?ice:'#efbcff';
+            g.globalAlpha=alpha*smooth(0,.1,u)*(1-u*u)*.85;
+            g.fillStyle=linear(g,0,y,0,y+len,ink,ink+'72',ink+'00');
+            g.fillRect(x-1,y,1.8,min(-y-3,len));
+            g.fillStyle='#edffff';g.fillRect(x-1,y,1.8,2.4);
         }
-        const radius=h*.5;
-        arc(48,radius,0,tau,10,'#7cbaff20');
-        arc(48,radius,0,tau,4,'#47a3f066');
-        arc(48,radius,0,tau,1.7,rim);
-        for(let j=0;j<4;j++){
-            const a=t*1.03+j*PI/2,color=j%2?pink:ice;
-            const b=a+1.10;
-            arc(54,radius+6,a,b,4.7,'#171839da');
-            arc(54,radius+6,a,b,2,color);
-            arc(54,radius+6,b-.18,b,2.4,'#ffecff');
-            const x=54*cos(b),y=cy+(radius+6)*sin(b);
-            glow(g,x,y,10,color+'ba');disk(g,x,y,2.2,'#fff8ff');
-            arc(43,radius-7,-b*1.5+j*PI/4,-b*1.5+j*PI/4+.68,1.1,color+'bd');
+        for(let i=0;i<18+24*q;i++){
+            const u=frac(rand(i+100)+t*(.4+.36*rand(i+190))+.5*p);
+            const x=(rand(i+490)-.5)*74,y=-6-h*u;
+            const size=.7+rand(381+i)*2.1;
+            g.globalAlpha=alpha*sin(u*PI)*(.76+.23*sin(6*t+i));
+            g.fillStyle=i%3?ice:'#ffaff9';g.fillRect(x,y,size,size);
         }
-        const mask=linear(g,0,0,0,18,'#8fd4ff','#3a2a82','#1c104c','#201747');
-        fillPath(g,emitter,mask);stroke(g,emitter,'#100830',1.45);
-        oval(g,0,-2,43.2,6,linear(g,-42,0,42,0,ice,'#efffff',pink));
-        oval(g,0,-2,38,4,'#39275a');
-        oval(g,0,-1.7,30,2.2,'#90edff');
-        oval(g,0,12,16,1.25,ice);
-        haze(g,0,-1.5,50,12+6*pulse,'#82e9ff9f');
+        g.globalAlpha=alpha;
+        g.fillStyle=linear(g,-44,0,44,0,ice,'#ceffff',pink);
+        g.beginPath();g.roundRect(-44,-3,88,6,3);g.fill();
+        g.fillStyle='#edffff';g.fillRect(-37,-2,74,2.5);
+        haze(g,0,-3,59,15+6*pulse,'#82e9ffbb');
+        haze(g,0,-3,39,6,'#efffffda');
         arrows(g,t,p,'#3a266d','#eaffff');
     }
+    const parkVane=new Path2D('M-3 -5C-3 -14 2 -20 11 -21Q5 -25 -4 -23Q-11 -22 -11 -17Q-11 -9 -6 -3Z');
+    const parkVaneEdge=new Path2D('M-3 -6C-3 -13 2 -20 10 -21');
 
     // Север. Волна полярного света поднимается вдоль сложенного полотна.
     const iceStar=new Path2D('M-5 0H5M-2.5 -4.33L2.5 4.33M-2.5 4.33L2.5 -4.33M-4 -1.35L-2.65 0L-4 1.35M4 -1.35L2.65 0L4 1.35');
     function north(g,t,p,q){
-        const alpha=g.globalAlpha,h=221+335*p;
+        const alpha=g.globalAlpha,h=222+342*p;
+        const quiet=goalMotion.matches;
         const dt=t*1.34+.5*p;
-        const colors=['#68ffbf','#51e4fc','#c4a0ff'];
+        northCrag(g,t,p,q,quiet);
         haze(g,0,-h*.5,71,h*.64,'#14c8c75b');
-        // Слои вырастают из общего светлого основания. У каждого свой изгиб.
+        // Занавесы сходятся к жерлу. Тонкие прожилки движутся вверх вместе с воздухом.
         for(let j=2;j>=0;j--){
-            const edge=colors[j],a=dt+j*.76;
+            const edge=['#64ffcb','#59e5ff','#c4a0ff'][j],a=dt+j*.76;
             const n=20+floor(q*10);
             const body=new Path2D(),rim=new Path2D();
             function point(i,offset){
                 const u=i/n,curve=sin(PI*u);
-                const x=(17+j*4)*sin(2.4*PI*u-a)+sin(11*u+dt)*3+(-21+j*19)*(.4+.6*u);
-                const w=(13+23*curve)*(1+.4*cos(2.4*PI*u-a));
+                const x=(17+j*4)*sin(2.4*PI*u-a)*smooth(0,.35,u)+sin(11*u+dt)*3+(-21+j*19)*(.65+.35*u);
+                const w=(16+21*curve)*(1+.4*cos(2.4*PI*u-a));
                 return [x+offset*w,-h*u];
             }
             const side=j===0?1:-1;
@@ -286,9 +317,8 @@ window.SkyGates=(()=>{
             }
             for(let i=n;i>=0;i--)body.lineTo(...point(i,-side*.5));
             body.closePath();
-            const shine=linear(g,0,0,0,-h,edge+'00',edge+'60',edge+'4d',edge+'32',edge+'00');
-            fillPath(g,body,shine);
-            stroke(g,rim,linear(g,0,0,0,-h,edge+'00',edge+'b8',edge+'79',edge+'00'),1.8);
+            fillPath(g,body,linear(g,0,0,0,-h,edge+'74',edge+'65',edge+'4d',edge+'32',edge+'00'));
+            stroke(g,rim,linear(g,0,0,0,-h,edge+'73',edge+'b8',edge+'79',edge+'00'),1.8);
             g.save();g.clip(body);
             const count=9+floor(13*q);
             for(let i=0;i<count;i++){
@@ -300,10 +330,23 @@ window.SkyGates=(()=>{
             }
             g.restore();
         }
-        // Снежная пыль подхватывается от нижнего края.
-        for(let i=0;i<22+36*q;i++){
-            const u=frac(rand(i*4)+(.21+.21*rand(i+332))*t+p*.42);
-            const x=(rand(i*3+12)-.5)*(86+25*u)+sin(t*3+i+u*5)*6;
+        // Густой воздух у выходной щели и расходящиеся струйки над ней.
+        haze(g,0,-24,42,87,'#65ffe07a');
+        for(let i=0;i<6+6*q;i++){
+            const u=frac(rand(620+i)+t*(.86+.44*rand(656+i))+.49*p);
+            const x=(rand(734+i)-.5)*53;
+            g.globalAlpha=alpha*(1-u)*smooth(0,.16,u)*.77;
+            g.beginPath();
+            for(let j=0;j<4;j++){
+                const f=u+j*.05;
+                g.lineTo(x*(1+f*.42)+sin(f*5+t*3+i)*8*f,-f*h*.68);
+            }
+            g.lineWidth=.85+rand(402+i)*.87;
+            g.strokeStyle=i%2?'#bfffee':'#f3fcff';g.stroke();
+        }
+        for(let i=0;i<15+25*q;i++){
+            const u=frac(rand(i*4)+(.35+.39*rand(i+332))*t+p*.42);
+            const x=(rand(i*3+12)-.5)*(63+51*u)+sin(t*3+i+u*5)*6;
             const y=-u*h;
             g.globalAlpha=alpha*smooth(0,.1,u)*smooth(1,.74,u)*(.68+.31*sin(3*t+i));
             if(i%11===0){
@@ -313,24 +356,166 @@ window.SkyGates=(()=>{
             else disk(g,x,y,.6+1.18*rand(i+362),'#f1ffff');
         }
         g.globalAlpha=alpha;
-        haze(g,0,-12,58,27,'#58feebb0');
-        for(let j=0;j<3;j++){
-            const angle=sin(t*1.3+j*2)*.22;
-            haze(g,sin(dt+j)*6,-5+j*2,44-j*4,5+j*.7,['#b7ffe9','#83f7ff','#f4f9ff'][j]+'af',angle);
-        }
+        haze(g,0,-5,52,17,'#63ffecc9');
+        haze(g,0,-1,36,5,'#eeffffe8');
         arrows(g,t,p,'#125976','#efffff');
     }
 
+    // Ледяные пласты и лопасти остаются в местных координатах опоры.
+    const northCut={
+        pillar:new Path2D('M-42 9L-47 52L-42 84L-48 114L-43 165L-47 228L-42 268L-45 930H44L42 251L47 182L43 140L48 99L42 69L46 33L40 8L20 0L-26 0Z'),
+        left:new Path2D('M-49 14L-22 60L-30 129L-43 167L-35 232L-49 302Z M-31 228L-12 139L-5 121L-20 240L-36 327L-43 657Z'),
+        deep:new Path2D('M-47 75L-30 97L-32 157L-47 210L-37 147Z M-31 117L-11 71L-8 125L-17 153L-29 218Z M-6 164L19 128L6 189L-4 201L-18 280Z M7 189L34 168L21 226L4 268Z'),
+        right:new Path2D('M42 35L47 75L40 164L22 244L23 186L31 135L27 98Z M30 116L6 89L17 159Z M45 204L39 286L31 417L26 273Z'),
+        seam:new Path2D('M-45 166L-14 186L7 181L25 148L18 179L38 181L5 188L-5 210L-2 188L-15 191Z M-45 95L-25 79L-14 90L5 83L-19 107L-24 92L-39 102Z'),
+        crest:new Path2D('M-44 4L-35 -1L-14 -4L32 -2L42 5L39 15L17 9L4 15L-15 9L-28 15L-41 19Z'),
+        channel:new Path2D('M-32 1L-26 -2L-15 -3L13 -3L27 -2L32 1L25 4L9 5L-19 4Z'),
+        frost:new Path2D('M-36 14L-28 4L-20 8L-26 13L-31 22Z M27 5L36 8L34 23L24 13Z M14 13L5 9L-8 12L4 6Z'),
+        edge:new Path2D('M-29 3L-19 5L4 6L23 5L31 2'),
+        rotor:new Path2D('M-3.5 -4L-5 -13L-3 -21L4 -28L12 -25L15 -20L11 -16L3 -11L2.5 -4Z'),
+        dark:new Path2D('M-3.5 -4L-5 -13L-3 -21L4 -28L2 -16L-1 -12L2.5 -4Z'),
+        face:new Path2D('M4 -28L12 -25L15 -20L6 -19L2 -16Z'),
+        glint:new Path2D('M-3 -21L4 -28L12 -25M4 -28L2 -16'),
+        gem:new Path2D('M0 -7L6 -3L6 3L0 7L-6 3L-6 -3Z')
+    };
+    const northPrism=[
+        new Path2D('M0 0L-8 22L-10 46L-4 69L4 53L9 29L6 15Z'),
+        new Path2D('M0 0L-8 22L-10 46L-4 69L-2 24Z'),
+        new Path2D('M0 0L6 15L9 29L4 53L3 22Z'),
+        new Path2D('M0 0L-2 24L3 22Z'),
+        new Path2D('M0 0L6 15L9 29')
+    ];
+    function northCrag(g,t,p,q,quiet){
+        const c=northCut;
+        fillPath(g,c.pillar,linear(g,-44,0,45,0,'#2c4886','#3c63ae','#4698c1','#3677aa','#6adce0'));
+        stroke(g,c.pillar,'#184570',1.45);
+        g.save();g.clip(c.pillar);
+        fillPath(g,c.left,linear(g,0,32,0,268,'#7cdef3','#315d9c','#152859'));
+        fillPath(g,c.deep,'#1c367f88');
+        fillPath(g,c.right,linear(g,0,42,0,260,'#c7ffffbe','#76cadbbb','#32629d89'));
+        fillPath(g,c.seam,linear(g,-42,0,44,0,'#88ddff0f','#c6fffe5d','#dbfffd17'));
+        g.fillStyle=linear(g,0,76,0,295,'#16356a00','#152d5f55','#112752c4');
+        g.fillRect(-50,76,100,860);
+        g.restore();
+        // Лунные грани на правой стороне, холодная тень слева.
+        const prism=(x,y,w,h,tilt)=>{
+            g.save();g.translate(x,y);g.transform(w/20,0,tilt/69,h/69,0,0);
+            fillPath(g,northPrism[0],linear(g,0,0,0,69,'#d7fffc','#5ecfe6','#3166a45e'));
+            fillPath(g,northPrism[1],linear(g,0,0,0,69,'#78caea','#3465a9','#253a7968'));
+            fillPath(g,northPrism[2],linear(g,0,0,0,50,'#ffffff','#67daf3','#239bc85a'));
+            fillPath(g,northPrism[3],'#deffff8c');
+            stroke(g,northPrism[4],'#deffffc5',1.04);
+            g.restore();
+        };
+        fillPath(g,c.crest,linear(g,0,-1,0,18,'#ecffff','#74e6eb','#337ba4'));
+        prism(-42,-13,19,72,5);
+        prism(37,-19,23,76,2);
+        prism(-36,82,22,101,4);
+        prism(29,63,29,92,-2);
+        prism(1,85,38,86,-7);
+        prism(42,72,15,66,-2);
+        fillPath(g,c.frost,'#c1ffff74');
+        fillPath(g,c.channel,linear(g,0,-3,0,6,'#133b69','#1e83a5','#89feff'));
+        oval(g,0,.7,28,2.1,'#c7ffff');
+        stroke(g,c.edge,'#edffffbd',.94);
+        // Вращение в выемке ледяного массива. Блик привязан к свету, а не к лопасти.
+        g.save();g.translate(0,49);
+        disk(g,0,0,37,linear(g,-23,-33,22,36,'#2a5289','#498ebc','#adf9fa','#3f98c1'));
+        disk(g,0,0,34.4,linear(g,-17,-30,20,30,'#1a3964','#1d5986','#68ccea'));
+        disk(g,0,0,32,gradient(g.createRadialGradient(0,0,3,0,0,32),['#315d8a','#173960','#0b1c42']));
+        const turn=quiet?.38:t*3.86+p*.64;
+        const alpha=g.globalAlpha;
+        const blue=linear(g,0,-5,0,-28,'#224689','#3183be','#9cdff6');
+        const cold=linear(g,0,-5,0,-27,'#3975b7','#6ddbfb','#a5f2fb');
+        g.save();g.rotate(turn);
+        for(let i=0;i<5;i++){
+            const light=cos(turn+i*tau/5-.48);
+            fillPath(g,c.rotor,cold);
+            stroke(g,c.rotor,'#112d59',1);
+            fillPath(g,c.dark,blue);
+            fillPath(g,c.face,'#c8ffff');
+            g.globalAlpha=alpha*smooth(-.3,.93,light);
+            fillPath(g,c.rotor,'#ebffff4a');
+            fillPath(g,c.face,'#fff0c4');
+            g.globalAlpha=alpha;
+            stroke(g,c.glint,'#f3ffffcf',.96);
+            g.rotate(tau/5);
+        }
+        g.restore();
+        disk(g,0,0,8,'#143565');
+        fillPath(g,c.gem,linear(g,-3,-5,3,5,'#fffada','#93f6ff','#287db7'));
+        g.beginPath();g.moveTo(-6,-3);g.lineTo(0,0);g.lineTo(0,7);g.lineTo(-6,3);g.fillStyle='#387fba';g.fill();
+        g.beginPath();g.moveTo(-6,-3);g.lineTo(0,-7);g.lineTo(6,-3);g.lineTo(0,0);g.fillStyle='#f0ffff';g.fill();
+        g.beginPath();g.arc(0,0,35.6,.24,1.83);
+        g.strokeStyle=linear(g,-10,0,36,0,'#9bfcff15','#fff6cfab','#bafcff42');g.lineWidth=1.1;g.stroke();
+        haze(g,0,-33,37,14,'#5bfff755');
+        g.restore();
+        if(q>.1&&!quiet){
+            const pulse=.5+.5*cos(t*3.4);
+            star(g,35,3,1.1+2.6*pulse,'#ffffe7');
+            star(g,-37,83,1.1+2*(1-pulse),'#b2ffff');
+        }
+    }
+
+    // Источник света сидит на настоящем лесном спиле. Годичные кольца,
+    // грибы и мох рисуются вместе со стволом. Кэш общий с деревьями трассы.
+    function forestSpring(g,t,p,q){
+        const slow=goalMotion.matches,b=.5+.5*sin(t*3.1),flash=p*(2-p);
+        const pulse=slow ? .36 : .23+.23*b;
+        g.save();
+        g.translate(0,4);g.scale(1.25,1.15);
+        routeGates.drawForestSpring(g);
+        g.rotate(-.085);
+        g.scale(1,1.13);
+        const alpha=g.globalAlpha;
+        // Глубина дупла и тёплый обод спила остаются видны между импульсами.
+        oval(g,0,-1,28,8.85,'#693428');
+        oval(g,0,-1,26.8,8.23,'#ffe5a0');
+        oval(g,0,-.96,26.3,7.53,linear(g,0,-8,0,6,'#241225','#402222','#77502b','#d99747'));
+        oval(g,0,.2,24.5,6.27,linear(g,0,-6,0,6,'#192634','#18514c','#36ae67','#bcef68'));
+        haze(g,0,1.5,27,6.1,'#eafe76');
+        haze(g,0,1,18,3.8,'#ffffce');
+        g.globalAlpha=alpha*(.36+.56*pulse+.26*flash);
+        haze(g,0,-.5,48,18,'#8afb60');
+        haze(g,0,0,34,8,'#f9ff8e');
+        g.globalAlpha=alpha;
+        // Солнечная трещина у передней кромки, в том же месте, что на коре.
+        g.save();g.scale(1,1/1.13);g.rotate(.085);
+        g.translate(1,-15);
+        const flow=linear(g,-7,26,-8,70,'#fbff94','#ffe775','#dfb65570','#d8954200');
+        stroke(g,sap,flow,1.27);
+        g.restore();g.restore();
+        g.save();
+        g.globalAlpha*=.71+.28*flash;
+        // Вертикальные блики берут начало внутри дупла.
+        const h=65+135*flash;
+        const beam=linear(g,0,6,0,-h,'#ecff899f','#b5ff6547','#8add610b','#85ff5000');
+        g.beginPath();g.ellipse(0,4,34,7,-.078,0,Math.PI);
+        g.bezierCurveTo(-31,-22,-48,-h*.8,-53,-h);g.lineTo(56,-h);g.bezierCurveTo(32,-h*.55,27,-19,34,2);g.fillStyle=beam;g.fill();
+        for(let i=0;i<6+4*q;i++){
+            const start=rand(i+491),u=frac(t*(.36+.52*rand(i+633))+start+.45*p);
+            const sx=21*sin(2*PI*start+t*.79);
+            const x=sx*(1+.45*u)+4*sin(t*3+i*8)*u;
+            const y=4-u*(42+22*rand(i+101)+96*flash);
+            const r=.7+rand(197+i)*.76;
+            g.save();g.globalAlpha*=sin(u*PI)*.91;
+            glow(g,x,y,5*r,'#fff64fc1');disk(g,x,y,r,'#fffaaf');
+            g.restore();
+        }
+        g.restore();
+    }
+    const sap=new Path2D('M-6 26L-4 42L-11 53L-8 70');
     // Лес. Ближние жучки крупнее, дальние гаснут перед выходом на свет.
     const leaf=new Path2D('M0 0Q-8 -3 -12 -15Q-8 -14 -6 -15Q4 -12 0 0Z');
     const vein=new Path2D('M-9 -13Q-4 -9 0 0');
     function forest(g,t,p,q){
         const alpha=g.globalAlpha,h=211+293*p;
+        forestSpring(g,t,p,q);
         const ph=t*2.35+p*2;
         const fly=(u,j)=>{
             const a=tau*(u*1.52+j*.5)-ph;
-            const x=(24+23*sin(PI*u))*sin(a)+6*sin(u*6+ph);
-            return [x,-h*u+cos(a)*8,cos(a)];
+            const x=(18+27*sin(PI*u))*sin(a)+5*sin(u*6+ph)*smooth(0,.29,u);
+            return [x,3-h*u+cos(a)*(3+5*smooth(0,.18,u)),cos(a)];
         };
         haze(g,0,-h*.43,73,h*.64,'#51da7646');
         haze(g,0,-22,50,59,'#85ff414d');
@@ -381,22 +566,22 @@ window.SkyGates=(()=>{
         g.globalAlpha=alpha;
         // Кольцо мелких огоньков на месте начала спирали.
         for(let i=0;i<12;i++){
-            const a=i/12*tau+ph*.58,x=34*cos(a),y=7*sin(a)-6;
+            const a=i/12*tau+ph*.58,x=28*cos(a),y=5*sin(a)+1-.08*x;
             glow(g,x,y,7,'#c7fd5477');disk(g,x,y,1.08+.39*sin(a),'#fff4ad');
         }
         arrows(g,t,p,'#314829','#fffacd');
     }
 
     // Джунгли. Каменная колонна отсылает к древним воротам на маршруте.
-    const blockPath=new Path2D('M-46 0H44L50 5V34L44 39H-45L-50 34V4Z');
-    const stoneShade=new Path2D('M-50 4L-45 0H44L39 4L-42 6V34L-50 34Z');
-    const stoneEdge=new Path2D('M50 5L44 0L35 6L41 34L44 39L50 34Z');
-    const stoneBase=new Path2D('M-50 29L-20 33L38 32L50 28L50 34L44 39H-45L-50 34Z');
+    const blockPath=new Path2D('M-45 0H45L50 5V34L45 39H-45L-50 34V5Z');
+    const stoneShade=new Path2D('M-50 5L-45 0H45L50 5L44 5H-44V34H-50Z');
+    const stoneEdge=new Path2D('M50 5H44V34H50Z');
+    const stoneBase=new Path2D('M-50 34H50L45 39H-45Z');
     const crack=new Path2D('M-33 0L-26 8L-30 17L-23 23M-30 17L-39 17');
     function block(g,y,w,h,detail){
         g.save();g.translate(0,y);g.scale(w/100,h/39);
         const rock=linear(g,-50,0,50,0,'#1b3145','#335b5f','#396569','#5d897f','#698e79');
-        fillPath(g,blockPath,rock);fillPath(g,stoneShade,'#a5e0bb4f');
+        fillPath(g,blockPath,rock);fillPath(g,stoneShade,'#a5e0bb3d');
         fillPath(g,stoneEdge,'#cff59d41');fillPath(g,stoneBase,'#0b202a80');
         stroke(g,blockPath,'#0a1a2c',1.7);
         if(detail){
@@ -433,10 +618,40 @@ window.SkyGates=(()=>{
     const shrine=new Path2D('M-18 0L0 -19L18 0L0 19Z');
     const heart=new Path2D('M-11 0L0 -12L11 0L0 12Z');
     const heartGlint=new Path2D('M-10 0L0 -11L-3 1L0 11Z');
+    // В каменной розетке вращаются только вырезанные лопасти.
+    // Алмаз и золотая оправа сохраняют положение знака на колонне.
+    const jadeVane=new Path2D('M-3 -5Q-4 -14 6 -23L-3 -24L-10 -21L-13 -16L-10 -8L-5 -3Z');
+    const jadeRidge=new Path2D('M-10 -20L-3 -23L4 -22L-2 -18L-10 -15Z');
+    const jadeFace=new Path2D('M-3 -6L-7 -13L-3 -17L4 -22Q-3 -12 -3 -6Z');
+    function jadeWheel(g,t,p){
+        g.save();g.translate(0,49);
+        const gold=linear(g,-21,-19,20,20,'#a16a38','#fff4b1','#c78d36','#ffe5a7');
+        disk(g,0,0,31.9,'#0b202e');
+        disk(g,0,0,30.2,gold);
+        disk(g,0,0,28.2,linear(g,0,-24,0,28,'#0e1e2b','#17444a','#38967b'));
+        disk(g,0,0,26.8,linear(g,0,-25,0,26,'#081622','#062c35','#10363c'));
+        const spin=goalMotion.matches ? 0 : t*3.47+.92*p;
+        const rock=linear(g,-13,-20,-2,-4,'#accba2','#61a68d','#337267','#1e4c50');
+        for(let i=0;i<5;i++){
+            const angle=spin+tau*i/5;
+            g.save();g.rotate(angle);
+            fillPath(g,jadeVane,rock);stroke(g,jadeVane,'#0b292f',1.25);
+            fillPath(g,jadeRidge,'#dcf7b7');fillPath(g,jadeFace,'#a7f1be');
+            g.globalAlpha*=.28*(.5+.5*cos(angle+.4));
+            fillPath(g,jadeVane,'#c7ffb2');
+            g.restore();
+        }
+        glow(g,0,0,27,'#20ffac5a');disk(g,0,0,9,'#133b39');
+        g.scale(.56,.56);
+        fillPath(g,shrine,gold);stroke(g,shrine,'#0b262c',2);
+        fillPath(g,heart,linear(g,0,-11,0,12,'#ccff9f','#00dca3','#00544c'));stroke(g,heart,'#18352e',1.5);
+        fillPath(g,heartGlint,'#edffdb9c');star(g,-2,-4,3.8,'#fdffe5');
+        g.restore();
+    }
     function jungle(g,t,p,q){
         const alpha=g.globalAlpha,h=212+326*p;
         // Каменные швы без резких концов. Рельеф подсвечивается снизу вверх.
-        for(let y=74,j=0;y<900;y+=61,j++){
+        for(let y=91,j=0;y<900;y+=61,j++){
             block(g,y,74,62,true);
             if(y>398)continue;
             g.save();g.translate(0,y+29);
@@ -453,22 +668,17 @@ window.SkyGates=(()=>{
             stroke(g,curls,'#0a182b',6);stroke(g,curls,'#13634d',4);stroke(g,curls,'#6ebc6d',1);
             plumes(g,25,87,-.57,.82);plumes(g,-26,39,1.04,.64);g.restore();
         }
-        block(g,58,98,22,false);block(g,15,91,46,false);block(g,0,105,17,false);
-        g.save();g.translate(0,38);
-        const gold=linear(g,-18,0,18,0,'#8e5c25','#ffeaa4','#b68038');
-        for(const x of [-29,29]){
-            g.save();g.translate(x,0);g.scale(.75,.75);stroke(g,sigils[1],'#192633',6);stroke(g,sigils[1],gold,2.7);g.restore();
+        block(g,80,98,16,false);block(g,13,91,70,false);block(g,0,105,17,false);
+        for(const x of [-36,36]){
+            g.save();g.translate(x,29);g.scale(.49,.49);
+            stroke(g,sigils[1],'#192633',6);stroke(g,sigils[1],'#e6c374',2.7);g.restore();
         }
-        fillPath(g,shrine,gold);stroke(g,shrine,'#0b262c',2);
-        fillPath(g,heart,linear(g,0,-11,0,12,'#ccff9f','#00dca3','#00544c'));stroke(g,heart,'#18352e',1.5);
-        fillPath(g,heartGlint,'#edffdb9c');
-        glow(g,0,0,25,'#4cf8865e');star(g,-2,-4,3.8,'#fdffe5');
-        g.restore();
+        jadeWheel(g,t,p);
         for(let j=-2;j<=2;j++){
-            g.save();g.translate(j*16.5,68);g.scale(.59,.59);
+            g.save();g.translate(j*15,88);g.scale(.48,.48);
             stroke(g,sigils[0],'#17303a',5.6);stroke(g,sigils[0],'#e6c374',2.3);g.restore();
         }
-        plumes(g,34,72,-.27,1.17);plumes(g,-39,14,.34,.82);plumes(g,-31,125,.73,1.04);
+        plumes(g,44,81,-.56,.91);plumes(g,-34,125,.73,1.04);
         haze(g,0,-h*.32,61,h*.70,'#17f6a24f');
         haze(g,0,-1,61,24,'#89ff9288');
         oval(g,0,1.5,43,2.4,'#7ffac3');
@@ -497,8 +707,20 @@ window.SkyGates=(()=>{
     // Пустыня. Светлая песчаная воронка со скользящими по спирали крупинками.
     function desert(g,t,p,q){
         const alpha=g.globalAlpha,h=217+343*p,ph=4.4*t+2.6*p;
-        const axis=u=>sin(u*6.4+ph*.64)*(5+u*5);
+        desertTemple(g,t,p);
+        const axis=u=>sin(u*6.4+ph*.64)*9*u;
         const size=u=>18+18*u+11*sin(PI*u)+5*sin(u*8+ph*.42);
+        // Вертикальные струи соединяют солнечную турбину с песчаной спиралью.
+        haze(g,0,-23,38,86,'#ffb4386b');
+        haze(g,0,-4,45,24,'#fff291af');
+        for(let i=0;i<7;i++){
+            const k=frac(.61*i+t*(.81+.045*i)+p*.33);
+            const x=(i-3)*7.4,y=-k*66;
+            g.globalAlpha=alpha*(1-k);
+            g.fillStyle=linear(g,0,y,0,y-11-18*k,'#ffdd7600','#fff3b3','#fff9bd');
+            g.fillRect(x,y-11-18*k,1.35,11+18*k);
+        }
+        g.globalAlpha=alpha;
         // Пыль у основания постепенно растворяется кверху.
         haze(g,0,-12,56,36,'#ffb03a69');
         // Мягкие слои с разными краями сохраняют воздушность и при разгоне.
@@ -546,10 +768,105 @@ window.SkyGates=(()=>{
         g.globalAlpha=alpha;
         for(let i=0;i<7;i++){
             const a=t*3+tau*i/7;
-            haze(g,23*cos(a),6*sin(a)-6,19,7.6,i%2?'#ffbf6a92':'#ffe49aa1',-.1);
+            haze(g,23*cos(a),4*sin(a)-6,19,7.6,i%2?'#ffbf6a92':'#ffe49aa1',-.1);
         }
         arrows(g,t,p,'#82441c','#fff7cc');
     }
+    // Крылатое солнце. Венец и золотые прожилки остаются на камне,
+    // вращаются только шесть изогнутых лопастей внутри розетки.
+    const desertSun={
+        stem:new Path2D('M-34 74H34L47 312V900H-47V312Z'),
+        shaft:new Path2D('M-13 91H13L16 312H-16Z'),
+        ankh:new Path2D('M0 133C-22 116 22 116 0 133V150M-9 133H9'),
+        carving:new Path2D('M-7 101H7M-7 106H7M-8 163H8M-8 168H8'),
+        fissure:new Path2D('M-35 5L-38 10L-35 11L-38 16M28 105L22 111L25 115M-29 147L-24 154L-28 160'),
+        cap:new Path2D('M-46 6H46V36L40 75L34 89H-34L-40 75L-46 36Z'),
+        rim:new Path2D('M-49 1H49L53 5V13L49 17H-49L-53 13V5Z'),
+        apron:new Path2D('M-46 14H46L42 20H-42Z'),
+        plume:new Path2D('M26 40L30 28L46 21L44 43L36 65L27 68Z'),
+        reed:new Path2D('M33 36L42 27Q41 44 34 56Z'),
+        blade:new Path2D('M-4 -5C-3 -13 1 -21 8 -25Q15 -23 20 -16L18 -13Q7 -14 3 -5Z'),
+        bevel:new Path2D('M-4 -5C-3 -13 1 -21 8 -25L10 -22Q3 -18 0 -7Z'),
+        facet:new Path2D('M0 -7Q7 -17 18 -16L20 -16L18 -13Q7 -14 3 -5Z')
+    };
+    function desertTemple(g,t,p){
+        const s=desertSun,ink='#2b1732';
+        const rock=linear(g,-44,0,44,0,'#512942','#8b4346','#cc7850','#a9513d','#ea9956');
+        const gold=linear(g,-45,0,45,0,'#bb5d28','#ffd478','#b46333','#f09d39','#fff6af');
+        const blue=linear(g,-22,0,24,0,'#153047','#307377','#14324f');
+        const shape=(path,paint,border=1.65)=>{
+            fillPath(g,path,paint);
+            if(border)stroke(g,path,ink,border);
+        };
+        // Длинное основание остаётся за нижним краем на всех размерах.
+        shape(s.stem,rock,2.4);
+        g.save();g.clip(s.stem);
+        for(let y=105;y<350;y+=42){
+            g.fillStyle='#55243d9e';g.fillRect(-48,y,96,1.8);
+            g.fillStyle='#ffcb7c77';g.fillRect(-48,y+1.8,96,1.1);
+        }
+        for(const side of [-1,1]){
+            g.save();g.scale(side,1);g.rotate(-.05);
+            g.fillStyle='#55213980';g.fillRect(22,87,5,280);
+            g.fillStyle='#ffcf8299';g.fillRect(26,87,1.6,280);
+            g.restore();
+        }
+        shape(s.shaft,blue);
+        stroke(g,s.shaft,'#f1ae5e',1.2);
+        stroke(g,s.ankh,ink,5);stroke(g,s.ankh,'#ffd583',2.6);
+        stroke(g,s.carving,'#ffb968',1.45);
+        g.fillStyle=linear(g,0,92,0,266,'#23122c00','#2612334d','#1b0e2d9e');
+        g.fillRect(-48,90,96,810);
+        g.restore();
+        shape(s.cap,rock,2.25);
+        g.fillStyle=gold;g.fillRect(-36,83,72,5);
+        g.fillStyle=ink;g.fillRect(-36,88,72,2);
+        g.fillStyle='#ffd377';g.fillRect(-36,83,72,1.4);
+        for(const side of [-1,1]){
+            g.save();g.scale(side,1);
+            shape(s.plume,gold);
+            shape(s.reed,linear(g,34,32,34,57,'#87f0d7','#27868f','#12364e'),1.3);
+            g.restore();
+        }
+        // Тёмная утопленная полость отделяет силуэт каждой лопасти от венца.
+        g.save();g.translate(0,51);
+        disk(g,0,1.6,35,ink);
+        disk(g,0,0,34,linear(g,-25,19,24,-22,'#ac5327','#ffe697','#bf6228','#ffe094','#fff2ab'));
+        disk(g,0,0,30.5,ink);
+        disk(g,0,0,29,'#298995');
+        disk(g,0,0,27.5,linear(g,0,-28,0,28,'#110e2a','#203855','#15364d'));
+        const spin=goalMotion.matches ? 0 : 3.58*t+.73*p;
+        // Свет падает сверху справа и скользит по вырезанным в песчанике граням.
+        g.save();g.rotate(spin);
+        for(let j=0;j<6;j++){
+            const a=.81-spin-j*tau/6,dx=29*sin(a),dy=-29*cos(a);
+            shape(s.blade,linear(g,-dx,-dy,dx,dy,'#a24a28','#fea233','#ffdc7e','#fff3b0'),1.3);
+            fillPath(g,s.bevel,'#fff6b8bf');fillPath(g,s.facet,'#a14926c4');
+            g.rotate(tau/6);
+        }
+        g.restore();
+        disk(g,0,0,9.3,ink);disk(g,0,0,7.9,'#ffbf57');
+        disk(g,0,0,6.35,linear(g,0,-5,0,7,'#fff4aa','#ffac30','#ee551f'));
+        glow(g,0,0,14,'#ff9b2e84');oval(g,1,-2.5,3.8,1.8,'#fff6bd',.24);
+        g.restore();
+        // Ветер начинается у светящейся щели над каменным карнизом.
+        shape(s.apron,gold);
+        shape(s.rim,rock,2.1);
+        g.fillStyle=gold;g.fillRect(-50,4,100,3);
+        g.fillStyle='#ffdf98';g.fillRect(-48,2,96,1.7);
+        g.fillStyle='#612c3c99';g.fillRect(-48,13,96,2);
+        stroke(g,s.fissure,'#57273b94',1.15);
+        for(let j=0;j<52;j++){
+            const x=j<27?90*rand(420+j)-45:(j%2?1:-1)*(16+17*rand(420+j));
+            const y=j<27?7+6*rand(490+j):92+89*rand(490+j);
+            g.fillStyle=j%3?'#3e18396b':'#ffd6879c';g.fillRect(x,y,.76+1.91*rand(400+j),1.2);
+        }
+        g.fillStyle='#491d34';g.fillRect(-37,-1,74,4);
+        g.fillStyle='#fff4ae';g.fillRect(-34,-1,68,2.8);
+        haze(g,0,0,49,10,'#ffbb3dcc');
+        star(g,43,4,3.3,'#fff3b7');
+    }
+
     const gates=[city,park,north,forest,jungle,desert];
     function draw(g,t,x,y,power,city,quality=1){
         const q=typeof quality==='number' ? clamp(quality) : quality==='low' ? 0 : quality==='medium' ? .5 : 1;

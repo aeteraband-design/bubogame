@@ -160,7 +160,7 @@ function renderFigureGoals(source='info') {
         const {count,size,target}=info;
         if(!count&&!size){
             if(!s?.asked)d.querySelector('.goal-answer-tail').textContent='';
-            guide.innerHTML='<span class="goal-notice"><i class="fa-solid fa-book-open"></i>Все вопросы сыграны'+(s?.asked?'<br>В пути нужно 70% верных ответов':'')+'</span>';
+            guide.innerHTML='<span class="goal-notice"><i class="fa-solid fa-book-open"></i>'+FlightQuestions.emptyTitle(topic.id)+(s?.asked?'<br>В пути нужно 70% верных ответов':'')+'</span>';
         }else if(count<=FlightQuestions.plan().length+1||s?.blitz){
             const need=s?.asked||!info.finalOnly;
             if(size===1&&!need)d.querySelector('.goal-answer-tail').textContent=' и верный ответ';

@@ -91,6 +91,7 @@ const AudioFX = {
     ctx: null,
     musicGain: null,
     sfxGain: null,
+    _keepAliveGain: null,
     isMusicMuted: false,
     isSfxMuted: false,
     musicVolume: 0.38,
@@ -219,7 +220,9 @@ const AudioFX = {
                     // из-за этого начало звука иногда обрезалось и слышались щелчки
                     try {
                         const kaSrc = this.ctx.createOscillator(); kaSrc.type = 'sine'; kaSrc.frequency.value = 18;   // ниже порога слышимости — без шипения
-                        const kaGain = this.ctx.createGain(); kaGain.gain.value = 0.0005;
+                        const kaGain = this._keepAliveGain = this.ctx.createGain();
+                        kaGain.gain.value = 0;
+                        this._syncKeepAlive();
                         kaSrc.connect(kaGain); kaGain.connect(this.fadeGain); kaSrc.start();
                         setTimeout(() => { try { this._ensureWindBuf(); } catch (e) {} }, 700);   // общий шум для «ветра» готовим заранее, а не в момент подбора
                     } catch (e) {}
@@ -321,8 +324,20 @@ const AudioFX = {
         }
     },
 
+    // Служебный тон идёт мимо каналов музыки и эффектов. Оба выключены — убираем и его.
+    _syncKeepAlive() {
+        if (!this._keepAliveGain) return;
+        const enabled = (!this.isMusicMuted && this.musicVolume > 0) || (!this.isSfxMuted && this.sfxVolume > 0);
+        const gain = this._keepAliveGain.gain, now = this.ctx.currentTime;
+        const current = gain.value;
+        gain.cancelScheduledValues(now);
+        gain.setValueAtTime(current, now);
+        gain.linearRampToValueAtTime(enabled ? 0.0005 : 0, now + 0.02);
+    },
+
     setMuted(muted) {
         this.isMusicMuted = muted;
+        this._syncKeepAlive();
         if (this.musicGain && this.ctx) {
             // плавно и заметно: затихает и набирает громкость за 1,2 с (без резкого обрыва); новые ноты продолжают звучать, пока громкость не упала почти до нуля
             const now = this.ctx.currentTime, g = this.musicGain.gain;
@@ -336,6 +351,7 @@ const AudioFX = {
 
     setMusicVolume(vol) {
         this.musicVolume = Math.max(0, Math.min(1, vol));
+        this._syncKeepAlive();
         if (this.musicGain && this.ctx && !this.isMusicMuted) {
             const now = this.ctx.currentTime;
             this.musicGain.gain.cancelScheduledValues(now);
@@ -346,6 +362,7 @@ const AudioFX = {
     setSfxVolume(vol) {
         this.sfxVolume = Math.max(0, Math.min(1, vol));
         this.isSfxMuted = (this.sfxVolume === 0);
+        this._syncKeepAlive();
         if (this.sfxGain && this.ctx) {
             const now = this.ctx.currentTime;
             this.sfxGain.gain.cancelScheduledValues(now);
@@ -726,6 +743,28 @@ const AudioFX = {
         if (t - this._lastCoin < .085) return;
         this._lastCoin = t;
         this._toneSweep(t,.12,988,1318.51,3300,2200,.086,'sine',.004);
+    },
+    // События озера идут через общую громкость эффектов. Оба взмаха
+    // клюва вызываются отдельно из сцены, чтобы не звучать после паузы.
+    playLake(kind) {
+        if(this.ctx?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
+            !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||SkyFlight.current())return;
+        const t=this.ctx.currentTime;
+        if(kind==='duck'||kind==='reply'){
+            const f=kind==='duck'?342:308;
+            this._toneSweep(t,.21,f,f*.63,1850,640,.017,'sawtooth',.16);
+            this._toneSweep(t,.19,f*2.08,f*1.23,1600,770,.013,'triangle',.17);
+            this._noiseBand(t,.19,1540,670,3,.029,.09);
+        }else if(kind==='owl'){
+            for(const [delay,hz,duration] of [[0,342,.48],[.64,285,.96]]){
+                this._toneSweep(t+delay,duration,hz,hz*.84,870,420,.025,'sine',.22);
+                this._toneSweep(t+delay,duration,hz*2,hz*1.68,980,550,.004,'sine',.18);
+                this._noiseBand(t+delay,duration,550,370,2,.009,.19);
+            }
+        }else if(kind==='splash'){
+            this._noiseBand(t,.31,1950,510,1.1,.04,.035);
+            for(let i=0;i<4;i++)this._toneSweep(t+i*.041,.085,350+i*160,690+i*200,2100,1400,.014-i*.002,'sine',.08);
+        }
     },
     playFrost(kind,hit=0) {
         if(this.ctx?.state!=='running'||this.isSfxMuted||this.sfxVolume===0)return;
@@ -1634,10 +1673,10 @@ const AudioFX = {
         } catch(e) {}
     },
     // Короткий стеклянный удар с быстро затухающим верхним обертоном.
-    playCrystalChime(shard = -1) {
+    playCrystalChime(shard = -1, after = 0) {
         const ctx=this.ctx;
         if (ctx?.state!=='running' || this.isSfxMuted) return;
-        const t=ctx.currentTime;
+        const t=ctx.currentTime+after;
         const bell=(delay,hz,level,life)=>{
             const osc=ctx.createOscillator(), gain=ctx.createGain(), start=t+delay;
             osc.frequency.value=hz;

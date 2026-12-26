@@ -42,6 +42,41 @@ const NorthShots = (() => {
         if(extra)spawnFlyingArrivalFX(owl.x,owl.y,extra.target,extra.text,extra.color,extra.icon,pair);
     }
 
+    // Учитываем кромку льда только на переднем плане. Диски повторяют
+    // донышко, корпус, горлышко и пробку во вращающейся бутылке.
+    const glassAreas=[[9,6.3],[2,6.6],[-5,3.7],[-11.7,3.6]];
+    function bottleOnIce(b,dt,speed){
+        const span=b.frames??frames;
+        if(!pipes.length||b.age<.29*span)return false;
+        const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
+        // В этом такте трубы уже сдвинулись. Проверяем путь относительно них
+        // с шагом не более одного кадра, включая просадки частоты.
+        const steps=Math.ceil(dt);
+        for(let i=1;i<=steps;i++){
+            const back=dt*(1-i/steps),u=(b.age-back)/span;
+            if(u<.29)continue;
+            const size=b.scale+(1-b.scale)*clamp(u/.92)**1.5;
+            const angle=b.angle+u*(b.dx<0?-4.8:4.8);
+            const sx=Math.sin(angle)*size,sy=Math.cos(angle)*size;
+            const x=b.x0+b.dx*u-speed*back,y=b.y0+b.dy*u+b.gravity*u*(u-1);
+            for(const p of pipes)for(const [offset,r] of glassAreas){
+                const cx=x-sx*offset,cy=y+sy*offset;
+                const hit=routeGates.iceContact(p,cx,cy,r*size,squeeze);
+                if(!hit)continue;
+                const d=r*size-hit.depth,px=cx-hit.nx*d,py=cy-hit.ny*d;
+                for(let j=0;j<8;j++){
+                    const a=Math.atan2(hit.ny,hit.nx)+(j-3.5)*.4;
+                    const dx=Math.cos(a),dy=Math.sin(a),v=1.15+j%3*.38;
+                    particles.push({kind:'glass',x:px+dx*4,y:py+dy*4,vx:dx*v-speed*.72,vy:dy*v-.8,
+                        grav:.11,angle:a,vAngle:j%2?.2:-.23,alpha:1,decay:1/22,color:j%2?'#73E2AD':'#DAFFF2'});
+                }
+                AudioFX.playFrost('crack');
+                return true;
+            }
+        }
+        return false;
+    }
+
     function tick(dt,speed=0){
         if(route.current!==2){reset();return;}
         if(!dt || flightHeld || routeEffects.locked() || deathFreeze>0)return;
@@ -57,6 +92,11 @@ const NorthShots = (() => {
         const u=b.age/(b.frames??frames);
         b.x=b.x0+b.dx*u;
         b.y=b.y0+b.dy*u+b.gravity*u*(u-1);
+        if(b.kind==='bottle'&&bottleOnIce(b,dt,speed)){
+            shot=null;
+            if(!b.resolved)b.onResult?.(false);
+            return;
+        }
         // До выхода на передний план касание совы на экране не считается попаданием.
         if(b.target){
             if(!b.resolved&&u>=.88&&u<=1.17&&NorthFrost.impact(b,speed,dt)){
@@ -93,6 +133,7 @@ const NorthShots = (() => {
         const water=Math.min(height*.83,hudBoundsCache?.bottom??height)-northLift();
         if(u>1 && b.y>=water && b.y0+b.dy<water && !gone){
             splash={x:b.x,y:water,age:0};
+            if(b.x>0&&b.x<width)AudioFX.playLake('splash');
             if(!b.resolved)b.onResult?.(false);
             shot=null;
         }else if(gone || u>2.5)shot=null;

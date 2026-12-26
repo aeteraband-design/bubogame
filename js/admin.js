@@ -219,11 +219,13 @@
                 <p class="adm-figure-error" role="alert" hidden>Не удалось открыть фигурки. Попробуй ещё раз.</p>
                 <p class="adm-map-error" role="alert" hidden>Не удалось сохранить доступ к картам. Попробуй ещё раз.</p>
             </div>
-                <div class="adm-stats" aria-live="polite"></div><div class="adm-actions">
+                <div class="adm-stats" aria-live="polite"></div><div class="adm-actions adm-awards">
                 <button data-g="coins"><i class="fa-solid fa-coins"></i>+1 000 монет</button>
                 <button data-g="lvl"><i class="fa-solid fa-star"></i>+1 уровень</button>
                 <button data-g="spin1"><i class="fa-solid fa-dice"></i>+1 вращение</button>
-                <button data-g="spin5"><i class="fa-solid fa-dice"></i>+5 вращений</button>
+                <button type="button" data-g="spin5" aria-label="Добавить 5 обычных вращений"><i class="fa-solid fa-dice"></i>+5 обычных</button>
+                <button type="button" data-g="gold5" aria-label="Добавить 5 золотых вращений"><i class="fa-solid fa-dice"></i>+5 золотых</button>
+                <p class="adm-spin-error" role="alert" hidden>Не удалось сохранить вращения.</p>
             </div>`;
         }
         h += rows.map(rowHtml).join('');
@@ -259,8 +261,12 @@
             figures.querySelector('span').textContent = figures.disabled ? 'Все фигурки открыты' : 'Открыть все фигурки';
             figures.querySelector('b').textContent = count + ' из ' + total;
         }
+        const plusFive=body.querySelector('[data-g=spin5]');
+        if(plusFive)plusFive.disabled=rouletteSpins>94;
+        const plusOne=body.querySelector('[data-g=spin1]');
+        if(plusOne)plusOne.disabled=rouletteSpins>=99;
         const stats = body.querySelector('.adm-stats');
-        if (stats) stats.innerHTML = [['Монеты', pfFmt(coinsGet())],['Уровень', PG.lvl],['Вращения',rouletteSpins]]
+        if (stats) stats.innerHTML = [['Монеты', pfFmt(coinsGet())],['Уровень', PG.lvl],['Обычные',rouletteSpins],['Золотые',goldCount()]]
             .map(([label,n]) => `<div><span>${label}</span><b>${n}</b></div>`).join('');
     }
     function refreshRow(k) {
@@ -371,7 +377,7 @@
         const ab = $('admAttBtn'); if (!ab) return;
         let fresh = false;
         try {
-            fresh = !previewAllFigures() && MapKeys.count()===1 && !route.keys.total && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !quizSeen().length && !Object.keys(route.journal).length && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !(typeof PG !== 'undefined' && PG.xp);
+            fresh = !previewAllFigures() && MapKeys.count()===1 && !route.keys.total && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !quizSeen().length && !Object.keys(route.journal).length && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !goldCount() && !(typeof PG !== 'undefined' && PG.xp);
         } catch (er) {}
         ab.disabled = fresh;
         ab.style.opacity = fresh ? '.4' : ''; ab.style.pointerEvents = fresh ? 'none' : ''; ab.style.filter = fresh ? 'saturate(.4)' : '';
@@ -396,10 +402,24 @@
             body.querySelector('.adm-figure-error').hidden = previewAllFigures();
         } else if (b.dataset.g === 'lvl') profAdminLevel();
         else if (b.dataset.g === 'coins') { coinsAdd(1000); pfPlateCoins(); }
-        else if (b.dataset.g === 'spin1' || b.dataset.g === 'spin5') {
-            rouletteSpins = Math.min(99, rouletteSpins + (b.dataset.g === 'spin5' ? 5 : 1));
+        else if (['spin1','spin5','gold5'].includes(b.dataset.g)) {
+            if(gameActive || tutorialSession || b.disabled || BuboStorage.stopped)return;
+            const g=route.gold, previous={stock:g.stock,waiting:g.waiting}, regular=rouletteSpins;
+            if (b.dataset.g==='gold5') {
+                // Сверх вместимости — в штатную очередь. Награды за карты и месячный учёт не трогаем.
+                const room=Math.max(0,Math.min(5,goldLimit()-g.stock));
+                g.stock+=room;
+                g.waiting=(g.waiting||0)+5-room;
+            } else {
+                const count=b.dataset.g==='spin5'?5:1;
+                if(rouletteSpins+count>99)return;
+                rouletteSpins+=count;
+            }
+            const saved=StorageManager.saveLocal();
+            if(!saved){rouletteSpins=regular;Object.assign(g,previous)}
+            else {StorageManager.saveRemote();updateMenuVisibility()}
+            body.querySelector('.adm-spin-error').hidden=saved;
             rwUpdateUI();
-            StorageManager.save();
         } else if (b.dataset.g === 'out') { try { BuboStorage.removeItem(AUTH); } catch (er) {} close(); return; }
         renderStats();
         admResetSync();

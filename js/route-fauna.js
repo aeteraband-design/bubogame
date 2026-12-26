@@ -255,11 +255,13 @@ const routeFauna = (() => {
     }
     function monkey(p,l,c,top,bottom,d,speed,dt) {
         if(!l.action||l.done||toss||d>274)return;
+        // При отмене замаха банан остаётся в лапе до ухода обезьянки.
         if(l.grumpy?skipStone(p,bottom-top):!needsHealing()){
+            if(!l.grumpy)l.keptBanana=true;
             l.done=true;l.wind=0;l.follow=0;return;
         }
         if(!l.aim){
-            if(d<206 && !l.grumpy){l.done=true;return;}
+            if(d<206 && !l.grumpy){l.done=true;l.keptBanana=true;return;}
             l.aim={elapsed:0, level:Math.round(flightIntensity())};
         }
         l.aim.elapsed+=dt;
@@ -271,11 +273,14 @@ const routeFauna = (() => {
         l.follow=smooth(l.aim.elapsed/12)*(1-smooth(release/4))*(1-l.wind);
         if(!late && (remaining>0 || l.aim.elapsed<23))return;
         l.done=true;l.wind=0;l.follow=1;
-        if(d<139 && !l.grumpy)return;
+        if(d<139 && !l.grumpy){l.keptBanana=true;return;}
         const pose=monkeyPose(l,routeClock+(p.artVariant||0)%3*1.41);
         const x=c+pose.x+pose.hx+pose.ox, y=top+pose.y+pose.hy+pose.oy;
         const frames=l.grumpy?Math.max(32,(d-117)/speed):(d-62)/speed;
-        if(x-owl.x<38 || frames<32)return;
+        if(x-owl.x<38 || frames<32){
+            if(!l.grumpy)l.keptBanana=true;
+            return;
+        }
         // Выбранная при броске точка не следует за совой. После неё снаряд летит дальше по дуге.
         const target=top+(bottom-top)*(l.grumpy?.27:.49);
         toss={l,x,y,angle:pose.angle,size:pose.size,x0:x,y0:y,dx:owl.x-x,dy:target-y,age:0,frames:l.grumpy?frames*(1.06-.064*l.aim.level):frames};

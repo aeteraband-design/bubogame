@@ -95,8 +95,8 @@ function showCityResult() {
     scroll.scrollTop=0;
     win.querySelector('#resultsSheet')?.remove();
     win.style.setProperty('--tone',flightColor(meta));
-    const count=(n,max)=>max?n+'<small>/'+max+'</small>':
-        '<small class="no-cards">Нет заданий</small>';
+    const count=(n,max,available=0)=>max?n+'<small>/'+max+'</small>':
+        '<small class="no-cards">'+(available?'Не открыты':'Нет заданий')+'</small>';
     const stat=(icon,n,label,ink)=>`<div class="earn" style="--ink:${ink}">
         <i class="fa-solid ${icon}" aria-hidden="true"></i><div><div class="kind">${label}</div><span class="amount">${n}</span></div></div>`;
     result.innerHTML=`
@@ -117,7 +117,7 @@ function showCityResult() {
           ${stat('fa-flag-checkered',count(completedRounds(f),ROUND_GOAL),'Туры','var(--pale)')}
           ${stat('fa-circle-question',count(f.question,FLIGHT_GOAL),'Знаки','var(--pale)')}
           ${stat('fa-circle-check',count(f.quiz.right,f.quiz.asked),'Верно в&nbsp;пути','#70efba')}
-          ${stat('fa-bolt',count(f.quiz.blitzRight,f.quiz.blitzAsked),'Верно в&nbsp;Блице','#cfabff')}
+          ${stat('fa-bolt',count(f.quiz.blitzRight,f.quiz.blitzAsked,f.quiz.blitz?.size),f.quiz.blitzAsked?'Верно в&nbsp;Блице':'Вопросы Блица','#cfabff')}
         </div>
         <div class="star-note" role="status"></div>
         ${coins||xp?`<div class="win-paid">Получено за полёт и ответы</div>
@@ -293,7 +293,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             <div class="star-conditions">
                 ${condition(total>=thresholds[2],stars===2 && total<thresholds[2] ? 'Ещё '+fmt(thresholds[2]-total)+' '+pointsLabel(thresholds[2]-total) : fmt(thresholds[2])+' очков')}
                 ${condition(mark.normal,f.quiz.asked?FlightQuestions.needed(f.quiz.asked)+' из '+f.quiz.asked+' в пути':mark.normal?'Нет вопросов в пути':'Нужны ответы в пути')}
-                ${condition(mark.blitz,f.quiz.blitzAsked&&f.quiz.blitz?f.quiz.blitz.target+' из '+f.quiz.blitz.size+' в Блице':mark.blitz?'Нет Блица':'Нужен Блиц')}
+                ${condition(mark.blitz,f.quiz.blitz?.size?f.quiz.blitz.target+' из '+f.quiz.blitz.size+' в Блице':mark.blitz?'Нет Блица':'Нужен Блиц')}
             </div>
         </div>
         <div class="sheet-scroll">

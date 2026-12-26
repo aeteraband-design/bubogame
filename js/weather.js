@@ -908,6 +908,26 @@ function stormDrawRain() {
 
 // ---------- мокрая сова: крошечные капли лежат прямо на контуре совы (как бусинки на трубах), медленно стекают вниз и срываются ----------
 // вызывается из owl.draw в координатах тела совы; контур — тот же, что у тела (OWL_BODY_PTS)
+// Локальные точки на оперении, ушках и клюве двигаются вместе с рисунком.
+// Без отдельного генератора частиц. Влажность нарастает и уходит вместе с совой.
+function rainBead(g,x,y,r,phase,dx=0,dy=0) {
+    const wet=STORM.wet;
+    if(!(wet>.025)||citySnow()||citySand()||tutorialSession||!gameActive)return;
+    const t=(datePalmMotion.matches?.46:(phase*.53)%1);
+    const slide=stormSmooth(.38,.93,t);
+    const k=stormSmooth(0,.3,t)*(1-stormSmooth(.87,1,t));
+    const a=wet*(.06+.88*k);
+    x+=dx*slide;y+=dy*slide;
+    r*=.66+.34*k;
+    g.save();
+    g.globalAlpha*=a;
+    g.beginPath();g.ellipse(x,y,r,r*1.14,0,0,Math.PI*2);
+    g.strokeStyle='#203C60C0';g.lineWidth=.54;g.stroke();
+    g.fillStyle='#87C6EBC6';g.fill();
+    g.beginPath();g.arc(x-.28*r,y-.38*r,.53*r,0,Math.PI*2);
+    g.fillStyle='#F4FFFF';g.fill();
+    g.restore();
+}
 function stormDrawOwlWet(g, o) {
     const wet = Math.max(citySnow() || citySand() ? 0 : STORM.wet || 0, o._wWet || 0), P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;   // мокнет в дождь или под «Водонапором»
     const B = o._wb || (o._wb = []);

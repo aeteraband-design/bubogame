@@ -53,6 +53,7 @@ const pfAwards=(()=>{
     }
     const within=days=>days?(days-1)%28+1:0;
     const bonus=days=>days===2||within(days)===28?'attempt':days>0&&days%7===0?'coins':null;
+    const canReserve=r=>!r.reserve&&attempts<99;
     function spendReserve(){
         const r=record();
         if(!r.reserve)return;
@@ -73,13 +74,13 @@ const pfAwards=(()=>{
                 r.last=d.day;
                 const gift=bonus(++r.days);
                 if(gift){
-                    if(gift==='attempt'&&!r.reserve&&attempts<99){
+                    if(gift==='attempt'&&canReserve(r)){
                         r.reserve=true;attempts++;zeroDay=failedTopic='';
                         present='attempt';
                     }else{
                         coins+=25;present='coins';
                     }
-                    if(within(r.days)===28)r.lastPrize=present;
+                    if(gift==='attempt')r.lastPrize=present;
                 }
             }
             for(const g of arrived){
@@ -122,21 +123,26 @@ const pfAwards=(()=>{
     function calendar(r,day){
         const today=r.last===day, days=within(r.days), next=r.days+1;
         const progress=days===28&&!today?0:days;
-        const coinsInstead=progress===28?r.lastPrize==='coins':r.reserve;
+        const coinsInstead=progress===28?r.lastPrize==='coins':!canReserve(r);
         const step=(title,num,glyph)=>`<div class="gift-stop${progress>=num?' received':''}${progress<num&&progress+7>=num?' near':''}">
             <span>${num}-й день</span><strong><i class="fa-solid ${glyph}"></i>${title}</strong>
             <div class="gift-steps" aria-hidden="true">${Array.from({length:7},(_,i)=>'<i class="'+(progress>=num-6+i?'filled':'')+'"></i>').join('')}</div>
         </div>`;
-        let help='Поймай хотя бы один знак за день. Пропуски не сбрасывают прогресс.';
-        if(r.days<2)help='За первый знак дня засчитаем полёт. На второй день подарим запасную попытку!';
-        else if(progress===28)help=coinsInstead?'Круг завершён! За запасную попытку в резерве начислено 25 монет.':'Круг завершён! Ты получил запасную попытку за 28-й день.';
-        else if(r.reserve)help='В запасе одна попытка. Если она останется к 28-му дню, получишь 25 монет.';
-        else if(bonus(next)==='attempt')help=today?'Завтра за первый знак получишь запасную попытку.':'Поймай один знак сегодня и получи запасную попытку!';
-        else if(today)help='Сегодняшний день засчитан. Пропуски не сбрасывают прогресс.';
+        const rule='Поймай знак вопроса в обычном полёте, чтобы засчитать день. Дни можно пропускать.';
+        let help='';
+        if(progress===28){
+            help=coinsInstead?'Круг завершён! Вместо запасной попытки ты получил 25 монет.':'Круг завершён! Ты получил запасную попытку.';
+        }else if(today&&r.days===2&&r.lastPrize){
+            help=r.lastPrize==='coins'?'За второй день начислено 25 монет вместо запасной попытки.':'За второй день ты получил запасную попытку.';
+        }else if(r.days<2||coinsInstead||bonus(next)==='attempt'){
+            const when=r.days<2?'Во второй день':'В 28-й день';
+            const limit=r.reserve?'с запасной попыткой':'при 99 попытках';
+            help=coinsInstead?when+' '+limit+' — 25 монет.':when+' получишь запасную попытку.';
+        }else if(today)help='Сегодняшний день засчитан.';
         return `<div class="goals-heading cal-title"><span><i class="fa-solid fa-gift"></i> Подарки за полёты</span><b>${progress} из 28</b></div>
         <div class="gift-panel" aria-label="Календарь подарков">
             <div class="gift-path">${[7,14,21].map(n=>step('+25',n,'fa-coins')).join('')}${step(coinsInstead?'+25':'+1',28,coinsInstead?'fa-coins':'fa-rotate-right')}</div>
-            <p>${glues(help)}</p>
+            <p>${glues(rule)}</p>${help?`<p class="gift-status">${glues(help)}</p>`:''}
         </div>`;
     }
     let rollover;
@@ -192,13 +198,13 @@ const pfAwards=(()=>{
         let tag,text;
         if(isNew){
             tag='today';
-            text=upcoming==='attempt'&&!r.reserve&&attempts<99?'Поймай первый знак и получи запасную попытку!':
+            text=upcoming==='attempt'&&canReserve(r)?'Поймай первый знак и получи запасную попытку!':
                 upcoming?'Сегодня за первый знак — ещё 25 монет!':
                 attempts-paidAttempts-Number(r.reserve)===2?'Две попытки на сегодня готовы! Загляни в испытания.':
                 'На сегодня есть три испытания. Нажми на ракету!';
         }else if(upcoming){
             tag='gift';
-            text=upcoming==='attempt'&&!r.reserve&&attempts<99?'Завтра загляни! Я припрятала для тебя ещё одну попытку.':'Ещё один игровой день — и 25 монет твои!';
+            text=upcoming==='attempt'&&canReserve(r)?'В следующий день полётов за первый знак подарю запасную попытку!':'Ещё один игровой день — и 25 монет твои!';
         }else{
             const left=list.filter(g=>!g.paid);
             if(!left.length){tag='all';text='Три из трёх! Завтра приготовлю новые задания.'}
@@ -220,7 +226,7 @@ const pfAwards=(()=>{
     // Анонс редкого приза показываем один раз в меню. Вопрос, урок и итоги не прерываем.
     function invite(){
         const menu=document.getElementById('startScreen'),r=record(),day=todayKey();
-        if(tutorialSession||BuboStorage.stopped||!attempts||attempts>=99||r.reserve||r.last===day||bonus(r.days+1)!=='attempt'||
+        if(tutorialSession||BuboStorage.stopped||!attempts||!canReserve(r)||r.last===day||bonus(r.days+1)!=='attempt'||
             r.invited===day||!pfGet()||document.hidden||gameActive||route.pending||route.draw||
             !menu.offsetWidth||menu.classList.contains('menu-under-pop')||
             document.documentElement.matches('.booting,.needs-tutorial')||
@@ -230,7 +236,7 @@ const pfAwards=(()=>{
         modal.innerHTML=`<button class="gift-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
             <div class="gift-emblem"><i class="fa-solid fa-rotate-right"></i><b>+1</b></div>
             <h2 id="giftTitle">Запасная попытка!</h2>
-            <p>Поймай сегодня один знак вопроса. Запасная попытка не сгорит в полночь.</p>
+            <p>Поймай сегодня знак вопроса в обычном полёте. Запасная попытка не сгорит в полночь.</p>
             <button type="button" class="btn-bubo gift-open" autofocus><i class="fa-solid fa-calendar-check"></i> К испытаниям</button>`;
         document.body.append(modal);
         modal.querySelector('.gift-close').onclick=()=>modal.close();

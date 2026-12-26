@@ -8,19 +8,42 @@ const QZ_LABELS = 'АБВГ';
 const QZ_BALL_COL = { A: '#FF7A00', B: '#00BFC4', C: '#2F5BFF', D: '#FF4FA3' };
 let qzBankReady = false, qzBankRequest = null;
 const qzSources = new Map();
+// Зависшая сеть не должна навечно оставлять игрока перед карточкой.
+// Лимит загрузки не входит во время чтения или ответа.
+// Повтору нужен отдельный сетевой запрос. Иначе браузер присоединит
+// его к зависшему запросу по тому же адресу, даже после удаления элемента.
+const qzRetries=new Map();
+function qzAssetURL(src){
+    const retry=qzRetries.get(src);
+    return retry?src+(src.includes('?')?'&':'?')+'retry='+retry:src;
+}
+function qzWaitForAsset(job,src){
+    let timer;
+    const timeout=new Promise((_,reject)=>{
+        timer=setTimeout(()=>{
+            if(src)qzRetries.set(src,(qzRetries.get(src)||0)+1);
+            reject(new DOMException('Нет ответа от сервера','TimeoutError'));
+        },12000);
+    });
+    return Promise.race([job,timeout]).finally(()=>clearTimeout(timer));
+}
 function qzLoadSource(src) {
     if (!qzSources.has(src)) {
-        const job = new Promise((resolve,reject) => {
-            const script = document.createElement('script');
-            script.async = false;
-            script.src = src;
-            script.onload = () => { script.remove(); resolve() };
-            script.onerror = () => {
-                script.remove();
-                qzSources.delete(src);
-                reject(new Error('Не загружен '+src));
-            };
+        const script = document.createElement('script');
+        // Темы независимы. Сборка запускается отдельно, после всех 25 тем.
+        const request = new Promise((resolve,reject) => {
+            script.async = true;
+            script.src = qzAssetURL(src);
+            script.onload = () => resolve();
+            script.onerror = () => reject(new Error('Не загружен '+src));
             document.head.appendChild(script);
+        });
+        const job=qzWaitForAsset(request,src).catch(error=>{
+            qzSources.delete(src);
+            throw error;
+        }).finally(()=>{
+            script.onload=script.onerror=null;
+            script.remove();
         });
         qzSources.set(src,job);
     }
@@ -45,8 +68,11 @@ function qzLoadBank() {
     if(!qzBankRequest)qzBankRequest=qzAssemble().catch(error=>{
         qzBankReady=false;
         QUIZ_QUESTIONS.length=0;
-        for(const key of Object.keys(QZ_BANK))delete QZ_BANK[key];
-        qzSources.clear();
+        // По тайм-ауту повторяем только недоставленные файлы.
+        if(error.name!=='TimeoutError'){
+            for(const key of Object.keys(QZ_BANK))delete QZ_BANK[key];
+            qzSources.clear();
+        }
         qzBankRequest=null;
         throw error;
     });

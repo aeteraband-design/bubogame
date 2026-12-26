@@ -1,12 +1,67 @@
 #shopModal #shWin{gap:12px}
-#shopModal.fitting #shWin #shGrid{display:flex;flex-direction:column;gap:10px}
-#shopModal.fitting #shWin .sh-foot{padding-top:4px}
+/* Обе строки вкладок, примерка и действия остаются на месте. */
+#shopModal.fitting #shWin{height:100%;gap:10px}
+#shopModal.fitting #shWin .sh-emb{width:78px!important;height:78px!important}
+#shopModal.fitting #shWin .sh-core i{font-size:35px!important}
+#shopModal.fitting #shWin #shScroll{
+    flex:1 1 0;overflow:clip;mask:none;gap:10px;padding-top:14px;
+    margin-bottom:0;padding-bottom:0;
+}
+#shopModal.fitting #shWin .ru-nav{position:relative;top:auto}
+#shopModal.fitting #shWin .ru-nav::before{display:none}
+#shopModal.fitting #shWin #shGrid{
+    display:flex;flex-direction:column;gap:10px;
+    flex:1 1 0!important;min-height:0!important;padding-bottom:0;margin-bottom:0;
+}
+#shopModal.fitting #shWin .fit-stage{flex:none}
+#shopModal.fitting #shWin .sh-foot>.sh-back,#shopModal:not(.fitting) .fit-acts{display:none}
+#shopModal.fitting #shWin .fit-acts{display:grid;grid-template-columns:100%;gap:10px}
+#shopModal.fitting #shWin .fit-acts button{
+    display:flex;justify-content:center;align-items:center;gap:7px;
+    text-transform:uppercase;line-height:1.15;font-weight:900;
+}
+#shopModal.fitting .fit-acts button.btn-bubo{min-height:56px;font-size:16px;border-radius:16px}
+#shopModal.fitting .fit-acts button.btn-bubo:disabled{
+    background:#351751!important;border:1px solid #8657af9c;
+    color:#d5b9ef;box-shadow:none;cursor:default;
+}
+#shopModal.fitting .fit-acts button.btn-bubo:disabled:after{display:none}
+#shopModal.fitting .fit-acts button.sh-back{min-height:44px;font-size:13px;padding:13px 10px 11px}
+#shopModal.fitting #shWin:has(#fitOrder:not([hidden])) .sh-earn{display:none}
+#fitOrder:not([hidden]){
+    grid-column:1/-1;color:#ffdf91;text-align:center;
+    font:750 12px/1.3 Onest,sans-serif;text-wrap:balance;
+}
+#shGrid .fit-stage button[data-fit]{
+    position:absolute;bottom:9px;right:9px;z-index:3;display:grid;
+    place-items:center;width:34px;height:34px;border-radius:11px;
+    color:#f0d8ff;border-color:#bc8df877;background:#341955d9;font-size:14px;
+}
+#shGrid .fit-stage button[data-fit=undo]{left:9px;right:auto}
+#shGrid .fit-stage button[data-fit]:disabled{color:#bc9fd1;opacity:.5;cursor:default}
+#shGrid .fit-stage button[data-fit]:enabled:active{transform:scale(.94)}
+#shGrid .fit-stage #fitNote{
+    height:34px;left:46px;right:46px;bottom:9px;line-height:1.18;padding-bottom:2px;
+    display:grid;place-items:center;font-size:12px;font-weight:900;text-wrap-style:pretty;
+}
+#shGrid .fit-item [hidden],#shGrid .fit-item span:empty{display:none}
+#shGrid .fit-list{
+    min-height:0;flex:1;align-content:start;overflow-y:auto;overscroll-behavior:contain;container-type:size;
+    margin:-4px -6px 0 -3px;padding:4px 6px 4px 3px;
+    mask-image:linear-gradient(transparent,#000 var(--fit-top,0px),#000 calc(100% - var(--fit-end,0px)),transparent);
+    scrollbar-width:thin;scrollbar-color:#ad86d866 transparent;
+}
+/* Шесть вещей помещаются в три ряда, пока хватает высоты для рисунка. */
+@container (height < 205px){
+    #shGrid .fit-item canvas{max-height:max(36px,calc((100cqh - 52px) / 3))}
+}
+#shGrid .fit-list::-webkit-scrollbar{width:3px}
+#shGrid .fit-list::-webkit-scrollbar-thumb{background:#ad86d866;border-radius:4px}
 .fit-stage{position:relative;overflow:hidden;border:1px solid #a477ff66;border-radius:20px;background:radial-gradient(ellipse at 50% 43%,var(--glow),transparent 64%),linear-gradient(150deg,#291054,#13052a)}
 .fit-stage:before{content:'✦';position:absolute;top:24%;left:21%;color:#fffaa4;font-size:10px;text-shadow:37px -8px 0 #e1ccff88,152px 50px 0 #ffd59b,175px 3px 0 #e9dafb99,117px -15px 0 #ffda8099,4px 65px 0 #faf3ff99}
-.fit-stage canvas{width:100%;height:clamp(122px,18dvh,174px);position:relative;z-index:1;object-fit:contain;display:block}
+.fit-stage canvas{width:100%;height:clamp(122px,16.3dvh,174px);position:relative;z-index:1;object-fit:contain;display:block}
 .fit-stage span{position:absolute;bottom:0;left:0;right:0;height:23%;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;text-align:center;z-index:2}
-.fit-list,.fit-acts{display:grid;gap:6px}
-.fit-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.fit-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
 #shGrid [data-fit]:not(.ru-tab){font:800 11px/1.2 Onest,sans-serif;color:#d4beff;border-radius:13px;border:1px solid #7946ae66;background:#15052dc9;min-height:34px}
 #shGrid [data-fit]:not(.ru-tab)[aria-pressed=true]{color:#fff;background:linear-gradient(140deg,#8045c6aa,#512294aa);border-color:#c38aff}
 .fit-stage span{padding:0 6px;line-height:1.18;text-wrap-style:auto}
@@ -18,11 +73,9 @@
 @media(min-width:391px) and (max-height:700px){.fit-item canvas{max-height:42px}}
 html.menu-pc .fit-item canvas{max-height:42px}
 .fit-item>.fa-lock{position:absolute;top:6px;right:6px;color:#ffdc81;font-size:8px}
-#fitNote{font-size:11px;line-height:1.28;text-align:center;color:#e3d2fd;font-weight:700;min-height:29px;display:grid;place-items:center}
-.fit-acts{grid-template-columns:46px 1fr}
-#shGrid .fit-acts button,.look-link{font:900 13px Onest,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;text-transform:uppercase}
-#shGrid .fit-acts [data-fit=save]:enabled,.look-link{border:1px solid #ffc26a;color:#fff;background:linear-gradient(120deg,#ff8400,#ff6700);box-shadow:0 0 18px #fe760036}
-#shGrid .fit-acts button:disabled{opacity:.72}
+.look-link{font:900 13px Onest,sans-serif;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;text-transform:uppercase}
+.look-link{border:1px solid #ffc26a;color:#fff;background:linear-gradient(120deg,#ff8400,#ff6700);box-shadow:0 0 18px #fe760036}
+
 .look-link{width:100%;border-radius:14px}
 /* Личный гардероб */
 #pfWin.in-closet>:is(.pf-hero,.pf-tabs,.pf-pane,.pf-foot){display:none}
@@ -114,10 +167,10 @@ html.menu-pc .closet footer{grid-area:actions;grid-template-columns:38px 1.4fr 1
 html.menu-pc .closet footer button{font-size:10px}
 @media(max-height:490px){.closet-stage canvas{height:78px}.closet-note{display:none}.closet footer button{min-height:32px}}
 
-@media(max-width:319px){#shGrid .fit-item{font-size:9px}#shGrid .fit-acts button{font-size:11px}}
+@media(max-width:319px){#shGrid .fit-item{font-size:9px}}
 
-html.menu-pc #shopModal.fitting #shWin #shGrid{display:grid;grid-template-columns:38% 1fr!important;grid-template-rows:auto auto auto auto;gap:8px}
-html.menu-pc .fit-stage{grid-row:1/5;display:grid;align-items:center}
+html.menu-pc #shopModal.fitting #shWin #shGrid{display:grid;grid-template-columns:38% 1fr!important;grid-template-rows:auto minmax(0,1fr);gap:10px 16px}
+html.menu-pc .fit-stage{grid-row:1/3;display:grid;align-items:center}
 html.menu-pc .fit-stage canvas{margin-bottom:20px;object-fit:cover;height:155px}
 html.menu-pc .fit-stage span{padding:0 6px}
 html.menu-pc #shGrid .fit-item{font-size:9px}
@@ -145,7 +198,7 @@ html.menu-pc #shGrid .fit-item{font-size:9px}
 .outfit-dialog button.danger{background:#a22b53;border-color:#ef638f}
 @media(max-height:490px){.outfit-dialog form{gap:7px}.outfit-dialog canvas{display:none}.outfit-dialog{padding:14px}}
 
-#shGrid .fit-acts [data-fit=wardrobe]{grid-column:1/-1;color:white;background:linear-gradient(110deg,#ff7400,#ff982e);border-color:#ffba56}
+
 .look-link{position:relative}
 .look-new{position:absolute;top:5px;left:5px;background:#ffda77;color:#391532;border-radius:7px;padding:3px 6px;font:900 9px/1 Onest,sans-serif;z-index:2}
 .closet-grid:has(.look-new) button{padding-top:15px}
@@ -262,3 +315,24 @@ html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:cl
 .fit-item.empty-piece b{grid-area:1/1/3/-1;align-self:center}
 .closet-grid:not(.sets) button.empty-piece{justify-content:center;padding-block:0}
 .closet-grid button.empty-piece canvas{display:none}
+
+@media(max-height:735px){
+    #shopModal.fitting #shWin{gap:9px;padding-bottom:12px}
+    #shopModal.fitting #shWin #shScroll{gap:9px;padding-top:12px}
+    #shopModal.fitting #shWin .sh-emb{width:66px!important;height:66px!important}
+    #shopModal.fitting #shWin .sh-core i{font-size:31px!important}
+    #shopModal.fitting #shWin .sh-earn{display:none}
+    #shopModal.fitting #shWin .fit-acts{gap:8px}
+    #shopModal.fitting #shWin .fit-stage canvas{height:128px}
+}
+@media(max-height:589px){
+    #shopModal.fitting #shWin .sh-emb{display:none}
+    #shopModal.fitting #shWin .sh-title{margin-top:-6px}
+}
+@media(max-height:469px){
+    #shopModal.fitting #shWin .fit-stage canvas{height:97px}
+    #shopModal.fitting #shWin .sh-title b{display:none}
+    #shopModal.fitting #shWin .sh-title{padding:0 74px}
+    #shopModal.fitting #shWin .fit-acts{grid-template-columns:minmax(0,1fr) 98px}
+    #shopModal.fitting #shWin .fit-acts button{min-height:44px;font-size:12px}
+}

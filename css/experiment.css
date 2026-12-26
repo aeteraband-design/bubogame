@@ -52,7 +52,7 @@
 .save-conflict::backdrop{background:#100721e6}
 .save-conflict .btn-bubo{width:100%;margin-top:16px;padding:12px}
 
-#bottomHud #flightTopic{--charge:0%;--energy:0;--flight-progress:var(--charge);--spark:color-mix(in srgb,var(--topic) 35%,white)}
+#bottomHud #flightTopic{--charge:0%;--energy:0;--flight-progress:var(--charge);--spark:color-mix(in srgb,var(--topic) 56%,white)}
 #bottomHud #flightTopic{
  --focus:color-mix(in srgb,var(--topic) 85%,white);
  --rise:calc(var(--charge)*.37 + var(--charge)*var(--energy)*.63);
@@ -76,15 +76,16 @@
 #bottomHud #flightTopic .topic-ring{
  --ring-weight:4px;
  position:relative;
- /* Значок всегда в цвет темы. Свободный сектор меняет тон вместе с подсветкой слева. */
- --rest:color-mix(in srgb,var(--map-edge) 32%,var(--wash));
+ /* Цвет значка на тёмной основе карты. При пустом кольце света нет. */
+ --rest:color-mix(in srgb,var(--focus) 25%,var(--wash));
  --lit:color-mix(in srgb,var(--topic) 39%,var(--map-deep));
  background:color-mix(in srgb,var(--lit) calc(var(--charge)*.6 + var(--rise)*.4),var(--rest));
  box-shadow:0 0 calc(3px + 11px * var(--energy)) color-mix(in srgb,var(--topic) calc(var(--charge) * .46),transparent);
 }
 #bottomHud #flightTopic .topic-ring>i{
  width:calc(100% - var(--ring-weight) * 2);height:calc(100% - var(--ring-weight) * 2);
- color:var(--focus);
+ color:color-mix(in srgb,var(--focus),var(--spark) var(--rise));
+ text-shadow:0 0 calc(1px + 6px * var(--energy)) color-mix(in srgb,var(--topic) calc(var(--rise)*.75),transparent);
  background:radial-gradient(circle at 50% 25%,color-mix(in srgb,var(--focus) calc(8% + var(--charge)*.26),var(--map-deep)),var(--map-deep) 85%);
 }
 #flightTopic .charge-arc{
@@ -104,7 +105,7 @@
 /* Сначала встречаются круглые концы. Затем свет распространяется по готовой дуге. */
 #bottomHud #flightTopic.ring-full .charge-arc circle{stroke:var(--spark)}
 #bottomHud #flightTopic.ring-full .topic-ring{box-shadow:0 0 17px color-mix(in srgb,var(--topic) 85%,transparent)}
-#bottomHud #flightTopic.ring-final .topic-ring{background:#ffcc58;box-shadow:0 0 9px #ffa5215c}
+#bottomHud #flightTopic.ring-final .topic-ring{background:var(--spark);box-shadow:0 0 9px color-mix(in srgb,var(--topic) 36%,transparent)}
 #bottomHud #flightTopic.ring-final .charge-arc,#bottomHud #flightTopic.ring-final .topic-ring::before{display:none}
 @media(prefers-reduced-motion:no-preference){
  #bottomHud #flightTopic.ring-full .charge-arc circle{transition:stroke .32s ease-out}

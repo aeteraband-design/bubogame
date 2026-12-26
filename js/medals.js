@@ -211,7 +211,7 @@ const medals = (() => {
 
     // Собственная очередь не сбрасывается при очистке подсказок в конце полёта.
     const queue=[];
-    let cue,timer,observer,active,scheduled=false;
+    let cue,timer,observer,active,exitObserver,scheduled=false;
     function fitTitle(title, name) {
         const block=title.parentElement;
         block.style.removeProperty('width');
@@ -239,10 +239,11 @@ const medals = (() => {
         const host=document.getElementById('gameContainer');
         const buttons=document.querySelector('#winModal .win-btns');
         const anchor=buttons?.offsetHeight ? buttons : document.getElementById('bottomHud');
-        const rect=host.getBoundingClientRect();
-        const panel=anchor.getBoundingClientRect();
+        const rect=host.getBoundingClientRect(),panel=anchor.getBoundingClientRect();
+        const scale=rect.height/host.offsetHeight||1;
+        cue.style.removeProperty('transform');
+        cue.style.removeProperty('padding-block');
         if (rect.height && panel.height) {
-            const scale=rect.height/host.offsetHeight;
             cue.style.bottom=((rect.bottom-panel.top)/scale+12)+'px';
             if(anchor.id==='bottomHud'){
                 const size=cue.getBoundingClientRect().height;
@@ -250,12 +251,37 @@ const medals = (() => {
                 const gap=(size+12*scale)*anchor.offsetHeight/panel.height+9;
                 anchor.style.setProperty('--award-space',Math.ceil(gap)+'px');
             }
-        } else cue.style.removeProperty('bottom');
+        } else {
+            // В меню тост между логотипом и сроком доступа, вне кнопок выбора темы.
+            const access=document.getElementById('accessBtn')?.getBoundingClientRect();
+            const logo=document.querySelector('#startScreen .lg-tile')?.getBoundingClientRect();
+            if(!access?.height||!logo?.height){cue.style.removeProperty('bottom');return}
+            const gap=(access.top-logo.bottom)/scale;
+            if(gap<76)cue.style.paddingBlock='5px';
+            const k=Math.max(.8,Math.min(1,(gap-12)/cue.offsetHeight));
+            cue.style.transformOrigin='center bottom';
+            cue.style.transform='translateX(-50%) scale('+k+')';
+            cue.style.bottom=((rect.bottom-access.top)/scale+Math.max(5,(gap-cue.offsetHeight*k)/2))+'px';
+        }
+    }
+    // Закрытие проигрыша может сразу открыть лавку. Ждём фактического
+    // выхода с последнего экрана, независимо от кнопки или жеста «Назад».
+    function waitForExit(modal){
+        exitObserver?.disconnect();
+        exitObserver=new MutationObserver(()=>{
+            if(!modal.classList.contains('hidden'))return;
+            exitObserver.disconnect();exitObserver=null;
+            show();
+        });
+        exitObserver.observe(modal,{attributes:true,attributeFilter:['class']});
     }
     function show(){
-        if(cue||!queue.length||window.FlightQuiz?.frozen||BuboStorage.stopped||
-            document.querySelector('#winModal:not(.hidden),#rouletteModal:not(.hidden),#cityModal:not(.hidden),#profModal:not(.hidden),#gameOverModal:not(.hidden),dialog[open]'))return;
-        const batch=queue.splice(0), ids=[...new Set(batch.flatMap(x=>x.ids))];
+        if(cue||!queue.length||window.FlightQuiz?.frozen||BuboStorage.stopped)return;
+        const blocking=document.querySelector('#gameOverModal:not(.hidden),#shopModal:not(.hidden)');
+        if(blocking){waitForExit(blocking);return}
+        if(document.querySelector('#winModal:not(.hidden),#rouletteModal:not(.hidden),#cityModal:not(.hidden),#profModal:not(.hidden),dialog[open]'))return;
+        // Прерванную плашку дочитывают первой, без повторного сигнала.
+        const batch=queue.splice(0,queue[0].shown?1:queue.length), ids=[...new Set(batch.flatMap(x=>x.ids))];
         const coins=batch.reduce((n,x)=>n+x.coins,0), titles=batch.flatMap(x=>x.titles);
         const present=batch.find(x=>x.present)?.present||'';
         const b=ids.length?medalArt.find(x=>x.number===ids[0]):null;
@@ -267,7 +293,7 @@ const medals = (() => {
         if(coins&&(titles.length||b))caption=b||present?'За '+(present?'день':'испытания')+' · '+money:caption+'  '+money;
         if(ids.length>1&&coins)caption=ids.length+' '+ruPlural(ids.length,['медаль','медали','медалей'])+' · За задания '+money;
         if(spare&&b)caption+=' · +1 попытка';
-        active={ids,coins,titles,present};
+        active={ids,coins,titles,present,shown:true};
         cue=document.createElement('div');
         cue.className='medal-cue';cue.dataset.number=b?.number||'daily';
         cue.setAttribute('role','status');
@@ -288,7 +314,7 @@ const medals = (() => {
         observer=new ResizeObserver(layout);
         for(const el of [host,cue,...host.querySelectorAll('#bottomHud,#winWindow,.win-btns')])observer.observe(el);
         layout();
-        try { if(b)AudioFX.playLevelUp();else AudioFX.playStarCollect() } catch {}
+        if(!batch[0].shown)try { if(b)AudioFX.playLevelUp();else AudioFX.playStarCollect() } catch {}
         timer=setTimeout(()=>{observer.disconnect();cue.remove();cue=null;active=null;show()},3000);
     }
     // Одновременные награды собираются после завершения записи, без очереди из пяти плашек.
@@ -308,11 +334,13 @@ const medals = (() => {
     }
     function enqueue(...ids){push({ids,coins:0,titles:[]})}
     function notify(titles,coins,present=''){push({ids:[],coins,titles,present})}
-    function defer(){
-        if(!cue)return;
-        clearTimeout(timer);observer?.disconnect();
-        queue.unshift(active);
-        cue.remove();cue=null;active=null;
+    function defer(modal){
+        if(cue){
+            clearTimeout(timer);observer?.disconnect();
+            queue.unshift(active);
+            cue.remove();cue=null;active=null;
+        }
+        if(modal&&queue.length)waitForExit(modal);
     }
     function receipt(q){
         const r=q.finishPrizes;
@@ -330,6 +358,7 @@ const medals = (() => {
     }
     function reset(){
         defer();queue.length=0;
+        exitObserver?.disconnect();exitObserver=null;
         BuboStorage.removeItem(key);BuboStorage.removeItem(legacyKey);
     }
     return {defer,endFlight,add,crystal,combo,meal,health,damage,question,finish,answer,bonus,daily,notify,

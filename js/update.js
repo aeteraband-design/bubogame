@@ -58,7 +58,19 @@ function advanceFlightParticles() {
         }
         if (pt.grav) pt.vy += pt.grav * dtMult;   // брызги воды падают
         pt.alpha -= (pt.decay || 0.025) * dtMult;
-        if (pt.grow) pt.size += pt.grow * dtMult;
+        // Волна подбора рисуется по радиусу, прочие частицы — по размеру.
+        if (pt.grow) {
+            if (pt.isRing) {
+                // Поздний подбор за спиной совы. У края камеры кольцо
+                // замедляет рост, чтобы вся окружность осталась в кадре.
+                const room = Math.max(0, Math.min(
+                    width / (2 * camZoom) - Math.abs(pt.x - width / 2),
+                    height / (2 * camZoom) - Math.abs(pt.y - height / 2)
+                ) - 2);
+                const step = Math.min(pt.grow, Math.max(0, room - pt.radius) * .3);
+                pt.radius = Math.min(room, pt.radius + step * dtMult);
+            } else pt.size += pt.grow * dtMult;
+        }
         if (pt.alpha <= 0) {
             particles.splice(i, 1);
         }
@@ -387,7 +399,8 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
 
                 if (it.pendingFX) {
                     const pair=it.extraFX ? [] : null;
-                    spawnFlyingArrivalFX(burstX, burstY, it.pendingFX.target, it.pendingFX.text, it.pendingFX.color, it.pendingFX.icon, pair, routeFood.roles.includes(it.type) ? itemCat.name : null);
+                    const named = it.type==='apple' || it.type==='stamina' || routeFood.roles.includes(it.type);
+                    spawnFlyingArrivalFX(burstX, burstY, it.pendingFX.target, it.pendingFX.text, it.pendingFX.color, it.pendingFX.icon, pair, named ? itemCat.name : null);
                     if (it.pendingFX.preHeld) hudPending[it.pendingFX.preHeld] = Math.max(0, (hudPending[it.pendingFX.preHeld] || 0) - 1);
                     if (it.extraFX) { spawnFlyingArrivalFX(burstX, burstY, it.extraFX.target, it.extraFX.text, it.extraFX.color, it.extraFX.icon, pair); if (it.extraFX.onShow) it.extraFX.onShow(); }
                 }
@@ -911,7 +924,8 @@ function collectMeal(it) {
                 text+=(healed?' · ':'')+(gain?'+'+String(gain).replace('.',','):'<0,1')+'% сил';
             }
         }
-        it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text: text || 'Здоровье полное', color: art.color, icon: art.faClass };
+        const full = it.type==='apple' ? 'Жизни и силы полны' : 'Здоровье полное';
+        it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text: text || full, color: art.color, icon: art.faClass };
         if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
     }
     StorageManager.save();
@@ -1338,6 +1352,8 @@ function showGameOverScreen(reason) {
     if ($('earnAttemptBtn')) $('earnAttemptBtn').classList.toggle('hidden', has);   // попыток нет — можно купить в лавке
     if (!has) renderAttemptExit();
     updateMenuVisibility();
-    const modal = $('gameOverModal');
-    if (modal) modal.classList.remove('hidden');
+    if (modalEl) {
+        modalEl.classList.remove('hidden');
+        medals.defer(modalEl);
+    }
 }

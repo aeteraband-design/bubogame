@@ -126,8 +126,7 @@ const forestLife=(()=>{
  function tick(sq,dt){
     for(let j=chase.length-1;j>=0;j--){
        const b=chase[j];b.age+=dt;
-       if(b.age>=(b.duration||138))chase.splice(j,1);
-       else routeEffects.followBee(b,dt);
+       if(b.age>=(b.duration||138)||routeEffects.followBee(b,dt))chase.splice(j,1);
     }
     if(cone){
        const b=cone,u=(b.age+=dt)/54;
@@ -407,6 +406,8 @@ const forestLife=(()=>{
        path('M-29 -32Q-27 -50 -11 -47Q-21 -46 -24 -34L-20 -38Q-25 -25 -18 -14Q-27 -20 -27 -36Z','#FFB03B',null);
        path('M-14 -14Q-22 -35 -13 -40Q-8 -43 -5 -39M-26 -21Q-23 -12 -17 -10',null,'#AF3919',1.25);
        path('M-27 -40Q-23 -46 -18 -46M-28 -27L-27 -23',null,'#FFE38A',1.35);
+       rainBead(ctx,-22,-42,1.86,t+.22,-3.5,12);
+       rainBead(ctx,-17,-26,1.21,t+1.16,1.3,8.4);
     });
     foreleg(l,support,hand,true);
     // Общая дуга живота и грудки, светлый мех лежит внутри силуэта.
@@ -414,6 +415,7 @@ const forestLife=(()=>{
     path(belly,gradient(-28,26,'#FFAB46','#E86B20','#993627'),null);
     path('M7 -25C10 -24 11 -18 10 -14C8 -5 1 -2 -5 -3C1 -7 2 -12 3 -16Q4 -22 7 -25Z','#FFF0C7',null);
     path(belly,null,ink,1.55);
+    rainBead(ctx,5.9,-16.3,1.65,t+.46,-2.6,8);
     // Бедро, пятка и пальцы образуют один контур. При замахе стопа
     // сохраняет угол опоры независимо от поворота корпуса.
     at(0,0,(support.perch-support.tilt)*(1-air),1,()=>{
@@ -426,6 +428,7 @@ const forestLife=(()=>{
           'Q'+(heel-3)+' '+ankle+' -10 -3Z';
        path(thigh,gradient(-17,21,'#FFB044','#E96521','#BE4023'));
        path('M-12 -10Q-9 -17 -4 -14',null,'#FFC25B',1.45);
+       rainBead(ctx,-7,-13.6,1.56,t+1.42,-.8,6.6);
        path('M'+(heel+2)+' '+(ankle-1.9)+'Q0 '+(toeY-1.7)+' '+toe+' '+(toeY-2.1),null,'#FFBD62',1.75);
     });
     const nibble=chew*1.6+.5*sin(t*4+coat);
@@ -440,6 +443,7 @@ const forestLife=(()=>{
              path('M-4 0Q-6 -5 -4 -11Q-4 -15 -7 -19Q-3 -18 -2 -15L-3 -21Q3 -18 4 -10Q6 -4 2 0Z','#A74420',ink,1.35);
              path('M-3 0Q-5 -6 -2 -12Q4 -10 3 -2Q1 1 -3 0Z','#FFAC52',null);
              path('M-2 -1Q-3 -5 -1 -9Q2 -6 1 -2Z','#C95138',null);
+             rainBead(ctx,-2,-13,1.47,t+(x<0?.95:0),-.9,5.4);
           });
        }
        ear(1,-5,.035,.86);
@@ -454,6 +458,7 @@ const forestLife=(()=>{
           oval(.85+.55*sniff,.05+.85*look,2.85,3.25,'#170F21');oval(1.7,-1.7,1.5,1.38,'white');oval(-1,1.8,.82,.7,'#FFCE85');
        });
        oval(-3,3,2.65,1.35,'#FD8861');
+       rainBead(ctx,-5,-6.8,1.33,t+1.74,-2.6,6.1);
        if(coat===2)for(const x of [-4,-2,0])oval(x,3+.55*cos(x*2),.59,.58,'#9F3F25');
        oval(14.55,.14,1.95,1.4,ink);
        path(l.angry?'M7 6Q10 3 13 5':'M6 3.6Q9 8.5 13.4 3.6',null,ink,1.15);

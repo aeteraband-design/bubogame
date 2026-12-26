@@ -285,6 +285,7 @@ const SkyArt=(()=>{
             g.save();
             drawScene(null,g,true,rise*height*.96);
             if(gate&&k.exitPipes)pipes.forEach(drawPipe);
+            if(gate&&route.current===1)encounters.drawDeparture();
             g.restore();
         }
         if(rise>.415){
@@ -337,14 +338,6 @@ const SkyArt=(()=>{
         const squint=owl.speedSquint;
         if(up)owl.speedSquint=max(squint||0,.59*smooth(1.34,1.67,t)*(1-smooth(2.15,2.74,t)),.98*pulse(t,3.09,.135));
         g.save();
-        if(route.current===1&&up&&!goalMotion.matches){
-            const particles=pulse(t,1.91,.158);
-            for(let i=0;i<36;i++){
-                const v=i*2.397+t*2,r=particles*65*(.45+rnd(i));
-                star(g,owl.x+r*cos(v),owl.y+r*sin(v),particles*4,i%2?'#84f6ff':'#ffbaff');
-            }
-            g.globalAlpha*=1-.96*particles;
-        }
         if(down||gate){
             const lens=1+(camZoom-1)*(down?smooth(1.38,2.39,k.t):1-smooth(0,.66,k.t));
             g.translate(width/2,height/2);g.scale(lens,lens);g.translate(-width/2,-height/2);

@@ -15,8 +15,8 @@ const NIGHT_TOP = 116, NIGHT_BOTTOM = 600;
 const CABIN_LAMP=93.5;
 // Координаты на берегу общие для панорамы, света, дыма и отражений.
 const FOREST_HOMES=[
-    {x:702,k:1,windows:[-42,-16,20,40],attic:[-21,-53],chimney:[32,-85],roof:[[-17,-82],[27,-82],[65,-40]],lamp:CABIN_LAMP},
-    {x:247,k:.84,windows:[-24,12],attic:[0,-49],chimney:[19,-103],roof:[[0,-90],[21,-90],[61,-4]]},
+    {x:702,k:1,windows:[-42,-16,20,40],attic:[-21,-53],chimney:[22,-90],roof:[[-17,-82],[17.7,-82],[26.3,-82],[65,-40]],lamp:CABIN_LAMP},
+    {x:247,k:.84,windows:[-24,12],attic:[0,-49],chimney:[13,-102],roof:[[0,-90],[21,-90],[61,-4]]},
     {x:548,k:.59,windows:[-39,-19,21],chimney:[-31,-65],roof:[[-58,-48],[19,-63],[58,-38]]}
 ];
 const NILE_TOWERS=[[-60,61],[41,66],[64,48]];
@@ -845,8 +845,18 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
                 ellipse(4,2,69,4,'#080B2480');
                 box(-62,-5,130,6,ink);box(-62,-5,130,1.3,'#846078');
                 for(const u of [-55,-32,36,58])box(u,0,4,7,ink);
-                box(cx-5,cy,10,26,'#492C43');box(cx+1,cy,4,26,ink);
-                box(cx-7,cy-2,14,4,ink);box(cx-6,cy-2,12,1,'#A28B96');
+                // У шалаша узкая труба за коньком, у сторожки короткая каменная.
+                at(cx,cy,1,()=>{
+                    if(attic){
+                        box(-3.5,0,7,16,grad(-3.5,0,7,0,'#302138','#503647','#201932'));
+                        box(-5,0,10,2.4,'#19152D');box(-4.5,0,9,.8,'#756179');
+                        box(-3.8,4,7.6,1,'#261B34');
+                    }else{
+                        shape('M-4.5 0H4L5 17H-5Z','#34253D');
+                        box(.5,0,3.8,14,'#211932');
+                        box(-6,0,12,3,'#211932');box(-5,0,10,1,'#6B5872');
+                    }
+                });
                 if(small)for(let j=0;j<5;j++)halo(cx+Math.sin(j)*4,cy-5-j*6,7+j,'#EFDFFF','36');
                 const wood=grad(0,-62,0,60,'#241833','#824139','#48243C');
                 if(attic){
@@ -859,8 +869,6 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
                     }
                     shape('M-46 -4L0 -94L46 -4H37L0 -78L-37 -4Z',ink);
                     stroke(-37,-5,0,-78,1,'#C67A67');
-                    box(cx-5,cy,10,19,'#573445');box(cx+1,cy,4,19,ink);
-                    box(cx-7,cy-2,14,4,ink);box(cx-6,cy-2,12,1,'#A28B96');
                     box(-6,-29,12,24,'#2C1B33');lamp(2,-16,1.1);
                 }else{
                     shape('M-50 -5V-42L19 -58L50 -38V-5Z',wood);
@@ -875,10 +883,7 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
                 for(let i=0;i<5;i++)box(9+i*21,-3,3,9+rand()*2,ink);
                 box(-76,-4,184,6,'#110F29');box(-74,-4,181,1,'#655271');
                 for(let i=0;i<17;i++)stroke(-73+10*i,-4,-70+10*i,-2,.75,ink);
-                box(27,-84,11,34,'#38243E');box(33,-84,5,32,'#221B37');
-                box(25,-85,15,4,'#19152D');box(26,-85,14,.9,'#746282');
-                for(let j=0;j<4;j++)stroke(27,-80+j*4,38,-80+j*4,.65,ink);
-                if(small)for(let j=0;j<6;j++)halo(33+Math.sin(j*.9)*4,-89-j*6,7+j,'#EFDFFF','36');
+                if(small)for(let j=0;j<6;j++)halo(cx+Math.sin(j*.9)*4,cy-4-j*6,7+j,'#EFDFFF','36');
                 shape('M-54 -4V-44L-21 -81L12 -44V-4Z',grad(0,-62,0,64,'#291D3E','#75383E','#3E2541'));
                 box(12,-44,44,40,grad(12,0,44,0,'#52253F','#331F46'));
                 for(let j=0;j<7;j++){
@@ -893,6 +898,18 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
                     stroke(-21+6*j,v,27+j*6.3,v,.85,'#100E2C99');
                     for(let l=0;l<3;l++)stroke(-17+6*j+l*15,v,-11+6*j+l*15,v+7,.6,'#14123080');
                 }
+                // Мягкая тень по скату, отражение тёплого окна и холодный кант оголовка.
+                at(cx,cy,1,()=>{
+                    shape('M-5 11H4L8 16H-2L-9 12Z',grad(-2,11,0,6,'#0D0A2199','#100D251C'));
+                    shape('M-4 1H4V14H-.5L-4 10.2Z',grad(0,1,0,13,'#261C35','#452F43','#33253C'));
+                    box(-.5,2,4.5,12,grad(0,2,0,12,'#201A34','#2C253E','#211A34'));
+                    for(const y of [5,8,11])stroke(y===11?-2.8:-4,y,4,y,.58,'#160E2377');
+                    stroke(-3.7,5,-3.7,10,.65,'#A06F6166');
+                    shape('M-5 10L-1 14H4.4L5.5 15.4H-1.6L-5.8 10.7Z','#18142F');
+                    stroke(-1,14,4.2,14,.62,'#69536B8C');
+                    box(-5.4,0,10.8,2.5,'#19152E');
+                    box(-5.4,0,10.8,.85,grad(-5.4,0,11,0,'#6F5261','#8B7580','#615B75'));
+                });
                 shape('M-65 -38L-21 -86L21 -38H12L-21 -75L-55 -38Z','#15112C');
                 box(19,-41,46,3,'#100D27');
                 stroke(-54,-38,-21,-75,1,'#CA876C77');
@@ -913,7 +930,7 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
                 box(92,-13,3,12,ink);box(90,-15,7,7,'#412C47');
                 lamp(porch,-12,2.4);shape('M89 -15L93 -19L98 -15Z',ink);
             }
-            if(small)for(let j=1;j<home.roof.length;j++)stroke(...home.roof[j-1],...home.roof[j],1.1,MOON_COL.y.glow);
+            if(small)for(let j=1;j<home.roof.length;j++)if(!porch||j!==2)stroke(...home.roof[j-1],...home.roof[j],1.1,MOON_COL.y.glow);
         });
         for(const x of along([149,443,602,914])){
             for(let j=0;j<25;j++)firefly(x+(rand()-.5)*122,389-rand()*64,.5+rand()*.9,'#FFE373');
@@ -1130,7 +1147,25 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
         }
         if(small)desertArt.sail(g,0,span,span,0);
         // Низкий берег, пропечённый песок и длинные ветровые складки.
-        const shore=x=>398+4*sin(x*PI/125)+2*cos(x*PI/50);
+        const bays=[{x:655,w:81},{x:1155,w:68}];
+        const shore=x=>{
+            const y=398+4*sin(x*PI/125)+2*cos(x*PI/50);
+            for(const b of bays){
+                const u=(x-b.x)/b.w;
+                if(abs(u)<1)return y+14*(1-u*u)**2;
+            }
+            return y;
+        };
+        // Отражения в мелкой воде вдоль пальмовых рощ не перекрывают фелуки.
+        for(const {x,w} of bays){
+            if(x>=span)continue;
+            oval(x,406,w*1.12,26,'#247779');
+            const r=cityRng(655+x);
+            for(let j=0;j<57;j++){
+                const u=x+w*(r()*1.9-.95),v=shore(u)-1-r()*19;
+                box(u,v,1+r()*12,.46+r()*.62,j%3?'#7DB7C44D':'#FFCD8157');
+            }
+        }
         function ridge(y,fill,edge){
             let path='M0 '+y(0);for(let x=2;x<=span;x+=2)path+='L'+x+' '+y(x);
             shape(path+'V630H0Z',fill);if(edge)line(path,edge,.6);
@@ -1170,38 +1205,84 @@ function nightPanorama(id, small=false, span=1000, figure=false) {
                 line('M-6 0Q-10 -2 -11 -4M1 -2L5 -7','#C57C5290',.7);
             });
         }
-        function tent(x,y,s,lit){
+        // Невысокие группы камышей и веерных листьев обрамляют изгиб берега.
+        for(const {x,w} of bays){
+            if(x>=span)continue;
+            for(const [u,k] of [[-.95,.72],[-.76,.94],[-.57,.54],[.63,.65],[.82,.9],[.97,.64]]){
+                const px=x+w*u;
+                at(px,shore(px)+3,k,()=>{
+                    oval(0,0,18,3,'#21152E');
+                    for(let j=-3;j<=3;j++){
+                        g.save();g.rotate(j*.38);g.scale(1,.82+.21*cos(j*2.7+px));
+                        shape('M0 0Q-5 -9 0 -18Q4 -8 0 0Z',j%2?'#15353F':'#17263A');
+                        line('M-1 -5Q-3 -10 0 -17',j%2?'#619C81':'#368079',.85);
+                        g.restore();
+                    }
+                    line('M0 -3Q2 -11 4 -14M-3 -3Q-7 -11 -12 -11','#48846E',1.2);
+                    line('M3 -12L5 -16M-12 -11L-15 -12','#D9905C',1.8);
+                });
+            }
+        }
+        palm(599,shore(599)+6,.4,-1);
+        if(span>1155){
+            palm(1113,shore(1113)+6,.45,1);
+            palm(1205,shore(1205)+4,.34,-1);
+        }
+        function tent(x,y,s,light){
             at(x,y,s,()=>{
-                oval(-3,1,45,5,'#201024');
-                shape('M-31 0L-25 -14L-5 -30L23 -16L31 1Z',grad(-28,0,48,0,'#36182D','#9D4340','#5C2338'),dusk,1.2);
-                shape('M-13 0L-3 -24L11 0Z',lit?grad(0,-24,0,24,'#D9582C','#FFF196'):'#22132B');
-                shape('M-36 -12Q-12 -19 -5 -32Q3 -20 36 -11L24 -10L-4 -21L-22 -10Z','#9C433C',dusk,1.1);
-                shape('M-32 -12Q-12 -19 -5 -31L-16 -14ZM-4 -30Q7 -20 33 -11L17 -13Z','#EB9758');
-                line('M-29 -11L-22 -10L-4 -21L24 -10L33 -11','#FFBE69',.9);
+                const centre=s>1, shade=light<.22;
+                const peak=centre?-33:shade?-29:-27;
+                const seam=shade?'#C18565':'#FFD087';
+                const roof=shade?['#422442','#865056','#583046']:['#843049','#DA7845','#99373C'];
+                const side=shade?['#22172E','#49223C']:['#401933','#7D3441'];
+                oval(-3,1,44,5,'#201024');
                 for(const k of [-1,1]){
-                    stroke(k*29,-12,k*38,2,.8,dusk);
-                    stroke(k*21,-10,k*21,0,1.3,'#21152A');
-                    lamp(k*21,-8,1.45,amber);
+                    stroke(k*29,-13,k*38,2,.8,dusk);
+                    stroke(k*38,0,k*38,3,1.3,'#21152A');
                 }
-                shape('M-14 0Q-12 -11 -4 -21L-9 -4L-6 0ZM11 0Q10 -12 -3 -21L5 -4L4 0Z','#BA533E',dusk,.75);
-                line('M-23 -9L-26 -1H-14M14 0H25L21 -9','#DC8350',.85);
-                if(lit){
-                    stroke(-2,-18,-2,-1,.78,'#9D502F');
-                    ellipse(3,-1,2.1,1.24,'#773322');
-                    oval(-2,3,18,3,'#EE9642');
+                // Шатёр в три четверти. Тёмная боковина уходит за передний угол.
+                shape('M-28 -13L13 -12L30 -14L32 -2L14 2L-32 0Z',grad(-32,0,45,0,...roof),dusk,1.25);
+                shape('M12 -12L30 -14L32 -2L14 2Z',grad(11,0,20,0,...side),dusk,1.05);
+                shape('M-29 -12L12 -11L31 -13L31 -10L13 -7L-29 -9Z','#2E143A96');
+                line('M-28 -2L13 0L29 -3M11 -11L13 0',seam,.8);
+                shape('M-19 0Q-12 -7 -8 -19L4 1Z',shade?'#20132E':grad(-6,-16,0,18,'#8E3B33','#F7973F','#FFF1A4'),dusk,1);
+                shape('M-21 0Q-16 -6 -8 -19Q-10 -11 -14 -6L-14 0ZM-8 -19Q1 -9 6 1H1L0 -5Z',shade?'#803853':'#C6513C',dusk,.75);
+                line('M-14 -1L-14 -6L-9 -16M1 0L0 -5L-6 -15',seam,.8);
+                const tip='M-5 '+peak;
+                shape(tip+'Q4 -20 36 -14L12 -10L-35 -12Q-15 -19 -5 '+peak+'Z',grad(-33,0,49,0,...roof),dusk,1.15);
+                shape(tip+'Q5 -20 35 -14L12 -10Q-3 -21 -5 '+peak,grad(3,-24,18,14,...side));
+                shape(tip+'Q-13 -21 -32 -12L-21 -12Q-9 -22 -5 '+peak,shade?'#B26859':'#F5AD61');
+                shape(tip+'Q-6 -19 0 -11L9 -11Q-2 -20 -5 '+peak,shade?'#BB6955':'#F2A75B');
+                line('M-33 -12L12 -10L34 -14',seam,1.2);
+                for(let u=-27;u<10;u+=6){
+                    const v=-12+(u+33)*.045;
+                    shape('M'+u+' '+v+'l2 2.3l2 -2.1Z',seam);
                 }
-                for(let u=-17;u<=16;u+=7){
-                    const v=-18+abs(u)*.37;
-                    line('M'+u+' '+v+'l2 2l2 -2','#F5B968',.88);
+                line(tip+'Q-9 -21 -21 -12M-5 '+peak+'Q-2 -20 11 -10',seam,.64);
+                line('M-28 -10L-30 -2L-18 -1M27 -12L29 -4L14 -1','#40192BA6',.82);
+                for(const u of [16,21,26]){
+                    const v=-4.5-(u-15)*.17;
+                    shape('M'+u+' '+v+'l1.5 -2.2l1.5 1.6l-1.5 2.2Z',shade?'#90605F':'#CF7648');
                 }
-                line('M-5 -31V-42',dusk,1.3);
-                shape('M-5 -42Q0 -45 11 -39L4 -39L6 -36L-5 -37Z','#D35C40');
-                if(lit){halo(-2,-6,25,'#FF7635','A5');oval(-3,2,25,5,'#FA7734')}
+                if(centre){
+                    stroke(-5,peak,-5,peak-10,1.2,dusk);
+                    shape('M-5 -43Q2 -46 11 -41L6 -40L9 -37L-5 -38Z','#DF633D',dusk,.7);
+                    line('M-4 -43Q3 -44 9 -41','#FFC36C',.86);
+                }else lamp(-5,peak-1,1.15,amber);
+                for(const u of [-25,12]){
+                    stroke(u,-11,u,-7,.9,dusk);
+                    lamp(u,-6.8,.85+light*.64,amber);
+                }
+                // Источник света внутри входа, отражённое пятно вытянуто по песку.
+                g.globalAlpha*=light;
+                halo(-7,-4,21,'#FF8430','98');
+                oval(-10,2.1,25,5.4,'#FFA039');
+                line('M-17 0L2 1','#FFE797',1.45);
             });
         }
-        for(const x of [451,985,1660]){
+        for(const [x,left,right,main] of [[451,.48,.12,1],[985,.14,.67,.81],[1660,.6,.16,.75]]){
             if(x>=span)continue;
-            tent(x-57,407,.68,true);tent(x+48,409,.8,false);tent(x,416,1.05,true);
+            tent(x-57,407,.68,left);tent(x+48,409,.8,right);tent(x,416,1.05,main);
             oval(x-27,424,49,12,'#974331');
             oval(x-27,421,31,5,'#FA8037');
             at(x-27,421,1,()=>{

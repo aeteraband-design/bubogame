@@ -54,6 +54,7 @@ function iceLimits(p,x,r,squeeze){
 // Снимок непрозрачных пикселей неподвижной части препятствия, один раз на вариант.
 // Живые персонажи, частицы, отблески и полупрозрачные ореолы урон не наносят.
 const profiles=new WeakMap(),cityProfiles=new Map()
+let fireflyHalo=null
 const stride=172,half=stride/2
 function profile(city,pipe){
  const sprite=city?texture(city,variantFor(city,pipe,false)):null
@@ -298,12 +299,27 @@ function pine(){
      oval(-1,1,4,7.8,'#24172D');line('M-3 5Q-4 0 -1 -4','#B676655E',1.4)
    },k)
  }
- function moss(x,y,k){
+ // Левый и правый края сохраняют внешний силуэт ствола. У спила
+ // мох идёт по кромке и сходит на нет в складке коры. Выемка — у сучка.
+ const mossForms={
+   knot:['M-14 3Q-18 -4 -11 -5Q-9 -10 -4 -7Q3 -15 7 -6Q16 -8 17 -1Q20 5 12 6Q10 13 7 11Q3 10 5 4Q0 1 -2 6Q-5 14 -9 6Z',
+         'M-14 -2Q-13 -6 -10 -5Q-9 -9 -4 -7M-2 -8Q3 -13 7 -6Q13 -8 16 -3'],
+   right:['M-18 2Q-19 -3 -13 -3Q-10 -8 -4 -7Q3 -15 7 -6Q16 -8 17 -1Q20 5 12 6Q10 13 7 11Q5 8 1 9Q-3 12 -5 7Q-8 9 -12 5Q-18 6 -18 2Z',
+          'M-17 0Q-16 -3 -13 -3Q-10 -7 -6 -6M-2 -8Q3 -13 7 -6Q13 -8 16 -3'],
+   left:['M-14 3Q-18 -4 -11 -5Q-9 -10 -4 -7Q0 -13 6 -7Q12 -7 13 -4Q20 -5 19 1Q19 5 14 4Q11 8 6 6Q4 10 -2 6Q-5 14 -9 6Z',
+         'M-14 -2Q-13 -6 -10 -5Q-9 -9 -4 -7M-2 -8Q1 -10 6 -7M11 -5L13 -4Q17 -5 18 -2'],
+   low:['M-17 1Q-17 -4 -11 -3Q-7 -10 -2 -6Q4 -9 8 -4Q14 -6 15 -2Q20 3 12 4Q9 7 4 4Q1 6 -1 4Q-7 7 -11 4Q-16 5 -17 1Z',
+        'M-16 0Q-14 -4 -11 -3Q-7 -9 -2 -6M1 -6Q5 -8 8 -4Q12 -5 14 -3'],
+   lip:['M-14 3Q-18 -4 -11 -5Q-9 -10 -4 -7Q0 -10 5 -5Q10 -5 12 -1Q16 -2 19 2Q24 1 28 5Q31 9 24 9Q22 12 17 10Q14 12 12 11C10 10 10 14 7 14Q4 14 2 10Q-6 13 -9 6Z',
+        'M-14 -2Q-13 -6 -10 -5Q-9 -9 -4 -7M-2 -7Q1 -8 5 -5Q10 -5 12 -1M15 0Q17 0 19 2Q24 2 26 5']
+ }
+ function moss(x,y,k,form='knot'){
    at(x,y,()=>{
-     const d='M-14 3Q-18 -4 -11 -5Q-9 -10 -4 -7Q3 -15 7 -6Q16 -8 17 -1Q20 5 12 6Q10 13 7 11Q3 10 5 4Q0 1 -2 6Q-5 14 -9 6Z'
+     const [d,rim]=mossForms[form]
      path(d,down(10,'#256863','#134043','#091D30'),ink,1.3)
-     line('M-14 -2Q-13 -6 -10 -5Q-9 -9 -4 -7M-2 -8Q3 -13 7 -6Q13 -8 16 -3','#70D49C',1.5)
+     line(rim,'#70D49C',1.5)
      flecks(-12,-5,24,7,17,'#092936','#9FE99B93',.77)
+     if(form==='lip')flecks(10,2,15,6,17,'#092936','#9FE99B93',.65)
    },k)
  }
  function shroom(x,y,k){
@@ -393,7 +409,7 @@ function pine(){
      const crack=upper?['M20 31L17 39L22 53','M-17 30L-9 53L-16 79M-9 53L-4 60','M10 26L12 36L8 40L14 56','M-24 28L-17 41L-20 62'][style]:['M-6 26L-4 42L-11 53L-8 70','M13 25L9 39L18 60L16 74M17 60L23 67','M-16 27L-20 53L-14 66M-20 53L-26 57','M4 28L-1 48L5 57L1 69'][style]
      line(crack,'#2F192C',2);at(1,0,()=>line(crack,'#DB88696E',.8))
      function cluster(x,y,k,mushrooms){
-       moss(x,y,k)
+       moss(x,y,k,x>0?'right':'left')
        if(mushrooms)at(x,y,()=>{
          shroom(x<0?-5:6,-7,x<0?-.79:.79)
          if(mushrooms===2)shroom(x<0?7:-6,-10,x<0?.51:-.51)
@@ -403,23 +419,23 @@ function pine(){
        if(style===0){
          cluster(-31,49,.78,0);cluster(33,81,1.05,1)
        }else if(style===1){
-         moss(-29,21,.89);moss(-11,27,.56);cluster(33,94,.96,2)
+         moss(-29,21,.89,'lip');cluster(33,94,.96,2)
        }else if(style===2){
-         cluster(27,18,.69,0);cluster(-34,66,.89,1)
+         moss(27,18,.69,'right');cluster(-34,66,.89,1)
        }else{
-         moss(6,27,.61);moss(21,27,.96);moss(33,34,.55);cluster(-32,108,1.12,0)
+         moss(6,27,.61,'low');moss(21,27,.96,'right');moss(33,34,.55,'right');cluster(-32,108,1.12,0)
        }
      }else if(style===0){
-       moss(-30,22,.84);moss(-17,27,.66)
+       moss(-30,22,.84,'left');moss(-17,27,.66,'low')
        moss(35,joint-1,.61);cluster(-29,71,1,2);cluster(34,126,.97,1)
      }else if(style===1){
-       moss(26,25,.58)
+       moss(26,25,.58,'right')
        cluster(30,46,.86,1);cluster(-32,126,1.08,0)
      }else if(style===2){
-       moss(23,18,.82);moss(32,24,.64);moss(10,23,.47)
+       moss(23,18,.82,'right');moss(32,24,.64,'right');moss(10,23,.47,'low')
        cluster(-34,47,.88,2);cluster(32,101,.94,0)
      }else{
-       moss(-34,22,.48);moss(-29,29,.7);moss(-33,39,.51)
+       moss(-34,22,.48,'left');moss(-29,29,.7,'left');moss(-33,39,.51,'left')
        cluster(29,51,1.02,0);cluster(-32,88,1.02,1);cluster(34,151,.9,2)
      }
      glow(28,25,34,32,'#FFBF56',.12)
@@ -438,6 +454,7 @@ function pine(){
         path('M-5 -3Q-14 -10 -20 -28Q-19 -31 -10 -22Q-16 -32 -11 -30Q-6 -28 -3 -22Q-5 -30 0 -25Q6 -21 6 -12Q6 -2 -5 -3Z',grad(-9,-25,0,-5,plum,back,light),navy,1.7)
         line('M-10 -22Q-7 -17 -6 -14M-3 -22Q-2 -17 0 -12',plum,1.26)
         line('M-17 -24L-13 -17M-9 -26L-6 -20M-1 -23L1 -17',light,.95);line('M-11 -15Q-7 -7 2 -11','#FFECBD',2.4)
+        rainBead(g,-6,-17,1.43,time+b.phase+1.17,2,6)
       }
       if(fly)at(-1,-12,wing,.61,.68,.44+.38*stroke)
       if(!fly){
@@ -479,6 +496,7 @@ function pine(){
           }
           g.restore()
         }
+        rainBead(g,-1.7,-6,1.52,time+b.phase,-2.1,1.18)
         eye(-4.05+7.25*z,1);eye(4.05+5.7*z,Math.max(0,1-1.45*z*z))
         const x=base-3*(1-z),v=base+3*(1-z),y=2.5-z
         path('M'+x+' '+y+'Q'+(base+2*z)+' '+(y+4+jaw)+' '+(tip+1.9*(1-z))+' '+(y+1+jaw)+'L'+v+' '+y+'Z','#F5952E',navy,1)
@@ -497,13 +515,16 @@ function pine(){
       path('M12 -19.3Q16 -21 20 -17.5L12 -16.9Z','#FFCD60',navy,1.08)
       if(!fly && (time+b.phase)%3.23<.095)line('M5 -17Q8 -14 11 -18',navy,1.7);else {circle(7.7,-18,3.55,navy);circle(7.9,-17.4,2.2,'#553545');circle(8,-18,1.97,'#090819');circle(8.8,-19.2,1.18,'#FFFFFF')}
       line('M14 -18.5L16.3 -18.3','#FFF0AB',.63)
+      rainBead(g,4,-24.3,1.55,time+b.phase,-4.7,2.4)
         g.restore()
       }
+      rainBead(g,8.5,-10.1,1.35,time+b.phase+.58,-2.1,3.8)
       if(fly)at(blue?-3:-5,-11,wing,.9,.95,-.2+.65*stroke)
       else at(blue?2:1,blue?-1:0,()=>{
        path('M0 -10Q0 -17 -8 -15Q-12 -14 -16 -8Q-4 -4 0 -10Z',grad(0,-15,0,-5,back,plum),navy,1.45)
        line('M-10 -12Q-8 -9 -5 -9','#FFEDCF',1.8);line('M-13 -9L-10 -8M-10 -7.5L-8 -7.4',light,1)
        line('M-9 -13.6Q-5 -15 -3 -13',light,1.2)
+       rainBead(g,-7,-13.1,1.48,time+b.phase+1.17,-4,3.8)
       },1,1,.1*flick+.075*gape)
    },k,Math.abs(k),rot)
  }
@@ -514,6 +535,23 @@ function pine(){
      bird(x,y,b.dir*b.size,rot,b,true)
    }
    return
+ }
+ // Те же огоньки у ствола, за птицами. У каждого своя короткая дуга.
+ const drift=datePalmMotion.matches?0:1
+ // У всех огоньков один профиль света. В кадре меняются только размер и положение.
+ fireflyHalo??=makeSprite(20,20,4,brush=>{
+    const f=brush.createRadialGradient(10,10,0,10,10,10)
+    f.addColorStop(0,'#FDD358');f.addColorStop(.33,'#FDD3588D')
+    f.addColorStop(.66,'#FDD35824');f.addColorStop(1,'#FDD35800')
+    brush.globalAlpha=.46;brush.fillStyle=f;brush.fillRect(0,0,20,20)
+ })
+ for(let j=0;j<18;j++){
+    const phase=j*2.39+time*(.8+.11*(j%5))
+    const x=(j%3?-1:1)*(37+R()*31)+3.6*S(phase)*drift
+    const y=(j%2?y2+R()*143:y1-6-R()*97)+3*C(phase*1.38)*drift
+    const a=(R()*.9+.48)*(.77+.23*S(time*3+j)),r=a*10
+    g.drawImage(fireflyHalo,c+x-r,y-r,2*r,2*r)
+    circle(c+x,y,a,'#FFF5B4')
  }
  if(life.birds)for(const b of life.birds){
    const side=b.side,x=side*(b.perch?56:16)
@@ -602,10 +640,6 @@ function pine(){
           circle(x-.47*v,y-.54,.56,'#AA86BF')
         },v,1)
    },life.action?1.22:.94,life.action?1.22:.94,tilt)
- }
- for(let j=0;j<18;j++){
-    const x=(j%3?-1:1)*(37+R()*31),y=j%2?y2+R()*143:y1-6-R()*97
-    const a=(R()*.9+.48)*(.77+.23*S(time*3+j));glow(c+x,y,a*10,a*10,'#FDD358',.46);circle(c+x,y,a,'#FFF5B4')
  }
 }
 
@@ -815,6 +849,8 @@ function temple(){
      const curl=reduced?0:.18*S(scene*4+life.phase-.74)-.14*wind
      at(5,5,()=>limb(reach?'M1 -1C24 15 42 -12 28 -15C16 -18 16 -2 25 -5':'M0 1C16 14 34 -7 23 -14C12 -21 6 -6 17 -6',3.65),1,1,curl)
      limb('M4 0Q24 -7 20 -36',5.3);hand(20,-36)
+     const wetPhase=scene+life.phase
+     rainBead(g,20.2,-26,1.12,wetPhase+.87,-1,8.4)
      if(grab){
        // Плечо за боковым контуром туловища. Два звена одной длины,
        // локоть наружу при спуске, почти прямой на выпуске.
@@ -836,7 +872,7 @@ function temple(){
      else limb(reach?'M-6 0Q-16 7 '+hx+' '+hy:'M-6 -1Q-24 -9 -20 -36',5.4)
      if(!grab){
      if(!reach)hand(-20,-36)
-     else if(life.action&&!life.done){
+     else if(life.action&&(!life.done||life.keptBanana)){
        at(hx,hy,()=>{
          glow(0,-3,19,19,grumpy?'#FF684D':'#CAFF6B',.58+(reduced?0:.21*S(time*9)))
          if(grumpy)cupStone()
@@ -851,8 +887,10 @@ function temple(){
      limb('M-5 5Q-13 9 -9 '+(15+kick))
      limb('M5 5Q14 8 9 '+(14-kick))
      for(let [a,b] of [[-10,15+kick],[8,14-kick]])at(a,b,()=>{oval(0,0,4.6,2.9,skin,edge,1.35);line('M-2 -2v1.4M0 -2v1.1','#AD573D',.82)},1,1,-.17)
+     rainBead(g,-10,14.4+kick,1.14,wetPhase+1.29,.35,1.3)
      oval(0,0,10.4,11.3,grad(0,-6,0,10,'#683039',fur),edge,1.8)
      oval(-2,2,6.1,7.3,grad(0,-3,0,8,'#C07243','#FFCB83'))
+     rainBead(g,-.7,.1,1.52,wetPhase-.22,-1.7,7.1)
      at(reach?-5:-2,-15,()=>{
        for(let v of [-13,13]){circle(v,0,6.2,fur,edge,1.6);circle(v,0,4,'#F9B374');oval(v,.6,2.2,2.6,'#C66646')}
        path('M-14 0Q-15 -11 -5 -13L-8 -17Q-4 -17 0 -14L-1 -18Q4 -17 6 -13Q15 -11 14 1Q13 13 0 13Q-13 13 -14 0Z',grad(0,-15,0,12,'#E38D4C','#984631','#602839'),edge,1.85)
@@ -872,6 +910,9 @@ function temple(){
        else if(grumpy&&!win)line('M-6 8Q-2 4 3 7',edge,1.6)
        else path('M-6 5Q-2 7 3 4Q1 10 -4 8Z',edge)
        if((!grumpy||win)&&!missed&&!(life.follow>.56))oval(-1.55,7.47,1.9,.8,'#FB8271')
+       // Капля с пряди уходит к уху, не задевая брови и глаза.
+       rainBead(g,-4,-12.1,1.42,wetPhase,-5,3.6)
+       rainBead(g,14.6,-3.7,1.16,wetPhase+.55,1.3,4.2)
      },1,1,(reach?-.28:-.13)-.15*u+swing*.08+wind*.18-(life.follow||0)*.24+(win&&!reduced?.1*S(time*19):0)+.16*wave)
    })
  },life.side,1)
@@ -1104,9 +1145,9 @@ function park(){
  function rivet(x,y,r=1.6){
     circle(x,y,r,'#BB8EC3',ink,1.4);circle(x+.2,y-.5,r*.5,'#F5DFFF')
  } function tower(){
-    const metal=across('#181832','#454264','#74749d','#40405C','#545675','#9dadd0','#48395e')
+    const metal=across('#17182F','#343456','#55597F','#393B5F','#555F84','#879CC5','#424C75')
     const graphite=across('#1E162F','#423850','#271F3B','#4E4157','#2B233C')
-    const red=across('#472257','#823F85','#BE598F','#60316F','#E777AC')
+    const red=across('#30234A','#53416C','#775784','#574471','#967CA7')
     function marker(x,y){
       rect(x-4.8,y-7,9.6,13,3,graphite,ink,1.9)
       rect(x-3.1,y-5.3,6.2,9.7,2.4,'#FF548F',ink,1.2)
@@ -1117,7 +1158,7 @@ function park(){
       rect(x,y,w,h,2,'#241D32',ink,1.8)
       cut('M'+x+' '+y+'h'+w+'v'+h+'h-'+w+'Z',()=>{
         for(let i=-1;i<w/15+1;i++)at(x+i*15,y,()=>{
-          path('M0 0H7L-1 13H-8Z',grad(0,0,0,h,'#D6F3FF','#64BBF9'))
+          path('M0 0H7L-1 13H-8Z',grad(0,0,0,h,'#BCD4EC','#6599CC'))
         })
       })
       line('M'+(x+2)+' '+(y+1)+'h'+(w-4),'#D3FAFF91',.8)
@@ -1138,7 +1179,7 @@ function park(){
                line(p,ink,5.4)
                line(p,d?'#693C75':'#536088',2.34)
             }
-            rect(12,101,16,130,2,grad(12,0,28,0,'#262343','#7779a6','#b0c1df','#67628f','#433652'),ink,2.2)
+            rect(12,101,16,130,2,grad(12,0,28,0,'#202342','#595C87','#909EC4','#585985','#39324E'),ink,2.2)
             line('M24 112V190','#c3d6fc',.7)
             rect(8,177,25,244,3,grad(8,0,33,0,'#30204B','#693d78','#4e3166','#30234B'),ink,2.35)
             rect(8,165,25,17,2,graphite,ink,1.86)
@@ -1157,7 +1198,7 @@ function park(){
                rect(-12,96,24,280,2,'#19152C',ink,2.23)
                rect(-8,100,16,290,2,grad(-8,0,8,0,'#282640','#7476a1','#a2add7','#6E6793','#332640'))
                for(let j=114;j<L+16;j+=14){
-                 const f=grad(-15,0,15,0,'#312347','#574277','#8c86bc','#9cb3db','#6d6399','#412f5d')
+                 const f=grad(-15,0,15,0,'#29223F','#40365C','#726E9D','#849BC0','#514F7A','#342C4E')
                  path('M-15 '+j+'q-2 -2 0 -7L12 '+(j+4)+'q5 3 2 8Z',f,ink,1.55)
                  line('M-11 '+(j-5)+'l18 7','#ccdeff61',1.25)
                }
@@ -1175,8 +1216,8 @@ function park(){
        for(let v=100;v<L+20;v+=11)rect(-6.5,v,13,5,1.2,metal,'#110D27',1.8)
        for(let x of [-23,23]){
           rect(x-7,84,14,340,2,metal,ink,2.25)
-          box(x-4,89,6,340,grad(x-4,0,x+2,0,'#2E2B45','#666d92','#a6b0d0','#47435F'))
-          box(x+3,90,1.5,340,'#b3c3ebc0')
+          box(x-4,89,6,340,grad(x-4,0,x+2,0,'#25263F','#515A7D','#8192B5','#3D415F'))
+          box(x+3,90,1.5,340,'#adc4e98c')
        }
        for(let y=145;y<L+10;y+=88){
           rect(-12,y-2,24,9,1.8,graphite,ink,1.6)
@@ -1211,7 +1252,7 @@ function park(){
           }
           // Стрелка манометра следует за фактическим сжатием.
        }else for(let j=0;j<3;j++)line('M-8 '+(44+j*6)+'h16','#19132B',3.1)
-       line('M-38 65H33L40 58','#F7BAFEA0',1.5)
+       line('M-38 65H33L40 58','#DFD6FF92',1.5)
        for(let x of [-39,39])marker(x,46)
        rect(-47,12,94,23,3,red,ink,2.65)
        chevron(-37,17,74,13)
@@ -1221,8 +1262,12 @@ function park(){
          rect(x-12,1,24,10,2.5,graphite,ink,2)
          box(x-9,3,18,1.5,'#8C8296')
        }
-       line('M43 2L47 4V12L44 16V31','#D6ECFFDB',1.46)
-       glow(38,13,36,34,'#BC83FF',.19)
+       // Холодный отблеск на правой грани. Вывеска и сигнальные огни
+       // остаются ярче корпуса. Блик заканчивается внутри скоса.
+       rect(-46,14,92,19,2,grad(-46,0,46,0,'#10193743','#131a3c00','#AACFFF3C'))
+       line('M42 3L47 5V11L44 16V31','#CDE3FFB0',1.25)
+       line('M39 62L41 58V53','#BEDAFF80',1.4)
+       glow(38,13,36,34,'#95B8FF',.17)
     })
     function rimBolt(x,y,r){
       circle(x,y,r,metal,ink,1.72)
@@ -1365,9 +1410,33 @@ function birdPath(b){
      const y=b.y-rise+(b.arc===2?18:7)*(Math.sin(t*(b.arc===2?4:6)+b.phase)-Math.sin(b.phase))
      return {x,y,rot:b.dir*((dive?.37:-.39)*(1-Math.exp(-16*age))*Math.exp(-3*t)+.09*Math.cos(t*6+b.phase))}
 }
+// Только для птиц, уже покинувших ветку. Вызывающая сторона убирает птицу сразу.
+function birdContact(x,y,large,palette){
+ if(!gameActive || tutorialSession || flightHeld || deathFreeze>0 || waitingFirstTap)return false
+ const protectedByShield=shieldTime>0
+ if(Math.hypot(x-owl.x,y-owl.y)>owl.radius*(protectedByShield?1.32:.79)+(large?12:9))return false
+ for(let j=0;j<(large?17:11);j++){
+   const a=j*2.39996,s=2.2+(j%4)*.85
+   const tone=[palette[0],palette[j%3?1:3],palette[2],'#FFF']
+   particles.push({x,y,vx:Math.cos(a)*s+.7,vy:Math.sin(a)*s-1.6,tone,alpha:1,
+     size:(large?7:5)+(j%4),decay:.020+(j%4)*.003,isFeather:true,angle:a,vAngle:j%2?.13:-.09})
+ }
+ if(protectedByShield)shieldTouch(Math.atan2(y-owl.y,x-owl.x),.76)
+ if(protectedByShield || shazamBusy() || invulnerableTime>0 || window.FlightQuiz?.guarded)return true
+ const loss=large?1:.5
+ if(lives<=loss){handleRunFailure('Столкновение с птицей');return true}
+ lives-=loss;invulnerableTime=70;cityMarkDamage()
+ updateLivesHUD();StorageManager.save()
+ return true
+}
 function advanceBirds(){
  for(let j=flying.length-1;j>=0;j--){
-   const {x,y}=birdPath(flying[j])
+   const b=flying[j],{x,y}=birdPath(b)
+   if(birdContact(x,y-12*b.size,false,plumage[b.tint])){
+     flying.splice(j,1)
+     if(!gameActive)return
+     continue
+   }
    if(x < -52 || x>width+52 || y < -52 || y>height+52)flying.splice(j,1)
  }
 }
@@ -1388,8 +1457,8 @@ function perches(p,c,top,bottom,v){
    }
    draw('M18 10Q41 2 51 0L70 -2Q73 -1 70 2Q48 6 22 24Z','#643A36','#180F24',1.7)
    draw('M25 14Q46 1 69 0',null,'#B37B55',1.45)
-   draw('M65 1Q75 -7 78 -4Q77 1 65 1','#438069','#162735')
-   draw('M67 2Q74 2 75 7Q69 8 67 2','#2D6155','#162735')
+   draw('M41 10Q53 5 63 2M47 6L53 5',null,'#3D2031',.88)
+   draw('M57 .6L63 -.5M68 -.25L70 -.4',null,'#E6A562',.76)
    ctx.restore()
  }
  if(l.spider===1)twig(l.side,(l.upper?top-82:bottom+70)-25)
@@ -1530,7 +1599,8 @@ function draw(pipe,top,bottom,menu,mirage=false){
     life.cx=pipe.x+c
     life.menu=decor
     if(city===3 && !decor)forestLife.draw(life,c,top,bottom)
-    paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,life)
+    const actor=city===4&&!decor?JungleHands.greeting(pipe,top):life
+    paint(ctx,idx,c,top,bottom,variant,true,routeClock+variant*1.41,actor)
  }
  if(city===5 && idx===6){
     ctx.save();ctx.translate(c,top-37)
@@ -1566,9 +1636,40 @@ function draw(pipe,top,bottom,menu,mirage=false){
     }
     ctx.restore()
  }
- if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w))pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
+ if(city!==2&&((city!==5&&STORM.wet>.03)||pipe._wet>.03||(typeof waterPipeWet==='function'&&waterPipeWet()>.03)||pipe._w)){
+   if(city===3){
+     // Капля касается ближайшего пикселя спила, включая наклон, мох и сколы.
+     const mask=profile(city,pipe)
+     pipeWater(pipe,top,top-19,bottom,c-35,70,(x,lower)=>{
+       const side=lower?1:-1, edge=lower?bottom:top
+       const at=(lower?lowerEnd:upperEnd-1)*stride+half+Math.floor(x-c)
+       for(let d=-bleed;d<32;d++)if(mask[at+d*side*stride])return edge+d*side
+       return edge+15*side
+     })
+   }else pipeWater(pipe,top,top-19,bottom,-5,pipe.width+10)
+ }
 }
-return {seed(n){dice.state=n},
+// Только рисунок, без маски столкновения и без обитателей препятствия.
+function drawForestSpring(g){
+ const tree=texture(3,0),k=tree.width/stride
+ // Нулевая точка совпадает с серединой спила. На вытянутых экранах
+ // продолжаем только прямую часть дерева под плашкой.
+ g.drawImage(tree,0,(lowerEnd-5)*k,tree.width,320*k,1-half,-20,stride,320)
+ g.drawImage(tree,0,(lowerEnd+314)*k,tree.width,14*k,1-half,299,stride,Math.max(14,height-299))
+}
+// Гидравлический поршень с трассы. Оставляем верх, огни и штоки
+// в масштабе препятствия. Под окном удлиняем две гладкие полосы кожуха.
+function drawParkLift(g){
+ const piston=texture(1,1),k=piston.width/stride
+ const strip=(a,b,y,h=b-a)=>g.drawImage(piston,0,(lowerEnd+a)*k,piston.width,(b-a)*k,-half,y,stride,h)
+ strip(-bleed,36.5,-bleed)
+ strip(35.5,37,35.5,13.5)
+ strip(36,59,48)
+ strip(58,61,70,15)
+ strip(60,292,84)
+ for(let y=316;y<height;y+=54)strip(237.5,292.5,y-.5)
+}
+return {drawForestSpring,drawParkLift,seed(n){dice.state=n},
  assignVariant(p){
     if(!route.current||tutorialSession)return;
     const s=FlightRing.state();
@@ -1583,5 +1684,5 @@ return {seed(n){dice.state=n},
     ({birdsIn,spiderIn,monkeyIn,snakeIn,quiet,parkLast=0,parkDirection=1}=data);
     flying.splice(0,flying.length,...data.flying)
  },
- bough,birdY,draw,contact,iceLimits,iceContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();iceSpark=null}}
+ bough,birdY,draw,contact,iceLimits,iceContact,birdContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();iceSpark=null}}
 })()

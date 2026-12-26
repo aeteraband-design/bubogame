@@ -3,7 +3,7 @@ const encounters = (() => {
     const random=cityRng(Date.now()^1705), pick=n=>Math.floor(random()*n);
     const clamp=u=>Math.max(0,Math.min(1,u));
     const ease=v=>{const u=clamp(v);return u*u*(3-2*u)};
-    let drone, nextDock, firstDock, nextActivation, nextBird, nextSpell, dust, lastMask;
+    let drone, nextDock, firstDock, nextActivation, nextBird, nextSpell, dust, lastMask, maskHistory;
     const kinds=Object.keys(DRONE_COLORS);
     let lastKind,deck=[];
     function nextKind(){
@@ -40,7 +40,7 @@ const encounters = (() => {
             const seen=last?.wins===f.wins?last.seen:0;
             if((seen & (1<<level)) || stormCover>.55 || shazamBusy())return;
             const zeppelin=last?!last.zeppelin:!!decorPick(2);
-            pass={zeppelin,dir:decorPick(2)?1:-1,duration:zeppelin?16:11,
+            pass={zeppelin,dir:decorPick(2)?1:-1,duration:zeppelin?19:11,
                 altitude:(zeppelin?.19:.24)+sceneryRandom()*.07};
             skyTime=0;
             f.sky={wins:f.wins,seen:seen|(1<<level),zeppelin};
@@ -51,10 +51,12 @@ const encounters = (() => {
         }else if(!pass.zeppelin)rotor(before);
     }
     const flyers=[],beetles=[];
-    function reset(){
+    function reset({keepMasks=false}={}){
         nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;liner=null;beetles.length=0;
         drone=dust=null; flyers.length=0;
-        lastMask=null; firstDock=true; nextDock=2+pick(2); nextActivation=6+pick(3); nextBird=4+pick(5); nextSpell=6+pick(4);
+        // После спуска с небес продолжается та же попытка.
+        if(!keepMasks){lastMask=null;maskHistory={}}
+        firstDock=true; nextDock=2+pick(2); nextActivation=6+pick(3); nextBird=4+pick(5); nextSpell=6+pick(4);
     }
     reset();
     function sound(kind){
@@ -154,7 +156,18 @@ const encounters = (() => {
         const it=p.pickup;
         const risky=danger.includes(it.type)||it.type==='phantom'||routeEffects.danger(it.type);
         const pool=(risky?bait:['compress','slowmo','secret']).filter(k=>k!==lastMask);
-        it.charm=lastMask=pool[pick(pool.length)];
+        // Не повторяем одну пару, пока есть другая маска для этого предмета.
+        // Решение расходует ровно один шаг прежнего потока встреч.
+        const history=maskHistory[it.type]??=[];
+        let choices=pool.filter(k=>!history.includes(k));
+        if(!choices.length){
+            const avoid=history.slice(-2);
+            choices=pool.filter(k=>!avoid.includes(k));
+            if(!choices.length)choices=pool.filter(k=>k!==history.at(-1));
+            history.length=0;
+        }
+        it.charm=lastMask=choices[pick(choices.length)];
+        history.push(lastMask);
         p.life={snake:1,upper:p.top>=116 && (p.bottom<116 || !!pick(2)),side:pick(2)?1:-1,phase:random()*5,scale:1.04,spell:true};
         nextSpell=10+pick(8);
     }
@@ -168,7 +181,40 @@ const encounters = (() => {
             intercept:pick(3)===0,above:p.dock.upper?-1:1,offset:pick(29)-14};
         sound('wake');
     }
-    function leave(d){d.phase='leave';d.left=42;d.target=null}
+    function leave(d,boost=false){
+        // Сразу освобождаем предмет и убираем угрозу из HUD. Дальше
+        // только движение, без наведения на новые координаты совы.
+        if(boost){
+            const rushing=d.phase==='dash';
+            const push=Math.max(0,Math.min(26,width-38-d.x));
+            const lift=Math.min(36,Math.max(-36,(owl.y-d.y)*.31));
+            d.chase={x:d.x,y:d.y,push,lift,t:0,
+                vx:rushing?(d.toX-d.fromX)/19:0,
+                vy:rushing?(d.aim-d.fromY)/19:0};
+        }
+        d.phase='leave';d.target=null;d.bolt=null;
+    }
+    function departDrone(dt,gate=false){
+        const d=drone;
+        if(!d)return;
+        // На подлёте к порталу продолжается только безопасный выход.
+        if(d.phase!=='leave')leave(d,shazamBusy());
+        const a=d.chase;
+        if(a){
+            // На узком экране до подхвата порталом остаётся около 100 кадров.
+            a.t+=dt*(gate?1.15:1);
+            // После короткого броска тяги нарастает снос влево. Таран
+            // сохраняет начальную скорость, затем её гасит сопротивление.
+            const inertia=3*(1-Math.exp(-a.t/3)),thrust=ease(a.t/32);
+            const lag=Math.max(0,(a.t-16)/91);
+            d.x=a.x+a.push*thrust+a.vx*inertia-(a.x+a.push+60)*lag*lag;
+            d.y=a.y+a.lift*thrust+a.vy*inertia-31*lag*lag;
+            if(d.x< -52)drone=null;
+        }else{
+            d.x+=dt*6;d.y-=dt*2;
+            if(d.x>width+52||d.y< -52)drone=null;
+        }
+    }
     function hit(d){
         if(!d.hit && stamina>=15 && !routeFauna.protectedNow()){
             d.hit=true;
@@ -183,13 +229,9 @@ const encounters = (() => {
     function updateDrone(dt,speed,sq){
         const d=drone;
         if(!d)return;
-        if(shazamBusy()){drone=null;return}
+        if(shazamBusy()&&d.phase!=='leave'){leave(d,true);updateBuffHUD()}
+        if(d.phase==='leave'){departDrone(dt);return}
         d.age+=dt;d.left-=dt;
-        if(d.phase==='leave'){
-            d.x+=dt*6;d.y-=dt*2;
-            if(d.left<=0||d.x>width+45)drone=null;
-            return;
-        }
         if(d.age>=600 && d.phase==='follow'){leave(d);return}
         // Начатый рывок и выстрел доигрываем. Защиту проверяем при попадании.
         if(d.phase==='follow'){
@@ -266,6 +308,7 @@ const encounters = (() => {
         }
         if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){d.above*=-1;d.phase='follow';d.left=98}
     }
+    const toucanFeathers=[['#0e1227','#1c2744','#fff7dd','#F19524'],['#201730','#57416e','#ffe3ce','#ED4740']];
     function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}
     function tick(speed,sq,dt){
         if(!gameActive||tutorialSession||dt<=0)return;
@@ -278,6 +321,11 @@ const encounters = (() => {
             const lift=ease(b.age/24);
             b.x+=(-speed+(b.side*2.7+speed*.5)*lift)*dt;
             b.y-=dt*(.4+1.55*lift+.25*Math.sin(b.age*.1));
+            if(route.current===4 && routeGates.birdContact(b.x,b.y-14*b.scale,true,toucanFeathers[b.crest?1:0])){
+                flyers.splice(i,1);
+                if(!gameActive)return;
+                continue;
+            }
             // При ускорении сова может догнать тукана. Оставляем запас под крылья и клюв.
             if(b.x< -56||b.x>width+56||b.y< -56||b.y>height+56)flyers.splice(i,1);
         }
@@ -343,6 +391,7 @@ const encounters = (() => {
             drawToken({...it,x:it.x+(drone.x-it.x)*u,y:it.y+(drone.y-it.y)*u,scale:1-.93*u});
             return;
         }
+        if(route.current===4&&it.type==='question')it=JungleHands.picture(it);
         if(!it.charm){drawToken(it);if(it.holdingSide)JungleHands.grip(ctx,it);return}
         const fake=it.type==='phantom';
         if(shazamBusy()||stormCover>=.8||routeEffects.active()){
@@ -417,7 +466,8 @@ const encounters = (() => {
             }
         }
     }
-    return {seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
-    buboRestore(data){({drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
+    return {seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
+    buboRestore(data){({drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory={},lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
+    departDrone,drawDeparture(){if(drone?.phase==='leave')visitorArt.patrol(drone)},
     get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
 })();

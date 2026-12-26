@@ -222,6 +222,7 @@ const visitorArt=(()=>{
                 if(!far){
                     shape('M-17 -21L-9 -12M-12 -25L-4 -13M-7 -25L0 -14',null,rim,1);
                     shape('M-13 -8Q-4 -14 5 -7Q7 -1 1 1Q-9 4 -13 -8',back);
+                    rainBead(ctx,-8,-14,1.42,t+.94,2,9);
                 }
             },reach*(far?.8:1));
         }
@@ -243,6 +244,7 @@ const visitorArt=(()=>{
                 at(-4,-18,1,.04*sin(t*4),()=>{
                     shape('M5 -3C0 -10 -10 -6 -14 2L-18 10Q-6 10 1 6Q6 3 5 -3Z',grad(-7,17,rim,back,dark),ink,1);
                     shape('M-13 7Q-6 6 -3 3M-10 4L-6 2',null,rim,1.15);
+                    rainBead(ctx,-6,-3.2,1.49,t+.94,-3.7,7.1);
                 });
             }
             at(5+6*rise,-27+5*rise-.85*call,1,fly?.045*lift:.1*sin(t*2.7)-.186*call,()=>{
@@ -259,7 +261,11 @@ const visitorArt=(()=>{
                 shape('M8 3L10 -8C24 -10 40 -6 38 11Q28 4 8 3Z',crest?grad(-8,18,'#ffec93','#ff7973','#ed4355'):grad(-8,18,'#fff37c','#ffb612','#ff6922'),ink,1.45);
                 shape('M30 -5Q40 -1 38 11L31 7Q33 1 30 -5Z',dark);
                 shape('M13 -6Q21 -7 27 -4',null,'#fff6b8',1.5);
+                rainBead(ctx,-1,-9.2,1.6,t,-5,3);
+                rainBead(ctx,-1,5.8,1.38,t+.32,-1.6,5.3);
+                rainBead(ctx,24,-5.7,1.65,t+1.47,6.5,5.2);
             });
+            rainBead(ctx,fly?-7:4,fly?-19:-13.5,1.35,t+.68,-2,4.1);
             if(fly)wing(false);
         },k);
     }
@@ -270,23 +276,29 @@ const visitorArt=(()=>{
         const cycle=progress*PI*(v.pace||1)+v.phase*.3;
         const approach=easeLocal((dx-144)/126),depart=easeLocal((64-dx)/124);
         const entering=job==='enter', exiting=job==='exit', patrol=job==='inspect';
-        const hide=entering?easeLocal((112-dx)/92):exiting?easeLocal((dx-140)/100):0;
-        const lid=entering?easeLocal((242-dx)/86)*(1-easeLocal((25-dx)/63)):exiting?easeLocal((302-dx)/62)*easeLocal((dx-44)/79):0;
+        // Жук проходит сквозь открытый люк. Пока створки сходятся,
+        // он целиком в нише, и видимая часть совпадает с реальным проёмом.
+        const depth=entering?easeLocal((174-dx)/87):exiting?easeLocal((dx-108)/80):0;
+        const lid=entering?easeLocal((250-dx)/72)*easeLocal((dx-12)/68)
+            :exiting?easeLocal((274-dx)/78)*easeLocal((dx-35)/66):0;
         const work=entering||exiting||patrol?0:(1-approach)*(1-depart);
         const walk=1-work;
         at(c,edge+sign*104,v.side,0,()=>{
             box(-18,-16,36,32,5,'#4e5476',ink,2);
             box(-15,-13,30,26,3,'#15152b','#909abb',1);
             for(let i=0;i<3;i++)box(3+i*3,-9,2,6,1,i===1?'#ffcd47':'#79e5ee');
+            // Раздвижные панели уходят под боковые направляющие.
+            ctx.save();ctx.beginPath();ctx.roundRect(-14.65,-12.65,29.3,25.3,2.4);ctx.clip();
             for(const s of [-1,1]){
                 const x=s>0?0:-14;
-                at(s*14*lid,0,1,0,()=>{
+                at(s*14.65*lid,0,1,0,()=>{
                     box(x,-12,14,24,2,grad(-12,24,'#919fc4','#414560','#353749'),ink,1.3);
                     for(let i=0;i<3;i++)box(x+3,-5+i*4,8,2,1,'#191a32');
                     box(x+2,8,10,1.5,.7,'#ffc056');
                 });
             }
-            if(hide>=1)return;
+            ctx.restore();
+            if(depth===1&&!lid)return;
             // Край створки в локальной системе люка. При обратном ходе шов остаётся.
             const seam=easeLocal((144-dx)/80), tip=-8+16*seam;
             // Сопло на штатной лапке. К шву подводим весь корпус.
@@ -297,15 +309,14 @@ const visitorArt=(()=>{
                 box(13.45,sign>0?-8:-tip,1.1,16*seam,.5,'#c7e6ff');
             }
             const y=sign*(patrol?-34+53*cos(cycle*1.7)
-                :entering?(38*approach-30*(1-approach))*(1-hide)
-                :exiting?-77*easeLocal((235-dx)/255)
+                :entering?(38*approach-25*(1-approach))*(1-depth)
+                :exiting?-77*easeLocal((188-dx)/234)
                 :34*approach+bodyY*work-81*depart);
-            // Скрываем корпус за боковыми створками, сохраняя размер.
-            if(hide>0){
-                const half=23*(1-hide);
-                ctx.beginPath();ctx.rect(-half,-65,half*2,130);ctx.clip();
+            if(depth===1){
+                const half=Math.max(0,14.65*lid-.65);
+                ctx.beginPath();ctx.rect(-half,-12,half*2,24);ctx.clip();
             }
-            at(bodyX*work+5*sin(cycle*2)*walk*(1-hide),y,1,.09*sin(t*9)*walk,()=>{
+            at(bodyX*work+5*sin(cycle*2)*walk*(1-depth),y,1-.42*depth,.09*sin(t*9)*walk*(1-depth),()=>{
                 const yellow=grad(-13,24,'#fff5b4','#ffc042','#d8631e');
                 for(const s of [-1,1])at(0,0,s,0,()=>{
                     for(let i=0;i<2;i++)at(9,-3+7*i,1,.4*sin(t*22+i*PI+s)*walk,()=>{
@@ -332,7 +343,7 @@ const visitorArt=(()=>{
                 oval(-9,-15,2.4,2.4,'#67faff',ink,1.1);
                 box(-11,-10,22,20,6,yellow,ink,1.8);
                 box(-9,-6,18,11,4,'#141932',ink,1.2);
-                for(const s of [-1,1])oval(s*3.6+1,sign*work-.6,1.8,hide>.3?.6:3,'#75fbff');
+                for(const s of [-1,1])oval(s*3.6+1,sign*work-.6,1.8,depth>.3?.6:3,'#75fbff');
                 shape('M-5 -8H5',null,'#fff8cd',1.5);
                 box(-4,6,8,2,1,'#713c37');
             });
@@ -814,6 +825,12 @@ const visitorArt=(()=>{
         if(hit&&target)lakeScene.struck=target;
         lakeScene.resultTime=lakeTime;
     }
+    // Жонглирование растянуто между выходом на льдину и нырком.
+    // Для звука всплеска и для рисунка нужна одна и та же фаза.
+    function sealPhase(t){
+        return t<3.35?5.04+(t-3.35)*1.6:
+            t<8.3?5.04+(t-3.35)*5.7/4.95:10.74+(t-8.3)*1.35;
+    }
     function tickLake(dt,speed){
         if(tutorialSession||route.current!==2)return;
         // Keep the throwing animation on its original clock; larger empty slabs drift slower.
@@ -829,6 +846,14 @@ const visitorArt=(()=>{
             lakeScene=null;
         }
         const scene=lakeScene??=nextLakeScene();
+        if(scene.role==='seal'&&dt>0&&dt<30){
+            const now=sealPhase(lakeTime),prev=sealPhase(lakeTime-dt/60);
+            const dx=prev<3.6&&now>=3.6?-122:prev<11.56&&now>=11.56?106:0;
+            if(dx){
+                const {x,k}=floe(scene,lakeTime);
+                if(x+k*dx>0&&x+k*dx<width)AudioFX.playLake('splash');
+            }
+        }
         // Если сова успела вылечиться, тюлень оставляет рыбку себе.
         if(scene.role==='seal' && scene.kind && scene.released===undefined && !needsHealing())scene.kind=null;
         if(!scene.kind)scene.beat=AudioFX.flightBeat()??lakeTime*1.82;
@@ -900,11 +925,7 @@ const visitorArt=(()=>{
                 shape(shelf.rim,null,'#b9ecff',1.2);
                 ctx.restore();
                 if(scene.role==='seal'){
-                    // Сначала показываем свободную льдину. Шкала прежнего
-                    // жонглирования растянута между приземлением и нырком.
-                    const phase=t<3.35?5.04+(t-3.35)*1.6:
-                        t<8.3?5.04+(t-3.35)*5.7/4.95:10.74+(t-8.3)*1.35;
-                    seal(t,phase,scene,index);
+                    seal(t,sealPhase(t),scene,index);
                 }else if(scene.role==='tipsy'){
                     penguin(0,1,1,t,0,false,bullyPose(scene,t),2,0,beak(scene,3));
                     if(!scene.released){

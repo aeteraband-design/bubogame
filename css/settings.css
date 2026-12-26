@@ -92,6 +92,51 @@ html body #settingsModal > #stWin {
 #stWin .st-btn.sec { padding: 11px 10px; font-size: 11.5px; background: rgba(45, 14, 82, .9); border: 1px solid rgba(168, 85, 247, .5); }
 #stWin .st-btn.sec i { color: #C4A1FF; }
 
+/* Разделы используют уже работающие строчки настроек и их обработчики. */
+#stWin .st-title span {display:none}
+#stWin .st-scroll {gap:14px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr))}
+#stWin .st-section {min-width:0}
+#stWin .st-section h3 {font:850 12px/1.2 Onest,sans-serif;letter-spacing:.025em;text-transform:uppercase;margin:0 2px 8px;color:#d9c2ff}
+#stWin .st-group {
+    border:1px solid #673c8c;border-radius:17px;padding:0 12px;
+    background:linear-gradient(130deg,#3720559c,#180930b8 72%),#1d0b38;
+}
+#stWin .st-row {background:none;border:0;border-radius:0;padding:11px 0;gap:6px}
+#stWin .st-row + .st-row {border-top:1px solid #c998ff2e}
+#stWin .st-ic {background:color-mix(in srgb,var(--c) 14%,#200e36);color:color-mix(in srgb,var(--c) 82%,white)}
+#stWin .st-sw {box-shadow:inset 0 0 0 1px #e3c9ff36}
+#stWin .st-sw:has(.translate-x-5),#stWin .st-side .st-sw {background:linear-gradient(110deg,#8034e9,#9e53fa)}
+#stWin .st-sw > div {box-shadow:0 1px 5px #1a004777}
+#stWin .st-side {display:grid;grid-template-columns:1fr 44px 1fr;gap:4px;align-items:center;font-size:11.5px}
+#stWin .st-side > span {opacity:1!important;display:grid;place-items:center;min-height:32px}
+#stWin .st-side > .text-purple-300 {color:#b69acc}
+#stWin .st-side > .text-white {color:white}
+#stWin .st-group .st-row:has(.st-side) {display:grid;grid-template-columns:minmax(0,1fr) 134px;gap:8px;align-items:center}
+#stWin .st-group .st-row:has(.st-side) .st-lbl {font:850 12px/1.25 Onest,sans-serif;gap:8px}
+#stWin .st-sub {align-items:center;line-height:1.3}
+#stWin .st-sub b,#stWin .st-val {color:color-mix(in srgb,var(--c) 60%,white);font-size:13px;font-variant-numeric:tabular-nums}
+#stWin .st-ticks .gfx-tick {font-size:11px}
+#stWin .st-ticks .gfx-tick:not(.on) {color:#b69acc}
+#stWin .st-btn {letter-spacing:0}
+#stWin .st-save:disabled {background:#3c2456;border-color:#694286;opacity:1;filter:none;color:#bfa5d8}
+#stWin .st-btn.sec i {color:#fe7600}
+#stWin .st-sw:focus-visible,#stWin .st-range:focus-visible {outline:2px solid #d9c2ff;outline-offset:3px}
+
+/* Две колонки на компьютере. Под расположением помещается группа экрана. */
+html.menu-pc #stWin{container:settings / inline-size}
+@container settings (594px <= width < 898px) {
+    #stWin .st-top{--section-emblem:72px;gap:3px}
+    #stWin .st-scroll{row-gap:9px}
+    #stWin .st-btns{gap:6px}
+    #stWin .st-section:first-child {grid-row:span 2;align-self:stretch;display:flex;flex-direction:column}
+    #stWin .st-section:first-child .st-group {display:grid;flex:1}
+    #stWin .st-section:first-child .st-row {justify-content:center}
+    #stWin .st-section:not(:first-child) .st-row {padding-block:4px}
+    #stWin .st-section:not(:first-child) .st-group {padding-inline:9px}
+    #stWin .st-section:not(:first-child) .st-row:has(.st-side) .st-lbl {font-size:11.5px;gap:6px}
+    #stWin .st-section h3 {margin-bottom:6px}
+}
+
 /* низкие экраны — шапка компактнее, чтобы пунктам оставалось место */
 @media (min-width:391px) and (max-height: 700px) {
     #stWin .st-emb { width: 84px; height: 84px; }

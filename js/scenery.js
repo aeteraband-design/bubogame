@@ -414,6 +414,9 @@ function cityBuildingLayer(i,far,tileW,h,S,preview=false) {
     const H=h*(!preview && !i ? (far ? .56 : .40) : (far ? .68 : .44));
     return {speed:far ? .10 : .22,tileW,H,...buildCityLayer(tileW,H,opts,S,(far?7:42)+i*153)};
 }
+// Видимость относится к текущему проходу крыши, а не к её холсту.
+// Пересборка панорамы во время дождя не прерывает начатую прогулку.
+const roofVisits=new WeakMap();
 // Кошка на ближней крыше. Координаты лап относительно карниза, время в секундах.
 function drawRoofCat(g,x,y,t,progress,mode,b){
  const k=.38, s=Math.sin,c=Math.cos;
@@ -496,6 +499,9 @@ function drawRoofCat(g,x,y,t,progress,mode,b){
  p('M'+(hip-8)+' '+(hy+4)+' q-2 -10 8 -10',null,violet,1.1);
  leg(false,false);
  if(sit){g.save();g.globalAlpha*=sit;p('M-9 -16l4 4 1 -2 2 3 2 -5 -5 1Z','#46365a');g.restore()}
+ // Если дождь застал кота уже на крыше, капли держатся на спине и бедре.
+ rainBead(g,hip+.4,hy-4.4,1.53,t+.53,-1.2,6.6);
+ rainBead(g,(shoulder+hip)*.5,(sy+hy)*.5-3.1,1.31,t+1.23,.4,4.1);
  // Голова остаётся почти вертикальной. У края наклоняем шею, на сову переводим взгляд.
  const facing=jump&&!down?side:-side;
  const focus=sit*(1-lean);
@@ -754,11 +760,13 @@ function drawCity() {
                 const lap=Math.round((cityOffset*L.speed+x-b.x)/L.tileW);
                 if(lap%2 || b!==L.catRoof[Math.abs(lap/2)%L.catRoof.length])continue;
                 // Погода решает, выйдет ли кошка, только при появлении крыши.
-                if (b.catLap!==lap) {
-                    b.catLap=lap;
-                    b.catVisible=stormRainK(Math.max(0,stormIntensity))===0;
+                let weather=roofVisits.get(collected);
+                const uid=collected.quiz?.uid;
+                if (weather?.lap!==lap || weather.seed!==b.seed || weather.uid!==uid) {
+                    weather={uid,lap,seed:b.seed,visible:stormRainK(Math.max(0,stormIntensity))===0};
+                    roofVisits.set(collected,weather);
                 }
-                if (!b.catVisible) continue;
+                if (!weather.visible) continue;
                 // На плоской крыше чередуем подход к краю и наблюдение за совой.
                 const visit=Math.floor(Math.abs(lap/2)/L.catRoof.length);
                 const mode=b.ledge?Math.abs(lap/2+1)%6:(visit%2?3:5);
@@ -1036,6 +1044,30 @@ function cityCloudPalette(){
     return id==='jungle'?JUNGLE_CLOUDS:CITY_CLOUDS[LEGACY_CITIES.findIndex(c=>c.id===id)] || CITY_CLOUDS[0];
 }
 let cloudSprite = null, cloudPalette = null;
+// Серебристый свет проходит по тем же краям облака. У каждого из двух планов
+// та же форма и скорость, пока не подойдёт сплошной грозовой слой.
+function smallCloud(x,y,k,alpha,cover) {
+    if(alpha<.001)return;
+    const w=CLOUD_W*k,h=CLOUD_H*k;
+    const grey=citySnow()||citySand()?0:stormSmooth(.025,.52,cover);
+    if(grey<1){
+        ctx.globalAlpha=alpha*(1-grey);
+        ctx.drawImage(cloudSprite,x,y,w,h);
+    }
+    if(!grey)return;
+    if(!cloudSprite.overcast){
+        const scale=cloudSprite.width/CLOUD_W;
+        cloudSprite.overcast=makeSprite(CLOUD_W,CLOUD_H,scale,c=>{
+            c.drawImage(cloudSprite,0,0,CLOUD_W,CLOUD_H);
+            const g=c.createLinearGradient(0,CLOUD_OY-36,0,CLOUD_OY+33);
+            g.addColorStop(0,'#B3BBD8');g.addColorStop(.57,'#747E9A');g.addColorStop(1,'#464862');
+            c.globalCompositeOperation='source-atop';c.fillStyle=g;
+            c.fillRect(0,0,CLOUD_W,CLOUD_H);
+        });
+    }
+    ctx.globalAlpha=alpha*grey;
+    ctx.drawImage(cloudSprite.overcast,x,y,w,h);
+}
 const CLOUD_OX = 42, CLOUD_OY = 58, CLOUD_W = 140, CLOUD_H = 106;
 // ===== Редкие облачка у горизонта, за домами (в обычную погоду; в грозу там свои тучи) =====
 let backClouds = null;
@@ -1053,8 +1085,7 @@ function drawBackClouds() {
         if (cl.x < -150) { cl.x = width + 80 + Math.random() * width * 1.6; cl.ry = Math.random(); cl.scale = 0.55 + Math.random() * 0.35; }   // появляются редко
         if (a < 0.01) continue;
         const k = cl.scale, y = height * (0.42 + cl.ry * 0.12);
-        ctx.globalAlpha = a;
-        ctx.drawImage(cloudSprite, cl.x - CLOUD_OX * k, y - CLOUD_OY * k, CLOUD_W * k, CLOUD_H * k);
+        smallCloud(cl.x-CLOUD_OX*k,y-CLOUD_OY*k,k,a,stormCover);
     }
     ctx.globalAlpha = 1;
 }
@@ -1084,8 +1115,7 @@ function drawClouds() {
         if (cl.x < -140) cl.x = width + 80;
         const k = cl.scale;
         // Обычные облака уходят за грозовой слой и плавно возвращаются при прояснении.
-        const dx = cl.x - CLOUD_OX * k, dy = cl.y - CLOUD_OY * k, dw = CLOUD_W * k, dh = CLOUD_H * k;
-        if (sk < 0.999) { ctx.globalAlpha = (1 - sk)*(tutorialSession?1:[1,.48,.62,.56,.54,.56][route.current]); ctx.drawImage(cloudSprite, dx, dy, dw, dh); }
+        if (sk < .999) smallCloud(cl.x-CLOUD_OX*k,cl.y-CLOUD_OY*k,k,(1-sk)*(tutorialSession?1:[1,.48,.62,.56,.54,.56][route.current]),stormCover);
     });
     ctx.globalAlpha = 1;
 }
@@ -1321,7 +1351,7 @@ function drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, palette) {
         ctx.globalAlpha = alpha;
     }
 }
-const CITY_CAP = {h:19, over:5, radius:6};
+const CITY_CAP = {h:19, over:5, radius:6, stroke:.8};
 function tracePipeCap(g,capX,capW,capH,r) {
     g.beginPath();
     g.moveTo(capX + r, 0);
@@ -1350,7 +1380,7 @@ function paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, cold) {
         rg.addColorStop(0.90, 'rgba(255, 255, 255, 0.24)');
         rg.addColorStop(1.0, 'rgba(255, 255, 255, 0.10)');
         g.fillStyle = cg; path(); g.fill();
-        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : cold ? '#c6cddd45' : palette.cap === CITY_PIPE_CAP ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = 0.8; g.stroke();
+        g.strokeStyle = red === 'w' ? 'rgba(255, 210, 150, 0.35)' : red ? 'rgba(255, 140, 150, 0.3)' : cold ? '#c6cddd45' : palette.cap === CITY_PIPE_CAP ? 'rgba(255, 185, 110, 0.28)' : palette.cap[3]+'70'; g.lineWidth = CITY_CAP.stroke; g.stroke();
         g.save(); path(); g.clip();
         // лёгкий объём: верх чуть светлее, низ чуть в тени, торцы скруглены, мягкий блик со стороны луны
         // освещение как у самой трубы, только по горизонтали: слева лёгкий фиолетовый засвет и тень, справа блик от луны и засвет у края
@@ -1438,15 +1468,17 @@ function drawPipeSnow(pipe, x, top, bottom, w, hot) {
     }
     ctx.restore();
 }
+function pipeDrawInset(){
+    const introGap=waitingFirstTap && !tutorialSession && !gameActive ? 14 : 0;
+    return currentDifficultySqueeze + currentCompressionFactor * compressionMaxForLevel() - introGap;
+}
 function drawPipe(pipe) {
     ctx.save();
     ctx.translate(pipe.x+pipePickups.shake(pipe), 0);   // рисуем в системе координат трубы: градиенты одинаковы для всех труб и создаются один раз
 
-    const activeSqueeze = currentDifficultySqueeze + (currentCompressionFactor * compressionMaxForLevel());
-
-    const introGap=waitingFirstTap && !tutorialSession && !gameActive ? 14 : 0;
-    const effectiveTop = pipe.top + activeSqueeze-introGap;
-    const effectiveBottom = pipe.bottom + activeSqueeze-introGap;
+    const inset=pipeDrawInset();
+    const effectiveTop=pipe.top+inset;
+    const effectiveBottom=pipe.bottom+inset;
 
     if(!tutorialSession && route.current){
         routeEffects.mirage(pipe,effectiveTop,height-effectiveBottom);
@@ -1558,7 +1590,7 @@ function drawPipe(pipe) {
 }
 // Вода на трубах: капли оседают на верхней кромке обеих шляпок и подрастают, с верхней трубы срываются капли и падают вниз,
 // при ударе о нижнюю шляпку и от дождя на кромках — мелкие брызги. Всё считается в системе координат трубы (после translate(pipe.x, 0)).
-function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
+function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW, stumpRim = null) {
     const W = pipe._w || (pipe._w = { beads: [], drip: null, sp: [] });
     // мокрость: от дождя — всё; от «Водонапора» — только нижняя шляпка (верхняя, откуда льётся, сухая) и капель снизу после струи
     if (pipe._wet > 0) pipe._wet = Math.max(0, pipe._wet - 0.0012 * dtMult);
@@ -1577,7 +1609,7 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
         if (cnt < 3 + Math.round(we * 4) && Math.random() < 0.05 * we * dt) {
             const x = capX + 5 + Math.random() * (capW - 10);
             W.beads.push({ c, x, rm: 1.0 + Math.random() * 1.2, age: 0, life: 260 + Math.random() * 360 });
-            if (rk > 0.05) splash(x, edges[c], 2 + (Math.random() * 2 | 0), 0.8);
+            if (rk > 0.05) splash(x, stumpRim ? stumpRim(x,c) : edges[c], 2 + (Math.random() * 2 | 0), 0.8);
         }
     }
     // капля набухает под нижней кромкой шляпки верхней трубы и срывается
@@ -1587,7 +1619,9 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
     for (let i = W.beads.length - 1; i >= 0; i--) {
         const b = W.beads[i]; b.age += dt;
         if (b.age > b.life || wetE[b.c] < 0.02) { W.beads.splice(i, 1); continue; }
-        const gr = Math.min(1, b.age / 35), fd = Math.min(1, (b.life - b.age) / 60), r = b.rm * (0.4 + 0.6 * gr) * (0.6 + 0.4 * fd), y = edges[b.c];
+        // В сохранённом полёте могли остаться капли широкой прямой кромки.
+        if (stumpRim) b.x = Math.max(capX + 5, Math.min(capX + capW - 5, b.x));
+        const gr = Math.min(1, b.age / 35), fd = Math.min(1, (b.life - b.age) / 60), r = b.rm * (0.4 + 0.6 * gr) * (0.6 + 0.4 * fd), y = stumpRim ? stumpRim(b.x,b.c) : edges[b.c];
         ctx.globalAlpha = 0.72 * Math.min(1, fd + 0.2);
         ctx.beginPath(); ctx.ellipse(b.x, y, r, r * 1.15, 0, Math.PI, 0); ctx.ellipse(b.x, y, r, r * 0.4, 0, 0, Math.PI); ctx.fill();
         ctx.globalAlpha = 0.9 * fd; ctx.fillStyle = '#F2FAFF';
@@ -1598,6 +1632,10 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
     const d = W.drip;
     if (d) {
         if (!d.fall) {
+            if (stumpRim) {
+                d.x = Math.max(capX + 7, Math.min(capX + capW - 7, d.x));
+                d.y = stumpRim(d.x,0);
+            }
             d.g += dt / 55;
             const k = Math.min(1, d.g), r = d.r * (0.5 + 0.5 * k);
             ctx.globalAlpha = 0.8;
@@ -1607,13 +1645,16 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW) {
             d.v = Math.min(10, d.v + 0.26 * dt); d.y += d.v * dt;
             ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(d.x - d.r * 0.55, d.y); ctx.lineTo(d.x, d.y - d.r * (1.4 + d.v * 0.55)); ctx.lineTo(d.x + d.r * 0.55, d.y); ctx.fill();   // хвостик
             ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2); ctx.fill();
-            if (d.y >= bottomY || d.y > height) {
-                if (d.y >= bottomY) { splash(d.x, bottomY, 5, 1); W.beads.push({ c: 1, x: d.x, rm: 0.9 + Math.random() * 0.6, age: 0, life: 200 + Math.random() * 200 }); }
+            const hitY = stumpRim ? stumpRim(d.x,1) : bottomY;
+            // Капля рисуется относительно трубы, сова движется в координатах мира.
+            const hitX = pipe.x + pipePickups.shake(pipe) + d.x;
+            if (d.y >= hitY || d.y > height) {
+                if (d.y >= hitY) { splash(d.x, hitY, 5, 1); W.beads.push({ c: 1, x: d.x, rm: 0.9 + Math.random() * 0.6, age: 0, life: 200 + Math.random() * 200 }); }
                 W.drip = null;
             }
             // капля попала в сову: маленький всплеск, на сове остаётся капелька и стекает по ней (в щите — просто разбивается о щит)
-            else if (typeof gameActive !== 'undefined' && gameActive && owl.visible !== false && Math.hypot(d.x - owl.x, d.y - owl.y) < owl.radius * 1.05) {
-                if (!(typeof shieldTime !== 'undefined' && shieldTime > 0) && typeof waterDripOwl === 'function') waterDripOwl(d.x, d.y);
+            else if (typeof gameActive !== 'undefined' && gameActive && owl.visible !== false && Math.hypot(hitX - owl.x, d.y - owl.y) < owl.radius * 1.05) {
+                if (!(typeof shieldTime !== 'undefined' && shieldTime > 0) && typeof waterDripOwl === 'function') waterDripOwl(hitX, d.y);
                 splash(d.x, d.y, 3, 0.8);
                 W.drip = null;
             }

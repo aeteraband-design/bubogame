@@ -224,14 +224,14 @@ function updateDifficultyHUD() {
         if (glow) {
             glow.style.left = `${p}%`;
             glow.style.width = `min(46px, ${p}%)`;
-            glow.style.opacity = p < 1 ? '0' : String((0.16 + 0.32 * g).toFixed(2));
+            const intensity = (0.16 + 0.32 * g).toFixed(2);
+            glow.style.opacity = p < 1 ? '0' : prefix ? intensity : `calc(${intensity} * var(--energy, 0))`;
             glow.style.setProperty('--glow-color', info.color);
             glow.style.setProperty('--glow-dur', `${(2.6 - 1.8 * g).toFixed(2)}s`);
             glow.style.boxShadow = `0 0 ${(3 + 15 * g).toFixed(1)}px ${(0.5 + 3 * g).toFixed(1)}px color-mix(in srgb,${info.color} ${Math.round(45+50*g)}%,transparent)`;
         }
     });
 
-    if(typeof SkyFlight!=='undefined')SkyFlight.routeHint();
     if (lastKnownDiffIdx < 0) {
         lastKnownDiffIdx = info.idx;
     } else if (info.idx !== lastKnownDiffIdx) {
@@ -300,7 +300,10 @@ function layoutHintTag(tag, sx, sy, pair) {
     const above=sy-distance*2.2-h;
     const x0=above<minY ? sx+distance : sx-w/2;
     const y0=above<minY ? sy-h/2 : above;
-    const xs=[x0,sx+distance], ys=[y0];
+    // Пока подпись видна, сова может несколько раз взмахнуть. Оставляем
+    // свободным путь её головы, в том числе при уменьшении камеры.
+    const owlX=(width*.5+(owl.x-width*.5)*camZoom)*viewScale*WORLD_K;
+    const xs=[x0,sx+distance,owlX+distance,owlX-distance-w], ys=[y0];
     for(const r of blocked){
         xs.push(r.right+gap,r.left-gap-w);
         ys.push(r.top-gap-h-6*z,r.bottom+gap);
@@ -310,7 +313,8 @@ function layoutHintTag(tag, sx, sy, pair) {
         const l=Math.max(8,Math.min(x,maxX)), t=Math.max(minY,Math.min(y,maxY));
         const hits=blocked.filter(r=>l<r.right+gap && l+w>r.left-gap && t<r.bottom+gap && t+h+6*z>r.top-gap).length;
         const coversPickup=l<sx+distance && l+w>sx-distance && t<sy+distance && t+h>sy-distance;
-        const cost=hits*10000+(coversPickup?1000:0)+Math.abs(t-y0)+1.4*Math.abs(l-x0);
+        const crossesOwl=l<owlX+distance-.01 && l+w>owlX-distance+.01;
+        const cost=hits*10000+(coversPickup?1000:0)+(crossesOwl?800:0)+Math.abs(t-y0)+1.4*Math.abs(l-x0);
         if(cost<best){best=cost;left=l;top=t;}
     }
     for(const el of group){
@@ -421,7 +425,7 @@ function flyCrystalShards(x,y) {
         [-79,49,.46,730,.98,'#a4beff']
     ];
     const arrivals=pieces.map(piece=>piece[3]).sort((a,b)=>a-b);
-    let arrived=0;
+    let arrived=0,nextTone=0;
     function flash(cx,cy,r,alpha){
         const halo=g.createRadialGradient(cx,cy,0,cx,cy,r);
         halo.addColorStop(0,'#fff');halo.addColorStop(.28,'#b4ffffcc');halo.addColorStop(1,'#699aff00');
@@ -430,9 +434,18 @@ function flyCrystalShards(x,y) {
     }
     function tick(now){
         const ms=Math.max(0,now-start);
-        if(ms>=1040 || !c.isConnected || !gameActive || goalMotion.matches || !center.getClientRects().length){
+        if(!c.isConnected || !gameActive || document.hidden || goalMotion.matches || !center.getClientRects().length){
             center.remove();c.remove();return;
         }
+        // При пропуске кадра сохраняем каждый прилёт, чуть раздвигая удары по времени.
+        while(arrived<arrivals.length && ms>=arrivals[arrived]){
+            if(!arrived)triggerBadgeAnimation('relic');
+            const at=Math.max(ms,nextTone);
+            AudioFX.playCrystalChime(arrived,(at-ms)/1000);
+            nextTone=at+18;
+            arrived++;
+        }
+        if(ms>=1040){center.remove();c.remove();return}
         const rect=center.getBoundingClientRect();
         const tx=rect.left-box.left, ty=rect.top-box.top;
         g.clearRect(0,0,box.width,box.height);
@@ -475,12 +488,6 @@ function flyCrystalShards(x,y) {
             g.shadowBlur=0;g.fillStyle='#fff';g.globalAlpha*=.72+.28*Math.sin(t*15+dx);
             g.beginPath();g.moveTo(8,0);g.lineTo(-2,-4);g.lineTo(-6,0);g.fill();
             g.restore();
-        }
-        if(arrived<arrivals.length && ms>=arrivals[arrived]){
-            if (!arrived) triggerBadgeAnimation('relic');
-            // При пропуске кадров несколько одновременных прилётов звучат как один.
-            while (arrived<arrivals.length && ms>=arrivals[arrived]) arrived++;
-            AudioFX.playCrystalChime(arrived-1);
         }
         if(ms>650) flash(tx,ty,9*scale,.36*Math.sin(Math.PI*(ms-650)/390));
         requestAnimationFrame(tick);
@@ -541,8 +548,11 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
             name.textContent=mealName;value.append(...label.childNodes);
             label.replaceChildren(name,value);
             tag.classList.add('meal-arrival');
-            label.style.setProperty('--meal-from',name.offsetWidth+'px');
-            label.style.setProperty('--meal-to',value.offsetWidth+'px');
+            const from=name.offsetWidth, to=value.offsetWidth;
+            label.style.setProperty('--meal-from',from+'px');
+            label.style.setProperty('--meal-to',to+'px');
+            // При расширении меняем текст в конце, при сужении — до начала движения.
+            label.style.setProperty('--meal-switch',to>from?'.7s':'.6s');
         } else if (!bKey) tag.style.animationDuration='0.9s';
         layoutHintTag(tag, startX, startY, pair);
         if(mealName)tag.classList.add('meal-sized');
@@ -719,6 +729,18 @@ function spawnHeartBreak(slot, glyphPx) {
 // Левый блок HUD (сердца, сила, вопросы) не должен доходить до кнопок справа: если не помещается
 // (6 сердец, трёхзначный счёт) — всё в нём пропорционально уменьшается через --hk, высота плашек та же.
 let _hudFitKey = '';
+// Вертикальный отступ равен промежутку между жизнями и силой.
+// Читаем раскладку, чтобы подпрыгивание одной из плашек не сдвигало таймеры.
+function positionHudTimers(hud, bounds) {
+    const stats = document.getElementById('topHudStats');
+    const style = getComputedStyle(hud);
+    const gap = parseFloat(getComputedStyle(stats).columnGap) ||
+        parseFloat(getComputedStyle(document.getElementById('livesContainer')).marginLeft);
+    const top = hud.getBoundingClientRect().bottom - bounds.top +
+        gap * (parseFloat(style.getPropertyValue('--tophud-zoom')) || 1.1);
+    document.getElementById('buffBar').style.top = top + 'px';
+    document.getElementById('skyClock').style.top = top / uiFx() + 'px';
+}
 // таймеры эффектов — ровно по краю верхней панели со своей стороны (по левому краю жизней или по правому краю кнопок)
 function alignBuffBar() {
     try {
@@ -727,6 +749,7 @@ function alignBuffBar() {
         const left = document.documentElement.classList.contains('hud-ll');
         const kids = [...hud.children].filter(e => e.offsetWidth);
         if (!kids.length) return;
+        positionHudTimers(hud, container.getBoundingClientRect());
         // край панели жизней/кнопок берём на экране (getBoundingClientRect), а отступ таймеров подбираем так,
         // чтобы край самих таймеров совпал с ним. Замеры только по экрану: без offset*, zoom и transform (на iPhone они расходятся)
         const prop = left ? 'left' : 'right', other = left ? 'right' : 'left';
@@ -1037,6 +1060,10 @@ function fitFlightToScreen(oldWidth,oldHeight) {
     }
     owl.x+=dx; owl.y+=owlShift; owl.baseY+=owlShift;
     if(routeEffects.napping)routeEffects.shiftRest(owlShift);
+    // Вспышка рывка и искры магнита сохраняют расстояние до совы при смене высоты окна.
+    for(const group of [SHZ.rings,SHZ.sparks]){
+        for(const p of group){p.x+=dx;p.y+=owlShift}
+    }
     for (const item of items) {
         const free=item.frost||item.kick||item.inPaw;
         const dy=free?item.y*(k-1):shifts.get(item) ?? item.baseY*(k-1);
@@ -1057,6 +1084,11 @@ function pipeSpawnX() {
     const margin = 25 + Math.ceil(width * .03);
     return width + (!tutorialSession && route.current===4 ? Math.max(116,margin) : margin);
 }
+function pipeLaneTop(vb,from,raw) {
+    const low=Math.max(vb.min,from-90), high=Math.min(vb.max,from+90);
+    const fraction=(raw-vb.min)/Math.max(1,vb.max-vb.min);
+    return high>low ? Math.round(low+(high-low)*fraction) : raw;
+}
 function spawnPipe(startX) {
     const px = (startX !== undefined) ? startX : pipeSpawnX();
     const baseGap = pipeGapForLevel();   // просвет между верхней и нижней трубой: на старте чуть меньше, к Хард+ — как сейчас (234)
@@ -1076,10 +1108,11 @@ function spawnPipe(startX) {
     // На высоких экранах сохраняем всю высоту маршрута, ограничивая
     // резкий перепад между соседями. Размер проёма и взмах не меняются.
     if(!options&&FlightSupply.lane==='delta'&&pipes.length){
-        const prev=pipes[pipes.length-1],from=prev.top+(prev.gap-gap)/2;
-        const low=Math.max(vb.min,from-90),high=Math.min(vb.max,from+90);
-        const fraction=(topHeight-vb.min)/Math.max(1,vb.max-vb.min);
-        if(high>low)topHeight=Math.round(low+(high-low)*fraction);
+        const prev=pipes[pipes.length-1], actual=prev.top+(prev.gap-gap)/2;
+        // Поправка живёт ровно один проём. После смены размера окна сохраняем предел шага.
+        const lift=prev.cityLift && route.current===0 && getDifficultyIndex()===0 ? prev.cityLift : 0;
+        topHeight=pipeLaneTop(vb,actual-lift,topHeight);
+        if (lift) topHeight=Math.max(actual-90,Math.min(actual+90,topHeight));
     }
     if (options) {
         const margin = Math.min(19, (height - gap) / 2);
@@ -1122,6 +1155,29 @@ function spawnPipe(startX) {
         if (from+sign*step<vb.min || from+sign*step>vb.max) sign=-sign;
         pipe.top=Math.max(vb.min,Math.min(vb.max,Math.round(from+sign*step)));
         pipe.bottom=height-gap-pipe.top;
+    }
+    // Над крышами. Два тихих шага подряд в узкой полосе — усиливаем второй в его же сторону.
+    else if (!options && route.current===0 && getDifficultyIndex()===0 && FlightSupply.lane==='delta' && pipes.length>1) {
+        const prev=pipes[pipes.length-2], step=pipe.top-prev.top;
+        const scale=Math.min(1,(vb.max-vb.min)/gap);
+        if (scale>0 && Math.abs(step)<=31*scale) {
+            pipe.cityStep=step;
+            if (!empty && Number.isFinite(prev.cityStep) && Math.abs(prev.cityStep+step)<=40*scale &&
+                Number.isInteger(collected.quiz?.streams?.layout)) {
+                const dir=Math.sign(step) || -Math.sign(prev.cityStep) || (pipe.top<(vb.min+vb.max)/2?1:-1);
+                const lift=Math.round((52+collected.question)*scale+Math.abs(step)*.55);
+                const next=prev.top+dir*lift;
+                // Смотрим следующий шаг без расхода случайного числа. Усиливаем только уже намеченный поворот.
+                const ahead=FlightDice.next(collected.quiz.streams.layout)/4294967296;
+                const end=pipeLaneTop(vb,pipe.top,vb.min+Math.floor(ahead*(vb.max-vb.min+1)));
+                if (next>=vb.min && next<=vb.max && (end-pipe.top)*dir<=0 && Math.abs(next-end)<=90) {
+                    pipe.cityLift=next-pipe.top;
+                    pipe.top=next;
+                    pipe.bottom=height-gap-next;
+                    delete pipe.cityStep;
+                }
+            }
+        }
     }
     const itemType = options ? options.itemType : desertDrink(rollPipeItemType(empty));
     if (options ? ['heart', 'question', 'stamina', 'drink', 'icecream', 'burger', 'hotdog', 'tutorialFinish'].includes(itemType) : itemType) {
@@ -1417,9 +1473,9 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
 }
 
 // Стартовые трубы: на том же расстоянии от совы, что и на телефоне, с обычным шагом
-function spawnInitialPipes() {
+function spawnInitialPipes({keepMasks=false}={}) {
     routeGates.resetWildlife();
-    encounters.reset();
+    encounters.reset({keepMasks});
     // На повторной попытке у самого подъёма не вставляем ещё одну обычную трубу.
     if(!tutorialSession&&SkyFlight.pending()){pipeDistanceTracker=0;return}
     const spawnLine = pipeSpawnX();
@@ -1449,12 +1505,15 @@ function createTapRipple(clientX, clientY) {
 
 function handleTap(e) {
     if(sceneUnavailable||window.FlightQuiz?.frozen)return;
-    if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap()) return;
+    if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap(e)) return;
     if (flightHeld) {
+        const waking=document.getElementById('tapToStartMsg').classList.contains('after-nap');
         const reading=!document.getElementById('hazardHint').hidden;
-        if(reading && (performance.now()<hazardUnlockAt || document.getElementById('tapToStartMsg').classList.contains('reading')))return;
+        if(reading && !canAcknowledgeHint(e))return;
         holdFlight(false);
         if(reading){hintResumeMs=320;AudioFX.resume();return;}
+        // Продолжение после Дрёмы запускает плавный разгон без второго толчка к верхней колонне.
+        if(waking){AudioFX.resume();return}
     }
     AudioFX.resume();
     if (e && e.clientX && e.clientY && !routeEffects.locked()) {
@@ -1472,7 +1531,10 @@ function handleTap(e) {
         }
         lastTime = 0; 
         const tapMsg = document.getElementById('tapToStartMsg');
-        if (tapMsg) tapMsg.classList.add('hidden');
+        if (tapMsg) {
+            tapMsg.classList.add('hidden');
+            tapMsg.classList.remove('flight-resume');
+        }
         
         // Первый тап после меню возвращает тот же кадр с той же скоростью.
         // Купленное «на старт» срабатывает на следующем новом вылете.
@@ -1505,9 +1567,28 @@ window.addEventListener('keydown', (e) => {
     }
 });
 
+// Для подсказки проверяем и начало, и окончание одного касания.
+// Взмах в полёте, пауза игрока и старт в облаках по-прежнему срабатывают сразу.
+let hintPress = null;
+const cancelHintPress = () => { hintPress = null; };
+window.addEventListener('blur', cancelHintPress);
+document.addEventListener('visibilitychange', cancelHintPress);
+window.addEventListener('pointercancel', cancelHintPress);
+window.addEventListener('pointerup', e => {
+    const press = hintPress;
+    if (!press || press.id !== e.pointerId) return;
+    cancelHintPress();
+    if (press.since !== hazardUnlockAt || !canAcknowledgeHint(e)) return;
+    handleTap(e);
+});
+
 container.addEventListener('pointerdown', (e) => {
     if (e.target.closest('#tutorialControls, #rulesModal, #adminModal, #gameOverModal, #rouletteModal, #winModal, #resetConfirmModal, #startScreen, #homeBtn, #goalInfo, #goalsDialog, #musicToggleBtn')) return;
     if (!gameActive && !waitingFirstTap) return;
+    if (document.getElementById('tapToStartMsg').classList.contains('hazard-hint')) {
+        hintPress = canAcknowledgeHint(e) ? {id:e.pointerId, since:hazardUnlockAt} : null;
+        return;
+    }
     handleTap(e);
 });
 

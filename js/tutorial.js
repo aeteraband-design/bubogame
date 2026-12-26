@@ -265,7 +265,7 @@ function startLesson() {
         music: { itemType:'question', intro:'Лови первый знак из '+FLIGHT_GOAL+'! В полёте вопросы ждут нас над облаками. Сначала читай, потом отвечай.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
-        food: { itemType:'burger', intro:'Бургер вернёт 0,5 жизни!', retry:'Лови следующий бургер!' },
+        food: { itemType:'burger', intro:'Бургер вернёт до 0,5 жизни!', retry:'Лови следующий бургер!' },
         overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Лови следующий хот-дог!', timer:()=>overeatTime },
         icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Лови следующее мороженое!' },
         freeze: { itemType:'icecream', intro:`С ${portions.ice}‑й порции крылья замёрзнут. В уроке хватит этой. Нажимай чаще!`, retry:'Лови следующее мороженое!', timer:()=>freezeTime },
@@ -303,6 +303,8 @@ function startLesson() {
         rewardRow.hidden = !reward;
         if (reward) {
             const [xp, coins, key] = rewardRow.querySelectorAll('b');
+            xp.parentElement.hidden = !reward.xp;
+            coins.parentElement.hidden = !reward.coins;
             key.parentElement.hidden = !reward.key;
             xp.textContent = '+' + reward.xp + ' опыта';
             coins.textContent = '+' + reward.coins + ' монет';
@@ -321,10 +323,10 @@ function startLesson() {
         let detail = '';
         if (step === 'gate') detail = `. Чистых ${Math.min(clean, 2)} из 2`;
         if (step === 'skills' || step === 'practice') detail = `. Чистых ${Math.min(clean, practicePasses)} из ${practicePasses}`;
-        if (step === 'narrow') detail = `. Чистых ${clean} из 3`;
+        if (step === 'narrow') detail = `. Чистых подряд ${clean} из 3`;
         status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Этап ${unit + 1} из ${units.length}. ${chapters[step]}${detail}`);
         chapter.firstElementChild.className='fa-solid fa-'+icon;
-        chapter.querySelector('strong').textContent=title;
+        chapter.querySelector('strong').textContent=step==='narrow' ? 'Пройдено подряд '+clean+' из 3' : title;
         chapter.querySelector('span').textContent=(unit+1)+' / '+units.length;
         chapter.style.setProperty('--tone',['#FFB36B','#FF839E','#54E6D1','#FFB36B','#82E6FF','#71ECB4','#D5ACFF','#FFD36A'][unit]);
         overlay.dataset.step = step;
@@ -396,7 +398,7 @@ function startLesson() {
         prompt.classList.remove('hidden');
         prompt.classList.add('flight-held','hazard-hint','reading');
         prompt.style.setProperty('--city',CITIES[0].color);
-        document.getElementById('tapToStartLabel').textContent = touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить';
+        document.getElementById('tapToStartLabel').textContent = continueFlightText;
         place();
         startHintRing(prompt);
         void bubbleBody.offsetWidth;
@@ -594,7 +596,7 @@ function startLesson() {
     }
 
     function skillsIntro() {
-        speak('За новый уровень получишь очки обучения. В профиле за них и монеты можно улучшить щит или научиться тратить меньше сил.', () => {
+        speak('В меню нажми на сову и открой «Навыки». Для улучшений нужны монеты и очки обучения. Очки дают за новые уровни.', () => {
             // Первый обычный проём уже прошли до реплики о навыках.
             step = 'practice';
             tutorialSession.checkpoint(step);
@@ -683,6 +685,7 @@ function startLesson() {
             if (p.x + p.width >= owl.x - r) continue;
             tag.counted = true;
             if (tag.entered && !p.tutorialTouched) clean++;
+            else if (step === 'narrow') clean = 0;
             if (step === 'gate' || step === 'skills' || step === 'practice' || step === 'narrow') progress();
         }
     }
@@ -804,9 +807,11 @@ function startLesson() {
         onHeartsRestored() {
             if (!heartsRestoredExplained) heartsRestoredPending = true;
         },
-        interceptTap() {
+        interceptTap(e) {
+            // После чтения продолжаем прежнее движение. Только старту нужен первый взмах.
+            const resume = mode === 'talk' && !waitingFirstTap;
             if (mode === 'talk') {
-                if (!currentNotice || document.hidden || performance.now()<hazardUnlockAt || prompt.classList.contains('reading')) return true;
+                if (!currentNotice || !canAcknowledgeHint(e)) return true;
                 advance();
             }
             if (mode === 'ready') {
@@ -823,7 +828,7 @@ function startLesson() {
                     progress();
                 }
             }
-            return mode !== 'flying';
+            return resume || mode !== 'flying';
         },
         freeze,
         pauseManually: tutorialSession.exit,

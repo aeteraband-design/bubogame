@@ -381,6 +381,13 @@
     function mapRewardHint() {
         return {id:'outfit',state:'shirt-'+selectedTopic(),text:StarBook.hint()};
     }
+    function badgeHint() {
+        const fresh = newClothes(pfGet()).length > 0;
+        if (fresh && PG.pts > 0) return 'Нажми на сову! В гардеробе обновка, а в «Навыках» есть очки обучения.';
+        if (fresh) return 'Нажми на сову с жёлтой точкой! В гардеробе тебя ждёт обновка.';
+        if (PG.pts > 0) return 'Нажми на сову с жёлтой точкой! У тебя есть очки для улучшения навыков.';
+        return 'Нажми на сову, чтобы открыть профиль и посмотреть свои навыки.';
+    }
     const HINTS = window.LOGO_HINTS = window.LOGO_HINTS || [
         // Полёт и запас
         { id:'shop', text:'Щит из лавки включается кнопкой сбоку во время полёта.' },
@@ -397,7 +404,7 @@
         { id:'rule', text:'Что делают значки в полёте? Загляни в «Правила» в главном меню.' },
         { id:'sett', text:'Игра подтормаживает? Снизь качество графики в настройках.' },
         { id:'lowh', state:'dizzy', text:'Осталось 0,5 жизни? Лети дальше и ищи еду или сердце!' },
-        { id:'stam', text:'Одно обычное перо даёт больше сил, чем два особых угощения!' },
+        { id:'stam', text:'Обычное перо вернёт до 40 единиц сил. Лови его, когда запас уменьшится!' },
         { id:'them', text:'За знаки вопроса без пропусков дают больше очков!' },
         { id:'hit', state:'dizzy', text:'После удара я неуязвима около двух секунд.' },
         { id:'save', text:'Попытки кончились? Собранные знаки вопроса останутся в теме.' },
@@ -414,7 +421,7 @@
         { id:'ice', city:2, state:'freeze', text:() => `Попали в лёд? Быстро нажми ${skRank('cold')>=PF_SK_MAX?'три раза':'пять раз'} подряд!` },
         { id:'mirage', city:5, text:'Полупрозрачные колонны — мираж. Сквозь них можно пролететь!' },
         { id:'volt', city:1, state:'speed', text:'После энергетика я могу взмахнуть крыльями дважды за одно нажатие!' },
-        { id:'apple', city:3, text:'Лесное яблоко вернёт 0,5 жизни и добавит сил.' },
+        { id:'apple', city:3, text:'Яблоко вернёт до 0,5 жизни и до 10 единиц сил.' },
         { id:'heavy', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции мне нужно больше сил на взмах.` },
         { id:'boost', state:'speed', text:'Слишком быстро? Поймай песочные часы, чтобы отменить ускорение.' },
 
@@ -423,14 +430,14 @@
         { id:'outfit', resolve:mapRewardHint },
         { id:'tint', state:'dressed', text:'В гардеробе можно менять цвет очков и наушников. Попробуй!' },
         { id:'outfitSave', state:'dressed', text:'В гардеробе можно сохранить свой образ и дать ему имя.' },
-        { id:'badge', text:'Точка на аватаре? Есть обновка или очки обучения!' },
+        { id:'badge', target:'profPlate', text:badgeHint },
         { id:'flightStats', text:'После победы нажми на счёт. Там видно, за что начислены очки.' },
         { id:'roul', text:'Заверши полёт и Блиц, чтобы получить вращение рулетки!' },
         { id:'prizes', text:'За три звезды получишь золотое вращение!' },
-        { id:'quiz', text:'За верный ответ в пути или Блице дадут монеты и опыт.' },
+        { id:'quiz', target:'profPlate', text:'За верный ответ в пути или Блице дадут монеты и опыт.' },
         { id:'streak', text:'Пока читаешь вопрос, силы и время усилений не тратятся.' },
         { id:'perfect', text:'Пройди 10 полных Блицев без ошибок и получи достижение!' },
-        { id:'goals', text:'Нажми на ракету! Там три задания на день. Монеты придут сразу.' },
+        { id:'goals', text:'Нажми на ракету! За каждое выполненное задание дня получишь монеты.' },
         { id:'medals', text:'В профиле открой «Цели» и посмотри свои достижения.' },
         { id:'skills', state:'shield', text:'Каждая ступень «Крепкого щита» даёт ещё полсекунды защиты.' },
         { id:'collection', text:'Ответы с пояснениями найдёшь в профиле. Открой «Вопросы».' },
@@ -471,9 +478,15 @@
     let greetPending = LS_GET('bubo_hello_day') !== dayKey(), lastShown = true, sayNow = null, sayHideT = 0, announcedEmpty = false;
     let tutorialPromptShown = false;
     const shownMaps = new Set();
+    // До загрузки банка смотрим только на текущий вылет. Меню не создаёт его снимок.
+    function quizPays(){
+        const s=collected?.quiz;
+        return FLIGHT_GOAL>=70 && !(s?.practice&&!s.complete) && !s?.empty;
+    }
     function nextHint() {   // по кругу без повторов
         const ids = HINTS.filter(h => h && (h.text || h.resolve) &&
             (h.city == null || h.city === route.current) && (!h.cities || h.cities.includes(route.current)) &&
+            (h.id!=='quiz'||quizPays()) &&
             (!noAttempts() || !['qatt','quiz','save'].includes(h.id))).map(h => h.id);
         if (!ids.length) return null;
         let q = []; try { q = JSON.parse(LS_GET('bubo_hint_q') || '[]').filter(id => ids.indexOf(id) >= 0); } catch (e) {}
@@ -649,29 +662,59 @@
                 setTimeout(()=>svg.remove(),390);
             }
         }
+        // Один росчерк вокруг суммы и процента. У длинной суммы огибаем конец шкалы.
+        function rewardPath(w,step){
+            const turn=Math.min(step/2,9);
+            const left=step<8?'Q0 44 0 32 Q-1 10 2 5':
+                'Q'+step+' 43 '+step+' 33 Q'+step+' 24 '+(step-turn)+' 24 H'+turn+' Q-2 24 2 5';
+            const bottom=step<8?10:step+10;
+            return 'M'+(w-12)+' 0 Q'+w+' -1 '+w+' 11 V32 Q'+w+' 44 '+(w-11)+' 44 H'+bottom+
+                ' '+left+' Q4 0 12 0 H'+(w-8);
+        }
         function show(h){
             hide(true);
             const el=document.getElementById(h.target||buttons[h.id]);
             const menu=document.getElementById('startScreen');
             if(!el||!menu.contains(el)||!el.offsetWidth)return;
-            const r=el.getBoundingClientRect(),m=menu.getBoundingClientRect();
-            const z=menu.offsetWidth/m.width,w=r.width*z,hgt=r.height*z;
+            const m=menu.getBoundingClientRect(),z=menu.offsetWidth/m.width;
+            let r=el.getBoundingClientRect();
+            // Когда подсказка объясняет точку, обводим саму точку в масштабе аватара.
+            const dot=h.id==='badge' && el.matches('.has-awards') && el.querySelector('.pp-av');
+            if(dot){
+                const box=dot.getBoundingClientRect(),style=getComputedStyle(dot,'::after');
+                const k=box.width/dot.offsetWidth;
+                const x=box.left+(parseFloat(style.left)+parseFloat(style.width)/2)*k;
+                const y=box.top+(parseFloat(style.top)+parseFloat(style.height)/2)*k;
+                r=new DOMRect(x-9*k,y-9*k,18*k,18*k);
+            }
+            let step=0;
+            if(h.id==='quiz'){
+                const coins=el.querySelector('.pp-coins'),pct=el.querySelector('.pp-pct');
+                if(!coins?.offsetWidth||!pct?.offsetWidth)return;
+                const line=document.createRange();
+                line.selectNodeContents(pct);
+                const top=coins.getBoundingClientRect(),bottom=pct.getBoundingClientRect(),k=r.height/44;
+                const number=line.getBoundingClientRect().left,left=Math.min(top.left,number);
+                step=(number-left)*z;
+                r=new DOMRect(left-4.5*k,top.top-4.5*k,top.right-left+9*k,bottom.bottom-top.top+8*k);
+            }
+            const w=r.width*z,hgt=r.height*z;
             const pen=document.createElementNS('http://www.w3.org/2000/svg','svg');
             pen.setAttribute('viewBox','0 0 '+w+' '+hgt);
             pen.setAttribute('aria-hidden','true');
             pen.setAttribute('class','owl-marker');
             pen.dataset.for=el.id;
-            const s=hgt/44;
+            const s=hgt/(dot?30:44);
             Object.assign(pen.style,{width:w+'px',height:hgt+'px',left:((r.left-m.left)*z+menu.scrollLeft)+'px',top:((r.top-m.top)*z+menu.scrollTop)+'px'});
             const x=w/s,mid=x*.5,edge=x+4;
-            const path='M'+(mid+8)+' -3 C'+(mid-3)+' -9 -6 -3 -5 23 C-4 44 5 51 '+(mid+5)+' 48 Q'+(edge+1)+' 45 '+edge+' 18 C'+(edge-1)+' 2 '+(x-5)+' -6 '+(mid-10)+' -3 Q'+(mid-18)+' -2 '+(mid-20)+' 1';
+            const path=h.id==='quiz'?rewardPath(x,step/s):dot?'M17 1 C7 -1 1 6 1 15 C1 24 7 29 15 29 C24 29 30 22 29 13 C28 5 21 1 11 2':'M'+(mid+8)+' -3 C'+(mid-3)+' -9 -6 -3 -5 23 C-4 44 5 51 '+(mid+5)+' 48 Q'+(edge+1)+' 45 '+edge+' 18 C'+(edge-1)+' 2 '+(x-5)+' -6 '+(mid-10)+' -3 Q'+(mid-18)+' -2 '+(mid-20)+' 1';
             pen.innerHTML='<g transform="scale('+s+')" fill="none" stroke-linecap="round"><path pathLength="1" stroke="#ff9a22" stroke-width="4" opacity=".58" d="'+path+'"/><path pathLength="1" stroke="#ffe875" stroke-width="2.55" d="'+path+'"/></g>';
             menu.append(pen);active=pen;
         }
         return {show,hide};
     })();
     function sayShow(h, L) {
-        if (!h) return;
+        if (!h || h.id==='quiz'&&!quizPays()) return;
         sayClear();
         owlMarker.show(h);
         sayNow = h; sayT.textContent = formatOwlSpeech(String(typeof h.text === 'function' ? h.text() : h.text));

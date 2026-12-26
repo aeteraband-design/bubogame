@@ -123,7 +123,9 @@
 }
 #fqLayer.returning .fq-panel[data-view=count]{padding:0;pointer-events:none}
 .fq-count{
+    --ink:var(--return-ink,var(--map-text));
     --light:color-mix(in srgb,var(--ink) 80%,white);
+    color:color-mix(in srgb,var(--ink) 18%,white);
     position:relative;width:clamp(78px,11dvh,94px);aspect-ratio:1;border-radius:50%;
     font-size:clamp(44px,6.6dvh,56px);line-height:1;
     background:radial-gradient(ellipse 75% 62% at 50% 0%,color-mix(in srgb,var(--ink) 31%,transparent),transparent),
@@ -259,7 +261,14 @@
 .fq-win-amount i{font-size:.84em;text-shadow:0 0 8px #f7a62273}
 .fq-win-amount.xp{color:#fff}
 .fq-win-amount.xp i{color:#cd90ff;font-size:1em;text-shadow:0 0 8px #b052ff66}
-#fqLayer>.fq-confetti{position:absolute;inset:0;pointer-events:none;z-index:5}
+#fqLayer>.fq-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5;contain:strict}
+#fqLayer>.fq-confetti .wc{
+    position:absolute;top:-24px;display:block;pointer-events:none;opacity:.9;will-change:transform;
+    /* Урок начинает с разных фаз цикла. Здесь все стартуют над экраном,
+       с небольшим разбросом по времени, и улетают ниже нижнего края. */
+    animation:wcFall calc(var(--d) * .52) linear calc(var(--delay) * -.14) 1 both;
+}
+@media(prefers-reduced-motion:reduce){#fqLayer>.fq-confetti{display:none}}
 @media(prefers-reduced-motion:no-preference){
     .fq-outcome.fq-reveal.correct i{animation:fq-yes .4s ease-out}
     .fq-outcome.fq-reveal.wrong i{animation:fq-no .35s ease-out}

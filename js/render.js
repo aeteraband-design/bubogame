@@ -349,6 +349,7 @@ function drawTutorialPause(timestamp) {
 let perfAvgDt=16.7, perfSlowMs=0, perfCooldownMs=650;
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
 const touchDisplay=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
+const continueFlightText=touchDisplay?'Тапни, чтобы продолжить':'Нажми, чтобы продолжить';
 const sceneMenu=document.getElementById('startScreen');
 let backdropHeld=false;
 // В отличие от выхода в меню оставляем сцену и физику в памяти как есть.
@@ -361,14 +362,14 @@ function setFlightButton(showPause) {
 }
 const hazardWarnings={
     penguin:'Пингвин замахнулся! Увернись от броска. Снежок и лёд могут разбить значок.',
-    orchid:'От сонной орхидеи я могу уснуть на следующей колонне.',
+    orchid:'Если от орхидеи потянет в сон, быстро тапни три раза до посадки!',
     laser:'Возьмёшь значок — появится красный дрон. Он стреляет лазером — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
     ram:'Возьмёшь значок — появится жёлтый дрон. Он идёт на таран — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
     hive:routeEffects.names[3]+'! Облети улей и пчёл рядом с ним, иначе они погонятся за мной!',
     web:'Паутина задержит тебя. Быстро взмахивай крыльями, чтобы выбраться!',
     monkey:'Лови бананы и уворачивайся от камней! Злая обезьянка может утащить значок или швырнуть его вбок.',
     cobra:'Кобра меняет облик предметов. Подожди, пока спадут чары!',
-    crystal:'Подберёшь огонёк — из труб полетят шары. Каждый сбивает значок или отнимает полжизни.',
+    crystal:'Подберёшь огонёк — из труб полетят шары. Каждый сбивает значок или отнимает 0,5 жизни.',
     water:'Капля включает водонапор. Струя смывает значок и сносит сову вниз.',
 };
 let warnedItem=null,hazardUnlockAt=0;
@@ -395,6 +396,18 @@ function hintSpeed(ms) {
     }
     return 1;
 }
+// Урок и предупреждения в полёте используют одну видимую зону продолжения.
+// Берём текущие координаты с учётом масштаба и плавного движения плашки.
+function canAcknowledgeHint(e) {
+    const prompt = document.getElementById('tapToStartMsg');
+    if (!e || document.hidden || !hazardUnlockAt || performance.now() < hazardUnlockAt ||
+        !prompt.classList.contains('hazard-hint') || prompt.classList.contains('reading') ||
+        prompt.classList.contains('hidden')) return false;
+    if (e.keyboard) return true;
+    if (!e.isPrimary || e.button !== 0 || e.timeStamp < hazardUnlockAt) return false;
+    const r = prompt.querySelector('.glass-panel').getBoundingClientRect();
+    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+}
 function startHintRing(prompt){
     const panel=prompt.querySelector('.glass-panel');
     const ring=document.createElement('span');
@@ -413,15 +426,29 @@ function startHintRing(prompt){
     hazardUnlockAt=performance.now()+3000;
     progress.onfinish=()=>{if(ring.isConnected){prompt.classList.remove('reading');ring.remove()}};
 }
-function placeHazardHint(){
+function placeFlightPrompt(){
     const hint=document.getElementById('hazardHint');
-    if(hint.hidden)return;
     const prompt=hint.parentElement, body=hint.firstElementChild;
+    const waking=prompt.classList.contains('after-nap');
+    if(prompt.classList.contains('hidden'))return;
+    if(hint.hidden&&!prompt.matches('.flight-held,.flight-resume'))return;
     const scale=prompt.clientWidth/width, h=prompt.clientHeight;
     const x=owl.x*scale, y=owl.y*scale;
     const floor=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
     const hud=document.getElementById('topHud').getBoundingClientRect().bottom-prompt.getBoundingClientRect().top;
     const half=prompt.querySelector('.glass-panel').getBoundingClientRect().height/2;
+    if(hint.hidden){
+        // Ставим продолжение рядом с сохранённой совой. У нижнего края переносим вверх.
+        const phase=collected.quiz?.sky?.phase;
+        const zoom=phase&&phase!=='gate'&&phase!=='down'?1:camZoom;
+        const cy=h/2+(y-h/2)*zoom;
+        const dy=(waking?35:43)*scale*zoom+half+15;
+        const top=Math.max(hud,...['buffBar','skyClock'].map(id=>
+            document.getElementById(id).getBoundingClientRect().bottom-prompt.getBoundingClientRect().top));
+        const tap=cy+dy+half<=floor-8?cy+dy:Math.max(top+half+9,cy-dy);
+        prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
+        return;
+    }
     const offset=25*scale+15;
     function fit(edge){
         fitFlightSpeech(body,Math.min(230,edge-16));
@@ -482,11 +509,11 @@ function showHazardHint({key,x,y}) {
     prompt.classList.add('reading','hazard-hint');
     startHintRing(prompt);
     hint.firstElementChild.classList.add('v');
-    placeHazardHint();
+    placeFlightPrompt();
     p.hazardsSeen={...p.hazardsSeen,[key]:true};
     pfStore(PF_KEY,p);
 }
-function holdFlight(on) {
+function holdFlight(on,reason='') {
     if(window.FlightQuiz?.frozen)return;
     if (flightHeld === on) return;
     if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
@@ -501,8 +528,10 @@ function holdFlight(on) {
     }
     else if (SHZ.state === 'armed') SHZ.armUntil += performance.now() - heldAt;
     const prompt = document.getElementById('tapToStartMsg');
-    prompt.classList.toggle('hidden', !on);
+    // На остановке сразу после взлёта подсказка уже стоит под совой.
+    prompt.classList.toggle('hidden', !on || SkyFlight.current()?.phase==='ready');
     prompt.classList.toggle('flight-held', on);
+    prompt.classList.toggle('after-nap',on&&reason==='wake');
     if(!on && prompt.classList.contains('hazard-hint')){
         prompt.querySelector('.hint-ring')?.remove();hazardUnlockAt=0;
         prompt.classList.remove('hazard-hint','reading');
@@ -512,9 +541,8 @@ function holdFlight(on) {
         hint.firstElementChild.classList.remove('v');
     }
     prompt.style.setProperty('--city',CITIES[route.current].color);
-    document.getElementById('tapToStartLabel').textContent = on
-        ? (touchDisplay ? 'Тапни, чтобы продолжить' : 'Нажми, чтобы продолжить')
-        : 'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';
+    document.getElementById('tapToStartLabel').textContent = on ? continueFlightText : 'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';
+    if(on)placeFlightPrompt();
     setFlightButton(!on);
     for (const control of document.querySelectorAll('#invBar,#shazamBtn')) control.inert = on;
 }
@@ -592,14 +620,14 @@ function gameLoop(timestamp) {
     }
     if(window.FlightWorld?.waiting&&waitingFirstTap&&!tutorialSession){
         lastTime=0;
-        if(canvas.__resized&&!document.hidden){canvas.__resized=false;FlightWorld.preview()}
+        if(canvas.__resized&&!document.hidden){canvas.__resized=false;FlightWorld.preview();placeFlightPrompt()}
         requestAnimationFrame(gameLoop);return;
     }
     if (flightHeld) {
         if (canvas.__resized && !document.hidden) {
             canvas.__resized = false;
             dtMult = 0;
-            placeHazardHint();
+            placeFlightPrompt();
             draw();
         }
         requestAnimationFrame(gameLoop);
@@ -763,6 +791,9 @@ function startOrResumeFlight(briefedTopic=null) {
     if (victoryModal) victoryModal.classList.add('hidden');
     if (tapMsg) {
         const intro = document.getElementById('flightCity');
+        const resuming=!tutorialSession&&!!collected.rest;
+        tapMsg.classList.toggle('flight-resume',resuming);
+        document.getElementById('tapToStartLabel').textContent=resuming?continueFlightText:'ТАПНИ, ЧТОБЫ ЛЕТЕТЬ!';
         if (intro && !tutorialSession) {
             const city=CITIES[route.current];
             tapMsg.style.setProperty('--city',city.color);
@@ -845,6 +876,10 @@ function startOrResumeFlight(briefedTopic=null) {
     if(!tutorialSession){
         FlightQuiz.restore();FlightWorld.preview();
         if(collected.quiz?.sky)SkyFlight.hud(collected.quiz.sky);
+        FlightRing.paint();
+        if(FlightWorld.waiting){
+            updateBuffHUD();alignBuffBar();placeFlightPrompt();
+        }
         if (!FlightQuiz.frozen&&!collected.goalsSeen)showFlightGoals('start');
         if(!qzBankReady){
             const f=collected;

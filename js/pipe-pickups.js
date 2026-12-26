@@ -151,10 +151,12 @@ const pipePickups = (() => {
     }
     // Если весь диск проходит между бортиками, он уходит за переднюю
     // кромку устья. Зацепив край, сохраняет обычный упругий отскок.
+    function fitsMouth(it,p){
+        return !it.findTopic&&!p.wardrobe&&Math.abs(it.x-p.x-p.width/2)+it.radius<=p.width/2-5;
+    }
     function enter(it,p,dir,vy,y){
-        if(!it.fireHit||it.findTopic||it.pipeFall||vy<=0||p.wardrobe)return false;
+        if(!it.fireHit||it.pipeFall||vy<=0||!fitsMouth(it,p))return false;
         const dx=it.x-p.x-p.width/2;
-        if(Math.abs(dx)+it.radius>p.width/2-5)return false;
         releaseOffer(it);
         it.pipeFall={p,dir,kind:'fire',dx,vy:Math.max(2.6,vy),y};
         delete it.kick;delete it.drift;delete it.sway;delete it.offset;
@@ -239,5 +241,5 @@ const pipePickups = (() => {
     }
     return {buboSnapshot(){return {charge,wash}},
     buboRestore(data){({charge,wash}=data);},
-    followsDrop,spawnTarget,detach,reserved,shake,jet,fire,step,rebound,ageContact,prime,quiet,advance,spawnQuiet,reset};
+    followsDrop,spawnTarget,detach,reserved,shake,jet,fire,fitsMouth,step,rebound,ageContact,prime,quiet,advance,spawnQuiet,reset};
 })();

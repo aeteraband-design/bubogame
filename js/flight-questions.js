@@ -15,6 +15,15 @@ const FlightQuestions=(()=>{
         const seen=new Set(quizSeen());
         return QUIZ_QUESTIONS.filter(q=>(topic==='all'||q.theme===topic)&&!seen.has(q.id)&&!route.journal[q.id]);
     }
+    // При пустой выборке часть карточек может ещё ждать ответа в другом полёте.
+    function emptyTitle(topic=selectedTopic()){
+        const pending=QUIZ_QUESTIONS.some(q=>{
+            if(topic!=='all'&&q.theme!==topic)return false;
+            const entry=route.journal[q.id];
+            return entry&&!entry.result;
+        });
+        return pending?'Нет доступных вопросов':'Все вопросы сыграны';
+    }
     // Последние вопросы оставляем к финишу без бронирования конкретных ID.
     // Банк по-прежнему общий. В другой паре игрок может встретить их раньше.
     const target=size=>size?Math.max(1,size-1):0;
@@ -135,7 +144,7 @@ const FlightQuestions=(()=>{
         if(!q)return;
         document.fonts.load('900 18px Onest',q.question).catch(()=>{});
         if(q.photo&&!q.anagramRows){
-            const img=new Image();picture=img;img.src=q.photo.src;
+            const img=new Image();picture=img;img.src=qzAssetURL(q.photo.src);
             img.decode().catch(()=>{if(picture===img)picture=null});
         }
     }
@@ -147,17 +156,26 @@ const FlightQuestions=(()=>{
             const q=reserve(s,ev,failed);
             if(!q||!q.photo||q.anagramRows)return q;
             try{
-                const img=picture?.getAttribute('src')===q.photo.src?picture:new Image();
-                if(img!==picture)img.src=q.photo.src;
-                await img.decode();
+                const src=qzAssetURL(q.photo.src);
+                const img=picture?.getAttribute('src')===src?picture:new Image();
+                if(img!==picture)img.src=src;
+                await qzWaitForAsset(img.decode(),q.photo.src);
                 if(!img.naturalWidth)throw Error('Нет фото');
-                return q;
+                if(src===q.photo.src)return q;
+                const photo={...q.photo,src};
+                if(photo.zoomSrc===q.photo.src)photo.zoomSrc=src;
+                return {...q,photo};
             }catch(err){
                 // Уже увиденный вопрос при перезагрузке никогда не подменяем.
                 if(ev.deadline){
                     if(!ev.result&&Date.now()>=ev.deadline)decide(s,ev,-1);
                     // На уже сыгранной карточке не задерживаем игрока из-за сбоя иллюстрации.
                     if(ev.result)return {...q,photo:null};
+                    throw err;
+                }
+                // Медленный снимок можно запросить повторно с тем же ID, порядком и ключом.
+                if(err.name==='TimeoutError'){
+                    cool();
                     throw err;
                 }
                 if(failed.size>=2)throw err;
@@ -229,5 +247,5 @@ const FlightQuestions=(()=>{
             s.blitzAsked?s.blitzAsked===b?.size&&s.blitzRight>=target(s.blitzAsked):!!s.empty;
         return {normal,blitz};
     }
-    return {find,eligible,plan,prices,stock,refresh,save,startBlitz,nextBlitz,syncBlitz,reserve,warm,cool,prepare,show,readMs,decide,advance,marks,needed};
+    return {find,eligible,emptyTitle,plan,prices,stock,refresh,save,startBlitz,nextBlitz,syncBlitz,reserve,warm,cool,prepare,show,readMs,decide,advance,marks,needed};
 })();

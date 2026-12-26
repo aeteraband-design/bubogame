@@ -19,7 +19,13 @@ function tiApplyGentle(c, item) {
     const wv = Math.sin(u * Math.PI * 4);                  // два полных качка: вправо — влево — вправо — влево, поровну в обе стороны
     if (mode === 'sway') { c.translate(wv * 1.1 * s, 0); c.rotate(wv * 0.17 * s); }
     else if (mode === 'tiltlift') { c.translate(wv * 0.8 * s, -2.4 * s); c.rotate(wv * 0.13 * s); }
-    else if (mode === 'lift') { const kk = 1 + 0.09 * s; c.scale(kk, kk); c.translate(0, -1.2 * s); }
+    else if (mode === 'lift') {
+        // Два мягких удара. Рисунок дышит вокруг центра жетона, обод остаётся на месте.
+        const beat = Math.sin(Math.PI * Math.min(1, u * 2)) ** 4;
+        const echo = Math.sin(Math.PI * Math.max(0, u * 2 - 1)) ** 4;
+        const k = 1 + .084 * beat + .051 * echo;
+        c.scale(k, k);
+    }
     else if (mode === 'turn') c.rotate(tiInOut(u) * Math.PI * 2);
 }
 
@@ -253,27 +259,23 @@ const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'q
 function drawToken(item) {
     if(item.frost)return NorthFrost.draw(ctx,item,paintToken);
     const fall=item.pipeFall,hit=!item.collected&&item.dent;
-    if(!fall&&!hit)return paintToken(ctx,item);
+    // Внешний обод и свечение достигают трубы раньше физического радиуса.
+    const pipe=fall?.p||(!item.collected&&item.fireHit&&pipes.find(p=>pipePickups.fitsMouth(item,p)));
+    if(!pipe&&!hit)return paintToken(ctx,item);
     ctx.save();
-    if(fall?.edge){
-        const dir=fall.dir||1,mid=fall.p.x+fall.p.width/2;
-        const depth=dir*(item.y-fall.edge)/item.radius;
-        const opening=Math.max(0,Math.min(1,(1.8+depth)*1.35,(1-depth)*1.75));
-        if(opening>0){
-            ctx.save();ctx.translate(mid,fall.edge);ctx.scale(1,dir);
-            ctx.globalAlpha*=opening;
-            ctx.beginPath();ctx.ellipse(0,1.9,fall.p.width/2-5,3.8,0,0,2*Math.PI);
-            ctx.fillStyle=fall.kind==='fire'?'#430F1B':'#091B46';ctx.fill();
-            ctx.strokeStyle=fall.kind==='fire'?'#FFBC6B':'#7DD9FC';ctx.lineWidth=1.1;
-            ctx.beginPath();ctx.ellipse(0,1.9,fall.p.width/2-5,3.8,0,.03,Math.PI-.03);ctx.stroke();ctx.restore();
-        }
-        ctx.beginPath();
-        if(dir<0)ctx.rect(item.x-64,fall.edge-2,128,height-fall.edge+2);
-        else ctx.rect(item.x-64,0,128,fall.edge+2);
-        ctx.clip();
+    if(pipe){
+        // Та же кромка, что в drawPipe, с учётом сжатия и толщины обводки.
+        const inset=pipeDrawInset()+CITY_CAP.stroke/2;
+        const top=pipe.top+inset,bottom=height-pipe.bottom-inset;
+        ctx.beginPath();ctx.rect(item.x-96,top,192,bottom-top);ctx.clip();
     }
     if(hit)drawPressedToken(ctx,item,hit);
     else paintToken(ctx,item);
+    if(fall?.kind==='fire'&&fall.edge!=null){
+        const {dir,edge}=fall;
+        const t=9*(1+dir*(item.y-edge)/item.radius);
+        tokenStars(ctx,item,{kind:'fall',t,px:item.x,py:edge-dir*6,angle:-dir*Math.PI/2});
+    }
     ctx.restore();
 }
 // 64 точки, как у щита. Сначала сжатие в месте удара, затем короткое

@@ -45,4 +45,11 @@ function qzValidId(id) {
 const QZ_COUNTS = {"art":164,"cartoons":170,"chem":161,"food":173,"games":170,"geo":172,"geometry":153,"history":171,"hp":163,"humor":159,"internet":161,"kino":171,"lit":176,"logic":174,"math":164,"memes":141,"music":160,"myth":162,"nature":171,"phys":166,"russian":180,"series":171,"space":160,"sport":164,"transport":160};
 const QZ_TOTAL = Object.values(QZ_COUNTS).reduce((a,b)=>a+b,0);
 const QZ_BANK = Object.create(null);
-function QZ_SET(theme, rows) { QZ_BANK[theme] = rows; }
+// Скрипт после тайм-аута уже удалён загрузчиком, но браузер ещё может
+// исполнить его. Не заполняем временный банк запоздавшими данными.
+function qzSourceExpired() {
+    return globalThis.document?.currentScript?.isConnected === false;
+}
+function QZ_SET(theme, rows) {
+    if (!qzSourceExpired()) QZ_BANK[theme] = rows;
+}

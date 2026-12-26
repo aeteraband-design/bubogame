@@ -13,16 +13,32 @@ function createRouteEffects(preview=false){
  let drowsy=0,awake=0;
  // Дрёма у колонны. Пока мир замер, только эта анимация получает реальное время.
  let nap=null, resume=0;
+ const wardGoal=3;
  const wakeGoal=5,wakeWindow=28,wakeDecay=18;
+ const liftTime=n=>32*(n.recovery??1),rustleTime=30;
  const smoothNap=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)};
  let source=null,quiet=0,fatigue=0,pickupDt=0;
- // Орхидея определяет только одну следующую опору. Взмахи
- // поддерживают высоту, но не сдвигают цель посадки.
+ // Пока сова ещё не пошла на посадку, три отдельных взмаха отгоняют сон.
+ // Для пробуждения на самой опоре по-прежнему нужны пять точных нажатий.
+ function warded(){return id===6&&!preview&&taps>=wardGoal}
+ function wakeFlap(first){
+    // Третий взмах не отправляет сову в потолок исходной колонны.
+    // Дальше сразу действует обычная гравитация. Нет скрытого автопилота.
+    const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
+    const speed=FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor;
+    let room=owl.y-owl.radius-8;
+    for(const p of pipes){
+       if(p.x+p.width<owl.x-owl.radius||p.x>owl.x+owl.radius+speed*24)continue;
+       room=Math.min(room,owl.y-p.top-squeeze-owl.radius-10);
+    }
+    const safe=Math.sqrt(2*owl.gravity*Math.max(0,room));
+    owl.vy=Math.max(-safe,first?owl.jump*.68:owl.vy);
+ }
  function nextRest(){
     return pipes.find(p=>p!==source && p.x+p.width/2>owl.x);
  }
  function glide(dt,fall){
-    if(active()!==6 || nap || shazamBusy())return;
+    if(active()!==6 || nap || shazamBusy() || warded())return;
     const ahead=nextRest(),dx=ahead?ahead.x+ahead.width/2-owl.x:FLIGHT_PIPE_STEP;
     const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
     const speed=FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor;
@@ -56,7 +72,7 @@ function createRouteEffects(preview=false){
     return {join,level,margin};
  }
  function approach(){
-    if(shazamBusy())return;
+    if(shazamBusy()||warded())return;
     const p=nextRest();
     if(!p)return;
     const dx=p.x+p.width/2-owl.x;
@@ -138,11 +154,21 @@ function createRouteEffects(preview=false){
        owl.y=floor-3*twitch;
        owl.rotation=.035*sin(n.elapsed*.075)-.055*twitch;
     }else{
-       const u=Math.min(1,n.elapsed/(32*(n.recovery??1)));
-       drowsy=n.lid*(1-smoothNap(u*3));owl.wing=n.wing*(1-smoothNap(u*4))+sin(PI*2*u)**2;
+       // Взлетает сонной. В середине проёма отряхивает перья и только потом открывает глаза.
+       const lift=liftTime(n),u=Math.min(1,n.elapsed/lift);
+       const t=Math.max(0,Math.min(1,(n.elapsed-lift)/rustleTime));
+       const swell=sin(PI*t)**2,shake=datePalmMotion.matches?0:swell*sin(8*PI*t);
+       const close=smoothNap((u-.75)*4),open=smoothNap((t-.53)/.41);
+       drowsy=(n.lid+(.63-n.lid)*smoothNap(3*u)+.37*close)*(1-open);
+       owl.wing=n.wing*(1-smoothNap(u*4))+sin(PI*2*u)**2+swell*.39+shake*.29;
        owl.y=n.y+(middle-n.y)*smoothNap(u);
-       owl.rotation=n.tilt*(1-u)-.25*sin(PI*u);
-       if(u===1){finish();resume=60;owl.vy=0}
+       owl.rotation=n.tilt*(1-u)-.25*sin(PI*u)+.23*shake;
+       n.shake=shake;
+       if(t>0&&!n.rustled&&!preview){n.rustled=true;SkyArt.sound('shake')}
+       if(t===1){
+          finish();resume=60;owl.vy=0;
+          if(!preview)holdFlight(true,'wake');
+       }
     }
     return 0;
  }
@@ -155,14 +181,21 @@ function createRouteEffects(preview=false){
     }
     dismissHint('orchidSleep');
     nap.wait=wakeWindow;nap.sinceTap=0;nap.count++;Haptics.flap();
-    if(nap.count>=wakeGoal){nap.step='rise';nap.elapsed=0;nap.lid=drowsy;nap.y=owl.y;nap.tilt=owl.rotation;nap.wing=owl.wing;reading=false;hideIceHint()}
+    if(nap.count>=wakeGoal){nap.step='rise';nap.wakeTime=nap.elapsed;nap.elapsed=0;nap.lid=drowsy;nap.y=owl.y;nap.tilt=owl.rotation;nap.wing=owl.wing;reading=false;hideIceHint()}
     return true;
  }
  function tapRing(t,around=false){
     const wave=.5+.5*sin(t*.12);
     ctx.beginPath();ctx.arc(0,0,around?22+2*wave:8+5*wave,0,2*PI);
-    ctx.strokeStyle='#164379B0';ctx.lineWidth=4;ctx.stroke();
-    ctx.strokeStyle='#E5FFFF';ctx.lineWidth=2;ctx.stroke();
+    if(around){
+       // Контур сна в палитре орхидеи. Маленькая цель во льду остаётся голубой.
+       ctx.strokeStyle='#531545d9';ctx.lineWidth=4;ctx.stroke();
+       ctx.shadowColor='#FF48BC';ctx.shadowBlur=6;
+       ctx.strokeStyle='#FF79CF';ctx.lineWidth=2.3;ctx.stroke();
+    }else{
+       ctx.strokeStyle='#164379B0';ctx.lineWidth=4;ctx.stroke();
+       ctx.strokeStyle='#E5FFFF';ctx.lineWidth=2;ctx.stroke();
+    }
  }
  function perched(){
     if(!nap)return 0;
@@ -188,6 +221,12 @@ function createRouteEffects(preview=false){
     }
  }
  function sleepMarks(){
+    if(!nap&&!preview){
+       ctx.save();ctx.translate(owl.x-2,owl.y);
+       ctx.globalAlpha*=warded()?smoothNap((pulse-8)/18):smoothNap(age()*9);
+       tapDots(wardGoal,taps,26,true,1);
+       ctx.restore();
+    }
     if(!nap||nap.step==='land')return;
     const rising=nap.step==='rise';
     // Точки остаются на опоре. На пятом тапе виден полностью заполненный ряд.
@@ -196,19 +235,21 @@ function createRouteEffects(preview=false){
     ctx.globalAlpha=rising?1-smoothNap((nap.elapsed-5)/10):smoothNap(nap.elapsed/9);
     tapDots(wakeGoal,nap.count,0,true,rising?1:smoothNap(nap.wait/12));
     ctx.restore();
-    if(rising)return;
+    const appear=rising?1-smoothNap(nap.elapsed/9):smoothNap(nap.elapsed/8);
+    if(rising && !appear)return;
     ctx.save();ctx.translate(owl.x,owl.y);
-    nap.center=ctx.getTransform();placeIceHint(nap.center);
+    if(!rising){nap.center=ctx.getTransform();placeIceHint(nap.center)}
+    const time=rising?(nap.wakeTime||0)+nap.elapsed:nap.elapsed;
     ctx.textAlign='center';ctx.textBaseline='middle';
     for(let i=0;i<3;i++){
-       const u=(nap.elapsed/102+i/3)%1;
+       const u=(time/102+i/3)%1;
        ctx.font='900 '+(10+6*u)+'px Onest,sans-serif';
-       ctx.globalAlpha=sin(PI*u)*(1-nap.eye);ctx.fillStyle='#ffe2ff';
+       ctx.globalAlpha=appear*sin(PI*u)*(1-nap.eye);ctx.fillStyle='#ffe2ff';
        ctx.fillText('Z',21+25*u+3*sin(6*u),-10-25*u);
     }
     ctx.translate(-2,1);
-    ctx.globalAlpha=(.84-.38*sin(nap.elapsed*.12))*.79*(1-smoothNap(nap.eye*4));
-    tapRing(nap.elapsed,true);
+    ctx.globalAlpha=appear*(.79-.19*sin(time*.12))*(1-smoothNap(nap.eye*4));
+    tapRing(time,true);
     ctx.restore();
  }
 
@@ -407,9 +448,10 @@ function createRouteEffects(preview=false){
     const beat=warnAt+Math.floor(t/30)*30+(t%30>=11?11:0);
     if(prev<beat)AudioFX.playIceHeartbeat();
     if(heart){
-       const pulse=Math.max(0,1-(idle-beat)/10);
-       heart.style.scale=1+.38*pulse;
-       heart.style.filter='drop-shadow(0 0 '+(2+4*pulse)+'px #ff143c) brightness('+(1+.35*pulse)+')';
+       const phase=Math.min(1,(idle-beat)/10);
+       const pulse=phase<.26?smoothNap(phase/.26):smoothNap((1-phase)/.74);
+       heart.style.scale=1+.23*pulse;
+       heart.style.filter='drop-shadow(0 0 '+(2+3.5*pulse)+'px #ff143c) brightness('+(1+.24*pulse)+')';
     }
  }
  function loseHalf(reason,name,pair){
@@ -492,7 +534,8 @@ function createRouteEffects(preview=false){
     if(!active() || id===2)return null;
     const a=routeFood.get(id===3?'honey':'icecream',effectMap[id]);
     if(id===5)return {key:'special',left,text:'Мираж: '+Math.ceil(left/60)+'с',color:'#FFC675',svgIcon:'<svg width="16" height="14" viewBox="0 0 24 20"><path fill="#FFE5AA" d="M1 17L9 3L17 17ZM15 9L18 5L24 17H20Z"/><path fill="#D88A48" d="M9 3L7 17H17ZM18 5L17 12L20 17H24Z"/></svg>'};
-    return {key:'special'+id,left,text:id===6?names[id]:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
+    const napText=preview||nap?names[id]:warded()?'Сон прошёл!':'Быстро тапай!';
+    return {key:'special'+id,left,text:id===6?napText:names[id]+': '+Math.ceil(left/60)+'с',color:a.color,svgIcon:routeFood.svg(a.faClass,15)};
  }
  function flap(previous=owl.vy){
     const k=active();
@@ -502,6 +545,10 @@ function createRouteEffects(preview=false){
        kick=rng()<chance?10+Math.floor(rng()*7):0;
     }
     if(k===6){
+       if(!preview&&!nap&&awake<18&&taps<wardGoal&&++taps===wardGoal){
+          pulse=42;updateBuffHUD();wakeFlap(true);return;
+       }
+       if(warded()){wakeFlap(false);return}
        const effort=(master()?.63:.53)*(1-.81*fatigue);
        owl.vy=previous+(owl.vy-previous)*effort;
        awake=18;quiet=0;
@@ -512,7 +559,7 @@ function createRouteEffects(preview=false){
     if(fleeing.length){
        escapeFrame+=dt;
        if(escapeFrame>=192)fleeing.length=0;
-       else for(const b of fleeing)followBee(b,dt);
+       else for(let j=fleeing.length-1;j>=0;j--)if(followBee(fleeing[j],dt))fleeing.splice(j,1);
     }
     if(fading){
        total+=dt;fading=Math.max(0,fading-dt);
@@ -535,6 +582,11 @@ function createRouteEffects(preview=false){
        if(safe>-.99*vy+.25){
           owl.vy=Math.max(-safe,vy+owl.jump*.4);owl.wing=1;burst=10;sound([940]);
        }
+    }
+    if(warded()){
+       drowsy*=Math.exp(-dt/4);
+       if(!pulse)finish();
+       return;
     }
     if(id===6){
        quiet+=dt;
@@ -719,6 +771,15 @@ function createRouteEffects(preview=false){
     const tau=9+((b.j||0)%5)*1.25;
     b.trackY??=b.y;
     b.trackY+=(owl.y-b.trackY)*(1-Math.exp(-dt/tau));
+    // При ШАЗАМе завершаем только декоративную погоню до следующего ствола.
+    // Ориентир — его ближний край. Разлёт не откатывается, если меняется скорость.
+    const finish=owl.radius+10;
+    for(const p of pipes){
+       if(p.x<=owl.x||p.life?.awake)continue;
+       const lead=105+7*((b.j||0)%5);
+       b.exit=Math.max(b.exit||0,phaseIn(finish+lead-(p.x-owl.x),0,lead));
+    }
+    return b.exit>=1;
  }
  function pursuer(x,y,j,size=.91,t=0,alpha=1,face=1){
     const lane=j%lanes.length;
@@ -738,7 +799,7 @@ function createRouteEffects(preview=false){
     const lane=b.lane??(i%lanes.length),[back,lift,drift]=lanes[lane];
     const phase=i*2.39,t=elapsed/60,beat=datePalmMotion.matches?0:1;
     const u=Math.min(1,elapsed/(22+(i*7)%17)),join=u*u*(3-2*u);
-    const chase=Math.max(0,(elapsed-drift)/(life-drift));
+    const chase=Math.max(b.exit||0,(elapsed-drift)/(life-drift));
     const extra=(owl.x+width*.26)*chase*chase;
     let push=6*sin(t*7+phase)+2.6*sin(t*11+phase*.47);
     let wave=5*sin(phase+t*7.6);
@@ -873,8 +934,10 @@ function createRouteEffects(preview=false){
  }
  // После остановки полёта оба слоя дрёмы продолжают идти по часам посадки и сна.
  const dreamTime=()=>age()+(nap?.clock||0)/60;
+ // Убираем свет по мере взлёта, а последние искры — при встряхивании.
+ const dreamFade=()=>warded()?smoothNap((pulse-25)/17):nap?.step==='rise'?1-smoothNap(nap.elapsed/(liftTime(nap)+rustleTime*.65)):1;
  function pollen(){
-    const elapsed=dreamTime(),t=datePalmMotion.matches?0:elapsed,power=opacity()*Math.min(1,elapsed*3,left/24);
+    const elapsed=dreamTime(),t=datePalmMotion.matches?0:elapsed,power=dreamFade()*opacity()*Math.min(1,elapsed*3,left/24);
     ctx.save();ctx.translate(owl.x,owl.y);
     ctx.globalAlpha*=power;
     const radius=94+28*drowsy+6*sin(3*t);
@@ -911,7 +974,7 @@ function createRouteEffects(preview=false){
  }
  // Два плана пыльцы за колоннами и предметами. Распределение постоянно между кадрами.
  function sleepSky(w,h){
-    const elapsed=dreamTime(),t=datePalmMotion.matches?0:elapsed,k=opacity()*Math.min(1,elapsed*2,left/30);
+    const elapsed=dreamTime(),t=datePalmMotion.matches?0:elapsed,k=dreamFade()*opacity()*Math.min(1,elapsed*2,left/30);
     ctx.save();ctx.globalCompositeOperation='screen';
     const veil=ctx.createLinearGradient(0,0,0,h);
     veil.addColorStop(0,'#512485');veil.addColorStop(.52,'#572876');veil.addColorStop(1,'#14547D');
@@ -966,12 +1029,6 @@ function createRouteEffects(preview=false){
     const dx=-46+5*sin(3*t),dy=dir*(61+8*sin(2*t+dir));
     ctx.save();ctx.globalAlpha*=.67*p;ctx.translate(dx,0);
     routeGates.draw(pipe,top+dy,bottom+dy,false,true);
-    if(pipe.artVariant%2===0){
-       ctx.save();ctx.translate(pipe.width*.5,(top+bottom)*.5+dy+17);
-       ctx.strokeStyle='#79D3FD';ctx.fillStyle='#132944';ctx.lineWidth=1.8;
-       ctx.beginPath();ctx.arc(0,0,24,0,2*PI);ctx.fill();ctx.stroke();
-       routeFood.paint(ctx,routeFood.get('mocktail',5));ctx.restore();
-    }
     ctx.restore();
     if(d<80){
        ctx.save();ctx.fillStyle='#FFCD73';ctx.globalAlpha*=opacity()*skVisionScale()*.8*sin(PI*d/80);
@@ -981,6 +1038,8 @@ function createRouteEffects(preview=false){
  }
  // Короткий отскок от точки укуса. Боковое смещение не меняет столкновения с трубами.
  function applyRecoil(){
+    // Покачивание при пробуждении не смещает сову относительно её проёма.
+    if(nap?.shake)ctx.translate(3.2*nap.shake,-1.2*Math.abs(nap.shake));
     if(id!==3||pulse<=0)return;
     const bite=attacks[stings-1];
     if(bite.blocked)return;

@@ -126,17 +126,18 @@ const desertArt=(()=>{
         {start:1390,size:.52,dir:-1,period:1.456,phase:.41,two:true},
         {start:1740,size:.44,dir:-1,period:1.232,phase:.76,two:false},
     ];
-    const stride=32;
+    const stride=32, camelScale=.72;
     const paths=new Map();
     function camel(g,c,x,time,wind){
-        const {size,dir,two}=c,cycle=time/c.period+c.phase;
+        // Длина видимого шага меняется с масштабом, скорость по тропе остаётся прежней.
+        const {size,dir,two}=c,stepSize=size*camelScale,cycle=time/(c.period*camelScale)+c.phase;
         const angle=c.rest?time*.8+c.phase:tau*cycle, y=floorAt(x);
         const beat=(time+c.phase*8)%8;
         const gesture=(1-wind)*sin(PI*clamp(beat/2.5))**2;
         const nod=gesture*(two ? .23+.11*sin(beat*7):-.26);
         const rock=sin(angle*2),bob=.57*rock+.32*sin(angle);
-        const back=(floorAt(x-20*dir*size)-y)/size;
-        const front=(floorAt(x+20*dir*size)-y)/size;
+        const back=(floorAt(x-20*dir*stepSize)-y)/stepSize;
+        const front=(floorAt(x+20*dir*stepSize)-y)/stepSize;
         const pitch=(front-back)/40;
         const ink='#211429',coat=two?'#904952':'#A05640',lit=two?'#CA8160':'#DD955F';
         function path(d,fill,line,w=1.75){
@@ -164,7 +165,7 @@ const desertArt=(()=>{
             const phase=c.rest?(far?.18:.41):(cycle+(far?.5:0)+(fore?.88:0))%1;
             const swing=clamp((phase-.62)/.38),lift=sin(PI*swing)**2;
             const reach=hip+stride*(.31-phase+swing*swing*(3-2*swing));
-            const footY=(floorAt(x+reach*size*dir)-y)/size-1.6-(fore?6:5)*lift;
+            const footY=(floorAt(x+reach*stepSize*dir)-y)/stepSize-1.6-(fore?6:5)*lift;
             // Бедро задней ноги идёт вперёд к колену под брюхом.
             // От колена голень уходит назад к скакательному суставу.
             const advance=(reach-hip)*.36+3.1*lift;
@@ -276,7 +277,7 @@ const desertArt=(()=>{
             m.fillStyle=glow;m.fillRect(0,0,256,200);
         }
         m.restore();
-        const k=.86, ground=c.rest?y-13:y;
+        const k=camelScale, ground=c.rest?y-13:y;
         if(c.rest){
             const px=x+c.rest, py=398+4*sin(px*PI/125)+2*cos(px*PI/50);
             const tx=x+c.dir*c.tieX*c.size*k,ty=ground+c.tieY*c.size*k;

@@ -271,6 +271,20 @@ function renderAttemptExit() {
 .shop-info-modal p{font-size:14px;line-height:1.5;color:#e5dbff;font-weight:600;text-wrap:pretty}
 .shop-info-modal p+p{margin-top:12px}
 .shop-info-modal button{flex:none;width:100%;margin-top:16px;padding:12px;border-radius:14px;font-weight:900}
+.shop-info-modal .sh-attempt-facts{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;margin-bottom:12px;padding:9px 0;border-radius:14px;background:#fff1;border:1px solid #fff2}
+.sh-attempt-facts span{display:grid;gap:4px;justify-items:center;min-width:0;font:700 12px/1.2 Onest,sans-serif;color:#e5dbff}
+.sh-attempt-facts span+span{border-left:1px solid #fff2}
+.sh-attempt-facts b{display:flex;align-items:center;gap:5px;font:900 17px/1.15 Onest,sans-serif;color:#ffda76}
+.sh-attempt-facts i{font-size:.82em}
+.sh-attempt-facts span:last-child b{color:var(--accent)}
+.shop-info-modal .sh-attempt-note{margin-top:-2px;margin-bottom:9px;color:#ffbfac;font-weight:800}
+.shop-info-modal.attempt-info p+p{color:#ffd4ab}
+#shWin .sh-it[data-it=a1] .sh-buy.sure{color:#06391c;gap:4px}
+#shWin .sh-it[data-it=a1] .sh-buy.sure .sh-cg{background:none;color:inherit}
+@media(max-height:650px){
+ .shop-info-modal.attempt-info[open]{--section-emblem:72px}
+ .shop-info-modal.attempt-info p,.shop-info-modal .sh-attempt-note{font-size:13px;line-height:1.4}
+}
 #shWin #shGrid.help .attempt-deal{grid-column:1/-1}
 #shScroll{position:relative;display:flex;flex-direction:column;gap:12px;padding:18px 16px 12px;margin-bottom:-12px}
 #shWin .sh-summary{display:grid;align-content:center;min-height:36px;gap:5px;text-wrap-style:auto}
@@ -365,13 +379,33 @@ function showShopInfo(key) {
         const deal=attemptDiscount(stock);
         if(deal?.earned){
             offer=deal.early?'За две попытки тебе выпало меньше четырёх вопросов.':'У тебя уже есть четыре верных ответа за день.';
-            offer+=' До полуночи можно купить одну попытку за 60 монет. Скидка разовая.';
+            offer+=' До полуночи можно купить одну попытку за '+attemptCostText(FIRST_ATTEMPT_PRICE)+'. Скидка разовая.';
         }else if(shopLeft(key,stock)&&!pfTodayXp().wins){
-            offer='До конца 3-го уровня есть разовая скидка. Если за день нет побед и попытки кончились, 4 верных ответа за день снижают цену до 60 монет.';
-            if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
+            offer='До конца 3-го уровня есть разовая скидка. Если за день нет побед и попытки кончились, 4 верных ответа за день снижают цену до '+attemptCostText(FIRST_ATTEMPT_PRICE)+'.';
+            if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
         }
     }
     const description=d.querySelector('p');
+    if(key==='a1'){
+        d.classList.add('attempt-info');
+        const price=shopPrice(it,stock),balance=coinsGet(),left=shopLeft(key,stock),missing=price-balance;
+        const reason=shopReserved(key)?'Попытка уже ждёт в рулетке':!left?'Сегодня всё раскупили':it.can()?'Достигнут лимит попыток':
+            missing>0?'Не хватает '+missing+' '+ruPlural(missing,['монеты','монет','монет']):'';
+        if(!left)extra=' Новый завоз в 00:00.';
+        const facts=document.createElement('div');
+        facts.className='sh-attempt-facts';
+        const coin='<i class="fa-solid fa-coins" aria-hidden="true"></i>';
+        facts.innerHTML='<span>Цена<b aria-label="'+attemptCostText(price)+'">'+coin+price+'</b></span>'+
+            '<span>На счету<b aria-label="'+attemptCostText(balance)+'">'+(balance<100000?coin:'')+pfFmt(balance)+'</b></span>'+
+            '<span>Попытки<b>'+attempts+(reason?'':' → '+(attempts+1))+'</b></span>';
+        description.before(facts);
+        if(reason){
+            const status=document.createElement('div');
+            status.className='sh-attempt-note';
+            status.textContent=formatItemDescription(reason);
+            description.before(status);
+        }
+    }
     description.textContent=formatItemDescription(note+extra);
     if (offer) {
         const terms=document.createElement('p');
@@ -521,7 +555,7 @@ function shopRender() {
         if (why === 'own') btn = `<div class="sh-buy own"><i class="fa-solid fa-check"></i>Ждёт полёта</div>`;
         else if (why) btn = `<div class="sh-buy no${it.help && why==='Активно'?' active-help':''}">${why}</div>`;
         else if (c < price) btn = `<div class="sh-buy no">${cost}</div>`;
-        else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}">КУПИТЬ?</button>`;
+        else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}">КУПИТЬ?${key==='a1'?cost:''}</button>`;
         else btn = `<button type="button" class="sh-buy" data-sh="${it.key}">${cost}</button>`;
         if (key==='breath' && !price && !why)
             btn='<button class="sh-buy" data-sh="breath">'+(shSure===key?'ПРИМЕНИТЬ?':'ИЗ ЗАПАСА')+'</button>';

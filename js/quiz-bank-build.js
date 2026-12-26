@@ -1,5 +1,7 @@
 // Одна сборка после всех тем. До успешной проверки не меняем видимую коллекцию.
 (() => {
+    // Только активная попытка может собрать карточки и освободить исходные темы.
+    if(qzSourceExpired())return;
     const ids=new Set(),numbers=new Set(),cards=[];
     for(const [name,count] of Object.entries(QZ_COUNTS)){
         const rows=QZ_BANK[name];

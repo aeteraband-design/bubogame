@@ -53,7 +53,8 @@ topicChoices.addEventListener('click',e=>{
 const topicSlider=(()=>{
     const dots=document.getElementById('topicDots'), area=topicChoices, reduce=matchMedia('(prefers-reduced-motion: reduce)');
     const viewport=document.getElementById('topicViewport'),track=document.getElementById('topicTrack');
-    let press,skip=0,hint,dir=1,anim,jump;
+    const menu=document.getElementById('startScreen');
+    let press,skip=0,hint,dir=1,anim,jump,entry;
     const pages=()=>{
         const [all,...rest]=PairBook.topics(), result=[[all]];
         for(let i=0;i<rest.length;i+=4) result.push(rest.slice(i,i+4));
@@ -124,7 +125,7 @@ const topicSlider=(()=>{
     }
     function available(){
         return !document.hidden&&!gameActive&&!tutorialSession&&!reduce.matches&&!press&&!route.pending&&
-            !document.querySelector('dialog[open]')&&!document.querySelector('#startScreen').matches('.hidden,.menu-under-pop,[inert]')&&
+            !document.querySelector('dialog[open]')&&!menu.matches('.hidden,.menu-under-pop,[inert]')&&
             !document.documentElement.classList.contains('needs-tutorial');
     }
     function suggest(){
@@ -151,10 +152,30 @@ const topicSlider=(()=>{
             hint=setTimeout(remind,4000);
         },2000);
     }
-    reduce.addEventListener('change',idle);
+    reduce.addEventListener('change',()=>{entry?.cancel();idle()});
     addEventListener('blur',idle);
     const observer=new MutationObserver(idle);
-    observer.observe(document.querySelector('#startScreen'),{attributes:true,attributeFilter:['inert','class']});
+    observer.observe(menu,{attributes:true,attributeFilter:['inert','class']});
+    // Первый выезд считаем от видимого меню, в том числе после обучения.
+    // Двигаем только дорожку внутри окна, не затрагивая выбор карты и кнопки.
+    function reveal(){
+        if(document.hidden||document.documentElement.matches('.booting,.needs-tutorial')||
+            !menu.classList.contains('has-prof')||menu.matches('.hidden,.menu-under-pop,[inert]')||
+            document.querySelector('dialog[open]')||!area.childElementCount)return;
+        firstMenu.disconnect();
+        document.removeEventListener('visibilitychange',reveal);
+        document.removeEventListener('close',reveal,true);
+        scheduleHint();
+        if(reduce.matches)return;
+        entry=track.animate([{opacity:0,translate:'0 24px'},{opacity:1,translate:'0 0'}],
+            {id:'topic-entry',duration:480,easing:'cubic-bezier(.18,.72,.24,1)'});
+    }
+    const firstMenu=new MutationObserver(reveal);
+    firstMenu.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
+    firstMenu.observe(menu,{attributes:true,attributeFilter:['inert','class']});
+    firstMenu.observe(area,{childList:true});
+    document.addEventListener('visibilitychange',reveal);
+    document.addEventListener('close',reveal,true);
     document.addEventListener('keydown',idle,true);
     dots.addEventListener('keydown',e=>{
         if(!e.target.matches('[data-page]'))return;
@@ -172,6 +193,7 @@ const topicSlider=(()=>{
         if(b)go(+b.dataset.page);
     });
     viewport.addEventListener('pointerdown',e=>{
+        entry?.finish();
         if(!e.isPrimary||e.button!==0||route.pending)return;
         clearTimeout(hint);
         skip=0;

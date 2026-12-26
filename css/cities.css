@@ -372,18 +372,13 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
     45% {transform:scale(1.23);opacity:1}
     65% {transform:scale(.96);opacity:.88}
 }
-/* Оптический центр силуэта в меню и в полёте. Кольцо остаётся неподвижным. */
-/* Подгоняем видимый контур глифа в круге с учётом метрик шрифта. */
-.topic-ring > i::before {transform:translate(var(--dx,0),var(--dy,.034em))}
-.topic-ring .fa-puzzle-piece {--dx:.026em;--dy:.002em}
-.topic-ring .fa-clapperboard,.topic-ring .fa-landmark,.topic-ring .fa-paw {--dy:.012em}
-.topic-ring .fa-hat-wizard {--dx:-.012em;--dy:-.019em}
-.topic-ring .fa-flask,.topic-ring .fa-shapes {--dy:-.012em}
-.topic-ring .fa-music {--dx:-.031em}
-.topic-ring .fa-rocket,.topic-ring .fa-feather-pointed {--dx:-.022em;--dy:.038em}
-.topic-ring .fa-palette {--dx:.02em;--dy:.04em}
-.topic-ring .fa-face-laugh-squint,.topic-ring .fa-face-grin-squint-tears {--dy:.015em}
-.topic-ring .fa-hippo {--dx:.014em}
+/* В полёте центрируем по контуру. Компенсируем вес только у несимметричных форм. */
+#flightTopic .topic-ring :is(.fa-hat-wizard,.fa-shapes,.fa-flask)::before{transform:translateY(-.025em)}
+#flightTopic .topic-ring .fa-music::before{transform:translateX(-.022em)}
+#flightTopic .topic-ring .fa-puzzle-piece::before{transform:translate(.015em,-.008em)}
+#flightTopic .topic-ring .fa-rocket::before{transform:translate(-.015em,.016em)}
+#flightTopic .topic-ring :is(.fa-graduation-cap,.fa-palette)::before{transform:translateX(.01em)}
+#flightTopic .topic-ring :is(.fa-ankh,.fa-book-open)::before{transform:translateY(.018em)}
 #flightTopic .topic-value strong {font-size:inherit}
 .topic-panel .topic-value,.topic-panel .topic-value > * {line-height:1}
 .topic-panel .flight-count > i {transform:translateY(-.04em)}
@@ -391,7 +386,6 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 
 #bottomHud #flightTopic{--flight-ring-size:48px;padding:14px 12px;gap:16px 12px}
 #flightTopic .topic-ring>i{font-size:22px}
-#flightTopic .topic-ring .fa-hat-wizard{--dy:-.092em}
 #flightTopic .flight-details{gap:11px;container-type:inline-size}
 #flightTopic .flight-count{gap:clamp(9px,7cqw,16px);font-size:min(14px,7.65cqw);white-space:nowrap;font-variant-numeric:tabular-nums;font-weight:850;line-height:1}
 #flightTopic .flight-count>span:not([hidden]),.flight-name-row{display:flex;align-items:center;gap:4px}

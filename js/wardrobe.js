@@ -761,7 +761,20 @@ function fitAction(value) {
         return;
     }
     if (value === 'undo') fitting = {...owlLook};
-    else if (value in LOOK_TABS) fitSlot = value;
+    else if (value === 'reset-look') {
+        // Только примерка. До явного подтверждения в профиль ничего не записываем.
+        fitting = savedLook(null);
+        fitConfirm = 'reset-look';
+        renderFitting(document.getElementById('shGrid'));
+        return;
+    }
+    else if (value in LOOK_TABS) {
+        fitSlot = value;
+        if (fitConfirm==='reset-look') {
+            renderFitting(document.getElementById('shGrid'));
+            return;
+        }
+    }
     else if (value === 'save') {
         const {buy,total,lock,dirty} = fitTotal(p);
         const balance = coinsGet();
@@ -769,7 +782,7 @@ function fitAction(value) {
         const key = buy.map(it => it.id).join(',');
         if (total && fitConfirm !== key) {
             fitConfirm = key;
-            shopRender();
+            renderFitting(document.getElementById('shGrid'));
             return;
         }
         receiveClothes(p,buy.map(it=>it.id));
@@ -778,8 +791,8 @@ function fitAction(value) {
             if (total) BuboStorage.setItem(COINS_KEY,String(balance - total));
             BuboStorage.setItem(PF_KEY, JSON.stringify(p));
             received=buy.length>0;
-            message = !received?'Образ надет':buy.length>1?'Новые вещи надеты и добавлены в гардероб':
-                '«'+buy[0].name+'» уже на сове и в гардеробе';
+            message = !received?'':buy.length>1?'Новые вещи в гардеробе':
+                '«'+buy[0].name+'» в гардеробе';
         } catch (e) {
             if (total) coinsSet(balance);
             message = 'Не удалось сохранить облик';
@@ -795,57 +808,90 @@ function fitAction(value) {
         if (fitting[fitSlot].id!==item.id) fitting[fitSlot] = item;
     }
     fitConfirm = '';
-    shopRender();
-    if(value===fitting[fitSlot].id){
-        const scroll=shRoot.querySelector('#shScroll');
-        const stage=shRoot.querySelector('.fit-stage');
-        const top=shRoot.querySelector('#shTabs').getBoundingClientRect().bottom+10;
-        const offset=stage.getBoundingClientRect().top-top;
-        if(offset<0)scroll.scrollBy({top:offset,behavior:goalMotion.matches?'instant':'smooth'});
-    }
-    if (message) document.getElementById('fitNote').textContent = message;
-    if (received) {
-        shRoot.querySelector('.fit-acts').innerHTML='<button data-fit="wardrobe"><i class="fa-solid fa-shirt"></i> В гардероб</button>';
-        shopFit();
-    }
+    if (value==='save') document.getElementById('shCoinsN').textContent=String(coinsGet());
+    renderFitting(document.getElementById('shGrid'),message,received);
 }
 
-function renderFitting(g) {
+function renderFitting(g,message='',received=false) {
     const p = pfGet(), {buy,total,lock,dirty} = fitTotal(p);
     const coin = '<i class="fa-solid fa-coins"></i>';
     const missing = total - coinsGet();
+    const clearing = fitConfirm==='reset-look' && dirty;
     const action = lock ? '<i class="fa-solid fa-lock"></i> Закрыто'
         : !dirty ? '<i class="fa-solid fa-check"></i> Надето'
-        : missing > 0 ? 'Не хватает ' + coin + ' ' + missing
+        : missing > 0 ? 'Не хватает ' + coin + ' ' + pfFmt(missing)
+        : clearing ? 'Подтвердить сброс'
         : total ? (fitConfirm ? 'Подтвердить' : 'Купить и надеть') + ' ' + coin + ' ' + pfFmt(total)
         : buy.length ? 'Получить и надеть' : 'Надеть';
     const item=fitting[fitSlot];
     const condition=ownsLook(p,item)?'':lookLock(item);
-    const note = (lock && lock!==condition ? lock : '') || (fitConfirm ? 'Покупка навсегда · ' + buy.map(it=>it.name).join(' + ')
-        : buy.some(it=>it.goal) ? 'Награда за достижение · ' + buy.filter(it=>it.goal).map(it=>it.name).join(' + ')
-        : 'Примеряй любые вещи. Они не влияют на полёт.');
-    const tabs = Object.entries(LOOK_TABS).map(([k,name]) =>
-        `<button class="ru-tab" data-fit="${k}" aria-pressed="${fitSlot===k}">${lookTabLabel(k,name)}</button>`).join('');
-    const items=LOOKS[fitSlot].filter(it=>!it.wardrobeOnly && (!it.goal || ownsLook(p,it)));
-    const cards = items.map(it => {
-        const owned = ownsLook(p,it);
+    const bundle = fitConfirm && buy.length>1;
+    const note = message || (clearing ? 'Вернуть исходный облик?' :
+        lock || (bundle ? 'Покупка навсегда' : fitConfirm && buy.length ? 'Покупка навсегда · ' + buy[0].name : condition || item.name));
+    const foot=shRoot.querySelector('.sh-foot');
+    if(!foot.querySelector('.fit-acts')){
+        foot.insertAdjacentHTML('beforeend', `<div class="fit-acts">
+            <span id="fitOrder" hidden></span>
+            <button type="button" class="btn-bubo" data-fit="save"></button>
+            <button type="button" class="sh-back" data-sh="close">Закрыть</button></div>`);
+    }
+    const order=foot.querySelector('#fitOrder');
+    order.hidden=!bundle;
+    order.textContent=bundle?buy.map(it=>it.name).join(' + '):'';
+    const save=foot.querySelector('.fit-acts [data-fit]');
+    save.dataset.fit=received?'wardrobe':'save';
+    save.disabled=!received&&(!p || !!lock || !dirty || missing>0);
+    save.innerHTML=received?'<i class="fa-solid fa-shirt"></i> В гардероб':action;
+    shRoot.querySelector('.sh-title span').textContent='Примерка не влияет на полёт';
+    if (!g.querySelector('.fit-stage')) {
+        const tabs = Object.entries(LOOK_TABS).map(([k,name]) =>
+            `<button type="button" class="ru-tab" data-fit="${k}">${lookTabLabel(k,name)}</button>`).join('');
+        g.innerHTML = `<div class="fit-stage"><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="312" aria-label="Примерка"></canvas>
+            <button type="button" data-fit="undo" aria-label="Отменить примерку" title="Отменить примерку"><i class="fa-solid fa-rotate-left"></i></button>
+            <span id="fitNote" role="status"></span>
+            <button type="button" data-fit="reset-look" aria-label="Примерить исходный облик" title="Примерить исходный облик"><i class="fa-solid fa-eraser"></i></button></div>
+            <div class="ru-nav"><div class="fit-tabs ru-tabs" role="group" id="fitTabs" aria-label="Категории примерки">${tabs}</div></div>
+            <div class="fit-list" role="group" aria-label="Ассортимент"></div>`;
+        const shelf=g.querySelector('.fit-list');
+        const fade=()=>{
+            shelf.style.setProperty('--fit-top',shelf.scrollTop>1?'14px':'0px');
+            shelf.style.setProperty('--fit-end',shelf.scrollHeight-shelf.clientHeight-shelf.scrollTop>1?'18px':'0px');
+        };
+        shelf.addEventListener('scroll',fade,{passive:true});
+        new ResizeObserver(fade).observe(shelf);
+        shelf.syncFade=fade;
+    }
+    const preview=g.querySelector('.fit-stage');
+    preview.style.setProperty('--glow',fitting.plumage.colors[0]+'55');
+    preview.querySelector('[data-fit=undo]').disabled=!dirty;
+    const base=savedLook(null);
+    preview.querySelector('[data-fit=reset-look]').disabled=Object.keys(fitting).every(slot=>samePiece(fitting[slot],base[slot]));
+    preview.querySelector('#fitNote').textContent=shopText(note);
+    const list=g.querySelector('.fit-list'), items=LOOKS[fitSlot].filter(it=>!it.wardrobeOnly && (!it.goal || ownsLook(p,it)));
+    const key=items.map(it=>it.id).join(',');
+    if (list.dataset.items!==key) {
+        list.dataset.items=key;
+        list.innerHTML=items.map(it=>`<div class="fit-entry"><button type="button" class="fit-item ${emptyPiece(it)?'empty-piece':''}" data-fit="${it.id}">
+            <i class="fa-solid fa-lock"></i><canvas width="160" height="132"></canvas>
+            <b>${it.name}</b><span></span></button></div>`).join('');
+        list.scrollTop=0;
+        const tabs=g.querySelector('.fit-tabs');
+        for(const tab of tabs.querySelectorAll('button'))tab.setAttribute('aria-pressed',String(tab.dataset.fit===fitSlot));
+        syncSectionTabs(tabs);
+    }
+    // Не пересоздаём окно, ленту разделов или карточки на каждом касании.
+    list.querySelectorAll('.fit-item').forEach((button,i)=>{
+        const it=items[i], owned=ownsLook(p,it);
         const status = emptyPiece(it) ? '' : owned ? (it.id===owlLook[fitSlot].id ? 'Надето' : 'Моё')
             : it.annual ? 'За год' : it.goal ? 'Награда' : coin + ' ' + pfFmt(it.price);
-        return `<div class="fit-entry"><button class="fit-item ${emptyPiece(it)?'empty-piece':''}" data-fit="${it.id}" aria-pressed="${it.id===fitting[fitSlot].id}">
-            ${!owned && lookLock(it) ? '<i class="fa-solid fa-lock"></i>' : ''}<canvas width="160" height="132"></canvas>
-            <b>${it.name}</b>${status ? `<span>${status}</span>` : ''}</button></div>`;
-    }).join('');
-    g.innerHTML = `<div class="fit-stage" style="--glow:${fitting.plumage.colors[0]}55"><div class="closet-sky" aria-hidden="true"></div><canvas width="640" height="312" aria-label="Примерка"></canvas>
-        <span role="status">${condition||item.name}</span></div>
-        <div class="ru-nav"><div class="fit-tabs ru-tabs" role="group" id="fitTabs" aria-label="Категории примерки">${tabs}</div></div><div class="fit-list">${cards}</div>
-        <div id="fitNote" role="status">${note}</div>
-        <div class="fit-acts"><button data-fit="undo" aria-label="Снять примеренные вещи" ${dirty?'':'disabled'}><i class="fa-solid fa-rotate-left"></i></button>
-        <button data-fit="save" ${!p || lock || !dirty || missing>0 ? 'disabled':''}>${action}</button></div>`;
-    syncSectionTabs(g.querySelector('.fit-tabs'));
-    g.querySelectorAll('.fit-item canvas').forEach((c,i) => {
-        paintWardrobeItem(c,fitSlot,items[i],fitting);
+        button.setAttribute('aria-pressed',String(it.id===item.id));
+        button.querySelector('.fa-lock').hidden=owned||!lookLock(it);
+        const label=button.querySelector('span');
+        if (label.innerHTML!==status) label.innerHTML=status;
+        paintWardrobeItem(button.querySelector('canvas'),fitSlot,it,fitting);
     });
-    const stage = g.querySelector('.fit-stage canvas'), ctx = stage.getContext('2d');
+    list.syncFade();
+    const stage = preview.querySelector('canvas'), ctx = stage.getContext('2d');
     cancelAnimationFrame(fitFrame);
     let last = -Infinity;
     function frame(t) {
@@ -853,9 +899,8 @@ function renderFitting(g) {
         if (t-last > 45) {
             last=t;
             ctx.clearRect(0,0,640,312);
-            const y = 127 + Math.sin(t*.003)*4;
-            paintFitting(ctx,fitting,320,y,385,t);
-
+            const y = 119 + Math.sin(t*.003)*4;
+            paintFitting(ctx,fitting,320,y,366,t);
         }
         fitFrame = requestAnimationFrame(frame);
     }

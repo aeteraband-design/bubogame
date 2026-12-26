@@ -1,7 +1,7 @@
 // Из ленты раскрываем реальный выигрыш. Результат розыгрыша уже сохранён.
 const PrizeReveal=(()=>{
     const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-    let scene;
+    let scene,burst;
     const rect=el=>el.getBoundingClientRect();
     const cx=r=>r.left+r.width/2,cy=r=>r.top+r.height/2;
 
@@ -15,14 +15,15 @@ const PrizeReveal=(()=>{
         if(button)button.disabled=false;
         if(art)art.style.removeProperty('overflow');
     }
-    function clear(){
+    function clear(keepBurst=false){
         finish();
-        rwEl('rwResult').querySelector('.pr-burst')?.remove();
+        if(keepBurst!==true){burst?.remove();burst=null}
         rwEl('rwResult').classList.remove('unfold','pr-golden');
     }
     function origin(key,source){
-        clear();
-        if(!source||reduce.matches||document.hidden||source._key!==key)return;
+        const live=source&&!reduce.matches&&!document.hidden&&source._key===key;
+        clear(!!live);
+        if(!live)return;
         const face=source.querySelector('.rw-front'),img=face?.querySelector('.rw-ico,.rw-gear');
         if(!img||!face.checkVisibility())return;
         const from=rect(face),glyph=rect(img);
@@ -70,17 +71,20 @@ const PrizeReveal=(()=>{
         shade.style.cssText='left:'+(r.x-box.x)*ratio+'px;top:'+(r.y-box.y)*ratio+'px;width:'+r.width*ratio+'px;height:'+r.height*ratio+'px';
         const fade=shade.animate([{opacity:0},{opacity:1}],{duration:298,easing:'ease-out',fill:'both'});
         setTimeout(()=>{fade.cancel();shade.remove()},314);
-        const face=source.querySelector('.rw-front'),color=rw.gold?'#ffcd54':RL_PRIZES[key].col;
+        const face=source.querySelector('.rw-front'),color=RL_PRIZES[key].col;
         if(!face)return;
         face.animate([{filter:'brightness(1)'},{filter:'brightness(1.48)',offset:.28},{filter:'brightness(1)'}],{duration:376});
         rim(rwEl('rouletteModal'),rect(face),color,false,(el,frames,opts)=>el.animate(frames,opts));
+        confetti(rw.gold);
     }
     function confetti(gilded){
-        const layer=document.createElement('div');
-        layer.className='pr-burst';
-        layer.setAttribute('aria-hidden','true');
-        rwEl('rwResult').prepend(layer);
-        vicConfetti(true,layer,gilded);
+        // Один сквозной слой перед лентой и окном. Пока летит приз, не перезапускаем падение.
+        if(burst||reduce.matches||document.hidden)return;
+        burst=document.createElement('div');
+        burst.className='pr-burst'+(gilded?' pr-golden':'');
+        burst.setAttribute('aria-hidden','true');
+        rwEl('rouletteModal').appendChild(burst);
+        vicConfetti(true,burst,gilded);
     }
     function open(o,key){
         if(!o)return;
@@ -164,7 +168,7 @@ const PrizeReveal=(()=>{
                 paint(edge,[{opacity:0,backgroundPosition:'140% 0'},{opacity:1,offset:.21},{opacity:.95,offset:.72},{opacity:0,backgroundPosition:'-50% 0'}],{duration:1060,delay:entryMs+245,fill:'both'});
             }
             paint(streak,[{transform:'translateX(-1%) skewX(-17deg)',opacity:0},{opacity:1,offset:.36},{transform:'translateX(560%) skewX(-17deg)',opacity:0}],{duration:710,delay:entryMs+132,fill:'both'});
-            s.rimLight=rim(res,to,card.dataset.wheel==='gold'?'#ffde6e':'#f1cbff',true,paint);
+            s.rimLight=rim(res,to,RL_PRIZES[key].col,true,paint);
             confetti(gilded);
             const unlock=()=>{if(scene===s){button.disabled=false;button.focus({preventScroll:true})}};
             const last=s.anims.reduce((a,b)=>a.effect.getComputedTiming().endTime>b.effect.getComputedTiming().endTime?a:b);

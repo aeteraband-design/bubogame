@@ -16,7 +16,11 @@ const FlightCard=(()=>{
         el.style.setProperty('--ink',theme.col);
         const sky=SkyFlight.current();
         el.dataset.blitz=sky?.leg===3?'true':'false';
-        el.style.setProperty('--clock-ink',sky?.leg===3?'#ff785f':sky?.color||CITIES[route.current].color);
+        const mapColor=CITIES[route.current].color;
+        el.style.setProperty('--clock-ink',sky?.leg===3?'#ff785f':sky?.color||mapColor);
+        // В отсчёте возвращаем цвет карты, с закатным светом второго неба и Блица.
+        el.style.setProperty('--return-ink',sky?.leg===3?'var(--clock-ink)':sky?.leg===2?
+            'color-mix(in srgb,'+mapColor+' 56%,#ffb3af)':mapColor);
         if(conf.background==='frost'){
             const k=Math.min(1,270/canvas.width),w=Math.ceil(canvas.width*k),h=Math.ceil(canvas.height*k);
             image.width=w;image.height=h;
@@ -58,7 +62,7 @@ const FlightCard=(()=>{
         const {src,fit}=q.photo;
         const tall=(q.photo.tall||q.photo.number===4073||q.number===4073)?' fq-tall':'';
         return '<button data-fq="zoom" class="fq-photo'+tall+'" data-fit="'+qzEscape(fit)+
-            '" aria-label="Увеличить изображение"><img src="'+qzEscape(src)+
+            '" aria-label="Увеличить изображение" aria-expanded="false"><img src="'+qzEscape(src)+
             '" alt="Иллюстрация к вопросу">'+icon('magnifying-glass-plus')+'</button>'+title;
     }
     function attachPhoto(q){
@@ -119,63 +123,22 @@ const FlightCard=(()=>{
         mark.classList.add('fq-reveal');info.classList.add('fq-reveal');
         if(!at('.fq-pay'))return;
 
-        // Один короткий залп перед окном. Слой пропускает касания.
-        const frame=el.getBoundingClientRect(),card=panel.getBoundingClientRect();
-        const w=frame.width,h=frame.height;
-        if(!w||!h)return;
-        const canvas=document.createElement('canvas'),g=canvas.getContext('2d');
-        if(!g)return;
-        const low=gfxQuality==='low',d=low?1:Math.min(devicePixelRatio||1,2,1600/Math.max(w,h));
-        canvas.width=Math.ceil(w*d);canvas.height=Math.ceil(h*d);
-        canvas.style.cssText='display:block;width:100%;height:100%';
-        g.scale(d,d);
-        canvas.setAttribute('aria-hidden','true');
-        canvas.className='fq-confetti';
-        panel.after(canvas);
-        const colors=['#ffd35a','#a855f7','#38bdf8','#ff8241','#f43f5e','#ffe691','#4ade80','#fff5dc'];
-        const edge=Math.max(5,(w-card.width)/2),top=Math.max(7,(h-card.height)/2);
-        let seed=performance.now()|0;
-        const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-        // Две струи расходятся от нижних углов. Короткие дуги видны даже в узких полях телефона.
-        const pieces=Array.from({length:low?30:62},(_,i)=>{
-            const side=i%2,high=i%5<3;
-            const x=edge*(.22+.56*random())+w*.035,y=h*(.76+.15*random());
-            const peak=high?(random()*1.23-.14)*top:h*(.09+.37*random());
-            const spread=high?(w/2-x)*(.12+1.04*random()):w*(.02+.18*random());
-            return {side,x,y,peak,spread,delay:.1+random()*.16,rise:.42+random()*.32,fall:1.04+random()*.52,
-                flutter:high?7+random()*16:Math.min(16,edge*.39),phase:random()*6.28,turn:random()*8-4,
-                spin:7+random()*10,size:4.2+random()*6.7,color:colors[(i+Math.floor(i/8)*3)%colors.length]};
-        });
-        let start;
-        function draw(now){
-            if(!canvas.isConnected)return;
-            if(document.hidden||el.hidden||goalMotion.matches){canvas.remove();return}
-            start??=now;
-            const elapsed=(now-start)/745;
-            g.clearRect(0,0,w,h);
-            let alive=false;
-            for(const p of pieces){
-                const t=elapsed-p.delay;
-                if(t>=p.rise+p.fall)continue;
-                alive=true;
-                if(t<0)continue;
-                const up=Math.min(1,t/p.rise),down=Math.max(0,(t-p.rise)/p.fall);
-                const y=p.peak+(p.y-p.peak)*(1-up)**2+(h+14-p.peak)*down**1.65;
-                const phase=p.phase+t*p.spin;
-                const x=p.x+p.spread*(1-(1-up)**2+.13*down)+p.flutter*Math.sin(phase*.54)*up;
-                g.save();
-                g.translate(p.side?w-x:x,y);
-                g.rotate(p.phase+t*p.turn+.34*Math.sin(phase));
-                g.globalAlpha=Math.min(1,t*18,(1-down)*6);
-                const size=p.size*.83,wide=size*(.1+.51*Math.abs(Math.cos(phase)));
-                g.fillStyle=p.color;g.fillRect(-wide/2,-size/2,wide,size);
-                g.fillStyle='#ffffff60';g.fillRect(-wide/2,-size/2,wide,size*.21);
-                g.restore();
-            }
-            if(alive)requestAnimationFrame(draw);else canvas.remove();
-        }
-        requestAnimationFrame(draw);
+        // Те же частицы, что в финале урока. Своё поле поверх карточки
+        // позволяет проиграть только один проход и убрать его при выходе.
+        const layer=document.createElement('div');
+        layer.className='fq-confetti';
+        layer.setAttribute('aria-hidden','true');
+        vicConfetti(true,layer);
+        let left=layer.childElementCount;
+        if(!left)return;
+        layer.addEventListener('animationend',()=>{if(--left===0)layer.remove()});
+        layer.addEventListener('animationcancel',()=>layer.remove(),{once:true});
+        panel.after(layer);
     }
+    function clearConfetti(){
+        el.querySelector('.fq-confetti')?.remove();
+    }
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)clearConfetti()});
     function question(s,ev,q){
         const t=qzTheme(selectedTopic()),result=ev.result,answer=!!result,lv=qzLevel(ev.actual||q.lvl);
         const heading=ev.blitz?'Блиц · '+ev.blitz+' из '+s.blitz.size:
@@ -315,7 +278,7 @@ const FlightCard=(()=>{
         return layer;
     }
     function stopMotion(){
-        el.querySelector('.fq-confetti')?.remove();
+        clearConfetti();
         if(!motion)return;
         for(const a of motion.animations)a.cancel();
         motion.rim.remove();motion.layer.remove();motion=null;
@@ -430,10 +393,18 @@ const FlightCard=(()=>{
             {transform:'scale(.86)',opacity:.62}
         ],{duration:500});
     }
-    function unzoom(){
-        const z=at('.fq-zoom');if(!z||z.hidden)return false;
-        z.hidden=true;return true;
+    function setZoom(open){
+        const zoom=at('.fq-zoom');
+        if(!zoom||zoom.hidden!==open)return false;
+        // Пока смотрят фото, Tab и скринридер не должны выбирать ответ под ним.
+        zoom.hidden=!open;
+        for(const node of panel.children)if(node!==zoom)node.inert=open;
+        const photo=at('.fq-photo');
+        photo.setAttribute('aria-expanded',String(open));
+        (open?zoom:photo).focus({preventScroll:true});
+        return true;
     }
+    function unzoom(){return setZoom(false)}
     const target=e=>e.target.closest('button');
     el.addEventListener('pointerdown',e=>{
         e.stopPropagation();
@@ -445,15 +416,18 @@ const FlightCard=(()=>{
         const b=target(e);
         if(!b||b.disabled||(e.detail&&touch!==b)||performance.now()<unlock)return;
         touch=null;
-        if(b.dataset.fq==='zoom'){at('.fq-zoom').hidden=false;return}
         if(b.dataset.fq==='dismiss'){unzoom();return}
+        if(at('.fq-zoom:not([hidden])'))return;
+        if(b.dataset.fq==='zoom'){setZoom(true);return}
         if(b.dataset.pick!=null)FlightQuiz.pick(+b.dataset.pick);
         else FlightQuiz.act(b.dataset.fq);
     });
     el.addEventListener('keydown',e=>{
         e.stopPropagation();
-        if(e.key==='Escape')unzoom();
+        if(e.key==='Escape'&&unzoom()){e.preventDefault();return}
         if(e.key==='Tab'){
+            const zoom=at('.fq-zoom:not([hidden])');
+            if(zoom){e.preventDefault();zoom.focus({preventScroll:true});return}
             const opts=Array.from(panel.querySelectorAll('button:not(:disabled)')).filter(b=>b.offsetWidth);
             if(!opts.length)return e.preventDefault();
             if(e.shiftKey&&[panel,opts[0]].includes(document.activeElement)){opts.at(-1).focus();e.preventDefault()}

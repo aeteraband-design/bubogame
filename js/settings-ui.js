@@ -32,6 +32,29 @@
     const save = document.getElementById('saveSettingsBtn');
     if (!modal || !win || !sc || !save) return;
 
+    // Сохраняем исходные элементы, их состояния и обработчики из ui.js и inventory.js.
+    const groups=[
+        ['Звук и вибрация',['settingsMusicToggle','settingsSfxToggle','settingsVibeToggle']],
+        ['Расположение',['settingsHudSwapToggle','settingsTimerSideToggle','settingsInvSideToggle']],
+        ['Экран',['gfxSlider','fullscreenBtn']]
+    ];
+    for(const [title,keys] of groups){
+        const section=document.createElement('section'),heading=document.createElement('h3'),group=document.createElement('div');
+        section.className='st-section';
+        heading.textContent=title;
+        group.className='st-group';
+        section.append(heading,group);
+        for(const key of keys){
+            const row=document.getElementById(key)?.closest('.st-row');
+            if(!row)continue;
+            group.append(row);
+            const label=row.querySelector('.st-lbl').textContent.trim();
+            row.querySelector('.st-sw')?.setAttribute('aria-label',label);
+            row.querySelector('input')?.setAttribute('aria-label',row.querySelector('.st-sub span')?.textContent||label);
+        }
+        sc.append(section);
+    }
+
     // нажатия внутри окна не доходят до игрового поля
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => modal.addEventListener(ev, (e) => e.stopPropagation(), { passive: true }));
 
@@ -49,10 +72,19 @@
         const v = (id) => { const el = document.getElementById(id); return el ? el.value : ''; };
         const on = (id) => { const el = document.getElementById(id); return el ? (el.classList.contains('translate-x-5') ? 1 : 0) : ''; };
         return [v('musicVolumeSlider'), v('sfxVolumeSlider'), v('gfxSlider'),
-            on('settingsMusicThumb'), on('settingsSfxThumb'), on('settingsVibeThumb'), on('settingsHudSwapThumb'), on('settingsTimerSideThumb'), on('fullscreenThumb')].join('|');
+            on('settingsMusicThumb'), on('settingsSfxThumb'), on('settingsVibeThumb'), on('settingsHudSwapThumb'), on('settingsTimerSideThumb'), on('settingsInvSideThumb'), on('fullscreenThumb')].join('|');
     };
     let snap = null;
-    const check = () => { if (snap === null) return; save.disabled = state() === snap; };
+    const check = () => {
+        for(const button of sc.querySelectorAll('.st-sw')){
+            const right=button.firstElementChild.classList.contains('translate-x-5');
+            if(button.closest('.st-side')){
+                const title=button.closest('.st-row').querySelector('.st-lbl').textContent.trim();
+                button.setAttribute('aria-label',title+(right?' — справа':' — слева'));
+            }else button.setAttribute('aria-pressed',String(right));
+        }
+        if(snap!==null)save.disabled=state()===snap;
+    };
     const later = () => requestAnimationFrame(check);   // после того как обработчики в ui.js обновили пункт
     // в фазе захвата: обработчики в ui.js останавливают всплытие
     ['input', 'change', 'click'].forEach((ev) => sc.addEventListener(ev, later, true));
@@ -71,7 +103,7 @@
             applyAppMode();
             save.disabled = true; snap = null;
             sc.scrollTop = 0;
-            requestAnimationFrame(() => { snap = state(); save.disabled = true; fades(); fill(); });
+            requestAnimationFrame(() => { snap = state(); check(); fades(); fill(); });
         }
         if (!open) snap = null;
         wasOpen = open;

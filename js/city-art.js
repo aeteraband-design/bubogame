@@ -324,6 +324,9 @@ function drawRouteSky(mountains=false) {
     const i=route.current;
     if (!i || tutorialSession) return;
     const scene=CITIES[i].scene;
+    // Свет над тучами и его слабый отблеск на облаках используют те же
+    // ленты одного кадра. По мере сгущения туч меняется только доля света.
+    const veil=i===2?stormSmooth(.08,.95,stormCover):0;
     if(!mountains){
         const colors=scene ? NIGHT_SCENES[scene].sky : i===2 ? NORTH_SKY : CITIES[i].park ? nightPark.sky : PORT_SKY;
         if (portHeight!==height || portColors!==colors) {
@@ -336,12 +339,18 @@ function drawRouteSky(mountains=false) {
         ctx.globalAlpha=.8*(1-.82*stormCover);
         ctx.fillStyle=portGradient;
         ctx.fillRect(0,0,width,height);
-        if(i===2 && stormCover<.72){
-            ctx.globalAlpha*=.5*(1-stormSmooth(.08,.72,stormCover));
+        if(i===2 && veil<1){
+            ctx.globalAlpha=.4*(1-veil);
             routeMotion.aurora();
         }
         ctx.restore();
         return;
+    }
+    if(veil>0){
+        ctx.save();
+        ctx.globalAlpha=.16*veil;
+        routeMotion.aurora();
+        ctx.restore();
     }
     // Оставляем воду между берегом и нижней панелью даже при открытой панели браузера.
     const bottom=drawScene.__wasMenu?height:(hudBoundsCache?.bottom??height);

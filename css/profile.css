@@ -84,6 +84,18 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
     mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px), #000 calc(100% - .5px), transparent 100%);
     animation: pfRing 3.6s linear infinite; will-change: transform; }
 @keyframes pfRing { to { transform: rotate(360deg); } }
+/* На дробном масштабе вращаем только свет. Маска остаётся на оси аватара. */
+#pfWin .pf-hav .pf-ring {
+    overflow:hidden;background:none;animation:none;will-change:auto;
+}
+#pfWin .pf-hav .pf-ring::before {
+    content:'';position:absolute;inset:-22%;
+    background:conic-gradient(transparent,var(--pfL) 70deg,var(--pfC) 140deg,transparent 200deg);
+    animation:pfRing 3.6s linear infinite;
+}
+@media (prefers-reduced-motion:reduce) {
+    #pfWin .pf-hav .pf-ring::before {animation:none}
+}
 /* круглый аватар: обрезка ровным кругом (вместе с холстом), тонкая обводка — отдельным слоем */
 .pf-av.round { border-radius: 50%; clip-path: circle(50% at 50% 50%); box-shadow: none; }
 .pf-av.round::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
@@ -325,10 +337,18 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 @media(max-width:319px){.sk-row:not(.learned) .sk-price{flex-direction:column;align-items:flex-start;gap:2px}.sk-row{gap:6px;padding:8px}.sk-info{width:34px;height:34px}.sk-value b{font-size:11.5px}}
 .sk-buy { width: 100%; margin-top: auto; }
 .sk-level { margin: 0 0 6px; font-size: 10px; font-weight: 800; line-height: 1.25; color: var(--pf-soft,#D8B4FE); }
-.sk-level i { font-size: 9px; margin-right: 2px; }
+.sk-level span {display:block}
+.sk-level span + span {margin-top:2px}
+#pfWin .sk-grid .sk-t .sk-d {text-wrap-style:pretty}
 .sk-b { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 4px; border-radius: 11px; cursor: pointer;
     font: 900 11.5px/1 Onest, sans-serif; color: #fff; background: color-mix(in srgb, var(--c) 30%, var(--pf-field,rgba(20, 3, 38, .7))); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent); transition: transform .12s; }
 .sk-b:active { transform: scale(.96); }
+.sk-buy .sk-b {min-height:34px;gap:8px;font-size:12px;padding-block:9px 7px}
+.sk-buy .sk-b.no {color:var(--pf-label,#dbc9ef)}
+.sk-buy .sk-b .fa-lock {color:var(--pf-muted,#bcacd0);font-size:10px}
+.sk-buy .sk-b.sure {font-size:11.5px;gap:6px;color:#073822;background:linear-gradient(#98f9bd,#51df97)}
+.sk-buy .sk-b.sure .c i {color:inherit}
+.sk-buy button:focus-visible {outline:2px solid white;outline-offset:2px}
 .sk-b .c { display: inline-flex; align-items: center; gap: 3px; }
 .sk-b .c .fa-graduation-cap { color: var(--pf-label,#E9D5FF); font-size: 10px; }
 .sk-b .c .fa-coins { color: #FFC53D; font-size: 10px; }

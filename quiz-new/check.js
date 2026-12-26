@@ -41,7 +41,7 @@ function connections(names) {
 }
 
 async function assemble() {
-    const context = vm.createContext({window: {addEventListener() {}}, setInterval() {}});
+    const context = vm.createContext({window: {addEventListener() {}}, setInterval() {}, setTimeout, clearTimeout, DOMException});
     run(context, 'js/quiz.js');
     run(context, 'js/quiz-bank.js');
     const state = vm.runInContext('({QZ_COUNTS,QZ_TOTAL,QZ_THEMES,QZ_LEVELS,QZ_LETTERS,QZ_LABELS,QZ_BANK,QUIZ_QUESTIONS})', context);

@@ -421,7 +421,9 @@ const owl = {
 
             ctx.restore();
         } else if (invulnerableTime > 0 && !window.__noBlink && Math.floor(frame / 5) % 2 === 0) {   // в логотипе меню сова не мигает
-            ctx.globalAlpha = 0.4;
+            // На переходах в небо игровой кадр остановлен. Не оставляем сову полупрозрачной до тапа.
+            const sky = typeof SkyFlight === 'undefined' ? null : SkyFlight.current();
+            if (!sky || sky.phase === 'fly') ctx.globalAlpha = 0.4;
         }
 
         if (featherVisual > 0) {
