@@ -265,7 +265,7 @@ const owl = {
     rotation: 0,
     wing: 0,
     visible: true,
-    flap() {
+    flap(soft=false) {
         const previous=this.vy;
         this.vy = this.jump * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.9 : 1);   // в ШАЗАМе взмах мягче — управлять приятнее на скорости
         if (currentFreezeFactor > 0) {
@@ -274,6 +274,8 @@ const owl = {
             this.vy = this.jump * (1 - (1 - weak) * currentFreezeFactor);
             this.spinVel = Math.max(-0.2, Math.min(0.2, (this.spinVel || 0) + ((FlightDice.draw('spin') - 0.5) * 0.14 + 0.03 * Math.sign(this.spinVel || 1)) * currentFreezeFactor));
         }
+        // После паузы первый взмах поднимает примерно на 18 вместо 50 единиц.
+        if(soft)this.vy*=.6;
         routeEffects.flap(previous);
         this.wing = 1.0;
         AudioFX.playFlap();

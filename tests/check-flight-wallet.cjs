@@ -184,7 +184,7 @@ module.exports=async function checkFlightWallet(page){
             container.inert=false;
             handleTap({keyboard:true});
             container.inert=true;
-            check(!flightHeld&&owl.vy===owl.jump&&FlightQuiz.scale(0)<1,'Нет взмаха с разгоном после спуска');
+            check(!flightHeld&&owl.vy===owl.jump*.6&&FlightQuiz.scale(0)<1,'Нет взмаха с разгоном после спуска');
             FlightWallet.sync();
             check(deposit().length===1&&coinsGet()===paid&&shown()===paid,'Повторный показ или зачисление');
             const afterSky=shown();

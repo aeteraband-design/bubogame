@@ -204,7 +204,15 @@ const pipePickups = (() => {
             }
             it.rimSide=side;
         }
-        if (it.kick) {
+        if(it.kick&&it.fireHit&&!Number.isFinite(it.kick.home)){
+            // Огонь меняет траекторию. Подобрать предмет по-прежнему можно.
+            const k=it.kick;
+            const body={x:it.x+speed*dt,y:it.baseY,vx:k.vx-speed,vy:k.vy};
+            const visible=advanceRicochet(body,dt,speed,sq,it.radius,true,false);
+            k.vx=body.vx+speed;k.vy=body.vy;
+            it.x=body.x;it.y=it.baseY=body.y;
+            if(!visible){if(it.type==='question'&&!it.missed){it.missed=true;FlightScore.miss()}return true}
+        }else if (it.kick) {
             const k=it.kick;
             it.x+=k.vx*dt;
             k.vx*=Math.pow(.987,dt);

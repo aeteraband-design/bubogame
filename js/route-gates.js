@@ -87,16 +87,19 @@ function profile(city,pipe){
 // Ближайшая непрозрачная точка льдины. Берём ту же маску и растяжение,
 // что у совы. Нормаль к диску работает и у острия, и сбоку от скалы.
 function iceContact(p,x,y,r,squeeze){
+ return discContact(p,x,y,r,squeeze,2)
+}
+function discContact(p,x,y,r,squeeze,city=route.current){
  const cx=p.x+p.width/2,dx=x-cx,top=p.top+squeeze,bottom=height-p.bottom-squeeze
  if(Math.abs(dx)>half+r||y>top+bleed+r&&y<bottom-bleed-r)return null
  const upper=y<(top+bottom)/2,sign=upper?-1:1,edge=upper?top:bottom
- const d=(y-edge)*sign,length=(upper?top:height-bottom)+30,mask=profile(2,p)
+ const d=(y-edge)*sign,length=(upper?top:height-bottom)+30,mask=profile(city,p)
  let best=r*r,bx=0,by=0
  const x0=Math.max(-half,Math.floor(dx-r)),x1=Math.min(half,Math.ceil(dx+r))
  for(let i=Math.max(-bleed,Math.floor(d-r));i<d+r;i++){
     const v=d-Math.max(i,Math.min(i+1,d)),v2=v*v
     if(v2>=best)continue
-    const row=Math.min(299,Math.floor(i<158||length<=300?i:158+(i-158)*142/(length-158)))
+    const row=city===1?Math.floor(parkSource(p.artVariant%3,i,Math.max(0,squeeze))):Math.min(299,Math.floor(i<158||length<=300?i:158+(i-158)*142/(length-158)))
     const offset=(upper?upperEnd-1-row:lowerEnd+row)*stride+half
     for(let j=x0;j<x1;j++){
        if(!mask[offset+j])continue
@@ -1693,5 +1696,5 @@ return {drawForestSpring,drawParkLift,seed(n){dice.state=n},
     ({birdsIn,spiderIn,monkeyIn,snakeIn,quiet,parkLast=0,parkDirection=1}=data);
     flying.splice(0,flying.length,...data.flying)
  },
- bough,birdY,draw,contact,iceLimits,iceContact,birdContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();iceSpark=null}}
+ bough,birdY,draw,contact,iceLimits,iceContact,discContact,birdContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();iceSpark=null}}
 })()

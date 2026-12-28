@@ -290,19 +290,20 @@ const SkyFlight=(()=>{
         hud(k);FlightRing.state().dirty=true;
     }
     const pull=dx=>smooth(236,73,dx);
-    function tap(){
+    function tap(soft=false){
         const k=current();
         if(!k)return false;
         if(k.phase==='ready'){
+            soft=true;FlightQuiz.rampUp();
             k.originX=owl.x/width;
             change(k,'fly');
         }
         if(k.phase==='fly'||k.phase==='gate'){
             const energy=stamina,vy=owl.vy;
-            owl.flap();
+            owl.flap(soft);
             // Сохраняем более сильный из двух импульсов. Даже в ШАЗАМе
             // за 0,24 с скорость отскока успевает упасть ниже обычного взмаха.
-            if(k.phase==='fly'&&k.clock-k.bounceAt<.24)owl.vy=Math.min(vy,owl.vy);
+            if(!soft&&k.phase==='fly'&&k.clock-k.bounceAt<.24)owl.vy=Math.min(vy,owl.vy);
             if(k.phase==='gate'){
                 // Взмах по-прежнему виден, у самого устья он больше не сбивает подъём.
                 owl.vy=lerp(owl.vy,vy,pull(k.x-owl.x));
@@ -420,7 +421,7 @@ const SkyFlight=(()=>{
                 radius:26,isMoving:false,collected:false,floatOffset:0});
         }
         FlightRing.paint();
-        // На карте ждём один обычный взмах. Пока полёт остановлен, разгон не расходуется.
+        // На карте ждём один мягкий взмах. Пока полёт остановлен, разгон не расходуется.
         holdFlight(true);
         FlightQuiz.rampUp();
     }

@@ -15,12 +15,13 @@ module.exports = async function checkFirstTap(page) {
             const read = () => ({
                 y:owl.y, vy:owl.vy, jump:owl.jump, stamina, lives, uid:collected.quiz.uid,
                 free:FlightAttempts.free(), active:gameActive, held:flightHeld,
+                guard:FlightQuiz.protection,collision:pipes.some(p=>!!routeGates.contact(p,currentDifficultySqueeze,false)),
                 waiting:FlightWorld.waiting, prompt:!document.getElementById('tapToStartMsg').classList.contains('hidden')
             });
             const rect = canvas.getBoundingClientRect();
             const flap = owl.flap;
             const log = window.__flightTapCheck = {before:read(), flaps:0};
-            owl.flap = function() { log.flaps++; return flap.call(this); };
+            owl.flap = function(...args) { log.flaps++; return flap.apply(this,args); };
             // Читаем скорость до следующего кадра с гравитацией.
             window.addEventListener('pointerdown', () => { log.after=read(); }, {once:true});
             window.addEventListener('pointerup', () => { owl.flap=flap; }, {once:true});
@@ -32,9 +33,12 @@ module.exports = async function checkFirstTap(page) {
         assert(before.prompt && after.active && !after.prompt && !after.held && !after.waiting,mode);
         assert.equal(before.held,mode==='pause');
         assert.equal(before.waiting,mode==='menu'||mode==='reload');
-        if (before.waiting) assert(before.vy>0,'Сохранено падение');
+        if (before.waiting) {
+            assert.equal(before.vy,0,'Падение при возврате из меню');
+            assert(!before.collision&&after.guard>0,'Небезопасный возврат');
+        }
         assert.equal(flaps,1,'Нужен один взмах — '+mode);
-        assert.equal(after.vy,before.jump,mode);
+        assert.equal(after.vy,mode==='new'?before.jump:before.jump*.6,mode);
         assert(before.stamina>after.stamina && before.stamina-after.stamina<.5,mode);
         assert.equal(after.free,1);
         assert.equal(after.lives,before.lives);
@@ -45,7 +49,12 @@ module.exports = async function checkFirstTap(page) {
     }
     async function menu() {
         // На паузе подготавливаем нисходящий участок. Сохраняет его сама игра.
-        await page.evaluate(() => { owl.y=height*.5; owl.vy=3; });
+        await page.evaluate(() => {
+            const pipe=pipes[0];
+            pipe.x=owl.x-pipe.width/2;
+            owl.y=pipe.top+owl.radius+1;
+            owl.vy=3;
+        });
         await page.tap('#homeBtn');
         await page.waitForSelector('#startBtn:visible');
     }

@@ -46,9 +46,47 @@ function pickupAltitude(it,squeeze,vision){
     return it.baseY+Math.sin(phase+delta)*amplitude;
 }
 
+// Скорость отражаем относительно движущейся поверхности. Короткие шаги
+// сохраняют столкновения с тонкими краями даже при пропуске кадра.
+function advanceRicochet(pt,dt,speed,squeeze,r=pt.token.radius,shifted=false,shield=badShieldTime>0){
+    const steps=Math.max(1,Math.ceil(dt*(Math.hypot(pt.vx,pt.vy)+speed)/6));
+    const h=dt/steps;
+    function bounce(nx,ny,depth,surfaceX,surfaceY){
+        pt.x+=nx*(depth+.05);pt.y+=ny*(depth+.05);
+        const inward=(pt.vx-surfaceX)*nx+(pt.vy-surfaceY)*ny;
+        if(inward>=0)return;
+        pt.vx-=1.79*inward*nx;pt.vy-=1.79*inward*ny;
+        if(pt.spin)pt.spin=-pt.spin;
+    }
+    for(let i=1;i<=steps;i++){
+        pt.vy+=.155*h;
+        pt.vx=(pt.vx+speed)*Math.pow(.996,h)-speed;
+        pt.x+=pt.vx*h;pt.y+=pt.vy*h;
+        if(pt.spin)pt.angle+=pt.spin*h;
+        if(shield){
+            const dx=pt.x-owl.x,dy=pt.y-owl.y,d=Math.hypot(dx,dy);
+            const reach=owlShieldRadius()*owlBodyScale()+r;
+            if(d<reach&&d>0)bounce(dx/d,dy/d,reach-d,0,owl.vy);
+        }
+        for(const p of pipes){
+            const hit=routeGates.discContact(p,pt.x+speed*(i*h-(shifted?dt:0)),pt.y,r,squeeze);
+            if(hit)bounce(hit.nx,hit.ny,hit.depth,-speed,0);
+        }
+        const pad=r*2+8;
+        if(pt.x< -pad||pt.x>width+pad||pt.y< -pad||pt.y>height+pad)return false;
+    }
+    return true;
+}
 function advanceFlightParticles() {
+    let hasRicochet=false;
     for (let i = particles.length - 1; i >= 0; i--) {
         const pt = particles[i];
+        if(pt.kind==='ricochet'){
+            // На входе в небо основной шаг труб уже не выполняется.
+            if(!SkyFlight.current())hasRicochet=true;
+            else if(!advanceRicochet(pt,dtMult,0,0))particles.splice(i,1);
+            continue;
+        }
         pt.x += pt.vx * dtMult; 
         pt.y += pt.vy * dtMult; 
         if (pt.kind === 'snow' || pt.kind === 'glass') pt.angle += pt.vAngle * dtMult;   // снежинка лишь чуть поворачивается
@@ -76,6 +114,7 @@ function advanceFlightParticles() {
             particles.splice(i, 1);
         }
     }
+    return hasRicochet;
 }
 
 function update() {
@@ -98,7 +137,7 @@ function update() {
     updateSpeedStars();
     updateIceShards();
 
-    advanceFlightParticles();
+    const hasRicochet=advanceFlightParticles();
 
     shazamUpdate();
     if (!gameActive) return;
@@ -298,6 +337,10 @@ function update() {
 
     const activeSqueeze = currentDifficultySqueeze + (currentCompressionFactor * compressionMaxForLevel());
 
+    if(hasRicochet)for(let i=particles.length-1;i>=0;i--){
+        const pt=particles[i];
+        if(pt.kind==='ricochet'&&!advanceRicochet(pt,dtMult,currentSpeed,activeSqueeze))particles.splice(i,1);
+    }
     const obstacle = ['трубу','башню','льдину','пень','колонну','колонну'][tutorialSession?0:route.current];
     for (let i = pipes.length - 1; i >= 0; i--) {
         const p = pipes[i];
@@ -386,7 +429,7 @@ function deflectPickup(it,speed){
     particles.push({kind:'ricochet',token:{type:it.type,radius:it.radius,floatOffset:it.floatOffset||0,cubeTime:it.cubeTime,droneKind:it.droneKind},
         x:owl.x+nx*radius,y:owl.y+ny*radius,
         vx:vx+nx*(impulse*1.7+2.35),vy:ny*(impulse*1.7+2.35)-2.5,
-        spin:spin*1.45,alpha:1,decay:1/33,grav:.155});
+        spin:spin*.044,angle:0,alpha:1});
     shieldBump(angle,.76);
     if(it.type==='question'&&!it.missed){it.missed=true;FlightScore.miss()}
     it.x=-100;

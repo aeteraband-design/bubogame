@@ -512,7 +512,7 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
 #goalsDialog[data-view=live] .goal-accuracy:has(em) span{gap:4px;white-space:nowrap}
 #goalsDialog .live-toy>*{flex-shrink:0}
 @media(min-width:390px){#goalsDialog[data-view=live] .live-toy>span:first-of-type{translate:0 -1px}}
-#goalsDialog #liveRoom .gem-progress{
+#goalsDialog.showcase .figure-display .gem-progress{
     --panel-shade:color-mix(in srgb,var(--tone) 17%,#070917);
     background:var(--panel-shade);isolation:isolate;
 }
@@ -520,9 +520,9 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
     background:color-mix(in srgb,var(--tone) 6%,#080918);
     box-shadow:0 0 0 1px var(--edge),inset 0 1px 2px #09051b88;
 }
-#goalsDialog #liveRoom .gem-progress::before{content:'';position:absolute;inset:-46px -14px -9px;z-index:-1;pointer-events:none;
+#goalsDialog.showcase .figure-display .gem-progress::before{content:'';position:absolute;inset:-68px -15px -13px;z-index:-1;pointer-events:none;
     background:var(--panel-shade);
-    mask-image:linear-gradient(transparent,#0006 23%,#000e 43%,#000 52%)}
+    mask-image:linear-gradient(transparent,#0001 12px,#0004 24px,#0008 34px,#000c 44px,#000e 54px,#000 65px)}
 #goalsDialog #liveRoom .gem-track>i{background:var(--tone);box-shadow:none}
 #goalsDialog #liveRoom .gem-progress:not(.unsealed) .fa-gem{color:#91e9ff;font-size:15px}
 #goalsDialog[data-view=live] .live-toy{position:relative;overflow:visible;z-index:10}

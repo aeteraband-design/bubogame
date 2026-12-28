@@ -1597,6 +1597,7 @@ function flightInputTime(e) {
 }
 function handleTap(e) {
     if(sceneUnavailable||window.FlightQuiz?.frozen)return;
+    const soft=flightHeld||FlightWorld.waiting||!!(tutorialSession?.lesson?.paused&&!waitingFirstTap);
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap(e)) return;
     if (flightHeld) {
         // Событие из очереди до паузы может прийти уже после восстановления Canvas.
@@ -1607,6 +1608,7 @@ function handleTap(e) {
         if(reading && !canAcknowledgeHint(e))return;
         holdFlight(false);
         if(reading)hintResumeMs=320;
+        else FlightQuiz.rampUp();
         // Продолжение после Дрёмы запускает плавный разгон без второго толчка к верхней колонне.
         if(waking){AudioFX.resume();return}
     }
@@ -1650,10 +1652,10 @@ function handleTap(e) {
         }
     }
     if (!gameActive) return;
-    if (SkyFlight.tap()) return;
+    if (SkyFlight.tap(soft)) return;
     if (routeEffects.wake(e) || routeEffects.chip(e)) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
-    if (!routeFauna.tug()) owl.flap();
+    if (!routeFauna.tug()) owl.flap(soft);
 }
 
 window.addEventListener('keydown', (e) => {

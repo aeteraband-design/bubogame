@@ -92,15 +92,27 @@ window.FlightWorld=(()=>{
         f.rest=pack(o);
     }
     let waiting=false,when=0;
+    // Сохраняем дистанцию и расстановку предметов. Под ближайшим сводом
+    // оставляем место для первого взмаха (подъём примерно на 18 единиц).
+    const nearbyGate=()=>pipes.find(p=>p.x+p.width>=owl.x-owl.radius&&p.x<owl.x+145);
+    function safeReturn(){
+        if(SkyFlight.current()||routeEffects.locked()||routeFauna.held()||shazamBusy())return;
+        const near=nearbyGate();
+        const mid=near?near.top+near.gap/2:height*.5;
+        const room=near?near.gap/2-currentDifficultySqueeze-currentCompressionFactor*compressionMaxForLevel()-owl.radius-12:0;
+        owl.y=owl.baseY=Math.max(owl.radius+56,Math.min(height-owl.radius-8,mid+Math.min(10,Math.max(0,room))));
+        owl.vy=0;owl.rotation=0;
+    }
     function preview(){
         if(!collected.rest||tutorialSession||!waitingFirstTap||window.FlightQuiz?.frozen)return;
         waiting=true;
         const old=dtMult;
         try{
             dtMult=0;gameActive=true;waitingFirstTap=false;
+            safeReturn();
             draw();
         }finally{
-            restore();dtMult=old;gameActive=false;waitingFirstTap=true;
+            restore();safeReturn();dtMult=old;gameActive=false;waitingFirstTap=true;
         }
         when=performance.now();
     }
@@ -108,6 +120,7 @@ window.FlightWorld=(()=>{
         if(!waiting)return false;
         waiting=false;shift(when);
         FlightQuiz.motion(FlightRing.state());
+        if(!SkyFlight.current()&&nearbyGate())FlightQuiz.restoreProtection(Math.max(FlightQuiz.protection,48));
         return true;
     }
     return {capture,restore,shift,resizePlan,preview,takeOff,get waiting(){return waiting},reset(){waiting=false}};

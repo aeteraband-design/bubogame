@@ -26,7 +26,8 @@ module.exports=function checkFlightGaps(){
                 if(streak<=-2){
                     const {min,max}=pipeVerticalBounds(p.gap);
                     check(p.top>=min && p.top<=max,'Границы');
-                    if(max-min>=20)check(Math.abs(prev.top-p.top)>=4,'Высота');
+                    // Активная обезьянка занимает проём без предмета, но это не пауза.
+                    if(!p.life?.action&&max-min>=20)check(Math.abs(prev.top-p.top)>=4,'Высота');
                 }
                 pipes=[p];items=[];
             }

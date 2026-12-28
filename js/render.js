@@ -90,13 +90,9 @@ function drawParticleList(list) {
     list.forEach(pt => {
         if ((pt.kind === 'wdrop' || pt.kind === 'wbub') && typeof waterDrawPart === 'function') { waterDrawPart(pt); return; }   // брызги «Водонапора»
         if(pt.kind==='ricochet'){
-            const t=1-pt.alpha;
             ctx.save();ctx.translate(pt.x,pt.y);
-            ctx.rotate(pt.spin*t);
-            ctx.globalAlpha=alpha*Math.min(1,pt.alpha*2.35);
-            const squeeze=Math.max(0,1-t*6);
-            ctx.scale(1-.21*squeeze,1+.12*squeeze);
-            paintToken(ctx,{...pt.token,x:0,y:0,scale:1-.56*t*t});
+            ctx.rotate(pt.angle||0);
+            paintToken(ctx,{...pt.token,x:0,y:0,scale:1});
             ctx.restore();
             return;
         }

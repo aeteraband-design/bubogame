@@ -536,10 +536,10 @@ function startLesson() {
         FlightWallet.hold(false);tutorialSession.resumeMusic();
         if(skyDemo){
             skyDemo.last=performance.now();skyDemo.ramp=0;
-            if(mode==='sky')skyFlap();
+            if(mode==='sky')skyFlap(true);
         }else{
             ramp=0;
-            if(mode==='flying'&&!braking)owl.flap();
+            if(mode==='flying'&&!braking)owl.flap(true);
         }
     }
     function skyControls(visible){
@@ -640,9 +640,9 @@ function startLesson() {
             pauseLesson();canvas.focus({preventScroll:true});
         });
     }
-    function skyFlap(){
+    function skyFlap(soft=false){
         const energy=stamina;
-        owl.flap();
+        owl.flap(soft);
         stamina=energy;
         updateStaminaHUD();
     }
@@ -710,7 +710,7 @@ function startLesson() {
                     k.phase='question';
                     skyControls(true);skyRoad(d);skyProgress();SkyFlight.lessonBounds(true);
                     showSpeech('Собери 12 знаков «?» — откроется вопрос. В Блице их три. От облаков можно отскакивать!',()=>{
-                        mode='example';k.phase='fly';skyFlap();
+                        mode='example';k.phase='fly';skyFlap(true);
                     });
                 }
             }

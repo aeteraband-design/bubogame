@@ -99,7 +99,7 @@ function drawCrystals() {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const c of crystals) {
-        ctx.globalAlpha = c.kn ? Math.min(1, c.kl / 25) : 1;
+        ctx.globalAlpha = c.kn&&!c.reflected ? Math.min(1, c.kl / 25) : 1;
         const s = 34 * (1 + 0.12 * Math.sin(c.age * 0.45 + c.ph));   // мерцает
         ctx.drawImage(sp, c.x - s / 2, c.y - s / 2, s, s);
     }
@@ -229,10 +229,18 @@ function crystalUpdate(speed, squeeze) {
         const c = crystals[i];
         c.age += dt; c.x -= speed * dt;
         const rr = 6;
-        if (c.kn) {   // отбит щитом или сдут ШАЗАМом: улетает прочь, сыпля искрами, и гаснет
-            c.x += c.kvx * dt; c.y += c.kvy * dt; c.kvy += 0.06 * dt; c.kvx *= Math.pow(0.985, dt); c.kl -= dt;
+        if (c.kn) {
+            if(c.reflected){
+                // Трубы уже сдвинулись. Начинаем шаг с прежней позиции огонька.
+                c.x+=speed*dt;
+                c.vx=c.kvx-speed;c.vy=c.kvy;
+                if(!advanceRicochet(c,dt,speed,squeeze,rr,true,shieldTime>0)){crystals.splice(i,1);continue}
+                c.kvx=c.vx+speed;c.kvy=c.vy;
+            }else{
+                c.x+=c.kvx*dt;c.y+=c.kvy*dt;c.kvy+=.06*dt;c.kvx*=Math.pow(.985,dt);c.kl-=dt;
+            }
             if (particles.length < 450 && Math.random() < 0.8 * dt) particles.push({ x: c.x, y: c.y, vx: -c.kvx * 0.15 + (Math.random() - 0.5) * 0.6, vy: -c.kvy * 0.15 + (Math.random() - 0.5) * 0.6, color: Math.random() < 0.5 ? '#FFD27A' : '#FF4A3D', alpha: 0.9, size: 0.8 + Math.random() * 1.1, decay: 0.07, isStar: true });
-            if (c.kl <= 0 || c.x < -40 || c.x > width + 40 || c.y < -40 || c.y > height + 40) crystals.splice(i, 1);
+            if ((!c.reflected&&c.kl <= 0) || c.x < -40 || c.x > width + 40 || c.y < -40 || c.y > height + 40) crystals.splice(i, 1);
             continue;
         }
         c.vy = c.d > 0 ? Math.min(6, c.vy + 0.07 * dt) : Math.max(-6, c.vy - 0.07 * dt); c.y += c.vy * dt;
@@ -260,7 +268,7 @@ function crystalUpdate(speed, squeeze) {
         }
         const knock = (pow) => {
             const a = Math.atan2(c.y - owl.y, c.x - owl.x);
-            c.kn = true; c.kl = 60; c.kvx = Math.cos(a) * pow + (shz ? 2 : 0); c.kvy = Math.sin(a) * pow - 1;
+            c.kn = true; c.reflected=!shz; c.kl = 60; c.kvx = Math.cos(a) * pow + (shz ? 2 : 0); c.kvy = Math.sin(a) * pow - 1;
             crystalBurst(c.x, c.y, shz ? 8 : 5);
         };
         if (!gone && gameActive && shz) {
