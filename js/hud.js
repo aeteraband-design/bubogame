@@ -1564,24 +1564,21 @@ function handleTap(e) {
             tapMsg.classList.remove('flight-resume');
         }
         
-        // Первый тап после меню возвращает тот же кадр с той же скоростью.
-        // Купленное «на старт» срабатывает на следующем новом вылете.
-        if(!tutorialSession&&FlightWorld.takeOff()){
-            if(SkyFlight.current()){
-                if(SkyFlight.current().retry){
-                    delete SkyFlight.current().retry;
-                    shopOnFlightStart();
-                }
-                SkyFlight.hud();
-                if(SkyFlight.current().phase==='ready')SkyFlight.tap();
+        if (!tutorialSession && FlightWorld.takeOff()) {
+            // После возврата из меню этот же тап выполняет действие полёта,
+            // как после обычной паузы. Не создаём трубы и не повторяем покупки.
+            const sky = SkyFlight.current();
+            if (sky?.retry) {
+                delete sky.retry;
+                shopOnFlightStart();
             }
+            if (sky) SkyFlight.hud();
+        } else {
+            if (pipes.length === 0) spawnInitialPipes();
+            if (typeof shopOnFlightStart === 'function') shopOnFlightStart();
+            if (!routeEffects.chip(e) && !routeFauna.tug()) owl.flap();
             return;
         }
-        if (pipes.length === 0) spawnInitialPipes();
-        if (typeof shopOnFlightStart === 'function') shopOnFlightStart();   // бонусы, купленные в лавке «на старт»
-
-        if (!routeEffects.chip(e) && !routeFauna.tug()) owl.flap();
-        return;
     }
     if (!gameActive) return;
     if (SkyFlight.tap()) return;

@@ -6,12 +6,10 @@ module.exports = function checkImpulseExpiry() {
         !Object.keys(route.journal).length && !FlightAttempts.occupied().length, 'Нужен новый профиль');
     route.unlocked = 5;
     const tap = () => handleTap({keyboard:true});
-    function play() {
+    function enterPark() {
         chooseCity(1, false, 'all');
         topicFlight().goalsSeen = true;
         startOrResumeFlight('all');
-        tap();
-        check(gameActive && !flightHeld && !waitingFirstTap, 'Не удалось начать полёт в Парке');
     }
     const snap = () => routeEffects.buboSnapshot();
     function step(dt) {
@@ -19,7 +17,9 @@ module.exports = function checkImpulseExpiry() {
         routeEffects.tick(dt);
         owl.update();
     }
-    play();
+    enterPark();
+    tap();
+    check(gameActive && !flightHeld && !waitingFirstTap, 'Не удалось начать полёт в Парке');
     const rows = [];
     for (const hz of [30, 60, 90, 120, 144]) {
         const dt = 60 / hz;
@@ -30,19 +30,26 @@ module.exports = function checkImpulseExpiry() {
             // До первого тапа проматываем только время эффекта. Семя 1 даёт толчок через 12 тактов.
             routeEffects.tick(snap().left - (12 + delta));
             routeEffects.seed(1);
-            tap();
-            check(snap().kick === 12 && owl.vy === owl.jump, 'Нет исходного взмаха');
-            const n = Math.ceil(12 / dt - 1e-9);
-            for (let i = 1; i < n; i++) step(dt);
-            const {left, kick} = snap(), vy = owl.vy;
+            // Возврат на карту сам даёт взмах. Сравниваем кадр до него,
+            // чтобы не заменить намеченный толчок ещё одним нажатием.
             if (pause) {
+                const before = snap(), {y, vy} = owl;
                 holdFlight(true);
                 document.getElementById('homeBtn').click();
                 chooseCity(1, false, 'geo');
                 check(selectedTopic() === 'geo', 'Не выбрана другая тема');
-                play();
-                check(snap().left === left && snap().kick === kick && owl.vy === vy, 'Потерян кадр паузы');
+                enterPark();
+                const preview = snap();
+                check(FlightWorld.waiting && waitingFirstTap && !gameActive, 'Нет предпросмотра паузы');
+                check(preview.left === before.left && preview.kick === before.kick && preview.seed === before.seed &&
+                    owl.y === y && owl.vy === vy, 'Потерян кадр паузы');
             }
+            tap();
+            check(gameActive && !flightHeld && !waitingFirstTap && !FlightWorld.waiting, 'Полёт не продолжился');
+            check(snap().kick === 12 && owl.vy === owl.jump, 'Нет исходного взмаха');
+            const n = Math.ceil(12 / dt - 1e-9);
+            for (let i = 1; i < n; i++) step(dt);
+            const {left, kick} = snap(), vy = owl.vy;
             step(dt);
             const impulse = owl.vy - vy - owl.gravity * dt;
             const expected = delta < -1e-10 ? 0 : owl.jump * .4;

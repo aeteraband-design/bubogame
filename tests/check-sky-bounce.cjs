@@ -22,11 +22,17 @@ module.exports = function checkSkyBounce() {
             const k = s.sky;
             // Предметы и знаки за пределами проверяемой дистанции.
             k.first = k.bonus = 1000;
+            // Изолируем столкновения с краями от встречных птиц.
+            k.crossing = {next:1000, count:0, damage:0};
+            owl.y = 0;
+            owl.vy = -9;
+            SkyFlight.advance(k);
+            check(owl.y===owl.radius && owl.vy===4.35 && lives===hp, 'Верхняя граница неба');
             owl.y = height;
             owl.vy = 1;
             SkyFlight.advance(k);
             const floor = owl.y;
-            check(floor < height && owl.vy===-5.35, 'Мягкий контакт');
+            check(floor < height && owl.vy===-5.7, 'Мягкий контакт');
             const drop = v => {
                 owl.y = floor + .01;
                 owl.vy = v;
@@ -36,9 +42,9 @@ module.exports = function checkSkyBounce() {
             for (const step of [.5,1,2]) {
                 dtMult = step;
                 drop(12);
-                check(owl.vy===-7.5, 'Предел сильного удара');
+                check(owl.vy===-7.95, 'Предел сильного удара');
                 const heights = [];
-                for (let n=0; n<4; n++) {
+                for (let n=0; n<5; n++) {
                     let top = floor;
                     for (let i=0; i<160; i++) {
                         owl.update();
@@ -49,14 +55,14 @@ module.exports = function checkSkyBounce() {
                     check(owl.y===floor && owl.vy<0, 'Нет возврата на облака');
                     heights.push(+(floor-top).toFixed(2));
                 }
-                check(heights[0]>98 && heights[0]<108 && heights[0]>heights[1] &&
-                    heights[1]>heights[2] && heights[2]===heights[3] && heights[2]>48 &&
-                    heights[2]<55, 'Затухание ' + leg + ' / ' + step + ' ' + heights);
+                check(heights[0]>113 && heights[0]<120 && heights[0]>heights[1] &&
+                    heights[1]>heights[2] && heights[2]>=heights[3] && heights[3]===heights[4] &&
+                    heights[3]>56 && heights[3]<62, 'Затухание ' + leg + ' / ' + step + ' ' + heights);
                 rows.push({leg,step,heights});
             }
             dtMult = 1;
             drop(8);
-            check(owl.vy<-6 && owl.vy>-7.5, 'Зависимость от скорости падения');
+            check(Math.abs(owl.vy + .9*Math.sqrt(64-2*owl.gravity*.01))<1e-6, 'Зависимость от скорости падения');
             // Сравниваем облака на одном такте, без совы. Читаем копию кадра,
             // чтобы тест не переключал режим рисования игрового canvas.
             if (leg===1) {
@@ -104,7 +110,7 @@ module.exports = function checkSkyBounce() {
                 drop(12);
                 for (let i=0; i<11; i++) { owl.update(); SkyFlight.advance(k); }
                 const fast=owl.vy;
-                check(fast>-5.35 && fast<owl.jump*.9 && SkyFlight.tap() && owl.vy===fast,
+                check(fast>-5.7 && fast<owl.jump*.9 && SkyFlight.tap() && owl.vy===fast,
                     'Потеря скорости под ШАЗАМом');
             } finally { shazamReset(); }
             check(lives===hp && coinsGet()===coins && !PG.xp && !k.total &&
