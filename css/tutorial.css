@@ -44,7 +44,6 @@
 #lessonReward[hidden], #lessonReward span[hidden] {display:none!important}
 #lessonCue > div, #lessonReward span {display:flex;align-items:center;justify-content:center;gap:9px}
 #lessonCue #lessonReward {gap:clamp(10px,4vw,16px);translate:0 .5px}
-#lessonCue:has(#lessonReward:not([hidden])) {padding-inline:clamp(18px,7vw,32px)}
 @media(max-width:355px) {
     #tutorialOverlay #lessonCue #lessonReward {gap:10px}
     #tutorialOverlay #lessonCue #lessonReward span {font-size:12px;gap:4px}
