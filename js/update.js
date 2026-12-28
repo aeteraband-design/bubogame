@@ -481,6 +481,14 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 it.cubeLight=Math.min(22,(it.cubeLight||0)+dtMult);
             }
         }
+        if(it.type==='badShield'){
+            // За краем экрана встреча ещё не состоялась. Пауза сохранит сам значок.
+            if(!tutorialSession&&!it.sky&&it.x<=width-it.radius)collected.quiz.routeShieldAt??=collected.quiz.seconds;
+            if(it.sky||!canStartBadShield()){
+                if(it.x< -40)items.splice(i,1);
+                continue;
+            }
+        }
         shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
         if (it.isMoving) {
             it.trail ??= [];
@@ -586,6 +594,8 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 it.pendingFX = { target: 'heart', text: it.__maxUp ? '' : lifeChangeText(lives - beforeHeart), color: '#EF4444', icon: 'fa-heart' };
             } else if (CATEGORIES[it.type]?.portion) {
                 collectMeal(it);
+            } else if (it.type === 'badShield') {
+                startBadShield();
             } else if (it.type === 'shield') {
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
@@ -1118,6 +1128,17 @@ function applySecretChange(delta) {
         icon: coins ? 'fa-coins' : CATEGORIES.question.faClass
     };
 }
+function canStartBadShield(){
+    return !tutorialSession&&!SkyFlight.current()&&shieldTime<=0&&!shazamBusy();
+}
+function startBadShield(){
+    const s=FlightRing.state();
+    s.lastBadShield=s.seconds;
+    shieldTime=badShieldTime=BAD_SHIELD_FRAMES;
+    shieldAppearAnim=12;
+    AudioFX.playHit();Haptics.hit();
+    showFlightCue({title:'Красный щит',detail:'Защищает от труб,\nотбивает предметы',icon:'fa-shield-halved',color:'#FF758B',duration:2900});
+}
 // Секретный кубик: шанс штрафа зависит от уровня сложности (см. DIFF_LEVELS).
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
@@ -1129,7 +1150,9 @@ function handleSecretRoulette(originX, originY) {
 
     if (FlightDice.draw('secret') < negativeChance) {
         // Внутри прежнего шанса штрафа. Действующий щит не заменяем.
-        const red=!tutorialSession&&!SkyFlight.current()&&shieldTime<=0&&!shazamBusy();
+        const s=collected.quiz;
+        const red=canStartBadShield()&&(s?.routeShieldAt==null||s.seconds-s.routeShieldAt>=20)&&
+            !items.some(it=>it.type==='badShield'&&!it.collected&&it.x>owl.x);
         return pickWeightedNoRepeat('neg', [
             { w: 25, kind: 'life', run() {
                 const label = 'Штраф: ' + lifeChangeText(-Math.min(1, lives));
@@ -1187,10 +1210,7 @@ function handleSecretRoulette(originX, originY) {
                 return { label: `Ускорение ${ADMIN_CFG.speedSec}с`, color: '#FACC15', icon: 'fa-bolt' };
             } },
             ...(red?[{w:6,kind:'badShield',run(){
-                shieldTime=badShieldTime=BAD_SHIELD_FRAMES;
-                shieldAppearAnim=12;
-                AudioFX.playHit();Haptics.hit();
-                showFlightCue({title:'Красный щит',detail:'Защищает от труб,\nотбивает предметы',icon:'fa-shield-halved',color:'#FF758B',duration:2900});
+                startBadShield();
                 return {skip:true};
             }}]:[]),
         ]).run();

@@ -585,7 +585,7 @@ function paintToken(ctx,item,wave=null) {
         const topic = item.type==='question' && !tutorialSession && !item.sky;
         const code = item.type==='question' && !topic ? (tutorialSession?'\uf19d':'\uf128') : cat.iconCode;
         if (!topic) {
-            const oc = cat.id ? [0,-.7] : TOKEN_OPTICAL[item.type];
+            const oc = cat.id ? [0,-.7] : TOKEN_OPTICAL[item.type==='badShield'?'shield':item.type];
             ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));
         }
         ctx.shadowBlur = 10;   // сама иконка подсвечена чуть сильнее

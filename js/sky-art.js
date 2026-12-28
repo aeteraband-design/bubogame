@@ -520,7 +520,7 @@ const SkyArt=(()=>{
                 const visitor=k.crossing?.bird;
                 if(visitor){
                     g.save();g.globalAlpha*=visitor.fade??1;
-                    SkyVisitors.draw(g,visitor.x,visitor.y,k.clock,route.current);
+                    SkyVisitors.draw(g,visitor.x,visitor.y,k.clock,route.current,visitor);
                     g.restore();
                 }
                 drawMarks(g,k,each);

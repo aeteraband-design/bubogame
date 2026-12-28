@@ -263,13 +263,15 @@ function renderTopicChoices(c) {
 function topicMarkup(ids,preview=false){
     return ids.map(id=>{
         const t=qzTheme(id), f=PairBook.get(route.current,id,false)||{question:0,best:0};
+        const held=FlightAttempts.held(f),stars=cityStars(f.best,preview?'peek-'+id:id);
         return `<button type="button" ${preview?'tabindex="-1"':'data-topic="'+id+'"'} style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
             <i class="fa-solid fa-circle-info menu-goals" ${selectedTopic()===id?'aria-label="О теме и статистика"':'aria-hidden="true"'}></i>
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
-            ${cityStars(f.best,preview?'peek-'+id:id)}
+            ${held?'':stars}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count">${FlightAttempts.held(f)?'<i class="fa-solid fa-circle-pause" aria-label="Полёт на паузе"></i>':'<i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>'}
+            <span class="flight-count">${held?'<i class="fa-solid fa-circle-pause" aria-label="Полёт на паузе"></i>':'<i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>'}
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
+                ${held?stars:''}
             </span>
             </button>`;
     }).join('');

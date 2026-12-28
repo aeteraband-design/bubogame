@@ -507,6 +507,7 @@ const CATEGORIES = {
     series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', weight: 1 },
     secret:       { name: 'Секрет',     color: '#FF855E', iconCode: '\uf1b2', faClass: 'fa-cube' },
     shield:       { name: 'Щит',        color: '#22C55E', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
+    badShield:    { name: 'Красный щит', color: '#FF485B', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
     infinite:     { name: 'Макс. силы', color: '#00F0FF', faClass: 'fa-feather-pointed' },
     drone:        { name: 'Дрон', color: '#FF485B', iconCode: '\uf544', faClass: 'fa-robot' },
     compress:     { name: 'Сжатие',     color: '#D946EF', iconCode: '\\uf066', faClass: 'fa-compress' },

@@ -166,6 +166,7 @@ window.FlightQuiz=(()=>{
             }
             if(!ev.deadline){
                 if(document.hidden){waitForTap=true;card.message('Вопрос готов','Начни, когда будешь готов.','open','Открыть вопрос');return}
+                if(ev.sky)Haptics.vibrate(24);
                 const intro=ev.sky||ev.blitz?card.unfold():0;
                 bank.show(ev,Date.now(),intro);
                 if(ev.blitz&&ev.blitz<s.blitz.size)bank.warm(s,s.blitz.levels[ev.blitz]);
@@ -205,6 +206,7 @@ window.FlightQuiz=(()=>{
         active=true;current=q;lastTime=0;
         audio(true);card.open(blitz);card.question(sample,ev,q);
         // Как в небе, оставляем всё время на чтение после прилёта карточки.
+        Haptics.vibrate(24);
         ev.open=Date.now()+card.unfold();
         ev.ready=ev.open+conf.read*1000;
         ev.deadline=ev.ready+lv.seconds*1000;
@@ -362,8 +364,9 @@ window.FlightQuiz=(()=>{
         c.elapsed=next;
         if(next>=c.total)correction=null;
     }
+    function rampUp(){brake=0;ramp=540}
     function motion(s){
-        delete s.paused;delete s.returning;brake=0;ramp=540;
+        delete s.paused;delete s.returning;rampUp();
         SkyFlight.afterCard(s);
         correction=s.guard&&conf.returnMode==='correct'?planReturn():null;
         if(s.guard)protect=120;
@@ -374,5 +377,5 @@ window.FlightQuiz=(()=>{
         protect=Number.isFinite(left)?Math.min(120,Math.max(0,left)):0;
     }
     return {get protection(){return protect},restoreProtection,get frozen(){return active},get guarded(){return protect>0},get braking(){return brake>0},
-        safe,planReturn,step,reset,check,scale,finish,restore,pick,act,suspend,stopDue,motion,example};
+        safe,planReturn,step,reset,check,scale,finish,restore,pick,act,suspend,stopDue,motion,rampUp,example};
 })();

@@ -1,7 +1,7 @@
 // Внизу знаки ведут к подъёму. Над облаками кольцо показывает сбор до карточки.
 const FlightRing=(()=>{
     const config={rhythm:'ring',fade:1,damage:4,minimum:8,grace:5,progress:7,blitz:5,read:5,entry:'safe',returnMode:'same',background:'frost',brakeMs:420};
-    let display=0,painted=-1,last=null,el,trail,paintedLabel;
+    let display=0,painted=-1,last=null,el,trail,rock,paintedLabel;
     // Состояние начисления сохраняется сразу. Счётчик и дуга ждут прилёта
     // значка. Время берём из шага игры, чтобы остановиться вместе с паузой.
     const marks=[];
@@ -26,6 +26,13 @@ const FlightRing=(()=>{
         const ring=document.querySelector('#flightTopic.normal-mode .topic-ring');
         if(!ring)return;
         trail?.cancel();
+        rock?.cancel();
+        const ease='cubic-bezier(.34,1.56,.64,1)';
+        rock=ring.querySelector('#flightTopicIcon')?.animate([
+            {rotate:'0deg',easing:ease},
+            {rotate:'15deg',easing:ease},
+            {rotate:'0deg'}
+        ],600);
         // Масштабируем всё кольцо вокруг общей оси, сохраняя оптические поправки глифа.
         trail=ring.animate([
             {scale:1,filter:'none'},
@@ -35,7 +42,7 @@ const FlightRing=(()=>{
         ],{duration:440,easing:'ease-in-out'});
     }
     function clear(){
-        trail?.cancel();trail=null;
+        trail?.cancel();trail=null;rock?.cancel();rock=null;
         if(!marks.length)return;
         for(const m of marks)m.node.remove();
         marks.length=0;updateCollectionHUD();

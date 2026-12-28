@@ -26,22 +26,26 @@ module.exports=async function checkTopicPulse(page){
             centered();
             const pulse=ring.getAnimations()[0];
             check(pulse,'Нет пульсации при прилёте');
-            await pulse.finished;
+            const rock=icon.getAnimations().find(a=>a.effect.getKeyframes().some(k=>k.rotate==='15deg'));
+            check(rock,'Нет покачивания у значка темы');
+            await Promise.all([pulse.finished,rock.finished]);
             centered();
             holdFlight(false);
             FlightRing.launch(owl.x,owl.y,collected.points.peak);
             FlightRing.tick(28);
             check(!ring.getAnimations().length,'Кольцо вспыхнуло раньше прилёта');
+            check(!icon.getAnimations().length,'Ранний поворот');
             FlightRing.tick(1);
+            check(icon.getAnimations().length===1,'Нет поворота при подборе');
             check(ring.getAnimations().length,'Нет вспышки при обычном подборе');
             holdFlight(true);
             centered();
         });
         await page.emulateMedia({reducedMotion:'reduce'});
-        await page.waitForFunction(()=>goalMotion.matches&&!document.querySelector('#flightTopic .topic-ring').getAnimations().length);
+        await page.waitForFunction(()=>goalMotion.matches&&!document.querySelector('#flightTopic .topic-ring').getAnimations({subtree:true}).some(a=>a.effect.getKeyframes().some(k=>k.rotate==='15deg'||Number(k.scale)===1.16)));
         await page.evaluate(()=>{
             triggerBadgeAnimation('question');
-            if(document.querySelector('#flightTopic .topic-ring').getAnimations().length)throw Error('Анимация при reduced motion');
+            if(document.querySelector('#flightTopic .topic-ring').getAnimations({subtree:true}).some(a=>a.effect.getKeyframes().some(k=>k.rotate==='15deg'||Number(k.scale)===1.16)))throw Error('Анимация при reduced motion');
         });
     }finally{await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})}
 };

@@ -576,6 +576,10 @@ function startLesson() {
             else SkyArt.mark(ctx,k,m.i,x,y,1,d.marks===signGoal-1);
         }
         skyProgress();
+        if(k.elapsed>=segmentSeconds-.45&&d.warnedIndex!==d.index){
+            d.warnedIndex=d.index;
+            Haptics.vibrate(14);
+        }
         if(k.elapsed<segmentSeconds)return;
         mode='example';
         d.panel.phase='question';SkyPanel.stage(d.panel);

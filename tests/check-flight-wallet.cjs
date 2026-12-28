@@ -175,10 +175,15 @@ module.exports=async function checkFlightWallet(page){
             const glow=document.getElementById('normalCoins').getAnimations().find(a=>
                 a.effect.getKeyframes().some(frame=>frame.filter?.includes('brightness')));
             check(motion&&glow,'Нет движения суммы или подсветки кошелька');
-            holdFlight(true);
+            const prompt=document.getElementById('tapToStartMsg');
+            check(flightHeld&&prompt.classList.contains('flight-held')&&!prompt.classList.contains('reading')&&
+                document.getElementById('tapToStartLabel').textContent===continueFlightText,'Нет паузы после спуска');
             await new Promise(resolve=>requestAnimationFrame(resolve));
             check(motion.playState==='paused'&&glow.playState==='paused','Подсказка продолжилась на паузе');
-            holdFlight(false);
+            container.inert=false;
+            handleTap({keyboard:true});
+            container.inert=true;
+            check(!flightHeld&&owl.vy===owl.jump&&FlightQuiz.scale(0)<1,'Нет взмаха с разгоном после спуска');
             FlightWallet.sync();
             check(deposit().length===1&&coinsGet()===paid&&shown()===paid,'Повторный показ или зачисление');
             const afterSky=shown();

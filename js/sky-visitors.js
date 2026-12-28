@@ -1,4 +1,4 @@
-// По одному рисунку на карту. Сцена передаёт центр корпуса и время в секундах.
+// Обитатели карт и прибрежные птицы. Сцена передаёт центр корпуса и время в секундах.
 // Встречи, траектории, столкновения и паузы обрабатываются отдельно.
 const SkyVisitors=(()=>{
     const {sin,cos}=Math,tau=2*Math.PI;
@@ -39,16 +39,17 @@ const SkyVisitors=(()=>{
         {f:2.86,top:'#FFFFFF',light:'#FFFFFF',middle:'#D5E4F6',shade:'#90A2C0',tip:'#27334F',far:'#ACBED9'},
         {f:2.43,top:'#E3A275',light:'#FFD9A2',middle:'#AB6150',shade:'#703F43',tip:'#372642',far:'#84505A'}
     ];
-    function bird(g,timeSec,map){
+    function bird(g,timeSec,map,kind){
+        const tern=kind==='tern', big=kind==='gull';
         const id=map===5?2:map===2?1:0,c=poses[id];
         const pigeon=id===0,gull=id===1,hawk=id===2;
-        const ink='#150F29',phase=timeSec*tau*c.f,beat=phase+.105*sin(phase*2);
+        const ink='#150F29',phase=timeSec*tau*(big?2.08:tern?4.3:c.f),beat=phase+.105*sin(phase*2);
         g.translate(0,-.55*cos(beat));
         g.rotate(.028*sin(beat-.4));
         function wing(far){
             // Три сустава. На возврате кисть складывается к хвосту раньше плеча.
             const p=beat+(far?.065:0),lift=cos(p),flex=sin(p);
-            const reach=(far?.79:1)*(gull?1.12:hawk?1.05:1);
+            const reach=(far?.79:1)*(tern?1.22:gull?1.12:hawk?1.05:1);
             const sweep=(far?-.43:.07)+(gull?.13:.2)*(1-lift*lift)+.045*flex;
             const size=far?.82:1;
             const X=(u,v)=>u*size+v*sweep;
@@ -104,7 +105,7 @@ const SkyVisitors=(()=>{
             shape(g,'M14 -3L19 -2Q21 -2 19 1L17 2L17 4L13 4Z',c.tip);
             line(g,'M-1 -2L12 -2M1 0L11 1',c.top,1);
         }else if(gull){
-            shape(g,'M0 -3Q9 -4 19 -2L14 0L18 3Q10 4 0 2Z',c.light,ink,1.4);
+            shape(g,tern?'M0 -3L26 -6L12 0L24 6L0 2Z':'M0 -3Q9 -4 19 -2L14 0L18 3Q10 4 0 2Z',c.light,ink,1.4);
             line(g,'M6 -.5L13 0M3 .5L12 2',c.shade,1);
         }else{
             shape(g,'M-3 -4L18 -2Q22 -1 18 2L15 2Q17 5 12 5L-2 2Z',c.shade,ink,1.4);
@@ -126,7 +127,12 @@ const SkyVisitors=(()=>{
             oval(g,-17.8,-4.95,2,1.4,'#FFECCF',ink,.8);
         }else if(gull){
             shape(g,'M-18 -1Q-19 -12 -10 -11Q-6 -11 -1 -6C8 -6 14 -5 18 0Q10 5 3 7C-7 11 -17 7 -18 -1Z',grad(g,-8,9,'#FFFFFF','#FFFCF1','#B9D2EA'),ink,1.42);
-            shape(g,'M-17 -5Q-23 -5 -26 -2L-25 -.4Q-22 -1 -17 0Z','#FFB634',ink,1.12);
+            if(tern){
+                shape(g,'M-18 -5Q-16 -14 -7 -11L0 -6Q-8 -7 -12 -3Z','#242943',ink,1);
+                shape(g,'M-17 -5L-29 -2L-17 -1Z','#ff6646',ink,1);
+            }else{
+                shape(g,big?'M-17 -6Q-29 -6 -28 0L-25 2L-23 0L-17 0Z':'M-17 -5Q-23 -5 -26 -2L-25 -.4Q-22 -1 -17 0Z','#FFB634',ink,1.12);
+            }
             line(g,'M-24 -2L-17 -2.35','#B55723',.78);
             oval(g,-22,-1.3,.96,.78,'#F05831');
             shape(g,'M-9 -6Q-6 -3 -10 -1Q-3 -2 0 -5Z','#B7D3E5');
@@ -257,18 +263,20 @@ const SkyVisitors=(()=>{
         },k);
     }
 
-    function draw(g,x,y,timeSec,map){
-        const scale=sizes[map]*(map===5?1.245:1);
+    function draw(g,x,y,timeSec,map,visitor){
+        const kind=visitor?.kind;
+        if(kind==='tern'||kind==='gull')map=2;
+        const scale=kind==='gull'?.96:kind==='tern'?.63:sizes[map]*(map===5?1.245:1);
         g.save();
         try{
-            g.translate(x,y);g.scale(scale,scale);
+            g.translate(x,y);g.rotate(visitor?.tilt||0);g.scale(scale,scale);
             g.lineCap=g.lineJoin='round';
             if(map===1)drone(g,timeSec);
             else if(map===3)forest(g,timeSec);
             else if(map===4){
                 g.shadowColor='#dbb4fe80';g.shadowBlur=6;
                 toucan(g,timeSec);
-            }else bird(g,timeSec,map);
+            }else bird(g,timeSec,map,kind);
         }finally{g.restore()}
     }
     return {draw};

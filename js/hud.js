@@ -1159,6 +1159,22 @@ function rarePipeStep(pipe,prev,vb) {
     pipe.stepRest=9;
     delete pipe.cityStep;
 }
+// Один красный щит на маршрут. Позиция зависит от зерна пары без расхода
+// бросков предметов и кубика. Ближе к концу шанс выше, диапазон 18…79 из 100.
+function routeShieldDue(){
+    const s=collected.quiz;
+    if(!s||s.routeShieldAt!=null||s.sky||s.complete||s.finishing||FLIGHT_GOAL!==100||
+        collected.question<18||collected.question>=FLIGHT_GOAL)return false;
+    const target=18+Math.floor(62*Math.sqrt(FlightDice.next(s.origin^0x9e3779b9)/4294967296));
+    if(collected.question<target||items.some(it=>it.type==='badShield'))return false;
+    const recent=pickupHistory.recent;
+    if(recent.length>=7&&recent.slice(0,7).every(Boolean))return false;
+    // В конце оставляем запас на подлёт, даже если на сове ещё обычная защита.
+    if(collected.question>=94)return true;
+    return canStartBadShield()&&stamina>=(collected.question>=85?24:40)&&!crystalPending&&
+        !recent.slice(0,4).includes('shield')&&lastSpawnedItemType!=='secret'&&pickupAllowed('badShield')&&
+        (s.lastBadShield==null||s.seconds-s.lastBadShield>=20);
+}
 function spawnPipe(startX) {
     const px = (startX !== undefined) ? startX : pipeSpawnX();
     const baseGap = pipeGapForLevel();   // просвет между верхней и нижней трубой: на старте чуть меньше, к Хард+ — как сейчас (234)
@@ -1215,6 +1231,16 @@ function spawnPipe(startX) {
     }
     // Пауза выбирается до предметов и событий карты. Часы целей идут и в пустом проёме.
     const mustFill = pickupHistory.recent.length >= 3 && pickupHistory.recent.slice(0,3).every(t=>!t);
+    const redDue=!options&&routeShieldDue();
+    // Если свободное место долго не нашлось, добавляем отдельный проём.
+    // Очередь помощи и обязательных предметов продолжится со следующей трубы.
+    if(redDue&&collected.question>=85){
+        flightGaps.next(true);
+        spawnPipeItem(pipe,'badShield');
+        routeGates.populate(pipe,true);
+        recordPickup('badShield');
+        return;
+    }
     const empty = !options && flightGaps.next();
     // На второй и третьей паузе меняем коридор, не требуя резкого разворота.
     if (empty && pickupHistory.recent[0]===null && pipes.length>1) {
@@ -1255,6 +1281,7 @@ function spawnPipe(startX) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
     if (!tutorialSession) {
+        if(redDue&&empty&&!pipe.pickup)spawnPipeItem(pipe,'badShield');
         if(startX===undefined&&empty&&!pipe.pickup)rarePipeStep(pipe,pipes.at(-2),vb);
         routeGates.populate(pipe, empty);
         if (!empty) encounters.prepare(pipe);
@@ -1275,7 +1302,7 @@ const pickupGaps = {
 };
 function needsHealing(){return lives<maxLives}
 const healingItems = ['heart','apple','pizza','burger','hotdog'];
-const riskyItems = ['secret','drink','mocktail','egyptBeer','oasisWine','icecream'];
+const riskyItems = ['secret','badShield','drink','mocktail','egyptBeer','oasisWine','icecream'];
 const pickupHistory = { recent:[], dry:0, risky:0, withoutHeal:0 };
 // Пиво делит с чаем и водой их прежние места на маршруте.
 function desertDrink(type){

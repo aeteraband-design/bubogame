@@ -417,6 +417,9 @@ const SkyFlight=(()=>{
                 radius:26,isMoving:false,collected:false,floatOffset:0});
         }
         FlightRing.paint();
+        // На карте ждём один обычный взмах. Пока полёт остановлен, разгон не расходуется.
+        holdFlight(true);
+        FlightQuiz.rampUp();
     }
     function descend(k){
         snap(k);
@@ -609,7 +612,7 @@ const SkyFlight=(()=>{
     ];
     const interval=()=>7+FlightDice.draw('visitors')*3;
     function crossing(k,b,pace){
-        const map=route.current,large=map===1||map===4||map===5;
+        const map=route.current;
         const age=k.elapsed,left=count(k)-k.collected;
         const f=k.crossing??={next:age+interval(),count:0,damage:0};
         if(!f.bird){
@@ -625,13 +628,23 @@ const SkyFlight=(()=>{
             const i=Math.round((k.distance+pace*60*lead-206)/spacing);
             const y=lane(k,i,b),offset=52+29*FlightDice.draw('visitors');
             const line=clamp(y+(y>b.mid?-offset:offset),b.top+40,b.floor-40);
-            f.bird={start:age,lead,line:(line-b.top)/(b.floor-b.top)};
+            // Крупная чайка не может превысить лимит в одно сердце за подъём.
+            const coast=map===0||map===2;
+            const kind=coast&&f.count===1&&!f.damage?'gull':coast&&f.count===2?'tern':'local';
+            const path=map===1?0:(map+k.leg+f.count)%3;
+            f.bird={start:age,lead,line:(line-b.top)/(b.floor-b.top),kind,path};
             f.count++;
         }
         const m=f.bird,t=age-m.start;
         const x=width+38-(width+38-getOwlStartX())*t/m.lead;
         if(x< -46){delete f.bird;return}
-        const y=lerp(b.top,b.floor,m.line)+4*Math.sin(t*5.2);
+        const large=m.kind==='gull'||map===1||map===4||map===5;
+        // К моменту встречи гость уже вышел на линию. Не доворачиваем за совой.
+        const u=clamp(t/m.lead),base=lerp(b.top,b.floor,m.line);
+        const wave=2*Math.PI*u,fall=smooth(.08,.81,u);
+        const y=base+(m.path===1?18*Math.sin(wave)*(1-smooth(.62,.95,u)):
+            m.path===2?-31*(1-fall):4*Math.sin(t*5.2));
+        if(m.path)m.tilt=m.path===1?-.22*Math.cos(wave)*(1-smooth(.62,.95,u)):-.24*Math.sin(Math.PI*fall);
         // Внезапный разгон может приблизить вопрос.
         // Встречная уходит вверх, столкновение с ней уже невозможно.
         if(left<=4||k.opened>=k.limit||k.chargedAt!=null)m.avoid??=age;
@@ -644,7 +657,7 @@ const SkyFlight=(()=>{
         }
         // В том числе при поражении сохраняем уже израсходованную
         // встречу до того, как общий обработчик запишет потерю попытки.
-        if(routeGates.birdContact(x,y,large,plumage[map],loss=>{
+        if(routeGates.birdContact(x,y,large,plumage[m.kind==='gull'||m.kind==='tern'?2:map],loss=>{
             f.damage+=loss;
             delete f.bird;
             AudioFX.playHit();Haptics.hit();
@@ -704,6 +717,7 @@ const SkyFlight=(()=>{
         k.arcTime=last&&!goalMotion.matches?last.travel-(k.clock-last.born):.46;
         snap(k);
         k.glide=k.coast||0;
+        Haptics.vibrate(14);
         change(k,'unlock');
     }
     function waitingForBoost(k){

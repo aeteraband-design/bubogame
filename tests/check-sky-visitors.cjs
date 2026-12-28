@@ -33,7 +33,7 @@ module.exports=async function checkSkyVisitors(){
         SkyFlight.advance(k);
     }
     function pass(k,hit=true,kind=hit?'hit':'miss'){
-        const sounds=[],original={};
+        const sounds=[],original={},large=k.crossing.bird.kind==='gull'||losses[route.current]===1;
         for(const name of ['playHit','playShieldBump','playSkyScatter']){
             original[name]=AudioFX[name];
             AudioFX[name]=(...args)=>{sounds.push([name,...args]);original[name].apply(AudioFX,args)};
@@ -45,7 +45,7 @@ module.exports=async function checkSkyVisitors(){
         const expected=[];
         if(kind==='hit')expected.push(['playHit']);
         if(kind==='shield')expected.push(['playShieldBump']);
-        if(kind!=='miss')expected.push(['playSkyScatter',route.current===1,losses[route.current]===1]);
+        if(kind!=='miss')expected.push(['playSkyScatter',route.current===1,large]);
         check(JSON.stringify(sounds)===JSON.stringify(expected),'Звук '+kind+' '+JSON.stringify(sounds));
     }
     function scheduled(k){
@@ -100,6 +100,15 @@ module.exports=async function checkSkyVisitors(){
                 k.elapsed=50;k.crossing.next=50;advance(k);
                 check(k.crossing.count===3&&!k.crossing.bird&&k.crossing.damage===0&&lives===3,
                     'Лимит трёх встреч или урон при уклонении');
+                if(map===0||map===2){
+                    const trial=reset(base);
+                    scheduled(trial);pass(trial,false);scheduled(trial);
+                    check(trial.crossing.bird.kind==='gull','Нет крупной чайки');
+                    pass(trial);check(lives===2&&trial.crossing.damage===1,'Чайка должна снять одну жизнь');
+                    k=reset(base);k.crossing.count=2;scheduled(k);
+                    check(k.crossing.bird.kind==='tern','Нет крачки');
+                    pass(k);check(lives===2.5&&k.crossing.damage===.5,'Урон крачки');
+                }
                 k=reset(base);
                 for(let i=0;i<1/loss;i++){
                     invulnerableTime=0;
