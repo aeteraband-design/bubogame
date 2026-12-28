@@ -643,7 +643,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             } else if (CATEGORIES[it.type]?.portion) {
                 collectMeal(it);
             } else if (it.type === 'badShield') {
-                startBadShield();
+                it.pendingFX=startBadShield();
             } else if (it.type === 'shield') {
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
@@ -729,6 +729,7 @@ function buffTagPending(key) {
 }
 function buffKeyForLabel(t) {
     t = String(t || '');
+    if (t==='Плохой щит') return 'badShield';
     if (/^Щит \d+(?:,\d+)?[ \u00a0]?с$/i.test(t)) return 'shield';
     if (/^Макс\. силы \d+с$/i.test(t)) return 'infinite';
     if (/^Сжатие \d+с$/i.test(t)) return 'compress';
@@ -822,7 +823,7 @@ function updateBuffHUD() {
     if (special) activeBuffs.push(special);
     if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
     if(badShieldTime>0){
-        activeBuffs.push({key:'badShield',left:badShieldTime,text:'КРАСНЫЙ ЩИТ: '+Math.ceil(badShieldTime/60)+'с',
+        activeBuffs.push({key:'badShield',left:badShieldTime,text:'ПЛОХОЙ ЩИТ: '+Math.ceil(badShieldTime/60)+'с',
             color:'#FF758B',icon:'fa-shield-halved'});
     }else if (shieldTime > 0) {
         activeBuffs.push({
@@ -1185,7 +1186,7 @@ function startBadShield(){
     shieldTime=badShieldTime=BAD_SHIELD_FRAMES;
     shieldAppearAnim=12;
     AudioFX.playHit();Haptics.hit();
-    showFlightCue({title:'Красный щит',detail:'Защищает от труб,\nотбивает предметы',icon:'fa-shield-halved',color:'#FF758B',duration:2900});
+    return {target:'other',text:'Плохой щит',color:'#FF758B',icon:'fa-shield-halved'};
 }
 // Секретный кубик: шанс штрафа зависит от уровня сложности (см. DIFF_LEVELS).
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
@@ -1258,8 +1259,8 @@ function handleSecretRoulette(originX, originY) {
                 return { label: `Ускорение ${ADMIN_CFG.speedSec}с`, color: '#FACC15', icon: 'fa-bolt' };
             } },
             ...(red?[{w:6,kind:'badShield',run(){
-                startBadShield();
-                return {skip:true};
+                const fx=startBadShield();
+                return {label:fx.text,color:fx.color,icon:fx.icon};
             }}]:[]),
         ]).run();
     }

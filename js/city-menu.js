@@ -264,7 +264,7 @@ function renderTopicChoices(c) {
     const ids=topicSlider.page();
     const key=[FLIGHT_GOAL,route.current,selectedTopic(),route.pending,route.slider,PairBook.topics().length,...ids.map(id=>{
         const f=PairBook.get(route.current,id,false);
-        return id+':'+(f?.question||0)+'-'+(f?.best||0)+'-'+FlightAttempts.held(f);
+        return id+':'+(f?.question||0)+'-'+(f?.best||0)+'-'+FlightAttempts.ongoing(f);
     })].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
@@ -274,7 +274,7 @@ function renderTopicChoices(c) {
 function topicMarkup(ids,preview=false){
     return ids.map(id=>{
         const t=qzTheme(id), f=PairBook.get(route.current,id,false)||{question:0,best:0};
-        const held=FlightAttempts.held(f),stars=cityStars(f.best,preview?'peek-'+id:id);
+        const held=FlightAttempts.ongoing(f),stars=cityStars(f.best,preview?'peek-'+id:id);
         return `<button type="button" ${preview?'tabindex="-1"':'data-topic="'+id+'"'} style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
             <i class="fa-solid fa-circle-info menu-goals" ${selectedTopic()===id?'aria-label="О теме и статистика"':'aria-hidden="true"'}></i>
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>

@@ -54,7 +54,7 @@ module.exports=async function checkRedShield(){
         dtMult=1;center();lives=2;stamina=60;invulnerableTime=0;
         const s=FlightRing.state();
         const q0=collected.question;
-        collected.question=40;
+        collected.question=15;
         check(!routeShieldDue(),'Резервный щит слишком рано');
         for(let i=1;i<=4;i++){
             const pipe={x:width+90,width:74,top:height*.25,gap:180};
@@ -69,6 +69,18 @@ module.exports=async function checkRedShield(){
             items.length=0;
         }
         delete s.greenShieldsSeen;
+        for(const [i,n] of [16,40,65].entries()){
+            collected.question=n;
+            resetPickupHistory();
+            spawnPipe();
+            const green=pipes.at(-1).pickup;
+            check(green?.type==='shield','Пропущен зелёный щит '+i);
+            check(!routeShieldDue(),'Повтор до появления на экране');
+            green.x=width-45;
+            updateFlightItems(0,0);
+            check(s.greenShieldsSeen===i+1,'Не учтён зелёный щит '+i);
+            items.length=pipes.length=0;
+        }
         collected.question=85;
         resetPickupHistory();
         stamina=10;
@@ -92,6 +104,7 @@ module.exports=async function checkRedShield(){
         const icon=items.at(-1);
         icon.x=owl.x;icon.y=icon.baseY=owl.y;
         updateFlightItems(0,0);
+        check(buffKeyForLabel(icon.pendingFX?.text)==='badShield','Нет подсказки для таймера');
         check(icon.collected&&badShieldTime===600&&shieldTime===600,'Нет эффекта отдельного щита');
         items.length=pipes.length=0;
         check(s.routeShieldAt===s.seconds&&!routeShieldDue(),'Второй щит на том же маршруте');
@@ -102,7 +115,7 @@ module.exports=async function checkRedShield(){
         s.seconds+=21;
         cube();
         check(shieldTime===600&&badShieldTime===600&&__lastPick.neg==='badShield','Ожидался красный щит на 10 секунд');
-        check(/Красный\s+щит/i.test(bar()?.textContent)&&bar()?.querySelector('.bt-t')?.dataset.v==='10','Нет красного щита на панели');
+        check(/Плохой\s+щит/i.test(bar()?.textContent)&&bar()?.querySelector('.bt-t')?.dataset.v==='10','Нет красного щита на панели');
         // Подсчитываем и сами обращения к обработчикам, даже если на сегодня
         // выпало другое задание или до награды не хватает нескольких подборов.
         const before=rewardState(),events=[],restore=[];

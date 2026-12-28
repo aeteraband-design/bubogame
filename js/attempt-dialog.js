@@ -39,7 +39,7 @@ const AttemptDialog=(()=>{
         const pastDay=rows.some(row=>!FlightAttempts.current(row.f.attempt));
         const d=open('pause','Полёты на паузе',
             balance(free)+'<p id="attemptNote">'+
-            (rows.length===1?'Продолжай начатый полёт без новой попытки.':'Выбери полёт. Новая попытка не понадобится.')+'</p>'+
+            (rows.length===1?'Продолжай начатый полёт без новой попытки:':'Выбери полёт. Новая попытка не понадобится:')+'</p>'+
             '<div class="ad-list">'+rows.map(row=>'<button type="button" class="ad-card" style="--ad-tone:'+flightColor(qzTheme(row.id))+'">'+
                 '<span class="sr-only">Продолжить полёт </span>'+label(row)+'<i aria-hidden="true" class="fa-solid fa-play"></i></button>').join('')+'</div>'+
             '<p class="ad-save">'+(pastDay?'Полёты с прошлых дней можно завершить без расхода сегодняшних попыток.':'После победы попытку можно использовать снова.')+'</p>'+

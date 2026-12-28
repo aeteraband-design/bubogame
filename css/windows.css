@@ -584,7 +584,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 .attempt-dialog .ad-list button:active .fa-play{filter:brightness(.85)}
 .attempt-dialog .ad-route{overflow-wrap:normal}
 .attempt-dialog .ad-list .ad-route b{font-size:14px;letter-spacing:-.01em}
-.attempt-dialog .ad-list .ad-count{font-size:16px}
+.attempt-dialog .ad-list .ad-count{font-size:16px;margin-right:6px}
 .attempt-dialog .ad-list .ad-count i{margin-right:4px;font-size:13px}
 .attempt-dialog .ad-list .ad-count small{font-size:12px}
 #goalsDialog[data-view=live] .flight-launch>div{translate:0 -.5px}

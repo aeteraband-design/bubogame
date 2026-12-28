@@ -1167,14 +1167,16 @@ function routeShieldOpen(){
         s.routeShieldAt==null&&!s.sky&&!s.complete&&!s.finishing&&!items.some(it=>it.type==='badShield');
 }
 function routeShieldDue(){
-    // Если за полёт не вышло четырёх щитов, оставляем запас на подлёт.
-    if(collected.question<85||!routeShieldOpen())return false;
-    if(collected.question>=94)return true;
+    // Если случайных встреч мало, распределяем недостающие щиты по маршруту.
+    if(!routeShieldOpen()||items.some(it=>it.type==='shield'&&!it.shieldSeen&&!it.collected))return false;
     const s=collected.quiz;
+    const seen=s.greenShieldsSeen||0;
+    if(collected.question<[16,40,65,85][seen])return false;
+    if(collected.question>=94)return true;
     const recent=pickupHistory.recent;
     if(recent.length>=7&&recent.slice(0,7).every(Boolean))return false;
     return canStartBadShield()&&stamina>=24&&!crystalPending&&
-        !recent.slice(0,4).includes('shield')&&lastSpawnedItemType!=='secret'&&pickupAllowed('badShield')&&
+        !recent.slice(0,4).includes('shield')&&lastSpawnedItemType!=='secret'&&pickupAllowed(seen>=3?'badShield':'shield')&&
         (s.lastBadShield==null||s.seconds-s.lastBadShield>=20);
 }
 function spawnPipe(startX) {
@@ -1233,14 +1235,14 @@ function spawnPipe(startX) {
     }
     // Пауза выбирается до предметов и событий карты. Часы целей идут и в пустом проёме.
     const mustFill = pickupHistory.recent.length >= 3 && pickupHistory.recent.slice(0,3).every(t=>!t);
-    const redDue=!options&&routeShieldDue();
+    const shieldDue=!options&&routeShieldDue();
     // Если свободное место долго не нашлось, добавляем отдельный проём.
     // Очередь помощи и обязательных предметов продолжится со следующей трубы.
-    if(redDue){
+    if(shieldDue){
         flightGaps.next(true);
-        spawnPipeItem(pipe,'badShield');
+        spawnPipeItem(pipe,'shield');
         routeGates.populate(pipe,true);
-        recordPickup('badShield');
+        recordPickup(pipe.pickup.type,pipe.pickup);
         return;
     }
     const empty = !options && flightGaps.next();
