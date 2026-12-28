@@ -515,7 +515,8 @@ function renderFigureGoals(source='info',prepared=null) {
         }
         if(launch){
             const tip=d.querySelector('.route-tip');
-            if(s?.blitz?.aerial&&(s.sky?.phase==='down'||s.skyDone&4))tip.textContent='Завершай полёт';
+            if(s?.sky?.finishFlag&&!s.sky.finishFlag.caught)tip.textContent='Поймай финишный флажок';
+            else if(s?.blitz?.aerial&&(s.sky?.phase==='down'||s.skyDone&4))tip.textContent='Завершай полёт';
             else if(s?.blitz?.aerial)tip.textContent=size>(s.blitzAsked||0)?'Продолжай Блиц над облаками':'Долетай до конца минуты';
             else if(!count&&!size)tip.textContent='Собирай значки темы, чтобы пройти маршрут';
             else if(info.finalOnly)tip.textContent='Лови значки темы. На финише Блиц';

@@ -6,7 +6,12 @@
 /* Один и тот же силуэт сверху и снизу. */
 #rouletteModal #rwReel .rw-pointer{width:39px!important}
 #rouletteModal #rwReel .rw-pointer svg{height:20px}
-#rwReel .rw-card.rw-win{--pin-main:var(--c);--pin-glow:var(--ct2)}
+#rwReel .rw-card{--pin-main:var(--c);--pin-glow:color-mix(in srgb,var(--c) 59%,transparent)}
+#rwWindow.is-gold .rw-pointer{--pin-main:#ffda54}
+/* При перерисовке ленты WebKit иногда показывает обратную сторону поверх лицевой. */
+#rwReel .rw-back-face{visibility:hidden;transition:visibility 0s .33s}
+#rwReel .rw-flipped .rw-back-face{visibility:visible;transition-delay:.27s}
+@media (prefers-reduced-motion:reduce){#rwReel .rw-card .rw-back-face{transition:none}}
 
 /* Над обоими окнами, без области захвата касаний. */
 #rouletteModal>.pr-burst{z-index:40;pointer-events:none;animation:pr-fall .38s both}

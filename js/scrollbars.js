@@ -29,7 +29,13 @@
         it.fr = fr;
         // Для сменных тем оставляем ссылку на градиент, иначе при первом скролле цвет застывает.
         const cs = getComputedStyle(fr), img = it.o.themed ? 'var(--sbLayers,none)' : cs.backgroundImage, has = img && img !== 'none';
-        const add = (mine, orig) => mine + (has && orig ? ', ' + orig : '');
+        // При переключении рулетки с одного слоя на два CSS повторяет список с начала.
+        // Оба слоя золота должны сохранить размер и положение фона, а не полосы.
+        const add = (mine, orig) => {
+            if(!has||!orig)return mine;
+            if(it.o.s==='#rwWindow'&&orig!==img&&!orig.includes(','))orig+=', '+orig;
+            return mine+', '+orig;
+        };
         const set = (p, v) => fr.style.setProperty(p, v, 'important');
         set('background-image', add('linear-gradient(to bottom,transparent,var(--sbC,transparent) 2px,var(--sbC,transparent) calc(100% - 2px),transparent)', has ? img : ''));
         set('background-position', add('right var(--sbX,0px) top var(--sbY,0px)', cs.backgroundPosition));

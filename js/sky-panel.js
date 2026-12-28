@@ -64,16 +64,18 @@ const SkyPanel=(()=>{
                 {duration:210,easing:'cubic-bezier(.36,.1,.76,.45)'});
         }else if(next==='question'||next==='down'){
             if(!panel.hidden){
+                // На финише выезжаем вниз целиком, до появления окна победы.
+                const finish=!!k.finishFlag?.caught;
                 cancel();
                 hud.classList.remove('above-clouds');
                 animate(panel,[{opacity:1,transform:'none',visibility:'visible'},
-                    {opacity:0,transform:'translateY(110%)',visibility:'visible'}],{duration:235,easing:'ease-in'});
+                    {opacity:0,transform:finish?'translateY(155%)':'translateY(110%)',visibility:'visible'}],{duration:finish?340:235,easing:'ease-in'});
             }
         }else if(panel.hidden||back)reveal(back);
     }
     function answers(k){
         const {leg,opened,limit}=k;
-        const key=leg+'/'+opened+'/'+limit;
+        const key=leg+'/'+opened+'/'+limit+'/'+!!k.finishFlag;
         if(view===key)return;
         view=key;
         panel.dataset.size=limit;
@@ -86,10 +88,10 @@ const SkyPanel=(()=>{
             const a=i<opened?list[list.length-opened+i]:null;
             const icon=document.createElement('i');
             icon.className='fa-solid '+(a?a.ok?'fa-circle-check':a.timeout?'fa-clock':'fa-circle-xmark':
-                i===opened?'fa-question current':'fa-question');
+                k.finishFlag?'fa-minus':i===opened?'fa-question current':'fa-question');
             icon.setAttribute('aria-hidden','true');
             results.append(icon);
-            names.push(a?a.ok?'верно':a.timeout?'время вышло':'ошибка':i===opened?'следующий':'впереди');
+            names.push(a?a.ok?'верно':a.timeout?'время вышло':'ошибка':k.finishFlag?'не открыт':i===opened?'следующий':'впереди');
             if(i===opened-1&&previous>=0&&opened>previous)
                 animate(icon,[{transform:'scale(.42)'},{transform:'scale(1.19)',offset:.68},{transform:'scale(1)'}],
                     {duration:265,delay:300,easing:'ease-out',fill:'backwards'});
@@ -106,9 +108,9 @@ const SkyPanel=(()=>{
             lastCoins=value;
         }
         answers(k);
-        const total=k.opened>=k.limit;
+        const total=!!k.finishFlag||k.opened>=k.limit;
         const ready=credits>k.opened;
-        const text=total?String(n):ready?'Готово':'Ещё '+(wanted-n);
+        const text=k.finishFlag?'Финиш':total?String(n):ready?'Готово':'Ещё '+(wanted-n);
         const fill=total?Number(!!k.limit):ready?1:n/wanted;
         const tint=k.color||flightColor(qzTheme(selectedTopic()));
         if(text!==label||tint!==color||target!==fill||previous!==k.opened){
@@ -198,7 +200,8 @@ const SkyPanel=(()=>{
         inner.addColorStop(0,color+'47');inner.addColorStop(1,color+'09');disc(29,inner);
         // Знак из игрового атласа. Его центр совпадает с концом дуги.
         const side=50+5*pulse;
-        g.drawImage(SkyArt.token(color),-side/2,-8.5-side/2,side,side);
+        if(k.finishFlag)text('\uf11e',-9,'900 19px "Font Awesome 6 Free"','#ffe28a');
+        else g.drawImage(SkyArt.token(color),-side/2,-8.5-side/2,side,side);
         text(label,11.2,'830 11.5px Onest','#fff');
         g.restore();
     }

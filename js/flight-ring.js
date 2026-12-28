@@ -122,6 +122,7 @@ const FlightRing=(()=>{
         const k=sky&&s.sky;
         let status='';
         if(end&&sky)status='Полёт завершён';
+        else if(k?.finishFlag)status=k.finishFlag.caught?'Финиш':'Лови флажок';
         else if(k?.phase==='down')status='Спуск из облаков';
         else if(k&&k.opened>=k.limit){
             if(k.limit)status=k.leg===3?'Все вопросы Блица открыты':'Все вопросы подъёма открыты';

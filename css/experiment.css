@@ -376,11 +376,11 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 #rouletteModal #rwWindow:not(.is-gold) #rwSpinBtn.no-spins{background:linear-gradient(105deg,#28143e,#210f36)!important}
 #rwReel .rw-card .rw-front::before{
     opacity:0;transition:none;border-radius:inherit;
-    background:radial-gradient(ellipse 42% 16% at 50% 0%,var(--pin-glow),transparent 73%),
-      radial-gradient(ellipse 42% 16% at 50% 100%,var(--pin-glow),transparent 73%);
+    background:radial-gradient(ellipse 42% 16% at var(--spot,50%) 0%,var(--pin-glow),transparent 73%),
+      radial-gradient(ellipse 42% 16% at var(--spot,50%) 100%,var(--pin-glow),transparent 73%);
     box-shadow:inset 0 0 0 1.65px var(--pin-main),inset 0 0 8px color-mix(in srgb,var(--pin-main) 38%,transparent);
 }
-#rwReel .rw-card.rw-focus .rw-front::before{opacity:calc(var(--aim,0)*.69)}
+#rwReel .rw-card.rw-focus .rw-front::before{opacity:calc(var(--aim,0)*.91)}
 #rwReel .rw-card.rw-win .rw-front::before{opacity:.83}
 #rwReel .rw-card .rw-back-face::before{opacity:0}
 #rwReel .rw-pointer{transition:none}

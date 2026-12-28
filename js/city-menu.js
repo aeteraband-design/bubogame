@@ -44,18 +44,20 @@ const topicChoices=document.getElementById('topicChoices');
 topicChoices.addEventListener('click',e=>{
     e.stopPropagation();
     const btn=e.target.closest('[data-topic]');
-    if (!btn) return;
-    if (topicSlider.blockClick()) return;
+    if (!btn || (e.detail && topicSlider.blockClick())) return;
+    activateTopic(btn,!e.detail);
+});
+function activateTopic(btn,keyboard=false){
     if (btn.dataset.topic===selectedTopic()) { showFlightGoals('topic'); return; }
     if (route.pending) return;
     chooseCity(route.current,false,btn.dataset.topic);
-    if (!e.detail) topicChoices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
-});
+    if (keyboard) topicChoices.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
+}
 const topicSlider=(()=>{
     const dots=document.getElementById('topicDots'), area=topicChoices, reduce=matchMedia('(prefers-reduced-motion: reduce)');
     const viewport=document.getElementById('topicViewport'),track=document.getElementById('topicTrack');
     const menu=document.getElementById('startScreen');
-    let press,skip=0,hint,dir=1,anim,jump,entry;
+    let press,skip=false,hint,dir=1,anim,jump,entry;
     const pages=()=>{
         const [all,...rest]=PairBook.topics(), result=[[all]];
         for(let i=0;i<rest.length;i+=4) result.push(rest.slice(i,i+4));
@@ -122,7 +124,6 @@ const topicSlider=(()=>{
             if(Math.abs(i-old)>1){jump=true;showNeighbors(list,old)}
             settle(Math.sign(i-old)+drag);
         }
-        StorageManager.saveLocal();
     }
     function available(){
         return !document.hidden&&!gameActive&&!tutorialSession&&!reduce.matches&&!press&&!route.pending&&
@@ -197,7 +198,7 @@ const topicSlider=(()=>{
         entry?.finish();
         if(!e.isPrimary||e.button!==0||route.pending)return;
         clearTimeout(hint);
-        skip=0;
+        skip=false;
         const box=track.getBoundingClientRect();
         // При повторном свайпе подхватить ещё движущуюся страницу без скачка.
         let start=0;
@@ -207,13 +208,13 @@ const topicSlider=(()=>{
             anim.cancel();anim=null;
             track.style.transform=translate(start);
         }
-        press={id:e.pointerId,x:e.clientX,y:e.clientY,width:box.width,start,shift:start,list:pages()};
+        press={id:e.pointerId,button:e.target.closest('[data-topic]'),x:e.clientX,y:e.clientY,width:box.width,start,shift:start,list:pages()};
     });
     function drag(e){
         if(!press||press.id!==e.pointerId)return;
         const dx=e.clientX-press.x,dy=e.clientY-press.y;
         if(!press.moving){
-            if(Math.abs(dx)<6||Math.abs(dx)<=Math.abs(dy)*1.25)return;
+            if(Math.abs(dx)<(e.pointerType==='touch'?12:6)||Math.abs(dx)<=Math.abs(dy)*1.25)return;
             press.moving=true;
             if(viewport.hasPointerCapture(e.pointerId)===false&&e.type==='pointermove')viewport.setPointerCapture(e.pointerId);
         }
@@ -227,10 +228,20 @@ const topicSlider=(()=>{
     function release(e){
         if(!press||press.id!==e.pointerId)return;
         if(e.type==='pointerup')drag(e);
-        const {x,y,moving,shift}=press;
+        const {x,y,moving,shift,button}=press;
         press=null;
         const dx=e.clientX-x,dy=e.clientY-y;
-        if(moving)skip=performance.now()+240;
+        // После свайпа браузер может не прислать click для следующего касания.
+        // Выбираем карточку при отпускании и игнорируем только click этого жеста.
+        const touch=e.pointerType==='touch';
+        skip=!!moving||touch;
+        if(touch&&e.type==='pointerup'&&!moving&&button?.isConnected&&!button.disabled&&
+            Math.abs(dx)<12&&Math.abs(dy)<12){
+            settle(shift);
+            scheduleHint();
+            activateTopic(button);
+            return;
+        }
         // Если перехватили доводку и старая страница ещё в кадре, сначала закончим этот переход.
         if(e.type==='pointerup'&&moving&&shift*dx>=0&&Math.abs(dx)>24&&Math.abs(dx)>Math.abs(dy)*1.25){
             go(route.slider-Math.sign(dx),shift);
@@ -243,7 +254,7 @@ const topicSlider=(()=>{
     document.addEventListener('visibilitychange',idle);
     document.addEventListener('pointerdown',e=>{if(!viewport.contains(e.target))idle()},true);
     document.addEventListener('scroll',idle,true);
-    return {page,paint,go,pages,blockClick:()=>performance.now()<skip};
+    return {page,paint,go,pages,blockClick:()=>skip};
 })();
 
 function renderTopicChoices(c) {

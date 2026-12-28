@@ -17,13 +17,13 @@
     function disk(g, x, y, r, colour) {
         g.fillStyle=colour; g.beginPath(); g.arc(x,y,r,0,tau); g.fill();
     }
-    function moon(g,x,y) {
+    function moon(g,x,y,phase) {
         light(g,x+15,y,128,128,'#9581fc',.28);
         light(g,x+22,y,67,67,'#ffdea2',.22);
         disk(g,x,y,32,'#43357633');
         g.save(); g.translate(x,y);
         // Берём ту же текущую фазу, которую игрок видел на карте.
-        const phase=moonPhase<0?moonPhaseTarget():moonPhase;
+        phase??=moonPhase<0?moonPhaseTarget():moonPhase;
         const edge=1-2*phase;
         const crescent = new Path2D();
         crescent.arc(0,0,32,-tau/4,tau/4);
@@ -305,7 +305,7 @@
         x:(span,travel)=>span*.74-6*(1-Math.exp(-travel/34)),
         y:span=>149+Math.min(19,(span-390)*.22)
     };
-    window.highSide=(g,t,rise,travel=0,slip=0,city=0,leg=1,open=1,span=390,windTravel=0)=>{
+    window.highSide=(g,t,rise,travel=0,slip=0,city=0,leg=1,open=1,span=390,windTravel=0,phase)=>{
         const margin=Math.max(0,(span-390)*.5);
         const lift=1-Math.max(0,Math.min(1,rise));
         const f=Math.max(0,Math.min(1,travel/1.1)),k=f*f*(3-2*f);
@@ -318,7 +318,7 @@
         light(g,367+margin*.62,396-56*lift,191+margin*.5,303,blitz?'#ff6436':evening?'#d04eac':'#a54bcb',.32,.37);
         light(g,200,600-52*lift,310+margin*.82,149,blitz?'#ffdd88':evening?'#ffb1ba':'#ffa6d8',.81);
         starlight(g,t,rise);wideStars(g,t,rise,margin);
-        if(!tutorialSession)moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32);
+        if(!tutorialSession)moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32,phase);
         distantClouds(g,t,travel,k,lift,open,margin,leg);
         for(let i=0;i<ridges.length;i++){
             cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints,windTravel);

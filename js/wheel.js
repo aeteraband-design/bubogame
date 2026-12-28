@@ -324,7 +324,14 @@ function rwLayout() {
     const relayout = () => { const m = rwEl('rouletteModal'); if (m && !m.classList.contains('hidden')) rwLayout(); };
     window.addEventListener('resize', relayout);
     if (window.visualViewport) window.visualViewport.addEventListener('resize', relayout);
-    try { new ResizeObserver(relayout).observe(document.getElementById('gameContainer') || document.body); } catch (e) {}
+    try {
+        const reel=rwEl('rwReel');
+        new ResizeObserver(relayout).observe(document.getElementById('gameContainer') || document.body);
+        // В WebKit ширина может уточниться позже. Не меняем размер внутри уведомления.
+        new ResizeObserver(()=>{
+            if(reel.clientWidth&&reel.clientWidth!==rw.vw)requestAnimationFrame(relayout);
+        }).observe(reel);
+    } catch (e) {}
 }
 // Всего несколько реальных карточек — они переиспользуются по кругу, поэтому лента лёгкая и не тормозит
 function rwEnsurePool() {
@@ -378,7 +385,7 @@ function rwSyncWheel(pos) {
 function rwUpdateFocus(pos) {
     const el = rwCenterSlot(pos);
     // В проёме между карточками свет уменьшается. На высокой скорости нет частого мигания.
-    const ptr=rw.pointer||(rw.pointer=rwEl('rwReel').querySelector('.rw-pointer'));
+    if(!el)return;
     const now=performance.now(),dt=Math.max(1,now-(rw.lastAimAt||now));
     const rate=dt>125||!Number.isFinite(rw.lastAimPos)?0:Math.abs(pos-rw.lastAimPos)*1000/dt;
     if(dt>=5||!rw.lastAimAt){
@@ -386,17 +393,14 @@ function rwUpdateFocus(pos) {
         rw.aimSpeed=dt>125?0:Math.max(rate,(rw.aimSpeed||0)*Math.exp(-dt/65));
     }
     const u=(pos+rw.vw/2)/rw.pitch;
-    const wave=.5-.5*Math.cos(Math.PI*2*u);
-    const reduced=goalMotion.matches;
-    const strength=reduced?0:Math.max(0,Math.min(1,(rw.pitch*2.7-(rw.aimSpeed||0))/(rw.pitch*1.65)));
-    const light=reduced?.7:wave*strength;
-    const pin=reduced?1:.92+strength*(wave*.28-.20);
-    const a=light.toFixed(2),b=pin.toFixed(2);
-    if(rw.aim!==a||el!==rw.focusEl||el&&!el.style.getPropertyValue('--aim')){
-        if(el)el.style.setProperty('--aim',a);
-        rw.aim=a;
-    }
-    if(rw.pin!==b){ptr.style.opacity=b;rw.pin=b}
+    // Координата обоих указателей в карточке, без промежутка между соседями.
+    const offset=(u-Math.floor(u))*rw.pitch-RW_GAP/2;
+    const edge=Math.max(0,Math.min(1,offset/10,(rw.cw-offset)/10));
+    const strength=goalMotion.matches?1:Math.max(0,Math.min(1,(rw.pitch*2.7-(rw.aimSpeed||0))/(rw.pitch*1.65)));
+    const spot=(100*offset/rw.cw).toFixed(2)+'%';
+    const light=(edge*strength).toFixed(2);
+    if(el.style.getPropertyValue('--aim')!==light)el.style.setProperty('--aim',light);
+    if(el.style.getPropertyValue('--spot')!==spot)el.style.setProperty('--spot',spot);
     if (el !== rw.focusEl || el && !el.classList.contains('rw-focus')) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
 }
 function rwCenterSlot(pos) {
@@ -923,7 +927,14 @@ function openVictoryModal() {
     rwEl('vicNewGameBtn').hidden = true;
     // кнопки срабатывают не сразу: игрок ещё тапает по экрану после полёта и мог случайно нажать «Вращать рулетку»
     m.__lockUntil = performance.now() + 1000;   // кнопки выглядят как обычно, но первую 1 с не нажимаются
-    m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
+    if(!goalMotion.matches){
+        m.animate([{opacity:0},{opacity:1}],{duration:250,easing:'ease-out'});
+        if(blitzFrame)rwEl('winWindow').animate([
+            {translate:'0 84vh',easing:'cubic-bezier(.16,.76,.27,1)'},
+            {translate:'0 -5px',offset:.78,easing:'ease-out'},
+            {translate:'0 0'}
+        ],{duration:460});
+    }
 }
 function closeVictoryModal() {
     if(!route.draw?.overflow&&collected.quiz?.unseen){delete collected.quiz.unseen;StorageManager.saveLocal()}

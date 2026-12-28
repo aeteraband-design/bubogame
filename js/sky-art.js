@@ -423,7 +423,9 @@ const SkyArt=(()=>{
         const slip=goalMotion.matches?0:(k.phase==='down'?1-smooth(0,.61,k.t):1)*
             (.73*pulse(k.elapsed,.32,.176)+.16*pulse(k.elapsed,k.lastTap+.087,.086)+.22*max(0,gameSpeedFactor-1));
         g.save();g.translate((width-span*scale)*.5,0);g.scale(scale,scale);
-        highSide(g,t,rise,travel,slip,route.current,k.leg,release,span,k.windTravel||0);
+        const start=k.entryMoon??(moonPhase<0?moonPhaseTarget():moonPhase);
+        const phase=k.leg===3?start+(1-start)*smooth(0,55,k.elapsed):start;
+        highSide(g,t,rise,travel,slip,route.current,k.leg,release,span,k.windTravel||0,phase);
         SkyAmbience.draw(g,t,rise,travel,route.current,k.leg,gfxQuality,span);
         g.restore();
         if(tutorialSession){g.save();drawMoon();g.restore()}
@@ -469,6 +471,15 @@ const SkyArt=(()=>{
             g.globalAlpha*=1-.27*smooth(.28,.44,rise)*(1-smooth(.57,.74,rise));
             g.drawImage(veil.canvas,0,0,390,844);
         }else cloudBurst(g,t,x,y,rise,side,leg,ascending);
+        g.restore();
+    }
+    function drawFinishFlag(g,time){
+        g.save();
+        g.rotate(goalMotion.matches?0:.045*Math.sin(time*5));
+        g.font='900 38px "Font Awesome 6 Free"';
+        g.textAlign='center';g.textBaseline='middle';
+        g.fillStyle='#ffe28a';g.shadowColor='#46123e';g.shadowBlur=6;
+        g.fillText('\uf11e',0,0);
         g.restore();
     }
     function draw(g,k,b,each,trail){
@@ -540,6 +551,11 @@ const SkyArt=(()=>{
             }
             g.restore();
         }
+        if(k.finishFlag&&!k.finishFlag.caught){
+            g.save();g.translate(k.finishFlag.x,k.finishFlag.y);
+            drawFinishFlag(g,k.clock);
+            g.restore();
+        }
         const zoom=gate?1:up||k.phase==='ready'?1+.36*smooth(1.37,1.91,t)+.34*smooth(2.33,2.76,t)-.32*smooth(3.21,3.86,t):
             down?1+(finish&&!goalMotion.matches?.36*smooth(0,.93,k.t):0):1+.38*(1-smooth(0,.61,k.elapsed));
         const squint=owl.speedSquint;
@@ -571,5 +587,5 @@ const SkyArt=(()=>{
         releaseSkyBanks();releaseSkyPuffs();SkyAmbience.release();
     }
     function drawFinalSky(g,k){backdrop(g,k,k.air,1,1)}
-    return {draw,drawFinalSky,sound,token,mark,questionMark,release};
+    return {draw,drawFinishFlag,drawFinalSky,sound,token,mark,questionMark,release};
 })();

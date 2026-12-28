@@ -57,15 +57,31 @@ function shazamTap() {
 
 // ускорение взяли: каждое N-е само включает ШАЗАМ
 function shzEvery() { return Math.max(1, (typeof ADMIN_CFG !== 'undefined' && ADMIN_CFG.shazamEvery) || 5); }   // меняется в админке
+// На карте остаётся прежняя серия boosts. Счётчик обоих подъёмов и Блица
+// хранится рядом с ней в записи полёта, а не во временном состоянии подъёма.
+function shazamSkyRun() {
+    return !tutorialSession && collected?.quiz?.sky ? collected.quiz : null;
+}
 function shazamOnSpeedup() {
     if (shazamBusy()) { speedBoostTime = 0; return false; }   // во время ШАЗАМа ускорения не считаются
-    SHZ.count++;
-    if(!tutorialSession)FlightRing.state().boosts=SHZ.count;
-    if (SHZ.count % shzEvery() === 0 && SHZ.state === 'idle') { shazamStart(); return true; }
+    const sky = shazamSkyRun();
+    const count = sky ? (sky.skyBoosts || 0) + 1 : ++SHZ.count;
+    if (!tutorialSession) {
+        const run = FlightRing.state();
+        if (sky) run.skyBoosts = count;
+        else run.boosts = count;
+        run.dirty = true;
+    }
+    if (count % shzEvery() === 0 && SHZ.state === 'idle') { shazamStart(); return true; }
     return false;
 }
-// следующее взятое ускорение включит ШАЗАМ — такие значки на пути искрят молниями
-function shazamNextCharged() { return SHZ.state === 'idle' && gameActive && (SHZ.count + 1) % shzEvery() === 0; }
+// Следующее ускорение искрит, только если его подбор запустит ШАЗАМ на этом участке.
+function shazamNextCharged() {
+    if (SHZ.state !== 'idle' || !gameActive) return false;
+    const sky = shazamSkyRun();
+    const count = sky ? sky.skyBoosts || 0 : SHZ.count;
+    return (count + 1) % shzEvery() === 0;
+}
 // контур значка «молния» (fa-bolt-lightning, 23px) — от него искрят разряды
 const SHZ_GLYPH = [[-1.5, -10.5], [-4.5, -3], [6.5, -3], [-2.5, 10.5]];
 function shzGlyphPoint() {

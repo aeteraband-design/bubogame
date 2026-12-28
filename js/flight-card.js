@@ -171,7 +171,7 @@ const FlightCard=(()=>{
         };
         const four=small=>[0,1,2,3].map(i=>key(i,small)).join('');
         const next=ev.sample&&ev.blitz?(ev.blitz===s.blitz.size?'К флажку':'Продолжить полёт'):
-            ev.sky===3&&SkyFlight.collectionEnded(s)?(SkyFlight.blitzLeft(s)>0?'Дальше':'Итоги'):
+            ev.sky===3&&SkyFlight.collectionEnded(s)?(SkyFlight.blitzLeft(s)>0?'Дальше':'К финишу'):
             ev.sky?'Продолжить полёт':ev.blitz?(ev.blitz>=s.blitz.size?'Итоги':'Дальше'):
             s.finishing?'К Блицу':'Продолжить полёт';
         const win=answer&&result.ok;

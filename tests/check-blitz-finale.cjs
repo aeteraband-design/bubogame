@@ -29,6 +29,7 @@ module.exports=async function checkBlitzFinale(page,mode='win'){
             k.opened=1;k.total=30;
             SkyFlight.advance(k);
             for(let i=0;i<160&&s.sky;i++)SkyFlight.transition();
+            if(flightHeld)handleTap({keyboard:true});
             if(s.sky||k.t<2.4||!pipes.length||s.finishing||s.skyDone!==(1<<leg)-1||blitzFrame)
                 throw Error('Изменён спуск '+leg);
         }
@@ -44,7 +45,14 @@ module.exports=async function checkBlitzFinale(page,mode='win'){
         if(k.elapsed!==60||!SkyFlight.collectionEnded(s))throw Error('Нет конца сбора');
         if(mode==='cards'){
             if(k.phase!=='unlock')throw Error('Потерян вопрос на 0:00');
-        }else if(!goalMotion.matches){
+        }else{
+            if(!k.finishFlag||s.finishing||s.award)throw Error('Нет флага перед итогами');
+            for(let i=0;i<160&&k.phase==='fly';i++){
+                owl.y=k.finishFlag.y;SkyFlight.advance(k);
+            }
+            if(!k.finishFlag.caught)throw Error('Флаг не подобран');
+        }
+        if(mode!=='cards'&&!goalMotion.matches){
             const button=document.getElementById('homeBtn');
             const r=button.getBoundingClientRect();
             const before=owl.y;
@@ -57,7 +65,7 @@ module.exports=async function checkBlitzFinale(page,mode='win'){
         return {uid:s.uid,reduce:goalMotion.matches,score:FlightScore.result(collected).total};
     },mode);
     if(mode==='cards'){
-        for(const label of ['Дальше','Итоги']){
+        for(const label of ['Дальше','К финишу']){
             // На коротком экране у вопроса с фото ряд букв бывает скрыт.
             // Сами варианты доступны в обеих раскладках после чтения.
             await page.waitForSelector('.fq-panel[data-view=ask] .fq-option:enabled');

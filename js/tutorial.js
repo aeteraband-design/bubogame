@@ -467,16 +467,6 @@ function startLesson() {
         if (step !== 'done') tutorialSession.checkpoint(step);
     }
 
-    // Финиш появляется вместо вопроса только после Блица.
-    function drawFinishFlag(time){
-        ctx.save();
-        ctx.rotate(reducedMotion.matches?0:.045*Math.sin(time*5));
-        ctx.font='900 38px "Font Awesome 6 Free"';
-        ctx.textAlign='center';ctx.textBaseline='middle';
-        ctx.fillStyle='#ffe28a';ctx.shadowColor='#46123e';ctx.shadowBlur=6;
-        ctx.fillText('\uf11e',0,0);
-        ctx.restore();
-    }
     // Рамка и кольцо рисуются как в полёте.
     function showLessonRing(){
         container.classList.add('lesson-ring');
@@ -672,13 +662,13 @@ function startLesson() {
                     ctx.globalAlpha=fade;
                     ctx.translate(width*d.x,height*d.y);
                     ctx.scale(fade,fade);
-                    drawFinishFlag(k.clock);
+                    SkyArt.drawFinishFlag(ctx,k.clock);
                 }
             }else if(mode==='sky'&&d.index<practiceCards.length){
                 collectSky(d,dt);
             }else if(k.phase==='practice'||k.phase==='question'){
                 ctx.translate(width*d.x,height*d.y);
-                if(d.index===practiceCards.length)drawFinishFlag(k.clock);
+                if(d.index===practiceCards.length)SkyArt.drawFinishFlag(ctx,k.clock);
                 else SkyArt.questionMark(ctx,k.color,k.clock);
             }
         }finally{ctx.restore();dtMult=old}

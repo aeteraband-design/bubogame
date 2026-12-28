@@ -70,7 +70,7 @@ module.exports = async function checkQuestionRing() {
                 test(lit(marks(k))===(show?String(index):''), 'Подсветка после подбора');
                 if (miss) test(k.first===1 && k.missedMarks.includes(0), 'Пропущенный знак остался доступен');
                 if (warning) test(k.warning, 'Нет предупреждения о времени');
-                if (end && !cue) test(k.elapsed===60 && k.phase==='down' && !s.queue.length, 'Лишняя карточка Блица');
+                if (end && !cue) test(k.elapsed===60 && (leg===3 ? k.finishFlag && k.phase==='fly' : k.phase==='down') && !s.queue.length, 'Лишняя карточка Блица');
                 if (chain) {
                     // После первого подбора ведём сову за знаками, не меняя
                     // скорость, счёт и дистанцию. Цель остаётся четвёртой.

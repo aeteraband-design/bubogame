@@ -73,7 +73,6 @@ const PairBook = (() => {
                 current.points=FlightScore.restore(f.points,current.question);
             }
             route.current=route.ids.indexOf(prev.ids?.[prev.current]);
-            route.slider=Math.min(Math.ceil((topics().length-1)/4),Math.max(0,prev.slider|0));
             route.journal=AnswerLog.read(prev.journal);
             // В старых сохранениях при перезапуске показанный вопрос мог
             // остаться без полёта. Очереди всех карт и готовые ответы защищены.
@@ -94,7 +93,8 @@ const PairBook = (() => {
             const id=prev?.selected?.[prev.ids?.indexOf(city)];
             return valid(id)&&(!pilot||id==='hp'||id==='all')?id:'all';
         });
-        if(!dual||!Number.isInteger(prev.slider))route.slider=pageFor(route.selected[route.current]);
+        // Просмотр соседних страниц не меняет выбранную тему.
+        route.slider=pageFor(route.selected[route.current]);
     }
     return {pilot,maps,topics,valid,pageFor,open,get,key,load,fresh};
 })();

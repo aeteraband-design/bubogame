@@ -70,6 +70,9 @@ module.exports = async function checkCloudPassage(step=1) {
             if (leg!==3) k.opened=1;
             k.elapsed=60-step/120;
             SkyFlight.advance(k);
+            if(leg===3)for(let i=0;i<650&&k.phase==='fly';i++){
+                owl.y=k.finishFlag.y;SkyFlight.advance(k);
+            }
             check(k.phase==='down','Нет выхода из неба');
             row.down=true;
             for (let n=0; n<600 && state.sky; n++) {
@@ -83,6 +86,11 @@ module.exports = async function checkCloudPassage(step=1) {
             check(!state.sky && (state.skyDone & (1<<(leg-1))), 'Завис возврат на карту или финиш');
             check(leg===3 ? state.finishing && !row.returnClouds : row.returnClouds>0,
                 'Неверный переход после неба '+leg);
+            if(leg!==3){
+                check(flightHeld,'Спуск без ожидания касания');
+                handleTap({keyboard:true});
+                check(!flightHeld,'Не продолжается после спуска');
+            }
             check(lives===hp && coinsGet()===coins && FlightAttempts.free()===free, 'Переход изменил ресурсы');
         }
     } finally {

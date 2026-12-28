@@ -116,6 +116,7 @@ const SkyFlight=(()=>{
             const start=leg===1?0:goal(leg-1);
             return 100*clamp((visiblePeak-start)/Math.max(1,goal(leg)-start));
         }
+        if(k.finishFlag)return 100;
         if(!k.limit||k.phase==='down'&&k.leg!==3)return 0;
         if(k.chargedAt!=null||k.phase==='unlock'||k.phase==='question'||k.opened>=k.limit)return 100;
         return 100*clamp(k.collected/count(k));
@@ -188,6 +189,7 @@ const SkyFlight=(()=>{
             window.FlightWallet?.sync();
             lastPhase=k.phase;layout='';
         }
+        if(k.finishFlag)clock.hidden=true;
         caption.hidden=k.phase!=='ready';
         if(!caption.hidden&&waitingFirstTap)byId('tapToStartMsg').classList.add('hidden');
         measure();
@@ -199,7 +201,7 @@ const SkyFlight=(()=>{
             clock.classList.toggle('last',secs<=10);
             lastTimeText=value;
         }
-        const total=k.opened>=k.limit,opening=k.chargedAt!=null||k.phase==='unlock'||k.phase==='question';
+        const total=!!k.finishFlag||k.opened>=k.limit,opening=k.chargedAt!=null||k.phase==='unlock'||k.phase==='question';
         const pending=arrivals(k),wanted=count(k);
         const n=Math.max(0,total?k.total-pending:Math.min(wanted,k.collected-pending));
         const credits=Math.min(k.limit,k.opened+Number(opening&&(!pending||n===wanted)));
@@ -317,6 +319,7 @@ const SkyFlight=(()=>{
     function rise(k){
         FlightRing.clear();
         snap(k);k.air=1.12;
+        k.entryMoon=moonPhase<0?moonPhaseTarget():moonPhase;
         k.startX=k.x/width;
         change(k,'up');SkyArt.sound('up');
     }
@@ -421,11 +424,38 @@ const SkyFlight=(()=>{
         holdFlight(true);
         FlightQuiz.rampUp();
     }
+    // Сбор уже завершён. Оставляем управление до касания, без новых предметов и вопросов.
     function descend(k){
+        if(k.leg===3&&!k.finishFlag){
+            k.elapsed=duration;
+            k.finishFlag={x:width+30,y:measure().mid,progress:0,passes:0,caught:false};
+            delete k.chargedAt;
+            if(k.crossing)delete k.crossing.bird;
+            items.length=0;trail=[];
+            change(k,'fly');
+            return;
+        }
         snap(k);
         k.glide=k.coast||0;
         k.fromCard=k.phase==='question';
         change(k,'down');
+    }
+    function approachFlag(k,b,dt){
+        const f=k.finishFlag;
+        // Прогресс хранится в долях пути до совы, в том числе при повороте экрана.
+        f.progress+=dt/(f.passes?1.26:1.75);
+        const start=width+30;
+        f.x=lerp(start,owl.x,f.progress);
+        f.y=lerp(b.mid,owl.y,f.passes?smooth(.22,.96,f.progress):0);
+        if(Math.hypot(f.x-owl.x,f.y-owl.y)<=owl.radius+17){
+            f.caught=true;
+            descend(k);
+            AudioFX.playStarCollect();
+            Haptics.powerup();
+        }else if(f.x< -30){
+            f.passes++;f.progress=0;f.x=start;f.y=b.mid;
+            FlightRing.state().dirty=true;
+        }
     }
     function transition(){
         if(!gameActive||tutorialSession||waitingFirstTap)return false;
@@ -520,7 +550,7 @@ const SkyFlight=(()=>{
         while(k.first<until)missed.push(k.first++);
     }
     function forEachMark(k,fn,paint=false){
-        if(k.opened>=k.limit)return;
+        if(k.finishFlag||k.opened>=k.limit)return;
         const b=measure();
         if(paint&&k.missedMarks)for(const i of k.missedMarks){
             const x=position(k,i);
@@ -817,6 +847,7 @@ const SkyFlight=(()=>{
         const extra=Math.max(0,k.pace-1);
         k.wind=(k.wind||0)+(clamp(extra/.22)-(k.wind||0))*(1-Math.exp(-h/10));
         k.windTravel=(k.windTravel||0)+extra*h/60*1.52;
+        if(k.finishFlag){approachFlag(k,b,h/60);return}
         while(k.missedMarks?.length&&position(k,k.missedMarks[0])< -32)k.missedMarks.shift();
         trail=trail.filter(p=>k.clock>=p.born&&k.clock-p.born<p.travel+.19);
         bonus(k,b,pace);

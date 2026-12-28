@@ -259,7 +259,7 @@ window.FlightQuiz=(()=>{
         waitForTap=true;countAt=0;cancelAnimationFrame(frameId);
         card.message('Полёт на паузе','Вернёшься на то же место после короткого отсчёта.','fly','К полёту');
     }
-    // На 0:00 возможна ещё заработанная карточка, но возвращать управление уже не нужно.
+    // На 0:00 сразу переходим к следующей заработанной карточке или полёту за флагом.
     const noMoreFlight=()=>!sample&&state().sky?.leg===3&&SkyFlight.collectionEnded(state());
     function resume(){
         if(sample&&countAt)return;

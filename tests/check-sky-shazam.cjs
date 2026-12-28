@@ -58,7 +58,7 @@ module.exports = function checkSkyShazam() {
             if (leg===3) s.blitzAsked = 1;
             SkyFlight.afterCard(s);
             check(k.opened===1 && k.collected===Number(mode==='saved'), 'Списание знаков ' + label);
-            check(k.phase===(mode==='last' ? 'down' : 'fly'), 'Неверный возврат ' + label);
+            check(k.phase===(mode==='last' && leg!==3 ? 'down' : 'fly'), 'Неверный возврат ' + label);
             s.blitzAsked = 0;
         }
         speedBoostTime = 0;
