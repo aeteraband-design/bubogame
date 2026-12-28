@@ -109,9 +109,9 @@ function attemptAnswerStats() {
 }
 function attemptDiscount(stock=shopStock()) {
     if(attempts>0 || FlightAttempts.occupied().length || stock.attemptUsed || !shopLeft('a1',stock) || playDay!==stock.day ||
-        zeroDay!==playDay || !beginnerShop())return null;
+        zeroDay!==playDay || tutorialSession || !pfGet())return null;
     const daily=pfTodayXp();
-    if(daily.wins)return null;
+    if(daily.wins || (PG.lvl>3&&!daily.lessonDeal))return null;
     const {seen,right}=attemptAnswerStats();
     const early=!!(attemptRules.early&&daily.shortStart&&right<4);
     return {earned:right>=4||early,early,right,seen,need:Math.max(0,4-right)};
@@ -174,7 +174,8 @@ function attemptDeal(price, button) {
 function renderAttemptExit() {
     const button = document.getElementById('earnAttemptBtn');
     const next = attemptNext(), balance = coinsGet();
-    const sale=next.sale,home=!next.afford;
+    const sale=next.sale,lesson=sale&&!next.afford&&!!pfGet()?.tutorialPending;
+    const home=!next.afford&&!lesson;
     const coin = '<i class="fa-solid fa-coins" aria-hidden="true"></i>';
     const caption = sale ? 'Попытка со скидкой' : 'Попытка в лавке';
     const cost = next.soldOut ? '<b class="sold">Раскуплено</b>' :
@@ -192,9 +193,9 @@ function renderAttemptExit() {
         'До покупки не хватает <b class="missing-coins">'+missing+'&nbsp;'+ruPlural(missing,['монеты','монет','монет'])+'</b>.';
     const spinAdvice=rouletteSpins?'В рулетке можно выиграть попытку.':'В золотой рулетке можно выиграть монеты.';
     document.getElementById('attemptAdvice').innerHTML=advice+(canSpin&&home?'<br>'+spinAdvice:'');
-    button.dataset.action=home?'home':'shop';
-    button.querySelector('i').className='fa-solid '+(home?'fa-house':'fa-store');
-    button.querySelector('span').textContent=home?'В главное меню':'В лавку за попыткой';
+    button.dataset.action=lesson?'lesson':home?'home':'shop';
+    button.querySelector('i').className='fa-solid '+(lesson?'fa-graduation-cap':home?'fa-house':'fa-store');
+    button.querySelector('span').textContent=lesson?'Обучение · +'+PF_XP.tutorialCoins+' монет':home?'В главное меню':'В лавку за попыткой';
     button.classList.toggle('hidden',home&&canSpin);
     const spin=document.getElementById('gameOverSpinBtn');
     spin.classList.toggle('btn-bubo',home&&canSpin);
@@ -222,7 +223,7 @@ function renderAttemptExit() {
 :is(#shWin,#qzWin) .sh-cg{font-size:17px;line-height:1;background:linear-gradient(160deg,#FFF3B0 0%,#FFC53D 45%,#E08A00 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 4px rgba(255,197,61,.55))}
 #shWin .sh-buy .sh-cg{font-size:13px;background:linear-gradient(160deg,#7C4A00,#4A2600);-webkit-background-clip:text;background-clip:text;filter:none}
 #shWin .sh-buy.no .sh-cg{background:none;color:rgba(255,255,255,.5)}
-:is(#shWin,#qzWin) .sh-coins.bump{animation:shBump .5s ease}
+#qzWin .sh-coins.bump{animation:shBump .5s ease}
 @keyframes shBump{40%{transform:scale(1.12)}}
 .sh-coin{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:8.5px;color:#7C4A00;background:radial-gradient(circle at 35% 30%,#FFF3B0,#FFC53D 55%,#E08A00);box-shadow:0 0 8px rgba(255,197,61,.6),inset 0 -1.5px 0 rgba(0,0,0,.2);flex:0 0 auto}
 #shWin .sh-x{position:absolute;top:10px;right:10px;z-index:2;width:32px;height:32px;border-radius:11px;display:flex;align-items:center;justify-content:center;color:rgba(233,213,255,.8);background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);font-size:14px;cursor:pointer}
@@ -244,14 +245,19 @@ function renderAttemptExit() {
 #shWin .sh-title b{display:block;font-weight:900;font-size:29px;letter-spacing:.02em;line-height:1;background:linear-gradient(90deg,#FFD66B,#FFF3B0 45%,#5EEAD4);-webkit-background-clip:text;background-clip:text;color:transparent}
 #shWin .sh-it .sh-summary{align-content:start;margin-bottom:auto}
 #shWin #shGrid .sh-it .sh-info{right:3px;top:3px}
-#shWin #shScroll{--ru-offset:-2px}
+/* Монеты и выход находятся на самом окне. При прокрутке между ними остаётся название. */
+#shScroll{isolation:isolate}
+#shopModal:not(.fitting) #shScroll{--ru-offset:40px;scroll-padding-top:112px}
+#shopModal:not(.fitting) .sh-title{display:contents}
+#shopModal:not(.fitting) .sh-heading{position:sticky;top:-2px;z-index:7;margin-top:-4px;flex:none}
+#shScroll.compact .sh-heading::before{content:"";position:absolute;inset:-20px -17px -14px;z-index:-1;background:linear-gradient(#1d0936 calc(100% - 8px),transparent);opacity:calc(1 - var(--arrival,1));pointer-events:none}
 #shWin #shScroll>.ru-nav.pinned::before{inset:-22px -18px -26px;background:linear-gradient(#1d0936 calc(100% - 24px),#1d0936cc calc(100% - 17px),transparent)}
 #shWin #shGrid .sh-total{font:inherit;opacity:.58}
 #shWin #shGrid .sh-ds{display:grid;gap:5px}
 #shWin #shGrid .sh-it .sh-buy:has(.sh-sale){gap:clamp(4px,1.4vw,7px);font-size:clamp(13px,3.7vw,15px);white-space:nowrap;letter-spacing:0;padding-inline:0}
 #shWin .sh-sale{padding:4px clamp(4px,1.5vw,7px);border-radius:6px;color:white;background:linear-gradient(115deg,#ff4b78,#f44527);box-shadow:0 2px 6px #fb354b4a,inset 0 1px #ffffff42;font:900 clamp(11px,3.1vw,13px)/1 Onest,sans-serif}
 #shWin .sh-buy s{font:800 clamp(11px,3.1vw,13px) Onest,sans-serif;opacity:.76}
-#shopModal #shWin .sh-title .sh-arrival{box-sizing:border-box;display:flex;align-items:center;gap:8px;margin:12px 0 0;width:100%;padding:8px 12.25px 8px 13px;border:1px solid #ffc96a42;border-radius:12px;background:linear-gradient(100deg,#ffc04a0c,#ffb8451a);font-weight:700;color:#fff0d6;white-space:nowrap}
+#shopModal #shWin .sh-title .sh-arrival{box-sizing:border-box;display:flex;align-items:center;flex:none;gap:8px;margin:0;opacity:var(--arrival,1);width:100%;padding:8px 12.25px 8px 13px;border:1px solid #ffc96a42;border-radius:12px;background:linear-gradient(100deg,#ffc04a0c,#ffb8451a);font-weight:700;color:#fff0d6;white-space:nowrap}
 #shWin .sh-arrival i{font-size:14px;color:#ffbe52}
 #shWin .sh-arrival .sh-caption{transform:translateY(-.5px)}
 #shWin .sh-arrival time{margin-left:auto;display:flex;align-items:center;gap:2px;font-size:17px;color:#ffbf54;font-weight:900;line-height:1.15}
@@ -302,6 +308,12 @@ function renderAttemptExit() {
 #shWin #shGrid .sh-buy .sh-cg{font-size:1em;line-height:1}
 #shWin #shGrid .sh-buy .sh-price{font:inherit;font-weight:900!important;line-height:1;display:block;transform:translateY(.045em)}
 #shWin #shGrid .sh-buy:has(.sh-price){font-size:14px}
+#shWin #shGrid .sh-buy.sure .sh-confirm{font:inherit!important}
+#shWin #shGrid .sh-buy.sure :is(.sh-price,.sh-confirm){text-box:trim-both cap alphabetic;line-height:1;transform:none}
+#shWin #shGrid .sh-buy.sure .sh-cg{translate:0 .4px}
+@supports (-webkit-nbsp-mode:space){
+    #shWin #shGrid .sh-buy.sure .sh-cg{translate:none}
+}
 #shScroll>*{flex-shrink:0}
 #shWin .sh-earn.gone{display:none}
 #shWin .sh-earn b{color:#ff9f31;font-weight:850}
@@ -311,22 +323,30 @@ function renderAttemptExit() {
  background:linear-gradient(180deg,color-mix(in srgb,var(--c) 14%,transparent),rgba(20,3,38,.65) 70%);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
 #shWin .sh-ic{
     position:relative;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;
-    font-size:19px;color:#fff;
+    font-size:19px;color:#fff;isolation:isolate;
+}
+#shWin .sh-ic::before{
+    content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;
     background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--c) 78%,#fff),color-mix(in srgb,var(--c) 82%,#000) 62%,color-mix(in srgb,var(--c) 55%,#000));
     box-shadow:0 0 10px color-mix(in srgb,var(--c) 47%,transparent);
 }
 #shWin .sh-ic>i{color:white;line-height:1}
 #shWin .sh-buy{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border-radius:11px;font-weight:900;font-size:12.5px;cursor:pointer;
- color:#4A2600;background:linear-gradient(180deg,#FFD66B,#FFB020);border:1px solid rgba(255,240,190,.8);box-shadow:0 0 10px rgba(255,197,61,.35);transition:transform .12s}
+ color:#4A2600;background:linear-gradient(180deg,#FFD66B,#FFB020);border:1px solid rgba(255,240,190,.8);box-shadow:0 0 10px rgba(255,197,61,.35);transition:filter .12s}
 #shWin .sh-buy .sh-coin{width:16px;height:16px;font-size:7.5px}
-#shWin .sh-buy:active{transform:scale(.94)}
+#shWin .sh-buy:active{filter:brightness(.92)}
 #shWin .sh-buy.sure{background:linear-gradient(180deg,#4ADE80,#16A34A);color:#fff;border-color:#BBF7D0;box-shadow:0 0 12px rgba(34,197,94,.55)}
 #shWin .sh-buy.no{cursor:default;font-size:10.5px;color:rgba(255,255,255,.6);background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.15);box-shadow:none}
 #shWin .sh-buy.active-help{color:#a0f4ce;border-color:#50d49f5c;background:#12554761}
 #shWin .sh-buy.no .sh-coin{filter:grayscale(1);opacity:.6}
 #shWin .sh-buy.own{cursor:default;color:#BBF7D0;background:rgba(34,197,94,.15);border-color:rgba(34,197,94,.5);box-shadow:none;font-size:10.5px}
-#shWin .sh-it.bought{animation:shBought .7s ease}
-@keyframes shBought{30%{transform:scale(1.07);box-shadow:0 0 22px var(--c)}}
+/* Цена и рамка стоят на месте во время подтверждения. */
+@media(prefers-reduced-motion:no-preference){
+ #shWin .sh-it.bought{animation:shBought .7s ease}
+ #shWin .sh-coins.bump{animation:shPaid .5s ease}
+}
+@keyframes shBought{35%{box-shadow:0 0 16px color-mix(in srgb,var(--c) 55%,transparent)}}
+@keyframes shPaid{40%{filter:brightness(1.4)}}
 #shWin .sh-earn{flex:none;margin-inline:16px;position:relative;display:flex;align-items:center;gap:10px;padding:10px 10px 10px 12px;border-radius:14px;background:rgba(20,3,38,.6);border:1px solid rgba(56,189,248,.35)}
 #shWin .sh-earn>i{color:#38BDF8;font-size:18px;flex:0 0 22px;text-align:center}
 #shWin .sh-earn span{flex:1;min-width:0;font-weight:650;font-size:clamp(10.5px,3.2vw,12px);line-height:1.3;color:#DDD6FE}
@@ -334,10 +354,61 @@ function renderAttemptExit() {
 #shWin .sh-foot{flex:none;padding-inline:16px}
 #shWin .sh-back{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 10px;border-radius:16px;font-weight:900;font-size:12px;letter-spacing:.06em;color:#fff;cursor:pointer;background:rgba(45,14,82,.9);border:1px solid rgba(168,85,247,.5)}
 #shWin .sh-back i{color:#FE7600}
-#shWin .sh-toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);padding:6px 8px;border-radius:12px;font:800 11px/14px Onest,sans-serif;white-space:nowrap;background:rgba(22,101,52,.95);border:1px solid #4ADE80;box-shadow:0 0 18px rgba(34,197,94,.5);pointer-events:none;animation:shToast 1.8s ease forwards;z-index:3}
+/* Круг товара и «Куплено!» имеют общий центр. Надпись не участвует в раскладке. */
+#shWin .sh-toast{
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);pointer-events:none;
+    display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;z-index:1;
+    width:86px;height:32px;--reach:27px;font:800 11px/14px Onest,sans-serif
+}
+#shWin .sh-toast:has(small){height:42px}
+#shWin .sh-toast.applied{width:102px;--reach:34px}
+#shWin .sh-toast::before{
+    content:"";position:absolute;z-index:-1;box-sizing:border-box;width:100%;height:100%;
+    border-radius:12px;background:#166534;border:1px solid #4ade80;box-shadow:0 0 16px #22c55e61
+}
+#shWin .sh-toast i{font-size:12px;translate:.5px 1px}
+#shWin .sh-toast strong{font:inherit;translate:.5px -1px}
 #shWin .sh-toast small{display:block;color:#ceffdf;font:600 10.5px/14px Onest,sans-serif}
-#shWin .sh-ic:has(.sh-toast){background:transparent;box-shadow:none}
-#shWin .sh-ic:has(.sh-toast)>i{visibility:hidden}
+#shWin .sh-ic:has(.sh-toast)::before,#shWin .sh-ic:has(.sh-toast)>i{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+ #shWin .sh-ic:has(.sh-toast)::before{animation:shTint 1.9s linear both}
+ #shWin .sh-ic:has(.sh-toast)>i{animation:shReturn 1.9s ease-in-out both}
+ #shWin .sh-toast::before{animation:shShape 1.9s cubic-bezier(.36,.03,.24,1) both}
+ #shWin .sh-toast i{animation:shTick 1.9s ease-in-out both}
+ #shWin .sh-toast strong{animation:shText 1.9s ease both}
+}
+@keyframes shTint{0%,4%,96%,100%{opacity:1}8%,91%{opacity:0}}
+@keyframes shReturn{0%,1%,98%,100%{opacity:1;transform:none}6%,92%{opacity:0;transform:scale(.72)}}
+@keyframes shShape{
+ 0%,100%{width:42px;height:42px;opacity:0;border-radius:21px}
+ 6%,92%{width:42px;height:42px;opacity:1;border-radius:21px}
+ 18%,79%{width:100%;height:100%;opacity:1;border-radius:12px}
+}
+@keyframes shTick{
+ 0%,1%,98%,100%{opacity:0;transform:translateX(var(--reach)) scale(.65)}
+ 6%,92%{opacity:1;transform:translateX(var(--reach)) scale(1.25)}
+ 15%,83%{opacity:1;transform:none}
+}
+@keyframes shText{0%,12%,85%,100%{opacity:0}18%,79%{opacity:1}}
+/* У попытки подтверждение остаётся в круге товара. */
+#shWin [data-it=a1] .sh-toast{width:42px;height:42px}
+#shWin [data-it=a1] .sh-toast::before{
+    animation:none;border-radius:50%;background:radial-gradient(circle at 35% 20%,#126445,#073c30 85%);
+    border:1.6px solid #4ade92;box-shadow:0 0 12px #22c55e51,inset 0 0 9px #26cc732f
+}
+#shWin [data-it=a1] .sh-toast strong{animation:none;position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#shWin [data-it=a1] .sh-toast i{translate:0 .4px;color:#62ffa6;font-size:21px}
+@media(prefers-reduced-motion:no-preference){
+    #shWin [data-it=a1] .sh-ic:has(.sh-toast)::before{animation:shIconHide 1.9s ease-in-out both}
+    #shWin [data-it=a1] .sh-ic:has(.sh-toast)>i{animation:shArrowHide 1.9s ease-in-out both}
+    #shWin [data-it=a1] .sh-toast{animation:shRoundIn 1.9s ease-in-out both}
+    #shWin [data-it=a1] .sh-toast i{animation:shTickIn 1.9s ease-in-out both}
+}
+@keyframes shIconHide{0%,100%{opacity:1;scale:1}10%,89%{opacity:0;scale:.76}}
+@keyframes shArrowHide{0%,100%{opacity:1;scale:1}5%,95%{opacity:0;scale:.63}}
+@keyframes shRoundIn{0%,100%{opacity:0;scale:.86}9%,91%{opacity:1;scale:1}}
+@keyframes shTickIn{0%,5%,95%,100%{scale:.68;opacity:0}12%{scale:1.1;opacity:1}18%,88%{scale:1;opacity:1}}
+/* Используется в профиле. */
 @keyframes shToast{0%{opacity:0;transform:translate(-50%,calc(-50% + 5px))}15%{opacity:1;transform:translate(-50%,-50%)}80%{opacity:1}100%{opacity:0;transform:translate(-50%,calc(-50% - 5px))}}
 `;
         document.head.appendChild(st);
@@ -382,12 +453,12 @@ function showShopInfo(key) {
     extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
     if (it.inv) extra += ` В запасе ${invCount(key)}.`;
     if (beginnerShop() && key==='life') extra += ' До конца 3-го уровня первое сердце каждый день стоит 30 монет.';
-    if (beginnerShop() && key==='a1' && !stock.attemptUsed) {
+    if (key==='a1' && !stock.attemptUsed) {
         const deal=attemptDiscount(stock);
         if(deal?.earned){
             offer=deal.early?'За первые две попытки тебе выпало меньше четырёх вопросов.':'У тебя уже есть четыре верных ответа за день.';
             offer+=' До полуночи можно купить одну попытку за '+attemptCostText(FIRST_ATTEMPT_PRICE)+'. Скидка разовая.';
-        }else if(shopLeft(key,stock)&&!pfTodayXp().wins){
+        }else if(beginnerShop()&&shopLeft(key,stock)&&!pfTodayXp().wins){
             offer='До конца 3-го уровня есть разовая скидка. Если за день нет побед и попытки кончились, 4 верных ответа за день снижают цену до '+attemptCostText(FIRST_ATTEMPT_PRICE)+'.';
             if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
         }
@@ -439,23 +510,35 @@ function shopBuild() {
     const host = document.getElementById('gameContainer') || document.body;
     shRoot = document.createElement('div'); shRoot.id = 'shopModal'; shRoot.className = 'hidden';
     const tw = [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="sh-tw" style="left:calc(${50 + x * 100 / 106}% - ${s / 2}px);top:calc(${50 + y * 100 / 106}% - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
-    shRoot.innerHTML = `<div id="shWin"><div id="shScroll">
-        <div class="sh-top">${coinBadge("shCoins")}
-            <div class="sh-emb"><div class="sh-glow"></div><div class="sh-ring"></div><div class="sh-core"><i class="fa-solid fa-store"></i></div>${tw}</div></div>
+    shRoot.innerHTML = `<div id="shWin">
+        ${coinBadge("shCoins")}
         <button type="button" class="sh-x" data-sh="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-        <div class="sh-title"><b>ЛАВКА</b><span>Помощь в полёте и образы для совы</span></div>
+        <div id="shScroll">
+        <div class="sh-top">
+            <div class="sh-emb"><div class="sh-glow"></div><div class="sh-ring"></div><div class="sh-core"><i class="fa-solid fa-store"></i></div>${tw}</div></div>
+        <div class="sh-title"><div class="sh-heading"><b>ЛАВКА</b></div><span>Помощь в полёте и образы для совы</span></div>
         <div class="ru-nav"><div id="shTabs" class="sh-tabs ru-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" class="ru-tab" style="--c:${group.color}" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div></div>
         <div class="sh-grid" id="shGrid"></div>
         </div>
-        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Собирай <b>монеты</b> в&nbsp;небе и&nbsp;отвечай на&nbsp;вопросы.</span><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Собирай <b>монеты</b> в&nbsp;небе и&nbsp;отвечай на&nbsp;вопросы, чтобы накопить на&nbsp;товары.</span><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
         <div class="sh-foot">
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;
     host.appendChild(shRoot);
     const scroll=shRoot.querySelector('#shScroll');
-    const syncFade=()=>scroll.classList.toggle('more',scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight>1);
+    const emblem=scroll.querySelector('.sh-top');
+    const syncFade=()=>{
+        const y=scroll.scrollTop,more=scroll.scrollHeight-y-scroll.clientHeight>1;
+        const offset=y-emblem.offsetHeight;
+        const compact=offset>=8;
+        // Строка завоза гаснет до пересечения с закреплённым заголовком.
+        if(compact) scroll.style.setProperty('--arrival',Math.max(0,(24-offset)/16));
+        else scroll.style.removeProperty('--arrival');
+        scroll.classList.toggle('more',more);
+        scroll.classList.toggle('compact',compact);
+    };
     scroll.addEventListener('scroll',syncFade,{passive:true});
-    const layout=new ResizeObserver(syncFade);
+    const layout=new ResizeObserver(()=>{syncFade();syncPinnedTabs(scroll)});
     for(const node of [scroll,...scroll.children]) layout.observe(node);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => shRoot.addEventListener(ev, (e) => e.stopPropagation()));
     shRoot.addEventListener('click', (e) => {
@@ -466,9 +549,11 @@ function shopBuild() {
         if (tab) {
             clearTimeout(shSureT);
             shSure = null;
+            const changed=shGroup!==Number(tab.dataset.group);
             shGroup = Number(tab.dataset.group);
             resetFitting();
             shopRender();
+            if(changed) shopScrollHome();
             return;
         }
         const choice = e.target.closest('[data-fit]');
@@ -563,7 +648,7 @@ function shopRender() {
         if (why === 'own') btn = `<div class="sh-buy own"><i class="fa-solid fa-check"></i>Ждёт полёта</div>`;
         else if (why) btn = `<div class="sh-buy no${it.help && why==='Активно'?' active-help':''}">${why}</div>`;
         else if (c < price) btn = `<div class="sh-buy no">${cost}</div>`;
-        else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}">КУПИТЬ?${key==='a1'?cost:''}</button>`;
+        else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}"><span class="sh-confirm">КУПИТЬ?</span>${key==='a1'?cost:''}</button>`;
         else btn = `<button type="button" class="sh-buy" data-sh="${it.key}">${cost}</button>`;
         if (key==='breath' && !price && !why)
             btn='<button class="sh-buy" data-sh="breath">'+(shSure===key?'ПРИМЕНИТЬ?':'ИЗ ЗАПАСА')+'</button>';
@@ -631,22 +716,30 @@ function shopTap(key, button) {
     const icon = tile?.querySelector('.sh-ic');
     if (icon) {
         const t = document.createElement('span');
-        t.className = 'sh-toast';
+        t.className = price ? 'sh-toast' : 'sh-toast applied';
         t.setAttribute('role', 'status');
         const count = it.inv ? invCount(key) : null;
-        t.innerHTML = `<i class="fa-solid fa-check" aria-hidden="true"></i> ${price?'Куплено!':'Применено!'}`;
-        if (count !== null) t.innerHTML += `<small>В запасе ${count}</small>`;
+        t.innerHTML = '<i class="fa-solid fa-check" aria-hidden="true"></i><strong>' +
+            (price?'Куплено!':'Применено!') + (count===null?'':'<small>В запасе '+count+'</small>') + '</strong>';
         icon.appendChild(t);
         setTimeout(() => t.remove(), 1900);
     }
+}
+// В скрытом окне WebKit может проигнорировать сброс и открыть лавку в конце списка.
+function shopScrollHome(){
+    const scroll=shRoot.querySelector('#shScroll');
+    scroll.scrollTop=0;
+    scroll.classList.remove('compact');
+    scroll.style.removeProperty('--arrival');
+    syncPinnedTabs(scroll);
 }
 function openShop(e, group = 0) {
     if (e) e.stopPropagation();
     try { AudioFX.resume(); } catch (er) {}
     shopBuild(); clearTimeout(shSureT); shGroup = group; shSure = null; resetFitting(); shopRender();
-    try { const w = document.getElementById('shScroll'); if (w) w.scrollTop = 0; } catch (er) {}
     shRoot.classList.remove('hidden');
     shopFit();
+    shopScrollHome();
     try { AudioFX.setMode('shop', { fade: true }); } catch (er) {}
 }
 function closeShop(e) {
@@ -668,12 +761,13 @@ function shopSyncBtn() {
 }
 (function () {
     const b = document.getElementById('openShopBtn'); if (b) b.addEventListener('click', openShop);
-    const g = document.getElementById('earnAttemptBtn');   // Возврат в меню или переход в лавку по текущему балансу.
+    const g = document.getElementById('earnAttemptBtn');
     if (g) g.addEventListener('click', (e) => {
         e.stopPropagation();
         const action=g.dataset.action;
         returnToHome();
-        if(action!=='home') openAttemptNext();
+        if(action==='lesson') BuboTutorial.resumeSkipped();
+        else if(action!=='home') openAttemptNext();
     });
     shopSyncBtn();
 })();

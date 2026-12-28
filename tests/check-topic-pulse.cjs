@@ -1,0 +1,47 @@
+// Одноразовый профиль после пропуска урока. Бонус из кубика прилетает во время подсказки.
+module.exports=async function checkTopicPulse(page){
+    const reduced=await page.evaluate(()=>goalMotion.matches);
+    try{
+        await page.emulateMedia({reducedMotion:'no-preference'});
+        await page.evaluate(async()=>{
+            const check=(v,why)=>{if(!v)throw Error(why)};
+            check(!gameActive&&pfGet()?.tutorialSkipped&&!FlightAttempts.occupied().length,'Нужен новый профиль');
+            route.unlocked=5;
+            chooseCity(4,false,'hp');
+            startOrResumeFlight(selectedTopic());
+            handleTap({keyboard:true});
+            const icon=document.getElementById('flightTopicIcon'),ring=icon.parentElement;
+            const centered=()=>{
+                const r=ring.getBoundingClientRect(),i=icon.getBoundingClientRect();
+                check(i.width&&getComputedStyle(icon).display==='grid','Нарушена центровка шляпы');
+                check(Math.abs(r.left+r.right-i.left-i.right)<1&&Math.abs(r.top+r.bottom-i.top-i.bottom)<1,'Сдвиг в кольце');
+            };
+            centered();
+            const bonus=applySecretChange(1);
+            spawnFlyingArrivalFX(owl.x,owl.y,bonus.target,bonus.label,bonus.color,bonus.icon);
+            showHazardHint({key:'monkey',x:width*.74,y:height*.32});
+            check(flightHeld&&!ring.getAnimations().length,'Пульсация до прилёта');
+            const deadline=performance.now()+3000;
+            while(!ring.getAnimations().length&&performance.now()<deadline)await new Promise(r=>setTimeout(r,16));
+            centered();
+            const pulse=ring.getAnimations()[0];
+            check(pulse,'Нет пульсации при прилёте');
+            await pulse.finished;
+            centered();
+            holdFlight(false);
+            FlightRing.launch(owl.x,owl.y,collected.points.peak);
+            FlightRing.tick(28);
+            check(!ring.getAnimations().length,'Кольцо вспыхнуло раньше прилёта');
+            FlightRing.tick(1);
+            check(ring.getAnimations().length,'Нет вспышки при обычном подборе');
+            holdFlight(true);
+            centered();
+        });
+        await page.emulateMedia({reducedMotion:'reduce'});
+        await page.waitForFunction(()=>goalMotion.matches&&!document.querySelector('#flightTopic .topic-ring').getAnimations().length);
+        await page.evaluate(()=>{
+            triggerBadgeAnimation('question');
+            if(document.querySelector('#flightTopic .topic-ring').getAnimations().length)throw Error('Анимация при reduced motion');
+        });
+    }finally{await page.emulateMedia({reducedMotion:reduced?'reduce':'no-preference'})}
+};

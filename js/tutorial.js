@@ -41,7 +41,7 @@
     function openLesson(e) {
         if (flightFrame) return;
         AudioFX.resume();
-        opener = e.currentTarget;
+        opener = e?.currentTarget || document.getElementById('menuTutorialBtn');
         setLoading(opener, true);
         container.inert = true;
         rulesPanel.inert = true;
@@ -158,6 +158,9 @@
                             return true;
                         })) return false;
                         if (initial) {
+                            // Опыт урока может перевести на 4-й уровень. Сохраняем
+                            // только уже заработанную сегодня цену на попытку.
+                            if(attemptDiscount()?.earned)pfTodayXp().lessonDeal=true;
                             coinsAdd(PF_XP.tutorialCoins);
                             pfXpAdd(PF_XP.tutorial);
                             reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins, key: MapKeys.learn() };
@@ -219,6 +222,9 @@
         showFlightGoals('menu');
     });
     window.BuboTutorial = {
+        resumeSkipped() {
+            if (pfGet()?.tutorialPending && !gameActive) openLesson();
+        },
         get musicActive() { return flightFrame?.classList.contains('ready') === true; },
         back() {
             if (!flightFrame) return false;

@@ -43,17 +43,20 @@
 .fq-timer b{width:36px;height:36px;border-radius:50%;background:#1d0d34;font-variant-numeric:tabular-nums}
 .fq-outcome{color:var(--status);background:color-mix(in srgb,var(--status) 15%,#16072b);font-size:21px}
 .fq-target{font-size:13px;font-weight:800;justify-content:center;color:#ffdc81}
-.fq-target>span{font:inherit}
+.fq-target>span{font:inherit;translate:0 -1px}
+.fq-target>.fa-check,.fq-target>.fa-check+span{translate:0 -.5px}
 .fq-missed{flex:none;text-align:center}
 .fq-missed p{margin:4px 0 0;font:650 13px/1.32 Onest,sans-serif;color:#efe9ff;text-wrap-style:pretty}
 .fq-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#8956a9 transparent}
-.fq-body{background:linear-gradient(155deg,color-mix(in srgb,var(--ink) 9%,#14162e),color-mix(in srgb,var(--ink) 4%,#17132f));border:1px solid color-mix(in srgb,var(--ink) 43%,#201535);border-radius:19px;padding:14px 12px;display:grid;gap:12px}
+.fq-body{background:linear-gradient(155deg,color-mix(in srgb,var(--ink) 9%,#14162e),color-mix(in srgb,var(--ink) 4%,#17132f));border:1px solid color-mix(in srgb,var(--ink) 43%,#201535);border-radius:19px;padding:12px;display:grid;gap:12px}
 .fq-body h2{color:#fff;font:850 17px/1.29 Onest,sans-serif;letter-spacing:-.28px;margin:0;text-wrap-style:pretty;overflow-wrap:anywhere}
 .fq-value{font-size:12px;color:var(--soft);gap:5px}
 .fq-value b,.fq-value i,.fq-result span i{color:#ffdc6b}
 .fq-value i{font-size:14px}
-.fq-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
-.fq-option{border-radius:12px;padding:9px 7px;min-height:44px;gap:7px;line-height:1.2;font-size:14px;text-align:left;background:#110d27df;border:1px solid color-mix(in srgb,var(--key) 43%,transparent);color:white;opacity:1;box-sizing:border-box;font-weight:700}
+.fq-options{--space:9px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space)}
+.fq-option{position:relative;border-radius:12px;padding:7px;gap:7px;line-height:1.2;font-size:14px;text-align:left;background:#110d27df;border:1px solid color-mix(in srgb,var(--key) 43%,transparent);color:white;opacity:1;box-sizing:border-box;font-weight:700}
+/* Половина зазора сверху и снизу остаётся доступной для касания. */
+.fq-option::after{content:"";position:absolute;inset:calc(-.5px - var(--space)/2) 0}
 .fq-option b{width:21px;height:21px;border-radius:50%;background:var(--key);font-size:12px;text-shadow:0 1px 2px #1f062870}
 .fq-option span{overflow-wrap:anywhere}
 .fq-option.hit{--key:#19c476!important}.fq-option.miss{--key:#ff475d!important}
@@ -72,7 +75,7 @@
 .fq-key:not(:disabled):active,.fq-option:not(:disabled):active{transform:scale(.94)}
 #fqLayer[data-layout=rows] .fq-keys{display:none}
 #fqLayer[data-layout=rows] .fq-options{grid-template-columns:1fr}
-#fqLayer[data-layout=rows] .fq-option{min-height:48px;padding-inline:12px;font-size:15px;gap:10px}
+#fqLayer[data-layout=rows] .fq-option{padding:9px;font-size:15px;gap:10px}
 #fqLayer[data-layout=rows] .fq-option b{width:25px;height:25px;font-size:14px}
 .fq-photo{position:relative;border-radius:11px;height:clamp(94px,20dvh,183px);background:#100728;overflow:hidden;border:none;padding:0}
 .fq-photo img,.fq-zoom img{width:100%;height:100%;object-fit:contain}
@@ -169,10 +172,10 @@
     .fq-panel{padding:12px;gap:11px;border-radius:21px}
     .fq-panel header{gap:9px}
     .fq-title strong{font-size:16px}.fq-title small{font-size:11px}
-    .fq-body{gap:10px;padding:11px 9px}
+    .fq-body{gap:10px;padding:9px}
     .fq-body h2{font-size:16px}
-    .fq-options{gap:7px}
-    .fq-option{font-size:13px;gap:5px;padding:8px 6px}
+    .fq-options{--space:7px}
+    .fq-option{font-size:13px;gap:5px;padding:6px}
     .fq-option b{width:19px;height:19px}
     .fq-keys{margin-top:9px}
     .fq-key{width:46px;height:46px;font-size:18px}
@@ -193,11 +196,10 @@
 .fq-option b{padding-top:1px}
 .fq-panel.trim .fq-keys{display:none}
 .fq-panel.trim .fq-photo{height:clamp(82px,15dvh,136px)}
-#fqLayer .fq-panel.trim .fq-option{min-height:44px;padding-block:7px}
 .fq-panel.trim .fq-feedback{padding:10px 12px}
 .fq-panel.trim{gap:10px}
 .fq-panel.short .fq-body{gap:8px;padding:10px}
-.fq-panel.short .fq-options{gap:6px}
+.fq-panel.short .fq-options{--space:6px}
 .fq-panel.short .fq-feedback{margin-top:8px}
 
 /* На время вопроса сразу скрываем и остаток анимации плашки. */
@@ -261,8 +263,8 @@
 .fq-outcome i{text-shadow:0 1px 3px #10051f4d}
 .fq-outcome:not(.wrong) i{translate:0 .5px}
 #fqLayer .fq-feedback p{color:#f8f2ff;line-height:1.4;text-wrap-style:pretty}
-.fq-result:has(.fq-pay){justify-content:center;white-space:nowrap}
-.fq-pay{display:flex;align-items:center;gap:1.25em;margin-left:.75em}
+.fq-result:has(.fq-pay){white-space:nowrap}
+.fq-pay{display:flex;align-items:center;gap:1.25em;margin-left:auto}
 .fq-win-amount{
     display:flex;flex-direction:row-reverse;align-items:center;gap:.34em;
     line-height:1;color:#ffdc69

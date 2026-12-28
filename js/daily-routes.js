@@ -151,5 +151,18 @@ const DailyRoutes=(()=>{
         }
         return Array.from(result.values());
     }
-    return {available,next,coinRound};
+    // Ноль свободных вопросов недостаточен. Даже уже показанная карточка
+    // остаётся доступной своему полёту, пока в журнале нет результата.
+    function canReplace(t){
+        if(blocked()||!qzBankReady||QUIZ_QUESTIONS.length!==QZ_TOTAL||
+            !QUIZ_QUESTIONS.every(q=>route.journal[q.id]?.result))return false;
+        // «Победа с умом» ещё возможна после паузы и после потери попытки.
+        if(t.n==='N12'&&Object.entries(route.pairs).some(([id,f])=>{
+            const s=f.quiz,r=t.runs?.[id];
+            return s?.uid&&!s.practice&&!s.complete&&r?.uid===s.uid&&r.answers>=5;
+        }))return false;
+        const rows=available();
+        return rows.some(r=>r.left>0&&(r.held||r.canContinue))||next(rows).some(r=>r.left>0);
+    }
+    return {available,next,coinRound,canReplace};
 })();

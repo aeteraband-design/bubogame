@@ -152,11 +152,11 @@ const FlightCard=(()=>{
             const need=s.blitz.target-s.blitzRight;
             const left=SkyFlight.blitzLeft(s);
             let info;
-            if(need<=0)info='Условие Блица выполнено';
+            if(need<=0)info='Блиц зачтён · '+s.blitzRight+' '+ruPlural(s.blitzRight,['верный ответ','верных ответа','верных ответов']);
             else if(need>left)info=ev.sample?'Урок засчитан и с ошибкой':s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
-            else if(need===left)info=need===1?'Нужен ещё 1 верный ответ':'Дальше без ошибок · '+need+' из '+need;
-            else info='Нужно '+s.blitz.target+' из '+s.blitz.size+' · можно ошибиться';
-            blurb='<div class="fq-target">'+icon('star')+'<span>'+txt(info)+'</span></div>';
+            else if(need===left)info=need===1?'Нужен ещё 1 верный ответ':'Верно '+s.blitzRight+' · ещё '+need+' без ошибок';
+            else info='Верно '+s.blitzRight+' · нужно '+s.blitz.target;
+            blurb='<div class="fq-target">'+icon(need<=0?'check':'star')+'<span>'+txt(info)+'</span></div>';
             if(left>0&&need>s.blitz.size-s.blitzAsked&&!ev.sample&&!s.practice){
                 blurb='<div class="fq-missed">'+blurb+'<p>'+txt('Получай монеты и опыт за верные ответы.')+'</p></div>';
             }

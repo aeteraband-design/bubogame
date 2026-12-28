@@ -66,7 +66,8 @@ function syncSectionTabs(list, smooth = false) {
 
 function syncPinnedTabs(panel) {
     const style = getComputedStyle(panel);
-    const zoom = parseFloat(style.zoom) || 1;
+    // В лавке масштаб задан родителю прокрутки. Границы viewport уже учитывают его.
+    const zoom = panel.currentCSSZoom || (panel.offsetWidth && panel.getBoundingClientRect().width / panel.offsetWidth) || 1;
     const top = panel.getBoundingClientRect().top + (panel.clientTop + parseFloat(style.paddingTop)) * zoom;
     panel.querySelectorAll('.ru-nav').forEach(nav => {
         const limit = parseFloat(getComputedStyle(nav).top);

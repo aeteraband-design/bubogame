@@ -42,7 +42,9 @@
 .gallery .tile{position:relative;display:grid;justify-items:center;align-content:center;overflow:hidden;border-radius:5.2cqw;isolation:isolate;border:1px solid color-mix(in srgb,var(--t) 58%,transparent);background:radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--t) 37%,#1d1036),transparent 68%),linear-gradient(160deg,color-mix(in srgb,var(--t) 16%,#10092b),#0b071c);color:white;padding:3.4cqw 0 3.8cqw;gap:2.4cqw;box-shadow:inset 0 1px 0 #ffffff17}
 .gallery .tile .toy{height:44cqw;aspect-ratio:1;position:relative;display:grid;place-items:center}
 .gallery .tile .toy:before{content:'';position:absolute;left:50%;top:94.42%;translate:-50% -50%;width:74%;height:11%;background:radial-gradient(closest-side,#08031dee 54%,transparent)}
-.gallery .tile:is([data-id=art],[data-id=history],[data-id=russian],[data-id=lit]) .toy:before{top:95.42%;height:8.1%}
+/* В этих двух рисунках низ подиума на 1,5% выше. */
+.gallery .tile:is([data-id=history],[data-id=internet]) .toy:before{top:92.95%}
+.gallery .tile img:not([src]){visibility:hidden}
 .gallery .tile img{height:100%;width:100%;position:absolute;filter:drop-shadow(0 0 6px color-mix(in srgb,var(--t) 22%,transparent))}
 .gallery .tile b{font:850 4.25cqw/1.26 Onest;letter-spacing:-.025em;color:color-mix(in srgb,var(--t) 30%,white)}
 .gallery .sum i{color:#ffd37c}.gallery .sum b{color:white}

@@ -63,6 +63,7 @@ async function qzAssemble(){
     await qzLoadSource(sources.find(src=>src.startsWith('js/quiz-bank-build.js')));
     if(QUIZ_QUESTIONS.length!==QZ_TOTAL)throw Error('Не удалось собрать банк вопросов');
     qzBankReady=true;
+    window.dispatchEvent(new Event('quizbankready'));
 }
 function qzLoadBank() {
     if(!qzBankRequest)qzBankRequest=qzAssemble().catch(error=>{

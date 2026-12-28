@@ -15,7 +15,8 @@ const pfAwards=(()=>{
     }
     function prepare(d=pfTodayXp(),r=record()){
         if(d.tasks)return d.tasks;
-        const history=PG.taskHistory||[],first=!history.length&&!r.days&&!r.total&&!r.last&&!PS.wins;
+        // Знакомство со списком до первого знака не расходует стартовые задания.
+        const history=PG.taskHistory||[],first=!r.days&&!r.total&&!r.last&&!PS.wins;
         const t=DailyTasks.pick(d.day,first,history,DailyRoutes.available(),DailyRoutes.next);
         // Если в день перехода слот уже оплачен, сохраняем зачёт и деньги.
         // В том числе не начисляем ступени новой «Копилки» за старое задание.
@@ -214,9 +215,28 @@ const pfAwards=(()=>{
             <span class="gift-keep">Пропуски не сбрасывают прогресс.</span>
         </div>`;
     }
+    // Только из меню. В ходе ответа журнал обновляется раньше зачёта задания,
+    // а на финише приз за победу записывается уже после закрытия полёта.
+    function replaceQuestionTask(d,r){
+        const t=d?.tasks;
+        if(!t||t.signWin||!/^N1[2-8]$/.test(t.n)||t.bank||t.legacy?.[2]||
+            !qzBankReady||d.day!==todayKey()||playDay!==d.day||gameActive||document.hidden||
+            document.getElementById('startScreen').classList.contains('hidden')||
+            collected?.quiz?.practice||!pfGet())return false;
+        r??=record();
+        if(r.day>d.day)return false;
+        const goal=DailyProgress.goals(d,r)[2];
+        if(goal.paid||goal.done||!DailyRoutes.canReplace(t))return false;
+        // Сохраняем исходный выбор дня. Учитываем только будущие знаки и победу того же UID.
+        t.signWin={day:d.day};
+        pfSaveProg();
+        return true;
+    }
     let rollover,calendarDate;
     function render(pane,section='daily'){
-        const r=record(),d=pfTodayXp(),list=goals(d,r);
+        const r=record(),d=pfTodayXp();
+        replaceQuestionTask(d,r);
+        const list=goals(d,r);
         const nav=sections.map(([id,icon,name])=>`<button type="button" class="ru-tab" style="--c:#ffd58b" data-goals="${id}" aria-pressed="${section===id}"><i class="fa-solid ${icon}"></i>${name}</button>`);
         pane.innerHTML='<div class="ru-nav"><div id="goalTabs" role="group" aria-label="Цели" class="goals-nav ru-tabs">'+nav.join('')+'</div></div><div class="goals-body"></div>';
         const body=pane.querySelector('.goals-body');
@@ -323,16 +343,24 @@ const pfAwards=(()=>{
         if(tutorialSession||!pfGet())return;
         pfFeedback();openProfile('awards');
     }
+    function refreshQuestionTask(){
+        if(!replaceQuestionTask(PG.daily))return;
+        const pane=document.getElementById('pfPane');
+        if(pane?.querySelector('[data-goals="daily"][aria-pressed=true]')&&!pfRoot.classList.contains('hidden'))render(pane);
+    }
     let timer;
     function menuReady(){
         badge();
         if(!tutorialSession && !BuboStorage.stopped){
+            refreshQuestionTask();
             clearTimeout(timer);
             timer=setTimeout(invite,600);
         }
     }
     if(!tutorialSession){
         document.getElementById('openDailyBtn').addEventListener('click',e=>{e.stopPropagation();openDaily()});
+        // В том числе при повторной загрузке банка после ошибки.
+        addEventListener('quizbankready',refreshQuestionTask);
         addEventListener('DOMContentLoaded',()=>{
             midnight();menuReady();
             const check=()=>{if(!document.hidden)menuReady()};

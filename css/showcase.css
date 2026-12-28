@@ -203,9 +203,9 @@
 }
 @media(prefers-reduced-motion:reduce){.showcase .case-room::after{animation:none}}
 
-#goalsDialog.showcase[data-topic=all] .figstage.in-studio{--art-size:98;--key-color:#14dc92}
-@media(max-height:740px){#goalsDialog.showcase[data-topic=all] .figstage.in-studio{--art-size:97}}
-#goalsDialog.showcase[data-topic=all] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:1.14cqh}
+#goalsDialog.showcase[data-topic=all] .figstage.in-studio{--art-size:94.5;--key-color:#14dc92}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=all] .figstage.in-studio{--art-size:93.5}}
+#goalsDialog.showcase[data-topic=all] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.11cqh}
 #goalsDialog.showcase[data-topic=logic] .figstage.in-studio{--art-size:94;--key-color:#ff4d65}
 @media(max-height:740px){#goalsDialog.showcase[data-topic=logic] .figstage.in-studio{--art-size:93}}
 #goalsDialog.showcase[data-topic=logic] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.32cqh}
@@ -265,10 +265,6 @@
 @media(max-height:740px){#goalsDialog.showcase[data-topic=art] .figstage.in-studio{--art-size:92.6}}
 #goalsDialog.showcase[data-topic=humor] .figstage.in-studio{--art-size:96.1;--key-color:#ff8a28}
 @media(max-height:740px){#goalsDialog.showcase[data-topic=humor] .figstage.in-studio{--art-size:95.1}}
-
-/* Для этих тем силуэт до готовности холста берётся из прозрачного оригинала. */
-.gallery .tile.locked:is([data-id=all],[data-id=internet]) .toy img,
-#goalsDialog:is([data-topic=all],[data-topic=internet]) img.shade{filter:brightness(0)}
 
 /* Положение по оси витрины. При автоматическом центрировании грид делил сдвиг пополам. */
 #goalsDialog.showcase .figstage.in-studio :is(img.figure,.deckLight,.case-lit){

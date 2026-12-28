@@ -74,7 +74,13 @@ module.exports = function checkQuestionVisuals() {
         tick(ev.ready,100,10);
         for(const b of root.querySelectorAll('.fq-option')) {
             const r=b.getBoundingClientRect();
-            test(b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)),'перекрыт ответ '+b.dataset.pick);
+            const letter=b.querySelector('b').getBoundingClientRect();
+            const pad=letter.left-r.left;
+            test(Math.abs(letter.top-r.top-pad)<=1&&Math.abs(r.bottom-letter.bottom-pad)<=1,
+                'поля однострочного ответа '+b.dataset.pick);
+            for(const y of [r.top-1,r.y+r.height/2,r.bottom+1]){
+                test(b.contains(document.elementFromPoint(r.x+r.width/2,y)),'перекрыт ответ '+b.dataset.pick);
+            }
         }
         tick(ev.deadline-3001,30.01,4);
         tick(ev.deadline-3000,30,3,true);

@@ -263,6 +263,7 @@ function createRouteEffects(preview=false){
  // Фиксируем сложность на момент касания улья. Одна очередь задаёт и полёт пчёл, и толчки.
  let swarmSize=6,stingForce=1.52,bites=0,orbitShield=0;
  const attacks=[];
+ const swarmSpread=40,stingEpsilon=1e-9;
  function beeAngle(i,t){return t*(2.8+.15*i)+i*2*PI/swarmSize+.21*sin(i+t*2)}
  function planSwarm(level=getDifficultyIndex(),size){
     level=flightIntensity(level);
@@ -272,9 +273,10 @@ function createRouteEffects(preview=false){
     bites=0;
     orbitShield=shieldTime>0?1:0;
     const start=.17-.016*level;
+    const span=ADMIN_CFG.freezeSec*60;
     attacks.length=0;
     for(let n=0;n<count;n++){
-       const at=total*(start+n*(1-2*start)/(count-1));
+       const at=span*(start+n*(1-2*start)/(count-1));
        const last=attacks[n-1],prev=attacks[n-2];
        const dir=prev&&prev.dir===last.dir?-last.dir:rng()<.5?1:-1;
        // Выбираем свободную пчелу со стороны укуса, чтобы она не пролетала сквозь сову.
@@ -286,6 +288,10 @@ function createRouteEffects(preview=false){
        }
        attacks.push({at,dir,bee,x:(rng()-.5)*16});
     }
+    // «Стойкость» сокращает погоню. Сохраняем ритм тура и все случайные выборы,
+    // затем убираем выпады, которые не успеют до разлёта.
+    const until=total-Math.min(swarmSpread,span*start);
+    while(attacks.length && attacks[attacks.length-1].at>until+stingEpsilon)attacks.pop();
  }
  function prepare(effect,level,size){
     reset();id=effect;clean=true;
@@ -298,7 +304,7 @@ function createRouteEffects(preview=false){
     if(id!==3)return;
     // После исчезновения щита рой плавно сужает круг, без скачка к сове.
     orbitShield=shieldTime>0?1:Math.max(0,orbitShield-dt/14);
-    while(stings<attacks.length && total-left>=attacks[stings].at){
+    while(stings<attacks.length && total-left+stingEpsilon>=attacks[stings].at){
        sting(elapsedBefore);
        if(!preview && !gameActive)return;
        const bite=attacks[stings-1];
@@ -309,7 +315,7 @@ function createRouteEffects(preview=false){
     const bite=attacks[stings++];
     pulse=17;
     // Таймер щита уменьшается после tick. На самой границе защита уже закончилась.
-    bite.blocked=shieldTime>Math.max(0,bite.at-elapsedBefore);
+    bite.blocked=shieldTime>Math.max(0,bite.at-elapsedBefore)+stingEpsilon;
     if(bite.blocked){
        const angle=-bite.dir*(PI/2-bite.x*.038)-(owl.lean||0);
        shieldDentAng=angle;
@@ -791,7 +797,7 @@ function createRouteEffects(preview=false){
  }
  function swarm(escape){
     const t=age(),elapsed=total-left;
-    const spread=1+Math.max(0,1-t*2,left<40?1-left/40:0)*2;
+    const spread=1+Math.max(0,1-t*2,left<swarmSpread?1-left/swarmSpread:0)*2;
     const alpha=Math.min(1,hiveOrigin?1:t*3,left/24);
     if(!escape)ctx.globalAlpha*=alpha;
     const scale=owlBodyScale(),shield=shieldTime>0?owlShieldRadius()*scale:0;

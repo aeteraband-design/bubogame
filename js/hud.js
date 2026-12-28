@@ -580,7 +580,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         }, mealName ? 1320 : bKey ? 880 : 940);
     }
 
-    if (targetType === 'other' || !targetType) return;
+    if (targetType === 'other' || !targetType || targetType==='question'&&goalMotion.matches) return;
 
     const { targetElem, isThemeBadge } = preTarget || { targetElem: null, isThemeBadge: false };
     if (!targetElem) return;
@@ -900,6 +900,7 @@ function updateAttemptsHUD() {
 }
 
 function triggerBadgeAnimation(key, isLoss) {
+    if(key==='question'&&!isLoss)return FlightRing.pulse();
     const el = document.getElementById(`badge-${key}`);
     const icon = document.getElementById(key==='question'?'flightTopicIcon':`icon_${key}`);
     const col = (CATEGORIES[key] && CATEGORIES[key].color) || '#FE7600';

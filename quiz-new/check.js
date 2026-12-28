@@ -41,7 +41,7 @@ function connections(names) {
 }
 
 async function assemble() {
-    const context = vm.createContext({window: {addEventListener() {}}, setInterval() {}, setTimeout, clearTimeout, DOMException});
+    const context = vm.createContext({window: new EventTarget(), Event, setInterval() {}, setTimeout, clearTimeout, DOMException});
     run(context, 'js/quiz.js');
     run(context, 'js/quiz-bank.js');
     const state = vm.runInContext('({QZ_COUNTS,QZ_TOTAL,QZ_THEMES,QZ_LEVELS,QZ_LETTERS,QZ_LABELS,QZ_BANK,QUIZ_QUESTIONS})', context);
@@ -82,8 +82,11 @@ async function assemble() {
             script.onload();
         }}
     };
+    const notifications = [];
+    context.window.addEventListener('quizbankready', () => notifications.push(cards.length));
     await Promise.all([context.qzLoadBank(), context.qzLoadBank()]);
     await context.qzLoadBank();
+    assert.deepEqual(notifications, [state.QZ_TOTAL], 'Одна готовая сборка для всех запросов');
     assert.equal(loaded.size, sources.length, 'Загружены не все темы');
     assert.equal(cards.length, Object.values(counts).reduce((a,b) => a+b, 0), 'Неполная сборка');
     assert.equal(cards.length, state.QZ_TOTAL, 'Общее количество карточек');

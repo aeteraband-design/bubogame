@@ -509,12 +509,7 @@ const SkyArt=(()=>{
                 if(k.cool>0)g.globalAlpha*=smooth(0,.24,.55-k.cool);
                 // Во время притяжения ШАЗАМа предметы пересекают дорожку.
                 // Оставляем вопрос и его пузырёк на переднем плане.
-                for(const it of items){
-                    if(it.type!=='coin'){encounters.drawPickup(it);continue}
-                    g.save();g.translate(it.x,it.y);g.scale(.6,.6);g.translate(-it.x,-it.y);
-                    encounters.drawPickup(it);
-                    g.restore();
-                }
+                for(const it of items)encounters.drawPickup(it);
                 const visitor=k.crossing?.bird;
                 if(visitor){
                     g.save();g.globalAlpha*=visitor.fade??1;

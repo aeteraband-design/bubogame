@@ -68,6 +68,8 @@ const figures=vm.runInNewContext(cities.slice(0,cities.indexOf('function freshRo
 check(figures.length===26 && new Set(figures).size===26, 'Должно быть 26 разных фигурок');
 for(const id of figures){
     local('app.html','assets/figures/studio/'+id+'.webp');
+    local('app.html','assets/figures/thumb/'+id+'.webp');
+    local('app.html','assets/figures/thumb/'+id+'-mask.webp');
     check(read('css/showcase.css').includes('[data-topic='+id+']'), 'Не найден стиль витрины '+id);
 }
 

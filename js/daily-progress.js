@@ -19,6 +19,8 @@ const DailyProgress=(()=>{
         const inc=key=>m[key]=(m[key]||0)+1;
         const best=(key,v)=>m[key]=Math.max(m[key]||0,v);
         if(sign){
+            // Сюда попадают только знаки выше прежнего максимума полёта.
+            if(t.signWin&&collected.quiz?.uid)r.signForWin=true;
             best('flightSigns',++r.signs);
             if(ROUND_ENDS.includes(value))inc('tours');
             if(++tour.signs===3)inc('signTours');
@@ -62,7 +64,9 @@ const DailyProgress=(()=>{
             return true;
         }
         if(kind==='win'){
-            if(attempt(t).answers>=5)m.smartWin=1;
+            const r=attempt(t);
+            if(r.answers>=5)m.smartWin=1;
+            if(t.signWin&&r.signForWin&&collected.quiz?.uid)t.signWin.won=true;
             return true;
         }
         if(t.map<0||t.map!==route.current)return false;
@@ -133,7 +137,15 @@ const DailyProgress=(()=>{
             const signs=t.alt+' '+ruPlural(t.alt,['значок','значка','значков'])+' темы';
             add(CITIES[t.map].name,icon,[[action,n,m.action||0,label],['mapSigns',t.alt,m.mapSigns||0,'поймай '+signs+' на этой карте']]);
         }else general(DailyTasks.short[t.fallback]);
-        general(DailyTasks.long[t.n]);
+        if(t.signWin){
+            const r=t.runs?.[PairBook.key(route.current,selectedTopic())],q=collected?.quiz;
+            const won=!!t.signWin.won;
+            const caught=won||!!(q?.uid&&!q.complete&&r?.signForWin&&r.uid===q.uid);
+            add('Победный полёт','fa-trophy',[
+                ['signForWin',1,Number(caught),'Поймай новый значок темы'],
+                ['signWin',1,Number(won),'победи в этом же полёте']
+            ],true);
+        }else general(DailyTasks.long[t.n]);
         if(t.bank&&!t.legacy?.[2]){
             const g=rows[2],earned=g.paid?10+(r.extra||0):0;
             g.bank={earned,found:d.found||0};

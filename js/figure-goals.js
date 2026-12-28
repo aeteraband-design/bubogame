@@ -1,15 +1,14 @@
-// Для витрины загружается только выбранная тема. В миниатюрах профиля и наград
-// сохраняем отдельные изображения и маски. У двух новых тем маску даёт альфа.
-const showcaseArt=Object.fromEntries(FIGURE_TOPICS.map(id=>[id,'assets/figures/studio/'+id+'.webp?v=0.21.3']));
+// В витрине и на открытой крупной карточке — оригинал. Для списка и приза — миниатюра.
+const showcaseArt=Object.fromEntries(FIGURE_TOPICS.map(id=>[id,
+    'assets/figures/studio/'+id+'.webp?v='+(id==='all'?'b48ef84f':'0.21.3')]));
 const showcasePreview={
-    all:'assets/figures/preview/all.webp?v=0.21.3',
+    all:'assets/figures/preview/all.webp?v=add8a59f',
     internet:'assets/figures/preview/internet.webp?v=0.21.3'
 };
 // Для картинки и маски нужен одинаковый режим запроса. Для местных файлов оставляем обычную загрузку.
 const shareFigureMask=location.protocol==='http:'||location.protocol==='https:';
-function goalFigureUrl(id,unlocked) {
-    if(id==='all'||id==='internet')return showcaseArt[id];
-    return 'assets/figures/'+id+(unlocked?'':'-mask')+'.webp?v=0.18.49';
+function goalFigureUrl(id,empty=false) {
+    return 'assets/figures/thumb/'+id+(empty?'-mask':'')+'.webp?v=1';
 }
 // Для каждой лампы используем только обращённый к ней край силуэта.
 function caseLightRig(projection=false){
@@ -37,12 +36,10 @@ function showcaseRoom(){
     </div>`;
 }
 
-// Миниатюры используют старый кэш. Полная сцена живёт в одном экземпляре.
-const goalImages=new Map();
+// Полная сцена живёт в одном экземпляре, отдельно от миниатюр профиля.
 function prepareGoalFigures() {
     if(tutorialSession)return;
     const id=selectedTopic();
-    goalImages.clear();
     if(hasTopicFigure(id))prepareStage(id);
     else preparedStage=null;
 }
@@ -210,7 +207,7 @@ function figureStage(topic,unlocked,showcase=false){
     return `<div class="figstage${unlocked?' open':''}${studio?' in-studio':''}" role="img" aria-label="Коллекционная фигурка ${unlocked?'открыта':'закрыта'}">
                 ${showcase?showcaseRoom():''}
                 <div class="deckLight" aria-hidden="true"><div class="base-orbit"></div></div>
-                <img alt=""${cors} class="${full?'figure':'shade'}" src="${studio||goalFigureUrl(topic.id,unlocked)}">
+                <img alt=""${cors} class="${full?'figure':'shade'}" src="${studio||goalFigureUrl(topic.id,!unlocked)}">
                 ${studio?reflectedLight(studio):''}
                 ${full?'':'<canvas class="gem-art" aria-hidden="true"></canvas>'}
                 ${sparkles.map(([x,y,r],j)=>`<em aria-hidden="true" style="left:${x}%;top:${y}%;font-size:${r}px;animation-delay:-${j*.83}s">✦</em>`).join('')}

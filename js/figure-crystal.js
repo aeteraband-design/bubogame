@@ -9,12 +9,6 @@ const CrystalFigure=(()=>{
         for(let col=0;col<11;col++)line.push([col*60-45+(row%2)*30+rng()*23,row*51-26+rng()*28]);
         points.push(line);
     }
-    function fetchArt(id,open){
-        const src=goalFigureUrl(id,open);
-        let im=goalImages.get(src);
-        if(!im){im=new Image();im.src=src;goalImages.set(src,im)}
-        return im.decode().then(()=>im);
-    }
     function polygon(g,pts,fill,edge){
         g.beginPath();for(const [x,y] of pts)g.lineTo(x,y);g.closePath();
         g.fillStyle=fill;g.fill();
@@ -176,15 +170,14 @@ const CrystalFigure=(()=>{
         g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,size,size);
         g.globalCompositeOperation='source-over';canvas.dataset.drawn='true';
     }
-    async function show(el,id,ratio=GemBook.ratio(id),preparing=false){
+    // Альфа миниатюры и есть маска. При нулевом прогрессе загружен только силуэт.
+    function show(el,id,image){
         const cv=el.querySelector('canvas.gem-art');
-        if(!cv||ratio>=1)return;
+        if(!cv||cv.dataset.drawn)return;
         try{
-            const [mask,art]=await Promise.all([fetchArt(id,false),ratio>0?fetchArt(id,true):null]);
-            if(!preparing&&!cv.isConnected)return;
-            paint(cv,mask,art,ratio,flightColor(qzTheme(id)));
+            paint(cv,image,image,GemBook.ratio(id),flightColor(qzTheme(id)));
         }catch{
-            if(preparing||cv.isConnected)cv.classList.add('unavailable');
+            cv.classList.add('unavailable');
         }
     }
     return {show};

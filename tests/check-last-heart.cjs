@@ -70,7 +70,9 @@ module.exports = function checkLastHeart() {
     }
     crystalReset();
     route.current = 3;
-    for (const rank of [0, 5, PF_SK_MAX]) {
+    // В первом туре с V ступени рой успевает укусить только четыре раза.
+    collected.question = 0;
+    for (const rank of [0, 4, 5, PF_SK_MAX]) {
         for (const shield of [0, 900]) {
             gameActive = owl.visible = true;
             lives = .5;
@@ -80,7 +82,7 @@ module.exports = function checkLastHeart() {
             PG.sk.cold = rank;
             routeEffects.start({swarm:6});
             for (let i=0; i<600 && gameActive; i++) routeEffects.tick(1);
-            const protectedOwl = rank === PF_SK_MAX || shield > 0;
+            const protectedOwl = rank >= 5 || shield > 0;
             if (lives !== (protectedOwl ? .5 : 0) || gameActive !== protectedOwl ||
                 attempts !== (protectedOwl ? 2 : 1)) throw Error('swarm ' + [rank,shield]);
             cases.push(['swarm',rank,shield]);

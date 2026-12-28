@@ -12,18 +12,29 @@
 #flightTopic.normal-mode #normalRight {
     position:relative;
     display:grid;
-    grid-template-columns:minmax(0,1fr);
+    grid-template-columns:minmax(0,1fr) max-content;
+    justify-content:end;
     align-content:center;
     width:calc(78px + var(--cash-extra,0px));
     height:44px;
-    gap:10px;
-    padding-left:8px;
+    grid-template-rows:16px 16px;
+    row-gap:10px;
     translate:0 1px;
-    border-left:1px solid color-mix(in srgb,var(--map-edge) 39%,transparent);
     font-family:Onest,sans-serif;
     line-height:1;
 }
+/* Разделитель следует за самой широкой строкой, обе суммы остаются у правого края. */
+#flightTopic.normal-mode #normalRight::before {
+    content:"";
+    grid-area:1/1/3/2;
+    justify-self:end;
+    width:18px;
+    height:44px;
+    align-self:center;
+    border-left:1px solid color-mix(in srgb,var(--map-edge) 39%,transparent);
+}
 #flightTopic.normal-mode #normalRight > :is(#normalCoins,#attemptsBadge) {
+    grid-column:2;
     display:flex;
     align-items:center;
     justify-content:flex-end;
@@ -75,7 +86,7 @@
 }
 @media (max-width:350px) {
     #bottomHud #flightTopic.normal-mode {column-gap:9px}
-    #flightTopic.normal-mode #normalRight {width:calc(76px + var(--cash-extra,0px));padding-left:7px}
+    #flightTopic.normal-mode #normalRight {width:calc(76px + var(--cash-extra,0px))}
     #flightTopic.normal-mode #normalRight > :is(#normalCoins,#attemptsBadge) {gap:5px}
     #flightTopic.normal-mode #normalRight strong {font-size:14px}
 }

@@ -21,7 +21,21 @@ const FlightRing=(()=>{
         container.append(node);
         marks.push({node,dx,dy,f:collected,previousPeak,t:0});
     }
+    function pulse(){
+        if(goalMotion.matches||window.__quiet019||!gameActive||tutorialSession)return;
+        const ring=document.querySelector('#flightTopic.normal-mode .topic-ring');
+        if(!ring)return;
+        trail?.cancel();
+        // Масштабируем всё кольцо вокруг общей оси, сохраняя оптические поправки глифа.
+        trail=ring.animate([
+            {scale:1,filter:'none'},
+            {scale:1.16,filter:'brightness(1.48) drop-shadow(0 0 5px var(--topic))',offset:.25},
+            {scale:.98,filter:'brightness(1.1) drop-shadow(0 0 2px var(--topic))',offset:.68},
+            {scale:1,filter:'none'}
+        ],{duration:440,easing:'ease-in-out'});
+    }
     function clear(){
+        trail?.cancel();trail=null;
         if(!marks.length)return;
         for(const m of marks)m.node.remove();
         marks.length=0;updateCollectionHUD();
@@ -36,10 +50,7 @@ const FlightRing=(()=>{
             m.node.style.opacity=String(Math.min(1,t*9));
             if(t<1)continue;
             m.node.remove();marks.splice(i,1);updateCollectionHUD();
-            const ring=document.querySelector('#flightTopic .topic-ring');
-            trail?.cancel();
-            trail=ring.animate([{scale:1},{scale:1.16,filter:'brightness(1.45)',offset:.28},{scale:1}],
-                {duration:360,easing:'ease-out'});
+            pulse();
         }
     }
     function shown(){
@@ -128,7 +139,8 @@ const FlightRing=(()=>{
         if(status)ring.removeAttribute('aria-valuenow');
         else ring.setAttribute('aria-valuenow',String(end?100:Math.floor(target)));
     }
-    return {config,state,practice,add,pickup,tick,paint,launch,clear,shown};
+    goalMotion.addEventListener('change',clear);
+    return {config,state,practice,add,pickup,tick,paint,launch,clear,shown,pulse};
 })();
 
 // Случайные события игры не зависят от частоты рисования частиц и облаков.

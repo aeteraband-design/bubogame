@@ -32,9 +32,21 @@ module.exports=async function checkSkyVisitors(){
         owl.y=hit&&b?b.y:0;
         SkyFlight.advance(k);
     }
-    function pass(k,hit=true){
-        for(let i=0;i<140&&k.crossing.bird;i++)advance(k,hit);
+    function pass(k,hit=true,kind=hit?'hit':'miss'){
+        const sounds=[],original={};
+        for(const name of ['playHit','playShieldBump','playSkyScatter']){
+            original[name]=AudioFX[name];
+            AudioFX[name]=(...args)=>{sounds.push([name,...args]);original[name].apply(AudioFX,args)};
+        }
+        try{
+            for(let i=0;i<140&&k.crossing.bird;i++)advance(k,hit);
+        }finally{Object.assign(AudioFX,original)}
         check(!k.crossing.bird,'Гость остался на экране');
+        const expected=[];
+        if(kind==='hit')expected.push(['playHit']);
+        if(kind==='shield')expected.push(['playShieldBump']);
+        if(kind!=='miss')expected.push(['playSkyScatter',route.current===1,losses[route.current]===1]);
+        check(JSON.stringify(sounds)===JSON.stringify(expected),'Звук '+kind+' '+JSON.stringify(sounds));
     }
     function scheduled(k){
         for(let i=0;i<400&&!k.crossing?.bird;i++)advance(k);
@@ -112,7 +124,7 @@ module.exports=async function checkSkyVisitors(){
                     if(protection==='неуязвимость')invulnerableTime=600;
                     if(protection==='разбор')FlightQuiz.restoreProtection(120);
                     if(protection==='ШАЗАМ'){shazamStart();SHZ.t=SHZ.INTRO;shazamUpdate();SHZ.left=720}
-                    pass(k);
+                    pass(k,true,protection==='щит'?'shield':'guarded');
                     check(lives===3&&k.crossing.damage===0,'Не сработала защита '+protection);
                 }
                 for(const mode of ['близко','ускорение','конец','лимит','заряд','неуязвимость','разбор','ШАЗАМ']){
@@ -130,7 +142,7 @@ module.exports=async function checkSkyVisitors(){
                 }
                 k=reset(base);advance(k);k.collected=cost-4;advance(k,true);
                 check(k.crossing.bird?.avoid!=null,'Нет ухода перед вопросом');
-                pass(k);check(lives===3,'Урон перед вопросом');
+                pass(k,true,'miss');check(lives===3,'Урон перед вопросом');
                 k.crossing.next=k.elapsed;
                 k.collected=cost;advance(k);
                 check(!k.crossing.bird&&k.phase==='unlock','Встреча перед карточкой');

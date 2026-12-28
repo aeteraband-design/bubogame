@@ -638,7 +638,12 @@ const SkyFlight=(()=>{
         if(routeGates.birdContact(x,y,large,plumage[map],loss=>{
             f.damage+=loss;
             delete f.bird;
-        }))delete f.bird;
+            AudioFX.playHit();Haptics.hit();
+        })){
+            delete f.bird;
+            if(shieldTime>0)AudioFX.playShieldBump();
+            AudioFX.playSkyScatter(map===1,large);
+        }
     }
     function bonus(k,b,pace){
         // Те же роли и рисунки, что на земле. В пустыне действуют местные напитки.

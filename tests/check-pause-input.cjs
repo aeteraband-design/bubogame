@@ -37,7 +37,9 @@ module.exports=async function checkPauseInput(page){
         return result;
     });
     for(const entry of trace)assert.deepEqual(entry,{keyboard:entry.keyboard,paused:true,old:true,epoch:true,repeat:true,same:true,fresh:false});
-    await page.tap('#gameCanvas',{position:{x:140,y:273}});
+    // На узком экране точка может попасть на плашку поверх холста.
+    const box=await page.locator('#gameCanvas').boundingBox();
+    await page.touchscreen.tap(box.x+140,box.y+273);
     assert.equal(await page.evaluate(()=>flightHeld),false);
     return trace;
 };

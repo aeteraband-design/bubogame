@@ -2180,6 +2180,22 @@ const AudioFX = {
             osc.stop(now + 0.34);
         } catch(e) {}
     },
+    playSkyScatter(drone, large) {
+        if (this.ctx?.state !== 'running' || this.isSfxMuted || !this.sfxVolume || document.hidden) return;
+        try {
+            const t = this.ctx.currentTime;
+            if (drone) {
+                this._noiseBand(t,.09,5150,1150,1.3,.19,.04);
+                this._crackle(t+.034,.21,3900,1200,.12,1.6);
+                return;
+            }
+            // Короткий хлопок крыла и два более тихих взмаха вслед за перьями.
+            const pitch = large ? .77 : 1;
+            this._noiseBand(t,.078,3300*pitch,780*pitch,.95,.19,.08);
+            this._noiseBand(t+.062,.10,700*pitch,2450*pitch,.9,.14,.32);
+            this._noiseBand(t+.142,.13,2200*pitch,530*pitch,1.12,.09,.13);
+        } catch(e) {}
+    },
     playHit() {
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
