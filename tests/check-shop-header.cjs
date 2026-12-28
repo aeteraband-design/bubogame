@@ -22,20 +22,20 @@ module.exports = async function checkShopHeader(page) {
         const edge = scroll.getBoundingClientRect().top + zoom *
             (scroll.clientTop + parseFloat(getComputedStyle(scroll).paddingTop) + parseFloat(getComputedStyle(nav).top));
         if (scroll.scrollTop > 0 && nav.getBoundingClientRect().top <= edge + 1 &&
-            getComputedStyle(nav, '::before').content === 'none')
+            (getComputedStyle(nav, '::before').content === 'none'||+getComputedStyle(nav,'::before').opacity<.95))
             throw Error('Нет фона под закреплёнными вкладками лавки');
         const rect = selector => {
             const node = document.querySelector(selector);
             const {x,y,width,height} = node.getBoundingClientRect();
-            if (!width || !height || !node.contains(document.elementFromPoint(x+width/2,y+height/2)))
+            if (!width || !height || (!scroll.scrollTop && !node.contains(document.elementFromPoint(x+width/2,y+height/2))))
                 throw Error('Перекрыта шапка ' + selector);
             const win = document.querySelector('#shWin').getBoundingClientRect();
             return [x-win.x,y-win.y,width,height];
         };
         return {
-            windowTop: document.querySelector('#shWin').getBoundingClientRect().y, fixed: [rect('#shCoins'),rect('#shWin .sh-x')],
+            windowTop: document.querySelector('#shWin').getBoundingClientRect().y, controls: [rect('#shCoins'),rect('#shWin .sh-x')],
             top: scroll.scrollTop, max: scroll.scrollHeight-scroll.clientHeight,
-            compact: scroll.classList.contains('compact'),
+            zoom,
             group: +document.querySelector('#shTabs [aria-pressed=true]').dataset.group
         };
     });
@@ -44,8 +44,7 @@ module.exports = async function checkShopHeader(page) {
         const state = await header();
         assert.equal(state.group, group);
         assert.equal(state.top, 0, 'Лавка открыта не в начале');
-        assert.equal(state.compact, false);
-        assert.deepEqual(state.fixed, first.fixed);
+        assert.deepEqual(state.controls, first.controls);
     };
     const down = async () => {
         const {max,windowTop} = await header();
@@ -56,12 +55,21 @@ module.exports = async function checkShopHeader(page) {
             const state = await header();
             assert.equal(state.windowTop,windowTop);
             assert.ok(Math.abs(state.top-y) <= 1, JSON.stringify(state));
-            assert.deepEqual(state.fixed, first.fixed);
+            // Обе кнопки уходят ровно на величину прокрутки вместе с заголовком.
+            state.controls.forEach(([x,top,w,h],i)=>{
+                const [x0,top0,w0,h0]=first.controls[i];
+                assert.deepEqual([x,w,h],[x0,w0,h0]);
+                assert.ok(Math.abs(top-top0+state.top*state.zoom)<1.5,JSON.stringify(state));
+            });
         }
     };
     await home(0);
     for (const close of ['.sh-back','.sh-x']) {
         await down();
+        if(close==='.sh-x'){
+            await page.locator('#shScroll').evaluate(el=>el.scrollTop=0);
+            await home(0);
+        }
         await tap('#shWin '+close);
         assert.ok(!await page.isVisible('#shWin'));
         await tap('#openShopBtn');

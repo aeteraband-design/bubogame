@@ -53,7 +53,6 @@ if (!tutorialSession) {
     </div>`;
     document.getElementById('gameContainer').appendChild(modal);
     const panel=document.getElementById('pwWin');
-    panel.addEventListener('scroll',()=>panel.classList.toggle('pw-condensed',panel.scrollTop>Math.max(1,panel.querySelector('.pw-top').offsetHeight-38)),{passive:true});
     const close = document.getElementById('closeAccessBtn');
     const menu = document.getElementById('startScreen');
     function selectPlan(index) {

@@ -60,10 +60,9 @@
 
     // --- затенение сверху/снизу: только когда в эту сторону есть что листать ---
     const fades = () => {
-        foldWindowEmblem(sc);
         const max = sc.scrollHeight - sc.clientHeight;
-        sc.classList.toggle('ft', max > 2 && sc.scrollTop > 2);
-        sc.classList.toggle('fb', max > 2 && sc.scrollTop < max - 2);
+        sc.style.setProperty('--stFt',Math.max(0,Math.min(16,sc.scrollTop))+'px');
+        sc.style.setProperty('--stFb',Math.max(0,Math.min(26,max-sc.scrollTop))+'px');
     };
     sc.addEventListener('scroll', fades, { passive: true });
     window.addEventListener('resize', fades);

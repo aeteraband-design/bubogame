@@ -195,17 +195,6 @@ function updateToggleVisual(btn, thumb, isActive) {
     }
 }
 
-// Заголовок остаётся над списком. Тот же отступ внутри списка сохраняет
-// длину прокрутки, пока эмблема уходит за верхний край.
-function foldWindowEmblem(list){
-    const win=list.parentElement;
-    const emblem=win.querySelector('.st-emb, .route-emblem');
-    if(!emblem||!win.offsetWidth)return;
-    const height=emblem.offsetHeight;
-    const offset=Math.min(height,Math.max(0,list.scrollTop));
-    win.style.setProperty('--fold',offset+'px');
-    win.style.setProperty('--fold-ratio',height?offset/height:0);
-}
 if (openSettingsBtn) {
     openSettingsBtn.addEventListener('click', (e) => {
         e.stopPropagation();

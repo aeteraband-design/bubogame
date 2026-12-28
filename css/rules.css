@@ -6,7 +6,7 @@
     display: flex; flex-direction: column; gap: 12px; padding: 16px 14px 16px; overflow: hidden auto; overscroll-behavior:contain; touch-action:pan-x pan-y pinch-zoom;
     zoom: var(--menu-zoom, 1); max-height: calc((100dvh - 24px) / var(--menu-zoom, 1)) !important;
     border-radius: 28px; font-family: Onest, sans-serif; color: #fff; text-align: left;
-    background: radial-gradient(110% 40% at 50% -8%, rgba(254, 118, 0, 0.18), transparent 62%), radial-gradient(80% 40% at 100% 105%, rgba(168, 85, 247, 0.16), transparent 60%), rgba(29, 9, 54, 0.97);
+    background: radial-gradient(110% 40% at 50% -8%, rgba(254, 118, 0, 0.18), transparent 62%), radial-gradient(80% 40% at 100% 105%, rgba(168, 85, 247, 0.16), transparent 60%), rgba(35, 13, 57, 0.97);
     border: 1.5px solid rgba(254, 118, 0, 0.35); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
     transition: height 0.38s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -64,15 +64,15 @@
 #rlWin .ru-btn.sec { padding: 11px 10px; font-size: 11.5px; color: #fff; background: rgba(45, 14, 82, 0.9); border: 1px solid rgba(168, 85, 247, 0.5); }
 #rlWin .ru-btn.sec i { color: #FE7600; }
 #rulesModal > #rlWin {height:calc((100dvh - 24px) / var(--menu-zoom,1));max-height:min(840px,calc((100dvh - 24px) / var(--menu-zoom,1)))!important;transition:none}
-#shWin,#pfWin {--ru-offset:-8px}
+#shWin {--ru-offset:-8px}
+#pfWin {--ru-offset:calc(var(--pf-inset) - 18px);--subtab-gap:46px}
 #rlWin {--ru-offset:2px}
 /* Единый масштаб содержимого без изменения размеров окна и кнопки закрытия. */
 #rlWin :is(.ru-nav,.ru-pane){zoom:.90}
-#rlWin .ru-nav.pinned::before {inset:-21px -14px -24px;background:linear-gradient(#1d0936 calc(100% - 21px),transparent)}
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-nav {position:sticky;top:var(--ru-offset,0px);z-index:6;min-width:0;flex:none;background:transparent}
-:is(#pfWin .pf-pane,#shWin .sh-grid) .ru-nav{top:calc(var(--ru-offset) + 41px);z-index:5}
+:is(#pfWin .pf-pane,#shWin .sh-grid) .ru-nav{top:calc(var(--ru-offset) + var(--subtab-gap,41px));z-index:5}
 .ru-nav.pinned::before{
-    content:"";position:absolute;inset:-21px -14px -13px;z-index:-1;
+    opacity:var(--tab-shade,1);content:"";position:absolute;inset:-21px -14px -13px;z-index:-1;
     background:linear-gradient(#1d0936 calc(100% - 12px),transparent);pointer-events:none;
 }
 :is(#rlWin,#pfWin,#shWin,#qzWin,.adm-panel):has(.ru-nav){scroll-padding-top:60px}
@@ -227,24 +227,18 @@ html.menu-pc #rulesModal > #rlWin {--menu-zoom:1.05;max-width:620px!important}
 :is(#rlWin,#pfWin,#shWin,#qzWin,#adminModal) .ru-tab:is(.on,[aria-pressed=true])::before{opacity:1}
 #rulesModal #ruPane{padding-bottom:8px}
 #shScroll #shGrid{padding-bottom:12px}
+#shopModal:not(.fitting) #shScroll #shGrid{margin-bottom:calc(var(--tab-end,0px) - 4px)}
+#pfWin:not(.in-closet)>.pf-pane:has(.goals-nav){margin-bottom:var(--tab-end,0px)}
 #rouletteModal #rwWindow .rw-btns{margin-top:8px!important}
 #rulesModal #rlWin{
-    --ru-offset:51px;scroll-padding-top:110px;
+    scroll-padding-top:60px;
 }
 #rlWin .ru-head{display:contents}
 #rlWin .ru-emb{align-self:center;margin-bottom:-4px}
-#rlWin .ru-title{
-    position:sticky;top:calc(var(--win-control) / 4 - 4.5px);z-index:8;
-    isolation:isolate;pointer-events:none
+#rlWin>.ru-nav::before,#shWin #shScroll>.ru-nav::before{
+    content:"";position:absolute;inset:-20px -15.55px -22px;z-index:-1;pointer-events:none;
+    opacity:var(--tab-shade,0);
+    background:linear-gradient(var(--tab-base,#230d39) calc(100% - 21px),transparent)
 }
-@media(max-width:370px){#rlWin .ru-title{top:3px}}
-#rlWin:has(>.ru-nav.pinned) .ru-title::before{
-    content:"";position:absolute;inset:-28px -14px 0;z-index:-1;background:#1d0936
-}
-#rlWin>.ru-nav.pinned::before{
-    inset:-28px -15.55px -25px;background:linear-gradient(#1d0936 calc(100% - 23px),#1d0936db calc(100% - 17px),transparent)
-}
-#rulesModal #rlWin>#closeRulesBtn{
-    position:sticky!important;top:-2px!important;right:auto!important;align-self:flex-end;z-index:11;
-    margin:-2px calc(var(--win-right,var(--win-edge)) - 14px) calc(-10px - var(--win-control)) 0!important
-}
+#shWin #shScroll>.ru-nav::before{inset-inline:-18px;--tab-base:#210d3d}
+#rulesModal #rlWin>#closeRulesBtn{position:absolute!important;z-index:5}

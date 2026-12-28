@@ -47,6 +47,6 @@
 @media(prefers-reduced-motion:reduce){.medal-cue,:is(.med,.medal-cue) .spark{animation:none}}
 @media(max-width:379px){.medal-cue{bottom:138px}}
 @media(max-width:339px){.medal-cue{bottom:130px}}
-#pfWin.medals-view .med-roll{scroll-padding-top:150px}
+#pfWin.medals-view .med-roll{scroll-padding-top:105px}
 #pfWin.medals-view .med-roll .ru-nav{position:sticky!important;top:var(--ru-offset)!important}
-#pfWin.medals-view .med-roll .pf-pane .ru-nav{top:calc(var(--ru-offset) + 41px)!important}
+#pfWin.medals-view .med-roll .pf-pane .ru-nav{top:calc(var(--ru-offset) + var(--subtab-gap))!important}

@@ -3,15 +3,16 @@ const cityModal = document.createElement('div');
 cityModal.id = 'cityModal';
 cityModal.className = 'hidden';
 cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" aria-labelledby="cityTitle">
+    <div id="cityList" aria-label="Карты" role="group">
     <button id="closeCitiesBtn" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-    <div class="route-emblem"><div class="city-compass" aria-hidden="true">
+    <header><div class="route-emblem"><div class="city-compass" aria-hidden="true">
         <i class="fa-solid fa-map-location-dot"></i>
         <span style="left:2%;top:33%;--s:8px;--d:0s">✦</span>
         <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
         <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
     </div>
     </div><h2 id="cityTitle">МАРШРУТ</h2><div id="cityHint" aria-live="polite"></div>
-    <div id="cityList" aria-label="Карты" role="group"></div>
+    </header><div class="route-cards"></div></div>
     <div class="city-actions">
         <button id="cityContinue" type="button" class="btn-bubo"></button>
     </div>
@@ -264,25 +265,29 @@ function renderTopicChoices(c) {
     const ids=topicSlider.page();
     const key=[FLIGHT_GOAL,route.current,selectedTopic(),route.pending,route.slider,PairBook.topics().length,...ids.map(id=>{
         const f=PairBook.get(route.current,id,false);
-        return id+':'+(f?.question||0)+'-'+(f?.best||0)+'-'+FlightAttempts.ongoing(f);
+        return id+':'+(f?.question||0)+'-'+(f?.best||0)+'-'+topicStatus(f);
     })].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
     topicSlider.paint(ids);
     topicChoices.innerHTML=topicMarkup(ids);
 }
+function topicStatus(f){
+    if(FlightAttempts.held(f))return 'held';
+    return FlightAttempts.ongoing(f)?'resume':'';
+}
 function topicMarkup(ids,preview=false){
     return ids.map(id=>{
         const t=qzTheme(id), f=PairBook.get(route.current,id,false)||{question:0,best:0};
-        const held=FlightAttempts.ongoing(f),stars=cityStars(f.best,preview?'peek-'+id:id);
+        const status=topicStatus(f),stars=cityStars(f.best,preview?'peek-'+id:id);
         return `<button type="button" ${preview?'tabindex="-1"':'data-topic="'+id+'"'} style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
             <i class="fa-solid fa-circle-info menu-goals" ${selectedTopic()===id?'aria-label="О теме и статистика"':'aria-hidden="true"'}></i>
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
-            ${held?'':stars}
+            ${status?'':stars}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count">${held?'<i class="fa-solid fa-circle-pause" aria-label="Полёт на паузе"></i>':'<i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>'}
+            <span class="flight-count${status?' has-progress':''}">${status==='held'?'<i class="fa-solid fa-circle-pause" aria-label="Полёт на паузе"></i>':status?'<i class="fa-solid fa-rotate-right" aria-label="Для продолжения нужна новая попытка"></i>':'<i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>'}
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
-                ${held?stars:''}
+                ${status?stars:''}
             </span>
             </button>`;
     }).join('');
@@ -357,7 +362,6 @@ const cityList=document.getElementById('cityList');
 let cityScrollFrame=0, cityScrollTarget=0;
 // Маска зависит от оставшегося расстояния. Крайние карты видны целиком на упорах.
 function cityFades(){
-    foldWindowEmblem(cityList);
     const remaining=cityList.scrollHeight-cityList.clientHeight-cityList.scrollTop;
     const edge=Math.min(58,cityList.clientHeight*.14);
     const depth=n=>Math.min(edge,Math.max(0,n-1)).toFixed(1)+'px';
@@ -404,9 +408,8 @@ function openCities(afterPrize=false) {
     document.getElementById('startScreen').inert=true;
     cityModal.classList.remove('hidden');
     cityList.scrollTop=0;
-    foldWindowEmblem(cityList);
-    const card=cityList.querySelector('[data-city="'+cityChoice+'"]')?.parentElement||cityList.firstElementChild;
-    cityList.scrollTop=card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2;
+    const card=cityList.querySelector('[data-city="'+cityChoice+'"]')?.parentElement||cityList.querySelector('.city-stop');
+    if(cityChoice>0)cityList.scrollTop=card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2;
     cityFades();
     document.getElementById('closeCitiesBtn').focus({preventScroll:true});
 }
@@ -445,7 +448,7 @@ function turnCityLock(card,reduce){
     motion.beginElement();
 }
 function renderCities() {
-    cityList.innerHTML=PairBook.maps().map((i,index)=>{
+    cityList.querySelector('.route-cards').innerHTML=PairBook.maps().map((i,index)=>{
         const c=CITIES[i];
         const locked=!PairBook.open(i);
         const ids=PairBook.topics(), wins=ids.map(id=>PairBook.get(i,id,false)).filter(f=>f?.wins);

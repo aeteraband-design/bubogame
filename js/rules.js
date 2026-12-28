@@ -23,6 +23,11 @@ function syncSectionTabs(list, smooth = false) {
     const first = !nav.dataset.tabsReady;
     if (first) {
         nav.dataset.tabsReady = '1';
+        if(list.id==='pfTabs'){
+            const body=panel.querySelector('.pf-pane'),foot=panel.querySelector('.pf-foot');
+            const fit=new ResizeObserver(()=>fitTabScroll(panel,nav,body,foot));
+            for(const node of [panel,nav,body,foot])fit.observe(node);
+        }
         for (const [side,dir,label] of [['prev',-1,'Предыдущие разделы'],['next',1,'Следующие разделы']]) {
             let arrow = nav.querySelector('.ru-' + side);
             if (!arrow) {
@@ -64,19 +69,43 @@ function syncSectionTabs(list, smooth = false) {
     syncPinnedTabs(panel);
 }
 
+// Короткий список тоже должен докручиваться до верхнего поля вкладок.
+// Измеряем только при изменении размеров. Внешний отступ не меняет размеры карточек.
+function fitTabScroll(panel,nav,body,foot=null){
+    if(!panel.clientHeight||!body.offsetHeight||nav.parentElement!==panel)return;
+    if(foot&&!body.querySelector('.goals-nav')){
+        body.style.removeProperty('--tab-end');
+        return;
+    }
+    const css=getComputedStyle(panel);
+    const gap=parseFloat(css.rowGap)||0;
+    const top=parseFloat(css.paddingTop)+parseFloat(getComputedStyle(nav).top);
+    const footer=foot?gap+foot.offsetHeight+parseFloat(getComputedStyle(foot).marginTop):0;
+    const used=top+nav.offsetHeight+gap+body.offsetHeight+parseFloat(getComputedStyle(body).marginTop)
+        +footer+parseFloat(css.paddingBottom);
+    const previous=parseFloat(body.style.getPropertyValue('--tab-end'))||0;
+    const space=Math.ceil(panel.clientHeight-used-parseFloat(getComputedStyle(body).marginBottom)+previous);
+    // offsetHeight округляет каждую строку отдельно при дробном масштабе.
+    const extra=panel.scrollHeight-previous>panel.clientHeight+1?Math.max(0,space+2):0;
+    if(previous!==extra)body.style.setProperty('--tab-end',extra+'px');
+}
+
 function syncPinnedTabs(panel) {
     const profile=panel.closest('#pfWin');
-    if(profile){
-        panel=profile.querySelector('.med-roll')||profile;
-        profile.classList.toggle('pf-condensed',panel.scrollTop>(profile.classList.contains('in-closet')?1:22));
-    }
+    if(profile)panel=profile.querySelector('.med-roll')||profile;
     const style = getComputedStyle(panel);
     // В лавке масштаб задан родителю прокрутки. Границы viewport уже учитывают его.
     const zoom = panel.currentCSSZoom || (panel.offsetWidth && panel.getBoundingClientRect().width / panel.offsetWidth) || 1;
     const top = panel.getBoundingClientRect().top + (panel.clientTop + parseFloat(style.paddingTop)) * zoom;
     panel.querySelectorAll('.ru-nav').forEach(nav => {
         const limit = parseFloat(getComputedStyle(nav).top);
-        nav.classList.toggle('pinned', panel.scrollTop > 0 && nav.getBoundingClientRect().top <= top + (limit + 9)*zoom);
+        const distance=(nav.getBoundingClientRect().top-top)/zoom-limit;
+        if(profile||nav.parentElement===panel&&(panel.id==='rlWin'||panel.id==='shScroll')){
+            // Подложка набирает плотность ещё до закрепления вкладок.
+            const t=Math.max(0,Math.min(1,panel.scrollTop/36,1-distance/28));
+            nav.style.setProperty('--tab-shade',t*t*(3-2*t));
+            if(profile)nav.classList.toggle('pinned',t>0);
+        }else nav.classList.toggle('pinned',panel.scrollTop>0&&distance<=9);
     });
 }
 

@@ -425,7 +425,7 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 
 /* Содержимое лавки прокручивается отдельно от нижней кнопки. */
 #shScroll {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:60px 24px}
-#shScroll.more {mask-image:linear-gradient(black calc(100% - 24px),transparent)}
+#shopModal:not(.fitting) #shScroll {mask-image:linear-gradient(transparent,black var(--shop-top,0px),black calc(100% - var(--shop-fade,0px)),transparent)}
 #shScroll:has(.fit-tabs){scroll-padding-top:108px}
 #shWin .sh-grid { overflow: visible !important; flex: 0 0 auto !important; min-height: auto !important; }
 

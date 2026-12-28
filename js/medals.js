@@ -186,7 +186,7 @@ const medals = (() => {
         if (old) {
             win.querySelector('.med-up').remove();
             old.replaceWith(...old.children);
-            win.classList.remove('medals-view','pf-condensed');
+            win.classList.remove('medals-view');
         }
         if (!on) return;
         win.classList.add('medals-view');
@@ -196,6 +196,7 @@ const medals = (() => {
         const close=win.querySelector('.pf-x');
         while(close.nextElementSibling!==foot)roll.append(close.nextElementSibling);
         close.after(roll);
+        roll.prepend(close);
         up.type='button';
         up.className='med-up';
         up.setAttribute('aria-label','Наверх');

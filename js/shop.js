@@ -212,7 +212,7 @@ function renderAttemptExit() {
 #shopModal{position:absolute;inset:0;z-index:45;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(20,3,38,.25);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
 #shopModal.hidden{display:none}
 #shWin{position:relative;width:100%;max-width:380px;max-height:100%;overflow:hidden;border-radius:28px;padding:0 0 18px;display:flex;flex-direction:column;gap:12px;font-family:Onest,sans-serif;color:#fff;
- background:radial-gradient(110% 45% at 50% -8%,rgba(255,197,61,.2),transparent 62%),radial-gradient(80% 40% at 0% 105%,rgba(45,212,191,.13),transparent 60%),rgba(29,9,54,.97);border:1.5px solid rgba(255,197,61,.35);box-shadow:0 10px 40px rgba(0,0,0,.5)}
+ background:radial-gradient(110% 45% at 50% -8%,rgba(255,197,61,.2),transparent 62%),radial-gradient(80% 40% at 0% 105%,rgba(45,212,191,.13),transparent 60%),rgba(33,13,61,.97);border:1.5px solid rgba(255,197,61,.35);box-shadow:0 10px 40px rgba(0,0,0,.5)}
 #shWin .sh-top{display:grid;grid-template-columns:1fr;justify-items:center;align-items:start;gap:6px}
 :is(#shWin,#qzWin) .sh-coins{justify-self:start;position:relative;overflow:hidden;height:40px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 13px 0 11px;border-radius:13px;line-height:1;background:rgba(29,9,54,.78);border:1px solid rgba(255,197,61,.6);box-shadow:0 0 12px rgba(255,197,61,.25),0 6px 14px rgba(0,0,0,.3);font:900 16px/1 Onest,sans-serif;color:#FFD66B}
 :is(#shWin,#qzWin) .sh-coins .sh-cg{font-size:18px;filter:drop-shadow(0 0 5px rgba(255,197,61,.6))}
@@ -247,17 +247,15 @@ function renderAttemptExit() {
 #shWin #shGrid .sh-it .sh-info{right:3px;top:3px}
 /* Монеты и выход находятся на самом окне. При прокрутке между ними остаётся название. */
 #shScroll{isolation:isolate}
-#shopModal:not(.fitting) #shScroll{--ru-offset:40px;scroll-padding-top:112px}
+#shopModal:not(.fitting) #shScroll{--ru-offset:-2px;scroll-padding-top:60px}
 #shopModal:not(.fitting) .sh-title{display:contents}
-#shopModal:not(.fitting) .sh-heading{position:sticky;top:-2px;z-index:7;margin-top:-4px;flex:none}
-#shScroll.compact .sh-heading::before{content:"";position:absolute;inset:-20px -17px -14px;z-index:-1;background:linear-gradient(#1d0936 calc(100% - 8px),transparent);opacity:calc(1 - var(--arrival,1));pointer-events:none}
-#shWin #shScroll>.ru-nav.pinned::before{inset:-22px -18px -26px;background:linear-gradient(#1d0936 calc(100% - 24px),#1d0936cc calc(100% - 17px),transparent)}
+#shopModal:not(.fitting) .sh-heading{margin-top:-4px;flex:none}
 #shWin #shGrid .sh-total{font:inherit;opacity:.58}
 #shWin #shGrid .sh-ds{display:grid;gap:5px}
 #shWin #shGrid .sh-it .sh-buy:has(.sh-sale){gap:clamp(4px,1.4vw,7px);font-size:clamp(13px,3.7vw,15px);white-space:nowrap;letter-spacing:0;padding-inline:0}
 #shWin .sh-sale{padding:4px clamp(4px,1.5vw,7px);border-radius:6px;color:white;background:linear-gradient(115deg,#ff4b78,#f44527);box-shadow:0 2px 6px #fb354b4a,inset 0 1px #ffffff42;font:900 clamp(11px,3.1vw,13px)/1 Onest,sans-serif}
 #shWin .sh-buy s{font:800 clamp(11px,3.1vw,13px) Onest,sans-serif;opacity:.76}
-#shopModal #shWin .sh-title .sh-arrival{box-sizing:border-box;display:flex;align-items:center;flex:none;gap:8px;margin:0;opacity:var(--arrival,1);width:100%;padding:8px 12.25px 8px 13px;border:1px solid #ffc96a42;border-radius:12px;background:linear-gradient(100deg,#ffc04a0c,#ffb8451a);font-weight:700;color:#fff0d6;white-space:nowrap}
+#shopModal #shWin .sh-title .sh-arrival{box-sizing:border-box;display:flex;align-items:center;flex:none;gap:8px;margin:0;width:100%;padding:8px 12.25px 8px 13px;border:1px solid #ffc96a42;border-radius:12px;background:linear-gradient(100deg,#ffc04a0c,#ffb8451a);font-weight:700;color:#fff0d6;white-space:nowrap}
 #shWin .sh-arrival i{font-size:14px;color:#ffbe52}
 #shWin .sh-arrival .sh-caption{transform:translateY(-.5px)}
 #shWin .sh-arrival time{margin-left:auto;display:flex;align-items:center;gap:2px;font-size:17px;color:#ffbf54;font-weight:900;line-height:1.15}
@@ -511,9 +509,9 @@ function shopBuild() {
     shRoot = document.createElement('div'); shRoot.id = 'shopModal'; shRoot.className = 'hidden';
     const tw = [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="sh-tw" style="left:calc(${50 + x * 100 / 106}% - ${s / 2}px);top:calc(${50 + y * 100 / 106}% - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
     shRoot.innerHTML = `<div id="shWin">
+        <div id="shScroll">
         ${coinBadge("shCoins")}
         <button type="button" class="sh-x" data-sh="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-        <div id="shScroll">
         <div class="sh-top">
             <div class="sh-emb"><div class="sh-glow"></div><div class="sh-ring"></div><div class="sh-core"><i class="fa-solid fa-store"></i></div>${tw}</div></div>
         <div class="sh-title"><div class="sh-heading"><b>ЛАВКА</b></div><span>Помощь в полёте и образы для совы</span></div>
@@ -526,19 +524,17 @@ function shopBuild() {
     </div>`;
     host.appendChild(shRoot);
     const scroll=shRoot.querySelector('#shScroll');
-    const emblem=scroll.querySelector('.sh-top');
     const syncFade=()=>{
-        const y=scroll.scrollTop,more=scroll.scrollHeight-y-scroll.clientHeight>1;
-        const offset=y-emblem.offsetHeight;
-        const compact=offset>=8;
-        // Строка завоза гаснет до пересечения с закреплённым заголовком.
-        if(compact) scroll.style.setProperty('--arrival',Math.max(0,(24-offset)/16));
-        else scroll.style.removeProperty('--arrival');
-        scroll.classList.toggle('more',more);
-        scroll.classList.toggle('compact',compact);
+        const remain=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight;
+        scroll.style.setProperty('--shop-top',Math.max(0,Math.min(10,scroll.scrollTop))+'px');
+        scroll.style.setProperty('--shop-fade',Math.max(0,Math.min(24,remain))+'px');
     };
     scroll.addEventListener('scroll',syncFade,{passive:true});
-    const layout=new ResizeObserver(()=>{syncFade();syncPinnedTabs(scroll)});
+    const tabs=scroll.querySelector('.ru-nav'),grid=scroll.querySelector('#shGrid');
+    const layout=new ResizeObserver(()=>{
+        if(!shRoot.classList.contains('fitting'))fitTabScroll(scroll,tabs,grid);
+        syncFade();syncPinnedTabs(scroll);
+    });
     for(const node of [scroll,...scroll.children]) layout.observe(node);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => shRoot.addEventListener(ev, (e) => e.stopPropagation()));
     shRoot.addEventListener('click', (e) => {
@@ -729,8 +725,6 @@ function shopTap(key, button) {
 function shopScrollHome(){
     const scroll=shRoot.querySelector('#shScroll');
     scroll.scrollTop=0;
-    scroll.classList.remove('compact');
-    scroll.style.removeProperty('--arrival');
     syncPinnedTabs(scroll);
 }
 function openShop(e, group = 0) {
