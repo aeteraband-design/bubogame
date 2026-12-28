@@ -40,7 +40,7 @@ const collectionGear = (() => {
         return images.get(key);
     }
     function register(wardrobe){
-        for(const key of [...FLIGHT_TOPICS,...CITIES.map(c=>c.id)]){
+        for(const key of [...FIGURE_TOPICS,...CITIES.map(c=>c.id)]){
             let item;
             if(key==='hp')item=wardrobe.hat.find(it=>it.id==='wizard');
             else if(key==='russian'||key==='music')item={name:key==='music'?'Светящиеся наушники':'Академическая шапочка',slot:'hat'};
@@ -49,9 +49,10 @@ const collectionGear = (() => {
                 const [name,...colors]=feathers[key];
                 item={name,colors,ink:'#1a113f',spot:colors[1],slot:'plumage'};
             }else{
-                const [name,slot,svg,profile]=designs[key];
+                const [name,slot,svg,profile,compactProfile]=designs[key];
                 const side=profile?image('profile-'+key,profile):null;
                 item={name,slot,sprite:image('look-'+key,svg),profile:side};
+                if(compactProfile)item.compactProfile=image('compact-'+key,compactProfile);
             }
             if(key==='hp')item.slot='hat';
             else{
@@ -61,7 +62,7 @@ const collectionGear = (() => {
             }
             item.collection=key;
             gear.set(key,item);
-            if(!FLIGHT_TOPICS.includes(key))continue;
+            if(!hasTopicGear(key))continue;
             // У старых очков и оперения остаются их id и слоты в сохранённых образах.
             const name={space:'Шлем космонавта',math:'Кепка π',chem:'Кепка с атомом'}[key];
             if(name){
@@ -99,7 +100,7 @@ const collectionGear = (() => {
                 }
                 g.restore();
             }
-        }else if(key==='memes'||item.slot==='hat'){
+        }else if(key==='memes'||(item.slot==='hat'&&key!=='all')){
             const r=1.5+1.5*Math.sin(t);
             const [dx,dy]=key==='memes'?(side?[31,-22]:[6,-22])
                 :side && key!=='logic' && key!=='geo' && key!=='food' && key!=='desert'?[22,-13]
@@ -111,10 +112,15 @@ const collectionGear = (() => {
         }
         g.restore();
     }
+    // Чашки и боковые детали шлема занимают место стрелки на дужке.
+    const coveredTemple=new Set(['dj','treasure-music','treasure-all','find-space','treasure-transport',
+        'treasure-history','treasure-myth','treasure-logic','treasure-desert','hat-desert']);
     function worn(g,id){
         const key=id.slice(9),item=gear.get(key);
         const [x,y,size]=window.collectionFit?.[key] || positions[key] || (item.slot==='hat'?[-1,-17,24]:[2,-4,25]);
-        draw(g,item,x,y,size,performance.now()/1000,item.profile||item.sprite);
+        const compact=item.compactProfile&&coveredTemple.has(owlLook.hat.id);
+        const sprite=compact?item.compactProfile:item.profile||item.sprite;
+        draw(g,item,x,y,size,performance.now()/1000,sprite);
     }
     const positions={north:[-1.5,-14.1,22.5],food:[-.35,-16.3,21.4],geo:[-1,-18.3,28],cartoons:[0,-16,26],humor:[0,-16,29]};
     const rainbow=[

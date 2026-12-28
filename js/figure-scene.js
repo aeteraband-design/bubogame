@@ -1,7 +1,8 @@
 // Фон за фигуркой и передний план. Координаты помостов рассчитаны на окно шириной 356.
 function drawFigureScene(scene,id,card=null) {
     const d=card||scene.closest('dialog');
-    const map=cityForTopic(id);
+    // У двух общих тем нет домашней карты. На финише показываем текущую.
+    const home=cityForTopic(id),map=home<0?route.current:home;
     const forest=map===3;
     // Номера палитр помостов не учитывают лесной причал.
     const world=map>3 ? map-1 : map;

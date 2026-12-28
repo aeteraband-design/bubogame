@@ -306,7 +306,11 @@ const encounters = (() => {
             const v=clamp(((owl.x-x)*dx+(owl.y-y)*dy)/(dx*dx+dy*dy||1));
             if(Math.hypot(x+dx*v-owl.x,y+dy*v-owl.y)<=owl.radius+15)hit(d);
         }
-        if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){d.above*=-1;d.phase='follow';d.left=98}
+        if((d.phase==='shot'||d.phase==='dash')&&d.left<=0){
+            const clear=d.phase==='shot' && !d.hit && !routeFauna.protectedNow();
+            d.above*=-1;d.phase='follow';d.left=98;
+            if(clear)pfAwards.event('laserClear');
+        }
     }
     const toucanFeathers=[['#0e1227','#1c2744','#fff7dd','#F19524'],['#201730','#57416e','#ffe3ce','#ED4740']];
     function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}

@@ -129,7 +129,7 @@ function showCityResult() {
     notice.replaceChildren();
     renderWinQuiz(result.querySelector('.star-note'),f);
     notice.insertAdjacentHTML('beforeend',medals.receipt(f.quiz));
-    const item=hasTopicFigure(id)&&f.quiz.prize&&collectionGear.theme(id);
+    const item=hasTopicGear(id)&&f.quiz.prize&&collectionGear.theme(id);
     if(item&&item.id===f.quiz.prize&&ownsLook(pfGet(),item)){
         notice.insertAdjacentHTML('beforeend','<div class="won-item"><canvas class="rw-gear" width="160" height="160" aria-hidden="true"></canvas>'+
             '<div><span>Теперь в гардеробе</span><b>'+pfEsc(item.name)+'</b></div></div>');
@@ -253,8 +253,8 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
         role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
      ['circle-question','Знаки вопроса','За каждый из '+FLIGHT_GOAL+' собранных знаков. Прогресс сохраняется между попытками.'],
-     ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
-     ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
+     ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
+     ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
     ];
     const bonuses=[
      ['fire','Опасные трубы','Пройди трубы с огнём или водой без столкновений и потери здоровья.'],
@@ -293,7 +293,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             <div class="star-conditions">
                 ${condition(total>=thresholds[2],stars===2 && total<thresholds[2] ? 'Ещё '+fmt(thresholds[2]-total)+' '+pointsLabel(thresholds[2]-total) : fmt(thresholds[2])+' очков')}
                 ${condition(mark.normal,f.quiz.asked?FlightQuestions.needed(f.quiz.asked)+' из '+f.quiz.asked+' в пути':mark.normal?'Нет вопросов в пути':'Нужны ответы в пути')}
-                ${condition(mark.blitz,f.quiz.blitz?.size?f.quiz.blitz.target+' из '+f.quiz.blitz.size+' в Блице':mark.blitz?'Нет Блица':'Нужен Блиц')}
+                ${condition(mark.blitz,f.quiz.blitz?.size?f.quiz.blitz.target+' из '+f.quiz.blitz.size+' в Блице':mark.blitz?'Нет вопросов в Блице':'Нужен Блиц')}
             </div>
         </div>
         <div class="sheet-scroll">
@@ -302,9 +302,9 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             ${f.points.previous?'<div class="limit">За знаки до обновления учтены только базовые очки. Монеты и опыт показаны с момента обновления.</div>':''}
             ${basics.map((v,i)=>row(v,base[i])).join('')}
             ${group('Бонусы за мастерство',bonus,bonusMax)}
-            <div class="limit">Каждый бонус — раз за тур. В зачёт идут первые 12 бонусов за тему.</div>
+            <div class="limit">Каждый бонус — раз за тур. В зачёт идут первые 12 бонусов за тему.</div>
             ${bonuses.map((v,i)=>row(v,extra[i])).join('')}
-            <div class="limit">Рекорд темы «${topic}» на карте «${c.name}» — ${fmt(f.bestScore)} очков.</div>
+            <div class="limit">Рекорд темы «${topic}» на карте «${c.name}» — ${fmt(f.bestScore).replaceAll(" "," ")} очков.</div>
         </div>
         <div class="sheet-footer"><button id="backScore" class="btn-secondary"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;
     sheet.dataset.view=view;

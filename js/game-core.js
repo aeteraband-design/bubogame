@@ -283,7 +283,7 @@ let paidAttempts = 0;
 // Смена дня возможна до загрузки окна профиля. Резерв не входит в покупки.
 function savedGiftAttempt(){
     if(tutorialSession)return 0;
-    try{return Number(JSON.parse(BuboStorage.getItem('bubo_achievements'))?.reserve===true)}
+    try{return giftReserveCount(JSON.parse(BuboStorage.getItem('bubo_achievements'))?.reserve)??0}
     catch{return 0}
 }
 let score = 0;
@@ -499,7 +499,7 @@ const CATEGORIES = {
     logic:        { name: 'Мемы',       color: '#FACC15', iconCode: '\uf59b', faClass: 'fa-face-laugh-squint', weight: 1 },
     kino:         { name: 'Кино',       color: '#00D2FF', iconCode: '\uf008', faClass: 'fa-film', weight: 1 },
     series:       { name: 'Сериалы',    color: '#F43F5E', iconCode: '\ue131', faClass: 'fa-clapperboard', weight: 1 },
-    secret:       { name: 'Секрет',     color: '#FFD700', iconCode: '\uf005', faClass: 'fa-star' },
+    secret:       { name: 'Секрет',     color: '#FF855E', iconCode: '\uf1b2', faClass: 'fa-cube' },
     shield:       { name: 'Щит',        color: '#22C55E', iconCode: '\uf3ed', faClass: 'fa-shield-halved' },
     infinite:     { name: 'Макс. силы', color: '#00F0FF', faClass: 'fa-feather-pointed' },
     drone:        { name: 'Дрон', color: '#FF485B', iconCode: '\uf544', faClass: 'fa-robot' },
@@ -532,14 +532,16 @@ renderRulesGoal();
 let collected = tutorialSession ? {question:0} : topicFlight();
 
 function loadAttemptDay(data) {
+    // Подарки уже входят в attempts. В старой записи с продажами их нельзя учесть повторно.
+    const nonGift = Math.max(0, attempts - savedGiftAttempt());
     if(Number.isSafeInteger(data.paidAttempts)){
-        paidAttempts=Math.max(0,Math.min(attempts,data.paidAttempts));
+        paidAttempts=Math.max(0,Math.min(nonGift,data.paidAttempts));
     }else{
         // В старой версии нет счётчика остатка. Засчитываем лишние попытки
         // только в рамках фактических продаж за тот же день.
         const stock=JSON.parse(BuboStorage.getItem('bubo_shop_stock')||'null');
         const sold=stock?.day===data.playDay?stock?.sold?.a1:0;
-        paidAttempts=Number.isSafeInteger(sold)?Math.max(0,Math.min(sold,2,attempts-MAX_ATTEMPTS)):0;
+        paidAttempts=Number.isSafeInteger(sold)?Math.max(0,Math.min(sold,2,nonGift-MAX_ATTEMPTS)):0;
     }
     playDay = typeof data.playDay === 'string' ? data.playDay : '';
     zeroDay = typeof data.zeroDay === 'string' ? data.zeroDay : '';
@@ -578,7 +580,10 @@ const StorageManager = {
                 if (data.settings) {
                     if (typeof data.settings.musicVolume === 'number') AudioFX.setMusicVolume(data.settings.musicVolume);
                     if (typeof data.settings.sfxVolume === 'number') AudioFX.setSfxVolume(data.settings.sfxVolume);
-                    if (typeof data.settings.isMusicMuted === 'boolean') AudioFX.setMuted(data.settings.isMusicMuted);
+                    const {lastMusicVolume,lastSfxVolume}=data.settings;
+                    if(!AudioFX.musicVolume&&lastMusicVolume>0&&lastMusicVolume<=1)AudioFX.lastMusicVolume=Number(lastMusicVolume);
+                    if(!AudioFX.sfxVolume&&lastSfxVolume>0&&lastSfxVolume<=1)AudioFX.lastSfxVolume=Number(lastSfxVolume);
+                    if (typeof data.settings.isMusicMuted === 'boolean') AudioFX.setMuted(data.settings.isMusicMuted||!AudioFX.musicVolume);
                     if (typeof data.settings.hapticsEnabled === 'boolean') Haptics.enabled = data.settings.hapticsEnabled;
                 }
             }
@@ -600,6 +605,8 @@ const StorageManager = {
                 settings: {
                     musicVolume: AudioFX.musicVolume,
                     sfxVolume: AudioFX.sfxVolume,
+                    lastMusicVolume: AudioFX.lastMusicVolume,
+                    lastSfxVolume: AudioFX.lastSfxVolume,
                     isMusicMuted: AudioFX.isMusicMuted,
                     isSfxMuted: AudioFX.isSfxMuted,
                     hapticsEnabled: Haptics.enabled

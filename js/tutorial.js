@@ -210,10 +210,10 @@
         e.stopPropagation();
         const p = pfGet();
         if (!p?.tutorialPending || flightFrame || container.inert) return;
-        // Пропуск открывает полёт, но не выдаёт и не отменяет награду за обучение.
+        // Сначала показываем цели. Просмотр не занимает попытку, награда за урок остаётся доступна.
         pfSet({...p, tutorialSkipped:true});
         updateMenuVisibility();
-        startOrResumeFlight();
+        showFlightGoals('menu');
     });
     window.BuboTutorial = {
         get musicActive() { return flightFrame?.classList.contains('ready') === true; },
@@ -269,7 +269,7 @@ function startLesson() {
         overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Лови следующий хот-дог!', timer:()=>overeatTime },
         icecream: { itemType:'icecream', intro:'Мороженое пополняет силы. Лови, пока не растаяло!', retry:'Лови следующее мороженое!' },
         freeze: { itemType:'icecream', intro:`С ${portions.ice}‑й порции крылья замёрзнут. В уроке хватит этой. Нажимай чаще!`, retry:'Лови следующее мороженое!', timer:()=>freezeTime },
-        feather: { itemType:'stamina', intro:'Лови перо! Оно вернёт до 40 единиц сил.', retry:'Лови следующее перо!' }
+        feather: { itemType:'stamina', intro:'Лови перо! Оно вернёт до 40% сил.', retry:'Лови следующее перо!' }
     };
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
@@ -678,9 +678,11 @@ function startLesson() {
         for (const p of pipes) {
             const tag = p.tutorialTag;
             if (tag?.group !== group || tag.counted) continue;
-            if (p.x <= owl.x + r && p.x + p.width > owl.x - r) {
-                tag.entered = true;
-                if (owl.y - r < p.top || owl.y + r > height - p.bottom) p.tutorialTouched = true;
+            if (p.x <= owl.x + r && p.x + p.width > owl.x - r) tag.entered = true;
+            // Обычное касание уже отмечено в update(). При неуязвимости проверяем ту же маску без урона.
+            if (invulnerableTime > 0 && !p.tutorialTouched) {
+                const squeeze = currentDifficultySqueeze + currentCompressionFactor * compressionMaxForLevel();
+                if (routeGates.contact(p, squeeze, false)) p.tutorialTouched = true;
             }
             if (p.x + p.width >= owl.x - r) continue;
             tag.counted = true;

@@ -161,6 +161,7 @@
 #rlWin .ru-more {padding:6px 0 16px;display:grid;gap:14px}
 #rlWin .ru-hint {display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:start}
 #rlWin .ru-hint .ru-symbol {--size:32px;width:40px;height:47px}
+#rlWin .ru-hint .ru-cube {display:block;width:40px;height:40px}
 #rlWin .ru-hint [data-icon="infinite"] {--size:36px;transform:translateX(-1px)}
 #rlWin .ru-hint [data-icon="fa-heart"] {--size:34px;transform:translateY(1px)}
 #rlWin .ru-hint [data-icon="fa-compress"] {--size:36px}

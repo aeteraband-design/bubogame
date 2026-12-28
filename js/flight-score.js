@@ -152,6 +152,11 @@ function createFlightScore() {
                 medals.add(23);
                 event('shazam');
             }
+            if (pipes.includes(p) && !p.preview && !p.shieldPass && !p.shzPass) {
+                if (route.current===0 && p.dangerous) pfAwards.event('hazard');
+                if (route.current===4 && p.toucans?.some(b=>b.fly && b.gone)) pfAwards.event('toucanGate');
+                if (route.current===5 && p.life?.spell && p.life.lit) pfAwards.event('cobraGate');
+            }
         }
         s.afterShazam=false;
     }

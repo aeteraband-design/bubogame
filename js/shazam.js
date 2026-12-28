@@ -133,7 +133,11 @@ function shazamEnd() {
 }
 
 function shazamReset() {
-    if (!tutorialSession) topicFlight().points.afterShazam=false;
+    // При возврате из другой темы сбрасываем анимацию, но ждём первый проём сохранённого полёта.
+    if (!tutorialSession) {
+        const flight = topicFlight();
+        if (!flight.rest) flight.points.afterShazam = false;
+    }
     SHZ.state = 'idle'; SHZ.t = 0; SHZ.left = 0; SHZ.k = 0; SHZ.shieldK = 0; SHZ.blur = 0; SHZ.slow = 1; SHZ.dx = 0;
     SHZ.depthBack = SHZ.depthFront = 0; SHZ.streaks.length = 0; SHZ.rings.length = 0; SHZ.bolts.length = 0; SHZ.sparks.length = 0; SHZ.magOn = 0;
     shazamSyncBtn();
@@ -329,6 +333,7 @@ function shazamMagnet(it) {
 }
 // звёздочки притяжения — в цвет значка (часть чуть светлее, чтобы мерцали)
 function shzItemCol(it) {
+    if (it.type === 'secret') return tokenAccent(it);
     if (it.type === 'speedup' && typeof shazamNextCharged === 'function' && shazamNextCharged()) return '#FF7A00';
     return routeFood.get(it.type)?.color || '#FFB25C';
 }

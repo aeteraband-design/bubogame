@@ -568,7 +568,7 @@ function advanceSceneMotion(){
 // Пока графика недоступна, gameLoop не двигает мир, а handleTap не принимает ввод.
 // На коротком сбросе восстанавливаем тот же кадр без лишнего окна. При долгом
 // перерыве, как после сворачивания, игрок сам выбирает момент продолжения.
-let sceneUnavailable=false,sceneLostAt=null;
+let sceneUnavailable=false,sceneLostAt=null,sceneRestoredAt=0;
 canvas.addEventListener('contextlost',()=>{
     sceneUnavailable=true;
     lastTime=0;
@@ -606,7 +606,9 @@ canvas.addEventListener('contextrestored',()=>{
     lastTime=0;
     canvas.__resized=true;
     releaseFlightPictures();
-    const longBreak=sceneLostAt!=null&&performance.now()-sceneLostAt>=250;
+    // Повторная потеря во время паузы не меняет момент остановки таймера ШАЗАМа.
+    sceneRestoredAt=performance.now();
+    const longBreak=sceneLostAt!=null&&sceneRestoredAt-sceneLostAt>=250;
     sceneLostAt=null;
     // Не снимаем ручную паузу, подсказку или паузу скрытой вкладки.
     if(longBreak&&!flightHeld)holdFlight(true);
@@ -746,25 +748,26 @@ function initMenuScenery() {
     gameActive = false;
 }
 
-function startOrResumeFlight(briefedTopic=null) {
+function startOrResumeFlight(briefedTopic=null,confirmedRestart=null) {
     medals.sync(true);
     if (container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
     if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
+    if(!tutorialSession){
+        checkDailyReset();
+        if(!AttemptDialog.enter(confirmedRestart))return;
+    }
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры
-    // Перед вылетом проверяем, сменился ли день.
-    try { checkDailyReset(); } catch (e) {}
     // Если после изменения цели коллекция уже полна, финиш доступен даже без попыток.
     if (!tutorialSession && !hasWonGame && getTotalCollectedThemes() === TOTAL_THEMES) {
         FlightQuiz.finish();
     }
-    if (attempts <= 0&&!collected.quiz?.finishing&&!collected.quiz?.paused) { returnToHome(); openAttemptNext(); return; }
-    if (hasWonGame) startNewQuestKeepScore();
     if(!tutorialSession){
         const current=FlightRing.state();
         SkyFlight.init(current);
         if(qzBankReady)FlightQuestions.refresh(current);
+        if(FLIGHT_GOAL>=70&&!current.practice)pfAwards.prepare();
         StarBook.check();
         FlightDice.init(current);SHZ.count=current.boosts||0;
         if(!collected.rest){
@@ -811,7 +814,7 @@ function startOrResumeFlight(briefedTopic=null) {
     if (lives <= 0) { lives = startLives; stamina = maxStamina; }
 
     if (!isFlightPaused) {
-        medals.endFlight();
+        if(!collected.rest)medals.endFlight();
         lastHeartArt.reset();
         flightCoinBalance = 0;
         flightStartingCoins = coinsGet();
@@ -865,7 +868,7 @@ function startOrResumeFlight(briefedTopic=null) {
     lastTime = 0;
     FlightWorld.reset();FlightQuiz.reset();
     if(!tutorialSession && collected.rest)FlightWorld.restore();
-    if (briefedTopic && briefedTopic===selectedTopic()) collected.goalsSeen=true;
+    if (briefedTopic && !confirmedRestart && briefedTopic===selectedTopic()) collected.goalsSeen=true;
     updateHUDAll(); StorageManager.save();
     gameActive = false;
     waitingFirstTap = true;
@@ -886,6 +889,7 @@ function startOrResumeFlight(briefedTopic=null) {
             qzLoadBank().then(()=>{
                 if(f!==collected||!f.quiz)return;
                 FlightQuestions.refresh(f.quiz);
+                if(f.quiz.sky)SkyFlight.hud(f.quiz.sky);
                 FlightRing.paint();
             }).catch(()=>{});
         }
@@ -903,6 +907,8 @@ function snapProgressVisuals() {
 }
 
 function resetTopicRun(flight) {
+    SkyFlight.renew(flight);
+    flight.goalsSeen=false;
     delete flight.quiz;delete flight.rest;delete flight.newOutfit;delete flight.keyBest;
     delete flight.goalOrigin;
     delete flight.medalRun;
@@ -974,13 +980,18 @@ function checkDailyReset() {
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
     if (!fresh && !tutorialSession && typeof pfAwardBadge === 'function') {
         pfAwardBadge();
+        document.querySelector('.shop-info-modal[open]')?.close();
+        AttemptDialog.refresh();
         shopSyncBtn();
         if (shRoot && !shRoot.classList.contains('hidden')) {
             shSure = null;
             shopRender();
         }
-        if (document.getElementById('gameOverModal').classList.contains('go-none') &&
-            !document.getElementById('gameOverModal').classList.contains('hidden')) returnToHome();
+        const loss=document.getElementById('gameOverModal');
+        if(!loss.classList.contains('hidden')){
+            if(loss.classList.contains('go-none'))returnToHome();
+            else syncLossAttempts();
+        }
     }
     return !fresh;
 }

@@ -34,22 +34,34 @@ const PF_XP = {
     tutorial: 50, tutorialCoins: 50,
     quiz: { s: 3, l: 4, m: 6, x: 8 }
 };
-// Первые четыре перехода +60, дальше +20. Поздние уровни остаются достижимыми.
-function pfNeed(L) { return Math.min(900, 100 + 60 * Math.min(L - 1, 4) + 20 * Math.max(0, L - 5)); }
-function pfLvInfo(xp) {
+function pfBaseNeed(L) { return Math.min(900, 100 + 60 * Math.min(L - 1, 4) + 20 * Math.max(0, L - 5)); }
+// Надбавка за переход с 7-го уровня растёт по 10% до 50%. Округление до 5 опыта.
+function pfNeed(L) {
+    const tenths = 10 + Math.min(5, Math.max(0, L - 6));
+    return Math.round(pfBaseNeed(L) * tenths / 50) * 5;
+}
+function pfLvInfo(xp, price = pfNeed) {
     let L = 1, r = Math.max(0, Math.floor(xp || 0));
-    while (L < PF_LV_MAX && r >= pfNeed(L)) { r -= pfNeed(L); L++; }
-    const need = pfNeed(L);
+    while (L < PF_LV_MAX && r >= price(L)) { r -= price(L); L++; }
+    const need = price(L);
     return { L, cur: r, need, pct: L >= PF_LV_MAX ? 100 : Math.min(99, Math.floor(r / need * 100)) };
 }
 function pfCoinsFor(L) { return Math.min(60, 20 + 5 * L); }
 
-// Защита и возврат переплаты меняются за одну запись. Исходная версия остаётся
-// действующей при ошибке, повторное открытие v6 ничего не начисляет.
+// Оставляем опыт, накопленный внутри уровня. Смену порогов и возврат
+// за старые ступени сохраняем одной транзакцией, без повторных наград.
+function pfUpgradeProgress(old){
+    if(old.v===7)return {profile:old,back:0};
+    const prev=pfLvInfo(old.xp,pfBaseNeed);
+    const lvl=Math.min(PF_LV_MAX,Math.max(prev.L,old.lvl||1));
+    let xp=prev.L===lvl?prev.cur:0;
+    for(let i=1;i<lvl;i++)xp+=pfNeed(i);
+    return Training.upgrade(old,lvl,xp);
+}
 (function migrateProgress(){
-    if(tutorialSession||BuboStorage.stopped||PG.v===6)return;
+    if(tutorialSession||BuboStorage.stopped||PG.v===7)return;
     try{
-        const {profile,back}=Training.upgrade(PG,pfLvInfo(PG.xp).L);
+        const {profile,back}=pfUpgradeProgress(PG);
         BuboStorage.transaction(()=>{
             if(back)BuboStorage.setItem(COINS_KEY,String(coinsGet()+back));
             BuboStorage.setItem(PG_KEY,JSON.stringify(profile));
@@ -80,13 +92,13 @@ function recordFlightCoins(base){
         flightCoinBalance += base;
     }
     coinsAdd(earned);
-    if(!tutorialSession)pfAwards.update();
+    if(!tutorialSession)pfAwards.update('coin',earned);
     pfSaveProg();
     return earned;
 }
 
 
-function pfSaveProg() { PG.v = 6; pfStore(PG_KEY, PG); }
+function pfSaveProg() { PG.v = 7; pfStore(PG_KEY, PG); }
 let pfStatsDirty = false;
 function pfStat(k, n) { PS[k] = (PS[k] || 0) + n; pfStatsDirty = true; }
 
@@ -112,7 +124,7 @@ setInterval(() => {
 window.addEventListener('pagehide', () => { if (pfProgDirty) pfSaveProg(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && pfProgDirty) { pfProgDirty = false; pfSaveProg(); } });
 function pfLevelUp(L, i) {
-    const pts = pfPtsFor(L), c = pfCoinsFor(L);
+    const pts = Training.grant(PG,L), c = pfCoinsFor(L);
     PG.pts += pts; pfSaveProg();
     try { coinsAdd(c); } catch (e) {}
     try { StorageManager.save(); updateHUDAll(); } catch (e) {}
@@ -140,7 +152,7 @@ function pfLvToast(L, pts, c) {
     const old = document.getElementById('pfLvUp'); if (old) old.remove();
     const el = document.createElement('div'); el.id = 'pfLvUp';
     const study=pts?'+'+pts+' '+pfPl(pts,['очко','очка','очков'])+' обучения · ':'';
-    el.innerHTML = `<div class="lv-n">${L}</div><div><b>НОВЫЙ УРОВЕНЬ!</b><span>${study}+${c} монет</span></div>`;
+    el.innerHTML = `<div class="lv-n">${L}</div><div><b>НОВЫЙ УРОВЕНЬ!</b><span>${study}+${c} монет</span>${L===10?'<span>Теперь до 3 запасных попыток</span>':''}</div>`;
     el.addEventListener('click', (e) => { e.stopPropagation(); el.remove(); openProfile('skills'); });
     ['pointerdown', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     host.appendChild(el);
@@ -184,21 +196,8 @@ function pfOnFlightQuestion(progress) {
     pfStat('themes', 1);
     const daily = pfTodayXp();
     daily.flightQuestions++;
-    const counts = daily.byTopic ||= {};
-    const id = selectedTopic();
-    counts[id] = (counts[id] || 0) + 1;
-    if (progress % 4 === 0) daily.steps = (daily.steps || 0) + 1;
-    // Лучший чистый отрезок за сегодня в пределах одного прохождения темы.
-    // При смене темы сохраняем её собственный счётчик, при повторном старте обнуляем.
-    if (topicFlight().run === 3) {
-        const streaks = daily.cleanTopics ||= {};
-        const prev = streaks[id];
-        const count = prev?.progress === progress - 1 ? prev.count + 1 : 1;
-        streaks[id] = { progress, count };
-        daily.bestClean = Math.max(daily.bestClean || 0, count);
-    }
     pfGrantFlightXp(daily, PF_XP.question);
-    pfAwards.update();
+    pfAwards.update('sign',progress);
 }
 function pfOnFlightWin() {
     if (tutorialSession) return;
@@ -206,23 +205,17 @@ function pfOnFlightWin() {
     const daily = pfTodayXp();
     daily.wins++;
     pfGrantFlightXp(daily, daily.wins === 1 ? PF_XP.firstWin : PF_XP.win);
-    pfAwards.update();
+    pfAwards.update('win');
 }
-function profOnQuiz(ok, level, blitz, session) {
+function profOnQuiz(ok, level, blitz) {
     if (tutorialSession) return 0;
     pfStat('qzAll', 1);
     const d = pfTodayXp();
-    const a = d.answers ??= {right:0,run:0,best:0,road:0,fast:0,blitz:0};
-    if (blitz && session.blitzAsked===session.blitz.size) {
-        a.blitz++;
-        if (session.blitzRight*10>=7*session.blitz.size) a.excellent=true;
-    }
-    if (!ok) { a.missed=true; a.run=0; return 0; }
+    const a = d.answers ??= {right:0,run:0,best:0,road:0};
+    if (!ok) { a.run=0; return 0; }
     pfStat('qzOk', 1);
-    if (a.missed) a.recovered=true;
-    a.missed=false;
     a.right++;
-    a[blitz?'fast':'road']++;
+    if(!blitz)a.road++;
     a.best=Math.max(a.best,++a.run);
     const xp = PF_XP.quiz[level] || 0;
     d.quiz += xp;
@@ -243,12 +236,14 @@ function pfRecordAttemptLoss() {
     pfStat('att', 1);
     PS.best = Math.max(PS.best || 0, score);
     // Пишем статистику вместе с потерянной попыткой в handleRunFailure.
-    if(!FlightRing.practice()&&playDay===todayKey()){
+    // Дату поражения определяет pfTodayXp. Таймер смены суток может
+    // сработать уже после первого столкновения нового дня.
+    if(!FlightRing.practice()){
         const daily=pfTodayXp();
         daily.losses=(daily.losses||0)+1;
         if(daily.losses===2){
-            const discount=attemptDiscount();
-            daily.shortStart=!!discount&&discount.seen<4;
+            // Запасная попытка откладывает предложение, но не меняет результат первых двух.
+            daily.shortStart=attemptAnswerStats().seen<4;
         }
         pfProgDirty=true;
     }
@@ -452,6 +447,13 @@ window.addEventListener('resize', () => { pfPlateFit(); setTimeout(() => { pfPla
 let auRoot = null, auMode = 'reg';
 let auVkId = '', auVkClose = null, auVkReturn = 'reg';
 const AU_VK_SAVE_ERROR = 'Не удалось переключить профиль. Проверь настройки хранилища браузера и попробуй снова.';
+function pfTogglePassword(button) {
+    const input = button.parentNode.querySelector('input');
+    const reveal = input.type === 'password';
+    input.type = reveal ? 'text' : 'password';
+    button.setAttribute('aria-label', reveal ? 'Скрыть пароль' : 'Показать пароль');
+    button.innerHTML = '<i aria-hidden="true" class="fa-solid ' + (reveal ? 'fa-eye-slash' : 'fa-eye') + '"></i>';
+}
 function auBuild() {
     if (auRoot) return auRoot;
     const host = document.getElementById('gameContainer') || document.body;
@@ -461,7 +463,7 @@ function auBuild() {
     auRoot.addEventListener('click', (e) => {
         const b = e.target.closest('[data-au]'); if (!b) return;
         const a = b.dataset.au;
-        if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
+        if (a === 'eye') pfTogglePassword(b);
         else if (a === 'go') auSubmit();
         else if (a === 'vk') auOpenVk(auMode);
         else if (a === 'vkRetry') auStartVk();
@@ -479,19 +481,19 @@ function auRender() {
         return;
     }
     const reg = auMode === 'reg';
-    const tw = [[-44, -30, 8, 0], [46, -10, 7, .9], [38, 34, 6, 1.7]].map(([x, y, s, d]) => `<i class="pf-tw" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
+    const tw = [[-44, -30, 8, 0], [46, -10, 7, .9], [38, 34, 6, 1.7]].map(([x, y, s, d]) => `<i class="pf-tw" aria-hidden="true" style="left:calc(50% + ${x}px - ${s / 2}px);top:calc(50% + ${y}px - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
     auRoot.innerHTML = `<div id="authWin" style="--pfC:${PF_STYLE.c};--pfL:${PF_STYLE.l};--pfS:${PF_STYLE.s}">
         <div class="au-emb">${pfAvHTML('round', 'data-k="1.34"')}<div class="pf-ring"></div>${tw}</div>
         <div class="pf-title"><b>${reg ? 'НОВЫЙ ИГРОК' : 'ВХОД'}</b><span>${reg ? 'Начни с классической совы. В полётах зарабатывай монеты и открывай новые облики.' : 'Войди в свой профиль совы'}</span></div>
         <div class="pf-fields">
-            ${reg ? `<label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="auNick" type="text" maxlength="16" placeholder="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label>` : ''}
-            <label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i><input id="auMail" type="email" maxlength="60" placeholder="${reg ? 'Почта' : 'Почта или никнейм'}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label>
-            <label class="pf-f" data-f="pass" style="--c:#FFB25C"><i class="fa-solid fa-lock"></i><input id="auPass" type="password" maxlength="40" placeholder="Пароль${reg ? ' (от 6 символов)' : ''}" autocomplete="${reg ? 'new-password' : 'current-password'}"><button type="button" class="pf-eye" data-au="eye" aria-label="Показать пароль"><i class="fa-solid fa-eye"></i></button></label>
+            ${reg ? `<label class="pf-f" data-f="nick" style="--c:#C084FC"><i aria-hidden="true" class="fa-solid fa-user"></i><input id="auNick" aria-label="Никнейм" type="text" maxlength="16" placeholder="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label>` : ''}
+            <label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i aria-hidden="true" class="fa-solid fa-envelope"></i><input id="auMail" aria-label="${reg ? 'Почта' : 'Почта или никнейм'}" type="email" maxlength="60" placeholder="${reg ? 'Почта' : 'Почта или никнейм'}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label>
+            <label class="pf-f" data-f="pass" style="--c:#FFB25C"><i aria-hidden="true" class="fa-solid fa-lock"></i><input id="auPass" aria-label="Пароль${reg ? ' (от 6 символов)' : ''}" type="password" maxlength="40" placeholder="Пароль${reg ? ' (от 6 символов)' : ''}" autocomplete="${reg ? 'new-password' : 'current-password'}"><button type="button" class="pf-eye" data-au="eye" aria-label="Показать пароль"><i class="fa-solid fa-eye"></i></button></label>
         </div>
         <div class="pf-err" role="status"></div>
-        <button type="button" class="pf-main" data-au="go"><i class="fa-solid ${reg ? 'fa-user-plus' : 'fa-right-to-bracket'}"></i>${reg ? 'СОЗДАТЬ ПРОФИЛЬ' : 'ВОЙТИ'}</button>
+        <button type="button" class="pf-main" data-au="go"><i aria-hidden="true" class="fa-solid ${reg ? 'fa-user-plus' : 'fa-right-to-bracket'}"></i>${reg ? 'СОЗДАТЬ ПРОФИЛЬ' : 'ВОЙТИ'}</button>
         <div class="pf-or">или</div>
-        <button type="button" class="pf-vk" data-au="vk"><span class="vk-l">VK</span>Войти через ВКонтакте</button>
+        <button type="button" class="pf-vk" data-au="vk"><span class="vk-l" aria-hidden="true">VK</span>Войти через ВКонтакте</button>
         <div class="pf-link">${reg ? 'Уже есть аккаунт?' : 'Нет аккаунта?'}<button type="button" data-au="mode">${reg ? 'Войти' : 'Регистрация'}</button></div>
     </div>`;
     requestAnimationFrame(() => pfPaintAll(auRoot));
@@ -501,7 +503,7 @@ function auRenderVk() {
     const heading = nick ? 'НИКНЕЙМ В ИГРЕ' : 'ВХОД ЧЕРЕЗ VK ID';
     auRoot.innerHTML = `<div id="authWin">
         <div class="pf-title"><b id="auVkHeading" tabindex="-1">${heading}</b></div>
-        ${nick ? `<div class="pf-fields"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="auNick" type="text" maxlength="16" value="Сова" aria-label="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label></div>
+        ${nick ? `<div class="pf-fields"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i aria-hidden="true" class="fa-solid fa-user"></i><input id="auNick" type="text" maxlength="16" value="Сова" aria-label="Никнейм" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label></div>
         <div class="pf-err" role="status"></div>
         <button type="button" class="pf-main" data-au="go"><i class="fa-solid fa-user-plus"></i>СОЗДАТЬ ПРОФИЛЬ</button>` :
         `<div class="pf-vk-status" id="auVkStatus" role="status" aria-atomic="true"></div>
@@ -671,17 +673,24 @@ function pfBuild() {
         if (a === 'close') { if (!figureGallery.back()) closeProfile(); }
         else if (a.startsWith('tab:')) pfShowTab(a.slice(4));
         else if (a === 'shop') { closeProfile(); try { openShop(); } catch (er) {} }
-        else if (a.startsWith('info:')) pfSkillInfo(a.slice(5));
+        else if (a.startsWith('info:')) pfSkillInfo(a.slice(5),b);
         else if (a === 'skills-back') {
             const pane = document.getElementById('pfPane');
             pfRenderPane();
-            pane.closest('#pfWin').scrollTop = Number(pane.dataset.skillScroll) || 0;
-            pane.querySelector('[data-pf="info:' + pane.dataset.skill + '"]')?.focus({preventScroll:true});
+            const win = pane.closest('#pfWin'), scroll = Number(pane.dataset.skillScroll) || 0;
+            const source = pane.querySelector('[data-pf="info:' + pane.dataset.skill + '"]');
+            win.scrollTop = scroll;
+            if (source) {
+                // На дробном масштабе WebKit округляет scrollTop при каждом возврате.
+                const drift = source.getBoundingClientRect().top - win.getBoundingClientRect().top - Number(pane.dataset.skillY);
+                if (Math.abs(drift) > .5 && Math.abs(drift) <= 1) win.scrollTop = scroll + Math.sign(drift);
+                source.focus({preventScroll:true});
+            }
         }
         else if (a.startsWith('sk:')) pfSkTap(a.slice(3));
         else if (a === 'wardrobe') personalWardrobe.open();
         else if (a === 'figures') figureGallery.open();
-        else if (a === 'eye') { const inp = b.parentNode.querySelector('input'); const on = inp.type === 'password'; inp.type = on ? 'text' : 'password'; b.innerHTML = `<i class="fa-solid ${on ? 'fa-eye-slash' : 'fa-eye'}"></i>`; }
+        else if (a === 'eye') pfTogglePassword(b);
         else if (a === 'nick') pfSaveNick();
         else if (a === 'mail') pfSaveMail();
         else if (a === 'pass') pfSavePass();
@@ -769,12 +778,16 @@ function pfSkillOffer(s,coins){
     if(money>0)needs.push(money+' '+ruPlural(money,['монета','монеты','монет']));
     return {s,rank,price,level,needs,group:level||needs.length?1:0};
 }
+function pfTrainingHint(){
+    const next=PG.lvl+1,n=Training.grant(PG,next);
+    return n?'За уровень '+next+' +'+n+' '+pfPl(n,['очко','очка','очков']):'Все '+Training.cap+' очков начислены';
+}
 function pfSkillValue(s,rank){
     switch(s.k){
         case 'shield':return skDecimal(ADMIN_CFG.shieldSec+rank/2)+' с защиты';
         case 'coins':return rank?'Монеты +'+rank*2+'%':'Без прибавки';
         case 'stam':return rank?'Расход −'+rank*2+'%':'Обычный расход';
-        case 'focus':return rank?'Потери −'+rank*5+'%':'Без защиты';
+        case 'focus':return rank?'Расход −'+rank*2+'%':'Обычный расход';
         case 'reach':return rank?'Подбор +'+rank+'%':'Обычный радиус';
     }
     const reduction=PF_SHORTER[rank];
@@ -786,7 +799,34 @@ function pfSkillValue(s,rank){
     if(s.k==='cold')return rank?(rank>=6?'−'+reduction+'% · +1 порция':'Время −'+reduction+'%'):'Обычное время';
     return trigger+'-я порция · '+skDecimal(seconds)+' с';
 }
-function pfSkillInfo(key) {
+// На карточке и в подробностях — одно и то же кольцо из десяти делений.
+function pfSkillRing(s, r, showRank = false) {
+    const R = 29, C = 2 * Math.PI * R, seg = C / PF_SK_MAX, gap = 5;
+    const arcs = Array.from({length:PF_SK_MAX}, (_, i) =>
+        `<circle cx="33" cy="33" r="${R}" fill="none" stroke="${i<r?s.col:'rgba(255,255,255,.13)'}" stroke-width="4" stroke-linecap="round"
+            stroke-dasharray="${(seg-gap).toFixed(2)} ${(C-seg+gap).toFixed(2)}" transform="rotate(${-90+i*360/PF_SK_MAX+gap/C*180} 33 33)"${i<r?` style="filter:drop-shadow(0 0 3px ${s.col})"`:''}/>`).join('');
+    return `<div class="sk-ring"><svg aria-hidden="true" viewBox="0 0 66 66">${arcs}</svg>
+        <div class="sk-ic"><i class="fa-solid ${s.icon}"></i></div>
+        ${showRank?`<span class="sk-rk">${r} / ${PF_SK_MAX}</span>`:''}</div>`;
+}
+function pfSkillPrice({pts, coins}) {
+    return `<div class="sk-price">
+        <span role="img" aria-label="${pts} ${ruPlural(pts,['очко','очка','очков'])} обучения"><i class="fa-solid fa-graduation-cap"></i>${pts}</span>
+        <span role="img" aria-label="${coins} ${ruPlural(coins,['монета','монеты','монет'])}"><i class="fa-solid fa-coins"></i>${coins}</span>
+    </div>`;
+}
+function pfSkillSummary(s, r) {
+    const {price, level, needs} = pfSkillOffer(s,coinsGet());
+    const now = `<div class="sk-now">Сейчас<b>${pfSkillValue(s,r)}</b></div>`;
+    const title = `<div class="sk-identity">${pfSkillRing(s,r)}
+        <div><h3>${s.name}</h3><span class="sk-caption">${r?`Ступень ${r} из ${PF_SK_MAX}`:'Навык ещё не изучен'}</span></div></div>`;
+    if (!price) return `${title}<div class="sk-compare">${now}<div class="sk-complete"><i class="fa-solid fa-crown"></i> Максимум</div></div>`;
+    const state = level ? `С ${level}‑го уровня совы` : needs.length ? 'Ещё '+needs.join(' и ') : 'Можно изучить';
+    return `${title}<div class="sk-compare">${now}<i class="fa-solid fa-arrow-right"></i>
+            <div class="sk-after">Ступень ${r+1}<b>${pfSkillValue(s,r+1)}</b></div></div>
+        <div class="sk-terms"><span><i class="fa-solid ${level?'fa-lock':needs.length?'fa-circle-info':'fa-check'}"></i>${state}</span>${pfSkillPrice(price)}</div>`;
+}
+function pfSkillInfo(key,source) {
     const s = PF_SK.find(x=>x.k===key);
     if (!s || pfTab !== 'skills') return;
     clearTimeout(pfSureT);
@@ -797,37 +837,50 @@ function pfSkillInfo(key) {
     const kept=inherited.length?' Сохранён прежний бонус. '+inherited.join(', ').replace(/^./,ch=>ch.toUpperCase())+'. Учитывается лучший результат.':'';
     const oldVision=PG.visionFloor===PF_SK_MAX&&skRank('drunk')<PF_SK_MAX?' Прежняя защита от видений уже на максимуме.':'';
     const desc = {
-        cold:'Быстрее проходят опьянение от любых напитков, галлюцинации, миражи и дрёма от сонной орхидеи. Холод, пчелиный рой и гиперактивность тоже длятся меньше. С 6-й ступени можно съесть ещё одно особое угощение. На 10-й легче взлететь на морозе, лёд трескается за три касания, пчёлы не ранят, а дрёма слабее.'+kept,
-        drunk:'Сову меньше качает, галлюцинации и миражи слабее. С 6-й ступени до опьянения можно выпить ещё один напиток, с 10-й — два. Вино оазиса опьяняет сразу. Время опьянения сокращает «Стойкость».'+oldVision,
-        food:'Еда даёт одну порцию, яблоко — половину. Переедание проходит быстрее. С шестой ступени до него можно съесть ещё одну порцию.',
-        stam:'Сова медленнее теряет силы в полёте. На один взмах уходит столько же сил, сколько и раньше.',
-        coins:'Больше монет за значки в полёте. Доли копятся до целой монеты. Выигрыши и награды за ответы остаются прежними.',
-        shield:'Каждая ступень продлевает защиту на полсекунды. Работает и для щита из запаса.',
-        focus:'При ударе и долгом пропуске значков кольцо теряет меньше заряда. Урон сове и время на ответ остаются прежними.',
-        reach:'Проще собирать знаки, монеты, сердца, перья, щиты, сжатие и находки. Радиус столкновения с препятствиями не меняется.'
+        cold:['Холод, опьянение, гиперактивность, галлюцинации, миражи, дрёма и атака пчёл длятся меньше.',
+            'С 6-й ступени можно съесть ещё одно особое угощение.',
+            'На 10-й взмахи на морозе сильнее, глыба разбивается за три касания, пчёлы не ранят, дрёма слабее, а шанс второго взмаха после энергетика ниже на 40%.',
+            route.current===2?'Секунды — время холода от снежка, касания — удары по глыбе.':'', kept.trim()],
+        drunk:['Сову меньше качает, галлюцинации и миражи слабее. С 6-й ступени до опьянения можно выпить ещё один напиток, с 10-й — два.',
+            'Вино оазиса опьяняет сразу. Время опьянения сокращает «Стойкость».'+oldVision],
+        food:['Еда даёт одну порцию, яблоко — половину. Переедание проходит быстрее. С шестой ступени до него можно съесть ещё одну порцию.'],
+        stam:['Сова медленнее теряет силы в полёте. На один взмах уходит столько же сил, сколько и раньше.'],
+        coins:['Больше монет за значки в полёте. Доли копятся до целой монеты. Выигрыши и награды за ответы остаются прежними.'],
+        shield:['Каждая ступень продлевает защиту на полсекунды. Работает и для щита из запаса.'],
+        focus:['Когда остаётся 25% сил или меньше, на карте сова медленнее теряет силы между взмахами. Каждая ступень экономит 2% от расхода после «Выносливости».','В небе и в обучении навык не действует. На сам взмах уходит столько же сил.'],
+        reach:['Проще собирать знаки, монеты, сердца, перья, щиты, сжатие, кристаллы и находки. В небе радиус сбора знаков прежний. Радиус столкновения с препятствиями не меняется.']
     };
     const el = document.getElementById('pfPane'), r = skRank(key);
-    el.dataset.skillScroll = el.closest('#pfWin').scrollTop;
+    const win = el.closest('#pfWin');
+    el.dataset.skillScroll = win.scrollTop;
+    el.dataset.skillY = source.getBoundingClientRect().top - win.getBoundingClientRect().top;
     el.dataset.skill = key;
+    const notes = desc[key].filter(Boolean).map(text=>`<p>${formatItemDescription(text)}</p>`).join('');
     el.innerHTML = `<div class="sk-details" style="--c:${s.col}">
-        <h3><i class="fa-solid ${s.icon}"></i>${s.name}</h3>
-        <p>${formatItemDescription(desc[key])}</p>
-        <div class="sk-now">Сейчас <b>${pfSkillValue(s,r)}</b></div>
-        ${Array.from({length:PF_SK_MAX}, (_, i) => {
-            const cost = pfSkCost(s,i), locked = PG.lvl < cost.level;
-            const state = i + 1 <= r ? 'learned' : i === r ? 'next' : '';
-            return `<div class="sk-row ${state}">
-                <b>${i+1}</b>
-                <div><strong>${pfSkillValue(s,i+1)}</strong>
-                    <small>${locked ? '<i class="fa-solid fa-lock"></i> ' : ''}С ${cost.level}‑го уровня совы</small></div>
-                <div class="sk-price">${state==='learned' ? '<i class="fa-solid fa-check"></i> Изучено' :
-                    `<span aria-label="${cost.pts} очк. обучения"><i class="fa-solid fa-graduation-cap"></i>${cost.pts}</span>
-                     <span aria-label="${cost.coins} мон."><i class="fa-solid fa-coins"></i>${cost.coins}</span>`}</div>
-            </div>`;
-        }).join('')}
+        <div class="sk-summary">${pfSkillSummary(s,r)}</div>
+        <div class="sk-description">${notes}</div>
+        <div class="sk-tiers">
+            <div class="sk-legend"><span>Все ступени</span>${r<PF_SK_MAX?'<span>Цена</span>':''}</div>
+            ${Array.from({length:PF_SK_MAX}, (_, i) => {
+                const cost = pfSkCost(s,i), locked = PG.lvl < cost.level;
+                const state = i < r ? 'learned' : i === r ? 'next' : '';
+                const lock = locked && i >= r ? '<i class="fa-solid fa-lock"></i>' : '';
+                return `<div class="sk-row ${state}">
+                    <b>${i+1}</b>
+                    <div><strong>${pfSkillValue(s,i+1)}</strong>
+                        <small>${lock}С ${cost.level}‑го уровня совы</small></div>
+                    ${i<r?'<div class="sk-price"><i class="fa-solid fa-check"></i>Изучено</div>':pfSkillPrice(cost)}
+                </div>`;
+            }).join('')}
+        </div>
     </div>`;
-    el.closest('#pfWin').scrollTop = 0;
+    win.scrollTop = 0;
     pfFooter(true);
+    // В низком окне оставляем сравнение над закреплёнными кнопками.
+    const bottom = el.querySelector('.sk-summary').getBoundingClientRect().bottom;
+    if (bottom + 12 > win.querySelector('.pf-foot').getBoundingClientRect().top) {
+        win.scrollTop = win.querySelector('.pf-tabs').offsetTop - win.querySelector('.pf-hero').offsetTop;
+    }
     pfRoot.querySelector('[data-pf="skills-back"]').focus({preventScroll:true});
 }
 function pfFooter(detail = false) {
@@ -846,7 +899,7 @@ function pfRenderPane() {
     let h = '';
     if (pfTab === 'owl') {
         let lv = 3, ml = 3, st = 100, ms = 100, at = 0, sc = 0, th = 0, tt = 120;
-        try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = attempts; sc = score; th = collected.question; tt = FLIGHT_GOAL; } catch (e) {}
+        try { lv = lives; ml = maxLives; st = stamina; ms = maxStamina; at = FlightAttempts.free(); sc = score; th = collected.question; tt = FLIGHT_GOAL; } catch (e) {}
         const lvTxt = (x) => (Math.round(x * 2) / 2).toString().replace('.', ',');
         h += `<div class="pf-cards">`
             + pfCard('fa-heart', '#F43F5E', `${lvTxt(lv)} / ${lvTxt(ml)}`, 'Жизни', 'shop')
@@ -861,11 +914,11 @@ function pfRenderPane() {
         if (inv) h += `<div class="pf-sec" style="--c:#4ADE80"><i class="fa-solid fa-box-open"></i>Запас эффектов</div><div class="pf-inv">${inv}</div>`;
         const bon = PF_SK.filter(s => skRank(s.k) > 0).map(s => `<span style="--c:${s.col}"><i class="fa-solid ${s.icon}"></i>${s.fx(skRank(s.k))}${skTrig(s.k) && s.topS ? ' · +' + skTrig(s.k) + ' ' + pfPortionLabel(s, skRank(s.k)) : ''}</span>`).join('');
         h += `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-graduation-cap"></i>Навыки совы</div>`
-            + (bon ? `<div class="pf-bon">${bon}</div>` : `<div class="pf-empty">Пока ничего не изучено. Со 2-го по 89-й уровень сова получает по 5 очков обучения. Трать их во вкладке «Навыки».</div>`);
+            + (bon ? `<div class="pf-bon">${bon}</div>` : `<div class="pf-empty">Пока ничего не изучено. ${pfTrainingHint()}. Трать их во вкладке «Навыки».</div>`);
     } else if (pfTab === 'skills') {
         const c = coinsGet();
         h += `<div class="sk-head"><div class="sk-badge"><svg viewBox="0 0 54 54"><defs><linearGradient id="skBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#C084FC"/><stop offset="1" stop-color="#6D28D9"/></linearGradient></defs><path d="M27 2 49 14.5v25L27 52 5 39.5v-25Z" fill="url(#skBg)" stroke="#E9D5FF" stroke-opacity=".7" stroke-width="1.5"/></svg><b class="${PG.pts>99?'three':''}">${PG.pts}</b></div>`
-            + `<div class="sk-ht"><b>Очки обучения</b><span>${PG.lvl>=89?'Все 440 очков начислены':'По 5 очков за уровень до 89-го включительно'}</span></div>`
+            + `<div class="sk-ht"><b>Очки обучения</b><span>${pfTrainingHint()}</span></div>`
             + `<div class="sk-wallet"><i class="fa-solid fa-coins"></i>${pfFmt(c)}</div></div>`;
         if(PG.trainingChange){
             const move=PG.trainingChange;
@@ -876,9 +929,6 @@ function pfRenderPane() {
         const offers = PF_SK.map(s=>pfSkillOffer(s,c)).sort((a,b)=>a.group-b.group);
         h += `<div class="sk-grid">` + offers.map(({s,rank:r,group,price,level,needs}) => {
             const max = group===2;
-            // кольцо из 10 делений вокруг значка: изученные ступени горят цветом навыка
-            const R = 29, C = 2 * Math.PI * R, seg = C / PF_SK_MAX, gap = 5;
-            const arcs = Array.from({ length: PF_SK_MAX }, (_, i) => `<circle cx="33" cy="33" r="${R}" fill="none" stroke="${i < r ? s.col : 'rgba(255,255,255,.13)'}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(seg - gap).toFixed(2)} ${(C - seg + gap).toFixed(2)}" transform="rotate(${-90 + i * 360 / PF_SK_MAX + gap / C * 180} 33 33)"${i < r ? ` style="filter:drop-shadow(0 0 3px ${s.col})"` : ''}/>`).join('');
             let btn, levelHint = '';
             if (max) btn = `<div class="sk-b done"><i class="fa-solid fa-crown"></i>МАКСИМУМ</div>`;
             else {
@@ -899,7 +949,7 @@ function pfRenderPane() {
             const fx = `<div class="sk-value">Сейчас<b>${pfSkillValue(s,r)}</b></div>`
                 + (max ? '' : `<div class="sk-value next">После улучшения<b>${pfSkillValue(s,r+1)}</b></div>`);
             const info = `<button type="button" class="sk-info" data-pf="info:${s.k}" aria-label="Все ступени навыка «${s.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
-            return `<div class="sk-t${max ? ' max' : ''}${r ? ' has' : ''}" data-sk="${s.k}" style="--c:${s.col}">${info}<div class="sk-ring"><svg viewBox="0 0 66 66">${arcs}</svg><div class="sk-ic"><i class="fa-solid ${s.icon}"></i></div><span class="sk-rk">${r} / ${PF_SK_MAX}</span></div>`
+            return `<div class="sk-t${max ? ' max' : ''}${r ? ' has' : ''}" data-sk="${s.k}" style="--c:${s.col}">${info}${pfSkillRing(s,r,true)}`
                 + `<div class="sk-n">${s.name}</div><div class="sk-d">${s.short}</div>${fx}<div class="sk-buy">${levelHint}${btn}</div></div>`;
         }).join('') + `</div><div class="sk-note">Очки обучения можно копить. Нажми на значок информации, чтобы посмотреть все десять ступеней.</div>`;
     } else if (pfTab === 'stats') {
@@ -917,12 +967,12 @@ function pfRenderPane() {
             + pfStatTile('fa-bolt', 'var(--pf-icon,#C084FC)', 'Опыта всего', pfFmt(PG.xp))
             + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp))
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz))
-            + pfStatTile('fa-coins', '#FFC53D', 'Монеты в полёте сегодня', pfFmt(daily.found || 0))
+            + pfStatTile('fa-coins', '#FFC53D', 'Монеты за значки сегодня', pfFmt(daily.found || 0))
             + pfStatTile('fa-circle-question', '#FE7600', 'Собрано знаков', pfFmt(PS.q))
             + pfStatTile('fa-trophy', '#FACC15', 'Рекорд знаков за день', pfFmt(PS.best))
-            + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Пройдено тем', subjects.filter(id=>CITIES.some((_,i)=>PairBook.get(i,id,false)?.wins>0)).length+' / '+subjects.length)
+            + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Пройдено тем без «Обо всём»', subjects.filter(id=>CITIES.some((_,i)=>PairBook.get(i,id,false)?.wins>0)).length+' / '+subjects.length)
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
-            + pfStatTile('fa-rotate-right', '#FB923C', 'Попыток сыграно', pfFmt(PS.att))
+            + pfStatTile('fa-rotate-right', '#FB923C', 'Потрачено попыток', pfFmt(PS.att))
             + pfStatTile('fa-coins', '#FFC53D', 'Монет заработано', pfFmt(PS.coins))
             + pfStatTile('fa-comments', '#38BDF8', 'Верных ответов', `${pfFmt(PS.qzOk)} из ${pfFmt(PS.qzAll)}`)
             + pfStatTile('fa-clock', '#5EEAD4', 'Время в полёте', hh ? `${hh} ч ${mm} мин` : `${mm} мин`)
@@ -932,14 +982,14 @@ function pfRenderPane() {
     } else {
         const vk = !!BuboStorage.activeVkId;
         h += `<div class="pf-sec" style="--c:#C084FC"><i class="fa-solid fa-user"></i>Никнейм</div>`
-            + `<div class="pf-row"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i class="fa-solid fa-user"></i><input id="pfNick" type="text" maxlength="16" value="${pfEsc(p.nick)}" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label><button type="button" class="pf-save" data-pf="nick" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div>`
+            + `<div class="pf-row"><label class="pf-f" data-f="nick" style="--c:#C084FC"><i aria-hidden="true" class="fa-solid fa-user"></i><input id="pfNick" aria-label="Никнейм" type="text" maxlength="16" value="${pfEsc(p.nick)}" autocomplete="nickname" autocapitalize="off" spellcheck="false"></label><button type="button" class="pf-save" data-pf="nick" aria-label="Сохранить никнейм"><i class="fa-solid fa-check"></i></button></div>`
             + (vk ? '' : `<div class="pf-sec" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i>Почта</div>`
-            + `<div class="pf-row"><label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i class="fa-solid fa-envelope"></i><input id="pfMail" type="email" maxlength="60" value="${pfEsc(p.mail)}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label><button type="button" class="pf-save" data-pf="mail" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div>`
+            + `<div class="pf-row"><label class="pf-f" data-f="mail" style="--c:#5EEAD4"><i aria-hidden="true" class="fa-solid fa-envelope"></i><input id="pfMail" aria-label="Почта" type="email" maxlength="60" value="${pfEsc(p.mail)}" autocomplete="email" autocapitalize="off" spellcheck="false" inputmode="email"></label><button type="button" class="pf-save" data-pf="mail" aria-label="Сохранить почту"><i class="fa-solid fa-check"></i></button></div>`
             + `<div class="pf-sec" style="--c:#FFB25C"><i class="fa-solid fa-key"></i>Сменить пароль</div>`
-            + `<div class="pf-fields"><label class="pf-f" data-f="old" style="--c:#FFB25C"><i class="fa-solid fa-lock"></i><input id="pfOld" type="password" maxlength="40" placeholder="Текущий пароль" autocomplete="current-password"><button type="button" class="pf-eye" data-pf="eye" aria-label="Показать пароль"><i class="fa-solid fa-eye"></i></button></label>`
-            + `<div class="pf-row"><label class="pf-f" data-f="new" style="--c:#FFB25C"><i class="fa-solid fa-lock"></i><input id="pfNew" type="password" maxlength="40" placeholder="Новый пароль" autocomplete="new-password"><button type="button" class="pf-eye" data-pf="eye" aria-label="Показать пароль"><i class="fa-solid fa-eye"></i></button></label><button type="button" class="pf-save" data-pf="pass" aria-label="Сохранить"><i class="fa-solid fa-check"></i></button></div></div>`)
+            + `<div class="pf-fields"><label class="pf-f" data-f="old" style="--c:#FFB25C"><i aria-hidden="true" class="fa-solid fa-lock"></i><input id="pfOld" aria-label="Текущий пароль" type="password" maxlength="40" placeholder="Текущий пароль" autocomplete="current-password"><button type="button" class="pf-eye" data-pf="eye" aria-label="Показать пароль"><i class="fa-solid fa-eye"></i></button></label>`
+            + `<div class="pf-row"><label class="pf-f" data-f="new" style="--c:#FFB25C"><i aria-hidden="true" class="fa-solid fa-lock"></i><input id="pfNew" aria-label="Новый пароль" type="password" maxlength="40" placeholder="Новый пароль" autocomplete="new-password"><button type="button" class="pf-eye" data-pf="eye" aria-label="Показать пароль"><i class="fa-solid fa-eye"></i></button></label><button type="button" class="pf-save" data-pf="pass" aria-label="Сохранить пароль"><i class="fa-solid fa-check"></i></button></div></div>`)
             + `<button type="button" class="pf-vk" data-pf="${vk ? 'vkOut' : 'vk'}"><span class="vk-l" aria-hidden="true">VK</span>${vk ? 'Выйти из профиля VK' : 'Войти через ВКонтакте'}</button>`
-            + `<div class="pf-note"><i class="fa-solid fa-circle-info"></i><span>${vk ? 'Профиль VK и его прогресс хранятся в этом браузере.' : 'Локальный профиль и его прогресс хранятся в этом браузере.'}</span></div>`;
+            + `<div class="pf-note"><i class="fa-solid fa-circle-info"></i><span>${vk ? 'Профиль VK и его прогресс хранятся в этом браузере.' : 'Локальный профиль и его прогресс хранятся в этом браузере.'}</span></div>`;
     }
     el.innerHTML = h;
     pfPaintAll(el);
@@ -1013,7 +1063,15 @@ function pfSkTap(k) {
     pfFeedback(true);
     refresh(true)?.classList.add('up');
     pfPlateSync();
-    pfToast(document.getElementById('pfWin'), `${s.name} · ступень ${r + 1}`);
+    const footer = pfRoot.querySelector('.pf-foot');
+    const notice = document.createElement('div');
+    notice.className = 'pf-toast sk-toast';
+    notice.setAttribute('role','status');
+    notice.style.setProperty('--c',s.col);
+    notice.innerHTML = `<div class="sk-stamp"><i class="fa-solid ${s.icon}"></i></div>
+        <div class="sk-message"><b>${s.name}</b><span><i class="fa-solid fa-check"></i>Изучена ${r+1}‑я ступень</span></div>`;
+    footer.prepend(notice);
+    setTimeout(()=>notice.remove(),2500);
 }
 function pfToast(win, msg, kind) {
     if (!win) return;
@@ -1027,6 +1085,7 @@ function openProfile(tab) {
     if (!pfGet()) { openAuth('reg'); return; }
     try { AudioFX.resume(); } catch (e) {}
     pfBuild(); pfTab = tab || 'owl'; pfSure = null;
+    medals.defer();
     pfRoot.classList.remove('hidden');
     pfRenderHero(); pfRenderPane();
     document.getElementById('pfWin').scrollTop = 0;
@@ -1054,7 +1113,7 @@ function profResetProgress() {
         for(const k of [PG_KEY,PS_KEY,'bubo_inv',pfAwards.key,pfAwards.noticeKey,SHOP_STOCK_KEY])BuboStorage.removeItem(k);
     });
     pfProgDirty=pfStatsDirty=pfPlateDirty=false;
-    PG = { v: 6, xp: 0, lvl: 1, pts: 0, sk: {} };
+    PG = { v: 7, xp: 0, lvl: 1, pts: 0, sk: {} };
     PS = { q: 0, best: 0, themes: 0, att: 0, wins: 0, coins: 0, qzOk: 0, qzAll: 0, time: 0, days: 0, lastDay: '' };
     try { invRender(); } catch (e) {}
     pfPlateSync();

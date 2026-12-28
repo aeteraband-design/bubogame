@@ -11,14 +11,15 @@ module.exports=function checkFlightCrystals(){
         previous.flights[current].relics=127;
         loadRoute({route:previous});
         loadRoute({route:structuredClone(saveRoute())});
-        check(relicCount(route.flights[full])===10,'Старая полная коллекция');
-        check(relicCount(route.flights[partial])===4,'Неполная коллекция');
+        check(relicCount(route.flights[full])===100,'Старая полная коллекция');
+        check(relicCount(route.flights[partial])===57,'Неполная коллекция');
         const f=route.flights[current];
         resetTopicRun(f);
-        check(f.crystalVersion===1 && relicCount(f)===7,'Семь новых кристаллов');
-        check(CRYSTAL_MASK===1023 && CRYSTAL_GOAL===10,'Цель сбора');
+        check(f.crystalVersion===1 && relicCount(f)===70,'Семь из десяти при переносе коллекции');
+        check(GemBook.unit===2100 && CRYSTAL_GOAL===100,'Цель сбора');
+        check(GemBook.data(full).units===2100 && GemBook.data(partial).units===1200 && GemBook.data(current).units===1470,'точная доля');
         check(rwAvailablePrize('seeker'),'Искатель доступен при неполном наборе');
-        for(const key of FLIGHT_TOPICS) route.flights[key].relics=CRYSTAL_MASK;
+        for(const key of PairBook.topics().filter(hasTopicFigure)) Object.assign(GemBook.data(key),{units:GemBook.unit,opened:true});
         check(!rwAvailablePrize('seeker'),'Искатель исключён при полном наборе');
         return true;
     }finally{

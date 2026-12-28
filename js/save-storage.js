@@ -1,5 +1,10 @@
 // The practice frame receives a fresh in-memory slot and the owner's display preferences.
 const tutorialSession = window.frameElement?.buboTutorial || null;
+// Прежний флаг означает одну попытку. Текущий уровень ограничивает только новую выдачу.
+function giftReserveCount(value) {
+    if (typeof value === 'boolean') return Number(value);
+    return Number.isSafeInteger(value) && value >= 0 && value <= 3 ? value : null;
+}
 const BuboStorage = (() => {
     if (tutorialSession) {
         const values = new Map(tutorialSession.preferences);
@@ -10,10 +15,10 @@ const BuboStorage = (() => {
             removeItem(key) { values.delete(key); }
         });
     }
-    // С 0.19.0 у всех новый старт. Вкладки 0.18 продолжают писать в свои ключи.
+    // С 0.21.2 у всех новый старт. Вкладки со старой версией продолжают писать в свои ключи.
     // В хранилище каждого игрока ответ, история и награды сохраняются одной записью.
     const hosted=location.hostname==='aeteraband-design.github.io'&&location.pathname.startsWith('/bubogame/');
-    const prefix=hosted?'bubo-clean-vk-v5:':'bubo-local-v5:';
+    const prefix=hosted?'bubo-clean-vk-v6:':'bubo-local-v6:';
     const selection=prefix+'active';
     const validId=id=>typeof id==='string'&&/^[a-f0-9]{64}$/.test(id);
     function accountSlot(id){
@@ -37,7 +42,7 @@ const BuboStorage = (() => {
         }
         const prog=object('bubo_prog');
         if(prog){
-            whole(prog.v,0,6);whole(prog.xp);whole(prog.pts);
+            whole(prog.v,0,7);whole(prog.xp);whole(prog.pts);
             whole(prog.lvl,1,99);whole(prog.coinCarry,0,99);
             whole(prog.drinkFloor,0,10);whole(prog.visionFloor,0,10);
             if(prog.sk!==undefined){
@@ -53,8 +58,10 @@ const BuboStorage = (() => {
                 if(rewards[k]===undefined)throw Error();
                 whole(rewards[k]);
             }
+            // В сумме дополнительных выплат нет первых 10 монет за саму цель.
+            if(rewards.extra!==undefined&&![0,10,40,90].includes(rewards.extra))throw Error();
             if(!Array.isArray(rewards.paid)||rewards.paid.length!==3||rewards.paid.some(v=>typeof v!=='boolean')||
-               typeof rewards.reserve!=='boolean'||typeof rewards.triple!=='boolean'||
+               giftReserveCount(rewards.reserve)===null||typeof rewards.triple!=='boolean'||
                typeof rewards.day!=='string'||typeof rewards.last!=='string')throw Error();
         }
         const medals=object('bubo_medals_v2');

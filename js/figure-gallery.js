@@ -42,7 +42,7 @@ const figureGallery=(()=>{
         return `<button type="button" data-id="${id}" class="tile${detail?' single':''}${locked?' locked':''}" data-owl="${index}"
             aria-label="${detail?'К списку фигурок':theme.name+(locked?', собрано '+GemBook.percent(id)+'%':', открыта')}"
             style="--sky:${sky};--key:${key};--glow:${glow};--left:${left};--t:${tone}">
-            <span class="toy"><img alt="" src="assets/figures/${id}${locked?'-mask':''}.webp?v=0.18.49">
+            <span class="toy"><img alt="" src="${goalFigureUrl(id,!locked)}">
             ${locked?`<canvas class="gem-art" data-figure="${id}" aria-hidden="true"></canvas>`:''}${stars}</span>
             <b>${theme.name}</b>${detail?'':`<small><i class="fa-solid ${locked?'fa-gem':'fa-circle-check'}"></i>${locked?GemBook.percent(id)+'%':'Открыта'}</small>`}</button>`;
     }
@@ -57,7 +57,7 @@ const figureGallery=(()=>{
                 `<div class="book">${chapters}</div>`;
         }
         section.after(counter);
-        counter.innerHTML=`${progress(FLIGHT_TOPICS)}`;
+        counter.innerHTML=`${progress(topics())}`;
         section.parentElement.scrollTop=0;
         const book=section.querySelector('.book'), rows=Array.from(book.querySelectorAll('.tile'));
         const fade=()=>{
@@ -104,8 +104,8 @@ const figureGallery=(()=>{
         route.slider=topicSlider.pages().findIndex(a=>a.includes(id));
         chooseCity(city,false,id);
         syncCityMenu();StorageManager.saveLocal();
-        if(attempts>0)showFlightGoals('menu');
-        else openAttemptNext();
+        if(attempts>0||FlightAttempts.held(collected))showFlightGoals('menu');
+        else AttemptDialog.paused();
     }
     function open(){
         if(section)return;

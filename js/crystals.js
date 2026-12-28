@@ -291,6 +291,7 @@ function crystalUpdate(speed, squeeze) {
 function crystalHit() {
     try { AudioFX.playHit(); Haptics.hit(); } catch (e) {}
     if (lives <= CRYSTAL.HIT_DMG) {
+        showFlightLoss(lives, CRYSTAL.COLOR);
         lives = 0; updateLivesHUD();
         handleRunFailure('Сову обжёг огонь из трубы');
         return;

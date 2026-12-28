@@ -58,44 +58,51 @@ module.exports = async function checkPlaytest() {
     failedTopic = 'series';
     Object.assign(route.flights.series,{question:37,relics:7});
     topicFlight().question = 9;
-    check(checkDailyReset() && attempts === 2 && route.flights.series.question === 0 &&
-          route.flights.series.relics === 7 && topicFlight().question === 9, 'reset failed topic only');
+    check(checkDailyReset() && attempts === 2 && route.flights.series.question === 37 &&
+          route.flights.series.relics === 7 && topicFlight().question === 9, 'midnight carries progress');
     check(!checkDailyReset() && attempts === 2, 'no second reset');
     attempts = 1;
     playDay = '2000-12-31';
     check(checkDailyReset() && attempts === 2 && topicFlight().question === 9, 'carry progress');
-    for (const [lv, count] of [[1,10],[6,10],[7,12],[15,14],[25,16],[40,18],[60,20],[99,20]])
-        check(qzSizeForLevel(lv) === count, 'quiz size '+lv);
-    for (const lv of [19,20]) {
-        PG.lvl = lv;
-        check(qzBreakHours() === (lv === 19 ? 3 : 2), 'break '+lv);
-    }
     PG.lvl = 1;
     attempts = 0;
     zeroDay = todayKey();
     BuboStorage.removeItem(SHOP_STOCK_KEY);
-    quizResetDay();
-    const d = quizDay();
-    d.ids = Array.from({length:10},(_,i)=>i+1);
-    d.res = d.ids.map(id=>id<=3);
-    d.nextAt = Date.now()-1;
-    quizSaveDay(d);
-    const second = quizDay();
-    check(second.start === 10 && attemptPrice() === 350, 'three correct');
-    second.ids.push(11);
-    second.res.push(true);
-    quizSaveDay(second);
-    check(attemptPrice() === 350, 'unfinished second batch');
-    for(let i=12;i<=20;i++){second.ids.push(i);second.res.push(false);}
-    quizSaveDay(second);
-    check(attemptPrice() === 60, '3+1 discount');
+    check(FlightAttempts.held(collected) && !attemptDiscount(), 'no discount while a flight is paused');
+    // Дальше проверяем нулевой остаток без полётов, которые можно доиграть.
+    FlightAttempts.release(collected);
+    // В скидку попадают зачётные ответы за день. Тренировка, повторы
+    // одного ID в двух журналах и невручённые карточки не засчитываются.
+    const now = new Date();
+    const d = [now.getFullYear(), now.getMonth()+1, now.getDate()].join('-');
+    const old = {d, ids: Array.from({length:10}, (_,i)=>i+1), start:0, limit:10};
+    old.res = old.ids.map(id=>id<=3);
+    const saveOld = () => pfStore('bubo_quiz_day10',old);
+    saveOld();
+    route.journal = {};
+    const record = (id,ok,practice=false)=>({key:'day/'+id,answered:Date.now(),result:{ok},practice});
+    route.journal[1] = record(1,true);
+    route.journal[11] = record(11,true,true);
+    route.journal[12] = {key:'day/12',reserved:Date.now()};
+    check(attemptDiscount()?.right===3 && attemptPrice()===350,'three correct, practice and duplicate excluded');
+    old.start=10;
+    old.ids.push(13);
+    old.res.push(true);
+    saveOld();
+    check(attemptPrice()===350,'unfinished legacy batch');
+    route.journal[14] = record(14,true);
+    check(attemptDiscount()?.right===4 && attemptPrice()===60,'3+1 discount');
+    BuboStorage.removeItem('bubo_quiz_day10');
+    for (const id of [2,3]) route.journal[id] = record(id,true);
+    check(attemptDiscount()?.right===4 && attemptPrice()===60,'four in flight');
     openShop();
     const balance = coinsGet();
     buy('a1',60);
     check(attempts === 1 && coinsGet() === balance-60 && shopStock().attemptUsed, 'buy discounted attempt');
     closeShop();
-    attempts = 0;
-    zeroDay = todayKey();
+    check(FlightAttempts.start() && collected.attempt.source === 'paid', 'start with paid attempt');
+    FlightAttempts.loss();
+    check(!attempts && !paidAttempts && zeroDay === todayKey(), 'paid attempt spent once');
     check(attemptPrice() === 350, 'no second discount');
     for(const {key} of INV_TYPES){
         invSetCount(key,2);
@@ -105,10 +112,18 @@ module.exports = async function checkPlaytest() {
     }
     for(const [pts,n] of [[1949,0],[1950,1],[4549,1],[4550,2],[6249,2],[6250,3],[8000,3]])
         check(FlightScore.stars(pts,true)===n && FlightScore.stars(pts,false)===Math.min(n,2),'stars '+pts);
+    const finish = (right,blitzRight,size=5)=>FlightScore.result({
+        question:100, points:FlightScore.restore({peak:100,first:100,clean:100},100),
+        quiz:{uid:'test',complete:true,asked:6,right,blitzRight,blitzAsked:blitzRight,
+            blitz:{aerial:true,size,target:Math.max(1,size-1)}}
+    }).stars;
+    check(finish(4,5)===2 && finish(5,3)===2 && finish(5,4)===3,'both question goals');
+    check(finish(5,0,1)===2 && finish(5,1,1)===3,'last available question');
     route.unlocked=5;
     attempts=2;
     for(const [i,c] of CITIES.entries()) for(const topic of c.topics){
         chooseCity(i,false,topic);
+        check(route.current===i,'actual map '+i);
         for(const [r,n] of [0,12,25,39,53,68,84].entries()){
             collected.question=n;
             check(selectedTopic()===topic && getDifficultyIndex()===r && roundAt(n)===r,topic+' round '+r);

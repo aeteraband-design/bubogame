@@ -34,7 +34,7 @@ const medals = (() => {
             streak=row.result.ok?streak+1:0;best=Math.max(streak,best);
         }
         counts[10]=Math.min(15,best);
-        counts[34]=Math.min(750,FLIGHT_TOPICS.reduce((n,id)=>n+GemBook.count(id),0));
+        counts[34]=Math.min(750,FIGURE_TOPICS.reduce((n,id)=>n+GemBook.count(id),0));
         return {got,counts,food:old.food||{},streak};
     }
     const tasted=s=>dishes.filter((menu,i)=>menu.filter(food=>s.food[i]?.includes(food)).length>=5).length;
@@ -83,7 +83,7 @@ const medals = (() => {
             1:Number(done>0 || PS.wins>0 || maps.some(fs=>fs.some(f=>won(f)||(!f.quiz?.practice&&FLIGHT_GOAL>=70&&roundAt(Math.max(f.question,f.points?.peak||0))>0)))),
             2:PS.qzOk,3:cities.filter(Boolean).length,4:tasted(s),6:PS.qzOk,15:PS.q,18:done,
             22:wins.filter(n=>n>=5).length,32:Math.max(...cities),35:PS.qzOk,37:stars,
-            38:subjects.filter(id=>GemBook.full(id)).length,41:Number(!!daily.triple),42:daily.total,
+            38:FIGURE_TOPICS.filter(id=>GemBook.full(id)).length,41:Number(!!daily.triple),42:daily.total,
             ...skills()
         },silent);
     }
@@ -91,6 +91,11 @@ const medals = (() => {
         if(!eligible())return;
         const map=route.current, id=routeFood.get(it.type)?.id||it.type;
         if(!dishes[map]?.includes(id))return;
+        if (!it.dailyMeal && !it.preview && !it.tutorialDemo && (it.thrown || (it.collected && items.includes(it)))) {
+            it.dailyMeal=true;
+            pfAwards.event('food',id);
+            if(id==='banana' && it.thrown)pfAwards.event('bananaCatch');
+        }
         if(id==='banana' && it.thrown)combo(1);
         const s=read(),foods=s.food[map]??=[], foodId=({burger:28,pear:13,icecream:16,fish:20,gold:20})[id];
         if(foods.includes(id)&&(!foodId||s.got[foodId]))return;
@@ -99,7 +104,7 @@ const medals = (() => {
         if(foodId)values[foodId]=(s.counts[foodId]||0)+1;
         commit(s,values);
     }
-    // Вылет сохраняется при паузе, но заканчивается при смене темы или потере попытки.
+    // При смене темы полёт ставится на паузу. Серия принадлежит своему полёту до его завершения.
     function combo(bit){
         if(!eligible())return;
         const r=topicFlight().medalRun??={};
@@ -286,14 +291,15 @@ const medals = (() => {
         const present=batch.find(x=>x.present)?.present||'';
         const b=ids.length?medalArt.find(x=>x.number===ids[0]):null;
         const money='+'+coins+' '+ruPlural(coins,['монета','монеты','монет']);
-        const spare=present==='attempt';
-        const name=b?.name||(spare?'+1 запасная попытка':titles.length>1?'Выполнено заданий · '+titles.length:titles[0]||money);
+        const spare=present==='attempt',extra=batch.some(x=>x.extra);
+        const name=b?.name||(spare?'+1 запасная попытка':titles.length>1?'Выполнено заданий · '+titles.length:titles[0]||(extra?'Полная копилка':money));
         let caption=ids.length>1?'Новых достижений · '+ids.length:b?'Достижение открыто!':
             present&&!titles.length?'Подарок за полёты':titles.length>1?'Испытания выполнены!':'Испытание выполнено!';
-        if(coins&&(titles.length||b))caption=b||present?'За '+(present?'день':'испытания')+' · '+money:caption+'  '+money;
-        if(ids.length>1&&coins)caption=ids.length+' '+ruPlural(ids.length,['медаль','медали','медалей'])+' · За задания '+money;
+        if(coins&&(titles.length||b||spare))caption=b||present?'За '+(present?'день':'испытания')+' · '+money:caption+'  '+money;
+        if(ids.length>1&&coins)caption=ids.length+' '+ruPlural(ids.length,['медаль','медали','медалей'])+(present?' · За день ':' · За задания ')+money;
+        if(extra&&!titles.length&&!b&&!present)caption='Ещё одна награда!  '+money;
         if(spare&&b)caption+=' · +1 попытка';
-        active={ids,coins,titles,present,shown:true};
+        active={ids,coins,titles,present,extra,shown:true};
         cue=document.createElement('div');
         cue.className='medal-cue';cue.dataset.number=b?.number||'daily';
         cue.setAttribute('role','status');
@@ -333,7 +339,7 @@ const medals = (() => {
         if(!scheduled){scheduled=true;queueMicrotask(()=>{scheduled=false;show()})}
     }
     function enqueue(...ids){push({ids,coins:0,titles:[]})}
-    function notify(titles,coins,present=''){push({ids:[],coins,titles,present})}
+    function notify(titles,coins,present='',extra=0){push({ids:[],coins,titles,present,extra})}
     function defer(modal){
         if(cue){
             clearTimeout(timer);observer?.disconnect();

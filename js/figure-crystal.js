@@ -176,15 +176,15 @@ const CrystalFigure=(()=>{
         g.globalCompositeOperation='destination-in';g.drawImage(mask,0,0,size,size);
         g.globalCompositeOperation='source-over';canvas.dataset.drawn='true';
     }
-    async function show(el,id,ratio=GemBook.ratio(id)){
+    async function show(el,id,ratio=GemBook.ratio(id),preparing=false){
         const cv=el.querySelector('canvas.gem-art');
         if(!cv||ratio>=1)return;
         try{
             const [mask,art]=await Promise.all([fetchArt(id,false),ratio>0?fetchArt(id,true):null]);
-            if(!cv.isConnected)return;
+            if(!preparing&&!cv.isConnected)return;
             paint(cv,mask,art,ratio,flightColor(qzTheme(id)));
         }catch{
-            if(cv.isConnected)cv.classList.add('unavailable');
+            if(preparing||cv.isConnected)cv.classList.add('unavailable');
         }
     }
     return {show};

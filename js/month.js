@@ -1,4 +1,4 @@
-// Текущий запас ограничен уровнем. Излишек хранится до расходования и никогда не сгорает.
+// Новые вращения сверх лимита разыгрываются на финише. Старую очередь сохраняем.
 // Статистика месяца не влияет на право вращать, лимиты фонда считаются отдельно.
 const GOLD_LEVELS=[1,3,5,8,11,14,17,20,25,30];
 const GOLD_FUND={pass:3,bar:1,pass4:1,discTeam:1,passTeam:1};
@@ -43,6 +43,21 @@ function bankFinishGold(){
     g.offer=false;
     const take=Math.min(g.waiting,Math.max(0,goldLimit()-g.stock));
     g.stock+=take;g.waiting-=take;
+}
+// cityFinish вызывает один раз в транзакции победы после начисления опыта.
+// При заполненном запасе сохраняем результат нового вращения, не трогая прежние.
+function earnFinishGold(city){
+    const g=goldMonth();
+    bankFinishGold();
+    g.earned++;
+    if(goldCount()<goldLimit()){
+        g.stock++;
+        return;
+    }
+    const key=rwPickPrize(true);
+    if(!key)throw Error('Нет приза золотой рулетки');
+    route.draw={key,city,gold:true,at:Date.now(),overflow:true};
+    g.spent++;
 }
 function useGold(){
     if(!goldCount())return false;

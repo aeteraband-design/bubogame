@@ -42,7 +42,9 @@ const SHOP_ITEMS = [
       can(){return !hasTopicFigure(selectedTopic())?'Выбери тему':GemBook.full()?'Всё собрано':runHelp.seeker?'Активно':'';}, buy(){runHelp.seeker=true;} },
     { key:'breath', name:'Второе дыхание', desc:'Все сердца на паузе', icon:'fa-heart-pulse', col:'#CA8AFF', price:160, help:true,
       can(){
-          if (!isFlightPaused || lives<=0 || deathFreeze>0) return 'На паузе';
+          // При смене темы пропадает экранная пауза, но сохраняется сам полёт.
+          const paused = isFlightPaused || (FlightAttempts.held(collected) && collected.rest);
+          if (gameActive || !paused || lives<=0 || deathFreeze>0) return 'На паузе';
           if (runHelp.breath==='used') return 'Использовано';
           return lives>=maxLives?'Сердца полные':'';
       },
@@ -89,11 +91,7 @@ function settledAttempts(now){
     return old.ids.slice(0,end).flatMap((id,i)=>qzValidId(qzId(id))?
         [[qzId(id),old.res[i]===1||old.res[i]===true]]:[]);
 }
-function attemptDiscount(stock=shopStock()) {
-    if(attempts>0 || stock.attemptUsed || !shopLeft('a1',stock) || playDay!==stock.day ||
-        zeroDay!==playDay || !beginnerShop())return null;
-    const daily=pfTodayXp();
-    if(daily.wins)return null;
+function attemptAnswerStats() {
     const now=new Date(),day=now.setHours(0,0,0,0);
     const credited=new Map(settledAttempts(now));
     const next=now.setHours(24,0,0,0);
@@ -107,7 +105,15 @@ function attemptDiscount(stock=shopStock()) {
     }
     let right=0;
     for(const ok of credited.values())if(ok)right++;
-    const early=!!(attemptRules.early&&daily.shortStart&&seen<4&&right<4);
+    return {seen,right};
+}
+function attemptDiscount(stock=shopStock()) {
+    if(attempts>0 || FlightAttempts.occupied().length || stock.attemptUsed || !shopLeft('a1',stock) || playDay!==stock.day ||
+        zeroDay!==playDay || !beginnerShop())return null;
+    const daily=pfTodayXp();
+    if(daily.wins)return null;
+    const {seen,right}=attemptAnswerStats();
+    const early=!!(attemptRules.early&&daily.shortStart&&right<4);
     return {earned:right>=4||early,early,right,seen,need:Math.max(0,4-right)};
 }
 function attemptPrice(stock=shopStock()){
@@ -184,7 +190,8 @@ function renderAttemptExit() {
     const advice=next.soldOut?'Все попытки в лавке раскуплены.':
         next.afford?'Купи попытку и продолжи с того же тура.':
         'До покупки не хватает <b class="missing-coins">'+missing+'&nbsp;'+ruPlural(missing,['монеты','монет','монет'])+'</b>.';
-    document.getElementById('attemptAdvice').innerHTML=advice+(canSpin&&home?'<br>В рулетке можно выиграть попытку.':'');
+    const spinAdvice=rouletteSpins?'В рулетке можно выиграть попытку.':'В золотой рулетке можно выиграть монеты.';
+    document.getElementById('attemptAdvice').innerHTML=advice+(canSpin&&home?'<br>'+spinAdvice:'');
     button.dataset.action=home?'home':'shop';
     button.querySelector('i').className='fa-solid '+(home?'fa-house':'fa-store');
     button.querySelector('span').textContent=home?'В главное меню':'В лавку за попыткой';
@@ -345,13 +352,13 @@ const SHOP_GROUPS = [
 let supplyClock;
 let shRoot = null, shSure = null, shSureT = 0, shGroup = 0;
 const SHOP_INFO = {
-    a1:'Сначала тратятся дневные попытки. Купленная не сгорит в полночь.',
+    a1:'Сначала используются дневные попытки, затем запасные и купленные. Запасные и купленные не сгорают в полночь.',
     life:'Добавляет одно сердце, пока есть пустые. Между попытками добавляет сердце к стартовому запасу.',
     hearts:'Заполняет все шесть сердец и повышает максимум до шести на эту попытку.',
     wings:'На полёт и взмахи уходит на 20% меньше сил до конца попытки. Разовые штрафы за препятствия остаются прежними.',
     seeker:'Вдвое повышает шанс встретить кристалл. Действует до потери попытки в теме с неполной коллекцией или до последней находки.',
     breath:'Поставь полёт на паузу и вернись в меню. Купи здесь, чтобы сразу восстановить все сердца. Один раз за попытку. Если выиграл в рулетке, нажми «Из запаса» — монеты не спишутся.',
-    shield:'Защищает от урона на время действия. Щит не разрезает паутину.',
+    shield:'Защищает от ударов. Истощение, штрафы кубика и паутина действуют как обычно.',
     speed:'На время ускоряет полёт. Препятствия по-прежнему опасны.',
     slow:'Ненадолго замедляет полёт, чтобы было проще пройти сложный участок.',
     shazam:'Позволяет пролетать сквозь препятствия, разрезает паутину и притягивает значки. До конца действия вернись в проём.'
@@ -378,11 +385,11 @@ function showShopInfo(key) {
     if (beginnerShop() && key==='a1' && !stock.attemptUsed) {
         const deal=attemptDiscount(stock);
         if(deal?.earned){
-            offer=deal.early?'За две попытки тебе выпало меньше четырёх вопросов.':'У тебя уже есть четыре верных ответа за день.';
+            offer=deal.early?'За первые две попытки тебе выпало меньше четырёх вопросов.':'У тебя уже есть четыре верных ответа за день.';
             offer+=' До полуночи можно купить одну попытку за '+attemptCostText(FIRST_ATTEMPT_PRICE)+'. Скидка разовая.';
         }else if(shopLeft(key,stock)&&!pfTodayXp().wins){
             offer='До конца 3-го уровня есть разовая скидка. Если за день нет побед и попытки кончились, 4 верных ответа за день снижают цену до '+attemptCostText(FIRST_ATTEMPT_PRICE)+'.';
-            if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
+            if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
         }
     }
     const description=d.querySelector('p');
@@ -392,12 +399,13 @@ function showShopInfo(key) {
         const reason=shopReserved(key)?'Попытка уже ждёт в рулетке':!left?'Сегодня всё раскупили':it.can()?'Достигнут лимит попыток':
             missing>0?'Не хватает '+missing+' '+ruPlural(missing,['монеты','монет','монет']):'';
         if(!left)extra=' Новый завоз в 00:00.';
+        const free=FlightAttempts.free();
         const facts=document.createElement('div');
         facts.className='sh-attempt-facts';
         const coin='<i class="fa-solid fa-coins" aria-hidden="true"></i>';
         facts.innerHTML='<span>Цена<b aria-label="'+attemptCostText(price)+'">'+coin+price+'</b></span>'+
             '<span>На счету<b aria-label="'+attemptCostText(balance)+'">'+(balance<100000?coin:'')+pfFmt(balance)+'</b></span>'+
-            '<span>Попытки<b>'+attempts+(reason?'':' → '+(attempts+1))+'</b></span>';
+            '<span>Свободно<b>'+free+(reason?'':' → '+(free+1))+'</b></span>';
         description.before(facts);
         if(reason){
             const status=document.createElement('div');

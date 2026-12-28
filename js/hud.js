@@ -153,7 +153,7 @@ function clearBonusBanners() {
 function showAttemptBanner() {
     AudioFX.playAttemptBonus();
     Haptics.powerup();
-    showFlightCue({title:'Ещё одна попытка!',detail:'В запасе · '+attempts,icon:'fa-rotate-right',color:'#FFAC55'});
+    showFlightCue({title:'Ещё одна попытка!',detail:'Свободно · '+FlightAttempts.free(),icon:'fa-rotate-right',color:'#FFAC55'});
 }
 
 function launchTourOnce(info) {
@@ -870,7 +870,7 @@ function renderStaminaHUD() {
 function updateAttemptsHUD() {
     if ((hudPending.attempts || 0) > 0) return; // цифра сменится, когда долетит анимация
     const attVal = document.getElementById('attemptsVal');
-    if (attVal) attVal.innerText = `${attempts}`;
+    if (attVal) attVal.innerText = String(FlightAttempts.free());
 }
 
 function triggerBadgeAnimation(key, isLoss) {
@@ -949,12 +949,12 @@ function syncAttemptCountdown() {
     clearTimeout(menuCountdown);
     const sub = document.getElementById('startBtnSub');
     if (!sub) return;
-    if (attempts > 0) {
-        sub.textContent = 'ОСТАЛОСЬ ПОПЫТОК: ' + attempts;
+    if (attempts > 0 || FlightAttempts.occupied().length) {
+        sub.textContent = 'СВОБОДНЫХ ПОПЫТОК: ' + FlightAttempts.free();
         return;
     }
     function tick() {
-        if (attempts > 0 || route.pending || (!hasWonGame && getTotalCollectedThemes() === TOTAL_THEMES)) return;
+        if (attempts > 0 || route.pending || FlightAttempts.occupied().length || collected.quiz?.finishing || collected.quiz?.paused) return;
         if (playDay && playDay !== todayKey() && !gameActive) {
             checkDailyReset();
             return;
@@ -1048,7 +1048,12 @@ function fitFlightToScreen(oldWidth,oldHeight) {
     for (const pipe of pipes) {
         const half=pipe.gap/2, center=pipe.top+half;
         const {min,max}=pipeVerticalBounds(pipe.gap);
-        const top=Math.max(min,Math.min(max,center*k-half));
+        // В низком окне все проёмы могут попасть в один ряд. При обратном
+        // повороте восстанавливаем центр до ограничения высоты, даже после F5.
+        const target = pipe.fitCenter == null ? center*k-half : pipe.fitCenter*height-half;
+        const top = Math.max(min, Math.min(max, target));
+        if (top !== target) pipe.fitCenter ??= center / oldHeight;
+        else if (pipe.fitCenter != null) delete pipe.fitCenter;
         const dy=top-pipe.top;
         if (pipe.pickup) shifts.set(pipe.pickup,dy);
         if (pipe.findCompanion) shifts.set(pipe.findCompanion,dy);
@@ -1375,7 +1380,7 @@ function rollPipeItemType(empty,feathersOnly=false,afterDrop=false) {
             FlightDice.draw('gifts')<(recent[0]===null ? .55 : .25)) return energyTreat();
         return null;
     }
-    const rate = staminaDrainMult() * (60*.0462*(window.skStamMul ? skStamMul() : 1)
+    const rate = staminaDrainMult() * (60*.0462*skStamMul()*skFocusMul(stamina,SkyFlight.current())
         + 2*.399*(1 + .5*currentFreezeFactor + .5*currentOvereatFactor));
     const remaining = stamina / rate;
     const approach = Math.max(0,pipeSpawnX()+35+(feathersOnly ? 49 : 0)-owl.x) / (60*(speed+1.2));
@@ -1507,6 +1512,10 @@ function handleTap(e) {
     if(sceneUnavailable||window.FlightQuiz?.frozen)return;
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap(e)) return;
     if (flightHeld) {
+        // Событие из очереди до паузы может прийти уже после восстановления Canvas.
+        // У старых браузеров timeStamp бывает относительно эпохи, а не начала вкладки.
+        const pressed=e?.timeStamp>1e12?e.timeStamp-performance.timeOrigin:e?.timeStamp;
+        if(pressed>0&&pressed<Math.max(heldAt,sceneRestoredAt))return;
         const waking=document.getElementById('tapToStartMsg').classList.contains('after-nap');
         const reading=!document.getElementById('hazardHint').hidden;
         if(reading && !canAcknowledgeHint(e))return;
@@ -1560,10 +1569,14 @@ function handleTap(e) {
 
 window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' || e.code === 'ArrowUp') {
+        // В меню waitingFirstTap уже выставлен, но попытка ещё не начата.
+        if (!tutorialSession && (!document.getElementById('startScreen').classList.contains('hidden') ||
+            (!gameActive && !waitingFirstTap) || document.querySelector('dialog[open]'))) return;
         if (goalsDialog.open || container.inert || document.documentElement.classList.contains('needs-tutorial')) return;
         if (flightHeld && e.repeat) return;
-        if (e.code === 'Space' && e.target.closest?.(tutorialSession ? 'button' : '#startBtn, #rulesTutorialBtn')) return;
-        e.preventDefault(); if (!e.repeat || (!routeEffects.napping && !routeEffects.locked() && !routeFauna.held())) handleTap({keyboard:true});
+        if (e.defaultPrevented || e.target.closest?.('input, textarea, select, [contenteditable=true]')) return;
+        if (e.code === 'Space' && e.target.closest?.('button')?.getClientRects().length) return;
+        e.preventDefault(); if (!e.repeat || (!routeEffects.napping && !routeEffects.locked() && !routeFauna.held())) handleTap({keyboard:true,timeStamp:e.timeStamp});
     }
 });
 
@@ -1581,6 +1594,17 @@ window.addEventListener('pointerup', e => {
     if (press.since !== hazardUnlockAt || !canAcknowledgeHint(e)) return;
     handleTap(e);
 });
+
+// В WebKit движение пальца может сдвигать страницу даже при overflow:hidden.
+// Ограничиваем только игровые слои. Начало касания, взмахи и кнопки не трогаем.
+function preventFlightPan(e) {
+    if (e.cancelable) e.preventDefault();
+}
+for (const layer of container.querySelectorAll(
+    '#gameCanvas, #topHud, #bottomHud, #buffBar, #skyClock, #skyContinue, #tapToStartMsg, #tutorialOverlay, #iceHint'
+)) {
+    layer.addEventListener('touchmove', preventFlightPan, {passive:false});
+}
 
 container.addEventListener('pointerdown', (e) => {
     if (e.target.closest('#tutorialControls, #rulesModal, #adminModal, #gameOverModal, #rouletteModal, #winModal, #resetConfirmModal, #startScreen, #homeBtn, #goalInfo, #goalsDialog, #musicToggleBtn')) return;

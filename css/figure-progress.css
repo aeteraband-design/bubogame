@@ -60,7 +60,7 @@
 .star-guide .goal-accuracy span+span{border-left:1px solid #fff3}
 .star-guide .goal-accuracy span b{font-weight:900;color:#92e9c7}
 .star-guide .goal-accuracy span i{color:#86eaba;font-size:14px}
-.star-guide .goal-accuracy span+span :is(b,i){color:#d8afff}
+.star-guide .goal-accuracy span:last-child:not(.goal-notice) :is(b,i){color:#d8afff}
 @media(max-height:700px){
  #goalsDialog.figure-goals .figstage{height:clamp(120px,calc(78dvh - 364px),182px);margin-top:5px}
  #goalsDialog.figure-goals .star-guide{margin:13px auto 12px;gap:6px;padding:11px 12px}

@@ -7,10 +7,73 @@ const SkyFlight=(()=>{
     const lerp=(a,b,t)=>a+(b-a)*t;
     const current=()=>!tutorialSession&&gameActive&&collected.quiz?.sky||null;
     // Взлёты делят дистанцию, а семь туров по-прежнему управляют сложностью.
-    const goal=leg=>Math.round(FLIGHT_GOAL*leg/3);
+    // Храним отметки в долях от сотни. Все три отрезка, включая путь
+    // к Блицу, близки к трети. Умеренные сдвиги выпадают чаще крайних.
+    function validStops(pair){
+        if(!Array.isArray(pair)||pair.length!==2)return false;
+        const [a,b]=pair;
+        return Number.isInteger(a)&&Number.isInteger(b)&&a>=23&&a<=43&&
+            b>=57&&b<=77&&b-a>=23&&b-a<=43;
+    }
+    const routes=[];
+    for(let a=23;a<=43;a++)for(let b=57;b<=77;b++){
+        if(!validStops([a,b]))continue;
+        routes.push([a,b]);
+        if(Math.max(Math.abs(a-33),Math.abs(b-a-33),Math.abs(b-67))<=6)routes.push([a,b]);
+    }
+    function roll(previous){
+        const choices=previous?routes.filter(([a,b])=>previous[0]!==a||previous[1]!==b):routes;
+        return choices[Math.floor(Math.random()*choices.length)].slice();
+    }
+    function goal(leg,f=collected){
+        if(leg===3)return FLIGHT_GOAL;
+        if(!tutorialSession&&FLIGHT_GOAL>=70&&validStops(f?.skyStops))
+            return Math.round(FLIGHT_GOAL*f.skyStops[leg-1]/100);
+        return Math.round(FLIGHT_GOAL*leg/3);
+    }
+    // Старые начатые полёты без сохранённых отметок заканчиваются на прежних третях.
+    function plan(f){
+        if(tutorialSession||FLIGHT_GOAL<70||validStops(f.skyStops)||f.quiz?.uid||FlightAttempts.ongoing(f))return false;
+        f.skyStops=roll();
+        return true;
+    }
+    function preview(f){
+        if(tutorialSession||BuboStorage.stopped)return f;
+        if(hasWonGame&&f===collected){
+            // Сохраняем результат победы до реального старта следующего полёта.
+            if(FLIGHT_GOAL>=70&&!validStops(f.nextSkyStops)){
+                f.nextSkyStops=roll(f.skyStops);
+                StorageManager.saveLocal();
+            }
+            return {...f,question:0,points:FlightScore.restore(),quiz:null,skyStops:f.nextSkyStops};
+        }
+        if(plan(f))StorageManager.saveLocal();
+        return f;
+    }
+    function renew(f){
+        if(!tutorialSession&&FLIGHT_GOAL>=70)f.skyStops=validStops(f.nextSkyStops)?f.nextSkyStops:roll(f.skyStops);
+        else delete f.skyStops;
+        delete f.nextSkyStops;
+    }
     const peak=()=>Math.max(collected.question,collected.points?.peak||0);
     const nextLeg=s=>!(s.skyDone&1)?1:!(s.skyDone&2)?2:!(s.skyDone&4)?3:0;
+    const collectionEnded=s=>!!(s.skyDone&4)||s.sky?.leg===3&&(s.sky.phase==='down'||s.sky.elapsed>=duration);
     const count=k=>k.leg===3?finalThresholds[Math.min(k.opened,4)]:thresholds[Math.min(k.opened,2)];
+    // Пока сбор идёт, можно открыть все доступные вопросы. В 0:00 остаются
+    // текущая карточка и те, на которые уже хватает собранных знаков.
+    function blitzLeft(s){
+        const k=s.sky;
+        let limit=s.blitz.size;
+        if(k?.leg===3&&k.phase==='question'&&k.elapsed>=duration){
+            limit=k.opened+1;
+            let extra=k.collected-count(k);
+            while(limit<k.limit&&extra>=finalThresholds[limit]){
+                extra-=finalThresholds[limit];
+                limit++;
+            }
+        }
+        return limit-s.blitzAsked;
+    }
     const level=k=>k.leg===3?FlightRing.state().blitz?.levels[k.opened]:k.leg===1?(k.opened===2?'m':'l'):(k.opened?'m':'l');
     const byId=id=>document.getElementById(id);
     const clock=byId('skyClock'),caption=byId('skyContinue'),panel=byId('flightTopic');
@@ -18,7 +81,7 @@ const SkyFlight=(()=>{
     const score=byId('skyScore'),counter=byId('skyCount'),opened=byId('skyAsked');
     const symbol=score.querySelector('i.fa-question');
     let pulse,bounce;
-    let bounds=null,layout='',lastScore='',lastTimeText='',lastPhase='',trail=[],sparkles=[];
+    let bounds=null,layout='',lastScore='',lastTimeText='',lastPhase='',trail=[];
     function init(s){
         // У начатой в 0.19.0 пары остаются уже заработанные карточки и ответы.
         // Давно пройденную границу задним числом не вставляем.
@@ -26,7 +89,7 @@ const SkyFlight=(()=>{
             s.skyDone=(peak()>goal(1)?1:0)|(peak()>goal(2)?2:0);
             s.charge=0;s.idle=0;
         }
-        trail=[];sparkles=[];layout='';lastScore='';lastPhase='';
+        trail=[];layout='';lastScore='';lastPhase='';
         if(s.sky&&!collected.rest){
             if(s.sky.leg===3&&s.blitz?.aerial&&!s.blitzAsked)delete s.blitz;
             delete s.sky;
@@ -39,7 +102,7 @@ const SkyFlight=(()=>{
         panel.classList.remove('sky-flight');
         BlitzIntro.hide();SkyArt.release();AudioFX.skyMix(false);FlightQuestions.cool();
         layout='';lastScore=lastPhase=lastTimeText='';
-        trail=[];sparkles=[];
+        trail=[];
     }
     function pending(s=collected?.quiz){
         if(tutorialSession||!s||s.sky||s.finishing||s.complete||s.blitz||s.queue.length||s.skyDone==null)return 0;
@@ -54,9 +117,33 @@ const SkyFlight=(()=>{
             const start=leg===1?0:goal(leg-1);
             return 100*clamp((peak()-start)/Math.max(1,goal(leg)-start));
         }
-        if(k.phase==='down')return 0;
+        if(k.phase==='down'||!k.limit)return 0;
         if(k.chargedAt!=null||k.phase==='unlock'||k.phase==='question'||k.opened>=k.limit)return 100;
         return 100*clamp(k.collected/count(k));
+    }
+    // Доступные вопросы двух подъёмов вместе с уже заданными.
+    // Банк не бронируем. Пропущенное окно не переносим в следующий подъём.
+    function roadSize(s,stock){
+        const answered=s?.asked||0, k=s?.sky;
+        if(s?.blitz||s?.finishing||s?.complete||stock.finalOnly)return answered;
+        let left=0;
+        for(let leg=1;leg<=2;leg++){
+            if((s?.skyDone&(1<<(leg-1)))||k?.leg>leg)continue;
+            if(k?.leg!==leg){left+=thresholds.length;continue}
+            if(k.phase==='down')continue;
+            const review=k.phase==='question'&&(s.queue?.[0]?.result||s.returning);
+            let limit=k.limit;
+            if(k.elapsed>=duration){
+                // В 0:00 гарантирован первый вопрос, остальные только за собранные кольца.
+                let extra=k.collected;
+                limit=k.opened;
+                while(limit<k.limit&&extra>=thresholds[limit])extra-=thresholds[limit++];
+                if(k.limit&&!k.opened)limit=Math.max(1,limit);
+            }
+            left+=Math.max(0,limit-k.opened-Number(!!review));
+        }
+        const available=Math.max(0,stock.count-stock.size);
+        return Math.max(answered,Math.min(2*thresholds.length,answered+Math.min(available,left)));
     }
     function measure(force=false){
         const key=width+'/'+height+'/'+viewScale+'/'+document.documentElement.classList.contains('hud-ll');
@@ -109,41 +196,56 @@ const SkyFlight=(()=>{
         const pending=arrivals(k),wanted=count(k);
         const n=Math.max(0,total?k.total-pending:Math.min(wanted,k.collected-pending));
         const credits=Math.min(k.limit,k.opened+Number(opening&&(!pending||n===wanted)));
-        const text=[n,wanted,total,credits,k.limit].join('/');
+        const text=[n,wanted,total,opening,credits,k.limit].join('/');
         if(text!==lastScore){
             counter.textContent=String(n);
             counter.dataset.limit=total?'':'/'+wanted;
             opened.parentElement.hidden=!k.limit;
-            opened.textContent=String(credits);
-            opened.dataset.limit='/'+k.limit;
-            score.setAttribute('aria-label',(total?'Собрано '+n:'До вопроса '+n+' из '+wanted)+'. Открыто вопросов '+credits+' из '+k.limit);
+            opened.textContent=k.limit?String(credits):'';
+            opened.dataset.limit=k.limit?'/'+k.limit:'';
+            const signs=total||opening?'Собрано знаков '+n:'До вопроса '+n+' из '+wanted;
+            score.setAttribute('aria-label',signs+(k.limit?'. Открыто вопросов '+credits+' из '+k.limit:''));
             lastScore=text;
         }
     }
-    function capacity(s,leg){
+    function capacity(s,leg,available,reserved=false){
         if(leg===3){
             FlightQuestions.startBlitz(s,true);
             return s.blitz.size;
         }
         if(!qzBankReady)return 3;
-        const n=FlightQuestions.eligible().length;
+        const n=available??FlightQuestions.eligible().length;
         if(n<2||s.empty)return 0;
         // Сохраняем резерв финала. При малом остатке действуют правила Блица.
-        const pool=Math.max(s.asked?0:1,n-FlightQuestions.plan().length);
+        const pool=Math.max(s.asked||reserved?0:1,n-FlightQuestions.plan().length);
         return Math.min(3,leg===1?Math.ceil(pool/2):pool);
     }
     // До загрузки банка лимит предварительный. К моменту брони у темы уже
     // мог остаться только запас Блица. Показанную карточку не подменяем.
-    function syncLimit(s){
+    function syncLimit(s,remaining){
+        if(!qzBankReady||s.complete||s.award)return;
+        // Вызывается и перед итогом, когда небо уже закрыто.
+        if(s.blitz?.aerial){FlightQuestions.syncBlitz(s);return}
         const k=s.sky,ev=s.queue[0];
-        if(!k||k.leg===3||!qzBankReady||k.phase!=='question'||ev?.sky!==k.leg||ev.id||ev.result)return;
-        const available=k.opened+capacity(s,k.leg);
-        if(available<k.limit){
-            k.limit=available;
-            // Во время загрузки симуляция уже остановлена. Обновим и цифры под карточкой.
-            hud(k);
+        if(!k||k.leg===3)return;
+        const asking=k.phase==='question';
+        if(asking&&ev?.sky!==k.leg)return;
+        // Свой текущий вопрос уже исключён из свободного банка. В opened
+        // он попадёт только после закрытия разбора.
+        const reserved=asking&&!!(ev.id||ev.result);
+        const earned=k.opened+Number(reserved);
+        const available=earned+capacity(s,k.leg,remaining,reserved);
+        const limit=Math.max(earned,Math.min(k.limit,available));
+        if(limit!==k.limit){
+            k.limit=limit;
+            s.dirty=true;
+            if(asking)hud(k);
         }
         if(k.opened<k.limit)return;
+        if(!asking){
+            if(k.phase==='fly')delete k.chargedAt;
+            return;
+        }
         s.queue.shift();s.wait=0;
         FlightQuestions.refresh(s);
     }
@@ -162,13 +264,13 @@ const SkyFlight=(()=>{
             k.exitPipes=pipes.length>0;
             k.exitSpeed=clamp(FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor*shazamSpeedMul(),2.77,4.6);
         }
-        lastScore='';layout='';trail=[];sparkles=[];
+        lastScore='';layout='';trail=[];
         pipeDistanceTracker=0;items.length=0;
         if(!qzBankReady)qzLoadBank().then(()=>{
-            if(s.sky===k&&k.phase!=='question'){
-                k.limit=capacity(s,leg)+k.opened;
-                FlightQuestions.warm(s,level(k));
-            }
+            // Во время загрузки игрок мог уже выбрать другую карту или тему.
+            if(collected?.quiz!==s||s.sky!==k||k.phase==='question')return;
+            FlightQuestions.refresh(s);
+            if(k.opened<k.limit)FlightQuestions.warm(s,level(k));
         }).catch(()=>{});
         hud(k);s.dirty=true;
         return k;
@@ -196,6 +298,9 @@ const SkyFlight=(()=>{
         if(k.phase==='fly'||k.phase==='gate'){
             const energy=stamina,vy=owl.vy;
             owl.flap();
+            // Сохраняем более сильный из двух импульсов. Даже в ШАЗАМе
+            // за 0,24 с скорость отскока успевает упасть ниже обычного взмаха.
+            if(k.phase==='fly'&&k.clock-k.bounceAt<.24)owl.vy=Math.min(vy,owl.vy);
             if(k.phase==='gate'){
                 // Взмах по-прежнему виден, у самого устья он больше не сбивает подъём.
                 owl.vy=lerp(owl.vy,vy,pull(k.x-owl.x));
@@ -456,18 +561,15 @@ const SkyFlight=(()=>{
         change(k,'unlock');
     }
     function waitingForBoost(k){
-        // У ШАЗАМа собственный конечный пик. На границе минуты эффект замирает
-        // вместе с полётом, а заработанные вопросы остаются за игроком.
-        if(k.elapsed>=duration)return false;
-        if(shazamBusy())return !shazamActive()||SHZ.left>SHZ.FADE;
-        if(k.elapsed-k.chargedAt>5)return false;
+        // ШАЗАМ на любой стадии замирает вместе с небом при заполнении кольца.
+        if(shazamBusy()||k.elapsed>=duration||k.elapsed-k.chargedAt>5)return false;
         // Закончить разгон. Стабильное ускорение замрёт вместе с полётом
         // и продолжится с тем же остатком после карточки.
         return speedBoostTime>0&&gameSpeedFactor<1.28&&gameSpeedT<1;
     }
     function openCard(s,k){
         if(k.leg===3)k.limit=capacity(s,3);
-        if(!k.limit||s.empty){
+        if(k.opened>=k.limit||s.empty){
             k.limit=k.opened;delete k.chargedAt;
             if(k.elapsed>=duration)descend(k);else change(k,'fly');return;
         }
@@ -495,7 +597,7 @@ const SkyFlight=(()=>{
         k.rejoin=owl.x/width;
         owl.vy=clamp(k.initV*.45,-2.5,2.5);
         if(s.empty||k.leg!==3&&s.finalOnly)k.limit=k.opened;
-        // За время пика могло набраться ещё одно полное кольцо. После 0:00
+        // В сохранении или после разгона может быть запас на следующее кольцо. После 0:00
         // выдаём его без дополнительного кадра сбора или продления полёта.
         if(k.elapsed<duration)change(k,'fly');
         else if(k.opened<k.limit&&k.collected>=count(k))unlock(k);
@@ -522,8 +624,11 @@ const SkyFlight=(()=>{
             lerp(k.originX*width,getOwlStartX(),smooth(0,.91,k.elapsed));
         if(owl.y<b.top){owl.y=b.top;owl.vy=Math.max(0,owl.vy)}
         if(owl.y>b.floor){
-            owl.y=b.floor;owl.vy=-5.35;owl.wing=1;
-            for(let j=0;j<7;j++)sparkles.push({x:owl.x+(j-3)*6,y:owl.y+15,born:k.clock,dx:(j-3)*17,dy:-26-(j*13%32)});
+            // Сильное падение даёт более высокий отскок. Вычитаем разгон за кромкой
+            // кадра, чтобы отдача не зависела от глубины пересечения облака.
+            const speedAtEdge=Math.sqrt(Math.max(0,owl.vy**2-2*owl.gravity*(owl.y-b.floor)));
+            owl.y=b.floor;owl.vy=-clamp(.86*speedAtEdge,5.35,7.5);owl.wing=1;
+            k.bounceAt=k.clock;
         }
         const pace=speed*(1+(gameSpeedFactor-1)*.66)*shazamSpeedMul();
         k.distance+=h*pace;
@@ -535,7 +640,6 @@ const SkyFlight=(()=>{
         k.windTravel=(k.windTravel||0)+extra*h/60*1.52;
         while(k.missedMarks?.length&&position(k,k.missedMarks[0])< -32)k.missedMarks.shift();
         trail=trail.filter(p=>k.clock-p.born<p.travel+.19);
-        sparkles=sparkles.filter(p=>k.clock-p.born<.57);
         bonus(k,b,pace);
         updateFlightItems(pace,0);
         // Ореол шире рисунка. Берём сам знак, у ШАЗАМа сохраняем прежний охват.
@@ -563,6 +667,6 @@ const SkyFlight=(()=>{
         s.skyDone|=1<<(s.sky.leg-1);delete s.sky;
         hide();
     }
-    function draw(g,k){SkyArt.draw(g,k,measure(),forEachMark,trail,sparkles)}
-    return {init,goal,pending,current,progress,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
+    function draw(g,k){SkyArt.draw(g,k,measure(),forEachMark,trail)}
+    return {init,goal,plan,preview,renew,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
 })();

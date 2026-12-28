@@ -12,8 +12,8 @@ function rwStock(key,name,icon,col,w) {
         desc:'Один заряд в запас. Включи его кнопкой сбоку во время полёта.'};
 }
 const RL_PRIZES = {
-    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 9500, card: '+20 к силам', cardSub: 'до конца<br>попытки',
-               title: '+20 К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20 до конца попытки.' },
+    stamina: { icon: 'fa-feather-pointed', col: '#67E8F9', w: 9500, card: '+20% к силам', cardSub: 'до конца<br>попытки',
+               title: '+20% К ЗАПАСУ СИЛ', sub: 'Бонус', desc: 'Запас сил вырастет на 20% до конца попытки.' },
     hearts:  { icon: 'fa-heart', col: '#F43F5E', w: 4000, card: '6 жизней', cardSub: 'до конца попытки',
                title: '6 ЖИЗНЕЙ', sub: 'Шесть полных сердец', desc: 'Сразу получаешь 6 сердец. Запас переходит между картами до потери попытки.' },
     life:    { icon: 'fa-heart-circle-plus', col: '#EC4899', w: 4400, card: '+1', cardSub: 'жизнь',
@@ -27,7 +27,7 @@ const RL_PRIZES = {
     wings:{icon:'fa-feather',col:'#69DEFF',w:4000,card:'Лёгкие',cardSub:'крылья',title:'ЛЁГКИЕ КРЫЛЬЯ',sub:'Помощь',
         desc:'Сова тратит на 20% меньше сил до потери попытки.'},
     seeker:{icon:'fa-compass',col:'#FFC652',w:4000,card:'Искатель',cardSub:'сокровищ',title:'ИСКАТЕЛЬ СОКРОВИЩ',sub:'Помощь',
-        desc:'Шанс встретить кристалл удвоится до потери попытки или открытия фигурки.'},
+        desc:'Шанс встретить кристалл удвоится до потери попытки или открытия фигурки. Если фигурка уже открыта, Искатель сохранится.'},
     breath:{icon:'fa-heart-pulse',col:'#FF89AC',w:4000,card:'Второе',cardSub:'дыхание',title:'ВТОРОЕ ДЫХАНИЕ',sub:'Помощь',
         desc:'На паузе зайди через домик в лавку. Все сердца бесплатно.'},
     shield:rwStock('shield','Щит','fa-shield-halved','#459FFF',12000),
@@ -35,7 +35,7 @@ const RL_PRIZES = {
     slow:rwStock('slow','Замедление','fa-hourglass-half','#38BDF8',6000),
     shazam:rwStock('shazam','ШАЗАМ','fa-bolt-lightning','#FF7A00',7000),
     a1:      { icon: 'fa-rotate-right', col: '#FE7600', w: 10000, card: '+1', cardSub: 'попытка', attempts: 1,
-               title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Ещё одна попытка на сегодня.' },
+               title: '+1 ПОПЫТКА', sub: 'Бонус', desc: 'Запасная попытка. Если запас полон, действует до полуночи.' },
     bar:     { icon: 'fa-martini-glass-citrus', col: '#E056FD', w: 70, card: '1000 ₽', cardSub: 'сертификат<br>в бар',
                title: 'СЕРТИФИКАТ В БАР', sub: 'Редкий приз · 1000 ₽', desc: 'Сертификат в бар на 1000 ₽. Пока только карточка в истории.' },
     pass:    { icon: 'fa-ticket', col: '#FFC53D', w: 22, card: 'Проходка', cardSub: 'на квиз<br>для 1 человека',
@@ -76,7 +76,7 @@ function availableSpins(){
     return rouletteSpins+goldCount();
 }
 function rwBalance(){return rw.gold ? goldCount() : rouletteSpins;}
-function rwNeedsCrystals(){return FLIGHT_TOPICS.some(id=>relicCount(route.flights[id])<CRYSTAL_GOAL);}
+function rwNeedsCrystals(){return FIGURE_TOPICS.some(id=>!GemBook.full(id));}
 // Разводим похожие карточки по кольцу. Выигрыш независимо выбирает rwPickPrize.
 function rwGroup(key){
     const p=RL_PRIZES[key];
@@ -208,8 +208,8 @@ function rwAwardState(key){
 function rwWaiting(){
     return route.history.findIndex(w=>w.waiting&&Object.hasOwn(RL_PRIZES,w.key)&&rwAwardState(w.key)!=='wait');
 }
-function rwPickPrize() {
-    const entries=Object.entries(rw.gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).filter(([k])=>rw.gold||rwAvailablePrize(k));
+function rwPickPrize(gold=rw.gold) {
+    const entries=Object.entries(gold?GOLD_WEIGHTS:NORMAL_WEIGHTS).filter(([k])=>gold||rwAvailablePrize(k));
     let r=Math.random()*entries.reduce((sum,[,w])=>sum+w,0);
     for(const [key,weight] of entries){
         r-=weight;
@@ -219,7 +219,7 @@ function rwPickPrize() {
             const missing=rwWardrobe.filter(it=>!ownsLook(profile,it));
             return missing.length?missing[Math.floor(Math.random()*missing.length)].id:'coins500';
         }
-        return rw.gold && rwPhysical(key) && !goldRemaining(key)?'coins500':key;
+        return gold && rwPhysical(key) && !goldRemaining(key)?'coins500':key;
     }
     return null;
 }
@@ -246,8 +246,8 @@ const rwDetails = {
     shazam:'Пролетай сквозь трубы и притягивай значки на двойной скорости.',
     life:'Верни одно сердце.',
     hearts:'6 полных сердец до потери попытки.',
-    stamina:'Полный запас сил и ещё 20 до конца попытки.',
-    a1:'Если разобьёшься, сможешь ещё раз взлететь сегодня.',
+    stamina:'Полный запас сил и ещё 20% до конца попытки.',
+    a1:'В запас. Если он полон, до полуночи.',
     coins100:'Хватит на ускорение или замедление.',
     coins150:'Хватит на щит. Останется 30 монет.',
     coins:'Хватит на ШАЗАМ. Останется 60 монет.'
@@ -468,7 +468,9 @@ function openRoulette(opts) {
     rwEl('rwWindow').inert=false;
     rwEl('rwArchive').classList.add('hidden');
     const saved = route.draw?.key || (route.pending && route.prize);
-    if (saved && Object.hasOwn(RL_PRIZES,saved)) {
+    if(route.draw?.overflow&&opts?.fromVictory&&RL_PATTERN.includes(saved)){
+        rwAnimatePrize(saved);
+    }else if (saved && Object.hasOwn(RL_PRIZES,saved)) {
         rw.prize = saved;
         requestAnimationFrame(() => { rwLayout(); rwShowResult(rw.prize); });
     } else requestAnimationFrame(() => { rwLayout(); rwStartIdle(); });
@@ -508,6 +510,11 @@ function spinRoulette() {
         if(!BuboStorage.stopped)throw error;
         return;
     }
+    rwAnimatePrize(prizeKey);
+}
+// Приз уже определён и записан. Повторный запуск анимации ничего не списывает.
+function rwAnimatePrize(prizeKey){
+    const viewport=rwEl('rwReel');
     rwUnflip();
     rw.spinning = true; rw.drag = null; rw.vel = 0;
     { const w = rwEl('rwWindow'); if (w) w.classList.add('rw-is-spinning'); }
@@ -573,7 +580,7 @@ const rwTitles = { ...Object.fromEntries(rwWardrobe.map(it=>[it.id,it.name])),
     shield:'Щит', speed:'Ускорение', slow:'Замедление', shazam:'ШАЗАМ',
     wings:'Лёгкие крылья',seeker:'Искатель сокровищ',breath:'Второе дыхание',
     coins700:'700 монет',coins500:'500 монет',coins1000:'1 000 монет',coins2000:'2 000 монет',
-    coins100:'100 монет', coins150:'150 монет', coins:'300 монет', a1:'+1 попытка', stamina:'+20 к запасу сил'
+    coins100:'100 монет', coins150:'150 монет', coins:'300 монет', a1:'+1 попытка', stamina:'+20% к запасу сил'
 };
 function rwDate(at) {
     return new Date(at).toLocaleString('ru-RU',{day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -591,11 +598,12 @@ function rwPresent(record, archived=false) {
     card.dataset.wheel=record.gold?'gold':'normal';
     const description = {
         life:'Одно дополнительное сердце для полёта.',
-        stamina:'Запас сил вырастет на 20 и сразу заполнится. Бонус останется на всех картах до конца попытки.',
-        a1:collected.question&&!hasWonGame?'Продолжи полёт с того же тура.<br>Знаки и&nbsp;очки сохранены.':'Ещё одна попытка на&nbsp;сегодня.',
-        hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся на всех картах до конца попытки.'
+        stamina:'Запас сил вырастет на 20% и сразу заполнится. Бонус останется на всех картах до конца попытки.',
+        a1:key==='a1'&&pfAwards.canReserve()?'Добавится в запас и сохранится после полуночи.':'Запас полон. Дополнительная попытка действует до полуночи.',
+        hearts:'Получишь 6 полных сердец. Остаток и лимит в 6 сердец сохранятся на всех картах до конца попытки.'
     };
     const extra = key==='bar' ? '1000 ₽' : key==='discTeam' ? '−50%' : p.sub.split(' · ')[0];
+    const sourceCity=CITIES.find(c=>c.id===city)||CITY_CATALOG[city];
     const held=p.inv&&invCount(p.inv)>=INV_MAX;
     const mode=archived?(record.waiting?'wait':'history'):rwAwardState(key);
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
@@ -609,7 +617,7 @@ function rwPresent(record, archived=false) {
         <h2 id="prTitle">${rwTitles[key]}</h2>
         ${special ? '<div class="pr-rarity">'+extra+'</div>' : ''}
         <div class="pr-note">${notes}</div>
-        <div class="pr-meta"><span><i class="fa-solid ${CITY_CATALOG[city]?'fa-'+CITY_CATALOG[city].icon:'fa-dice'}" aria-hidden="true"></i>${CITY_CATALOG[city]?.name||(record.gold?'Золотая рулетка':'Рулетка')}</span><b aria-hidden="true"></b><time></time></div>
+        <div class="pr-meta"><span><i class="fa-solid ${sourceCity?'fa-'+sourceCity.icon:'fa-dice'}" aria-hidden="true"></i>${sourceCity?.name||(record.gold?'Золотая рулетка':'Рулетка')}</span><b aria-hidden="true"></b><time></time></div>
         <button type="button" class="btn-bubo pr-action" id="${archived?'rwToList':'rwClaimBtn'}"><i class="fa-solid ${archived?'fa-arrow-left':special?'fa-bookmark':'fa-gift'}"></i>${archived?'К истории':special?'Сохранить в истории':mode==='wait'?'Отложить приз':'Забрать приз'}</button>`;
     rwPaintGear(card);
     res.classList.remove('hidden');
@@ -684,7 +692,9 @@ function rwGrant(key,p){
         receiveClothes(profile,[key]);
         pfStore(PF_KEY,profile);
     }
-    if(p.attempts){attempts=Math.min(99,attempts+p.attempts);zeroDay=failedTopic='';}
+    if(p.attempts&&attempts<99&&!pfAwards.addReserve()){
+        attempts++;zeroDay=failedTopic='';
+    }
     if(p.inv)invAdd(p.inv);
     if(key==='wings'||key==='seeker')runHelp[key]=true;
     if(key==='breath')runHelp.breath='ready';
@@ -704,7 +714,7 @@ function claimRoulettePrize() {
     const completedCity=route.draw.city!=null, paidGold=!!route.draw.gold;
     const before={attempts,zeroDay,failedTopic,rouletteSpins,lives,maxLives,sixHeartRun,stamina,maxStamina,help:{...runHelp}};
     const previous={...route,history:route.history.slice(),gold:{...route.gold}};
-    const outfit=collected.newOutfit;
+    const outfit=collected.newOutfit, unseen=collected.quiz?.unseen;
     const mode=rwAwardState(key);
     try{
         BuboStorage.transaction(()=>{
@@ -713,6 +723,7 @@ function claimRoulettePrize() {
             if(mode==='turn')rouletteSpins++;
             if(mode!=='wait')BuboStorage.setItem('bubo_last_prize',key+':'+Date.now());
             route.history.unshift(mode==='wait'?{...route.draw,waiting:true}:route.draw);
+            if(route.draw.overflow&&unseen)delete collected.quiz.unseen;
             route.draw=null;
             if(completedCity&&route.pending)cityClaimed();
             if(!StorageManager.saveLocal())throw Error('Награда не сохранена');
@@ -721,6 +732,7 @@ function claimRoulettePrize() {
         ({attempts,zeroDay,failedTopic,rouletteSpins,lives,maxLives,sixHeartRun,stamina,maxStamina,help:runHelp}=before);
         Object.assign(route,previous);
         collected.newOutfit=outfit;
+        if(unseen)collected.quiz.unseen=true;
         invRender();shopSyncBtn();updateHUDAll();
         BuboStorage.freeze('Не удалось записать приз. Загрузи сохранение и забери его ещё раз.');
         return;
@@ -857,9 +869,19 @@ function triggerVictory() {
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }
 function vicUpdate() {
     const n = finishIsGold ? goldCount() : rouletteSpins, btn = rwEl('vicSpinBtn');
+    const full=!!route.draw?.overflow;
+    rwEl('vicHomeBtn').hidden=full;
+    let hint=rwEl('vicGoldFull');
+    if(full&&!hint){
+        hint=document.createElement('div');
+        hint.id='vicGoldFull';
+        hint.textContent='Запас полон. Новое вращение разыграем сразу.';
+        btn.before(hint);
+    }
+    if(hint)hint.hidden=!full;
     rwEl('vicHomeBtn').querySelector('span').textContent=collected.quiz?.award?.practice?'В МЕНЮ · ТРЕНИРОВКА':'В МЕНЮ · ВРАЩЕНИЕ СОХРАНИТСЯ';
     rwEl('vicSpinLabel').innerText = finishIsGold?'ЗОЛОТАЯ РУЛЕТКА':'ОБЫЧНАЯ РУЛЕТКА';
-    if (btn) { btn.hidden=!!collected.quiz?.award?.practice;btn.disabled = n <= 0 || btn.hidden; btn.classList.toggle('opacity-50', btn.disabled); }
+    if (btn) { btn.hidden=!!collected.quiz?.award?.practice;btn.disabled = (!full&&n<=0) || btn.hidden; btn.classList.toggle('opacity-50', btn.disabled); }
 }
 function vicConfetti(on,layer=rwEl('vicConfetti'),gilded=false) {
     if (!layer) return;
@@ -891,25 +913,32 @@ function openVictoryModal() {
     m.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250, easing: 'ease-out' });
 }
 function closeVictoryModal() {
-    if(collected.quiz?.unseen){delete collected.quiz.unseen;StorageManager.saveLocal()}
+    if(!route.draw?.overflow&&collected.quiz?.unseen){delete collected.quiz.unseen;StorageManager.saveLocal()}
     const m = rwEl('winModal'); if (m) m.classList.add('hidden');
     vicConfetti(false);
     medals.place();queueMicrotask(medals.resume);
 }
+// Системный «Назад» доступен и в первую секунду, пока смена режима ещё в очереди.
+function spinFromVictory(){
+    if(rw.spinning||rw.prize||rwEl('winModal').classList.contains('hidden'))return;
+    if(!route.draw&&(finishIsGold?goldCount():rouletteSpins)<=0)return;
+    closeVictoryModal();
+    openRoulette({gold:finishIsGold,finishCity:CITIES[route.current].id,fromVictory:true});
+}
+function leaveVictoryForMenu() {
+    if(route.draw?.overflow)return spinFromVictory();
+    closeVictoryModal();
+    if ((AudioFX._pendMode || AudioFX.mode) === 'victory') AudioFX.setMode('menu');
+    updateMenuVisibility();
+}
 (function initVictoryUI() {
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); const m = rwEl('winModal'); if (m && m.__lockUntil && performance.now() < m.__lockUntil) return; fn(); }); };
-    on('vicSpinBtn', () => {
-        if ((finishIsGold ? goldCount() : rouletteSpins)<=0) return;
-        closeVictoryModal();
-        openRoulette({gold:finishIsGold,finishCity:CITIES[route.current].id});
+    on('vicSpinBtn', spinFromVictory);
+    on('vicNewGameBtn', () => {
+        if(route.draw?.overflow)return spinFromVictory();
+        closeVictoryModal();openCities();
     });
-    on('vicNewGameBtn', () => { closeVictoryModal(); openCities(); });
-    function leaveVictory() {
-        closeVictoryModal();
-        if (AudioFX.mode === 'victory') AudioFX.setMode('menu');
-        updateMenuVisibility();
-    }
-    on('vicHomeBtn', leaveVictory);
+    on('vicHomeBtn', leaveVictoryForMenu);
 })();
 
 // Браузеры разрешают звук только после действия пользователя (касание, клик, клавиша).

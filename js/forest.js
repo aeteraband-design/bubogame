@@ -179,7 +179,11 @@ const forestLife=(()=>{
        warnHazard('hive',l,x,y);
        if(flightHeld)return;
        const dx=owl.x-x,dy=owl.y-y;
-       if(dx>65){l.done=true;continue}
+       if(dx>65){
+          l.done=true;
+          if(!shazamBusy() && invulnerableTime<=0)pfAwards.event('hiveClean');
+          continue;
+       }
        if(dx< -120)continue;
        const dist=Math.hypot(dx,dy);
        if(!l.buzz && dist<112){l.buzz=true;buzz()}

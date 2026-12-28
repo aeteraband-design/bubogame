@@ -27,6 +27,7 @@
 }
 #rwResCard[data-wheel] .pr-art>span{color:color-mix(in srgb,var(--tone) 46%,white);text-shadow:0 0 9px var(--tone)}
 #rwResCard[data-wheel] .pr-art>i{filter:drop-shadow(0 0 12px color-mix(in srgb,var(--tone) 58%,transparent))}
+#rwResCard:has(.pr-art>.fa-compass) #rwClaimBtn{padding-top:1px}
 
 /* У списка есть запас и для накладного скроллбара. Само окно и колесо неподвижны. */
 #rouletteModal #rwWindow[inert]{pointer-events:none;overscroll-behavior:none}

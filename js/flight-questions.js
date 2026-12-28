@@ -30,21 +30,45 @@ const FlightQuestions=(()=>{
     function stock(s, topic=selectedTopic()){
         if(!qzBankReady)return null;
         const left=eligible(topic).length;
-        const queued=s?.queue?.filter(e=>!e.result&&e.id).length||0;
-        const count=left+queued, cap=plan().length;
+        // Общий журнал уже исключил из left и свою, и чужую бронь.
+        // В разборе результат уже входит в число ответов, второй раз его не считаем.
+        const held=new Set();
+        for(const e of s?.queue||[]){
+            const entry=e.id&&route.journal[e.id];
+            if(entry&&entry.key===e.key&&!e.result&&!entry.result)held.add(e.id);
+        }
+        const count=left+held.size, cap=plan().length;
         const keep=conf.reserveFinish!==false;
         const road=s?.asked||0;
-        const finalOnly=!s?.queue?.length&&(count===0||keep&&(count<=1||road>0&&count<=cap));
-        const needed=keep&&!s?.closed&&!s?.finishing&&!road&&count>1?1:0;
-        const size=s?.blitz?.size??Math.min(cap,count-needed);
+        const roadCard=s?.queue?.some(e=>!e.blitz);
+        // После двух подъёмов освободившаяся карточка попадёт только в Блиц.
+        // У начатого второго подъёма нулевой лимит уже не вырастет (syncLimit).
+        const roadOver=(s?.skyDone&3)===3||s?.sky?.leg===2&&s.sky.limit===0||s?.blitz?.aerial;
+        const finalOnly=!roadCard&&(count===0||!!(roadOver&&s?.noRoad)||
+            keep&&(count<=1||road>0&&count<=cap));
+        const needed=held.size||(keep&&!roadOver&&!s?.closed&&!s?.finishing&&!road&&count>1?1:0);
+        const b=s?.blitz;
+        let size=b?.size??Math.min(cap,count-needed);
+        // После 0:00 остаются заработанные карточки и спуск. Смена темы
+        // больше не меняет цель. При первой загрузке размер ещё предварительный.
+        if(b?.aerial&&!s.complete&&!s.award&&(b.awaitingBank||!SkyFlight.collectionEnded(s))){
+            // Меняется только доступный запас. Пропущенные знаки не снижают цель.
+            const answered=s.blitzAsked||0;
+            // Бронь в другой теме может освободиться до показа карточки.
+            // Разрешаем вернуть вопрос в пределах исходного размера Блица.
+            size=Math.max(answered+held.size,Math.min(b.initialSize??size,answered+count));
+        }
         return {count,finalOnly,size,target:target(size)};
     }
     function refresh(s){
-        if(!qzBankReady||s.complete||s.blitz||s.finishing||s.queue.length)return;
+        if(!qzBankReady||s.complete||s.award)return;
+        if(s.blitz?.aerial){syncBlitz(s);return}
+        if(s.blitz||s.finishing||s.queue.length)return;
         const info=stock(s);
         s.empty=info.count===0;
         s.finalOnly=info.finalOnly;
         s.noRoad=!s.asked&&info.finalOnly&&(!s.closed||!!s.noRoad);
+        if(s.sky&&s.sky.phase!=='question')SkyFlight.syncLimit(s,info.count);
     }
     function mix(a,rand){
         for(let i=a.length-1;i>0;i--){
@@ -69,7 +93,7 @@ const FlightQuestions=(()=>{
             if(!qzBankReady)s.blitz.awaitingBank=true;
             if(!size)s.empty=true;
         }
-        syncBlitz(s);
+        if(s.blitz.awaitingBank)syncBlitz(s);
         if(!aerial){
             if(!s.queue.length)nextBlitz(s);
             save();
@@ -77,11 +101,18 @@ const FlightQuestions=(()=>{
     }
     function syncBlitz(s){
         const b=s.blitz;
-        if(!b?.awaitingBank||!qzBankReady)return;
-        b.size=Math.min(b.levels.length,eligible().length);
-        b.target=target(b.size);
-        if(!b.size)s.empty=true;
-        if(s.sky?.leg===3)s.sky.limit=b.size;
+        if(!b||!qzBankReady||s.complete||s.award||!b.aerial&&!b.awaitingBank)return;
+        const size=b.aerial?stock(s).size:Math.min(b.levels.length,eligible().length);
+        if(b.aerial)b.initialSize??=b.awaitingBank?size:b.size;
+        if(b.size!==size)s.dirty=true;
+        b.size=size;
+        b.target=target(size);
+        if(b.aerial||!size)s.empty=!size;
+        const k=s.sky;
+        if(k?.leg===3){
+            k.limit=size;
+            if(k.phase==='fly'&&k.opened>=size)delete k.chargedAt;
+        }
         delete b.awaitingBank;
     }
     // Предпочитаем ближайший уровень. При равной дистанции растём, не опускаемся.
@@ -150,7 +181,7 @@ const FlightQuestions=(()=>{
     }
     async function prepare(s,ev){
         await qzLoadBank();
-        if(ev.blitz)syncBlitz(s);
+        if(ev.blitz&&s.blitz?.awaitingBank)syncBlitz(s);
         const failed=new Set();
         for(;;){
             const q=reserve(s,ev,failed);
@@ -212,14 +243,17 @@ const FlightQuestions=(()=>{
             if(coins)coinsAdd(coins);
             if(ev.blitz){s.blitzAsked++;if(ok)s.blitzRight++}
             else{s.asked++;if(ok)s.right++}
-            const xp=practice?0:profOnQuiz(ok,ev.actual,ev.blitz,s);
+            const xp=practice?0:profOnQuiz(ok,ev.actual,ev.blitz);
             const a={key:ev.key,id:ev.id,blitz:ev.blitz||0,ok,timeout,coins,xp,
                 chosen:timeout?'':ev.order[index],wanted:ev.lvl,actual:ev.actual,tour:ev.tour,ms:Math.min(now,ev.deadline)-ev.ready};
             if(practice)item.practice=true;
             if(bonus)a.bonus=bonus;
             ev.result=a;ev.phase='explain';item.result=a;item.answered=now;
             s.answers.push(a);
-            if(!practice){medals.answer(s,ok);pfAwards.update();}
+            if(!practice){
+                medals.answer(s,ok);
+                pfAwards.update('answer',{ok,leg:ev.blitz?3:ev.sky,first:s.sky?.opened===0});
+            }
             s.coins+=coins;s.xp+=xp;
             collected.points.coins+=coins;collected.points.xp+=xp;
             pfSaveProg();pfStore(PS_KEY,PS);
@@ -241,8 +275,8 @@ const FlightQuestions=(()=>{
         const s=f.quiz;
         const normal=s.asked>0?s.right>=needed(s.asked):!!(s.noRoad||s.empty);
         const b=s.blitz;
-        // В небе цель определяется запасом на старте, а не тем, сколько
-        // вопросов игрок сумел открыть. Четыре верных уже выполняют цель 4/5.
+        // Учитываем доступный запас с сохранёнными ответами. Четыре верных
+        // уже выполняют цель 4/5, даже если пятую карточку не открыли.
         const blitz=b?.aerial&&b.size>0?s.blitzRight>=b.target:
             s.blitzAsked?s.blitzAsked===b?.size&&s.blitzRight>=target(s.blitzAsked):!!s.empty;
         return {normal,blitz};

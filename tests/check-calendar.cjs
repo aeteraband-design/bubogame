@@ -1,0 +1,85 @@
+// Проверка календаря на одноразовом локальном профиле после пропуска обучения.
+// Закрыть цели перед стартом, затем await page.evaluate(require('./tests/check-calendar.cjs')).
+// Выставляем начальную позицию, календарь и запас в памяти страницы. Часы не переводим.
+module.exports = function checkCalendar() {
+    const check = (v, message) => { if (!v) throw Error(message); };
+    check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
+        !PG.xp && !coinsGet() && !pfAwards.record().days && FLIGHT_GOAL === 100,
+        'Нужен новый профиль после пропуска урока');
+    const day = todayKey(), past = '2000-01-01', record = pfAwards.record;
+    function preset(days, reserve=false, limit=false) {
+        const data = {...record(), days, reserve, day:past, last:past, paid:[false,false,false]};
+        BuboStorage.setItem(pfAwards.key, JSON.stringify(data));
+        // Независимые дни. Уберём из кошелька влияние награды за переход уровня.
+        PG.xp = 0; PG.lvl = 1;
+        PG.daily = {day, flightXp:0, quiz:0, wins:0, flightQuestions:0};
+        attempts = limit ? 99 : 2 + Number(reserve);
+        collected.question = 11;
+        collected.points = FlightScore.restore({peak:12}, 11);
+        pfAwards.update();
+        check(record().days === days && record().last === past, 'Вход не отмечает день');
+    }
+    const before = () => ({coins: coinsGet(), attempts, days: record().days});
+    function play(days, coins, delta, reserve=false, limit=false) {
+        preset(days, reserve, limit);
+        const start = before();
+        collectFlightQuestion();
+        check(collected.question === 12 && !pfTodayXp().flightQuestions &&
+            record().days === days && coinsGet() === start.coins, 'Восстановление знака после штрафа');
+        collectFlightQuestion();
+        check(collected.question === 13 && pfTodayXp().flightQuestions === 1 &&
+            record().days === days + 1 && record().last === day, 'Первый новый знак в этот день');
+        collectFlightQuestion();
+        pfAwards.update();
+        check(record().days === days + 1 && coinsGet() === start.coins + coins &&
+            attempts === start.attempts + delta, 'Повтор или выдача за день ' + (days+1));
+        check(record().reserve === Number(reserve)+delta, 'Запасная попытка за день ' + (days+1));
+    }
+    check(FlightAttempts.start(), 'Старт');
+    FlightRing.state();
+    for (let days=0;days<56;days++) {
+        const weekly=days%7===6, welcome=days===1;
+        const coins=weekly?0:(days%7+1)*5;
+        play(days,coins,Number(weekly||welcome));
+        check(record().prizeCoins===coins && record().lastPrize===(weekly||welcome?'attempt':'coins'), 'Фактический приз за день '+(days+1));
+    }
+    function panel(){
+        openProfile('awards');
+        const result={
+            tiles:[...document.querySelectorAll('.gift-stop')].map(e=>[e.querySelector('strong').textContent,e.getAttribute('aria-label')]),
+            note:document.querySelector('.gift-status').textContent.replaceAll(' ',' ')
+        };
+        closeProfile();
+        check(result.tiles.length===7, 'Семь игровых дней');
+        return result;
+    }
+    play(1,10,1,true);
+    check(panel().tiles[1][1].includes('1 запасная попытка'), 'Стартовый подарок сверх монет');
+    play(1,110,0,2);
+    check(panel().tiles[1][0]==='+110' && panel().note.includes('Запас был полон'), 'Второй день с полным запасом');
+    play(1,110,0,false,true);
+    check(panel().note.includes('99 попыток'), 'Общий предел отдельно от резерва');
+    preset(7);
+    check(panel().tiles[1][0]==='+10' && !panel().tiles[1][1].includes('попытка'), 'Стартовый бонус только в первой неделе');
+    play(6,0,1,1);
+    check(panel().tiles[6][0]==='+1', 'После начисления запас полон, показана выданная попытка');
+    play(13,100,0,2);
+    pfAwards.spendReserve();attempts--;
+    check(panel().tiles[6][0]==='+100','Расход запаса не переписывает фактический приз');
+    play(20,100,0,false,true);
+    check(panel().note.includes('99 попыток'), 'Седьмой день при общем лимите');
+    const old=record();
+    delete old.prizeCoins;
+    BuboStorage.setItem(pfAwards.key,JSON.stringify(old));
+    check(panel().tiles[6][0]==='+25','Прежняя выплата не превращается в попытку');
+    play(27,0,1,true);
+    play(28,5,0);
+    play(29,10,0);
+    play(55,0,1);
+    preset(1);
+    FlightRing.state().practice = true;
+    collectFlightQuestion();
+    collectFlightQuestion();
+    check(record().days === 1 && attempts === 2, 'Тренировка не даёт день или подарок');
+    return 'Календарь, повторы, пропуск, 2-й день, восемь недель, резерв, лимит и тренировка OK';
+};

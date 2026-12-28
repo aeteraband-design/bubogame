@@ -41,8 +41,6 @@ function tokenHalo(col) {
     g.fillStyle = m; g.fillRect(0, 0, S, S);
     return (__tokenHalo[col] = c);
 }
-// Секретная звезда: золото внутри неё медленно переливается, иногда по ней пробегает блик, рядом изредка вспыхивают искорки
-let __starCv = null;
 // Общий жетон до подбора. Время в секундах, размер в координатах полёта.
 const findShirtPath = new Path2D('M-5 -13 Q0 -8 5 -13 L10 -11 Q11 -11 12 -10 L17 -5 Q18 -4 17 -3 L13 1 Q12 2 11 1 L9.5 0 L10 12 Q10 13.5 8 13.5 H-8 Q-10 13.5 -10 12 L-9.5 0 L-11 1 Q-12 2 -13 1 L-17 -3 Q-18 -4 -17 -5 L-12 -10 Q-11 -11 -10 -11Z');
 const findGlint = new Path2D('M0 -1Q.1 -.1 1 0Q.1 .1 0 1Q-.1 .1 -1 0Q-.1 -.1 0 -1');
@@ -168,30 +166,70 @@ function drawWardrobeFind(g,x,y,t=0,hit=null,wave=null) {
     g.restore();
 }
 
-function drawSecretStar(c, t, ph) {
-    if (!__starCv) { __starCv = document.createElement('canvas'); __starCv.width = __starCv.height = 64; }
-    const k = __starCv.getContext('2d');
-    k.setTransform(1, 0, 0, 1, 0, 0); k.globalCompositeOperation = 'source-over'; k.clearRect(0, 0, 64, 64);
-    k.translate(32, 32); k.font = '900 23px "Font Awesome 6 Free"'; k.textAlign = 'center'; k.textBaseline = 'middle';
-    const gold = k.createLinearGradient(-10, -12, 10, 12);                  // лёгкий неподвижный градиент: светлее сверху слева, чуть насыщеннее снизу справа
-    gold.addColorStop(0, '#FFD94F'); gold.addColorStop(0.55, '#FFC41A'); gold.addColorStop(1, '#F2A900');
-    k.fillStyle = gold; k.fillText('\uf005', 0, 0.5);
-    const u = tiEvent(t, ph, 2.2, 1.0, 0.92);                               // перелив пробегает по звезде очень часто: примерно раз в 2,5 секунды
-    if (u >= 0) {
-        const e = tiInOut(u), x = -24 + e * 48;
-        k.globalCompositeOperation = 'source-atop';
-        const soft = k.createLinearGradient(x - 11, -7, x + 11, 7);          // широкая мягкая тёплая полоса
-        soft.addColorStop(0, 'rgba(255, 238, 170, 0)'); soft.addColorStop(0.5, 'rgba(255, 238, 170, 0.6)'); soft.addColorStop(1, 'rgba(255, 238, 170, 0)');
-        k.fillStyle = soft; k.fillRect(-20, -20, 40, 40);
-        const sharp = k.createLinearGradient(x - 8, -5, x - 1, 5);           // узкая яркая полоса чуть позади
-        sharp.addColorStop(0, 'rgba(255, 255, 240, 0)'); sharp.addColorStop(0.5, 'rgba(255, 255, 240, 0.95)'); sharp.addColorStop(1, 'rgba(255, 255, 240, 0)');
-        k.fillStyle = sharp; k.fillRect(-20, -20, 40, 40);
+// Цвет и направление зависят только от движения. Новых бросков FlightDice нет.
+const secretReduceMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const secretColors=['#FF855E','#FF9659','#FFAB59','#FFC559','#FFDA59','#FFEF59','#E8FA59','#CAF963','#A7F966','#86F96D','#6CFA7D','#60FA97','#53FAB1','#4DFCC8'];
+function secretPhase(item){
+    return secretReduceMotion?.matches ? 0 : Math.round(Math.min(1,(item.cubeLight||0)/22)*(secretColors.length-1));
+}
+// Заготовки с поворотами кратны четверти оборота. Лимит не зависит от числа полётов.
+const secretFrames=new Map();
+function drawSecretCube(c,item,scale,low){
+    const ph=item.floatOffset||0, variant=Math.floor(ph*3/Math.PI)%6;
+    const steps=48, tick=secretReduceMotion?.matches?0:Math.floor((item.cubeTime??frame)*steps/78)%steps;
+    const phase=secretPhase(item), key=variant*steps+tick;
+    let faces=secretFrames.get(key);
+    if(!faces){
+        const t=tick/steps, dir=variant%2?-1:1;
+        const turn=x=>dir*Math.PI/4*(1-Math.cos(Math.PI*Math.min(1,Math.max(0,x))));
+        const angle=dir*t*Math.PI/2;
+        faces=[];
+        function block(a,y0,y1,top){
+            const u=Math.cos(a+Math.PI/4)*6.32,v=Math.sin(a+Math.PI/4)*6.32;
+            const P=(x,y,z)=>[x*u-z*v,(x*v+z*u)*.55+y*5.28];
+            function side(p,q,r,rows,light){
+                const m=new DOMMatrix([(q[0]-p[0])/3,(q[1]-p[1])/3,(r[0]-p[0])/rows,(r[1]-p[1])/rows,...p]);
+                const tiles=new Path2D(), out=new Path2D();
+                if(light){
+                    for(let i=0;i<3;i++)for(let j=0;j<rows;j++)tiles.roundRect(i+.08,j+.08,.84,.84,.14);
+                }else tiles.rect(0,0,3,rows);
+                out.addPath(tiles,m);
+                faces.push({path:out,light:Math.round(light)});
+            }
+            side(P(-1.5,y0,-1.5),P(1.5,y0,-1.5),P(-1.5,y0,1.5),3,top?82:0);
+            const corners=[[-1.5,-1.5],[1.5,-1.5],[1.5,1.5],[-1.5,1.5]];
+            for(let i=0;i<4;i++){
+                const [x,z]=corners[i],[X,Z]=corners[(i+1)%4];
+                const p=P(x,y0,z),q=P(X,y0,Z);
+                if(q[0]<p[0]-.05)side(p,q,P(x,y1,z),y1-y0,61+(p[1]-q[1])*1.15);
+            }
+        }
+        if(variant<2)block(angle,-1.5,1.5,true);
+        else {
+            const base=variant<4?0:angle;
+            block(base-turn((t-.46)/.37),.5,1.5,false);
+            block(base,-.5,.5,false);
+            block(base+turn(t/.37),-1.5,-.5,true);
+        }
+        secretFrames.set(key,faces);
     }
-    c.drawImage(__starCv, -32, -32);
-    if (u >= 0) {                                                            // на пике перелива по краям звезды вспыхивают искорки
-        const a = Math.sin(u * Math.PI);
-        if (a > 0.2) { drawSparkleStar(8, -8, 4, 1.5 + 3.5 * a, 0.4 + 0.9 * a, '#FFF6C8', a); drawSparkleStar(-9, 3, 4, 1 + 2.5 * a, 0.3 + 0.7 * a, '#FFFFFF', a * 0.9); }
-    }
+    const sprite=tokSprite('cube|'+key+'|'+phase+'|'+scale+'|'+low,scale,22,22,g=>{
+        g.rotate(-.16);
+        if(!low){
+            const halo=g.createRadialGradient(0,0,4,0,0,22);
+            halo.addColorStop(0,secretColors[phase]+'94');
+            halo.addColorStop(.64,secretColors[phase]+'44');
+            halo.addColorStop(1,secretColors[phase]+'00');
+            g.fillStyle=halo;g.fillRect(-22,-22,44,44);
+        }
+        for(const {path,light} of faces){
+            g.fillStyle=light?'hsl('+(12+phase*11.3)+',100%,'+light+'%)':'#211535';
+            g.fill(path);
+        }
+    });
+    c.save();c.shadowBlur=0;
+    c.drawImage(sprite.c,sprite.x,sprite.y+.45,sprite.w,sprite.h);
+    c.restore();
 }
 
 // ===== Заготовленные картинки (спрайты) для жетонов =====
@@ -285,6 +323,7 @@ const hitStar=new Path2D('M0 -1C.13 -.23 .18 -.16 .86 0C.18 .13 .13 .23 0 1C-.13
 function tokenAccent(it){
     if(it.type.startsWith('relic'))return '#73E4FF';
     if(it.type==='wardrobeFind')return '#F193F3';
+    if(it.type==='secret')return secretColors[secretPhase(it)];
     if(it.type==='speedup'&&(it.__forceShz||it.__shzLatch))return SHZ_TOKEN.color;
     return routeFood.get(it.type)?.color||CATEGORIES.question.color;
 }
@@ -414,7 +453,7 @@ function paintToken(ctx,item,wave=null) {
     const shzCharged = item.type === 'speedup' && (item.__forceShz || (item.collected ? !!item.__shzLatch : (item.__shzLatch = typeof shazamNextCharged === 'function' && shazamNextCharged())));
     const cat = shzCharged ? SHZ_TOKEN :
         (tutorialSession && item.type === 'tutorialFinish') ? TUTORIAL_FINISH_TOKEN : (routeFood.get(item.type) || CATEGORIES.question);
-    const col = item.type==='drone' ? DRONE_COLORS[item.droneKind] || cat.color : cat.color;
+    const col = item.type==='secret' ? secretColors[secretPhase(item)] : item.type==='drone' ? DRONE_COLORS[item.droneKind] || cat.color : cat.color;
     const isThematic = TOKEN_THEMATIC.has(item.type);
 
     {
@@ -525,7 +564,7 @@ function paintToken(ctx,item,wave=null) {
         ctx.font = '900 23px "Font Awesome 6 Free"';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        if (item.type === 'secret') drawSecretStar(ctx, frame / 60, item.floatOffset || 0);
+        if (item.type === 'secret') drawSecretCube(ctx,item,devR,lowQ);
         else if (tokFontsReady()) {
             // иконка со свечением — из заготовки (шрифт уже загружен)
             const code = cat.iconCode, pad = 16 + (lowQ ? 1 : 24 / devR), gk = (lowQ ? -devR : devR) + code + col;

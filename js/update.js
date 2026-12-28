@@ -108,7 +108,7 @@ function update() {
         stamina = maxStamina;
         updateStaminaHUD();
     } else {
-        stamina = Math.max(0, stamina - 0.0462 * staminaDrainMult() * (window.skStamMul ? skStamMul() : 1) * dtMult);   // +5% к расходу   // в покое силы уходят чуть быстрее (было 0,04)
+        stamina = Math.max(0, stamina - 0.0462 * staminaDrainMult() * skStamMul() * skFocusMul(stamina,sky) * dtMult);
         updateStaminaHUD();
     }
 
@@ -395,7 +395,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 const burstY = it.centerY;
                 const itemCat = routeFood.get(it.type) || CATEGORIES.question;
 
-                if (!it.healedLastHalf) spawnCollectionStarBurst(burstX, burstY, itemCat.color);
+                if (!it.healedLastHalf) spawnCollectionStarBurst(burstX, burstY, it.type==='secret'?tokenAccent(it):itemCat.color);
 
                 if (it.pendingFX) {
                     const pair=it.extraFX ? [] : null;
@@ -446,6 +446,12 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             warnHazard(it.type==='drone'?it.droneKind:it.type,it,it.x,it.y);
         }
         if(it.type==='drone' && shazamBusy()){items.splice(i,1);continue}
+        if(it.type==='secret' && it.x-it.radius<=width){
+            it.cubeTime=(it.cubeTime||0)+dtMult;
+            if(it.cubeLight || it.x-owl.x<=skPickupRadius(it)+33*(currentSpeed+(it.isMoving?(it.speedX||1.2):0))){
+                it.cubeLight=Math.min(22,(it.cubeLight||0)+dtMult);
+            }
+        }
         shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
         if (it.isMoving) {
             it.trail ??= [];
@@ -490,7 +496,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             } else if (it.type === 'question') {
                 AudioFX.playThemeCollect();
                 collectFlightQuestion();
-                it.pendingFX = {target:'question', text:'+1 знак', color:CATEGORIES.question.color, icon:CATEGORIES.question.faClass};
+                it.pendingFX = {target:'question', text:'+1 вопрос', color:CATEGORIES.question.color, icon:CATEGORIES.question.faClass};
                 if (checkVictoryCondition()) return;
             } else if (it.type === 'stamina') {
                 AudioFX.playCollect(true);
@@ -633,7 +639,7 @@ function buffTagPending(key) {
 }
 function buffKeyForLabel(t) {
     t = String(t || '');
-    if (/^Щит \d+с$/i.test(t)) return 'shield';
+    if (/^Щит \d+(?:,\d+)?[ \u00a0]?с$/i.test(t)) return 'shield';
     if (/^Макс\. силы \d+с$/i.test(t)) return 'infinite';
     if (/^Сжатие \d+с$/i.test(t)) return 'compress';
     if (/^Ускорение \d+с$/i.test(t)) return shazamBusy() ? 'shazam' : 'speed';   
@@ -896,7 +902,6 @@ function renderBuffBar(bar, list) {
 
 // Угощения из лап животных и предметы на пути используют одну порцию и один счётчик.
 function collectMeal(it) {
-    medals.meal(it);
     if (it.type==='icecream'||it.type==='honey') {
         AudioFX.playCollect(true);
         restoreFlightEnergy(it,20);
@@ -928,6 +933,7 @@ function collectMeal(it) {
         it.pendingFX = { target: healed ? 'heart' : energy && text ? 'stamina' : 'other', text: text || full, color: art.color, icon: art.faClass };
         if (!tutorialSession || it.tutorialDemo) it.extraFX = registerFood(food.portion, it.tutorialDemo);
     }
+    medals.meal(it);
     StorageManager.save();
 }
 function catchMeal(type,x,y) {
@@ -1025,7 +1031,7 @@ function clearAllBuffs() {
     }
 }
 
-// секретная звезда не даёт один и тот же штраф два раза подряд (например, «−1 жизнь» и снова «−1 жизнь»)
+// секретный кубик не даёт один и тот же штраф два раза подряд (например, «−1 жизнь» и снова «−1 жизнь»)
 const __lastPick = {};
 function pickWeightedNoRepeat(tag, options) {
     // сравниваем по виду эффекта (kind), а не по номеру варианта: «−35% сил» и «−25% сил» — один и тот же штраф
@@ -1077,7 +1083,7 @@ function applySecretChange(delta) {
         icon: coins ? 'fa-coins' : CATEGORIES.question.faClass
     };
 }
-// Секретная звезда: шанс штрафа зависит от уровня сложности (см. DIFF_LEVELS).
+// Секретный кубик: шанс штрафа зависит от уровня сложности (см. DIFF_LEVELS).
 // Все подсказки: «Штраф: ...» — плохо, «Бонус: ...» — хорошо.
 function handleSecretRoulette(originX, originY) {
     if (!tutorialSession) {
@@ -1089,15 +1095,14 @@ function handleSecretRoulette(originX, originY) {
     if (FlightDice.draw('secret') < negativeChance) {
         return pickWeightedNoRepeat('neg', [
             { w: 25, kind: 'life', run() {
+                const label = 'Штраф: ' + lifeChangeText(-Math.min(1, lives));
                 if (lives <= 1) {
-                    // Последняя жизнь: обычная подсказка «Штраф: -1 Жизнь», игра останавливается, сова разлетается перьями,
-                    // после короткой паузы — стандартный экран смерти
                     lives = 0;
                     updateLivesHUD();
                     AudioFX.playHit();
                     Haptics.hit();
-                    try { spawnFlyingArrivalFX(originX, originY, 'other', 'Штраф: -1 Жизнь', '#EF4444', 'fa-heart-crack'); } catch (e) {}
-                    handleRunFailure('Секретная звезда забрала последнее сердце', { delay: 1500 });
+                    try { spawnFlyingArrivalFX(originX, originY, 'other', label, '#EF4444', 'fa-heart-crack'); } catch (e) {}
+                    handleRunFailure('Секретный кубик забрал последнее сердце', { delay: 1500 });
                     return { skip: true, label: '', color: '#EF4444', icon: 'fa-heart-crack' };
                 }
                 cityMarkDamage();
@@ -1106,14 +1111,18 @@ function handleSecretRoulette(originX, originY) {
                 Haptics.hit();
                 updateLivesHUD();
                 triggerTopHUDPop('heart');
-                return { label: 'Штраф: -1 Жизнь', color: '#EF4444', icon: 'fa-heart-crack' };
+                return { label, color: '#EF4444', icon: 'fa-heart-crack' };
             } },
             { w: 22, kind: 'stamina', run() {
-                const penalty = { label: 'Штраф: -35% Сил', color: '#F43F5E', icon: 'fa-feather-pointed' };
+                // Действующее перо на следующем такте заполнит шкалу до максимума.
+                const penalty = { label: infiniteStaminaTime > 0 ? 'Перо вернёт все силы' : 'Штраф: −35% сил', color: '#F43F5E', icon: 'fa-feather-pointed' };
                 stamina = Math.max(0, stamina - 35);
                 if (stamina === 0 && infiniteStaminaTime <= 0) {
-                    // Применяем истощение до следующего подбора в том же кадре.
+                    // Истощение уже учтено, показываем потерю жизни вместо расхода сил.
+                    const before = lives;
                     handleStaminaDepletion();
+                    penalty.label = 'Без сил · ' + lifeChangeText(lives - before);
+                    penalty.icon = 'fa-heart-crack';
                     if (!gameActive) {
                         spawnFlyingArrivalFX(originX, originY, 'other', penalty.label, penalty.color, penalty.icon);
                         return { ...penalty, skip: true };
@@ -1189,11 +1198,17 @@ function handleSecretRoulette(originX, originY) {
     ]).run();
 }
 
+// Короткая подпись без задержки панели жизней и перехода к итогу попытки.
+function showFlightLoss(amount, color = '#ff667a') {
+    if (amount > 0) spawnFlyingArrivalFX(owl.x, owl.y, 'other', lifeChangeText(-amount), color, 'fa-heart-crack');
+}
+
 function handleHit(cause = 'Сова врезалась в трубу', source) {
     AudioFX.playHit();
     Haptics.hit();
 
     if (lives <= 1 && !tutorialSession) {
+        if (source === 'bottle') showFlightLoss(lives);
         lives = 0;
         updateLivesHUD();
         handleRunFailure(cause);
@@ -1273,19 +1288,7 @@ function handleRunFailure(reason, opts) {
         maxLives = ADMIN_CFG.maxLives;
     }
     resetRunStamina();
-    if (attempts > 0) {
-        const spentGift=attempts===paidAttempts+1 && savedGiftAttempt();
-        attempts--;
-        paidAttempts=Math.min(paidAttempts,attempts);
-        if (attempts === 0) { zeroDay = todayKey(); failedTopic = PairBook.key(route.current,selectedTopic()); }
-        pfRecordAttemptLoss();
-        if(spentGift){
-            BuboStorage.transaction(()=>{
-                pfAwards.spendReserve();
-                if(!StorageManager.saveLocal())throw Error('Не удалось сохранить расход попытки');
-            });
-        }
-    }
+    FlightAttempts.loss();
     // Вне полёта save() сразу записывает результат, даже если закрыть игру во время анимации.
     StorageManager.save();
     updateLivesHUD();
@@ -1313,6 +1316,17 @@ function handleRunFailure(reason, opts) {
     }, delay);
 }
 
+// Обновляем число и действие вместе, в том числе у открытого окна в полночь.
+function syncLossAttempts(){
+    const free=FlightAttempts.free(), paused=FlightAttempts.occupied().length>0;
+    const has=attempts>0||paused, occupied=has&&!free;
+    document.getElementById('finalAttempts').innerText=String(free);
+    document.getElementById('finalAttemptsLabel').textContent=paused?'Свободно':ruPlural(free,['Попытка','Попытки','Попыток']);
+    document.getElementById('continueAttemptTitle').textContent=occupied?'ПОЛЁТЫ НА ПАУЗЕ':'ПРОДОЛЖИТЬ ПОЛЁТ';
+    document.getElementById('gameOverSave').textContent=occupied?'Знаки сохранены · Все попытки заняты':'Прогресс сохранён · '+qzTheme(selectedTopic()).name;
+    return has;
+}
+
 // Экран смерти: понятная причина и что будет с попытками и прогрессом
 function showGameOverScreen(reason) {
     clearBonusBanners();
@@ -1324,11 +1338,8 @@ function showGameOverScreen(reason) {
     $('finalTokens').textContent = collected.question;
     $('finalTokens').nextElementSibling.textContent = '/' + FLIGHT_GOAL;
     $('finalRounds').textContent = completedRounds(collected);
-    if ($('finalAttempts')) $('finalAttempts').innerText = `${attempts}`;
-    $('finalAttemptsLabel').textContent = ruPlural(attempts, ['Попытка', 'Попытки', 'Попыток']);
+    const has=syncLossAttempts();
     $('gameOverReason').textContent = reason;
-    const has = attempts > 0;
-    $('gameOverSave').textContent = 'Прогресс сохранён · '+qzTheme(selectedTopic()).name;
     $('gameOverSave').closest('.go-stats').style.setProperty('--saved-topic',tone);
     $('gameOverSave').closest('.go-stats').style.setProperty('--saved-map',CITIES[route.current].color);
     $('attemptResetTime').textContent='В 00:00 '+(MAX_ATTEMPTS===1?'появится ещё одна попытка':'снова '+MAX_ATTEMPTS+' '+ruPlural(MAX_ATTEMPTS,['попытка','попытки','попыток']));

@@ -394,19 +394,19 @@
         { id:'shz1', state:'shazam', text:() => `Каждое ${shzEvery()}-е ускорение включает ШАЗАМ!` },
         { id:'shz2', state:'shazam', text:'В ШАЗАМе я лечу сквозь преграды и притягиваю значки!' },
         { id:'shz3', state:'shazam', text:'Слышишь отсчёт? Пора вернуться в проём, пока действует ШАЗАМ!' },
-        { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е перо с ∞ даёт +20 к запасу сил до конца попытки.` },
+        { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е перо с ∞ даёт +20% к запасу сил до конца попытки.` },
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
-        { id:'star', text:'Секретная звезда может дать бонус, а может и отнять сердце!' },
+        { id:'star', text:'Секретный кубик может дать бонус, а может и отнять сердце!' },
         { id:'food', state:'fat', text:'Еда вернёт 0,5 жизни. Три мигающие дуги? Я переем!' },
         { id:'coin', text:'Лови золотые монеты в полёте. Их можно потратить в лавке!' },
         { id:'qatt', text:'Ещё одну попытку можно купить в лавке или выиграть в рулетке.' },
-        { id:'paus', text:'Пауза сохранится, пока открыта вкладка и выбрана та же тема.' },
+        { id:'paus', text:'Нажми «Свободно» над темами, чтобы вернуться к полёту на паузе.' },
         { id:'rule', text:'Что делают значки в полёте? Загляни в «Правила» в главном меню.' },
         { id:'sett', text:'Игра подтормаживает? Снизь качество графики в настройках.' },
         { id:'lowh', state:'dizzy', text:'Осталось 0,5 жизни? Лети дальше и ищи еду или сердце!' },
-        { id:'stam', text:'Обычное перо вернёт до 40 единиц сил. Лови его, когда запас уменьшится!' },
+        { id:'stam', text:'Обычное перо вернёт до 40% сил. Лови его, когда запас уменьшится!' },
         { id:'them', text:'За знаки вопроса без пропусков дают больше очков!' },
-        { id:'hit', state:'dizzy', text:'После удара я неуязвима около двух секунд.' },
+        { id:'hit', state:'dizzy', text:'После удара о трубу я неуязвима около двух секунд.' },
         { id:'save', text:'Попытки кончились? Собранные знаки вопроса останутся в теме.' },
 
         // Погода, препятствия и состояния
@@ -414,14 +414,14 @@
         { id:'iceRain', city:0, state:'freeze', ice:1, text:'Если я замёрзла, под дождём на крыльях растёт лёд!' },
         { id:'watr', city:0, state:'wet', text:'Струя воды сбивает меня вниз. На ускорении сносит слабее.' },
         { id:'fire', city:0, state:'shield', text:'Щит отбивает огненные шары. Включи его, когда трубы покраснеют!' },
-        { id:'cold', state:'freeze', city:0, text:() => routeFood.get('icecream').name+' — это +20 сил. Три мигающие дуги — будет особый эффект!' },
+        { id:'cold', state:'freeze', city:0, text:() => routeFood.get('icecream').name+' — это +20% сил. Три мигающие дуги — будет особый эффект!' },
         { id:'drinks', state:'drunk', text:'Три мигающие дуги вокруг напитка? От него я опьянею!' },
         { id:'web', city:3, text:'Попали в паутину? Частые взмахи помогут выбраться!' },
-        { id:'stone', city:4, text:'Банан от обезьянки вернёт 0,5 жизни и 10 единиц сил!' },
+        { id:'stone', city:4, text:'Банан от обезьянки вернёт 0,5 жизни и 10% сил!' },
         { id:'ice', city:2, state:'freeze', text:() => `Попали в лёд? Быстро нажми ${skRank('cold')>=PF_SK_MAX?'три раза':'пять раз'} подряд!` },
         { id:'mirage', city:5, text:'Полупрозрачные колонны — мираж. Сквозь них можно пролететь!' },
         { id:'volt', city:1, state:'speed', text:'После энергетика я могу взмахнуть крыльями дважды за одно нажатие!' },
-        { id:'apple', city:3, text:'Яблоко вернёт до 0,5 жизни и до 10 единиц сил.' },
+        { id:'apple', city:3, text:'Яблоко вернёт до 0,5 жизни и до 10% сил.' },
         { id:'heavy', text:() => `После каждой ${OVEREAT_TRIGGER+skTrig('food')}-й порции мне нужно больше сил на взмах.` },
         { id:'boost', state:'speed', text:'Слишком быстро? Поймай песочные часы, чтобы отменить ускорение.' },
 
@@ -471,7 +471,7 @@
         tips.push({id:'na-midnight', text:'В полночь вернутся попытки. Знаки и очки сохранятся!'});
         return tips.find(t => !recent.includes(t.id));
     }
-    const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0; } catch (e) { return false; } };
+    const noAttempts = () => { try { return typeof attempts === 'number' && attempts <= 0 && !FlightAttempts.occupied().length; } catch (e) { return false; } };
     const LS_GET = (k) => { try { return BuboStorage.getItem(k); } catch (e) { return null; } };
     const LS_SET = (k, v) => { try { BuboStorage.setItem(k, v); } catch (e) {} };
     const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -487,6 +487,7 @@
         const ids = HINTS.filter(h => h && (h.text || h.resolve) &&
             (h.city == null || h.city === route.current) && (!h.cities || h.cities.includes(route.current)) &&
             (h.id!=='quiz'||quizPays()) &&
+            (h.id!=='paus'||FlightAttempts.occupied().length) &&
             (!noAttempts() || !['qatt','quiz','save'].includes(h.id))).map(h => h.id);
         if (!ids.length) return null;
         let q = []; try { q = JSON.parse(LS_GET('bubo_hint_q') || '[]').filter(id => ids.indexOf(id) >= 0); } catch (e) {}

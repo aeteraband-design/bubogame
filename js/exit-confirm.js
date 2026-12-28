@@ -94,7 +94,7 @@
         ['resetConfirmModal', click('resetNoBtn')],
         ['admLogin', hide('admLogin')],
         ['adminModal', click('admClose')],
-        ['winModal', () => { try { if (closeFlightDetails()) return; closeVictoryModal(); if (AudioFX.mode === 'victory') AudioFX.setMode('menu'); updateMenuVisibility(); } catch (e) { hide('winModal')(); } }],
+        ['winModal', () => { try { if (!closeFlightDetails()) leaveVictoryForMenu(); } catch (e) { hide('winModal')(); } }],
         ['rouletteModal', call('closeRoulette', click('closeRouletteBtn'))],
         ['cityModal', click('closeCitiesBtn')],
         ['accessModal', click('closeAccessBtn')],

@@ -45,15 +45,25 @@ module.exports=function checkFlightGaps(){
             pipePickups.prime(first.pickup,2.24);
             if(kind==='late'){pipes.push(next);pipePickups.spawnQuiet(next)}
             const token=next.pickup;
-            check(token?.type===(kind==='question'?'question':'coin') && pipePickups.reserved(token),'Цель '+kind);
+            // Воду не сопровождает принудительная монета. Запланированное
+            // пустое место и летящее независимо перо остаются прежними.
+            if(kind==='empty')check(!token,'Пустой проём при разгоне воды');
+            if(kind==='moving')check(token?.type==='stamina' && token.isMoving,'Сохранение пера');
+            if(kind==='question')check(token?.type==='question','Сохранение вопроса');
+            if(kind==='late')check(!!token,'Предмет в первом проёме после струи');
+            const moving=!!token?.isMoving;
+            if(token)check(pipePickups.reserved(token)===!moving,'Цель '+kind);
             check(!waterTime && pipePickups.quiet(),'Разгон');
             let gone=false;
             for(let i=0;i<180&&!gone;i++){
                 next.x-=2.24;
                 pipePickups.advance(2.24);
-                gone=pipePickups.step(token,2.24,0);
+                if(token&&!moving)gone=pipePickups.step(token,2.24,0);
             }
-            check(waterTime>0 && gone && !token.collected && !pipePickups.reserved(token),'Смыв '+kind);
+            check(waterTime>0,'Струя '+kind);
+            if(!token)check(!next.pickup,'Пустой проём после струи');
+            else if(moving)check(!pipePickups.reserved(token)&&!token.pipeFall,'Перо '+kind);
+            else check(gone && !token.collected && !pipePickups.reserved(token),'Смыв '+kind);
             check(!flightGaps.next(),'Пауза сразу после воды');
         }
         return {empty,doubles,triples};

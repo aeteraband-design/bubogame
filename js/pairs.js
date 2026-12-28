@@ -75,10 +75,11 @@ const PairBook = (() => {
             route.current=route.ids.indexOf(prev.ids?.[prev.current]);
             route.slider=Math.min(Math.ceil((topics().length-1)/4),Math.max(0,prev.slider|0));
             route.journal=AnswerLog.read(prev.journal);
-            // Если незавершённый полёт при импорте утрачен, снять только непросмотренную бронь.
+            // В старых сохранениях при перезапуске показанный вопрос мог
+            // остаться без полёта. Очереди всех карт и готовые ответы защищены.
             const pending=new Set(Object.values(route.pairs).flatMap(f=>(f.quiz?.queue||[]).map(ev=>ev.key)));
             for(const [id,entry] of Object.entries(route.journal)){
-                if(!entry.shown&&!entry.result&&!pending.has(entry.key))delete route.journal[id];
+                if(!entry.result&&!pending.has(entry.key))quizReleaseUnanswered(id,entry.key);
             }
             route.serial=Math.max(0,prev.serial|0);
         }else if(prev){

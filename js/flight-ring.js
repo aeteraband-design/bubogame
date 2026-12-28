@@ -1,7 +1,7 @@
 // Внизу знаки ведут к подъёму. Над облаками кольцо показывает сбор до карточки.
 const FlightRing=(()=>{
     const config={rhythm:'ring',fade:1,damage:4,minimum:8,grace:5,progress:7,blitz:5,read:5,entry:'safe',returnMode:'same',background:'frost',brakeMs:420};
-    let display=0,painted=-1,last=null,el,trail;
+    let display=0,painted=-1,last=null,el,trail,paintedLabel;
     const clamp=n=>Math.min(100,Math.max(0,n));
     function state(f=collected){
         if(!f.quiz?.uid){
@@ -63,8 +63,20 @@ const FlightRing=(()=>{
         const n=Math.round(display*10);
         const end=example===null&&(sky?s.skyDone===7&&!s.sky:s?.closed||s?.finalOnly||s?.empty)&&!s.queue.length;
         const flags=(sky&&s.sky?64000:0)+n+(s?.empty?16000:0)+(target===100?2000:0)+(end?4000:0)+(s?.idle>config.grace?8000:0);
-        if(flags===painted&&dt)return;
-        painted=flags;el??=document.getElementById('flightTopic');
+        const k=sky&&s.sky;
+        let status='';
+        if(end&&sky)status='Полёт завершён';
+        else if(k?.phase==='down')status='Спуск из облаков';
+        else if(k&&k.opened>=k.limit){
+            if(k.limit)status=k.leg===3?'Все вопросы Блица открыты':'Все вопросы подъёма открыты';
+            else status=k.leg===3?'В Блице нет доступных вопросов':'В этом подъёме нет вопросов';
+        }else if(k?.phase==='gate'||k?.phase==='up')status='Подъём в небо';
+        else if(k?.phase==='unlock')status='Вопрос открывается';
+        else if(k?.phase==='question')status=s.queue[0]?.deadline?'Вопрос открыт':'Вопрос открывается';
+        else if(k&&k.chargedAt!=null)status='Кольцо заполнено';
+        const label=status||(end?'Дальше Блиц':sky&&!k?'До подъёма в небо':'До вопроса');
+        if(flags===painted&&label===paintedLabel&&dt)return;
+        painted=flags;paintedLabel=label;el??=document.getElementById('flightTopic');
         el.style.setProperty('--charge',n/10+'%');
         el.style.setProperty('--energy',n/1000);
         const join=Math.max(0,Math.min(1,(n-991)/9));
@@ -72,10 +84,11 @@ const FlightRing=(()=>{
         el.classList.toggle('ring-full',target===100&&n===1000);
         el.classList.toggle('ring-fading',!!s&&s.idle>config.grace&&target>0&&target<100&&!s.closed);
         el.classList.toggle('ring-final',!!end);
-        const ring=el.querySelector('.topic-ring'),final=!!end;
-        ring.setAttribute('role','progressbar');
-        ring.setAttribute('aria-label',final?'Дальше Блиц':sky&&!s.sky?'До подъёма в небо':'До вопроса');
-        ring.setAttribute('aria-valuenow',String(final?100:Math.floor(target)));
+        const ring=el.querySelector('.topic-ring');
+        ring.setAttribute('role',status?'img':'progressbar');
+        ring.setAttribute('aria-label',label);
+        if(status)ring.removeAttribute('aria-valuenow');
+        else ring.setAttribute('aria-valuenow',String(end?100:Math.floor(target)));
     }
     return {config,state,practice,add,pickup,tick,paint};
 })();

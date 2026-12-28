@@ -485,7 +485,10 @@ function drawProfessorGlasses(g) {
 
 // Сова в профиль. Дужка уходит за голову, а линза повторяет масштаб глаза.
 function drawOwlGlasses(g, id, standalone=false, previewTone) {
-    if(g.maskId===id)return rareMask.stamp(g,id,layer=>drawOwlGlasses(layer,id,false,previewTone));
+    if(g.maskId===id){
+        const key=id==='treasure-internet'?id+'/'+owlLook.hat.id:id;
+        return rareMask.stamp(g,key,layer=>drawOwlGlasses(layer,id,false,previewTone));
+    }
     if(id.startsWith('treasure-'))return collectionGear.worn(g,id);
     if (id === 'clear') return;
     if (id==='professor') return drawProfessorGlasses(g);
@@ -1117,9 +1120,9 @@ const personalWardrobe = (() => {
         return true;
     }
     let previewKey=null,baseLook=null;
-    const isRarity=id=>FLIGHT_TOPICS.some(key=>collectionGear.theme(key).id===id);
+    const isRarity=id=>FIGURE_TOPICS.some(key=>collectionGear.theme(key).id===id);
     function treasures(p) {
-        const list=FLIGHT_TOPICS.map(key=>{
+        const list=FIGURE_TOPICS.map(key=>{
             const item=collectionGear.theme(key);
             return {id:item.id,key,item,unlock:ownsLook(p,item),label:qzTheme(key).name,
                 look:{...(baseLook||draft),[item.slot]:item}};
@@ -1349,7 +1352,7 @@ const personalWardrobe = (() => {
         else{
             const freshCard=o=>o.set?isNew(o.set):slot!=='sets' && fresh.includes(o.id);
             if (slot==='sets') {
-                const priority=o=>o.set && (newAtOpen.includes(o.set.hat.id)||newAtOpen.includes(o.set.plumage.id))?1:0;
+                const priority=o=>o.id==='classic'?2:o.set && (newAtOpen.includes(o.set.hat.id)||newAtOpen.includes(o.set.plumage.id))?1:0;
                 list.sort((a,b)=>priority(b)-priority(a));
             }
             const worn=slot==='sets' && list.find(o=>matches(current,o.look));
@@ -1357,7 +1360,7 @@ const personalWardrobe = (() => {
             grid.innerHTML=list.map(o=>{
                 const active=slot==='sets'?o===picked:look[slot].id===o.look[slot].id;
                 const on=slot==='sets'?o===worn:current[slot].id===o.look[slot].id;
-                const status=on?'Надето':o.index!=null?'Мой образ':o.set?'За 5 побед на 3 <i class="fa-solid fa-star" aria-label="звезды"></i>':'Базовый';
+                const status=on?'Надето':o.index!=null?'Мой образ':o.set?'<span class="look-goal"><span>За ' + StarBook.mapGoal + ' побед</span> <span>на 3 <i class="fa-solid fa-star" aria-label="звезды"></i></span></span>':'Базовый';
                 return `<button class="${slot!=='sets'&&emptyPiece(o.look[slot])?'empty-piece':''}" data-pick="${o.id}" aria-pressed="${active}">
                     ${freshCard(o)?'<span class="look-new">Новое</span>':''}
                     <canvas width="180" height="150"></canvas><b>${pfEsc(o.name)}</b>

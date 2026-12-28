@@ -23,9 +23,11 @@ const CITIES = [
     {...CITY_CATALOG.jungle, topics:['nature','geo','transport','food']},
     {...CITY_CATALOG.desert, topics:['history','myth','geometry','logic']}
 ];
-// Темы вопросов берём из PairBook. Только эти темы имеют фигурку и вещь.
+// У карт по четыре исходных темы. Фигурки и вещи есть также у двух общих тем.
 const FLIGHT_TOPICS = CITIES.flatMap(c=>c.topics);
-function hasTopicFigure(id) { return FLIGHT_TOPICS.includes(id); }
+const FIGURE_TOPICS = [...FLIGHT_TOPICS,'all','internet'];
+function hasTopicFigure(id) { return FIGURE_TOPICS.includes(id); }
+function hasTopicGear(id) { return FIGURE_TOPICS.includes(id); }
 // Состав карт до переноса трёх тем. Права на комплекты и вращения сохраняем по карте.
 const PRE_FIGURE_TOPICS = {
     city:['kino','series','music','transport'],
@@ -36,7 +38,7 @@ const COINS_PER_ROUND = 8;
 function freshRoute() {
     return {
         layout:3, figureLayout:1, flightGoal:FLIGHT_GOAL, ids:CITIES.map(c=>c.id), current:0, unlocked:0, previousTopics:[],
-        pairVersion:1,pairs:{},journal:{},slider:0,serial:0,keys:MapKeys.fresh(),
+        pairVersion:1,attemptVersion:1,pairs:{},journal:{},slider:0,serial:0,keys:MapKeys.fresh(),
         selected:CITIES.map(()=>'all'), records:CITIES.map(()=>({best:0,stars:0,three:0})),
         flights:Object.fromEntries(FLIGHT_TOPICS.map(id=>[id,{question:0,fireworksTour:0,goalsSeen:false,crystalVersion:1,relics:0,run:3,best:0,bestScore:0,points:FlightScore.restore(),wins:0,hazard:null,coins:Array(ROUND_GOAL).fill(0)}])),
         gold:goldFresh(),pending:false, pendingId:null, prize:null, history:[], draw:null, legacy:{}
@@ -269,8 +271,10 @@ function loadRoute(data) {
     };
     route.history=Array.isArray(prev?.history)?prev.history.map(parseWin).filter(Boolean):[];
     route.draw=parseWin(prev?.draw);
+    if(route.draw?.gold&&prev.draw.overflow===true)route.draw.overflow=true;
     MapKeys.load(prev);PairBook.load(prev);MapKeys.migrate(prev);GemBook.restore(prev);
     collected=topicFlight();
+    FlightAttempts.restore(prev);
     hasWonGame=flightComplete(collected) && (collected.quiz?.uid ? !!collected.quiz.complete : collected.wins>0);
     finishIsGold=!!collected.quiz?.award?.gold;
     if(route.pending && route.prize && !route.draw){
@@ -316,17 +320,19 @@ function cityMarkDamage(lostAttempt=false) {
     const f=topicFlight();
     FlightRing.add("damage",-FlightRing.config.damage);
     FlightScore.hit();
+    pfAwards.event('damage');
     medals.damage(lostAttempt);
     f.run=Math.min(f.run,lostAttempt?1:2);
 }
 function cityFinish() {
-    if (route.pending || hasWonGame || tutorialSession || !flightComplete(collected)) return;
+    if (route.pending || route.draw || hasWonGame || tutorialSession || !flightComplete(collected)) return;
     const f=topicFlight(), city=route.records[route.current];
     const s=f.quiz;
     if(!s?.complete || s.award || BuboStorage.stopped)return;
     const result=FlightScore.result(f), {total,stars}=result;
     if(FLIGHT_GOAL<70||s.practice){
         s.award={uid:s.uid,practice:true};
+        FlightAttempts.release(f);
         hasWonGame=true;finishIsGold=false;
         StorageManager.saveLocal();return;
     }
@@ -334,6 +340,7 @@ function cityFinish() {
     const set=MAP_LOOKS.find(entry=>entry.city===CITIES[route.current]);
     const completed=hasMapLook(set);
     if(!StarBook.finish(f,stars))return;
+    FlightAttempts.release(f);
     f.best=Math.max(f.best,stars);
     f.newOutfit=!!(!completed && hasMapLook(set) && grantMapLook(set));
     f.wins++;
@@ -341,25 +348,24 @@ function cityFinish() {
     MapKeys.credit(f);
     if(!PS.wins)s.firstVictory=true;
     medals.finish(f,result);
-    const g=goldMonth();
     // Результат одного прохождения даёт строго один вид вращения, включая повторы.
     finishIsGold=stars===3;
     s.award.gold=finishIsGold;
-    if(finishIsGold){g.earned=(g.earned||0)+1;g.waiting=(g.waiting||0)+1}
-    else rouletteSpins++;
+    if(!finishIsGold)rouletteSpins++;
     hasWonGame = true;
     stamina = maxStamina;
     lives = Math.max(startLives, lives);
     pfOnFlightWin();
-    bankFinishGold();
+    if(finishIsGold)earnFinishGold(CITIES[route.current].id);
+    else bankFinishGold();
     pfStore(PS_KEY, PS);
     pfSaveProg();
     StorageManager.saveLocal();
 }
 function chooseCity(i, restoreFocus=false, topic=selectedTopic()) {
-    if (route.pending || gameActive || !PairBook.open(i) || !PairBook.topics().includes(topic)) return;
+    if (route.pending || route.draw || gameActive || !PairBook.open(i) || !PairBook.topics().includes(topic)) return;
     if (i!==route.current || topic!==selectedTopic()) {
-        medals.endFlight();
+        FlightAttempts.swap(collected,PairBook.get(i,topic));
         crystalPending=false;
         crystalReset();waterReset();
         if (i!==route.current) { cityOffset=0; }

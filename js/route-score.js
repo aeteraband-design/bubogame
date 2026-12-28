@@ -63,37 +63,38 @@ const routeScore=(()=>{
     const bar=phrase(step,menu);
     return bar?.lead[menu?(step>>1)%8:step%8];
  }
- function voice(map,tone,noise,n,f,w,len,pass,wet){
+ // В полёте все слои по-прежнему используют основной инструмент.
+ function voice(map,tone,noise,n,f,w,len,pass,wet,detail=tone,drum=tone){
     const v=w*(1-.18*wet);
     if(map===4){
-       if(n===0||n===3||n===6)tone('sine',n===0?176:244,.16,.135*len,99);
+       if(n===0||n===3||n===6)drum('sine',n===0?176:244,.16,.135*len,99);
        if(n===2||n===7)noise('highpass',5200,.052,.09,1);
     }
     if(map===5&&(n===0||n===3||n===6)){
-       tone('sine',n===0?130:255,.16,.18*len,n===0?59:145);
+       drum('sine',n===0?130:255,.16,.18*len,n===0?59:145);
        noise('bandpass',n===0?620:2700,.064,.11,1.3);
     }
     if(!f||v<.005)return;
     if(map===1){
        tone('triangle',f,.20*v,.17*len,f*.997);
-       tone('square',f*1.005,.041*v,.095*len);
-       if(n===3||n===6)tone('sine',f*2,.056*v,.23*len);
+       detail('square',f*1.005,.041*v,.095*len);
+       if(n===3||n===6)detail('sine',f*2,.056*v,.23*len);
     }else if(map===2){
        tone('sine',f,.16*v,.68*len);
-       tone('sine',f*2.008,.055*v,.34*len);
-       if(f<2500)tone('sine',f*3.94,.014*v,.12*len);
+       detail('sine',f*2.008,.055*v,.34*len);
+       if(f<2500)detail('sine',f*3.94,.014*v,.12*len);
     }else if(map===3){
        tone('sine',f,.19*v,.34*len,f*1.004);
-       tone('triangle',f*.5,.082*v,.22*len);
-       if(n===0||pass&&n===4)tone('sine',f*2,.044*v,.42*len);
+       detail('triangle',f*.5,.082*v,.22*len);
+       if(n===0||pass&&n===4)detail('sine',f*2,.044*v,.42*len);
     }else if(map===4){
        tone('sine',f,.255*v,.19*len);
-       if(f<2500)tone('sine',f*3.95,.055*v,.06*len);
+       if(f<2500)detail('sine',f*3.95,.055*v,.06*len);
        noise('bandpass',1250,.036*v,.028,2);
     }else if(map===5){
        tone('triangle',f,.214*v,.275*len,f*.997);
-       tone('sine',f*2.009,.073*v,.165*len);
-       if(n===2||n===6)tone('sine',f*.945,.064*v,.077*len,f);
+       detail('sine',f*2.009,.073*v,.165*len);
+       if(n===2||n===6)detail('sine',f*.945,.064*v,.077*len,f);
     }
  }
  // Короткие фразы подключаются к общей шине игровых звуков.

@@ -21,7 +21,13 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
+            overscroll-behavior: none;
             background-color: #0d021a;
+        }
+        /* Жест на панели полёта принадлежит игре. У окон свои области прокрутки. */
+        #topHud, #bottomHud, #buffBar, #skyClock, #skyContinue,
+        #tapToStartMsg, #tutorialOverlay, #iceHint {
+            touch-action: none;
         }
         canvas {
             

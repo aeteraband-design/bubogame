@@ -127,3 +127,394 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
 #pfWin .gallery .caption i{margin:0}
 #pfWin .gallery .caption .gem-track{width:100%;margin:1px 0 2px}
 #pfWin .gallery .go{min-height:max(50px,calc(44px / var(--window-scale,1)))}
+
+/* Свет в витрине и её рамка наследуют цвет темы. */
+@property --showcase-angle{
+    syntax:"<angle>";
+    inherits:false;
+    initial-value:0deg;
+}
+#goalsDialog.showcase .figure-display{
+    --pale:color-mix(in srgb,var(--tone) 44%,white);
+    --ambient:color-mix(in srgb,var(--tone) 8%,#0d0e22);
+    --shade:color-mix(in srgb,var(--tone) 12%,#121124);
+    --edge:color-mix(in srgb,var(--tone) 40%,#202039);
+    --rim-light:color-mix(in srgb,var(--tone) 53%,white);
+    margin:12px 5px 0;isolation:isolate;position:relative;
+    border-radius:20px;overflow:hidden;padding:1px 1px 13px;
+    background:var(--ambient);
+}
+/* Единый контур поверх лучей и стекла. */
+#goalsDialog.showcase .figure-display::before{
+    content:'';position:absolute;inset:0;border-radius:inherit;z-index:8;
+    pointer-events:none;box-sizing:border-box;padding:2px;
+    background:conic-gradient(from var(--showcase-angle),var(--edge) 0deg 10deg,
+        var(--tone) 47deg,var(--rim-light) 60deg,var(--tone) 73deg,
+        var(--edge) 118deg 202deg,var(--tone) 247deg,var(--edge) 300deg 360deg);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;
+    mask-composite:exclude;
+}
+@media(prefers-reduced-motion:no-preference){
+    #goalsDialog.showcase[open] .figure-display::before{animation:showcaseRim 14s linear infinite}
+}
+@keyframes showcaseRim{to{--showcase-angle:360deg}}
+#goalsDialog.showcase.figure-goals.briefing #goalsTitle.collection-title{margin:6px auto 10px}
+#goalsDialog.figure-goals.showcase[data-view]:has(.topic-summary) .figstage{
+    --glow:var(--tone);--beam:color-mix(in srgb,var(--tone) 75%,white);
+    /* Сохраняем видимым условие третьей звезды над кнопкой. */
+    height:clamp(120px,calc(94dvh / var(--window-scale,1) - 574px),244px);margin:0;
+    pointer-events:auto;touch-action:pan-y;
+}
+#goalsDialog.showcase .figstage::before{content:none}
+/* Сетка, углы стен и швы пола. Точка схода (150,80), швы углубляются с шагом по перспективе верхнего диска. */
+.case-room{
+    position:absolute;inset:0 0 -7%;pointer-events:none;overflow:hidden;container-type:size;isolation:isolate;
+    background:radial-gradient(ellipse 72% 83% at 50% 56%,color-mix(in srgb,var(--tone) 50%,#151732),var(--shade) 60%,#0f0b20);
+}
+.case-wall{
+    position:absolute;inset:0 10% 30.5%;overflow:hidden;
+    background:radial-gradient(ellipse 66% 64% at 50% 65%,color-mix(in srgb,var(--tone) 20%,#19132b),color-mix(in srgb,var(--tone) 7%,#0d0f24) 66%,#08091c);
+    box-shadow:inset 0 0 14px #04021455;
+}
+.case-wall::after{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(ellipse 52% 64% at 50% 63%,
+        color-mix(in srgb,var(--pale) 36%,transparent) 21%,color-mix(in srgb,var(--tone) 17%,transparent) 60%,transparent);
+    opacity:var(--geo-bright,1);
+}
+.case-wall .geo-grid{
+    position:absolute;inset:0 -8.3333%;transform:translateX(var(--drift,0));
+    --line:color-mix(in srgb,var(--pale) 8%,transparent);
+    background:
+        linear-gradient(to right,var(--line) 1px,transparent 1px) left bottom / calc(100% / 14) 20px,
+        linear-gradient(var(--line) 1px,transparent 1px) center bottom / 20px calc(100% / 6.72);
+    mask-image:linear-gradient(#000a,black 30% 82%,#0006);
+    transition:transform .75s ease-out;
+}
+.exploring .geo-grid{transition-duration:.19s}
+.case-lines{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:.7;mask-image:linear-gradient(black 84%,transparent)}
+.case-lines .seams{stroke:#09072653;stroke-width:.7}
+.case-lines .walls{stroke:#ffffff29}
+.case-lines .skirt{stroke:var(--pale);opacity:.33}
+.case-lamp{
+    /* Вершина луча и линза вращаются вокруг одного центра в углу витрины. */
+    --lens:clamp(20px,14cqh,30px);
+    --x:min(8%,var(--lens) * .86);
+    --y:calc(var(--lens) * .68);
+    --angle:clamp(-57deg,atan2(-42cqw,56cqh),-38deg);
+    position:absolute;inset:0;z-index:1;
+    background:
+        radial-gradient(ellipse 2px 25% at 10% 37%,#ffffff52,transparent),
+        radial-gradient(ellipse 5% 33% at 10% 37%,color-mix(in srgb,var(--tone) 23%,transparent),transparent);
+}
+.case-lamp.right{scale:-1 1}
+.case-lamp::before,.case-lamp i{
+    content:'';position:absolute;left:var(--x);top:var(--y);rotate:var(--angle);
+}
+.case-lamp::before{
+    width:115%;height:110%;translate:-50% 0;transform-origin:50% 0;
+    background:
+        conic-gradient(from 155deg at 50% calc(-1.5 * var(--lens)),
+            transparent,#ffffff69 8deg,var(--pale) 24deg,#ffffff69 42deg,transparent 50deg);
+    filter:blur(3px);
+    mask-image:linear-gradient(#0009,#0003 25%,#0001 43%,transparent 65%);
+}
+.case-lamp.right::before{mask-image:linear-gradient(#0008,#0002 25%,#0001 43%,transparent 65%)}
+.case-lamp i{
+    z-index:1;width:var(--lens);height:calc(var(--lens) * 1.65);translate:-50% -100%;
+    transform-origin:50% 100%;border-radius:0 0 42% 42% / 0 0 8% 8%;
+    background:linear-gradient(90deg,#09071d,var(--shade) 16%,color-mix(in srgb,var(--tone) 26%,#302939) 35%,#241c34 67%,#17112b);
+    box-shadow:inset 1px 0 #ffffff31,inset -1px 0 #c6bbeb44;
+}
+.case-lamp i::before{
+    content:'';position:absolute;inset:auto 0 0;height:20%;translate:0 46%;border-radius:50%;
+    background:radial-gradient(ellipse at center,#fff 23%,color-mix(in srgb,var(--pale) 80%,#aba6bd) 98%);
+    box-shadow:0 0 1.5px #fff,0 1px 4px var(--pale),0 2px 10px 1px color-mix(in srgb,var(--tone) 76%,transparent);
+}
+@media(prefers-reduced-motion:no-preference){
+    /* Корпус и луч качаются вместе вокруг шарнира над линзой. */
+    .case-lamp::before,.case-lamp i{animation:caseLight 7s ease-in-out infinite}
+    .case-lamp.right::before,.case-lamp.right i{animation-delay:-2.1s}
+}
+@keyframes caseLight{
+    0%,100%{transform:translateX(calc(var(--lens) * .06)) rotate(-5deg)}
+    50%{transform:translateX(calc(var(--lens) * -.06)) rotate(5deg)}
+}
+.case-floor{
+    position:absolute;inset:0;
+    clip-path:polygon(0 76.875%,10% 69.5%,90% 69.5%,100% 76.875%,100% 100%,0 100%);
+    background:
+        radial-gradient(ellipse 17% 12% at 34% 81%,#ffffff34,transparent),
+        radial-gradient(ellipse 17% 12% at 66% 81%,#ffffff2c,transparent),
+        radial-gradient(ellipse 57% 19% at 50% 81%,color-mix(in srgb,var(--pale) 46%,transparent) 6%,color-mix(in srgb,var(--tone) 19%,transparent) 60%,transparent 98%),
+        radial-gradient(ellipse 82% 33% at 50% 62%,color-mix(in srgb,var(--tone) 16%,transparent),transparent),
+        var(--ambient);
+}
+.case-floor::after{
+    content:'';position:absolute;inset:0;
+    background:
+        radial-gradient(ellipse 2.4% 19% at 8% 67%,#ffffff65,transparent),
+        radial-gradient(ellipse 2.4% 19% at 92% 67%,#ffffff65,transparent),
+        radial-gradient(ellipse 9% 15% at 20% 70%,#ffffff38,transparent),
+        radial-gradient(ellipse 9% 15% at 80% 70%,#ffffff38,transparent);
+    filter:blur(3px);opacity:.65;
+}
+/* Единая опорная линия подиума. Размер учитывает прозрачные поля оригинала. */
+#goalsDialog.showcase .figstage{container-type:size;--art-size:86.6;--art-bottom:4.3}
+#goalsDialog.showcase .figstage :is(img,.gem-art,.gem-sheen,.deckLight,.case-lit){
+    translate:0 0;height:calc(var(--art-size)*1%);bottom:calc(var(--art-bottom)*1%);
+}
+#goalsDialog.showcase .figstage img.figure{filter:brightness(var(--geo-bright,1))}
+#goalsDialog.showcase .in-studio img.figure{
+    filter:contrast(1.11) saturate(1.2) brightness(calc(1.03 * var(--geo-bright,1)));
+}
+#goalsDialog.showcase[data-topic=geo] .in-studio{--art-size:90.65;--art-bottom:1.6}
+#goalsDialog.showcase[data-topic=math] .in-studio{--art-size:89.3;--art-bottom:1.4}
+#goalsDialog.showcase[data-topic=transport] .in-studio{--art-size:93.9;--art-bottom:-.4}
+#goalsDialog.showcase[data-topic=logic] .in-studio{--art-size:102.15;--art-bottom:0.17}
+#goalsDialog.showcase[data-topic=geo] .deckLight{--axis:559;--foot:56%}
+#goalsDialog.showcase[data-topic=math] .deckLight{--axis:556;--foot:57%}
+#goalsDialog.showcase[data-topic=transport] .deckLight{--axis:548;--foot:58%}
+#goalsDialog.showcase[data-topic=logic] .deckLight{--axis:554;--foot:56%}
+#goalsDialog.showcase .figstage .base-orbit{
+    border:0;box-shadow:none;width:var(--foot,54%);height:9%;
+    background:#09062060;filter:blur(1.4px);
+}
+#goalsDialog.showcase .deckLight::before{
+    content:'';position:absolute;left:8%;width:84%;height:15%;
+    top:calc(var(--axis) * 100% / 600 - 7.5%);
+    background:radial-gradient(closest-side,#0c082035 45%,transparent);
+}
+/* Граница света — разность силуэта и его сдвига от каждой линзы.
+   Размытие смягчает внутреннюю грань до отсечения по исходным перьям. */
+.case-lit{
+    --top:calc((100 - var(--art-size) - var(--art-bottom))*1cqh);
+    position:absolute;aspect-ratio:1;z-index:3;pointer-events:none;overflow:hidden;
+    mask:var(--silhouette) center/100% 100% no-repeat;
+    opacity:var(--geo-bright,1);mix-blend-mode:screen;
+    filter:blur(.9cqh);
+}
+.case-face{
+    --dx:min(1.3cqw,2.1cqh);
+    position:absolute;inset:0;
+    mask-image:linear-gradient(black,black),var(--silhouette);
+    mask-size:100% 100%;mask-repeat:no-repeat;
+    mask-position:center,left var(--dx) top 1.55cqh;
+    mask-composite:subtract;
+}
+.case-face.right{--dx:max(-1.3cqw,-2.1cqh)}
+.case-projection{
+    position:absolute;left:50%;translate:-50% 0;top:calc(-1 * var(--top));width:100cqw;height:107cqh;
+    container-type:size;
+}
+.case-projection .case-lamp{background:none}
+.case-projection .case-lamp::before{
+    background:conic-gradient(from 155deg at 50% calc(-1.5 * var(--lens)),
+        transparent,var(--tone) 17deg,var(--rim-light) 25deg,var(--tone) 33deg,transparent 50deg);
+    mask-image:linear-gradient(#000 12%,#000e 29%,#0008 46%,#0002 62%,transparent 73%);
+}
+#goalsDialog.showcase .gem-progress{
+    margin:3px 15px 0;position:relative;z-index:7;text-shadow:0 1px 3px #050421;
+}
+#goalsDialog.showcase .gem-progress .goal-counter{line-height:20px;gap:4px}
+#goalsDialog.showcase .gem-progress .goal-counter>span{gap:7px;white-space:nowrap}
+#goalsDialog.showcase .gem-progress.unsealed .goal-counter>span:first-child{color:#f8f6ff}
+#goalsDialog.showcase .gem-progress .goal-counter>span:first-child i{font-size:13px;color:var(--pale)}
+#goalsDialog.showcase .gem-progress.unsealed .goal-counter>span:first-child i{color:#8eeec5;font-size:14px}
+#goalsDialog.showcase .gem-progress .goal-counter .fa-gem{font-size:15px;color:#91e9ff}
+#goalsDialog.showcase .gem-progress .goal-counter b{line-height:20px}
+#goalsDialog.showcase .gem-progress .goal-counter small{color:#d5cfe6;margin-left:1px}
+#goalsDialog.showcase .gem-progress .gem-track{
+    --tone:inherit;
+    height:7px;margin-top:7px;
+    background:color-mix(in srgb,var(--tone) 10%,#120d25);
+    box-shadow:0 0 0 1px color-mix(in srgb,var(--tone) 44%,#31264c),inset 0 1px 2px #09051b88;
+}
+#goalsDialog.showcase .gem-progress .gem-track>i{
+    background:linear-gradient(90deg,var(--tone),var(--pale));
+    box-shadow:inset 0 1px 0 #ffffff60,inset 0 -1px 0 #150c291f,0 0 6px color-mix(in srgb,var(--tone) 29%,transparent);
+}
+#goalsDialog.preflight .goal-counter .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#goalsDialog.showcase .goal-shirt:not(.earned)>.fa-shirt{
+    color:var(--tone);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--tone) 28%,transparent));
+}
+#goalsDialog.showcase .topic-summary p,#goalsDialog.showcase .goal-shirt span{display:none}
+#goalsDialog.figure-goals.showcase[data-view] .topic-summary{margin:11px 5px 0}
+#goalsDialog.showcase .topic-summary>div{padding-block:7px}
+#goalsDialog.figure-goals.showcase:has(.topic-summary) .goal-shirt{margin:11px 6px 0}
+#goalsDialog.figure-goals.showcase[data-view] .star-guide{margin:12px 5px}
+#goalsDialog.showcase.preflight.figure-goals .star-guide>div:not(.goal-accuracy){padding-block:6px}
+#goalsDialog.showcase.figure-goals.preflight .route-tip{margin-bottom:6px}
+@media(max-height:740px){
+    #goalsDialog.showcase.figure-goals.briefing #goalsTitle.collection-title{margin:4px auto 6px;width:78%}
+    #goalsDialog.figure-goals.showcase[data-view]:has(.topic-summary) .figstage{height:clamp(119px,calc(94dvh / var(--window-scale,1) - 530px),190px)}
+    #goalsDialog.showcase.preflight.figure-goals .star-guide>div:not(.goal-accuracy){padding-block:4px}
+    #goalsDialog.showcase .topic-summary>div>div{gap:2px}
+    #goalsDialog.showcase .topic-summary>div{padding-block:5px}
+    #goalsDialog.showcase .gem-progress{margin-top:2px;margin-inline:12px}
+    #goalsDialog.figure-goals.showcase:has(.topic-summary) .goal-shirt{margin-top:9px}
+    #goalsDialog.showcase .figure-display{padding-bottom:11px;margin-top:9px}
+    #goalsDialog.figure-goals.showcase[data-view] .topic-summary{margin-top:9px}
+    #goalsDialog.figure-goals.showcase[data-view] .star-guide{margin-block:9px;padding-block:8px;gap:5px}
+}
+
+/* Маршрут и условия награды до старта. */
+#goalsDialog[data-view=live] .next-stop{
+    text-align:center;color:#e3def3;font:650 15px/20px Onest,sans-serif;margin:13px auto 0;
+}
+#goalsDialog .next-stop b{color:var(--tone);font-weight:900;margin-left:4px}
+#goalsDialog[data-view=live] .topic-summary{margin-top:14px}
+#goalsDialog[data-view=live] .topic-summary>div{grid-template-columns:30% 40% 30%}
+#goalsDialog[data-view=live] .topic-summary b{position:relative;top:1.5px}
+#goalsDialog[data-view=live] .answer-count small{font-size:17px;margin-left:2px;letter-spacing:.025em}
+#goalsDialog[data-view=live] .answer-count.is-empty{opacity:.68}
+@media(max-height:700px){
+    #goalsDialog[data-view=live] :is(.topic-summary,.next-stop){margin-top:8px}
+}
+#goalsDialog:is(.preflight,[data-view=live]) .sky-stops{
+    position:relative;height:18px;margin:0 1px;color:var(--panel-ink);
+    font:750 11px/14px Onest,sans-serif;
+}
+.sky-stops span{position:absolute;top:6px;translate:-100% 0;white-space:nowrap;padding-right:11px}
+.sky-stops span:last-child{padding-right:8px}
+.sky-stops span::before{
+    content:'';position:absolute;top:-12px;left:100%;translate:-50% 0;
+    width:6px;height:6px;border-radius:50%;background:var(--panel-ink);box-shadow:0 0 0 2px #100921;
+}
+.sky-stops i{position:absolute;left:100%;top:50%;translate:-50% -50%;color:var(--tone)}
+#goalsDialog.preflight .topic-summary>div{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:6px}
+#goalsDialog.preflight .topic-summary>div>div{display:flex;justify-content:center;align-items:center;gap:7px}
+#goalsDialog.preflight .topic-summary b{font-size:14px}
+#goalsDialog.preflight .star-guide>div:nth-child(3){border-top:1px solid #ffffff24;padding-top:7px;margin-top:1px}
+#goalsDialog.preflight .star-guide .goal-accuracy{border:0;padding:0;margin:0;font-size:12px}
+#goalsDialog.preflight .star-guide .goal-accuracy span:first-child b{color:#92e9c7}
+#goalsDialog.preflight .star-guide .goal-accuracy span:last-child b{color:#d8afff}
+#goalsDialog.preflight .route-tip{
+    margin:0 0 9px;text-align:center;text-wrap:balance;color:#f6f4ff;
+    font:700 13px/1.3 Onest,sans-serif;
+}
+@media(max-height:740px){
+    #goalsDialog.preflight .route-tip{margin-bottom:5px}
+    #goalsDialog.preflight .topic-summary>div{padding-block:5px}
+    #goalsDialog.preflight .star-guide>div:nth-child(3){padding-top:5px}
+    #goalsDialog.preflight .topic-summary{gap:7px}
+}
+
+/* За закрытыми створками одна плоскость резкости для совы, освещения и комнаты. */
+#goalsDialog.showcase .figstage:has(.geo-dim):not(.open){filter:blur(var(--geo-blur))}
+.geo-dim,.geo-mist{position:absolute;inset:0;pointer-events:none;z-index:5;overflow:hidden}
+.geo-dim{
+    background:radial-gradient(ellipse,#0c092554,#060421d6);
+    opacity:var(--geo-dark);mask-image:linear-gradient(black 72%,transparent);
+}
+/* Лёгкий пар позади совы и подиума. Тень, перья и подписи остаются чёткими. */
+.geo-mist{
+    z-index:0;inset:45% 0 -3%;opacity:var(--geo-mist);
+    mask-image:linear-gradient(transparent 12%,#0009 36%,#0009 55%,#0004 72%,transparent 90%);
+}
+.geo-mist::before,.geo-mist::after{
+    content:'';position:absolute;transform-origin:50% 62%;
+    mask:url("../assets/figures/case-mist.svg") center/100% 100% no-repeat;
+}
+.geo-mist::before{
+    inset:-7% -15% 0;
+    background:linear-gradient(to right,transparent,var(--pale) 21%,var(--beam) 40%,transparent 56%,var(--pale) 80%,transparent);
+}
+.geo-mist::after{
+    inset:-20% -17% -3%;scale:-1 1;
+    background:linear-gradient(to left,transparent,var(--beam) 25%,var(--pale) 45%,transparent 61%,var(--beam) 81%,transparent);
+}
+@media(prefers-reduced-motion:no-preference){
+    .geo-mist::before{animation:geoMistLow 5.8s ease-in-out infinite alternate}
+    .geo-mist::after{animation:geoWisp 4.7s ease-in-out -1.6s infinite alternate}
+}
+@keyframes geoMistLow{from{transform:translate(-9%,6%);opacity:.76}to{transform:translate(9%,-7%);opacity:1}}
+@keyframes geoWisp{from{transform:translate(8%,-6%) skewX(-11deg);opacity:.95}to{transform:translate(-9%,6%) skewX(9deg);opacity:.64}}
+.geo-panels{
+    position:absolute;inset:1px 1px 36px;border-radius:19px 19px 0 0;
+    z-index:5;overflow:hidden;pointer-events:none;
+}
+.geo-glass{
+    position:absolute;inset:0 auto 0 0;width:50%;overflow:hidden;
+    mask-image:linear-gradient(black 85%,transparent);
+    background:linear-gradient(180deg,#ffffff14,transparent 68%,#ffffff14);
+    box-shadow:inset -1px 0 #f6faff55,inset -3px 0 #0c193049,inset 0 2px 6px #bdefff1c;
+}
+.geo-glass.right{left:50%;box-shadow:inset 1px 0 #06132c99,inset 2px 0 #fff2,inset 0 2px 6px #bdefff1c}
+.geo-glass:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#d9ffff16,transparent 3px,#060c3624 8px,transparent 10px);opacity:var(--flute)}
+.geo-glass{--slide:-101%}
+.geo-glass.right{--slide:101%}
+.revealed .geo-glass{transform:translateX(var(--slide));background:#92d8ff09}
+.revealed .geo-glass:before{opacity:0}
+@media(prefers-reduced-motion:no-preference){
+    /* При открытии размыта только часть комнаты, остающаяся под стеклом. */
+    .revealed .geo-glass{
+        -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
+        animation:geoReveal 1.48s ease-in-out both;
+    }
+}
+@keyframes geoReveal{
+    from{transform:translateX(0)}
+    99%{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+    to{transform:translateX(var(--slide));-webkit-backdrop-filter:none;backdrop-filter:none}
+}
+
+/* Звёзды стоят на одной оси, под третьим условием — точность. */
+#goalsDialog.preflight.figure-goals[data-view] .star-guide{
+    gap:0;padding:5px 14px 10px;
+}
+#goalsDialog.preflight .star-guide>div:not(.goal-accuracy){
+    grid-template-columns:52px 1fr;gap:12px;padding:7px 0;margin:0;
+}
+#goalsDialog.preflight .star-guide>div:nth-child(2){border-top:1px solid #ffffff20}
+#goalsDialog.preflight .star-guide>div>b{justify-content:flex-start;gap:3px;font-size:13px}
+#goalsDialog.preflight .star-guide .goal-accuracy:not(:has(.goal-notice)){
+    margin-left:64px;justify-content:flex-start;gap:9px;
+}
+#goalsDialog.preflight .star-guide .goal-accuracy span{flex:none;gap:4px}
+#goalsDialog.preflight .star-guide .goal-accuracy span+span{padding-left:9px}
+@media(max-height:740px){
+    #goalsDialog.preflight.figure-goals[data-view] .star-guide{padding:3px 11px 8px}
+    #goalsDialog.preflight .star-guide>div:not(.goal-accuracy){padding:4px 0;gap:7px}
+    #goalsDialog.preflight .star-guide .goal-accuracy:not(:has(.goal-notice)){margin-left:59px}
+}
+
+#goalsDialog[data-view=live] .live-toy{
+ display:flex;gap:7px;align-items:center;justify-content:center;margin:10px auto 9px;padding:0 35px 0 38px;width:fit-content;min-height:37px;white-space:nowrap;
+ background:color-mix(in srgb,var(--tone) 8%,#100e20);border:1px solid color-mix(in srgb,var(--tone) 35%,transparent);
+ border-radius:24px;font:780 14px/18px Onest,sans-serif;color:var(--panel-ink);cursor:pointer
+}
+#goalsDialog .live-toy b{padding-left:9px;border-left:1px solid #fff3;color:#fff}
+#goalsDialog .live-toy .fa-gem{color:#91e9ff;position:absolute;left:15px}
+#goalsDialog .live-toy b{font-weight:900}
+#goalsDialog .live-toy small{color:#c6bedc;font-size:13px;font-weight:800}
+#goalsDialog .live-toy .fa-chevron-down{font-size:11px;color:var(--panel-ink);position:absolute;right:15px}
+#goalsDialog .live-toy[aria-expanded=true] .fa-chevron-down{transform:rotate(180deg)}
+#goalsDialog .live-toy[aria-expanded=true] b:not(.toy-fade){display:none}
+#goalsDialog #liveRoom{display:flow-root;overflow:hidden}
+#goalsDialog #liveRoom[hidden]{display:none}
+#goalsDialog #liveRoom .figure-display{margin:0 5px 12px}
+#goalsDialog #liveRoom .figstage{height:clamp(155px,26dvh,220px)}
+#goalsDialog.showcase[data-view=live] .goal-shirt span{display:block}
+#goalsDialog.showcase[data-view=live] .flight-goals-scroll{overflow-anchor:none}
+@media(max-height:700px){
+    #goalsDialog[data-view=live] .live-toy{margin-top:5px;margin-bottom:9px}
+}
+@media(prefers-reduced-motion:no-preference){
+    #goalsDialog .live-toy .fa-chevron-down{transition:transform .5s cubic-bezier(.42,0,.24,1)}
+}
+#goalsDialog[data-view=live] .goal-accuracy em{font:750 12px/1.2 Onest,sans-serif;color:#d4cbeb;padding-left:4px}
+#goalsDialog[data-view=live] .goal-accuracy:has(em) span{gap:4px;white-space:nowrap}
+#goalsDialog .live-toy>*{flex-shrink:0}
+@media(min-width:390px){#goalsDialog[data-view=live] .live-toy>span:first-of-type{translate:0 -1px}}
+#goalsDialog #liveRoom .gem-progress{background:var(--tile);isolation:isolate}
+#goalsDialog #liveRoom .gem-progress::before{content:'';position:absolute;inset:-3px -14px -9px;background:var(--tile);z-index:-1}
+#goalsDialog #liveRoom .gem-track>i{background:var(--tone);box-shadow:none}
+#goalsDialog #liveRoom .gem-progress:not(.unsealed) .fa-gem{color:#91e9ff;font-size:15px}
+#goalsDialog[data-view=live] .live-toy{position:relative;overflow:visible;z-index:10}
+#goalsDialog .live-toy .toy-fade{position:absolute;pointer-events:none}
+#goalsDialog .live-toy span.toy-fade{left:38px}
+#goalsDialog .live-toy b.toy-fade{right:35px}
+#goalsDialog .live-toy b,#goalsDialog #liveRoom .goal-counter b{font-variant-numeric:tabular-nums}
+#goalsDialog #liveRoom .gem-track>i{transform-origin:left center}

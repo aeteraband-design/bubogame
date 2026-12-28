@@ -1424,6 +1424,7 @@ function birdContact(x,y,large,palette){
  if(protectedByShield)shieldTouch(Math.atan2(y-owl.y,x-owl.x),.76)
  if(protectedByShield || shazamBusy() || invulnerableTime>0 || window.FlightQuiz?.guarded)return true
  const loss=large?1:.5
+ showFlightLoss(Math.min(lives,loss))
  if(lives<=loss){handleRunFailure('Столкновение с птицей');return true}
  lives-=loss;invulnerableTime=70;cityMarkDamage()
  updateLivesHUD();StorageManager.save()

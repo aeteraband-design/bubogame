@@ -1,69 +1,174 @@
-// Запуск из корня проекта через node tests/check-wardrobe-find.cjs
-const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const vm=require('node:vm');
+// node tests/check-wardrobe-find.cjs
+// Вместо розыгрыша на 90-м знаке теперь действует общий счётчик звёзд темы.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const scripts = ['flight-score', 'flight-goals'].map(name => {
+    const filename = 'js/' + name + '.js';
+    return new vm.Script(fs.readFileSync(filename, 'utf8'), {filename});
+});
 
-function session(profile,points,loss,random) {
-    const saved={...profile};
-    const app=vm.createContext({
-        FLIGHT_TOPICS:['art','kino'],selectedTopic:()=> 'art',tutorialSession:false,
-        cityPipesActive:()=>false,waterTime:0,lastSpawnedItemType:'',
-        collected:{question:90,wins:0,run:loss?1:3,points},
-        items:[],owl:{x:50,radius:12},gameActive:true,
-        pfGet:()=>structuredClone(saved),pfStore:(_,p)=>Object.assign(saved,p),PF_KEY:'profile',
-        collectionGear:{theme:key=>({id:key,name:key})},ownsLook:(p,item)=>p.ownedLooks.includes(item.id),
-        receiveClothes:(p,ids)=>p.ownedLooks.push(...ids),
-        StorageManager:{saveLocal(){}},pfPlateSync(){},AudioFX:{playStarCollect(){}},Haptics:{powerup(){}},
-        showFlightCue:event=>assert.equal(event.detail,'art'),matchMedia:()=>({}),
-        document:{getElementById:()=>({addEventListener(){}})}
+function session({stars = 97, owned = [], mastery, topic = 'art', map = 0, uid = 'run-1', distance = 100} = {}) {
+    const profile = {ownedLooks: [...owned]}, cues = [];
+    const topics = ['art', 'kino'];
+    const route = {current: map, records: [{}, {}], pairs: {}, flights: {}};
+    const collected = {question: 90, run: 3, quiz: {uid}};
+    const a = vm.createContext({
+        FLIGHT_TOPICS: topics, FIGURE_TOPICS: [...topics, 'all', 'internet'], PairBook: {topics: () => [...topics, 'all', 'internet']},
+        hasTopicFigure: id => [...topics,'all','internet'].includes(id), hasTopicGear: id => [...topics,'all','internet'].includes(id), selectedTopic: () => topic, topicFlight: () => collected,
+        route, collected, tutorialSession: false, hasWonGame: false, gameActive: true,
+        pipes: [], items: [], owl: {x: 50, radius: 12}, waterStreams: [], crystals: [],
+        PIPE_HAZARDS: [], FLIGHT_PIPE_STEP: 280, pipePickups: {detach() {}}, routeGates: {populate() {}},
+        spawnPipeItem(p, type) {
+            p.pickup = {type, x: p.x + p.width / 2, radius: 25};
+            a.items.push(p.pickup);
+        },
+        FlightRing: {state: (f = collected) => f.quiz, pickup() {}},
+        collectionGear: {theme: id => ({id, name: id})}, ownsLook: (p, item) => p.ownedLooks.includes(item.id),
+        receiveClothes: (p, ids) => p.ownedLooks.push(...ids),
+        pfGet: () => structuredClone(profile), pfStore: (_, p) => Object.assign(profile, p), PF_KEY: 'profile',
+        BuboStorage: {initialGoal: distance, transaction: fn => fn()}, StorageManager: {saveLocal: () => true}, pfPlateSync() {},
+        AudioFX: {playStarCollect() {}}, Haptics: {powerup() {}}, showFlightCue: e => cues.push(e.detail),
+        matchMedia: () => ({}), document: {getElementById: () => ({addEventListener() {}})}
     });
-    for(const name of ['flight-score','flight-goals'])
-        vm.runInContext(fs.readFileSync('js/'+name+'.js','utf8'),app);
-    vm.runInContext('collected.points=FlightScore.restore(collected.points,90);Math.random=()=>'+random,app);
-    return app;
+    for (const script of scripts) script.runInContext(a);
+    const {StarBook: book, FlightScore: score, GemBook: gems} = vm.runInContext('({StarBook, FlightScore, GemBook})', a);
+    gems.restore({mastery: structuredClone(mastery ?? {[topic]: {version: 2, stars}})});
+    function points(q, first, clean, energy) {
+        collected.question = q;
+        collected.points = score.restore({first, clean, bonuses: {energy}}, q);
+        return score.result(collected).total;
+    }
+    function gate(x = 320) {
+        const p = {x, width: 70, top: 100, gap: 180};
+        a.pipes.push(p);
+        return p;
+    }
+    function pass(p) {
+        Object.assign(p, {x: -50, entered: true, touched: true});
+        score.gate(p);
+        assert.equal(p.findPassed, true);
+    }
+    points(Math.min(90, distance - 1), 82, 81, 31);
+    return {a, book, points, gate, pass, route, collected, cues, stats: () => a.wardrobeFindStats()[topic]};
 }
-const old={ownedLooks:[]};
-// 90*25 + 82*17 + 81*26 + 5*100 = 6250
-const exact={first:82,clean:81,bonuses:{energy:31}};
-for(const [points,loss,rand,expected] of [
-    [exact,false,.24999,true],[exact,false,.25,false],
-    [exact,true,.10,false],[exact,true,.09999,true],
-    [{...exact,first:81},false,.10,false]
-]){
-    const a=session(old,points,loss,rand);
-    a.rollWardrobeFind();
-    assert.equal(a.wardrobeFindReady(),expected);
-    const b=session(a.pfGet(),points,loss,0);
-    b.rollWardrobeFind();
-    assert.equal(b.wardrobeFindReady(),expected);
-    const stats=b.wardrobeFindStats().art;
-    assert.equal(stats.normal+stats.strong,1);
+
+// Ожидаемые звёзды учитываются по очкам до финиша. До зачёта число заработанных звёзд не растёт.
+for (const [stars, below, exact, threshold] of [
+    [99, [30, 19, 26, 3], [30, 28, 24, 1], 1950],
+    [98, [90, 19, 76, 0], [90, 16, 78, 0], 4550],
+    [97, [90, 83, 88, 7], [90, 82, 81, 31], 6250]
+]) {
+    const s = session({stars});
+    assert.equal(s.points(...below), threshold - 1);
+    assert.equal(s.book.check(), false);
+    assert.equal(s.points(...exact), threshold);
+    assert.equal(s.book.check(), true);
+    assert.equal(s.book.check(), false);
+    assert.equal(s.route.mastery.art.stars, stars);
+    assert.equal(s.stats().due, true);
+    assert.equal(s.stats().picked, 0);
 }
-const a=session(old,exact,false,0);
-a.collected.question=89;a.rollWardrobeFind();
-assert.equal(a.wardrobeFindStats().art.strong,0);
-a.collected.question++;a.rollWardrobeFind();
-// Водонапор откладывает выдачу майки, сохраняя уже выигранную награду.
-const city=session(a.pfGet(),exact,false,0);
-city.cityPipesActive=()=>true;
-city.waterTime=420;
-assert.notEqual(city.flightGoalToken(),'wardrobeFind');
-assert.equal(city.wardrobeFindReady(),true);
-city.waterTime=0;
-assert.equal(city.flightGoalToken(),'wardrobeFind');
-const token={type:a.flightGoalToken(),x:100,radius:25};
-assert.equal(token.type,'wardrobeFind');
-a.items.push(token);a.markWardrobeFind(token);
-assert.equal(a.wardrobeFindStats().art.missed,0);
-token.x=0;assert.equal(a.wardrobeFindStats().art.missed,1);
-const b=session(a.pfGet(),exact,false,0);
-b.rollWardrobeFind();assert.equal(b.wardrobeFindReady(),false);
-b.collected.wins++;b.rollWardrobeFind();assert.equal(b.wardrobeFindReady(),true);
-const item={};b.markWardrobeFind(item);b.pickWardrobeFind(item);b.pickWardrobeFind(item);
-assert.deepEqual(b.pfGet().ownedLooks,['art']);
-assert.equal(b.wardrobeFindStats().art.picked,1);
-assert.equal(b.wardrobeFindStats().art.missed,1);
-assert.equal(b.wardrobeFindStats().kino.shown,0);
-const already=session({ownedLooks:['art']},exact,false,0);
-already.rollWardrobeFind();assert.equal(already.wardrobeFindStats().art.strong,0);
-console.log('Wardrobe find checks passed');
+for (const s of [session({stars: 96}), session({owned: ['art']})]) {
+    assert.equal(s.book.check(), false);
+    assert.equal(s.book.spawn(s.gate()), false);
+}
+// Сохраняются звёзды тех двух тем, где майки прежде не было.
+for (const topic of ['all', 'internet']) {
+    const s = session({topic, stars: 100});
+    assert.equal(s.stats().due, true);
+    const gate = s.gate();
+    assert.equal(s.book.spawn(gate), true);
+    assert.equal(s.book.collect(gate.pickup), true);
+    assert.equal(s.book.collect(gate.pickup), false);
+    assert.deepEqual(s.a.pfGet().ownedLooks, [topic]);
+    const back = session({topic, mastery: s.route.mastery, owned: [topic], map: 1});
+    assert.equal(back.stats().owned, true);
+    assert.equal(back.book.spawn(back.gate()), false);
+}
+const practice = session();
+practice.collected.quiz.practice = true;
+assert.equal(practice.book.check(), false);
+
+// В админке расстояние меняется по десять. Уже заработанная майка тоже ждёт длинного полёта.
+const short = session({distance: 60});
+assert.equal(short.book.check(), false);
+const long = session({distance: 70});
+assert.equal(long.book.check(), true);
+const deferred = session({distance: 60, mastery: long.route.mastery});
+assert.equal(deferred.book.spawn(deferred.gate()), false);
+assert.equal(deferred.stats().due, true);
+assert.equal(long.book.spawn(long.gate()), true);
+
+// Сотая звезда на самом финише переносит майку в следующий вылет.
+const final = session({stars: 99});
+final.collected.question = 100;
+final.collected.quiz.complete = true;
+assert.equal(final.book.finish(final.collected, 1), true);
+assert.equal(final.book.finish(final.collected, 1), false);
+assert.deepEqual([final.route.mastery.art.stars, final.route.records[0].stars], [100, 1]);
+assert.equal(final.book.spawn(final.gate()), false);
+const carry = session({mastery: final.route.mastery, uid: 'new-run', map: 1});
+assert.equal(carry.book.spawn(carry.gate()), true);
+
+// Майка в свободном проёме заменяет струю или снаряд только в своём проёме.
+const first = session();
+first.collected.run = 1;
+const target = first.gate(), other = first.gate(600);
+first.a.waterStreams = [{pipe: target}, {pipe: other}];
+first.a.crystals = [{pipe: target}, {pipe: other}];
+assert.equal(first.book.check(), true);
+for (const effects of [first.a.waterStreams, first.a.crystals]) {
+    assert.equal(effects.length, 1);
+    assert.equal(effects[0].pipe, other);
+}
+assert.equal(target.pickup.type, 'wardrobeFind');
+assert.equal(first.book.spawn(other), false);
+assert.equal(first.stats().missed, 0);
+first.pass(target);
+first.book.pass(target);
+assert.equal(first.stats().missed, 1);
+assert.equal(first.stats().left, 10);
+assert.equal(first.book.collect(target.pickup), false);
+
+// Отсчёт после пропуска переживает загрузку и смену карты. Повтор ровно в десятом проёме.
+const next = session({mastery: first.route.mastery, map: 1, uid: 'run-2'});
+for (let i = 1; i < 10; i++) {
+    const p = next.gate();
+    assert.equal(next.book.spawn(p), false);
+    next.pass(p);
+    assert.equal(next.stats().left, 10 - i);
+}
+const tenth = next.gate();
+assert.equal(next.book.spawn(tenth), true);
+const token = tenth.pickup;
+assert.equal(next.book.collect({...token, findRun: 'run-1'}), false);
+assert.equal(next.book.collect({...token, findTopic: 'kino'}), false);
+assert.equal(next.book.collect({...token, findNumber: 1}), false);
+assert.equal(next.book.collect({...token, findMisses: 0}), false);
+assert.equal(next.book.collect(token), true);
+assert.equal(next.book.collect(token), false);
+assert.deepEqual(next.a.pfGet().ownedLooks, ['art']);
+assert.deepEqual(next.cues, ['art']);
+assert.deepEqual([next.stats().shown, next.stats().picked, next.stats().missed], [2, 1, 1]);
+assert.equal(next.a.wardrobeFindStats().kino.shown, 0);
+const reloaded = session({mastery: next.route.mastery, owned: ['art']});
+assert.equal(reloaded.stats().owned, true);
+assert.equal(reloaded.book.spawn(reloaded.gate()), false);
+
+// Если десятый проём занят, майка появляется на выходе. Касание краёв ещё не пропуск.
+const exit = session({mastery: {art: {version: 2, stars: 100, left: 1}}});
+const busy = exit.gate();
+const drone = busy.pickup = {type: 'drone'};
+assert.equal(exit.book.sync(), true);
+assert.equal(busy.pickup, drone);
+exit.pass(busy);
+const find = busy.exitFind;
+find.x = exit.a.owl.x - exit.a.owl.radius - find.radius;
+exit.book.depart(find);
+assert.equal(exit.stats().missed, 0);
+find.x--;
+exit.book.depart(find);
+exit.book.depart(find);
+assert.deepEqual([exit.stats().missed, exit.stats().left], [1, 10]);
+console.log('Редкая вещь прошла проверку порогов, переноса, пропуска и однократной выдачи.');

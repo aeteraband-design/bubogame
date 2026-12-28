@@ -12,19 +12,42 @@ const PF_SK=[
     {k:'stam',tier:'major',name:'Выносливость',icon:'fa-feather-pointed',col:'#22D3EE',short:'Силы тратятся медленнее',fx:r=>'расход сил −'+r*2+'%'},
     {k:'shield',tier:'major',name:'Крепкий щит',icon:'fa-shield-halved',col:'#4ADE80',short:'Щит держится дольше',fx:r=>'щит +'+skDecimal(r/2)+' с'},
     {k:'coins',tier:'major',name:'Монетный нюх',icon:'fa-coins',col:'#FFC53D',short:'Больше монет в полёте',fx:r=>'монеты +'+r*2+'%'},
-    {k:'focus',tier:'major',name:'Концентрация',icon:'fa-bullseye',col:'#D791FF',short:'Кольцо теряет меньше заряда',fx:r=>'потери заряда −'+r*5+'%'},
+    {k:'focus',tier:'major',name:'Концентрация',icon:'fa-bullseye',col:'#D791FF',short:'Экономия при 25% сил и меньше',fx:r=>'при 25% сил и меньше расход −'+r*2+'%'},
     {k:'reach',tier:'major',name:'Ловкость',icon:'fa-hand-sparkles',col:'#FF97BF',short:'Проще собирать значки',fx:r=>'подбор +'+r+'%'}
 ];
 const Training=(()=>{
     const cap=PF_SK.length*PF_SK_MAX*(PF_SK_MAX+1)/2;
-    const points=level=>Math.min(cap,5*Math.max(0,level-1));
+    function points(level){
+        const L=Math.max(1,Math.min(89,level));
+        if(L<=10)return (L-1)*5;
+        if(L<50)return 45+(L-10)*7;
+        return 323+(L-50)*3;
+    }
+    function spent(sk){
+        return PF_SK.reduce((sum,item)=>{
+            const n=sk[item.k]||0;
+            return sum+n*(n+1)/2;
+        },0);
+    }
+    function grant(profile,level){
+        return Math.max(0,Math.min(pfPtsFor(level),cap-spent(profile.sk)-profile.pts));
+    }
     const legacy={minor:[30,120,200,300,450],major:[100,220,350,500,700],early:[50,100,200,350,500]};
     const cost=(item,rank)=>{
         const list=PF_SK_COST[item.tier];
         return {level:list.levels[rank],pts:rank+1,coins:list.coins[rank]};
     };
     const total=(prices,n)=>prices.slice(0,n).reduce((a,v)=>a+v,0);
-    function upgrade(old,earnedLevel){
+    function upgrade(old,earnedLevel,xp){
+        if(old.v===7)return {profile:old,back:0};
+        const lvl=Math.min(99,Math.max(1,old.lvl|0,earnedLevel));
+        const {profile,back}=toSix(old,lvl);
+        const used=spent(profile.sk);
+        // Учтём купленные ступени и уже выданные очки, включая старые компенсации.
+        const pts=Math.min(cap-used,Math.max(0,profile.pts||0,points(lvl)-used));
+        return {profile:{...profile,v:7,lvl,xp,pts},back};
+    }
+    function toSix(old,earnedLevel){
         if(old.v===6)return {profile:old,back:0};
         if(old.v>6)throw Error('Новая версия навыков');
         if(old.v===5){
@@ -60,7 +83,7 @@ const Training=(()=>{
         if(steps||back||lvl>1)profile.trainingChange={steps,back,oldPoints:Math.max(0,old.pts|0),points:profile.pts};
         return {profile,back};
     }
-    return Object.freeze({cap,cost,upgrade,points});
+    return Object.freeze({cap,cost,upgrade,points,grant});
 })();
 function pfSkCost(item,rank){return Training.cost(item,rank)}
 function pfPtsFor(level){return Training.points(level)-Training.points(level-1)}
@@ -83,7 +106,7 @@ function skTreatLimit(map=route.current){return pfExtraPortions('cold',map===3||
 function skTrig(k){return pfExtraPortions(k,skRank(k))}
 function pfExtraPortions(k,r){return r<6||!['cold','drunk','food'].includes(k)?0:(k==='drunk'&&r>=10?2:1)}
 function pfPortionLabel(s,rank){return pfExtraPortions(s.k,rank)===2?'напитка':s.topS}
-function skChargeLoss(){return 1-.05*skRank('focus')}
+function skFocusMul(energy,sky){return tutorialSession||sky||energy>25?1:1-.02*skRank('focus')}
 function skStamMul(){return 1-.02*skRank('stam')}
 function shieldSecs(){return ADMIN_CFG.shieldSec+skRank('shield')/2}
 function skShieldText(){return 'Щит '+skDecimal(shieldSecs())+' с'}

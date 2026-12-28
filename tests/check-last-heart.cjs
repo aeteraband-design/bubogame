@@ -12,14 +12,15 @@ module.exports = function checkLastHeart() {
     pfStore(PF_KEY, seen);
     const cases = [];
     function penalty(roll = 0) {
-        const original = Math.random;
+        const original = FlightDice.draw;
         const rolls = [.9, 0, roll];
         try {
             __lastPick.neg = null;
-            Math.random = () => rolls.shift() ?? original();
+            // Рулетка использует свой поток. Не подменяем случайность остальных событий.
+            FlightDice.draw = key => key === 'secret' && rolls.length ? rolls.shift() : original(key);
             handleSecretRoulette(owl.x, owl.y);
         } finally {
-            Math.random = original;
+            FlightDice.draw = original;
         }
     }
     const hits = [
@@ -69,7 +70,7 @@ module.exports = function checkLastHeart() {
     }
     crystalReset();
     route.current = 3;
-    for (const rank of [0, 5]) {
+    for (const rank of [0, 5, PF_SK_MAX]) {
         for (const shield of [0, 900]) {
             gameActive = owl.visible = true;
             lives = .5;
@@ -79,7 +80,7 @@ module.exports = function checkLastHeart() {
             PG.sk.cold = rank;
             routeEffects.start({swarm:6});
             for (let i=0; i<600 && gameActive; i++) routeEffects.tick(1);
-            const protectedOwl = rank === 5 || shield > 0;
+            const protectedOwl = rank === PF_SK_MAX || shield > 0;
             if (lives !== (protectedOwl ? .5 : 0) || gameActive !== protectedOwl ||
                 attempts !== (protectedOwl ? 2 : 1)) throw Error('swarm ' + [rank,shield]);
             cases.push(['swarm',rank,shield]);

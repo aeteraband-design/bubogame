@@ -275,8 +275,13 @@ function topicMarkup(ids,preview=false){
 }
 function syncChosenName(){
     const sub=document.getElementById('startBtnSub');
-    if(!sub||attempts<=0||route.pending||(!hasWonGame&&getTotalCollectedThemes()===TOTAL_THEMES))return;
-    if(topicSlider.page().includes(selectedTopic()))sub.textContent='ОСТАЛОСЬ ПОПЫТОК: '+attempts;
+    if(!sub||route.pending||route.draw)return;
+    const free=FlightAttempts.free();
+    if(FlightAttempts.held(collected))sub.textContent='ТА ЖЕ ПОПЫТКА';
+    else if(!free&&FlightAttempts.occupied().length)sub.textContent='ВСЕ ПОПЫТКИ ЗАНЯТЫ';
+    else if(!free||(!hasWonGame&&getTotalCollectedThemes()===TOTAL_THEMES))return;
+    else if(FlightAttempts.ongoing(collected))sub.textContent='ЗАЙМЁТ 1 ПОПЫТКУ';
+    else if(topicSlider.page().includes(selectedTopic()))sub.textContent='СВОБОДНЫХ ПОПЫТОК: '+free;
     else sub.textContent='Тема · '+qzTheme(selectedTopic()).name;
 }
 function syncCityMenu() {
@@ -295,14 +300,24 @@ function syncCityMenu() {
         cityPreview(cityButton,route.current);
     }
     const label=document.getElementById('startBtnLabel'), sub=document.getElementById('startBtnSub');
-    if(!hasWonGame && count===TOTAL_THEMES) {
-        label.textContent='ЗАВЕРШИТЬ ТЕМУ';
+    const held=FlightAttempts.held(collected),free=FlightAttempts.free();
+    const paused=FlightAttempts.occupied().length;
+    const counter=document.getElementById('menuAttempts');
+    counter.disabled=!paused;
+    counter.querySelector('span').textContent=paused?'Свободно:':'Попытки:';
+    document.getElementById('menuAttemptsVal').textContent=free;
+    counter.setAttribute('aria-label','Свободных попыток '+free+(paused?'. Открыть полёты на паузе, '+paused:''));
+    if(!hasWonGame && count===TOTAL_THEMES && (held||free||collected.quiz?.finishing||collected.quiz?.paused)) {
+        label.textContent=collected.quiz?.sky?'ПРОДОЛЖИТЬ БЛИЦ':'ЗАВЕРШИТЬ ТЕМУ';
         sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ЗНАКОВ`;
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
         sub.textContent=route.gold.pending?'ЗОЛОТОЕ ВРАЩЕНИЕ':'ТЕМА ПРОЙДЕНА';
         document.getElementById('startBtn').classList.remove('no-attempts');
+    } else if(held||(!free&&paused)){
+        document.getElementById('startBtn').classList.remove('no-attempts');
+        label.textContent=held?'ПРОДОЛЖИТЬ ПОЛЁТ':'ПОЛЁТЫ НА ПАУЗЕ';
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
     else if(!count&&!collected.rest&&!isFlightPaused&&attempts>0)label.textContent='НАЧАТЬ ПОЛЁТ';
     syncChosenName();

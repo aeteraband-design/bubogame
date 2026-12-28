@@ -252,9 +252,19 @@ html:not(.menu-pc) .short-list .closet-stage canvas{height:clamp(112px,24dvh,202
 .closet-grid.sets:has(.look-new) small{margin-top:auto}
 .closet-grid:not(.sets):has(.look-new) button{padding-top:25px}
 .closet-grid.sets small{display:inline-flex;align-items:center;justify-content:center;gap:4px;line-height:14px;font-size:11.5px}
-.closet-grid.sets small .fa-star{font-size:13px;color:#ffd45e;filter:drop-shadow(0 1px 0 #d56516)}
+.closet-grid.sets .look-goal{display:flex;flex-wrap:wrap;justify-content:center;column-gap:3px}
+.closet-grid.sets .look-goal>span{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.closet-grid.sets small .fa-star{font-size:10px;line-height:1;transform:translateY(-1.5px);color:#ffd45e;filter:drop-shadow(0 .5px 0 #d56516)}
 @media(min-width:391px) and (max-height:650px){.closet-grid .look-new{top:6px}.closet-grid.sets:has(.look-new) button{padding-block:21px 7px}}
 #pfWin .closet-grid button{scroll-margin-top:68px}
+
+/* В рядах из трёх образов высоту названия определяет сам текст. */
+.closet-grid.sets:not(.few) button{gap:4px;overflow:clip}
+.closet-grid.sets:not(.few) button b{min-height:1.15em;overflow-wrap:anywhere}
+.closet-grid.sets:not(.few) button canvas{margin-block:0;transform:scale(1.09)}
+.closet-grid.sets:not(.few):has(.look-new) button{padding-block:26px 9px}
+@media(min-height:741px){.closet-grid.sets:not(.few) button canvas{margin-block:-6px 0}}
+
 
 /* Только фон примерочной. Иллюстрация карты, сова и вещи сохраняют свои цвета. */
 #pfWin[data-tinted] .closet-sky>span{

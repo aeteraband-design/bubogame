@@ -254,8 +254,8 @@
         }
         const figures = body.querySelector('[data-g="figures"]');
         if (figures) {
-            const total = FLIGHT_TOPICS.length;
-            const count = previewAllFigures() ? total : FLIGHT_TOPICS.filter(id => relicCount(route.flights[id]) >= CRYSTAL_GOAL).length;
+            const total = FIGURE_TOPICS.length;
+            const count = previewAllFigures() ? total : FIGURE_TOPICS.filter(id => GemBook.full(id)).length;
             figures.disabled = count === total;
             figures.querySelector('i').className = 'fa-solid ' + (figures.disabled ? 'fa-check' : 'fa-gem');
             figures.querySelector('span').textContent = figures.disabled ? 'Все фигурки открыты' : 'Открыть все фигурки';

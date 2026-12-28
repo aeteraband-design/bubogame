@@ -40,6 +40,33 @@ function checkQuizSummary(expected) {
 }
 const checkVisibleSpacing = require('./check-visible-spacing.cjs');
 module.exports = async function verifyQuizSummary(page, expected) {
+    // Нынешний итог различает «не заработал ни одной карточки» и «тема исчерпана».
+    if (!Array.isArray(expected)) {
+        return page.evaluate(async ({road,blitz,available})=>{
+            await document.fonts.ready;
+            const grid=document.querySelector('#winWindow .win-stats');
+            const cells=[...grid.querySelectorAll('.earn')];
+            const fail=msg=>{throw Error(innerWidth+'px — '+msg)};
+            if(cells.length!==4 || !grid.clientWidth || grid.scrollWidth>grid.clientWidth+1)
+                fail('Сетка итогов');
+            const data=[[road,0],[blitz,available]];
+            return data.map(([[right,asked],size],i)=>{
+                const cell=cells[i+2],amount=cell.querySelector('.amount');
+                const text=amount.textContent.replace(/\s+/g,' ').trim();
+                const target=asked?right+'/'+asked:size?'Не открыты':'Нет заданий';
+                if(text!==target)fail('Ожидалось «'+target+'», показано «'+text+'»');
+                if(asked && amount.querySelector('small')?.textContent!=='/'+asked)
+                    fail('Оформление знаменателя');
+                const box=cell.getBoundingClientRect(),icon=cell.querySelector('i').getBoundingClientRect();
+                const block=cell.querySelector('div').getBoundingClientRect();
+                if(!box.height || icon.right>block.left || block.right>box.right+1 ||
+                    block.top<box.top-1 || block.bottom>box.bottom+1 ||
+                    amount.getBoundingClientRect().right>box.right+1)
+                    fail('Границы показателя '+text);
+                return text;
+            });
+        },expected);
+    }
     await page.evaluate(checkQuizSummary, expected);
     // В левой части измеряем от букв заголовка до кружков. Справа цифры выше букв.
     return checkVisibleSpacing(page, [{selector:'.sumCard .qz-prog', portion:0.45, minGap:7}]);

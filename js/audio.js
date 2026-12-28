@@ -87,6 +87,37 @@ window.addEventListener('blur', () => Haptics.cancel());
 
 const TUTORIAL_NOTE_STEP = 60 / 128 / 4;
 
+// Баланс существующих партий меню. Высота, длительность и сетка нот общие для всех тем.
+//              мелодия, обертоны, бас, аккорды, ударные, срез фильтра и время атаки мелодии
+const MENU_MIX = {
+    all:       [1,    1,    1,    1,    1,    1,    1],
+    internet:  [.87,  1.98, .98,  .50,  1.05, 1.58, .50],
+    logic:     [1.15, .38,  .84,  .74,  .92,  .44,  .60],
+    transport: [.82,  .56,  1.18, .79,  1.08, .70,  1.32],
+    math:      [1.07, 1.31, .87,  .71,  .79,  1.14, .56],
+    russian:   [1.08, .59,  .91,  1.34, .82,  .54,  2.45],
+    myth:      [.94,  1.48, .84,  1.27, .73,  .74,  3.32],
+    geometry:  [.84,  .50,  .96,  1.58, 1.04, 1.24, .56],
+    music:     [1.13, 1.51, 1.08, .90,  .76,  1.18, 1.44],
+    kino:      [.96,  .76,  1.08, 1.42, .78,  .62,  3.83],
+    series:    [1.16, .64,  .74,  1.08, 1.03, .83,  1.56],
+    cartoons:  [.89,  1.81, .78,  1.18, .86,  1.54, .67],
+    games:     [.82,  2.04, 1.10, 1.42, .96,  1.38, .74],
+    memes:     [.78,  1.24, 1.17, .54,  1.02, 1.14, 1.78],
+    hp:        [.94,  1.84, .83,  1.22, .71,  1.16, 2.85],
+    lit:       [1.14, .36,  .95,  1.21, .71,  .48,  3.54],
+    history:   [.98,  .49,  1.13, 1.29, .89,  .46,  1.84],
+    geo:       [1.03, 1.09, .87,  1.32, .94,  .83,  2.14],
+    chem:      [1.01, 1.69, .77,  .94,  .81,  1.18, 1.93],
+    phys:      [.88,  .50,  1.21, .88,  .79,  1.16, .76],
+    space:     [.88,  1.68, .94,  1.38, .62,  .82,  4.12],
+    nature:    [1.10, .71,  .86,  1.29, .75,  .46,  2.72],
+    sport:     [.87,  1.17, 1.04, .55,  1.13, 1.45, .64],
+    food:      [1.01, .49,  1.09, 1.22, .84,  .61,  1.17],
+    art:       [.98,  1.41, .76,  1.39, .79,  1.27, 2.68],
+    humor:     [.81,  1.22, .81,  1.47, 1.07, 1.18, 1.86]
+};
+
 const AudioFX = {
     ctx: null,
     musicGain: null,
@@ -96,6 +127,8 @@ const AudioFX = {
     isSfxMuted: false,
     musicVolume: 0.38,
     sfxVolume: 1.0,
+    lastMusicVolume: 0.38,
+    lastSfxVolume: 1.0,
     mode: 'menu',
     musicTimer: null,
     step: 0,
@@ -351,6 +384,7 @@ const AudioFX = {
 
     setMusicVolume(vol) {
         this.musicVolume = Math.max(0, Math.min(1, vol));
+        if(this.musicVolume>0)this.lastMusicVolume=this.musicVolume;
         this._syncKeepAlive();
         if (this.musicGain && this.ctx && !this.isMusicMuted) {
             const now = this.ctx.currentTime;
@@ -361,6 +395,7 @@ const AudioFX = {
 
     setSfxVolume(vol) {
         this.sfxVolume = Math.max(0, Math.min(1, vol));
+        if(this.sfxVolume>0)this.lastSfxVolume=this.sfxVolume;
         this.isSfxMuted = (this.sfxVolume === 0);
         this._syncKeepAlive();
         if (this.sfxGain && this.ctx) {
@@ -372,6 +407,7 @@ const AudioFX = {
 
     toggleMusic() {
         this.resume();
+        if(this.isMusicMuted&&!this.musicVolume)this.setMusicVolume(this.lastMusicVolume);
         this.setMuted(!this.isMusicMuted);
     },
 
@@ -383,20 +419,41 @@ const AudioFX = {
         } catch { return 140; }
     },
     menuPulse() {
-        const target=this.menuTarget();
-        if (!this.step || !this.menuBpm) {
-            this.menuBpm=target;
-            this.menuMap=route.current;
+        const map = route.current, topic = selectedTopic();
+        const target = this.menuTarget();
+        if (!this.step || !this.menuMix) {
+            this.menuMap = this.menuCandidate = map;
+            this.menuTopic = this.menuNextTopic = topic;
+            this.menuSince = this.step;
+            this.menuBpm = target;
+            this.menuMix = MENU_MIX[topic] || MENU_MIX.all;
+            this.menuBlend = 0;
+            return;
         }
-        // Новая инструментовка вступает на четверти. Тональность не плывёт.
-        if (this.menuCandidate!==route.current) {
-            this.menuCandidate=route.current;
-            this.menuSince=this.step;
+        // Выбор должен продержаться долю. Листание не ставим в очередь.
+        if (map !== this.menuCandidate || topic !== this.menuNextTopic) {
+            this.menuCandidate = map;
+            this.menuNextTopic = topic;
+            this.menuSince = this.step;
         }
-        if (this.menuMap!==this.menuCandidate && this.step-this.menuSince<4) return;
-        if (this.step%4===0) this.menuMap=this.menuCandidate;
-        const delta=target-this.menuBpm;
-        this.menuBpm+=Math.sign(delta)*Math.min(Math.abs(delta),1.5);
+        if (this.step % 4 === 0 && this.step - this.menuSince >= 4) {
+            this.menuMap = map;
+            if (topic !== this.menuTopic) {
+                this.menuTopic = topic;
+                this.menuFrom = this.menuMix;
+                this.menuBlend = 4;
+            }
+        }
+        // За одну четверть переносим акценты. Уже звучащие ноты затухают сами.
+        if (this.menuBlend) {
+            const to = MENU_MIX[this.menuTopic] || MENU_MIX.all;
+            this.menuBlend--;
+            const t = 1 - this.menuBlend / 4, k = t * t * (3 - 2 * t);
+            this.menuMix = this.menuBlend ? this.menuFrom.map((v, i) => v + (to[i] - v) * k) : to;
+        }
+        if (this.menuMap !== map || this.menuTopic !== topic) return;
+        const delta = target - this.menuBpm;
+        this.menuBpm += Math.sign(delta) * Math.min(Math.abs(delta), 1.5);
     },
 
     // Смена музыки: плавное затухание старой и мягкое вступление новой
@@ -1055,7 +1112,11 @@ const AudioFX = {
     },
     playMusicStep(when) {
         if (!this.ctx || !this.musicGain) return;
-        if (this.isMusicMuted && this.musicGain.gain.value < 0.02) return;   // при выключении ноты звучат, пока громкость падает, и обрываются только в самом конце
+        if (this.isMusicMuted && this.musicGain.gain.value < 0.02) {
+            // После тишины сразу начинаем с выбранной темы, сохраняя позицию в такте.
+            if (this.mode === 'menu') this.menuMix = null;
+            return;
+        }
         if (this.ctx.state !== 'running') return;
         const now = when || this.ctx.currentTime;
         if (this.mode === 'sky') {
@@ -1269,8 +1330,9 @@ const AudioFX = {
             // подкручивание: короткая «пружинка» вверх через проход
             if (pass && st === 5 && bar === 2) tone('triangle', 600, 0.05, 0.16, 0.003, 3000, 1300);
         } else if (this.mode === 'menu') {
-            // меню: 140 BPM, бочка, хлопок, хэты, прыгающий бас, аккорды на слабые доли и мелодия из мотивов игры;
-            // каждый второй проход 4 тактов мелодия звучит на октаву выше с колокольчиком — чтобы не надоедала
+            // Одна партия карты и один планировщик. Тема меняет только её микс.
+            this.menuPulse();
+            const [lead, detail, bass, chords, beat, color, onset] = this.menuMix;
             const s = this.step, st = s % 16, bar = Math.floor(s / 16) % 4, loop = Math.floor(s / 64) % 2;
             const ac = this.ctx, out = this.musicGain;
             const tone = (type, fr, vol, dur, att, cut, f2) => {
@@ -1282,46 +1344,55 @@ const AudioFX = {
             };
             const noise = (type, freq, vol, dur, q) => {
                 const ns = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
+                vol *= beat;
                 ns.buffer = this._iceNoise(); fl.type = type; fl.frequency.value = freq; fl.frequency.setValueAtTime(freq, now); if (q) { fl.Q.value = q; fl.Q.setValueAtTime(q, now); }
                 g.gain.value = vol; g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
                 ns.connect(fl); fl.connect(g); g.connect(out); ns.start(now); ns.stop(now + dur + 0.02);
             };
-            this.menuPulse();
             const phrase=routeScore.phrase(s,true,this.menuMap);
+            const kick = this.menuMap < 2 && (st === 0 || st === 8 || (st === 6 && bar % 2 === 1) || (st === 10 && bar === 2));
+            // Мягче вступаем на бочке, чтобы её пики не складывались с мелодией.
+            const soften = kick && this.menuTopic !== 'all';
+            const attack = soften ? (this.menuMap === 1 ? 4.5 : Math.max(2.6, onset)) : onset;
             if(phrase && this.menuMap>1){
                 const map=this.menuMap, k=st>>1;
                 // На Севере оставляем место для послезвучия колокольчиков.
                 if(st===0 || (map===2 && st===8)){
-                    phrase.chord.forEach(f=>tone('sine',f/2,map===2?.083:.048,1.42,.16,980));
+                    phrase.chord.forEach(f=>tone('sine',f/2,chords*(map===2?.083:.048),1.42,.16,980));
                 }
                 if(st%2===0){
                     const strength=phrase.gates[k];
-                    if(strength>.25)tone(map===2?'sine':'triangle',phrase.bass[k],.245*strength,map===2?.79:.32,.02,680);
-                    if(map===3 && k%2===1)tone('triangle',phrase.chord[(k>>1)%3],.09,.29,.008,1600);
+                    if(strength>.25)tone(map===2?'sine':'triangle',phrase.bass[k],.245*strength*bass,map===2?.79:.32,.02,680);
+                    if(map===3 && k%2===1)tone('triangle',phrase.chord[(k>>1)%3],.09*chords,.29,.008,1600);
                 }
             }else{
                 // барабаны
                 const fill = bar === 3 && st >= 12;
-                if (st === 0 || st === 8 || (st === 6 && bar % 2 === 1) || (st === 10 && bar === 2)) tone('sine', 120, 0.62, 0.22, 0.003, 800, 44);   // бочка
-                if (st === 4 || st === 12) { noise('bandpass', 1700, 0.3, 0.14, 0.8); tone('triangle', 210, 0.12, 0.08, 0.002, 1500, 160); }   // хлопок
+                if (kick) tone('sine', 120, 0.62 * beat, 0.22, soften && this.menuMap === 1 ? .006 : .003, 800, 44);   // бочка
+                if (st === 4 || st === 12) { noise('bandpass', 1700, 0.3, 0.14, 0.8); tone('triangle', 210, 0.12 * beat, 0.08, 0.002, 1500, 160); }   // хлопок
                 if (fill && st !== 12) noise('bandpass', 1900, 0.12 + (st - 12) * 0.05, 0.08, 0.9);   // сбивка в конце фразы
                 if (!fill) noise('highpass', 7500, st % 2 ? 0.035 : (st % 4 === 2 ? 0.075 : 0.04), st === 14 ? 0.16 : 0.045);   // хэты, открытый — на 14
                 // бас: корень с прыжком на октаву
                 const r = phrase?.bass[0] || this.menuRoots[bar];
                 const bp = [1, 0, 2, 0, 1, 1, 0, 2, 1, 0, 2, 0, 1, 0, 1.5, 2][st];
-                if (bp) tone('triangle', r * bp, 0.36, 0.17, 0.005, 900);
+                if (bp) tone('triangle', r * bp, 0.36 * bass, 0.17, 0.005, 900);
                 // аккорды-«чопы» на слабые доли
-                if (st % 4 === 2) (phrase?.chord || this.menuChords[bar]).forEach((f) => tone('square', f, 0.035, 0.09, 0.004, 2200));
+                if (st % 4 === 2) (phrase?.chord || this.menuChords[bar]).forEach((f) => tone('square', f, 0.035 * chords, 0.09, 0.004, 2200));
             }
             // мелодия
             const f = this._menuNote(s);
             if (phrase) {
-                if(st%2===0)routeScore.voice(this.menuMap,(type,f,v,d,end)=>tone(type,f,v,d,.005,3600,end),noise,st/2,phrase.lead[st/2],.97*phrase.level,1,loop,0);
+                if (st % 2 === 0) {
+                    const voice = level => (type, f, v, d, end) => tone(type, f, v * level, d, .005 * attack, 3600 * color, end);
+                    const drum = (type, f, v, d, end) => tone(type, f, v * beat, d, .005, 3600, end);
+                    routeScore.voice(this.menuMap, voice(lead), noise, st/2, phrase.lead[st/2], .97*phrase.level, 1, loop, 0, voice(detail), drum);
+                }
             } else if (f) {
                 const up = loop ? 2 : 1;
-                tone('triangle', f * up, loop ? 0.2 : 0.26, 0.2, 0.006, 3200);
-                tone('square', f * up, 0.025, 0.12, 0.004, 2600);
-                if (loop && st % 4 === 0) tone('sine', f * 4, 0.04, 0.4, 0.003, 7000);   // колокольчик
+                tone('triangle', f * up, (loop ? 0.2 : 0.26) * lead, 0.2, 0.006 * attack, 3200 * color);
+                // В городе у мелодии тихий второй тембр. Сильнее подчёркиваем его в ярких темах.
+                tone('square', f * up, 0.025 * detail ** 1.8, 0.12, 0.004 * attack, 2600 * color);
+                if (loop && st % 4 === 0) tone('sine', f * 4, 0.04 * detail, 0.4, 0.003 * attack, 7000 * color);   // колокольчик
             }
         } else {
             const len = 1 / Math.max(0.6, this.speedFactor || 1); // ноты растягиваются вместе с темпом

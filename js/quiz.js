@@ -91,6 +91,19 @@ function quizMarkSeen(id) {
         BuboStorage.setItem(QUIZ_SEEN_KEY, JSON.stringify(ids));
     }
 }
+// Показ уже добавил ID в список просмотренных. При подтверждённом
+// перезапуске снимаем оба ограничения, только если ответа ещё нет.
+function quizReleaseUnanswered(id, key) {
+    const entry = route.journal[id];
+    if (!entry || entry.key !== key || entry.result) return;
+    if (entry.shown) {
+        const ids = quizSeen(), value = qzId(id);
+        const keep = ids.filter(other => other !== value);
+        if (keep.length !== ids.length) BuboStorage.setItem(QUIZ_SEEN_KEY, JSON.stringify(keep));
+    }
+    delete route.journal[id];
+    AnswerLog.changed(route.journal);
+}
 function quizResetSeen() {
     // Только для лабораторного сброса. Незаконченные события остаются привязаны к полётам.
     const keep = Object.entries(route.journal).filter(([,e])=>!e.result);

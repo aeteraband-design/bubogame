@@ -625,8 +625,11 @@ const owl = {
         ctx.translate(-3, 3); ctx.scale(1 / puffX, 1 / puffY); ctx.translate(3, -3);
         ctx.save();
         if (hurt && !heal?.released) lastHeartArt.patchHead(ctx);
-        const armId=owlLook.glasses.id, layered=['treasure-games','treasure-memes','treasure-geometry'].includes(armId)
-        const split=armId==='treasure-geometry'?-5.75:-5.05
+        const armId=owlLook.glasses.id
+        // Дужки обычных очков проходят за чашкой гарнитуры. У «Курсора» есть отдельный профиль.
+        const behindCup=hat==='treasure-all'&&armId!=='clear'&&armId!=='treasure-internet'
+        const layered=behindCup||['treasure-games','treasure-memes','treasure-geometry'].includes(armId)
+        const split=behindCup?-3.45:armId==='treasure-geometry'?-5.75:-5.05
         if(layered&&hat!=='academic'){
             const z=(gameActive && routeEffects.active()===4 ? 1.17 : 1) * .9 * (0.95 + 0.05 * puff) * (1 - 0.07 * (this.boostK || 0) * (1 - (currentFreezeFactor || 0)))
             ctx.save();ctx.translate(5.2,-4);ctx.scale(z,z);ctx.translate(-5.2,4)

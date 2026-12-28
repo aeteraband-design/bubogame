@@ -11,74 +11,52 @@
 /* Уже летим над облаками. Сохраняем настоящее небо, сову и панели карты. */
 #blitzIntro.aerial{background:radial-gradient(ellipse 75% 34% at 50% 30%,#ff82362e,transparent)}
 #blitzIntro.aerial :is(.bi-sky,.bi-clouds){display:none}
-#blitzIntro.aerial .bi-frame{mask-image:linear-gradient(#000 31%,transparent 36%)}
-#blitzIntro.aerial .bi-art{top:6%;width:min(78%,31dvh,385px)}
+#blitzIntro.aerial .bi-art{top:29%;translate:0 -50%;width:min(82%,40dvh,385px)}
 #blitzIntro .bi-frame{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden}
 #blitzIntro svg{position:absolute;display:block;max-width:none;overflow:visible}
 #blitzIntro .bi-sky{top:0;left:0;width:100%;height:100%;overflow:hidden}
 #blitzIntro .bi-clouds{width:max(115%,92dvh);height:43%;top:61.5%;opacity:.94}
 #blitzIntro .bi-art{width:min(100%,63dvh,520px);height:auto;aspect-ratio:1}
 
-#blitzIntro .bi-word{filter:drop-shadow(0 5px 6px #740928aa)}
-#blitzIntro .bi-bolt{filter:drop-shadow(0 0 14px #ffae46aa)}
-#blitzIntro .bi-sparks{filter:drop-shadow(0 0 4px #ffdb77)}
-#blitzIntro .bi-rays{transform-origin:195px 195px;animation:bi-rays var(--bi-ms) both}
-#blitzIntro .bi-foil{opacity:.86}
-#blitzIntro .bi-bolt{transform-origin:194px 131px;animation:bi-strike var(--bi-ms) both}
-#blitzIntro .bi-word{transform-origin:195px 244px;animation:bi-pop var(--bi-ms) both}
-/* Крайние буквы влетают с боков, две средние проходят по обе стороны молнии.
-   После посадки остаётся исходный цельный знак с общей обводкой и бликом. */
-#blitzIntro .bi-letter{transform-origin:var(--pivot) 240px;animation:bi-letter 330ms var(--delay) both}
-#blitzIntro .bi-letter-0{--pivot:87px;--dx:-155px;--dy:50px;--spin:-26deg;--delay:66ms}
-#blitzIntro .bi-letter-1{--pivot:153px;--dx:-67px;--dy:-130px;--spin:17deg;--delay:132ms}
-#blitzIntro .bi-letter-2{--pivot:224px;--dx:72px;--dy:-115px;--spin:-16deg;--delay:198ms}
-#blitzIntro .bi-letter-3{--pivot:295px;--dx:150px;--dy:62px;--spin:25deg;--delay:264ms}
-#blitzIntro .bi-parts{animation:bi-parts 600ms step-end both}
-#blitzIntro .bi-whole{animation:bi-whole 600ms step-end both}
+#blitzIntro .bi-word{
+    filter:drop-shadow(0 6px 6px #74092899);
+    transform-origin:195px 195px;animation:bi-lift var(--bi-ms) both
+}
+#blitzIntro .bi-letter{transform-origin:36px 64px;animation:bi-letter 385ms var(--delay) both,bi-away 326ms calc(923ms + var(--delay)*.48) forwards}
 #blitzIntro .bi-clouds{animation:bi-rise var(--bi-ms) both}
-#blitzIntro .bi-sweep{animation:bi-shine var(--bi-ms) linear both}
+#blitzIntro .bi-sweep{animation:bi-shine 210ms calc(667ms + var(--delay)*.46) both}
 #blitzIntro .bi-sparks{transform-origin:195px 195px;animation:bi-sparks var(--bi-ms) both}
 #blitzIntro.still,#blitzIntro.still *{animation:none}
-#blitzIntro.still :is(.bi-rays,.bi-foil,.bi-parts){display:none}
+#blitzIntro.still .bi-sweep{display:none}
 @keyframes bi-fade{
     0%,100%{opacity:0}
-    13%,82%{opacity:1}
-}
-@keyframes bi-strike{
-    0%,3%{opacity:0;transform:translateY(-130px) scale(.8) rotate(12deg)}
-    18%{opacity:1;transform:translateY(1px) scale(1.09)}
-    31%{transform:translateY(-3px) scale(1)}
-    76%{transform:translateY(0) scale(1.04)}
-    100%{transform:translateY(-13px) scale(.94)}
+    10%,94%{opacity:1}
 }
 @keyframes bi-letter{
-    0%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--spin)) scale(.55);animation-timing-function:cubic-bezier(.16,.54,.32,1)}
-    62%{opacity:1;transform:translateY(3px) rotate(calc(var(--spin)*-.1)) scale(1.045,.95);animation-timing-function:ease-out}
-    82%{transform:translateY(-2px) scale(.99,1.02);animation-timing-function:ease-in-out}
+    0%{opacity:0;transform:translateY(61px) rotate(9deg) scale(.55);animation-timing-function:cubic-bezier(.15,.55,.3,1)}
+    53%{opacity:1;transform:translateY(-8px) rotate(-3deg) scale(1.055)}
+    78%{transform:translateY(2px) scale(1,.97)}
     100%{transform:none}
 }
-@keyframes bi-parts{from{opacity:1}to{opacity:0}}
-@keyframes bi-whole{from{opacity:0}to{opacity:1}}
-@keyframes bi-pop{
-    0%,32%{transform:none}
-    82%{transform:scale(1.036)}
-    100%{transform:scale(.92)}
+@keyframes bi-lift{
+    0%,53%{transform:none}
+    68%,100%{transform:scale(1.025)}
 }
-@keyframes bi-sparks{
-    0%,16%{opacity:0;transform:scale(.6) rotate(-8deg)}
-    27%{opacity:1;transform:scale(1.03)}
-    44%{opacity:.59;transform:scale(1)}
-    69%{opacity:.95}
-    96%,100%{opacity:0;transform:scale(1.21) rotate(5deg)}
-}
-@keyframes bi-rays{
-    0%,14%{opacity:0;transform:scale(.47)}
-    21%{opacity:.82;transform:scale(.96)}
-    47%,100%{opacity:0;transform:scale(1.72)}
+@keyframes bi-away{
+    0%{opacity:1;transform:none}
+    22%{opacity:1;transform:translateY(4px) scale(1.03,.96);animation-timing-function:cubic-bezier(.36,.02,.69,.76)}
+    62%{opacity:.95;transform:translate(6px,-33px) rotate(4deg) scale(.94,1.04)}
+    100%{opacity:0;transform:translate(20px,-119px) rotate(12deg) scale(.66)}
 }
 @keyframes bi-shine{
-    0%,42%{transform:translateX(-60px)}
-    75%,100%{transform:translateX(408px)}
+    from{transform:translateX(-28px)}
+    to{transform:translateX(133px)}
+}
+@keyframes bi-sparks{
+    0%,39%,94%,100%{opacity:0}
+    39%{transform:scale(.84)}
+    58%{opacity:.98}
+    94%{transform:scale(1.12)}
 }
 @keyframes bi-rise{
     0%{transform:translateY(15%) scale(1.05)}

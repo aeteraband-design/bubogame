@@ -396,7 +396,7 @@ function createRouteEffects(preview=false){
     if(!reading || flightHeld)return;
     const body=hint.firstElementChild;
     if(hint.hidden){
-       body.querySelector('span').textContent=formatOwlSpeech(nap?'Я на минутку прикрою глаза… Если захочешь меня разбудить, тапай по мне.':'Помоги мне! Быстро жми на лёд, чтобы разбить глыбу!');
+       body.querySelector('span').textContent=formatOwlSpeech(nap?'Засыпаю… Быстро нажми на меня '+wakeGoal+' раз!':'Помоги мне! Быстро жми на лёд, чтобы разбить глыбу!');
        hint.hidden=false;
        fitFlightSpeech(body,Math.min(222,container.clientWidth*.86));
        body.classList.add('v');
@@ -446,7 +446,9 @@ function createRouteEffects(preview=false){
     if(kind==='ice'){
        start();spawnFlyingArrivalFX(owl.x,owl.y,'other','Вы стали глыбой','#9DE5FF','fa-cube');
     }
-    else if(kind==='snow' && loseHalf('В сову попал снежок','Снежок',pair)){
+    else if(kind==='snow'){
+       if(lives<=.5)showFlightLoss(lives);
+       if(!loseHalf('В сову попал снежок','Снежок',pair))return;
        invulnerableTime=70;
        applyFreeze(300*skDur('cold'));
        spawnFlyingArrivalFX(owl.x,owl.y,'other','Вы замёрзли','#9DE5FF','fa-snowflake',pair);
@@ -542,10 +544,13 @@ function createRouteEffects(preview=false){
     }
     if(!id||!active()||locked())return;
     const elapsed=total-left,before=elapsed/60;
+    // В последнем кадре учитываем только время до конца эффекта. При равенстве взмах успевает.
+    const activeStep=Math.min(dt,left);
     left=Math.max(0,left-dt);pulse=Math.max(0,pulse-dt);burst=Math.max(0,burst-dt);
     if(id===6&&!preview&&source&&left<24){total+=24-left;left=24}
     if(id===4 && left>54 && Math.floor(age()/2.25)>Math.floor(before/2.25))routeScore.accent(AudioFX,id);
-    if(kick>0 && (kick-=dt)<=0){
+    if(kick>0 && (kick-=activeStep)<=1e-9){
+       kick=0;
        let ceiling=0;
        const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
        for(const p of pipes)if(p.x<owl.x+100 && p.x+p.width>owl.x-owl.radius)ceiling=Math.max(ceiling,p.top+squeeze);
@@ -734,6 +739,7 @@ function createRouteEffects(preview=false){
     }
     reset();
     fleeing=bees;
+    if(!preview && bees.length)pfAwards.event('swarm');
  }
  // Следуем за совой с инерцией. Только координаты рисунка, столкновения уже отключены.
  function followBee(b,dt){

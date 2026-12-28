@@ -48,7 +48,11 @@ function invCanUse(k) {
     if (!fly) return false;
     const busy = typeof shazamBusy === 'function' && shazamBusy();
     if (k === 'shazam') return typeof SHZ !== 'undefined' && SHZ.state === 'idle';
-    if (k === 'speed' || k === 'slow' || k === 'shield') return !busy;
+    // Повтор продлевает эффект. Пока прибавки нет, сохраняем предмет.
+    // Молния в любом случае засчитывается в серию для ШАЗАМа.
+    if (k === 'shield') return !busy && shieldTime < shieldSecs() * 60;
+    if (k === 'slow') return !busy && slowMotionTime < ADMIN_CFG.slowSec * 60;
+    if (k === 'speed') return !busy;
     return true;
 }
 function invUse(k, btn) {
@@ -95,6 +99,10 @@ function invBuild() {
         + '#invBar.l{left:14px}#invBar.r{right:14px}#invBar.hidden{display:none}'
         + '#invBar .inv-b{pointer-events:auto;position:relative;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;cursor:pointer;'
         + 'color:var(--c);background:rgba(29,9,54,.85);border:1px solid color-mix(in srgb,var(--c) 60%,transparent);box-shadow:0 0 10px color-mix(in srgb,var(--c) 30%,transparent),0 6px 14px rgba(0,0,0,.3);transition:opacity .2s,transform .12s;-webkit-tap-highlight-color:transparent}'
+        + '#invBar[data-tight]{gap:4px}#invBar[data-tight] .inv-b{width:var(--inv-size);height:var(--inv-size);border-radius:calc(var(--inv-size) * .32);font-size:min(16px,calc(var(--inv-size) * .49))}'
+        + '#invBar[data-tight] .inv-b>i{transform:translate(-1px,-1px)}#invBar[data-tight] .inv-b:before{content:"";position:absolute;inset:-1px -4px}'
+        + '#invBar[data-tight] .inv-n{right:-6px;bottom:-4px;min-width:14px;height:14px;padding:0 3px;border-width:1px;font-size:9px}'
+        + '#invBar[data-pair]:not(.hidden){display:grid;grid-template-columns:repeat(2,26px);gap:4px}#invBar.l[data-pair]{left:9px}#invBar[data-pair] .inv-b:before{inset:-1px}'
         + '#invBar .inv-b:active{transform:scale(.92)}#invBar .inv-b.off{opacity:.4;filter:saturate(.5)}'
         + '#invBar .inv-n{position:absolute;right:-5px;bottom:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;display:flex;align-items:center;justify-content:center;font:900 10px/1 Onest,sans-serif;color:#fff;background:var(--c);border:2px solid #140326}'
         + '#invBar .inv-b.pop{animation:invPop .35s ease}@keyframes invPop{40%{transform:scale(1.15)}}';
@@ -102,7 +110,20 @@ function invBuild() {
     invEl = document.createElement('div'); invEl.id = 'invBar'; invEl.className = 'hidden';
     host.appendChild(invEl);
     ['pointerdown', 'touchstart', 'mousedown'].forEach((ev) => invEl.addEventListener(ev, (e) => { if (e.target.closest('.inv-b')) e.stopPropagation(); }, { passive: true }));
-    invEl.addEventListener('click', (e) => { const b = e.target.closest('.inv-b'); if (!b) return; e.stopPropagation(); invUse(b.dataset.k, b); });
+    // При снятии паузы касание начинается на поле, а click может попасть в ожившую кнопку.
+    // В WebKit у этих событий разные pointerId. У клавиатуры и озвучивания detail равен нулю.
+    let pressedKey = null;
+    document.addEventListener('pointerdown', (e) => {
+        if (e.isPrimary) pressedKey = e.target.closest?.('#invBar .inv-b')?.dataset.k;
+    }, { capture: true, passive: true });
+    invEl.addEventListener('click', (e) => {
+        const b = e.target.closest('.inv-b');
+        if (!b) return;
+        e.stopPropagation();
+        if (e.detail && pressedKey !== b.dataset.k) return;
+        pressedKey = null;
+        invUse(b.dataset.k, b);
+    });
     return invEl;
 }
 function invVisible() { const t = document.getElementById('topHud'); return !!t && !t.classList.contains('hidden'); }
@@ -110,17 +131,42 @@ function invRender() {
     const el = invBuild(); if (!el) return;
     const show = invVisible();
     el.className = (invSideLeft() ? 'l' : 'r') + (show ? '' : ' hidden');
-    const html = INV_TYPES.filter((t) => invCount(t.key) > 0).map((t) => `<button type="button" class="inv-b${invCanUse(t.key) ? '' : ' off'}" data-k="${t.key}" style="--c:${t.col}" aria-label="${t.key}"><i class="fa-solid ${t.icon}"></i><span class="inv-n">${invLabel(t.key)}</span></button>`).join('');
+    const html = INV_TYPES.filter(t=>invCount(t.key)>0).map(t=>{
+        const ready=invCanUse(t.key), count=invLabel(t.key);
+        const title=SHOP_ITEMS.find(it=>it.key===t.key).name;
+        return `<button type="button" class="inv-b${ready?'':' off'}" data-k="${t.key}" style="--c:${t.col}" aria-disabled="${!ready}" aria-label="${title}. В запасе ${count}"><i class="fa-solid ${t.icon}" aria-hidden="true"></i><span class="inv-n">${count}</span></button>`;
+    }).join('');
     if (el.__h !== html) { el.__h = html; el.innerHTML = html; }
     if (show) invPlace();
 }
-// столбик кнопок — внизу, сразу над панелью прогресса (сложность и коллекция тем)
+// Над панелью прогресса. При повороте оставляем место паузе, сердцам и таймеру.
 function invPlace() {
-    const el = invEl, host = document.getElementById('gameContainer'), bh = document.getElementById('bottomHud'); if (!el || !host) return;
-    const hr = host.getBoundingClientRect(); let gap;
-    if (bh && bh.offsetParent) gap = hr.bottom - bh.getBoundingClientRect().top + 10;
-    else gap = hr.height * 0.25;
+    const el = invEl, host = document.getElementById('gameContainer');
+    if (!el || !host || !el.childElementCount) return;
+    const hr = host.getBoundingClientRect(), bh = document.getElementById('bottomHud');
+    const panel = bh?.offsetParent ? bh.getBoundingClientRect() : null;
     const z = parseFloat(getComputedStyle(el).zoom) || 1;
+    // Оставляем верхнюю строку таймеру даже до подъёма, чтобы запас не прыгал.
+    const top = document.getElementById('topHud').getBoundingClientRect().bottom + 42 * uiFx();
+    const count = INV_TYPES.length, stack = 38 * count + 8 * (count - 1);
+    let gap = panel ? hr.bottom - panel.top + 10 : hr.height * .25;
+    if (hr.bottom - gap - top < stack * z && panel &&
+        Math.min(panel.left - hr.left, hr.right - panel.right) > 62 * z) {
+        // В широком окне по бокам от нижней панели остаётся свободное место.
+        gap = Math.max(14 * z, hr.bottom - top - stack * z);
+    }
+    const room = hr.bottom - gap - top;
+    const small = room < stack * z - .1;
+    const step = ((room + 2) / z - 4 * (count - 1)) / count;
+    const pair = small && step * z < 24;
+    el.toggleAttribute('data-tight', small);
+    el.toggleAttribute('data-pair', pair);
+    if (small) {
+        // Если браузер отнял ещё часть высоты, оставляем двум рядам кнопки по 26 px.
+        gap = pair ? Math.min(gap - 3, hr.bottom - top - 56 * z) : gap - 2;
+        const size = (pair ? 26 : Math.min(38, step)).toFixed(2) + 'px';
+        if (el.style.getPropertyValue('--inv-size') !== size) el.style.setProperty('--inv-size', size);
+    }
     const v = (gap / z).toFixed(1) + 'px';
     if (el.style.bottom !== v) el.style.bottom = v;
 }

@@ -661,6 +661,22 @@ html #rouletteModal > .glass-panel { max-width: calc(380px * var(--menu-zoom, 1)
 #topHud #musicToggleBtn { display: none !important; }
 #topHud { zoom: var(--tophud-zoom, 1.1); }   /* второе значение — готовое число (iPhone не понимает calc в zoom) */
 #buffBar { top: calc(3.5rem + 6px); }
+/* На низком экране второй таймер попал бы на запас, третий — на сову.
+   Первый остаётся у края панели. Остальным строкам оставляем край свободным. */
+@media (orientation:landscape) and (max-height:510px) {
+    #buffBar {
+        flex-flow: row-reverse wrap;
+        width: max-content;
+        max-width: calc((100% - 112px * var(--tophud-zoom,1.1)) / var(--fx,1));
+        padding-right: 56px;
+    }
+    #buffBar > :first-child { margin-right: -56px !important; }
+    html.hud-ll #buffBar {
+        --timer-inset: clamp(148px,23vw,245px);
+        flex-direction: row; padding: 0 0 0 var(--timer-inset);
+    }
+    html.hud-ll #buffBar > :first-child { margin-left: calc(-1 * var(--timer-inset)) !important; margin-right: 0 !important; }
+}
 /* Одинаковая высота профиля и трёх кнопок. Между кнопками 8 px. */
 #startScreen {
     --menu-top-size: 44px;

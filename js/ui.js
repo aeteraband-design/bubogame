@@ -223,9 +223,8 @@ if (saveSettingsBtn) {
 if (settingsMusicToggle) {
     settingsMusicToggle.addEventListener('click', (e) => {
         e.stopPropagation();
-        tempMusicState = !tempMusicState;
-        AudioFX.setMuted(!tempMusicState);
-        updateToggleVisual(settingsMusicToggle, settingsMusicThumb, tempMusicState);
+        AudioFX.toggleMusic();
+        syncSettingsUI();
         StorageManager.save();
     });
 }
@@ -235,11 +234,9 @@ if (musicVolumeSlider) {
         const val = parseInt(e.target.value);
         musicVolLabel.innerText = `${val}%`;
         AudioFX.setMusicVolume(val / 100);
-        if (val > 0 && AudioFX.isMusicMuted) {
-            AudioFX.setMuted(false);
-            tempMusicState = true;
-            updateToggleVisual(settingsMusicToggle, settingsMusicThumb, true);
-        }
+        if (AudioFX.isMusicMuted !== (val===0)) AudioFX.setMuted(val===0);
+        tempMusicState=val>0;
+        updateToggleVisual(settingsMusicToggle, settingsMusicThumb, tempMusicState);
         StorageManager.save();
     });
 }
@@ -247,9 +244,8 @@ if (musicVolumeSlider) {
 if (settingsSfxToggle) {
     settingsSfxToggle.addEventListener('click', (e) => {
         e.stopPropagation();
-        tempSfxState = !tempSfxState;
-        AudioFX.setSfxVolume(tempSfxState ? (parseFloat(sfxVolumeSlider.value) / 100 || 1.0) : 0);
-        updateToggleVisual(settingsSfxToggle, settingsSfxThumb, tempSfxState);
+        AudioFX.setSfxVolume(AudioFX.isSfxMuted ? AudioFX.lastSfxVolume : 0);
+        syncSettingsUI();
         StorageManager.save();
     });
 }
@@ -319,10 +315,17 @@ if (settingsVibeToggle) {
 const startBtn = document.getElementById('startBtn');
 if (startBtn) startBtn.addEventListener('click', (e) => {
     e.stopPropagation();
-    if(!tutorialSession && !route.pending && !route.draw && attempts>0)showFlightGoals('menu');
+    if(!tutorialSession && !route.pending && !route.draw && (attempts>0||FlightAttempts.held(collected))){
+        if(!FlightAttempts.held(collected)&&!FlightAttempts.free()&&!FlightAttempts.other())AttemptDialog.paused();
+        else showFlightGoals('menu');
+    }
     else startOrResumeFlight();
 });
 
+document.getElementById('menuAttempts').addEventListener('click',e=>{
+    e.stopPropagation();
+    AttemptDialog.paused();
+});
 const resetProgressBtn = document.getElementById('resetProgressBtn');
 if (resetProgressBtn) resetProgressBtn.addEventListener('click', (e) => {
     e.stopPropagation(); openResetConfirm();
@@ -355,14 +358,14 @@ function openResetConfirm() {
     if (no) no.addEventListener('click', (e) => { e.stopPropagation(); if (m) m.classList.add('hidden'); });
     if (yes) yes.addEventListener('click', (e) => {
         e.stopPropagation(); if (m) m.classList.add('hidden');
-        resetEntireGame({ keepAttempts: true });   // попытки не обновляются — сбрасывается только прогресс
-        startOrResumeFlight();
+        AttemptDialog.again();
     });
 })();
 
 const continueAttemptBtn = document.getElementById('continueAttemptBtn');
 if (continueAttemptBtn) continueAttemptBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    if(checkDailyReset())return;
     startOrResumeFlight();
 });
 
@@ -371,8 +374,8 @@ if (restartFromGameOverBtn) restartFromGameOverBtn.addEventListener('click', (e)
     e.stopPropagation();
     const modal = document.getElementById('gameOverModal');
     if (modal) modal.classList.add('hidden');
-    resetEntireGame({ keepAttempts: true });
-    startOrResumeFlight();
+    returnToHome();
+    AttemptDialog.again();
 });
 
 const gameOverHomeBtn = document.getElementById('gameOverHomeBtn');

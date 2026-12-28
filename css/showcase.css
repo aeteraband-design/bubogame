@@ -1,0 +1,282 @@
+/* One palette for every room. Only the theme supplies the hue. */
+#goalsDialog.showcase .figure-display, #goalsDialog.showcase .figstage{
+ --tint:color-mix(in srgb,var(--tone) 85%,hsl(from var(--tone) h 100% 50%));
+ --side:color-mix(in srgb,var(--tint) 13%,#090811);
+ --corner:color-mix(in srgb,var(--tint) 19%,#05050e);
+ --shadow:color-mix(in srgb,var(--tint) 4%,#04040c);
+ --joint:color-mix(in srgb,var(--shadow) 76%,transparent);
+ --wall-lit:color-mix(in srgb,var(--tint) 21%,#060613);
+ --wall:color-mix(in srgb,var(--tint) 8%,#05050e);
+ --grid:color-mix(in srgb,var(--tone) 9%,transparent);
+ --tile:color-mix(in srgb,var(--tint) 12%,#090812);
+ --floor-lit:color-mix(in srgb,var(--tint) 14%,transparent);
+ --grout:color-mix(in srgb,var(--tone) 18%,transparent);
+}
+#goalsDialog.showcase[data-topic=geo] .figstage{--key-color:#0098ff}
+#goalsDialog.showcase[data-topic] .figstage.in-studio{
+ --art-size:95.24;--floor-contact:97.2;--art-bottom:calc(100 - var(--floor-contact) - .026 * var(--art-size));isolation:isolate;
+ --ice:color-mix(in srgb,var(--tone) 51%,var(--key-color,var(--tone)));
+ --spill:color-mix(in srgb,var(--ice) 22%,transparent);
+ --edge:color-mix(in srgb,var(--ice) 40%,white);
+}
+#goalsDialog.showcase[data-topic] .in-studio img.figure{
+ filter:contrast(1.075) saturate(1.09) brightness(calc(1.04 * var(--geo-bright,1)));
+}
+.showcase .case-room{
+ inset:0 0 -3%;mask-image:none;overflow:visible;
+ background:radial-gradient(ellipse 3% 26% at 3.3% 22%,var(--spill),transparent),
+ radial-gradient(ellipse 3% 26% at 96.7% 22%,var(--spill),transparent),
+ linear-gradient(90deg,var(--side),var(--corner) 9.9%,var(--shadow) 10% 90%,var(--corner) 90.1%,var(--side))
+}
+.showcase .case-wall{
+ inset:0 10% 25.5%;box-shadow:inset 0 0 4cqh #0006;
+ background:linear-gradient(var(--wall-lit),var(--wall) 72%,var(--shadow))
+}
+.showcase .case-wall::after{display:none}
+.showcase .case-wall .geo-grid{
+ inset:0;--line:var(--grid);
+ background:linear-gradient(90deg,var(--line) 1px,transparent 1px) center/5.5cqh 100%,
+ linear-gradient(var(--line) 1px,transparent 1px) center/100% 5.5cqh
+}
+.showcase .case-lamp{
+ --x:7.8%;--y:9%;--lens:13.6cqh;--angle:atan2(-42.3cqw,52cqh);
+ background:radial-gradient(ellipse 2.5% 31% at 10% 29%,var(--spill),transparent),
+ radial-gradient(ellipse 20% 39% at 17% 26%,color-mix(in srgb,var(--ice) 10%,transparent),transparent)
+}
+.showcase .case-lamp::before,.showcase .case-lamp.right::before{
+ height:94%;width:115%;filter:blur(1.16cqh);
+ background:conic-gradient(from 157deg at 50% calc(-1.64 * var(--lens)),transparent,var(--ice) 6deg,var(--edge) 23deg,var(--ice) 40deg,transparent 46deg);
+ mask-image:linear-gradient(#000e,#0009 11%,#0004 25%,#0001 49%,transparent 68%)
+}
+.showcase .case-floor{
+ clip-path:polygon(0 82.5%,10% 74.5%,90% 74.5%,100% 82.5%,100% 100%,0 100%);
+ background:radial-gradient(ellipse 24% 6% at 50% 94%,#a9529026,transparent),
+ radial-gradient(ellipse 12% 12% at 24% 87%,var(--spill),transparent),
+ radial-gradient(ellipse 12% 12% at 76% 87%,var(--spill),transparent),
+ radial-gradient(ellipse 52% 12% at 50% 84%,var(--floor-lit),transparent),var(--tile)
+}
+.showcase .case-floor::after{
+ opacity:.9;filter:blur(.8cqh);
+ background:radial-gradient(ellipse 3% 12% at 23% 88%,var(--spill),transparent),
+ radial-gradient(ellipse 3% 12% at 77% 88%,var(--spill),transparent),
+ radial-gradient(ellipse 23% 4% at 50% 87.6%,#03061b55 42%,transparent 100%)
+}
+.showcase .case-lines{stroke-width:.35;filter:drop-shadow(0 .18cqh 0 #829dc74a);height:160%;mask-image:none}
+.showcase .case-lines .seams{stroke:#040617cc;stroke-width:.42}
+.showcase .case-lines .walls,.showcase .case-lines .skirt{stroke:var(--edge);opacity:.28;stroke-width:.52}
+.showcase .figstage .geo-mist{opacity:calc(var(--geo-mist)*.34)}
+#goalsDialog.showcase .figstage .base-orbit{display:none}
+#goalsDialog.showcase .figstage .deckLight::before{left:21.35%;width:57.3%;top:90.55%;height:7.5%;border-radius:50%;background:radial-gradient(closest-side,#010211 86%,#020213cc 97%,transparent);filter:blur(.36cqh);z-index:1;box-shadow:0 .2cqh 1.15cqh #020212ab}
+
+.showcase .case-projection{height:103cqh}
+.showcase .case-projection .case-lamp{background:none}
+.showcase .case-projection .case-lamp::before{
+ mask-image:linear-gradient(black 40%,#000a 58%,transparent 83%);
+ background:conic-gradient(from 150deg at 50% calc(-1.64 * var(--lens)),transparent,var(--ice) 19deg,var(--ice) 41deg,transparent 60deg)
+}
+.showcase .case-lit{filter:blur(.52cqh) brightness(1.28)}
+.showcase .case-face{--dx:1.55cqh}
+.showcase .case-face.right{--dx:-1.16cqh}
+@media(max-height:740px){#goalsDialog.showcase[data-topic] .figstage.in-studio{--art-size:94.31;--floor-contact:97.8}.showcase .case-lamp{--lens:14cqh;--x:5.5%;--y:10%}}
+
+.showcase .case-room::after{
+ content:"";position:absolute;inset:0 0 25.5%;pointer-events:none;
+ background:linear-gradient(90deg,transparent 9%,var(--joint) 10%,transparent 12% 88%,var(--joint) 90%,transparent 91%);
+}
+.showcase .case-lines .walls,.showcase .case-lines .skirt{opacity:.065}
+.showcase .case-lit{filter:blur(.68cqh) brightness(1.09)}
+.showcase .case-face{--dx:1.04cqh}
+.showcase .case-face.right{--dx:-1.04cqh}
+.showcase .case-projection .case-lamp::before{opacity:.68}
+.showcase .case-lamp::before,.showcase .case-lamp.right::before{filter:blur(1.12cqh) saturate(1.25)}
+
+#goalsDialog.showcase .figure-display{background:var(--tile)}.showcase .case-room>.case-lamp{overflow:hidden}.showcase .case-lines{pointer-events:none}.showcase .case-floor::after{mask-image:radial-gradient(ellipse 63% 14% at 50% 89%,black 68%,transparent)}
+.showcase .case-room::before{content:"";position:absolute;inset:98% 0 -62%;background:var(--tile)}
+#goalsDialog.figure-goals.showcase .figure-display{background:var(--tile)}
+.showcase .case-lines .seams{stroke:#05071a;stroke-width:.49}
+.showcase .case-lines{filter:drop-shadow(0 .19cqh 0 #91b4d533)}
+
+/* Lens and beam share the pivot at the lower end of the fixture. */
+.showcase .case-room>.case-lamp::before{
+ --mouth:calc(.5 * var(--lens));
+ width:100cqh;height:95cqh;
+ clip-path:polygon(calc(50% - var(--mouth)) 0,calc(50% + var(--mouth)) 0,calc(86% + var(--mouth)) 100%,calc(14% - var(--mouth)) 100%);
+ background:conic-gradient(from 161.56deg at 50% calc(-1.5 * var(--lens)),
+ transparent,var(--ice) 5deg,color-mix(in srgb,var(--ice) 86%,white) 18.44deg,var(--ice) 31.88deg,transparent 36.88deg);
+ filter:none;
+ mask-image:linear-gradient(#000d,#0008 10%,#0004 24%,#0001 44%,transparent 65%)
+}
+.showcase .case-lamp i::before{
+ translate:0 50%;background:radial-gradient(ellipse closest-side,#fff 23%,color-mix(in srgb,var(--ice) 28%,white) 67%,var(--ice) 95%);
+ box-shadow:0 0 .45cqh var(--edge),0 .5cqh 1.45cqh var(--ice)
+}
+.showcase .case-projection .case-lamp::before{background:conic-gradient(from 161.56deg at 50% calc(-1.5 * var(--lens)),transparent,var(--ice) 6deg,var(--ice) 30.88deg,transparent 36.88deg)}
+/* Diffuse edge and a fine cold glint, both clipped by the feather alpha. */
+.showcase .case-lit{mix-blend-mode:normal;filter:blur(.46cqh)}
+.showcase .case-face{--dx:1.16cqh;mask-position:center,left var(--dx) top 1.18cqh}
+.showcase .case-face.right{--dx:-1.16cqh}
+.showcase .case-projection .case-lamp::before{
+ opacity:.69;filter:blur(1.3cqh);
+ background:conic-gradient(from 147deg at 50% calc(-.82 * var(--lens)),transparent,var(--ice) 13deg,var(--edge) 33deg,var(--ice) 53deg,transparent 66deg);
+ mask-image:linear-gradient(black 32%,#000b 52%,#0003 73%,transparent 90%)
+}
+.showcase .case-lines .seams{stroke:var(--joint);stroke-width:.58}
+.showcase .case-lines{filter:drop-shadow(0 .24cqh 0 var(--grout))}
+.showcase .case-room::before{inset:98% 0 -62%;background:var(--tile)}
+.showcase .case-floor{background-color:var(--tile)}
+#goalsDialog.figure-goals.showcase .figure-display{background:var(--tile)}
+#goalsDialog.showcase .gem-progress{background:transparent}
+.showcase .case-room>.case-lamp::before{background:conic-gradient(from 161.56deg at 50% calc(-1.5 * var(--lens)),transparent,var(--ice) 9deg,color-mix(in srgb,var(--ice) 84%,white) 18.44deg,var(--ice) 27.88deg,transparent 36.88deg)}
+
+#goalsDialog.showcase .figstage .deckLight::before{
+ left:var(--center);width:var(--span);transform:translateX(-50%);top:calc(var(--contact) - 6.8%);height:7.25%;filter:blur(.28cqh);box-shadow:0 .2cqh .85cqh #0202129e
+}
+/* Пока фигурка скрыта, её подиум и отражение проявляются вместе с ней. */
+.showcase .in-studio:not(.open) .geo-dim{mask-image:none}
+.showcase .in-studio:not(.open) .deckLight .plinth-reflection{opacity:var(--geo-bright,1)}
+.showcase .deckLight .plinth-reflection{
+ position:absolute;display:block;width:100%;left:0;pointer-events:none;filter:blur(.67cqh) saturate(1.13) brightness(1.17);
+ mask-image:linear-gradient(90deg,transparent 21%,#000 29% 71%,transparent 79%);
+}
+
+#goalsDialog.showcase[data-topic=hp] .figstage.in-studio{--art-size:91.96;--key-color:#8c43ff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=hp] .figstage.in-studio{--art-size:91.09}}
+
+/* Broad, directional reflected light. The original feathers remain visible. */
+.showcase .case-lit{mix-blend-mode:screen;filter:none}
+.showcase .case-face{
+ mask-image:radial-gradient(ellipse 42% 60% at 0% 40%,black 34%,#000b 57%,transparent 99%);
+ mask-size:100% 100%;mask-position:center;mask-composite:add;
+}
+.showcase .case-face.right{mask-image:radial-gradient(ellipse 42% 60% at 100% 40%,black 34%,#000b 57%,transparent 99%)}
+.showcase .case-projection .case-lamp::before{
+ opacity:.62;filter:blur(.8cqh);
+ background:conic-gradient(from 161.56deg at 50% calc(-1.5 * var(--lens)),
+ transparent,var(--ice) 18.44deg,transparent 36.88deg);
+ mask-image:linear-gradient(black 32%,#000c 51%,transparent 79%);
+}
+@keyframes caseLight{
+ 0%,100%{transform:translateX(calc(var(--lens)*.06)) rotate(-10deg)}
+ 50%{transform:translateX(calc(var(--lens)*-.06)) rotate(10deg)}
+}
+#goalsDialog.showcase[data-topic=hp] .figstage.open .deckLight::after{
+ content:"";position:absolute;left:88.9%;top:30.6%;transform:translate(-50%,-50%);width:14%;aspect-ratio:1;
+ background:radial-gradient(closest-side,#fff 5%,#fff5ffed 10%,#f0c1ffc4 17%,#c47aff7d 31%,#9f4dff35 56%,transparent);
+}
+#goalsDialog.showcase[data-topic=math] .figstage.in-studio{--art-size:93.4;--key-color:#ff5299}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=math] .figstage.in-studio{--art-size:92.5}}
+.showcase .case-room{
+ --pool:11.8%;
+ --far:calc(100% - var(--pool));
+ --wash:color-mix(in srgb,var(--ice) 14%,transparent);
+ background:radial-gradient(ellipse 4% 29% at 3.8% 23%,var(--spill),transparent),
+ radial-gradient(ellipse 4% 29% at 96.2% 23%,var(--spill),transparent),
+ linear-gradient(90deg,var(--side),var(--shadow) 10% 90%,var(--side))
+}
+.showcase .case-room::after,.showcase .case-lines .walls,.showcase .case-lines .skirt{display:none}
+.showcase .case-room>.case-lamp{
+ background:radial-gradient(ellipse 9% 14% at var(--x) var(--y),var(--spill),transparent),
+ radial-gradient(ellipse 20% 33% at 16% 27%,var(--wash),transparent)
+}
+.showcase .case-floor{
+ background:radial-gradient(ellipse 24% 6% at 50% 94%,#a9529026,transparent),
+ radial-gradient(ellipse 12% 10% at var(--pool) 89%,var(--spill),transparent),
+ radial-gradient(ellipse 12% 10% at var(--far) 89%,var(--spill),transparent),
+ radial-gradient(ellipse 52% 12% at 50% 84%,var(--floor-lit),transparent),var(--tile)
+}
+.showcase .case-floor::after{
+ background:radial-gradient(ellipse 5.3% 7.8% at var(--pool) 89%,color-mix(in srgb,var(--edge) 32%,transparent),var(--wash) 53%,transparent),
+ radial-gradient(ellipse 5.3% 7.8% at var(--far) 89%,color-mix(in srgb,var(--edge) 32%,transparent),var(--wash) 53%,transparent);
+}
+.showcase .case-room::after{
+ content:"";display:block;position:absolute;inset:54% 4% 10%;pointer-events:none;z-index:1;
+ --vapor:color-mix(in srgb,var(--edge) 13%,transparent);
+ background:radial-gradient(ellipse 20% 13% at 10% 59%,var(--vapor),transparent),
+ radial-gradient(ellipse 17% 22% at 26% 49%,var(--vapor),transparent),
+ radial-gradient(ellipse 23% 16% at 83% 57%,var(--vapor),transparent),
+ radial-gradient(ellipse 13% 17% at 94% 43%,var(--vapor),transparent);
+ filter:blur(1.45cqh);animation:roomVapor 7s ease-in-out infinite;
+}
+@keyframes roomVapor{
+ 0%,100%{transform:translate(-3%,3%) skewY(-2deg);opacity:.69}
+ 50%{transform:translate(3%,-4%) skewY(2deg);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){.showcase .case-room::after{animation:none}}
+
+#goalsDialog.showcase[data-topic=all] .figstage.in-studio{--art-size:98;--key-color:#14dc92}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=all] .figstage.in-studio{--art-size:97}}
+#goalsDialog.showcase[data-topic=all] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:1.14cqh}
+#goalsDialog.showcase[data-topic=logic] .figstage.in-studio{--art-size:94;--key-color:#ff4d65}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=logic] .figstage.in-studio{--art-size:93}}
+#goalsDialog.showcase[data-topic=logic] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.32cqh}
+#goalsDialog.showcase[data-topic=transport] .figstage.in-studio{--art-size:92.3;--key-color:#00caff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=transport] .figstage.in-studio{--art-size:91.3}}
+
+#goalsDialog.showcase[data-topic=internet] .figstage.in-studio{--art-size:99;--key-color:#00c8ff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=internet] .figstage.in-studio{--art-size:98}}
+#goalsDialog.showcase[data-topic=internet] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.39cqh}
+#goalsDialog.showcase[data-topic=russian] .figstage.in-studio{--art-size:94.6;--key-color:#00dbae}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=russian] .figstage.in-studio{--art-size:93.6}}
+#goalsDialog.showcase[data-topic=russian] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.25cqh}
+#goalsDialog.showcase[data-topic=myth] .figstage.in-studio{--art-size:94.8;--key-color:#a559ff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=myth] .figstage.in-studio{--art-size:93.8}}
+
+#goalsDialog.showcase[data-topic=geometry] .figstage.in-studio{--art-size:93.8;--key-color:#00ceff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=geometry] .figstage.in-studio{--art-size:92.8}}
+#goalsDialog.showcase[data-topic=music] .figstage.in-studio{--art-size:92;--key-color:#d025ff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=music] .figstage.in-studio{--art-size:91}}
+#goalsDialog.showcase[data-topic=kino] .figstage.in-studio{--art-size:95.8;--key-color:#00aeff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=kino] .figstage.in-studio{--art-size:94.8}}
+#goalsDialog.showcase[data-topic=kino] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.12cqh}
+
+#goalsDialog.showcase[data-topic=series] .figstage.in-studio{--art-size:93.8;--key-color:#ff3945}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=series] .figstage.in-studio{--art-size:92.8}}
+#goalsDialog.showcase[data-topic=cartoons] .figstage.in-studio{--art-size:92;--key-color:#009aff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=cartoons] .figstage.in-studio{--art-size:91}}
+#goalsDialog.showcase[data-topic=games] .figstage.in-studio{--art-size:95.8;--key-color:#80ea14}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=games] .figstage.in-studio{--art-size:94.8}}
+#goalsDialog.showcase[data-topic=games] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.12cqh}
+
+#goalsDialog.showcase[data-topic=memes] .figstage.in-studio{--art-size:93.8;--key-color:#ffb400}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=memes] .figstage.in-studio{--art-size:92.8}}
+#goalsDialog.showcase[data-topic=lit] .figstage.in-studio{--art-size:95;--key-color:#ff6505}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=lit] .figstage.in-studio{--art-size:94}}
+#goalsDialog.showcase[data-topic=history] .figstage.in-studio{--art-size:94.5;--key-color:#ffc22e}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=history] .figstage.in-studio{--art-size:93.5}}
+#goalsDialog.showcase[data-topic=history] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.12cqh}
+
+#goalsDialog.showcase[data-topic=chem] .figstage.in-studio{--art-size:94.6;--key-color:#00ddad}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=chem] .figstage.in-studio{--art-size:93.6}}
+#goalsDialog.showcase[data-topic=phys] .figstage.in-studio{--art-size:93.4;--key-color:#985aff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=phys] .figstage.in-studio{--art-size:92.4}}
+#goalsDialog.showcase[data-topic=space] .figstage.in-studio{--art-size:98.1;--key-color:#009cff}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=space] .figstage.in-studio{--art-size:97.1}}
+
+#goalsDialog.showcase[data-topic=nature] .figstage.in-studio{--art-size:96.4;--key-color:#29d757}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=nature] .figstage.in-studio{--art-size:95.4}}
+#goalsDialog.showcase[data-topic=nature] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.75cqh}
+#goalsDialog.showcase[data-topic=sport] .figstage.in-studio{--art-size:97.2;--key-color:#ff3549}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=sport] .figstage.in-studio{--art-size:96.2}}
+#goalsDialog.showcase[data-topic=sport] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.35cqh}
+#goalsDialog.showcase[data-topic=food] .figstage.in-studio{--art-size:91.8;--key-color:#ff9e00}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=food] .figstage.in-studio{--art-size:90.8}}
+#goalsDialog.showcase[data-topic=food] .figstage.in-studio :is(img.figure,.deckLight,.case-lit){margin-left:0.4cqh}
+#goalsDialog.showcase[data-topic=art] .figstage.in-studio{--art-size:93.6;--key-color:#ff469f}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=art] .figstage.in-studio{--art-size:92.6}}
+#goalsDialog.showcase[data-topic=humor] .figstage.in-studio{--art-size:96.1;--key-color:#ff8a28}
+@media(max-height:740px){#goalsDialog.showcase[data-topic=humor] .figstage.in-studio{--art-size:95.1}}
+
+/* Для этих тем силуэт до готовности холста берётся из прозрачного оригинала. */
+.gallery .tile.locked:is([data-id=all],[data-id=internet]) .toy img,
+#goalsDialog:is([data-topic=all],[data-topic=internet]) img.shade{filter:brightness(0)}
+
+/* Положение по оси витрины. При автоматическом центрировании грид делил сдвиг пополам. */
+#goalsDialog.showcase .figstage.in-studio :is(img.figure,.deckLight,.case-lit){
+    left:50%;right:auto;transform:translateX(-50%);
+}
+
+/* Клавиатурный фокус помещается внутри маски прокрутки. */
+#goalsDialog.showcase:focus{outline:none}
+#goalsDialog.showcase .flight-goals-scroll:focus-visible{
+    outline:2px solid var(--tone);outline-offset:-3px;border-radius:12px;
+}

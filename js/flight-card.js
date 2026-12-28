@@ -109,11 +109,12 @@ const FlightCard=(()=>{
         const paid=ok&&!ev.sample&&!s.practice;
         const title=ok?'Верно!':timeout?'Время вышло':'Неверно';
         const mark=ok?'circle-check':timeout?'clock':'circle-xmark';
+        const solution=ok?'':`<span class="fq-solution" hidden>${timeout?'Ответ':'Верный ответ'} — ${QZ_LABELS[ev.order.indexOf(q.correct)]}</span>`;
         const award=(type,value,symbol,label)=>value>0?
             `<div class="fq-win-amount ${type}" role="img" aria-label="${label} +${value}"><b>+${value}</b>${icon(symbol)}</div>`:'';
         const pay=paid?award('gold',coins,'coins','Монеты')+award('xp',xp,'graduation-cap','Опыт'):'';
         return `<div class="fq-feedback ${ok?'correct':timeout?'late':'wrong'}" role="status">
-            <div class="fq-result">${icon(mark)} ${title}${pay?'<div class="fq-pay">'+pay+'</div>':''}</div>
+            <div class="fq-result">${icon(mark)} ${title}${solution}${pay?'<div class="fq-pay">'+pay+'</div>':''}</div>
             ${paid&&bonus?'<small>В том числе +'+bonus+' за Блиц без ошибок</small>':''}
             <p>${txt(q.why||'Верный ответ — '+q.options[q.correct])}</p></div>`;
     }
@@ -143,26 +144,26 @@ const FlightCard=(()=>{
         const t=qzTheme(selectedTopic()),result=ev.result,answer=!!result,lv=qzLevel(ev.actual||q.lvl);
         const heading=ev.blitz?'Блиц · '+ev.blitz+' из '+s.blitz.size:
             ev.sky===1||ev.sky===2?'Подъём '+ev.sky+' из 2':'Тур '+ev.tour+' из '+ROUND_GOAL;
-        const budget=ev.blitz?Math.max(0,s.blitz.size-s.blitz.target-(s.blitzAsked-s.blitzRight)):0;
         let blurb='';
         if(ev.blitz){
             const need=s.blitz.target-s.blitzRight;
-            const missed=need>s.blitz.size-s.blitzAsked;
+            const left=SkyFlight.blitzLeft(s);
             let info;
             if(need<=0)info='Условие Блица выполнено';
-            else if(missed)info=ev.sample?'Урок засчитан и с ошибкой':s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
-            else if(!budget)info=need===1?'Нужен ещё 1 верный ответ':'Дальше без ошибок · '+need+' из '+need;
+            else if(need>left)info=ev.sample?'Урок засчитан и с ошибкой':s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
+            else if(need===left)info=need===1?'Нужен ещё 1 верный ответ':'Дальше без ошибок · '+need+' из '+need;
             else info='Нужно '+s.blitz.target+' из '+s.blitz.size+' · можно ошибиться';
             blurb='<div class="fq-target">'+icon('star')+'<span>'+txt(info)+'</span></div>';
-            if(missed&&!ev.sample&&!s.practice){
+            if(left>0&&need>s.blitz.size-s.blitzAsked&&!ev.sample&&!s.practice){
                 blurb='<div class="fq-missed">'+blurb+'<p>'+txt('Получай монеты и опыт за верные ответы.')+'</p></div>';
             }
         }
         const key=(i,small=false)=>{
             const letter=ev.order[i],text=q.options[letter];
-            const state=answer?(letter===q.correct?' hit':!result.ok&&letter===result.chosen?' miss':' quiet'):'';
+            const state=answer?(letter===q.correct?' hit':!result.ok&&!result.timeout&&letter===result.chosen?' miss':' quiet'):'';
+            const note=state===' hit'?' — верный ответ':state===' miss'?' — твой ответ, неверно':'';
             const badge=state===' hit'?icon('check'):state===' miss'?icon('xmark'):QZ_LABELS[i];
-            return `<button class="${small?'fq-key':'fq-option'}${state}" data-pick="${i}" style="--key:${palette[i]}" aria-label="${QZ_LABELS[i]}. ${qzEscape(text)}" disabled><b>${badge}</b>${small?'':'<span>'+choice(text)+'</span>'}</button>`;
+            return `<button class="${small?'fq-key':'fq-option'}${state}" data-pick="${i}" style="--key:${palette[i]}" aria-label="${QZ_LABELS[i]}. ${qzEscape(text)}${note}" disabled><b>${badge}</b>${small?'':'<span>'+choice(text)+'</span>'}</button>`;
         };
         const four=small=>[0,1,2,3].map(i=>key(i,small)).join('');
         const next=ev.sample&&ev.blitz?'Завершить урок':ev.sky?'Продолжить полёт':ev.blitz?(ev.blitz>=s.blitz.size?'Итоги':'Дальше'):s.finishing?'К Блицу':'Продолжить полёт';
@@ -194,8 +195,9 @@ const FlightCard=(()=>{
     function fitOptions(){
         const grid=at('.fq-options');
         if(!grid||el.hidden)return;
+        const scroll=at('.fq-scroll'),solution=at('.fq-solution');
+        const atEnd=solution&&scroll.scrollHeight-scroll.clientHeight-scroll.scrollTop<=1;
         panel.classList.remove('trim','short','narrow');
-        const scroll=at('.fq-scroll');
         const overflow=()=>scroll.scrollHeight-scroll.clientHeight>1;
         grid.classList.remove('wide');
         for(const label of grid.querySelectorAll('span')){
@@ -206,75 +208,48 @@ const FlightCard=(()=>{
         if(overflow())panel.classList.add('trim');
         if(overflow())panel.classList.add('short');
         fitPhotoSize();
+        // Разбор прижат к низу. Если вместе с ним верный вариант уже не виден,
+        // напомним его букву в порядке игрока. Ручная прокрутка остаётся свободной.
+        if(solution){
+            const [mark,text]=at('.fq-option.hit').children;
+            const top=Math.min(mark.getBoundingClientRect().top,text.getBoundingClientRect().top);
+            const bottom=at('.fq-feedback').getBoundingClientRect().bottom;
+            const fits=bottom-top<=scroll.getBoundingClientRect().height+.5;
+            const reveal=solution.hidden&&!fits;
+            solution.hidden=fits;
+            if(atEnd||reveal)scroll.scrollTop=scroll.scrollHeight;
+        }
     }
     new ResizeObserver(fitOptions).observe(el);
-    // Как у приза рулетки, свет остаётся на пройденном пути. Частицы имеют
-    // свои часы, а не едут на углах окна. Весь шлейф под непрозрачной карточкой.
-    // Кромка окна и огоньки в её следе движутся по одной дуге.
-    function releaseY(t,travel){
-        const f=Math.max(0,(t-.14)/.86);
-        return 8*Math.sin(Math.min(t/.34,1)*Math.PI)**2-travel*f*f*(2.2-1.2*f);
-    }
-    function stream(leaving,ms,travel){
+    // Одна звезда из ночного неба. След и окно проходят одну точку
+    // в момент передачи света. Во время чтения эффект полностью снят.
+    function questionFlight(leaving,ms,height,focus,centers){
         const layer=document.createElement('span');
-        layer.className='fq-stream';layer.setAttribute('aria-hidden','true');
-        const w=el.clientWidth,h=el.clientHeight,pw=panel.offsetWidth,ph=panel.offsetHeight;
-        const top=(h-ph)/2,bottom=h-top,left=(w-pw)/2;
-        const box=el.getBoundingClientRect(),rim=document.querySelector('#flightTopic .topic-ring').getBoundingClientRect();
-        const rx=(rim.left+rim.width/2-box.left)*w/box.width,ry=(rim.top+rim.height/2-box.top)*h/box.height;
-        const ink=el.style.getPropertyValue('--clock-ink'),stamp=SkyArt.token(ink);
-        const low=gfxQuality==='low';
-        function drop(x,y,size,dx,dy,at,life,spin,spark=false){
-            const bit=document.createElement(spark?'i':'b');
-            bit.style.cssText='left:'+x+'px;top:'+y+'px;font-size:'+size+'px';
-            if(!spark){
-                const gem=document.createElement('canvas');
-                gem.width=gem.height=Math.ceil(size*5);
-                gem.getContext('2d').drawImage(stamp,0,0,gem.width,gem.height);
-                bit.appendChild(gem);
-            }
-            layer.appendChild(bit);
-            const pose=(f,r,scale,stretch)=>'translate3d('+(dx*f+spin*.48*Math.sin(f*Math.PI))+'px,'+dy*f+
-                'px,0) rotate('+r+'deg) scale('+scale+','+scale*stretch+')';
-            const finish=leaving ? .54 : .38;
-            bit.animate([
-                {transform:pose(0,-spin,.32,1.56),opacity:0},
-                {transform:pose(.14,-spin*.36,.96,1.12),opacity:1,offset:.17},
-                {transform:pose(.67,spin*.46,1,1),opacity:.98,offset:.71},
-                {transform:pose(1,spin,finish,.97),opacity:0}
-            ],{duration:ms*life,delay:ms*at,fill:'both',easing:leaving?'ease-in-out':'cubic-bezier(.2,.3,.38,1)'});
+        layer.className='fq-comet';layer.setAttribute('aria-hidden','true');
+        const flash=layer.appendChild(document.createElement('i'));
+        const mark=layer.appendChild(document.createElement('canvas'));
+        mark.width=mark.height=192;
+        mark.getContext('2d').drawImage(SkyArt.token(el.style.getPropertyValue('--clock-ink')),0,0);
+        const width=el.clientWidth;
+        const diameter=Math.min(width-14,420);
+        flash.style.width=diameter+'px';
+        flash.style.height=Math.min(diameter*1.35,height*.55)+'px';
+        el.appendChild(layer);
+        const pulse=[],glyph=[];
+        const clamp=f=>Math.max(0,Math.min(1,f));
+        for(const {t,y} of centers){
+            const f=leaving?Math.max(0,(t-.6)/.4):Math.max(0,1-t/.22);
+            const shift=leaving?-(height*.5+focus+85)*f**1.45:(height*.5-focus+42)*f**1.45;
+            const peak=(t-(leaving ? .435 : .347))/.119;
+            const energy=Math.exp(-peak*peak);
+            const scale=.32+.68*energy;
+            const opacity=leaving?clamp(Math.min((t-.36)/.12,(1-t)*6)):clamp(Math.min(t*13,(.435-t)/.125));
+            const z=.5+.4*Math.exp(-(((t-(leaving ? .55 : .245))/.135)**2));
+            pulse.push({transform:'translate3d(0,'+y+'px,0) scale('+scale+')',opacity:energy});
+            glyph.push({transform:'translate3d(0,'+(y+shift)+'px,0) scale('+z+')',opacity});
         }
-        // Передний край подхватывает россыпь от заполненного кольца.
-        if(!leaving){
-            const lead=[[.08,24,106],[.30,17,142],[.51,28,119],[.77,20,155],[.93,24,97]];
-            for(const [i,[part,size,rise]] of lead.entries()){
-                const x=left+part*pw,y=Math.max(15,top-rise);
-                const x0=rx+(x-rx)*.19;
-                drop(x0,ry,size,x-x0,y-ry,i*.012,.57,i%2?17:-14);
-                if(!low)drop(x0,ry+8,9,x-x0+13,y-ry+39,i*.012+.025,.51,16,true);
-            }
-        }
-        // Несколько волн разного размера догоняют нижнюю кромку. При отрыве
-        // верхние успевают погаснуть, пока нижние только начинают подниматься.
-        const n=low?7:leaving?21:15;
-        for(let i=0;i<n;i++){
-            const phase=i/n,u=.06+.88*((.49+i*.381966)%1);
-            const x=left+pw*u,dx=Math.sin(9*i+3)*17+(w*.5-x)*.12;
-            const size=[28,17,22,12,16,24,13][i%7],spin=i%2?18:-16;
-            if(leaving){
-                const t=.14+.77*phase;
-                const y=bottom+4+releaseY(t,travel);
-                // Капля сначала отстаёт от ускоряющейся кромки, затем догоняет её.
-                drop(x,y+5,size,dx,-(69+134*phase),.86*t,.54-.33*phase,spin);
-                if(!low)drop(x+15,y+9,6+(i%3)*2,dx*.83,-(47+105*phase),.86*t+.024,.42-.24*phase,-spin,true);
-            }else{
-                const gap=h-bottom;
-                const y=h+size*.7;
-                drop(x,y,size,dx,-gap-size*1.52,.23+.34*phase,.43-.09*phase,spin);
-                if(!low&&i%2===0)drop(x+18,y-12,9,dx,-gap-14,.32+.33*phase,.31,spin,true);
-            }
-        }
-        panel.before(layer);
+        flash.animate(pulse,{duration:ms,fill:'both'});
+        mark.animate(glyph,{duration:ms,fill:'both'});
         return layer;
     }
     function stopMotion(){
@@ -283,44 +258,30 @@ const FlightCard=(()=>{
         for(const a of motion.animations)a.cancel();
         motion.rim.remove();motion.layer.remove();motion=null;
     }
-    // Та же кривая и мягкая посадка, что у приза рулетки. Высота карточки
-    // определяет путь, шрифт и фото остаются в натуральном размере.
     function slide(leaving){
         stopMotion();
         if(goalMotion.matches||!panel.animate||document.hidden)return 0;
-        const ms=leaving?788:894,travel=Math.ceil((el.clientHeight+panel.offsetHeight)*.5)+50;
-        const edges=[],k=SkyFlight.current();
-        const side=(k?.opened||0)%2?-1:1;
-        const w=panel.offsetWidth,h=panel.offsetHeight;
-        function key(t,x,y,angle,scale){
-            // Даже у высокой фотографии сохраняем запас до бокового края.
-            const extent=w+h*Math.abs(Math.sin(angle*Math.PI/180));
-            const z=Math.min(scale,(w+16-2*Math.abs(x))/extent);
-            edges.push({offset:t,transform:'translate3d('+x+'px,'+y+'px,0) rotate('+angle+'deg) scale('+z+')'});
+        const ms=leaving?788:894,height=el.clientHeight;
+        const focus=height*(leaving?-.22:.235);
+        const edges=[],centers=[];
+        const smooth=f=>f*f*(3-2*f);
+        const clamp=f=>Math.max(0,Math.min(1,f));
+        // Карточка раскрывается из света по направлению полёта.
+        // Отдельная кривая выхода сохраняет читаемость до начала разгона.
+        for(let i=0;i<=60;i++){
+            const t=i/60;
+            const f=leaving?clamp((t-.09)/.51):clamp((t-.19)/.66);
+            const k=leaving?f*f:((1-f)**3)*(1+1.55*f);
+            const settle=leaving?0:Math.sin(Math.PI*clamp((t-.34)/.66))**2;
+            const y=focus*k-9*settle;
+            centers.push({t,y});
+            const scale=1-.74*k;
+            const tilt=(leaving?1:-1)*k*27;
+            const opacity=leaving?1-smooth(clamp((t-.395)/.135)):smooth(clamp((t-.27)/.155));
+            edges.push({transform:'translate3d(0,'+y+'px,0) perspective(1350px) rotateX('+tilt+
+                'deg) scale('+scale+')',opacity});
         }
-        if(leaving){
-            // Короткое приседание и разгон вверх, как у приза рулетки.
-            for(let i=0;i<=42;i++){
-                const t=i/42,f=Math.max(0,(t-.14)/.86);
-                const wind=Math.sin(f*Math.PI*.5)**2;
-                const crouch=Math.sin(Math.min(1,t/.34)*Math.PI)**2;
-                const turn=side*(.42*crouch-2.84*wind);
-                key(t*.86,-side*5*wind,releaseY(t,travel),turn,1-.085*wind-.009*crouch);
-            }
-            edges.push({transform:edges[edges.length-1].transform,offset:1});
-        }else{
-            // Дуга меняет сторону у следующего вопроса. Время чтения
-            // начинается только после полной остановки на исходной сетке.
-            for(let i=0;i<=36;i++){
-                const f=i/36,r=1-f;
-                key(f*.76,-side*7*r*r,(travel+7)*r*r*(1+1.86*f)-7,
-                    side*(2.78*r-.28*f),1.005-.105*r**1.4);
-            }
-            key(.84,0,-4,-side*.12,1.003);
-            key(.93,0,-.4,0,1.0003);
-            key(1,0,0,0,1);
-        }
-        const layer=stream(leaving,ms,travel);
+        const layer=questionFlight(leaving,ms,height,focus,centers);
         if(!leaving)SkyArt.sound('card');
         const ride=panel.animate(edges,{duration:ms,fill:'both'});
         // Свет движется строго по ободку, не высветляя ни фото, ни ответы.
@@ -328,26 +289,22 @@ const FlightCard=(()=>{
         rim.className='fq-rim';rim.setAttribute('aria-hidden','true');
         const beam=rim.appendChild(document.createElement('i'));
         panel.append(rim);
-        const dir=leaving?-side:side;
+        const reveal=Array.from(panel.children).filter(node=>node!==rim).map(node=>
+            node.animate([{opacity:0},{opacity:1}],{
+                delay:ms*(leaving ? .32 : .347),duration:ms*.13,
+                direction:leaving?'reverse':'normal',fill:'both',easing:'ease-in-out'
+            }));
         const shine=beam.animate([
-            {transform:'translateX('+(-71*dir)+'%)',opacity:0},
-            {opacity:1,offset:.21},
-            {opacity:.93,offset:.73},
-            {transform:'translateX('+(71*dir)+'%)',opacity:0}
-        ],{delay:ms*(leaving ? .015 : .19),duration:ms*(leaving ? .57 : .77),fill:'both',easing:'ease-in-out'});
-        const c=el.style.getPropertyValue('--clock-ink');
-        const shadeAt=a=>'0 12px 40px #09021177,0 0 23px '+c+a+',0 0 5px '+c+a;
-        const glow=panel.animate([
-            {boxShadow:shadeAt('00')},
-            {boxShadow:shadeAt('8f'),offset:leaving ? .51 : .43},
-            {boxShadow:shadeAt('00')}
-        ],{duration:ms*(leaving ? .8 : 1),fill:'both',easing:'ease-in-out'});
+            {transform:'translateX(-70%)',opacity:0},
+            {opacity:1,offset:.36},
+            {transform:'translateX(70%)',opacity:0}
+        ],{delay:ms*(leaving ? .01:.33),duration:ms*(leaving ? .45:.61),fill:'both',easing:'ease-in-out'});
         // Проявляем только задник. Сквозь текст движущегося вопроса
         // не должны проступать цифры нижней панели и всплывающие бонусы.
         const shade=getComputedStyle(el).backgroundColor,blur=getComputedStyle(image).opacity;
         const tint={duration:leaving?200:245,delay:leaving?ms-200:0,
             direction:leaving?'reverse':'normal',easing:'ease-out',fill:'both'};
-        motion={layer,rim,animations:[ride,shine,glow,
+        motion={layer,rim,animations:[ride,shine,...reveal,
             el.animate([{backgroundColor:'transparent'},{backgroundColor:shade}],tint),
             image.animate([{opacity:0},{opacity:blur}],tint)]};
         if(!leaving)ride.onfinish=()=>{if(motion?.layer===layer)stopMotion()};

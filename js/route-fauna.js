@@ -311,14 +311,15 @@ const routeFauna = (() => {
             shieldBump(Math.atan2(sy,sx),.9);
             medals.combo(2);
             cue('bump');Haptics.flap();b.l.miss=1;toss=null;
+            pfAwards.event('stone');
             return;
         }
         if(distance<owl.radius+(b.l.grumpy?4:9)){
             if(covered){b.l.miss=1;toss=null;return;}
             b.l.success=1;
+            toss=null; // Снимок при получении награды уже не должен содержать летящий банан.
             if(b.l.grumpy)stoneHit();
             else catchMeal('pizza',b.x,b.y);
-            toss=null;
         }else if(u>1.85 || b.x< -20 || b.y>height+24){if(b.l.grumpy&&!covered)FlightRing.add('dodge',1.5,b);b.l.miss=1;toss=null;}
     }
     // У сидящей птицы трель синхронизирована с раскрытием клюва.
