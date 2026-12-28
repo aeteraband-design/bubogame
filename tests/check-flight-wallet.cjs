@@ -75,6 +75,7 @@ module.exports=async function checkFlightWallet(page){
                 if(burst)step();
             };
             credit(4,false);
+            check(document.querySelector('.sky-earned span').textContent==='+4\u00a0монеты','Не видна сумма подбора');
             await Promise.resolve();
             check(coinsGet()===10000&&total()===96&&collected.points.coins===200&&state.sky.pickedCoins===100,'Зачисление до вылета');
             step();

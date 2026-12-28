@@ -161,6 +161,7 @@ window.FlightWallet=(()=>{
     function collect(item,amount){
         const k=sky();
         if(!item.sky||!k)return false;
+        SkyPanel.pickup(k,amount);
         if(visible(k)&&icon.animate&&icon.getClientRects().length){
             pending.set(item,{amount,flying:false});
         }
@@ -173,8 +174,17 @@ window.FlightWallet=(()=>{
         if(!visible(k)||!icon.getClientRects().length){stop();return}
         entry.flying=true;
         const duration=k.phase==='unlock'?Math.max(100,Math.min(460,((k.arcTime??.46)-k.t)*1000-45)):460;
+        flyCoin(x,y,skyTotal(true),duration,()=>{
+            pending.delete(item);
+            if(!Array.from(pending.values()).some(p=>p.flying))clearShift();
+            if(!visible(k)||sky()!==k){stop();return false}
+            SkyFlight.hud(k);
+            return true;
+        });
+    }
+    function flyCoin(x,y,total,duration,credit){
         const z=viewScale*WORLD_K,cx=x*z,cy=y*z;
-        const host=container.getBoundingClientRect(),to=target(skyTotal(true),duration);
+        const host=container.getBoundingClientRect(),to=target(total,duration);
         const dx=to.left+to.width/2-host.left-cx,dy=to.top+to.height/2-host.top-cy;
         const path=(t,scale)=>'translate('+((dx+110)*t-110*t*t)+'px,'+((dy-200)*t+200*t*t)+'px) scale('+scale+')';
         const frames=Array.from({length:36},(_,i)=>{
@@ -188,10 +198,7 @@ window.FlightWallet=(()=>{
                 {duration,delay:13*j,fill:'both'},()=>remove(dot));
         }
         animate(coin,frames,{duration,fill:'both'},()=>{
-            pending.delete(item);
-            if(!Array.from(pending.values()).some(p=>p.flying))clearShift();
-            if(!visible(k)||sky()!==k){stop();return}
-            SkyFlight.hud(k);
+            if(!credit())return;
             animate(coin,[{transform:path(1,.69),opacity:1},{transform:path(1,.24),opacity:0}],
                 {duration:130,fill:'forwards'},()=>remove(coin));
             light();
@@ -200,5 +207,5 @@ window.FlightWallet=(()=>{
     document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
     window.addEventListener('pagehide',clear);
     goalMotion.addEventListener('change',clear);
-    return {sync,changed,collect,launch,hold,clear,skyTotal,deposited};
+    return {sync,changed,collect,launch,flyCoin,hold,clear,skyTotal,deposited};
 })();

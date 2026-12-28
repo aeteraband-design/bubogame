@@ -481,6 +481,11 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 it.cubeLight=Math.min(22,(it.cubeLight||0)+dtMult);
             }
         }
+        if(it.type==='shield'&&!it.shieldSeen&&!tutorialSession&&!it.sky&&it.x<=width-it.radius){
+            it.shieldSeen=true;
+            const s=collected.quiz;
+            if(s&&s.routeShieldAt==null)s.greenShieldsSeen=Math.min(3,(s.greenShieldsSeen||0)+1);
+        }
         if(it.type==='badShield'){
             // За краем экрана встреча ещё не состоялась. Пауза сохранит сам значок.
             if(!tutorialSession&&!it.sky&&it.x<=width-it.radius)collected.quiz.routeShieldAt??=collected.quiz.seconds;
@@ -503,7 +508,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             it.isCollecting = true;
             it.shrinkStep = 0;
             it.scale = 1.0;
-            if(!it.findTopic)Haptics.collectTheme();
+            if(!it.findTopic&&!it.type.startsWith('relic'))Haptics.collectTheme();
 
             if (tutorialSession && it.type === 'tutorialFinish') {
                 AudioFX.playCollect(false);

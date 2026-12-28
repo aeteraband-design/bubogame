@@ -3,6 +3,20 @@ const SkyPanel=(()=>{
     const id=name=>document.getElementById(name);
     const hud=id('bottomHud'),road=id('flightTopic'),panel=id('skyPanel');
     const coins=id('skyCoins'),heading=id('skyHeading'),results=id('skyResults'),ring=id('skyScore');
+    const caption=panel.querySelector('.sky-earned span'),normalCaption=caption.textContent;
+    let gain=0,gainAt=-Infinity;
+    function resetGain(){
+        gain=0;gainAt=-Infinity;
+        caption.style.removeProperty('color');
+        caption.textContent=flight?.lessonAnswers?'В уроке':normalCaption;
+    }
+    function pickup(k,amount){
+        if(!k||k!==flight||amount<=0)return;
+        gain=(k.clock-gainAt<=.8?gain:0)+amount;
+        gainAt=k.clock;
+        caption.style.color='#ffdc81';
+        caption.textContent='+'+gain+' '+ruPlural(gain,['монета','монеты','монет']);
+    }
     const canvas=ring.querySelector('canvas'),g=canvas.getContext('2d');
     const still=()=>goalMotion.matches||window.__quiet019;
     let phase='',view='',previous=-1,lastCoins=-1,display=0,target=0,stamp=0,hit=-1;
@@ -47,7 +61,8 @@ const SkyPanel=(()=>{
         dirty=true;
     }
     function stage(k){
-        if(flight!==k){hide();flight=k}
+        if(flight!==k){hide();flight=k;resetGain()}
+        if(gain&&(k.phase==='question'||k.clock-gainAt>1.3))resetGain();
         const next=k.phase;
         // На третьем подъёме дождаться окончания заставки Блица.
         if(phase===next){
@@ -164,7 +179,7 @@ const SkyPanel=(()=>{
         const f=display,pulse=quiet?0:Math.exp(-(((t-hit)/.115)**2));
         g.setTransform(2,0,0,2,274,152);
         g.clearRect(-137,-76,274,152);
-        g.save();g.scale(1.48,1);
+        g.save();g.scale(1.45,.79);
         g.globalAlpha=.18+f*.42+smooth(.58,1,f)*(.18+.09*cos(t*9))+.16*pulse;
         const size=64+29*f,glow=g.createRadialGradient(0,0,0,0,0,size);
         glow.addColorStop(0,color+'b9');glow.addColorStop(.5,color+'52');glow.addColorStop(1,color+'00');
@@ -205,5 +220,5 @@ const SkyPanel=(()=>{
         text(label,11.2,'830 11.5px Onest','#fff');
         g.restore();
     }
-    return {update,stage,hide,center};
+    return {update,stage,hide,center,pickup};
 })();

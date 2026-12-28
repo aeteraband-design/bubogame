@@ -458,6 +458,7 @@ function flyCrystalShards(x,y) {
             if(!arrived)triggerBadgeAnimation('relic');
             const at=Math.max(ms,nextTone);
             AudioFX.playCrystalChime(arrived,(at-ms)/1000);
+            Haptics.vibrate(4+arrived);
             nextTone=at+18;
             arrived++;
         }
@@ -1159,19 +1160,20 @@ function rarePipeStep(pipe,prev,vb) {
     pipe.stepRest=9;
     delete pipe.cityStep;
 }
-// Один красный щит на маршрут. Позиция зависит от зерна пары без расхода
-// бросков предметов и кубика. Ближе к концу шанс выше, диапазон 18…79 из 100.
-function routeShieldDue(){
+// Считаем только щиты на маршруте. Кубик и предметы в небе идут отдельно.
+function routeShieldOpen(){
     const s=collected.quiz;
-    if(!s||s.routeShieldAt!=null||s.sky||s.complete||s.finishing||FLIGHT_GOAL!==100||
-        collected.question<18||collected.question>=FLIGHT_GOAL)return false;
-    const target=18+Math.floor(62*Math.sqrt(FlightDice.next(s.origin^0x9e3779b9)/4294967296));
-    if(collected.question<target||items.some(it=>it.type==='badShield'))return false;
+    return !tutorialSession&&FLIGHT_GOAL===100&&collected.question<FLIGHT_GOAL&&s&&
+        s.routeShieldAt==null&&!s.sky&&!s.complete&&!s.finishing&&!items.some(it=>it.type==='badShield');
+}
+function routeShieldDue(){
+    // Если за полёт не вышло четырёх щитов, оставляем запас на подлёт.
+    if(collected.question<85||!routeShieldOpen())return false;
+    if(collected.question>=94)return true;
+    const s=collected.quiz;
     const recent=pickupHistory.recent;
     if(recent.length>=7&&recent.slice(0,7).every(Boolean))return false;
-    // В конце оставляем запас на подлёт, даже если на сове ещё обычная защита.
-    if(collected.question>=94)return true;
-    return canStartBadShield()&&stamina>=(collected.question>=85?24:40)&&!crystalPending&&
+    return canStartBadShield()&&stamina>=24&&!crystalPending&&
         !recent.slice(0,4).includes('shield')&&lastSpawnedItemType!=='secret'&&pickupAllowed('badShield')&&
         (s.lastBadShield==null||s.seconds-s.lastBadShield>=20);
 }
@@ -1234,7 +1236,7 @@ function spawnPipe(startX) {
     const redDue=!options&&routeShieldDue();
     // Если свободное место долго не нашлось, добавляем отдельный проём.
     // Очередь помощи и обязательных предметов продолжится со следующей трубы.
-    if(redDue&&collected.question>=85){
+    if(redDue){
         flightGaps.next(true);
         spawnPipeItem(pipe,'badShield');
         routeGates.populate(pipe,true);
@@ -1281,7 +1283,6 @@ function spawnPipe(startX) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
     if (!tutorialSession) {
-        if(redDue&&empty&&!pipe.pickup)spawnPipeItem(pipe,'badShield');
         if(startX===undefined&&empty&&!pipe.pickup)rarePipeStep(pipe,pipes.at(-2),vb);
         routeGates.populate(pipe, empty);
         if (!empty) encounters.prepare(pipe);
@@ -1385,7 +1386,7 @@ function recordPickup(type,item) {
     if (type === 'compress') lastCompressSpawnTime = frame;
     if (type === 'speedup') lastSpeedSpawnTime = frame;
     if (type === 'slowmo') lastSlowSpawnTime = frame;
-    if (type === 'shield') lastShieldSpawnTime = frame;
+    if (type === 'shield'||type==='badShield') lastShieldSpawnTime = frame;
     if (type && type === crystalPending) crystalPending = false;
 }
 
@@ -1535,6 +1536,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if (PIPE_HAZARDS.includes(itemType) && !cityPipesActive()) return;
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     const tokenRadius = 26;
+    if(itemType==='shield'&&collected.quiz?.greenShieldsSeen>=3&&routeShieldOpen())itemType='badShield';
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
@@ -1614,7 +1616,7 @@ function handleTap(e) {
     }
 
     if (waitingFirstTap) {
-        setFlightButton(!tutorialSession);
+        setFlightButton(true);
         waitingFirstTap = false;
         gameActive = true;
         window.FlightWallet?.sync();

@@ -43,7 +43,8 @@
 .fq-timer b{width:36px;height:36px;border-radius:50%;background:#1d0d34;font-variant-numeric:tabular-nums}
 .fq-outcome{color:var(--status);background:color-mix(in srgb,var(--status) 15%,#16072b);font-size:21px}
 .fq-target{font-size:13px;font-weight:800;justify-content:center;color:#ffdc81}
-.fq-target>span{font:inherit;translate:0 -1px}
+.fq-target>span{font:inherit}
+.fq-target>.fa-star,.fq-target>.fa-star+span{translate:0 -.5px}
 .fq-target>.fa-check,.fq-target>.fa-check+span{translate:0 -.5px}
 .fq-missed{flex:none;text-align:center}
 .fq-missed p{margin:4px 0 0;font:650 13px/1.32 Onest,sans-serif;color:#efe9ff;text-wrap-style:pretty}

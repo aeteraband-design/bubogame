@@ -56,6 +56,9 @@ module.exports = async function checkLessonInput(page) {
     await page.touchscreen.tap(x,y);
     await check('Касание над плашкой, один взмах на старте', false, 1);
     await frame.tap('#homeBtn');
+    await frame.waitForSelector('#skyContinue:visible');
+    assert(await frame.evaluate(()=>tutorialSession.lesson.paused));
+    await frame.tap('#homeBtn');
     await page.waitForSelector('#tutorialFrame', {state:'detached'});
     await page.waitForSelector('#menuTutorialBtn:visible');
     assert.equal(await page.evaluate(() => pfTutorialStep(pfGet())), 'gate');

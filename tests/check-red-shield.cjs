@@ -54,6 +54,21 @@ module.exports=async function checkRedShield(){
         dtMult=1;center();lives=2;stamina=60;invulnerableTime=0;
         const s=FlightRing.state();
         const q0=collected.question;
+        collected.question=40;
+        check(!routeShieldDue(),'Резервный щит слишком рано');
+        for(let i=1;i<=4;i++){
+            const pipe={x:width+90,width:74,top:height*.25,gap:180};
+            spawnPipeItem(pipe,'shield');
+            const it=pipe.pickup;
+            check(it.type===(i===4?'badShield':'shield'),'Порядок щитов '+i);
+            if(i<4){
+                it.x=width-45;
+                updateFlightItems(0,0);updateFlightItems(0,0);
+                check(s.greenShieldsSeen===i,'Считаем только видимые, один раз');
+            }
+            items.length=0;
+        }
+        delete s.greenShieldsSeen;
         collected.question=85;
         resetPickupHistory();
         stamina=10;

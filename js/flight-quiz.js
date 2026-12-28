@@ -260,7 +260,7 @@ window.FlightQuiz=(()=>{
         card.message('Полёт на паузе','Вернёшься на то же место после короткого отсчёта.','fly','К полёту');
     }
     // На 0:00 сразу переходим к следующей заработанной карточке или полёту за флагом.
-    const noMoreFlight=()=>!sample&&state().sky?.leg===3&&SkyFlight.collectionEnded(state());
+    const noMoreFlight=()=>sample?!!event()?.blitz:state().sky?.leg===3&&SkyFlight.collectionEnded(state());
     function resume(){
         if(sample&&countAt)return;
         const s=state();s.returning=true;if(!sample)bank.save();
@@ -307,7 +307,7 @@ window.FlightQuiz=(()=>{
         const s=state(),ev=event();
         if(!ev?.result)return;
         if(sample){
-            if(ev.blitz)finishExample();else resume();
+            resume();
             return;
         }
         if(ev.forced)s.guard=true;

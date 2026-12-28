@@ -343,6 +343,7 @@ function collectFlightExtra(it) {
         return;
     }
     if(GemBook.full())prepareGoalFigures();
+    Haptics.vibrate(20);
     AudioFX.playCrystalChime();
     showRelicCue(it.type,relicCount(collected));
     syncFlightGoals();updateCollectionHUD();

@@ -273,7 +273,7 @@ function startLesson() {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
         // Сохраняем ключ шага для продолжения начатого урока.
         music: { itemType:'question', intro:'Лови шапочку! Значки темы открывают путь в небо.', retry:'Лови следующую шапочку!' },
-        drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
+        drink: { itemType:'drink', intro:'Поймай коктейль, чтобы восстановить силы. Перо вверху показывает, сколько сил осталось.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт до 0,5 жизни!', retry:'Лови следующий бургер!' },
         overeat: { itemType:'hotdog', intro:`Переедание с ${portions.food}‑й порции. В уроке — с этого хот-дога. Стану тяжелее и быстрее устану.`, retry:'Лови следующий хот-дог!', timer:()=>overeatTime },
@@ -283,7 +283,7 @@ function startLesson() {
     };
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
-    const lateDialogueGap = 156;
+    const lateDialogueGap = 105;
     const narrowIntro = 'К финишу проходы сужаются. Пролети три подряд без касаний. Поток из трубы поднимет нас в небо!';
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
@@ -351,7 +351,7 @@ function startLesson() {
         if (!scale || !overlay.classList.contains('speaking')) return;
         const x = (owl.x + 5) * scale, y = owl.y * scale;
         const item = pickupPipe()?.tutorialItem;
-        const head = y - 25 * scale;
+        const head = y - (skyDemo ? 36 : 29) * scale;
         const hudBottom = document.getElementById('topHud').getBoundingClientRect().bottom - area.top;
         const footerTop = (container.classList.contains('lesson-ring')?collection:controls).getBoundingClientRect().top - area.top;
         function fit(rightEdge) {
@@ -403,6 +403,7 @@ function startLesson() {
         }
         currentNotice = { acknowledge };
         mode = 'talk';
+        setFlightButton(false);
         launch.classList.add('hidden');
         overlay.classList.add('speaking');
         bubbleText.textContent = formatted;
@@ -429,6 +430,7 @@ function startLesson() {
 
     function advance() {
         if (mode !== 'talk' || document.hidden) return;
+        setFlightButton(true);
         if (!started) {
             started = true;
             tutorialSession.checkpoint(step);
@@ -446,6 +448,7 @@ function startLesson() {
     }
 
     function freeze() {
+        if(skyDemo){skyDemo.paid=skyDemo.coins;pauseLesson();return}
         if (mode !== 'flying') return;
         const note = braking;
         braking = null;
@@ -493,18 +496,52 @@ function startLesson() {
             options:{A:'За перья',B:'За очки',C:'За сердца',D:'За монеты'},correct:'B',
             why:'Каждые '+pfFmt(MapKeys.price)+' очков полёта дают ключ. Его можно потратить на любую закрытую карту.'}
     ];
-    function blitzIntro(){
+    function blitzIntro(resuming=false){
         mode='example';
         hideCue();
         launch.classList.add('hidden');
         const k={phase:'gate',leg:3,t:0,clock:0,air:0,elapsed:0,distance:0,lastTap:-10,color:CATEGORIES.question.color,
             initX:owl.x/width,startX:owl.x/width,initY:owl.y/height,initV:owl.vy,
             initWing:owl.wing,initTilt:owl.rotation,rustled:reducedMotion.matches};
-        skyDemo={k,last:performance.now(),index:0,right:0,marks:0,coins:0,x:.76,y:.49,
+        // Последняя пройденная труба уходит за край, пока появляется поток.
+        pipes=pipes.filter(p=>p.x<owl.x);
+        items.length=particles.length=0;
+        k.exitPipes=true;k.x=width+65;
+        setFlightButton(true);
+        skyDemo={k,last:performance.now(),index:0,right:0,marks:0,coins:0,paid:0,trail:[],road:[],x:1.08,y:.49,
             panel:{phase:'fly',leg:3,opened:0,limit:practiceCards.length,lessonAnswers:[],color:k.color,pickedCoins:0,clock:0}};
+        if(resuming){
+            k.phase='up';k.t=2.65;k.rustled=true;k.startX=(owl.x+42)/width;
+            pipes.length=0;
+        }
     }
     // Три отрезка чистого игрового времени. Чтение и карточки время не расходуют.
-    const segmentSeconds=15,signGoal=12;
+    const segmentSeconds=10,signGoal=12;
+    const resumeLabel=document.getElementById('skyContinue');
+    let heldMode=null;
+    function pauseLesson(){
+        if(heldMode||mode==='done'||mode==='talk'||mode==='ready'||FlightQuiz.frozen)return;
+        heldMode=mode;
+        mode='held';
+        resumeLabel.style.setProperty('--city',CITIES[0].color);
+        resumeLabel.style.top=owl.y>height*.5?'26%':'69%';
+        resumeLabel.querySelector('.prompt-text').textContent=continueFlightText;
+        resumeLabel.hidden=false;
+        setFlightButton(false);
+        FlightWallet.hold(true);
+    }
+    function resumeLesson(){
+        mode=heldMode;heldMode=null;resumeLabel.hidden=true;
+        setFlightButton(true);lastTime=0;
+        FlightWallet.hold(false);tutorialSession.resumeMusic();
+        if(skyDemo){
+            skyDemo.last=performance.now();skyDemo.ramp=0;
+            if(mode==='sky')skyFlap();
+        }else{
+            ramp=0;
+            if(mode==='flying'&&!braking)owl.flap();
+        }
+    }
     function skyControls(visible){
         container.classList.toggle('lesson-ring',visible);
         const timer=document.getElementById('skyClock');
@@ -512,17 +549,17 @@ function startLesson() {
         if(!visible){SkyPanel.hide();return}
         timer.style.setProperty('--sky-accent','#ff785f');
         positionHudTimers(document.getElementById('topHud'),container.getBoundingClientRect());
-        document.querySelector('#skyPanel .sky-earned span').textContent='В уроке';
     }
     function skyProgress(){
-        const d=skyDemo,{index,marks}=d;
-        const left=Math.max(0,Math.ceil((practiceCards.length-index)*segmentSeconds-d.k.elapsed));
+        const d=skyDemo,{index}=d;
+        const marks=d.marks-d.trail.filter(p=>d.k.clock-p.born<p.travel).length;
+        const left=Math.max(0,Math.ceil((practiceCards.length-index)*segmentSeconds-d.elapsed));
         const title=index===practiceCards.length?'Лови флажок!':
-            'Вопрос '+(index+1)+' из 3 · '+(marks===signGoal?'Бонусы':'Знаки '+marks+'/'+signGoal);
+            'Вопрос '+(index+1)+' из 3 · '+(marks===signGoal?'Вопрос готов':'Знаки '+marks+'/'+signGoal);
         const clock='0:'+String(left).padStart(2,'0');
         const timer=document.getElementById('skyClock');
         if(index<practiceCards.length){
-            d.panel.clock=d.k.clock;d.panel.pickedCoins=d.coins;d.panel.opened=index;
+            d.panel.clock=d.k.clock;d.panel.pickedCoins=d.paid;d.panel.opened=index;
             SkyPanel.update(d.panel,marks,signGoal,index+Number(marks===signGoal));
             if(timer.lastElementChild.textContent!==clock){
                 timer.lastElementChild.textContent=clock;
@@ -536,50 +573,71 @@ function startLesson() {
         status.setAttribute('aria-valuetext',title+' · '+clock);
     }
     function skyRoad(d){
-        d.road=[];
-        for(let i=0;i<23;i++){
-            const at=i===22?14.84:.95+i*.62;
-            d.road.push({at,y:.46+.105*Math.sin(i*.65+d.index*2),i});
-            if(i%5===2)d.road.push({at:at+.28,y:.46+.105*Math.sin(i*.65+d.index*2)+(i%2?.13:-.13),coin:true});
+        d.road=[];d.trail=[];d.elapsed=0;d.ramp=0;
+        const at=i=>1.7+i*.51;
+        const lane=i=>.46+.105*Math.sin(i*.62+d.index*2);
+        // Пары монет идут параллельно знакам на расстоянии одного взмаха.
+        for(let i=0;i<16;i++){
+            d.road.push({at:at(i),lane:lane(i),i});
+            if(i===4||i===5||i===10||i===11){
+                d.road.push({at:at(i),lane:lane(i),side:i<6?-1:1,coin:true,i});
+            }
         }
     }
-    function collectSky(d,dt){
+    function collectSky(d,b){
         const {k}=d;
+        d.trail=d.trail.filter(p=>k.clock-p.born<p.travel+.19);
+        d.visible=[];
+        const pace=Math.max(156,width*.52),start=getOwlStartX();
+        let highlighted=false;
         for(const m of d.road){
-            const until=m.at-k.elapsed;
-            if(m.hit||until<-.32||until>2.8)continue;
-            const x=owl.x+until*width*.53;
-            if(x>width+36)continue;
-            const left=23-m.i;
-            // После промахов помогаем раньше. Последние нужные знаки следуют за совой.
-            const must=!m.coin&&left<=signGoal-d.marks;
-            const pull=must?ease(Math.min(1,Math.max(0,1-until/.72))):0;
-            const y=m.y*height*(1-pull)+owl.y*pull;
-            const bonus=m.coin||d.marks>=signGoal-1&&m.i!==22;
-            if(Math.hypot(x-owl.x,y-owl.y)<(bonus?38:44)||must&&until<=0){
-                m.hit=true;
-                if(bonus){d.coins++;AudioFX.playCoin()}
-                else{d.marks++;playQuestionSound(d.marks===signGoal?'unlock':'readyMark')}
+            const until=m.at-d.elapsed;
+            const x=start+until*pace;
+            if(m.hit||x< -38||x>width+38)continue;
+            const last=d.marks===signGoal-1;
+            // Запас на промахи. Последние недостающие знаки мягко тянутся к сове.
+            const must=!m.coin&&16-m.i<=signGoal-d.marks;
+            const pull=must?ease(Math.max(0,Math.min(1,1-until/.74))):0;
+            const lane=b.top+(b.floor-b.top)*m.lane+(m.side||0)*58;
+            const y=lane+(owl.y-lane)*pull;
+            if(m.coin){
+                if(Math.hypot(x-owl.x,y-owl.y)<owl.radius+19){
+                    m.hit=true;d.coins++;
+                    SkyPanel.pickup(d.panel,1);
+                    AudioFX.playCoin();
+                    if(reducedMotion.matches)d.paid=d.coins;
+                    else FlightWallet.flyCoin(x,y,d.coins,460,()=>{
+                        d.paid=Math.min(d.coins,d.paid+1);return true;
+                    });
+                }else d.visible.push({type:'coin',coins:1,sky:true,x,y,baseY:y,radius:26,floatOffset:m.i*2.7});
                 continue;
             }
-            if(bonus)drawToken({type:'coin',coins:1,sky:true,x,y,baseY:y,radius:20,floatOffset:k.clock,scale:.8});
-            else SkyArt.mark(ctx,k,m.i,x,y,1,d.marks===signGoal-1);
+            if(Math.hypot(x-owl.x,y-owl.y)<owl.radius+12||must&&until<=0){
+                m.hit=true;d.marks++;
+                if(!reducedMotion.matches)d.trail.push({x,y,born:k.clock,turn:m.i%2?1:-1,last,travel:.36});
+                playQuestionSound(last?'unlock':signGoal-d.marks<=2?'nearMark':'mark');
+                if(last){d.unlockAt=d.elapsed;Haptics.vibrate(14);k.phase='unlock';k.t=0;k.arcTime=.48;break}
+            }else{
+                const target=last&&!highlighted&&until>=0;
+                if(target){highlighted=true;k.first=m.i}
+                d.visible.push({i:m.i,x,y,last:target});
+            }
         }
         skyProgress();
-        if(k.elapsed>=segmentSeconds-.45&&d.warnedIndex!==d.index){
-            d.warnedIndex=d.index;
-            Haptics.vibrate(14);
-        }
-        if(k.elapsed<segmentSeconds)return;
-        mode='example';
+    }
+    function askLesson(d){
+        const {k}=d;
+        mode='example';k.phase='question';
         d.panel.phase='question';SkyPanel.stage(d.panel);
         FlightQuiz.example(practiceCards[d.index],d.index,practiceCards.length,d.right,(right,result)=>{
             d.panel.lessonAnswers.push(result);
             d.panel.phase='fly';
             d.right=right;d.index++;d.marks=0;
-            d.x=1.08;d.y=.49;k.elapsed=0;d.last=performance.now();
+            d.x=1.08;d.y=.49;d.last=performance.now();
+            k.phase='fly';k.t=0;delete k.bounceAt;particles.length=0;
             if(d.index===practiceCards.length)skyControls(false);
-            owl.vy=0;mode='sky';skyRoad(d);skyProgress();canvas.focus({preventScroll:true});
+            owl.vy=0;mode='sky';skyRoad(d);d.visible=[];skyProgress();
+            pauseLesson();canvas.focus({preventScroll:true});
         });
     }
     function skyFlap(){
@@ -590,61 +648,88 @@ function startLesson() {
     }
     function skyStep(d,dt,b){
         const {k}=d;
-        k.elapsed+=dt;k.distance+=dt*182;
-        const speed=reducedMotion.matches?1:.18+.82*ease(Math.min(1,k.elapsed/.32));
-        const frames=dt*60*speed;
-        if(!d.index)owl.x=width*(.5-.24*ease(Math.min(1,k.elapsed/.65)));
-        owl.vy=Math.min(6,owl.vy+owl.gravity*frames);
+        d.ramp=Math.min(1,d.ramp+dt/.42);
+        const speed=reducedMotion.matches?1:.18+.82*ease(d.ramp);
+        const move=dt*speed;
+        k.elapsed+=move;k.distance+=move*182;d.elapsed+=move;
+        const frames=move*60;
+        if(!d.index)owl.x=width*.5+(getOwlStartX()-width*.5)*ease(Math.min(1,k.elapsed/.65));
+        owl.vy=Math.min(8,owl.vy+owl.gravity*frames);
         owl.y+=owl.vy*frames;
-        if(owl.y>b.floor){owl.y=b.floor;owl.vy=owl.jump}
-        if(owl.y<b.top){owl.y=b.top;owl.vy=0}
+        SkyFlight.bounce(k,b);
         owl.rotation=owl.vy*.055;
         owl.wing=.5+.5*Math.sin(k.clock*14);
         if(d.index<practiceCards.length)return;
-        d.x-=Math.min(175,width*.52)*dt*speed/width;
+        d.x-=.52*move;
         const tug=ease(Math.min(1,Math.max(0,(.72-d.x)/.38)));
         d.y=.49+(owl.y/height-.49)*tug;
-        if(Math.hypot(d.x*width-owl.x,d.y*height-owl.y)<24){
+        if(d.x*width<=owl.x+20){
             d.finishX=owl.x/width;d.finishY=owl.y/height;d.end=k.clock;
             d.tilt=owl.rotation;
-            mode='landing';
+            mode='landing';setFlightButton(false);
         }
     }
     function paintSky(now){
         if(!skyDemo)return false;
         const d=skyDemo,{k}=d;
-        const dt=Math.max(0,Math.min(.06,(now-d.last)/1000));
+        const dt=heldMode?0:Math.max(0,Math.min(.06,(now-d.last)/1000));
         d.last=now;
         if(document.hidden||FlightQuiz.frozen)return true;
         k.clock+=dt;
         const stop=mode==='landing'?Math.min(1,(k.clock-d.end)/.5):mode==='done'?1:0;
         k.air+=dt*(1-ease(stop));
         if(mode==='landing')k.distance+=dt*182*(1-ease(stop));
-        const b={gateY:height*.64,restY:height*.49,top:height*.19,floor:height*.74};
+        const b=SkyFlight.lessonBounds();
         const z=viewScale*renderScale*WORLD_K,old=dtMult;
         ctx.save();
         try{
-            dtMult=k.phase==='gate'?dt*60:0;
+            dtMult=dt*60;
+            advanceFlightParticles();
+            if(k.phase!=='gate'&&k.phase!=='up')dtMult=0;
             ctx.setTransform(z,0,0,z,0,0);
-            if(k.phase==='gate'){
-                const u=reducedMotion.matches?1:Math.min(1,k.clock/1.35);
-                k.x=width*(1.15+(k.startX-1.15)*u);
-                owl.y=height*(k.initY+(.5-k.initY)*ease(u));
-                if(u===1){k.phase='up';k.initY=.5;k.initV=0;SkyArt.sound('up')}
+            if(k.phase==='gate'&&!heldMode){
+                const u=Math.min(1,k.clock/1.65),t=ease(u);
+                const end=owl.x+42;
+                k.x=width+65+(end-width-65)*u;
+                for(const pipe of pipes)pipe.x-=dt*180;
+                cityOffset+=dt*139;
+                const aim=b.gateY-Math.min(104,(b.gateY-b.top)*.32);
+                owl.y=k.initY*height+(aim-k.initY*height)*t+60*k.initV*k.clock*(1-u)**8;
+                owl.rotation=k.initTilt*(1-t)-.19*t;owl.wing=.5+.46*Math.sin(k.clock*14);
+                if(!k.vent&&k.x-owl.x<=134){k.vent=true;playQuestionSound('vent')}
+                if(u===1){
+                    k.phase='up';k.startX=k.x/width;k.initX=owl.x/width;k.initY=owl.y/height;
+                    k.initTilt=owl.rotation;k.initWing=owl.wing;k.initV=0;
+                    pipes.length=0;playQuestionSound('up');
+                }
             }
-            if(k.phase==='up'){
+            if(k.phase==='up'&&!heldMode){
                 k.t=reducedMotion.matches?2.65:Math.min(2.65,k.t+dt);
                 SkyFlight.lessonPose(k,b);
                 if(k.t>=2.65){
                     k.phase='question';
-                    skyControls(true);skyRoad(d);skyProgress();
-                    showSpeech('Лови «?», чтобы заполнить кольцо внизу. Каждые 12 знаков откроют вопрос. В уроке их три!',()=>{
-                        mode='example';k.phase='practice';skyFlap();
+                    skyControls(true);skyRoad(d);skyProgress();SkyFlight.lessonBounds(true);
+                    showSpeech('Собери 12 знаков «?» — откроется вопрос. В Блице их три. От облаков можно отскакивать!',()=>{
+                        mode='example';k.phase='fly';skyFlap();
                     });
                 }
             }
-            if(k.phase==='practice'&&mode==='example'&&!FlightQuiz.frozen)mode='sky';
-            if(mode==='sky')skyStep(d,dt,b);
+            if(k.phase==='fly'&&mode==='example')mode='sky';
+            if(mode==='sky'){
+                if(k.phase==='unlock'){
+                    k.t+=dt;
+                    d.elapsed=d.unlockAt+(segmentSeconds-d.unlockAt)*Math.min(1,k.t/k.arcTime);
+                    skyProgress();
+                }else{
+                    skyStep(d,dt,b);
+                    if(d.index<practiceCards.length){
+                        collectSky(d,b);
+                        if(!d.index&&!d.coinHint&&d.elapsed>=2.1){
+                            d.coinHint=true;showCue('Лови монеты парами','fa-coins','#ffdc81');
+                        }
+                    }
+                }
+            }
             if(mode==='landing'||mode==='done'){
                 const u=reducedMotion.matches?1:ease(stop);
                 owl.x=width*(d.finishX+(.5-d.finishX)*u);
@@ -655,7 +740,12 @@ function startLesson() {
                     finishLesson();
                 }
             }
-            SkyArt.draw(ctx,k,b,()=>{},[]);
+            const visible=d.visible||[];
+            items=visible.filter(m=>m.type==='coin');
+            SkyArt.draw(ctx,k,b,(_,drawMark)=>{
+                for(const m of visible)if(!m.type)drawMark(m.i,m.x,m.y,m.last);
+            },d.trail);
+            if(k.phase==='unlock'&&k.t>=k.arcTime&&!heldMode)askLesson(d);
             if(mode==='landing'||mode==='done'){
                 const fade=reducedMotion.matches?0:Math.max(0,1-(k.clock-d.end)/.18);
                 if(fade){
@@ -664,12 +754,9 @@ function startLesson() {
                     ctx.scale(fade,fade);
                     SkyArt.drawFinishFlag(ctx,k.clock);
                 }
-            }else if(mode==='sky'&&d.index<practiceCards.length){
-                collectSky(d,dt);
-            }else if(k.phase==='practice'||k.phase==='question'){
+            }else if(d.index===practiceCards.length){
                 ctx.translate(width*d.x,height*d.y);
-                if(d.index===practiceCards.length)SkyArt.drawFinishFlag(ctx,k.clock);
-                else SkyArt.questionMark(ctx,k.color,k.clock);
+                SkyArt.drawFinishFlag(ctx,k.clock);
             }
         }finally{ctx.restore();dtMult=old}
         return true;
@@ -935,6 +1022,7 @@ function startLesson() {
             for (const point of particles) { point.x += dx; point.y *= ky; }
             previousSize = { width, height };
         }
+        if(skyDemo)SkyFlight.lessonBounds(true);
         if(skyDemo&&!document.getElementById('skyClock').hidden)positionHudTimers(document.getElementById('topHud'),container.getBoundingClientRect());
         if (mode !== 'flying' && !skyDemo) { const dt = dtMult; dtMult = 0; draw(); dtMult = dt; }
         place();
@@ -953,7 +1041,7 @@ function startLesson() {
         },
         paintSky,
         get paused() { return mode !== 'flying'; },
-        get pipeSpacing() { return pickupLesson() && !pickupTag && !pickupCaught ? 310 : 360; },
+        get pipeSpacing() { return pickupLesson() && !pickupTag && !pickupCaught ? 280 : 320; },
         pipePlan,
         afterFrame,
         onPipeHit() {
@@ -966,7 +1054,8 @@ function startLesson() {
             if (!heartsRestoredExplained) heartsRestoredPending = true;
         },
         interceptTap(e) {
-            if(mode==='sky'){skyFlap();return true}
+            if(heldMode){resumeLesson();return true}
+            if(mode==='sky'){if(skyDemo.k.phase==='fly')skyFlap();return true}
             // Подтверждение даёт один взмах, если реплика действительно вернула полёт.
             const resume = mode === 'talk' && !waitingFirstTap;
             if (mode === 'talk') {
@@ -991,7 +1080,11 @@ function startLesson() {
             return mode !== 'flying';
         },
         freeze,
-        pauseManually: tutorialSession.exit,
+        pauseManually(){
+            if(mode==='landing')return;
+            if(heldMode||mode==='done'||mode==='ready'||mode==='talk')tutorialSession.exit();
+            else pauseLesson();
+        },
         dispose() {
             hideCue();
             if (mode === 'done') vicConfetti(false);
@@ -1047,7 +1140,7 @@ function startLesson() {
         } else if (step === 'narrow') {
             speak(narrowIntro);
         } else if (step === 'blitz') {
-            blitzIntro();
+            blitzIntro(true);
         } else {
             speak('Продолжим с последнего этапа. Следи за предметом впереди.');
         }

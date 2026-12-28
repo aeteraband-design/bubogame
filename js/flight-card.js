@@ -154,10 +154,10 @@ const FlightCard=(()=>{
             let info;
             if(ev.sample)info='Верно '+s.blitzRight+' из '+s.blitz.size;
             else if(need<=0)info='Блиц зачтён · '+s.blitzRight+' '+ruPlural(s.blitzRight,['верный ответ','верных ответа','верных ответов']);
-            else if(need>left)info=ev.sample?'Урок засчитан и с ошибкой':s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
+            else if(need>left)info=s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
             else if(need===left)info=need===1?'Нужен ещё 1 верный ответ':'Верно '+s.blitzRight+' · ещё '+need+' без ошибок';
             else info='Верно '+s.blitzRight+' · нужно '+s.blitz.target;
-            blurb='<div class="fq-target">'+icon(need<=0?'check':'star')+'<span>'+txt(info)+'</span></div>';
+            blurb='<div class="fq-target">'+(ev.sample?'':icon(need<=0?'check':'star'))+'<span>'+txt(info)+'</span></div>';
             if(left>0&&need>s.blitz.size-s.blitzAsked&&!ev.sample&&!s.practice){
                 blurb='<div class="fq-missed">'+blurb+'<p>'+txt('Получай монеты и опыт за верные ответы.')+'</p></div>';
             }
@@ -195,6 +195,8 @@ const FlightCard=(()=>{
             </div>
             ${answer?button('next',next):'<footer><div class="fq-hint"></div><div class="fq-keys">'+four(true)+'</div></footer>'}
         `);
+        // Новое касание проверяется по самой кнопке. После учебного ответа ждать не нужно.
+        if(ev.sample&&answer)unlock=0;
         fitOptions();
         attachPhoto(q);
         if(answer&&at('.fq-scroll').scrollHeight>at('.fq-scroll').clientHeight)at('.fq-scroll').scrollTop=at('.fq-scroll').scrollHeight;

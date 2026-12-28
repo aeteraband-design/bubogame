@@ -813,14 +813,7 @@ const SkyFlight=(()=>{
         if(last)charge(k);
         pfAwards.update('skySign');
     }
-    function advance(k){
-        const b=measure(),h=dtMult;
-        const dt=Math.min(h/60,Math.max(0,duration-k.elapsed));
-        k.clock+=h/60;k.air+=h/60;k.t+=h/60;
-        k.cool=Math.max(0,(k.cool||0)-h/60);
-        if(k.cool===0)k.elapsed=Math.min(duration,k.elapsed+dt);
-        owl.x=k.cool>0?lerp(k.rejoin*width,getOwlStartX(),smooth(0,.55,.55-k.cool)):
-            lerp(k.originX*width,getOwlStartX(),smooth(0,.91,k.elapsed));
+    function bounce(k,b){
         // Полоса знаков остаётся ниже интерфейса. Сова долетает до
         // самого верха экрана и отскакивает от него без потери сердца.
         const ceiling=owl.radius;
@@ -839,6 +832,16 @@ const SkyFlight=(()=>{
             owl.y=b.floor;owl.vy=-clamp(.9*speedAtEdge,5.7,7.95);owl.wing=1;
             k.bounceAt=k.clock;
         }
+    }
+    function advance(k){
+        const b=measure(),h=dtMult;
+        const dt=Math.min(h/60,Math.max(0,duration-k.elapsed));
+        k.clock+=h/60;k.air+=h/60;k.t+=h/60;
+        k.cool=Math.max(0,(k.cool||0)-h/60);
+        if(k.cool===0)k.elapsed=Math.min(duration,k.elapsed+dt);
+        owl.x=k.cool>0?lerp(k.rejoin*width,getOwlStartX(),smooth(0,.55,.55-k.cool)):
+            lerp(k.originX*width,getOwlStartX(),smooth(0,.91,k.elapsed));
+        bounce(k,b);
         const pace=speed*(1+(gameSpeedFactor-1)*.66)*shazamSpeedMul();
         k.distance+=h*pace;
         k.pace=pace/speed;
@@ -927,5 +930,5 @@ const SkyFlight=(()=>{
         }
         SkyArt.draw(g,k,measure(),forEachMark,trail);
     }
-    return {lessonPose:pose,init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
+    return {lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
 })();

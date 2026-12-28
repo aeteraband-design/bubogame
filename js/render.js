@@ -566,6 +566,7 @@ function holdFlight(on,reason='') {
 }
 function pauseOrHome() {
     if(window.FlightQuiz?.frozen)return;
+    if(tutorialSession?.lesson){tutorialSession.lesson.pauseManually();return}
     if (gameActive && !flightHeld && !tutorialSession) holdFlight(true);
     else returnToHome();
 }
