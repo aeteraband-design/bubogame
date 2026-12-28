@@ -3,7 +3,7 @@
 const MapKeys=(()=>{
     const price=20000;
     const valid=n=>Number.isSafeInteger(n)&&n>=0?n:0;
-    const fresh=()=>({version:1,total:0,opened:[],starter:true,bonus:1,base:0});
+    const fresh=()=>({version:1,total:0,opened:[],starter:false,bonus:0,base:0});
     const open=i=>Number.isInteger(i)&&i>=0&&i<CITIES.length&&
         ((!route.keys.starter||route.unlocked>0||tutorialSession)&&i<=route.unlocked||route.keys.opened.includes(CITIES[i].id));
     const count=()=>CITIES.reduce((n,_,i)=>n+Number(open(i)),0);
@@ -32,6 +32,12 @@ const MapKeys=(()=>{
             k.base=k.total-k.total%4000;
         }
         if(Array.isArray(src.opened))k.opened=[...new Set(src.opened.filter(id=>route.ids.indexOf(id)>=(k.starter?0:1)))];
+        // Старый стартовый ключ без выбранной карты заменяем первой картой.
+        // Если игрок уже выбрал другую, его маршрут и баланс остаются прежними.
+        if(k.starter&&!k.opened.length&&!route.unlocked){
+            k.starter=false;
+            k.bonus=Math.max(0,k.bonus-1);
+        }
     }
     function migrate(prev){
         // Исторических сумм по всем вылетам нет. Сохраняем открытые карты и

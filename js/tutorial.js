@@ -32,7 +32,6 @@
         rulesPanel.inert = false;
         setLoading(opener, false);
         if (!toFlight && old.classList.contains('ready')) AudioFX.setMode('menu', { fade: true });
-        if (window.__owlSayNext?.id === 'tutorial-complete') window.logoAnimPlay?.('normal');
         if (!document.hidden) AudioFX.onVisible();
         const homeAction = document.documentElement.classList.contains('needs-tutorial') ? 'menuTutorialBtn' : 'startBtn';
         (opener.offsetParent ? opener : document.getElementById(homeAction)).focus({ preventScroll: true });
@@ -74,11 +73,6 @@
             pfSet(profile);
             return true;
         }
-        function canChooseMap() {
-            const profile = currentOwner();
-            return completed && profile && !profile.tutorialPending && !gameActive &&
-                !BuboStorage.stopped && !route.pending && !route.draw;
-        }
         const preferences = [[GFX_KEY, gfxQuality], [HUD_SWAP_KEY, hudSwapGet() ? '1' : '0'], [TIMER_SIDE_KEY, timerSideGet() ? '1' : '0']];
         frame.buboTutorial = {
             goal: FLIGHT_GOAL,
@@ -94,7 +88,6 @@
             get step() { return step; },
             get hitExplained() { return hitExplained; },
             get exhaustionExplained() { return exhaustionExplained; },
-            get canStartFlight() { return flightFrame === frame && !!canChooseMap(); },
             checkpoint(nextStep) {
                 if (flightFrame !== frame || completed) return;
                 const next = PF_TUTORIAL_STEPS.indexOf(nextStep);
@@ -163,7 +156,7 @@
                             if(attemptDiscount()?.earned)pfTodayXp().lessonDeal=true;
                             coinsAdd(PF_XP.tutorialCoins);
                             pfXpAdd(PF_XP.tutorial);
-                            reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins, key: MapKeys.summary().first };
+                            reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins };
                             if (!StorageManager.saveLocal()) throw Error('Не удалось сохранить урок');
                         }
                         return true;
@@ -176,17 +169,10 @@
                 this.reward = reward;
                 completed = true;
                 updateMenuVisibility();
-                window.__owlSayNext = { id: 'tutorial-complete', text: reward?.key ?
-                    'Ключ у тебя! Открой любую карту и выбери тему.' : 'Теперь можно лететь! Выбери карту и тему.' };
                 return true;
             },
             playFinishSound() {
                 if (flightFrame === frame && completed) AudioFX.playTutorialFinish();
-            },
-            startFlight() {
-                if (flightFrame !== frame || !canChooseMap()) return;
-                closeLesson();
-                openCities();
             },
             exit: closeLesson
         };
@@ -216,11 +202,9 @@
         e.stopPropagation();
         const p = pfGet();
         if (!p?.tutorialPending || flightFrame || container.inert) return;
-        // Первую карту выбирает сам игрок. Просмотр не занимает попытку.
         pfSet({...p, tutorialSkipped:true});
         updateMenuVisibility();
-        if(MapKeys.summary().first)openCities();
-        else showFlightGoals('menu');
+        document.getElementById('startBtn').focus({preventScroll:true});
     });
     window.BuboTutorial = {
         resumeSkipped() {
@@ -249,7 +233,6 @@ function startLesson() {
     const launch = document.getElementById('tutorialLaunch');
     const prompt = document.getElementById('tapToStartMsg');
     const home = document.getElementById('tutorialHome');
-    const startFlight = document.getElementById('tutorialStartFlight');
     const bubbleText = bubbleBody.querySelector('span');
     const chapters = {
         flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Значок темы', drink: 'Коктейль', drunk: 'Опьянение',
@@ -312,10 +295,9 @@ function startLesson() {
         const reward = final && tutorialSession.reward;
         rewardRow.hidden = !reward;
         if (reward) {
-            const [xp, coins, key] = rewardRow.querySelectorAll('b');
+            const [xp, coins] = rewardRow.querySelectorAll('b');
             xp.parentElement.hidden = !reward.xp;
             coins.parentElement.hidden = !reward.coins;
-            key.parentElement.hidden = !reward.key;
             xp.textContent = '+' + reward.xp + ' опыта';
             coins.textContent = '+' + reward.coins + ' монет';
         }
@@ -762,7 +744,6 @@ function startLesson() {
         return true;
     }
     function finishLesson() {
-        startFlight.hidden = !tutorialSession.canStartFlight;
         change('done');
         chapter.querySelector('strong').textContent='Финиш · Верно '+skyDemo.right+' из 3';
         showCue('Обучение пройдено!', 'fa-flag-checkered', '#FFD36A', true);
@@ -770,7 +751,7 @@ function startLesson() {
         overlay.prepend(document.getElementById('vicConfetti'));
         vicConfetti(true);
         tutorialSession.playFinishSound();
-        if (!matchMedia('(pointer: coarse)').matches) (startFlight.hidden ? home : startFlight).focus({ preventScroll: true });
+        if (!matchMedia('(pointer: coarse)').matches) home.focus({ preventScroll: true });
     }
 
     function pickupLesson() {
@@ -1092,14 +1073,6 @@ function startLesson() {
         }
     };
     home.addEventListener('click', () => tutorialSession.exit());
-    startFlight.addEventListener('click', () => {
-        if (mode !== 'done') return;
-        if (tutorialSession.canStartFlight) tutorialSession.startFlight();
-        else {
-            startFlight.hidden = true;
-            home.focus({ preventScroll: true });
-        }
-    });
     window.addEventListener('keydown', e => {
         if (e.key === 'Escape' && !e.repeat) {
             e.preventDefault();

@@ -53,7 +53,7 @@
 #lessonCue #lessonReward span {font:800 13px/1.3 Onest,sans-serif;min-height:1.3em;gap:6px;white-space:nowrap}
 #lessonCue #lessonReward b {line-height:14px;translate:0 .036em}
 @media(prefers-reduced-motion:no-preference){
-    #tutorialOverlay[data-step="done"] :is(#tutorialStartFlight,#tutorialHome){animation:lessonFinishIn .24s ease-out both}
+    #tutorialOverlay[data-step="done"] #tutorialHome{animation:lessonFinishIn .24s ease-out both}
     @keyframes lessonFinishIn{from{opacity:0;translate:0 6px}to{opacity:1;translate:0 0}}
 }
 
@@ -100,29 +100,26 @@
 @media (prefers-reduced-motion:reduce) {
     #tutorialLaunch.bl-tap.ready { animation:none; }
 }
-#tutorialControls #tutorialStartFlight { animation:none;box-shadow:0 3px 14px #fe760042 }
+#tutorialControls #tutorialHome { animation:none;box-shadow:0 3px 14px #fe760042 }
 #lessonReminder{position:relative}
 #lessonReminder.hidden{display:none!important}
 #lessonReminder #resumeLesson{padding-inline:38px;min-height:42px}
 #dismissLesson{position:absolute;right:0;top:0;width:42px;height:100%;display:grid;place-items:center;color:var(--map-text,#E1D2FF);font-size:16px;border-radius:14px}
 #dismissLesson:is(:hover,:focus-visible){background:#ffffff14;color:white}
 #dismissLesson:active{transform:scale(.92)}
-:is(#tutorialStartFlight, #tutorialHome) {
+#tutorialHome {
     margin-bottom: 10px;
-    min-height: 44px;
+    min-height: 52px;
     pointer-events: auto;
 }
-#tutorialStartFlight { min-height: 52px; }
 @media (max-width: 767px) {
-    :is(#tutorialStartFlight, #tutorialHome) { min-height: max(44px, calc(44px / var(--phone-zoom, 1))); }
-    #tutorialStartFlight { min-height: max(52px, calc(52px / var(--phone-zoom, 1))); }
+    #tutorialHome { min-height: max(52px, calc(52px / var(--phone-zoom, 1))); }
 }
-:is(#tutorialStartFlight, #tutorialHome):focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
+#tutorialHome:focus-visible { outline: 2px solid #fff; outline-offset: -4px; }
 @media (pointer: coarse) {
-    :is(#tutorialStartFlight, #tutorialHome):focus:not(:focus-visible) { outline: none; }
+    #tutorialHome:focus:not(:focus-visible) { outline: none; }
 }
-#tutorialStartFlight[hidden],
-#tutorialOverlay:not([data-step="done"]) :is(#tutorialStartFlight, #tutorialHome),
+#tutorialOverlay:not([data-step="done"]) #tutorialHome,
 #tutorialOverlay:not(.speaking) .lg-say { display: none; }
 
 #skipLesson{display:none;align-items:center;justify-content:center;gap:8px;min-height:44px;font:900 12px Onest,sans-serif;color:#EAD9FF;text-transform:uppercase}
@@ -139,8 +136,7 @@
         zoom: var(--window-scale, 1);
         padding-bottom: calc(env(safe-area-inset-bottom, 0px) / var(--window-scale, 1));
     }
-    #tutorialControls #tutorialStartFlight {
+    #tutorialControls #tutorialHome {
         min-height: max(52px, calc(44px / var(--window-scale, 1)));
     }
-    #tutorialControls #tutorialHome { min-height: calc(44px / var(--window-scale, 1)); }
 }
