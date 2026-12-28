@@ -57,10 +57,16 @@ module.exports = async function checkShowcase() {
     }
     // Если браузер долго не может декодировать рисунок, доступ к запуску остаётся.
     const ready = prepareStage(selectedTopic());
+    const decode = HTMLImageElement.prototype.decode;
     let release;
+    const wait = new Promise(resolve => { release = resolve; });
     try {
-        const late = preparedStage = {...ready, ready:false,
-            pending:new Promise(resolve => { release = () => { late.ready=true;resolve(); }; })};
+        HTMLImageElement.prototype.decode = function() {
+            const decoded = decode.call(this);
+            return this.src === ready.node.querySelector('img.figure').src ? Promise.all([decoded, wait]) : decoded;
+        };
+        preparedStage = null;
+        const late = prepareStage(ready.id);
         showFlightGoals('menu');
         document.dispatchEvent(new Event('pointerdown'));
         await new Promise(resolve => setTimeout(resolve,560));
@@ -69,18 +75,63 @@ module.exports = async function checkShowcase() {
         await new Promise(resolve => setTimeout(resolve,560));
         const button = goalsDialog.querySelector('.flight-launch');
         check(goalsDialog.open && button && !button.disabled &&
-            goalsDialog.querySelector('.figstage[aria-busy=true] .symbol'),'Картинка блокирует полёт');
+            goalsDialog.querySelector('.figstage[aria-busy=true] .case-room') &&
+            !goalsDialog.querySelector('.symbol,.revealed') &&
+            getComputedStyle(late.node.querySelector('img.figure')).visibility === 'hidden',
+            'Пока грузится фигурка, нужны комната и доступная кнопка без подмены значком');
         const rect = button.getBoundingClientRect();
         release();
         await late.pending;
         await next();
-        check(goalsDialog.querySelector('.figstage') === ready.node &&
+        check(goalsDialog.querySelector('.revealed .figstage') === late.node &&
+            !goalsDialog.querySelector('[aria-busy],.symbol') &&
             goalsDialog.querySelector('.flight-launch') === button &&
             Math.abs(button.getBoundingClientRect().top-rect.top) < 1,'Загрузка сдвинула запуск');
     } finally {
         release();
+        HTMLImageElement.prototype.decode = decode;
         preparedStage=ready;
         close();
+    }
+    // У двух новых тем окно должно показать ту же сову до декодирования большого файла.
+    for(const id of ['all','internet']){
+        const m=GemBook.data(id), n=id==='all'?40:100;
+        m.units=n*GemBook.unit/100;
+        m.opened=n===100;
+        let done;
+        const hold=new Promise(resolve=>{done=resolve});
+        try{
+            HTMLImageElement.prototype.decode=function(){
+                const decoded=decode.call(this);
+                return this.src.includes('/studio/'+id+'.webp')?Promise.all([decoded,hold]):decoded;
+            };
+            preparedStage=null;
+            chooseCity(0,false,id);
+            const stage=prepareStage(id);
+            check(!stage.preview,id+' — лишний запрос при запуске');
+            showFlightGoals('menu');
+            await stage.preview;
+            await next();
+            const one=s=>goalsDialog.querySelector(s), glass=one('.geo-panels');
+            const checkImage=folder=>{
+                const img=one('img.figure');
+                check(goalsDialog.open&&glass&&one('.geo-panels')===glass&&
+                    !!one('.revealed')===m.opened&&!one('.symbol,[aria-busy]')&&
+                    img?.naturalWidth&&img.src.includes('/'+folder+'/'+id+'.webp')&&
+                    one('.case-lit').style.getPropertyValue('--silhouette').includes(img.src)&&
+                    one('.plinth-reflection').width===img.naturalWidth,id+' — '+folder);
+                return img.getBoundingClientRect();
+            };
+            const rect=checkImage('preview');
+            done();
+            await stage.pending;
+            const full=checkImage('studio');
+            check(Math.abs(rect.top-full.top)<.5&&rect.width===full.width,id+' — сдвиг фигурки');
+        }finally{
+            done();
+            HTMLImageElement.prototype.decode=decode;
+            close();
+        }
     }
     check([coinsGet(), PG.xp, PG.pts, attempts].join() === before, 'Просмотр меняет ресурсы');
     return {topics: topics.length, states, reopened: states};

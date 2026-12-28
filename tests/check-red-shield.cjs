@@ -1,0 +1,123 @@
+// На чистом профиле после пропуска урока и закрытия подсказки.
+// await page.evaluate(require('./tests/check-red-shield.cjs'))
+// Задаём координаты и три исхода рулетки. Подбор, отскок, таймер,
+// запись паузы и вход в небо проходят через настоящие функции игры.
+module.exports=async function checkRedShield(){
+    let checks=0;
+    const check=(ok,why)=>{if(!ok)throw Error(why);checks++};
+    check(!gameActive&&!tutorialSession&&pfGet()?.tutorialSkipped&&!PG.xp&&
+        !FlightAttempts.occupied().length&&FLIGHT_GOAL===100,'Нужен новый профиль');
+    await qzLoadBank();
+    chooseCity(0,false,'all');
+    topicFlight().goalsSeen=true;
+    startOrResumeFlight(selectedTopic());
+    handleTap({keyboard:true});
+    check(gameActive&&!flightHeld&&!waitingFirstTap,'Не начат полёт');
+    const oldStep=dtMult;
+    function center(){
+        owl.x=getOwlStartX();owl.y=height*.5;owl.vy=0;
+    }
+    function pickup(type,extra={}){
+        const it={type,x:owl.x+12,y:owl.y,baseY:owl.y,radius:20,floatOffset:0,...extra};
+        items.push(it);
+        updateFlightItems(0,0);
+        return it;
+    }
+    function forcePenalty(run){
+        const previous=FlightDice.draw,rolls=[.9,0,.99];
+        try{
+            FlightDice.draw=key=>key==='secret'&&rolls.length?rolls.shift():previous(key);
+            const result=run();
+            check(!rolls.length,'Кубик не разыгран');
+            return result;
+        }finally{FlightDice.draw=previous}
+    }
+    function cube(){
+        const it=forcePenalty(()=>pickup('secret'));
+        check(it.collected&&it.isCollecting,'Кубик не подобран');
+        items.length=0;
+    }
+    function bar(){
+        updateBuffHUD();
+        return document.querySelector('#buffBar [data-key="badShield"]:not([data-leaving])');
+    }
+    function rewardState(){
+        return JSON.stringify([lives,stamina,coinsGet(),PG.xp,PS.q,collected.question,collected.points.peak,
+            collected.quiz.asked,collected.quiz.queue.length,GemBook.data(),pfAwards.record(),
+            BuboStorage.getItem('bubo_medals_v2'),__lastPick.neg]);
+    }
+    const kinds=['question','coin','secret','heart','stamina','shield','pizza','drink',
+        'infinite','speedup','slowmo','compress','relic0','wardrobeFind','drone'];
+    try{
+        clearAllBuffs();
+        pipes.length=items.length=0;pipeDistanceTracker=-50000;
+        dtMult=1;center();lives=2;stamina=60;invulnerableTime=0;
+        cube();
+        check(shieldTime===600&&badShieldTime===600&&__lastPick.neg==='badShield','Ожидался красный щит на 10 секунд');
+        check(/Красный\s+щит/i.test(bar()?.textContent)&&bar()?.querySelector('.bt-t')?.dataset.v==='10','Нет красного щита на панели');
+        // Подсчитываем и сами обращения к обработчикам, даже если на сегодня
+        // выпало другое задание или до награды не хватает нескольких подборов.
+        const before=rewardState(),events=[],restore=[];
+        try{
+            for(const [owner,names] of [[pfAwards,['event','update']],[medals,['meal','add','crystal','question']],
+                [FlightRing,['pickup']],[StarBook,['collect']]]){
+                for(const name of names){
+                    const original=owner[name];
+                    owner[name]=(...args)=>{events.push(name);return original(...args)};
+                    restore.push(()=>{owner[name]=original});
+                }
+            }
+            for(const type of kinds){
+                const it=pickup(type,type==='wardrobeFind'?{findTopic:'all'}:{});
+                const trail=particles.filter(p=>p.kind==='ricochet'&&p.token.type===type);
+                check(!it.collected&&!it.isCollecting&&!items.includes(it),'Подбор вместо отбоя '+type);
+                check(trail.length===1&&trail[0].vx>0&&Number.isFinite(trail[0].vy),'Нет отскока '+type);
+                if(type==='question')check(it.missed&&collected.points.missed,'Значок темы не отмечен пропущенным');
+            }
+            check(!events.length,'События от отбитых предметов '+events.join());
+            check(before===rewardState()&&badShieldTime===600,'Отбитые предметы изменили награды или полёт');
+        }finally{for(const restoreMethod of restore)restoreMethod()}
+        // Подводим сову к верхнему краю настоящего проёма.
+        const p={x:owl.x-43,width:86,top:owl.y+2,gap:200,bottom:height-owl.y-202,artVariant:0};
+        pipes.push(p);update();
+        check(p.touched&&owl.vy>0&&lives===2&&invulnerableTime===0,'Щит не отразил сову от трубы');
+        check(shieldTime===599&&badShieldTime===599,'Длительность изменилась от удара');
+        draw();
+        pipes.length=0;
+        holdFlight(true);
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        check(flightHeld&&badShieldTime===599,'Таймер идёт на паузе');
+        FlightWorld.capture();
+        collected.rest=JSON.parse(JSON.stringify(collected.rest));
+        endBadShield();
+        check(FlightWorld.restore()&&badShieldTime===599&&shieldTime===599,'Щит не вернулся из сохранения');
+        delete collected.rest;
+        holdFlight(false);
+        dtMult=2;
+        for(let i=0;i<299;i++){center();update()}
+        check(badShieldTime===1&&shieldTime===1&&gameActive,'Щит закончился раньше 10 секунд');
+        dtMult=1;center();update();
+        check(!badShieldTime&&!shieldTime&&!bar(),'Щит остался на 601-м кадре');
+        const q=collected.question;
+        check(pickup('question').collected&&collected.question===q+1,'Значок темы после окончания щита');
+        items.length=0;
+        cube();
+        check(!badShieldTime&&__lastPick.neg!=='badShield','Два одинаковых штрафа подряд');
+        clearAllBuffs();__lastPick.neg=null;
+        shieldTime=120;cube();
+        check(shieldTime===120&&!badShieldTime,'Кубик заменил обычный щит');
+        clearAllBuffs();__lastPick.neg=null;
+        cube();
+        check(badShieldTime===600,'Нет щита перед подъёмом');
+        collected.question=collected.points.peak=SkyFlight.goal(1);
+        for(let i=0;i<800&&!SkyFlight.current();i++)SkyFlight.transition();
+        check(SkyFlight.current()?.leg===1&&!badShieldTime&&!shieldTime,'Красный щит перенесён в небо');
+        __lastPick.neg=null;
+        forcePenalty(()=>handleSecretRoulette(owl.x,owl.y));
+        check(!badShieldTime,'Красный щит выпал в небе');
+        return {checks,types:kinds,seconds:10};
+    }finally{
+        dtMult=oldStep;
+        returnToHome();
+    }
+};

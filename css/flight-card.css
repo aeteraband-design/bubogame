@@ -91,7 +91,7 @@
 .fq-result span{margin-left:auto;font-size:14px}
 .fq-feedback p{margin:7px 0 0;text-wrap-style:pretty;font-size:14px;color:#f1e7ff;line-height:1.4;overflow-wrap:anywhere}
 .fq-feedback small{display:block;margin-top:8px;color:#cebce8}
-#fqLayer .fq-action{width:100%;min-height:49px;padding-block:1.5px 0;justify-content:center;border-radius:15px;font-size:16px;color:white;text-transform:uppercase;font-weight:900;letter-spacing:.1px}
+#fqLayer .fq-action{width:100%;min-height:49px;padding-block:1px 0;justify-content:center;border-radius:15px;font-size:16px;color:white;text-transform:uppercase;font-weight:900;letter-spacing:.1px}
 .fq-cap{text-align:center;font-weight:900;font-size:23px;color:var(--soft)}
 .fq-panel[data-view=message] p{font-size:15px;line-height:1.4;margin:0;text-align:center}
 #fqLayer.returning{background:none;pointer-events:auto}
@@ -106,10 +106,10 @@
 .fq-comet canvas{width:156px;height:156px}
 .fq-comet i{
     background:radial-gradient(ellipse closest-side,#fff 0%,#ffffffe0 7%,
-        color-mix(in srgb,var(--clock-ink) 70%,white) 22%,
-        color-mix(in srgb,var(--clock-ink) 78%,transparent) 43%,
-        color-mix(in srgb,var(--clock-ink) 28%,transparent) 67%,
-        color-mix(in srgb,var(--clock-ink) 5%,transparent) 87%,transparent 100%);
+        color-mix(in srgb,var(--mark-ink) 70%,white) 22%,
+        color-mix(in srgb,var(--mark-ink) 78%,transparent) 43%,
+        color-mix(in srgb,var(--mark-ink) 28%,transparent) 67%,
+        color-mix(in srgb,var(--mark-ink) 5%,transparent) 87%,transparent 100%);
 }
 .fq-rim{display:none}
 @supports (mask-composite:exclude) or (-webkit-mask-composite:xor){
@@ -121,7 +121,7 @@
     }
     .fq-rim i{
         position:absolute;inset:-1px -35%;background:linear-gradient(112deg,transparent 28%,
-            var(--clock-ink) 43%,#fffff8 49%,#fff 52%,var(--clock-ink) 60%,transparent 72%);
+            var(--mark-ink) 43%,#fffff8 49%,#fff 52%,var(--mark-ink) 60%,transparent 72%);
     }
 }
 .fq-count i{
@@ -188,6 +188,8 @@
 
 .fq-icon i{translate:0 .6px}
 .fq-timer b{padding-top:1px}
+.fq-panel[data-phase=read] .fq-timer b{padding:0}
+.fq-timer .fa-eye{font-size:17px}
 .fq-option b{padding-top:1px}
 .fq-panel.trim .fq-keys{display:none}
 .fq-panel.trim .fq-photo{height:clamp(82px,15dvh,136px)}
@@ -256,7 +258,8 @@
         0 0 13px color-mix(in srgb,var(--status) 12%,transparent)
 }
 .fq-outcome.wrong{font-size:23px}
-.fq-outcome i{translate:0 .5px;text-shadow:0 1px 3px #10051f4d}
+.fq-outcome i{text-shadow:0 1px 3px #10051f4d}
+.fq-outcome:not(.wrong) i{translate:0 .5px}
 #fqLayer .fq-feedback p{color:#f8f2ff;line-height:1.4;text-wrap-style:pretty}
 .fq-result:has(.fq-pay){justify-content:center;white-space:nowrap}
 .fq-pay{display:flex;align-items:center;gap:1.25em;margin-left:.75em}

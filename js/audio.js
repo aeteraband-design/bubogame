@@ -397,6 +397,8 @@ const AudioFX = {
         this.sfxVolume = Math.max(0, Math.min(1, vol));
         if(this.sfxVolume>0)this.lastSfxVolume=this.sfxVolume;
         this.isSfxMuted = (this.sfxVolume === 0);
+        if(this.isSfxMuted)this.stopLake();
+        else if(typeof gameActive!=='undefined'&&gameActive)this.prepareLake();
         this._syncKeepAlive();
         if (this.sfxGain && this.ctx) {
             const now = this.ctx.currentTime;
@@ -801,27 +803,51 @@ const AudioFX = {
         this._lastCoin = t;
         this._toneSweep(t,.12,988,1318.51,3300,2200,.086,'sine',.004);
     },
-    // События озера идут через общую громкость эффектов. Оба взмаха
-    // клюва вызываются отдельно из сцены, чтобы не звучать после паузы.
-    playLake(kind) {
-        if(this.ctx?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
-            !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||SkyFlight.current())return;
-        const t=this.ctx.currentTime;
-        if(kind==='duck'||kind==='reply'){
-            const f=kind==='duck'?342:308;
-            this._toneSweep(t,.21,f,f*.63,1850,640,.017,'sawtooth',.16);
-            this._toneSweep(t,.19,f*2.08,f*1.23,1600,770,.013,'triangle',.17);
-            this._noiseBand(t,.19,1540,670,3,.029,.09);
-        }else if(kind==='owl'){
-            for(const [delay,hz,duration] of [[0,342,.48],[.64,285,.96]]){
-                this._toneSweep(t+delay,duration,hz,hz*.84,870,420,.025,'sine',.22);
-                this._toneSweep(t+delay,duration,hz*2,hz*1.68,980,550,.004,'sine',.18);
-                this._noiseBand(t+delay,duration,550,370,2,.009,.19);
-            }
-        }else if(kind==='splash'){
-            this._noiseBand(t,.31,1950,510,1.1,.04,.035);
-            for(let i=0;i<4;i++)this._toneSweep(t+i*.041,.085,350+i*160,690+i*200,2100,1400,.014-i*.002,'sine',.08);
+    // Загружаем короткие записи только на нужной карте. Загрузка никогда
+    // не запускает звук сама. Иначе при медленной сети крякнет уже в меню.
+    _lakeBuffers:new Map(),
+    _lakeVoices:new Set(),
+    prepareLake(){
+        const c=this.ctx;
+        if(!c||tutorialSession||this.isSfxMuted||!this.sfxVolume)return;
+        const names=route.current===3?['duck','owl','lake']:route.current===2?['lake']:[];
+        for(const name of names){
+            if(this._lakeBuffers.has(name))continue;
+            this._lakeBuffers.set(name,null);
+            fetch('assets/audio/'+name+'.wav?v=0.21.3')
+                .then(r=>{if(!r.ok)throw Error('audio');return r.arrayBuffer()})
+                .then(data=>c.decodeAudioData(data))
+                .then(buffer=>this._lakeBuffers.set(name,buffer))
+                .catch(()=>this._lakeBuffers.delete(name));
         }
+    },
+    stopLake(){
+        for(const {src,gain} of this._lakeVoices){
+            const t=src.context.currentTime;
+            gain.gain.setTargetAtTime(0,t,.009);
+            src.stop(t+.055);
+        }
+        this._lakeVoices.clear();
+    },
+    playLake(kind) {
+        const c=this.ctx;
+        if(c?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
+            !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||SkyFlight.current())return;
+        if(route.current!==3&&!(route.current===2&&kind==='splash'))return;
+        const name=kind==='reply'?'duck':kind==='splash'?'lake':kind;
+        const buffer=this._lakeBuffers.get(name);
+        if(!buffer){this.prepareLake();return}
+        const src=c.createBufferSource(),gain=c.createGain(),v={src,gain};
+        src.buffer=buffer;
+        // Кряканье совпадает с двумя поворотами клюва. Второй зов тише и ниже.
+        const level={duck:.092,reply:.067,owl:.042,splash:.117}[kind];
+        const rate={duck:1,reply:.89,owl:1,splash:1}[kind];
+        src.playbackRate.value=rate*(.974+Math.random()*.052);
+        gain.gain.value=level;
+        src.connect(gain);gain.connect(this.sfxGain);
+        src.onended=()=>{this._lakeVoices.delete(v);src.disconnect();gain.disconnect()};
+        this._lakeVoices.add(v);
+        src.start();
     },
     playFrost(kind,hit=0) {
         if(this.ctx?.state!=='running'||this.isSfxMuted||this.sfxVolume===0)return;
@@ -2183,6 +2209,7 @@ const AudioFX = {
     // Игру не видно (свернули приложение, ушли на другую вкладку): звук за секунду уходит в ноль
     onHidden() {
         if (!this.ctx) return;
+        this.stopLake();
         this.fadeTo(0, 1.0);
         clearTimeout(this._suspT);
         this._suspT = setTimeout(() => {

@@ -37,7 +37,7 @@ module.exports = function checkAwardHints() {
     chooseCity(0, false, 'all');
     check(!FlightAttempts.free(), 'Обе попытки заняты');
     const day = '2026-12-24';
-    check(read(day).hint.includes('«Кино» поймай 100-й знак'), 'Выбрана пауза, где доступен новый знак');
+    check(read(day).hint.includes('«Кино» поймай 100-й значок'), 'Выбрана пауза, где доступен новый знак');
     kino.question = 100;
     kino.points.peak = 100;
     check(read(day).hint.includes('в новом полёте'), 'Обе паузы на 100/100');
@@ -51,7 +51,7 @@ module.exports = function checkAwardHints() {
     FlightRing.state();
     FlightWorld.capture(true);
     chooseCity(0, false, 'all');
-    check(read(day).hint.includes('«Кино» поймай первый знак'), 'В повторном полёте старый рекорд не мешает');
+    check(read(day).hint.includes('«Кино» поймай первый значок'), 'В повторном полёте старый рекорд не мешает');
     check(geo.question === 100 && geo.points.peak === 100, 'Первая пауза сохранена');
 
     // Монеты из секретного кубика идут в кошелёк, но не закрывают задание на значки.
@@ -62,7 +62,7 @@ module.exports = function checkAwardHints() {
     check(coinsGet() === 10 && pfTodayXp().found === 5, 'Кошелёк и подборы учтены отдельно');
     for (const [a,n,count] of [['A03','N6',10],['A01','N1',35],['A01','N3',100],['A01','N4',200]]) {
         const {cards} = read(day,{a,n,map:0,kind:1,alt:35});
-        check(cards.includes(count + ' монет по пути') && cards.includes('5/' + count), 'Монеты со значков ' + count);
+        check(cards.includes(count + ' монет в небе') && cards.includes('5/' + count), 'Монеты со значков ' + count);
     }
     return 'Подсказки календаря и испытаний, две паузы, повторный полёт и секретный кубик OK';
 };

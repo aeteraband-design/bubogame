@@ -48,17 +48,47 @@ module.exports=async function checkDailyRoutes(){
         check(JSON.stringify(route)===original&&reads<=1,'Один обход истории без создания пар');
         check(here().left===100&&here().leftTours===7&&plan()==='335','Вся дистанция и 11 вопросов');
         const full=here();
-        check(full.coinPicks===56&&full.coinBase===192&&full.coinMax===6,'Семь туров по восемь значков');
-        check(full.coinCash.join()==='12,16,20,24,32,40,48','Полная выдача с чередованием номиналов');
+        check(full.coinPicks===56&&full.coinBase===192&&full.coinMax===6,'Полёт с 56 монетными значками');
+        check(full.coinTours.join()==='0,0,22,0,18,0,16'&&full.coinCash.join()==='0,0,43,0,61,0,88',
+            'Монеты в небе и Блице отнесены к турам 33, 67, 100');
         const coins=pause(0,'internet',66);
         coins.coins[4]=7;
         const lateCoins=here();
-        check(lateCoins.coinBase===92&&lateCoins.coinPicks===17&&lateCoins.coinTours.join()==='0,0,0,0,1,8,8',
-            'На 66/100 и семи выпущенных значках V тура не хватает до 100 монет');
+        check(lateCoins.coinBase===121&&lateCoins.coinPicks===27&&lateCoins.coinTours.join()==='0,0,0,0,11,0,16',
+            'Семь значков пятой группы уже выданы, первый подъём закрыт');
         coins.question=28;coins.coins[2]=1;
-        check(here().progress===66&&here().coinCash[2]===18,'Текущий тур для монет и прежний максимум для знаков');
-        coins.question=coins.points.peak=99;coins.coins[6]=8;
+        check(here().progress===66&&here().coinCash[4]===33&&here().coinCash[2]===0,
+            'Штраф не возвращает выданные монеты или пройденное небо');
+        coins.coins[2]=7;
+        check(here().coinBase===119&&here().coinPicks===26,
+            'Вторая часть разделённой группы начинается с уже выданного места');
+        coins.question=coins.points.peak=99;coins.quiz.skyDone=3;
+        coins.coins[5]=coins.coins[6]=8;
         check(!here().coinBase&&!here().coinPicks&&!here().coinMax,'Все оставшиеся значки уже выпущены');
+        setup();
+        const edge=pause(0,'internet',25,[25,68]);
+        edge.quiz.skyDone=0;
+        check(here().coinTours.join()==='0,22,0,0,18,0,16','Границы II, V и VII туров');
+        edge.quiz.sky={leg:1,phase:'fly',elapsed:9,bonus:4,distance:1636,opened:0,limit:3,collected:0};
+        const rest=here(),skipped=SkyFlight.coinPlans[0].slice(0,4).filter(Boolean);
+        check(rest.coinPicks===56-skipped.length&&rest.coinBase===192-skipped.reduce((v,o)=>v+o.coins,0),
+            'Пауза старой версии исключает прошедшие места');
+        edge.coins[0]=6;
+        check(here().coinTours[1]===16&&here().coinBase===183,'Пролёт и группа вместе не вычитаются дважды');
+        edge.quiz.sky.elapsed=60;
+        check(here().coinTours[1]===0&&here().coinPicks===34,'В 0:00 остаются второй подъём и Блиц');
+        edge.quiz.sky.phase='down';edge.quiz.sky.elapsed=15;
+        check(here().coinBase===149,'На спуске первому подъёму не добавляем монеты');
+        delete edge.quiz.sky;edge.quiz.skyDone=1;
+        edge.skyStops=[43,77];edge.question=edge.points.peak=43;
+        check(here().coinTours.join()==='0,0,0,0,0,18,16','Поздний второй подъём относится к VI туру');
+        edge.quiz.skyDone=3;edge.question=edge.points.peak=100;
+        edge.quiz.sky={leg:3,phase:'fly',elapsed:0,bonus:0,opened:0,limit:5,collected:0};
+        check(here().coinBase===88&&here().coinPicks===16&&here().coinTours[6]===16,'Блиц открыт при 100/100');
+        edge.quiz.sky.elapsed=60;edge.quiz.sky.phase='question';
+        check(here().coinBase===0,'Последний оплаченный вопрос не продлевает сбор');
+        edge.quiz.skyDone=7;delete edge.quiz.sky;
+        check(here().coinPicks===0,'Блиц сыгран');
         setup();
         qzBankReady=false;
         const loading=here();

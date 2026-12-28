@@ -470,3 +470,29 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 #goWin .go-btns button>span, .shop-info-modal button>span, #shWin .attempt-deal button.sh-buy>span{display:block;font-weight:inherit!important;text-box:trim-both cap alphabetic}
 @media(max-height:700px){#goWin #gameOverSpinBtn i{transform:translateY(.10em)}}
 #goWin #gameOverSpinBtn b{padding-block:5px 4px}
+
+/* Итоги над облаками. На паузе верхняя панель снова доступна. */
+#gameContainer.keep-blitz-sky #startScreen {visibility:hidden!important}
+#gameContainer.blitz-finale :is(#topHud,#bottomHud,#skyClock,#buffBar,#invBar,#shazamBtn) {
+    opacity:var(--blitz-alpha,1)!important;
+}
+#gameContainer.blitz-clear :is(#topHud,#bottomHud,#buffBar,#invBar,#shazamBtn),
+#gameContainer.blitz-clear :is(#topHud,#bottomHud,#buffBar,#invBar,#shazamBtn) * {
+    visibility:hidden!important;
+    pointer-events:none!important;
+    transition:none!important;
+}
+
+/* Отметки маршрута на заполнении всей дистанции. */
+#flightTopic .diff-stop{
+    position:absolute;z-index:5;top:50%;transform:translate(-50%,-50%);
+    font-size:11px;color:color-mix(in srgb,var(--topic) 45%,white);
+    text-shadow:0 1px 3px #160929,0 0 2px #160929;pointer-events:none
+}
+#flightTopic .diff-stop.fa-bolt{font-size:12px;color:#ffcb54}
+#flightTopic .diff-stop.reached{color:var(--topic)}
+.route-pickup{
+    position:absolute;display:grid;place-items:center;z-index:40;pointer-events:none;
+    width:29px;height:29px;font-size:15px;margin:-14.5px;border-radius:50%;
+    background:#160c2f;border:1.75px solid currentColor;box-shadow:0 0 10px currentColor;opacity:0
+}

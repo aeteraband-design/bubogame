@@ -62,6 +62,30 @@ module.exports=function checkDailyTasks(){
             tests[id][0]();check(!done(i),id+' за один шаг');
             tests[id][1]();check(done(i),id+' выполнено');
         }
+        for(const [leg,end,idx] of [[1,25,1],[2,68,4],[3,100,6]]){
+            for(const [code,need,picks] of [['A05',3,1],['A10',5,2]]){
+                fresh(code);
+                collected.skyStops=[25,68];
+                collected.question=end-need;
+                sign(need);
+                collected.quiz.sky={leg,phase:'fly'};
+                money(picks-1);
+                const view=DailyProgress.view(goals()[0],d);
+                check(!done(0)&&view.parts[0][2]===need&&view.parts[1][2]===picks-1,
+                    code+' перед последней монетой на '+end);
+                d=JSON.parse(JSON.stringify(d));
+                money();
+                const run=Object.values(d.tasks.runs)[0];
+                check(done(0)&&run.tours[idx].picks===picks&&!run.tours[idx+1],
+                    code+' в одном туре с небом на '+end);
+            }
+        }
+        fresh('A10');
+        collected.question=20;collected.skyStops=[26,67];sign(5);
+        collected.question=26;collected.quiz.sky={leg:1,phase:'fly'};money(2);
+        check(!done(0),'Подбор на 26 не соединяется со значками второго тура');
+        delete collected.quiz.sky;sign(5);
+        check(done(0),'Недостающие значки можно поймать после спуска в том же туре');
         fresh('A05');sign(12);money();check(!done(0),'Не склеиваем два тура');
         fresh('A10');money(2);sign(4);repeat();sign();check(!done(0),'Не склеиваем два старта');
         fresh('A01','N12');correct(1);correct(1);correct(2);correct(3);repeat();correct(3);win();

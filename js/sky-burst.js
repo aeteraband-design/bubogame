@@ -80,7 +80,7 @@
         [  7,-463, 1.16, 1.24,1,1,1], [177,-497, .87, .87,0,2,1],
         [364,-501,-1.26, 1.55,0,2,1]
     ];
-    window.cloudBurst = (g,t,x,y,rise,front,leg=1) => {
+    window.cloudBurst = (g,t,x,y,rise,front,leg=1,ascending=false) => {
         if (rise<=.14 || rise>=1) return;
         const p=rise, z=p-.5;
         const cy=422+3880*z;
@@ -123,8 +123,9 @@
             }
         } else {
             // До пробоя гребни закрывают центр, затем расходятся по дугам к краям.
-            const turn=smooth(.476,.626,p);
-            const shell= y + z*4240;
+            // При подъёме сова проходит сквозь гребень до расхождения облаков.
+            const turn=ascending?smooth(.482,.683,p):smooth(.476,.626,p);
+            const shell=y+z*(ascending?1160+14800*z*z:4240);
             for(const d of [-1,1]){
                 const side=d===1;
                 puff(x+d*203,shell+248+(side?2:-53),d*1.29,1.43,+side,0,.86,-d*.22);

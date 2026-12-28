@@ -395,6 +395,9 @@ const owl = {
         const shieldVisual=shieldTime || (fade && SHZ.outgoing.shield);
         const featherVisual=infiniteStaminaTime || (fade && SHZ.outgoing.feather);
         if (shieldVisual > 0) {
+            // Логотип и примерка рисуют ту же сову, пока полёт стоит на паузе.
+            const redShield = typeof badShieldTime === 'number' && badShieldTime > 0 && !tutorialSession &&
+                !isFlightPaused && (gameActive || (waitingFirstTap && document.getElementById('startScreen')?.classList.contains('hidden')));
             let auraAlpha = 1.0;
             if (shieldVisual <= 120) {
                 const fadeRatio = shieldVisual / 120;
@@ -406,7 +409,7 @@ const owl = {
             ctx.translate(OWL_CX, OWL_CY); // щит по визуальному центру совы
             ctx.globalAlpha = auraAlpha*(shieldTime?1:fade);
 
-            const shTsec = Math.max(0, (ADMIN_CFG.shieldSec * 60 - shieldVisual) / 60);
+            const shTsec = Math.max(0, (redShield ? BAD_SHIELD_FRAMES - badShieldTime : ADMIN_CFG.shieldSec * 60 - shieldVisual) / 60);
             const numNotches = 14;
             const notchAngle = (Math.PI * 2) / numNotches;
             // круг щита остаётся на месте, а штрихи плавно удлиняются и сжимаются (от коротких до чуть более длинных), цикл около 2.4 секунды
@@ -416,8 +419,8 @@ const owl = {
             const notchRadius = owlShieldRadius();
 
             const shK = (shz && shz.shieldK > 0.01) ? shz.shieldK : 0;
-            const shCol = shK ? shazamShieldColor() : '#22C55E';   // в ШАЗАМе щит рыжеет
-            drawShieldSphere(notchRadius, shieldDentAng - this.rotation, -this.rotation, shK, shCol, this.rotation + (this.lean || 0));
+            const shCol = redShield ? '#FF394B' : shK ? shazamShieldColor() : '#22C55E';   // в ШАЗАМе щит рыжеет
+            drawShieldSphere(notchRadius, shieldDentAng - this.rotation, -this.rotation, shK, shCol, this.rotation + (this.lean || 0), redShield);
 
             ctx.restore();
         } else if (invulnerableTime > 0 && !window.__noBlink && Math.floor(frame / 5) % 2 === 0) {   // в логотипе меню сова не мигает
@@ -944,12 +947,13 @@ function traceShieldRing(ctx,P,N) {
         ctx.closePath();
 
  }
-function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot) {
+function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot, redShield = false) {
     const N = 64, P = SHS.pts, t = frame / 60;
     const dent = typeof shieldDent === 'number' ? shieldDent : 0, wob = typeof shieldWob === 'number' ? shieldWob : 0;
     shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,.012);
     const path=()=>traceShieldRing(ctx,P,N);
-    const hue = shK ? 28 : 140 + 18 * Math.sin(t * 0.9);   // зелёный плавно уходит то в бирюзу, то в салатовый
+    const wave = Math.sin(t * 0.9);
+    const hue = redShield ? 356 + 7 * wave : shK ? 28 : 140 + 18 * wave;
     const hsl = (h, s, l, a) => `hsla(${h.toFixed(1)},${s}%,${l}%,${a.toFixed(3)})`;
     ctx.save();
     // тело сферы: почти прозрачная середина, к краю — плотнее
@@ -962,12 +966,14 @@ function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot) {
     // общая вспышка сферы при ударе
     const fl = typeof shieldFlash === 'number' ? shieldFlash : 0;
     if (fl > 0.02) { ctx.save(); ctx.globalAlpha *= Math.min(1, fl); const fg = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 1.08); fg.addColorStop(0, hsl(hue, 90, 80, 0)); fg.addColorStop(0.75, hsl(hue, 95, 75, 0.28)); fg.addColorStop(1, hsl(hue, 100, 85, 0.6)); ctx.fillStyle = fg; path(); ctx.fill(); ctx.restore(); }
-    // перелив по краю: бегущий по кругу градиент зелёного, бирюзового и салатового
+    // Перелив движется с одинаковой скоростью во всех трёх палитрах.
     let rim;
     const ra = rot0 + t * 0.9;
     if (ctx.createConicGradient) {
         rim = ctx.createConicGradient(ra, 0, 0);
-        const C = shK ? ['#FFB45C', '#FFE2B8', '#FF7A00', '#FFD27A', '#FFB45C'] : ['#4ADE80', '#5EEAD4', '#BEF264', '#22D3EE', '#86EFAC', '#4ADE80'];
+        const C = redShield ? ['#FF4B57', '#FFAB90', '#FF4267', '#FF7059', '#FFABA7', '#FF4B57'] :
+            shK ? ['#FFB45C', '#FFE2B8', '#FF7A00', '#FFD27A', '#FFB45C'] :
+            ['#4ADE80', '#5EEAD4', '#BEF264', '#22D3EE', '#86EFAC', '#4ADE80'];
         C.forEach((c, i) => rim.addColorStop(i / (C.length - 1), c));
     } else rim = shCol;
     ctx.shadowColor = shCol; ctx.shadowBlur = 14;
@@ -980,7 +986,8 @@ function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot) {
     ctx.save(); ctx.rotate(rot0);
     const hx = -R * 0.42, hy = -R * 0.5;
     const sp = ctx.createRadialGradient(hx, hy, 0, hx, hy, R * 0.42);
-    sp.addColorStop(0, 'rgba(255,255,255,0.55)'); sp.addColorStop(0.5, 'rgba(230,255,240,0.18)'); sp.addColorStop(1, 'rgba(230,255,240,0)');
+    sp.addColorStop(0, 'rgba(255,255,255,0.55)'); sp.addColorStop(0.5, redShield ? 'rgba(255,235,230,0.18)' : 'rgba(230,255,240,0.18)');
+    sp.addColorStop(1, redShield ? 'rgba(255,235,230,0)' : 'rgba(230,255,240,0)');
     ctx.fillStyle = sp; ctx.beginPath(); ctx.ellipse(hx, hy, R * 0.42, R * 0.28, -0.6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.ellipse(R * 0.48, R * 0.5, R * 0.12, R * 0.06, -0.6, 0, Math.PI * 2); ctx.fill();
     ctx.restore();

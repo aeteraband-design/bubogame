@@ -1410,12 +1410,20 @@ function birdPath(b){
      const y=b.y-rise+(b.arc===2?18:7)*(Math.sin(t*(b.arc===2?4:6)+b.phase)-Math.sin(b.phase))
      return {x,y,rot:b.dir*((dive?.37:-.39)*(1-Math.exp(-16*age))*Math.exp(-3*t)+.09*Math.cos(t*6+b.phase))}
 }
-// Только для птиц, уже покинувших ветку. Вызывающая сторона убирает птицу сразу.
-function birdContact(x,y,large,palette){
+// Для птиц, покинувших ветку, и встреч в небе. После контакта убираем объект.
+function birdContact(x,y,large,palette,onDamage){
  if(!gameActive || tutorialSession || flightHeld || deathFreeze>0 || waitingFirstTap)return false
  const protectedByShield=shieldTime>0
  if(Math.hypot(x-owl.x,y-owl.y)>owl.radius*(protectedByShield?1.32:.79)+(large?12:9))return false
- for(let j=0;j<(large?17:11);j++){
+ if(!palette){
+   // От встречного дрона в небе остаются искры вместо перьев.
+   for(let j=0;j<17;j++){
+     const a=j*2.39996,s=2.2+(j%4)*.85
+     particles.push({x,y,vx:Math.cos(a)*s+.7,vy:Math.sin(a)*s-1.6,kind:'glass',
+       color:['#FFE195','#FFB62E','#FFF7C6'][j%3],grav:.15,alpha:1,decay:.037,angle:a,vAngle:j%2?.13:-.09})
+   }
+   particles.push({x,y,vx:0,vy:0,isRing:true,radius:12,grow:2,color:'#ffca46',alpha:1,decay:.064})
+ }else for(let j=0;j<(large?17:11);j++){
    const a=j*2.39996,s=2.2+(j%4)*.85
    const tone=[palette[0],palette[j%3?1:3],palette[2],'#FFF']
    particles.push({x,y,vx:Math.cos(a)*s+.7,vy:Math.sin(a)*s-1.6,tone,alpha:1,
@@ -1424,8 +1432,9 @@ function birdContact(x,y,large,palette){
  if(protectedByShield)shieldTouch(Math.atan2(y-owl.y,x-owl.x),.76)
  if(protectedByShield || shazamBusy() || invulnerableTime>0 || window.FlightQuiz?.guarded)return true
  const loss=large?1:.5
+ onDamage?.(loss)
  showFlightLoss(Math.min(lives,loss))
- if(lives<=loss){handleRunFailure('Столкновение с птицей');return true}
+ if(lives<=loss){handleRunFailure(palette?'Столкновение с птицей':'Столкновение с дроном');return true}
  lives-=loss;invulnerableTime=70;cityMarkDamage()
  updateLivesHUD();StorageManager.save()
  return true

@@ -139,6 +139,9 @@
             resumeMusic() {
                 if (flightFrame === frame && !document.hidden) AudioFX.resume();
             },
+            playQuestionSound(kind) {
+                if (flightFrame === frame && !completed) SkyArt.sound(kind);
+            },
             reward: null,
             complete() {
                 if (flightFrame !== frame || completed || step !== 'blitz' || BuboStorage.stopped) return false;
@@ -262,7 +265,7 @@ function startLesson() {
     const pickups = {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
         // Сохраняем ключ шага для продолжения начатого урока.
-        music: { itemType:'question', intro:'Лови первый знак из '+FLIGHT_GOAL+'! В полёте вопросы ждут нас над облаками. Сначала читай, потом отвечай.', retry:'Лови следующий знак вопроса!' },
+        music: { itemType:'question', intro:'Лови знак вопроса! Сначала читай, потом отвечай. В игре значки темы ждут на карте, а «?» и монеты — в небе.', retry:'Лови следующий знак вопроса!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт до 0,5 жизни!', retry:'Лови следующий бургер!' },
@@ -522,7 +525,7 @@ function startLesson() {
     }
     function blitzIntro(){
         const n=FlightQuestions.plan().length;
-        speak('В Блице снова лови знаки над облаками. Цель для третьей звезды — '+(n-1)+' из '+n+'. Попробуй последний вопрос!',()=>{
+        speak('В Блице снова лови «?» над облаками. Цель для третьей звезды — '+(n-1)+' из '+n+'. Попробуй последний вопрос!',()=>{
             mode='example';
             FlightQuiz.example({
                 lvl:'s',question:'За что дают ключи от карт?',
@@ -631,6 +634,13 @@ function startLesson() {
 
     }
 
+    // Если браузер не разрешил звук во фрейме, используем уже активное аудио игры.
+    function playQuestionSound(kind) {
+        if (document.hidden || AudioFX.isSfxMuted || !AudioFX.sfxVolume) return;
+        if (AudioFX.ctx?.state === 'running' && AudioFX.sfxGain) SkyArt.sound(kind);
+        else tutorialSession.playQuestionSound(kind);
+    }
+
     function checkPickup(pickup, ahead) {
         if (pickupCaught) {
             if(step==='music'){
@@ -670,6 +680,11 @@ function startLesson() {
             pickupExplained = true;
             if(step==='music')showLessonRing();
             speak(pickup.intro);
+        } else if (item.tutorialQuestionMark && pickupExplained && item.bubbleFrame==null &&
+                   item.x + item.radius <= width && !document.hidden) {
+            // Подсказка и торможение уже закончились. У повторной попытки свой знак.
+            item.bubbleFrame = frame;
+            playQuestionSound('readyMark');
         }
     }
 
@@ -787,6 +802,7 @@ function startLesson() {
 
     tutorialSession.lesson = {
         drawFinishFlag,
+        playQuestionSound,
         // Один коэффициент для совы, труб, предметов и таймеров. Длительность в реальном времени.
         timeScale(ms) {
             if (braking) {
@@ -820,6 +836,7 @@ function startLesson() {
                 ramp = started && !waitingFirstTap && !reducedMotion.matches ? 0 : 1;
                 mode = 'flying';
                 tutorialSession.resumeMusic();
+                if (resume && AudioFX.ctx?.state !== 'running') AudioFX.resume();
                 launch.classList.add('hidden');
                 const gap = keys.indexOf(step) >= keys.indexOf('feather') ? lateDialogueGap : 84;
                 dialogueAfter = Math.max(dialogueAfter, frame + gap);

@@ -267,7 +267,7 @@ function topicMarkup(ids,preview=false){
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
             ${cityStars(f.best,preview?'peek-'+id:id)}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count"><i class="fa-solid fa-circle-question" aria-label="Знаки вопроса"></i>
+            <span class="flight-count"><i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
             </span>
             </button>`;
@@ -309,7 +309,7 @@ function syncCityMenu() {
     counter.setAttribute('aria-label','Свободных попыток '+free+(paused?'. Открыть полёты на паузе, '+paused:''));
     if(!hasWonGame && count===TOTAL_THEMES && (held||free||collected.quiz?.finishing||collected.quiz?.paused)) {
         label.textContent=collected.quiz?.sky?'ПРОДОЛЖИТЬ БЛИЦ':'ЗАВЕРШИТЬ ТЕМУ';
-        sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ЗНАКОВ`;
+        sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ЗНАЧКОВ`;
         document.getElementById('startBtn').classList.remove('no-attempts');
     } else if(route.pending) {
         label.textContent=route.prize?'ЗАБРАТЬ ПРИЗ':'ВРАЩАТЬ РУЛЕТКУ';
@@ -404,7 +404,7 @@ function renderCities() {
         const topic=qzTheme(selectedTopic());
         const pair=PairBook.get(i,topic.id,false);
         const meter=locked?'<i class="fa-solid fa-lock"></i>Закрыто':
-            '<i class="fa-solid fa-circle-question"></i>'+(pair?.question||0)+' / '+FLIGHT_GOAL;
+            '<i class="fa-solid fa-layer-group"></i>'+(pair?.question||0)+' / '+FLIGHT_GOAL;
         const topics='<span><i style="color:'+flightColor(topic)+'" class="fa-solid '+topic.icon+'"></i>'+topic.name+'</span>'+
             '<span class="city-meter">'+meter+'</span>';
         const stars=wins.reduce((n,f)=>n+f.best,0);

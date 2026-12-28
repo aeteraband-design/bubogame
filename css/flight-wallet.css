@@ -1,0 +1,111 @@
+#normalCoins {position:relative}
+.wallet-deposit {
+    position:absolute;right:0;bottom:calc(100% + 23px);pointer-events:none;
+    color:#ffe4a3;background:#251532f5;border:1px solid #ffc859aa;
+    border-radius:14px;min-width:45px;padding:5px 8px 3px;line-height:1;
+    text-align:center;font:900 15px/1 Onest,sans-serif;
+    box-shadow:0 2px 12px #10071e55;
+}
+/* Скрытая строка не занимает ячейку в небе и на уроке. */
+#normalRight {display:contents}
+#normalCoins {display:none}
+#flightTopic.normal-mode #normalRight {
+    position:relative;
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    align-content:center;
+    width:calc(78px + var(--cash-extra,0px));
+    height:44px;
+    gap:10px;
+    padding-left:8px;
+    translate:0 1px;
+    border-left:1px solid color-mix(in srgb,var(--map-edge) 39%,transparent);
+    font-family:Onest,sans-serif;
+    line-height:1;
+}
+#flightTopic.normal-mode #normalRight > :is(#normalCoins,#attemptsBadge) {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    gap:5.5px;
+    height:16px;
+    border:0;
+    padding:0;
+    margin:0;
+    white-space:nowrap;
+    text-shadow:0 1px 2px #10071e60;
+}
+#flightTopic.normal-mode #normalRight i {
+    display:grid;
+    place-items:center;
+    flex:none;
+    width:16px;
+    height:16px;
+}
+#flightTopic.normal-mode #normalCoins i {font-size:13.25px;translate:.15px -.25px;color:#ffd675}
+#flightTopic.normal-mode #attemptsBadge > span {display:none}
+#flightTopic.normal-mode #attemptsBadge > div {display:contents}
+#flightTopic.normal-mode #attemptsBadge i {
+    font-size:14.5px;
+    -webkit-text-stroke:.2px currentColor;
+    color:#ffb65c;
+    translate:0 .15px;
+}
+#flightTopic.normal-mode #normalRight strong {
+    color:#fff;
+    font:900 15px/1 Onest,sans-serif;
+    font-variant-numeric:tabular-nums;
+    letter-spacing:-.25px;
+    translate:0 1.15px;
+    text-align:right;
+    flex:none;
+}
+#flightTopic.normal-mode .flight-details {gap:10px}
+#flightTopic.normal-mode .flight-name-row {gap:6px;min-height:18px}
+/* При расширении кошелька сохраняем масштаб названия и двух счётчиков. */
+#bottomHud #flightTopic.normal-mode .topic-name {font-size:min(15px,calc(10.4cqw + var(--cash-extra,0px) * .104))}
+#flightTopic.normal-mode #goalInfo {flex:none;font-size:13px;line-height:1}
+#flightTopic.normal-mode .flight-count {
+    font-size:min(13.8px,calc(9.25cqw + var(--cash-extra,0px) * .0925));
+    gap:min(13px,calc(7cqw + var(--cash-extra,0px) * .07));
+}
+#flightTopic.normal-mode .flight-count > span:not([hidden]) {gap:5px}
+@media (max-width:379px) {
+    #flightTopic.normal-mode #normalRight strong {translate:0 -.3px}
+}
+@media (max-width:350px) {
+    #bottomHud #flightTopic.normal-mode {column-gap:9px}
+    #flightTopic.normal-mode #normalRight {width:calc(76px + var(--cash-extra,0px));padding-left:7px}
+    #flightTopic.normal-mode #normalRight > :is(#normalCoins,#attemptsBadge) {gap:5px}
+    #flightTopic.normal-mode #normalRight strong {font-size:14px}
+}
+.wallet-flight, .wallet-trail, .wallet-glow {position:absolute;pointer-events:none}
+.wallet-flight {
+    z-index:40;
+    display:grid;
+    place-items:center;
+    width:26px;
+    height:26px;
+    color:#ffdd7a;
+    background:#261632;
+    border:1.75px solid #ffc53d;
+    border-radius:50%;
+    box-shadow:0 0 12px #ffae00a8,inset 0 0 6px #ffac2244;
+    font-size:14px;
+}
+.wallet-trail {z-index:39;background:#ffe8a6;border-radius:50%;box-shadow:0 0 7px #ffab20;width:4px;height:4px}
+#skyPanel .sky-earned strong {position:relative}
+#skyPanel .sky-earned.wallet-measure {
+    position:absolute;
+    grid-area:1/1/2/2;
+    inset:auto 0;
+    align-self:center;
+    visibility:hidden;
+}
+.wallet-glow {
+    inset:-5px -10px;
+    border-radius:11px;
+    background:radial-gradient(ellipse,#ffcd4270,#ffa52640 50%,transparent 72%);
+    mix-blend-mode:screen;
+    z-index:5;
+}

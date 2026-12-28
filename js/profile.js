@@ -1,7 +1,7 @@
 // ===== ПРОФИЛЬ ИГРОКА =====
 // Локальная регистрация и вход через VK ID с отдельным сохранением в браузере,
 // плашка игрока в главном меню и окно совы: уровень, очки обучения и навыки, характеристики, статистика, профиль.
-// Уровень копится всегда (не сбрасывается с новым днём): опыт за знаки вопроса, победы и ответы в викторине.
+// Уровень копится всегда (не сбрасывается с новым днём): опыт за значки темы, победы и ответы в викторине.
 // Правила развития, цены и перенос старых ступеней — в training.js.
 const PF_KEY = 'bubo_profile', PG_KEY = 'bubo_prog', PS_KEY = 'bubo_stats';
 const PF_TUTORIAL_STEPS = ['flap', 'gate', 'heart', 'music', 'drink', 'drunk', 'food', 'overeat', 'icecream', 'freeze', 'feather', 'exhaust', 'skills', 'practice', 'narrow', 'blitz'];
@@ -87,7 +87,9 @@ function recordFlightCoins(base){
         const d = pfTodayXp();
         d.pickups = (d.pickups || 0) + 1;
         d.found = (d.found || 0) + earned;
-        topicFlight().points.coins += earned;
+        const flight=topicFlight(),sky=flight.quiz?.sky;
+        flight.points.coins += earned;
+        if(sky)sky.pickedCoins=(sky.pickedCoins||0)+earned;
         // Бонус навыка остаётся в кошельке, но не открывает штраф −5 раньше времени.
         flightCoinBalance += base;
     }
@@ -845,10 +847,10 @@ function pfSkillInfo(key,source) {
             'Вино оазиса опьяняет сразу. Время опьянения сокращает «Стойкость».'+oldVision],
         food:['Еда даёт одну порцию, яблоко — половину. Переедание проходит быстрее. С шестой ступени до него можно съесть ещё одну порцию.'],
         stam:['Сова медленнее теряет силы в полёте. На один взмах уходит столько же сил, сколько и раньше.'],
-        coins:['Больше монет за значки в полёте. Доли копятся до целой монеты. Выигрыши и награды за ответы остаются прежними.'],
+        coins:['Бонус к монетам, собранным в небе. Доли копятся до целой монеты. Выигрыши и награды за ответы остаются прежними.'],
         shield:['Каждая ступень продлевает защиту на полсекунды. Работает и для щита из запаса.'],
         focus:['Когда остаётся 25% сил или меньше, на карте сова медленнее теряет силы между взмахами. Каждая ступень экономит 2% от расхода после «Выносливости».','В небе и в обучении навык не действует. На сам взмах уходит столько же сил.'],
-        reach:['Проще собирать знаки, монеты, сердца, перья, щиты, сжатие, кристаллы и находки. В небе радиус сбора знаков прежний. Радиус столкновения с препятствиями не меняется.']
+        reach:['Проще собирать значки темы, монеты, сердца, перья, щиты, сжатие, кристаллы и находки. Радиус сбора «?» в небе прежний. Радиус столкновения с препятствиями не меняется.']
     };
     const el = document.getElementById('pfPane'), r = skRank(key);
     const win = el.closest('#pfWin');
@@ -906,8 +908,8 @@ function pfRenderPane() {
             + pfCard('fa-bolt', '#00F0FF', `${Math.round(st)}%`, `Силы из ${Math.round(ms)}%`, 'shop')
             + pfCard('fa-rotate-right', '#FE7600', at, 'Попытки', 'shop')
             + pfCard('fa-coins', '#FFC53D', pfFmt(coinsGet()), 'Монеты')
-            + pfCard('fa-circle-question', '#FE7600', pfFmt(sc), 'Знаков сегодня')
-            + pfCard('fa-layer-group', 'var(--pf-highlight,#A855F7)', `${th} / ${tt}`, 'Знаки в полёте')
+            + pfCard('fa-calendar-day', '#FE7600', pfFmt(sc), 'Значков сегодня')
+            + pfCard('fa-layer-group', 'var(--pf-highlight,#A855F7)', `${th} / ${tt}`, 'Значки в полёте')
             + `</div>`;
         let inv = '';
         try { inv = INV_TYPES.map(t => { const n = invCount(t.key); return `<div class="pf-ii${n ? '' : ' zero'}" style="--c:${t.col}"><i class="fa-solid ${t.icon}"></i>${invLabel(t.key)}</div>`; }).join(''); } catch (e) {}
@@ -967,9 +969,9 @@ function pfRenderPane() {
             + pfStatTile('fa-bolt', 'var(--pf-icon,#C084FC)', 'Опыта всего', pfFmt(PG.xp))
             + pfStatTile('fa-feather-pointed', '#67E8F9', 'Опыт за полёты сегодня', pfFmt(daily.flightXp))
             + pfStatTile('fa-comments', '#38BDF8', 'Опыт за ответы сегодня', pfFmt(daily.quiz))
-            + pfStatTile('fa-coins', '#FFC53D', 'Монеты за значки сегодня', pfFmt(daily.found || 0))
-            + pfStatTile('fa-circle-question', '#FE7600', 'Собрано знаков', pfFmt(PS.q))
-            + pfStatTile('fa-trophy', '#FACC15', 'Рекорд знаков за день', pfFmt(PS.best))
+            + pfStatTile('fa-coins', '#FFC53D', 'Монеты в небе сегодня', pfFmt(daily.found || 0))
+            + pfStatTile('fa-layer-group', '#FE7600', 'Собрано значков', pfFmt(PS.q))
+            + pfStatTile('fa-trophy', '#FACC15', 'Рекорд значков за день', pfFmt(PS.best))
             + pfStatTile('fa-layer-group', 'var(--pf-highlight,#A855F7)', 'Пройдено тем без «Обо всём»', subjects.filter(id=>CITIES.some((_,i)=>PairBook.get(i,id,false)?.wins>0)).length+' / '+subjects.length)
             + pfStatTile('fa-crown', '#FFD66B', 'Побед', pfFmt(PS.wins))
             + pfStatTile('fa-rotate-right', '#FB923C', 'Потрачено попыток', pfFmt(PS.att))

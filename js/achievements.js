@@ -136,7 +136,7 @@ const pfAwards=(()=>{
             if(paid){
                 const goal=next?.[0]||1000;
                 pct=Math.min(1,found/goal);
-                description='<div class="goal-line met" aria-label="Собрано '+found+' монет по пути"><span>'+(next?'Зачтено! Дальше по желанию':'Все награды получены')+
+                description='<div class="goal-line met" aria-label="Собрано '+found+' монет в небе"><span>'+(next?'Зачтено! Дальше по желанию':'Все награды получены')+
                     '</span><b>'+(found>=1000?'1 000':found)+'/'+(goal===1000?'1 000':goal)+'</b></div>';
             }
             steps='<div class="goal-tiers">'+tiers.map(([n,sum],i)=>{
@@ -161,14 +161,14 @@ const pfAwards=(()=>{
         function nextSign(f){
             const peak=Math.max(f?.question||0,f?.points?.peak||0);
             if(peak>=FLIGHT_GOAL||f?.quiz?.practice||f?.quiz?.complete)return '';
-            return (peak?(peak+1)+'‑й':'первый')+' знак вопроса';
+            return (peak?(peak+1)+'‑й':'первый')+' значок темы';
         }
         const target=hasWonGame?'':nextSign(collected);
         if(!target||(!FlightAttempts.held(collected)&&!FlightAttempts.free())){
             const paused=FlightAttempts.occupied();
             const next=paused.find(({f})=>nextSign(f));
             if(next)return 'В теме «'+pfEsc(qzTheme(next.id).name)+'» поймай '+nextSign(next.f);
-            if(!target||paused.length)return 'Поймай первый знак вопроса в новом полёте';
+            if(!target||paused.length)return 'Поймай первый значок темы в новом полёте';
         }
         return 'Поймай '+target;
     }
@@ -278,7 +278,7 @@ const pfAwards=(()=>{
                 'На сегодня есть три испытания. Нажми на ракету!';
         }else if(upcoming){
             tag='gift';
-            text=canReserve(r)?'В следующий день игры подарю запасную попытку за знак вопроса!':'Ещё один игровой день — и 100 монет твои!';
+            text=canReserve(r)?'В следующий день игры подарю запасную попытку за значок темы!':'Ещё один игровой день — и 100 монет твои!';
         }else{
             const left=goals(d,r).filter(g=>!g.paid);
             if(!left.length){tag='all';text='Три из трёх! Завтра приготовлю новые задания.'}
@@ -286,7 +286,7 @@ const pfAwards=(()=>{
                 tag='next'+left[0].id;
                 const [k,n,v]=left[0].parts[0], rem=n-v;
                 if(k==='signs'&&rem>0&&rem<=5)
-                    text='Ещё '+rem+' '+ruPlural(rem,['знак','знака','знаков'])+' до награды!';
+                    text='Ещё '+rem+' '+ruPlural(rem,['значок','значка','значков'])+' до награды!';
                 else text='Загляни в испытания! На очереди «'+left[0].title+'».';
             }
         }
@@ -310,7 +310,7 @@ const pfAwards=(()=>{
         modal.innerHTML=`<button class="gift-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
             <div class="gift-emblem"><i class="fa-solid fa-rotate-right"></i><b>+1</b></div>
             <h2 id="giftTitle">Запасная попытка!</h2>
-            <p>Поймай сегодня знак вопроса в обычном полёте. Запасная попытка не сгорит в полночь.</p>
+            <p>Поймай сегодня значок темы в обычном полёте. Запасная попытка не сгорит в полночь.</p>
             <button type="button" class="btn-bubo gift-open" autofocus><i class="fa-solid fa-calendar-check"></i> К испытаниям</button>`;
         document.body.append(modal);
         modal.querySelector('.gift-close').onclick=()=>modal.close();

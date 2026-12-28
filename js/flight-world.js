@@ -41,7 +41,7 @@ window.FlightWorld=(()=>{
         const world={width,height,cityOffset,lake:route.current===3?routeMotion.lakeState():null,protection:FlightQuiz.protection,routeClock,camZoom,sobRate:window.__sobRate,soberLv:window.__soberLv,inWater:window.__owlInWater,
             hazard:collected.hazard,questionClock,relicClock,lastPick:{...__lastPick},t:performance.now(),owl,wx:{on,left,peak},storm,shazam,pickupHistory,flightGaps,
             waterId:WATERFX.id,waterWet:WATERFX.wetT,crystalId:CRYSTAL.id,crystalHeat:crystalRedK,flightT:STORM.flightT,modules:parts().map(m=>m.buboSnapshot()),pipes,items,frame,pipeDistanceTracker,gameSpeedFactor,gameSpeedFrom,gameSpeedTarget,gameSpeedT,spacingFactor,spacingFrom,spacingTarget,spacingT,
-            invulnerableTime,shieldTime,shieldAppearAnim,infiniteStaminaTime,speedBoostTime,slowMotionTime,compressionTime,currentCompressionFactor,currentDifficultySqueeze,
+            invulnerableTime,shieldTime,badShieldTime,shieldAppearAnim,infiniteStaminaTime,speedBoostTime,slowMotionTime,compressionTime,currentCompressionFactor,currentDifficultySqueeze,
             foodPortions,drinkCount,overeatTime,drunkTime,currentOvereatFactor,currentDrunkFactor,iceCreamCount,freezeTime,currentFreezeFactor,
             lowStaminaSoundTimer,lastCompressSpawnTime,lastSpawnedItemType,prevDistMult,pipesSinceIceCream,pipesSinceTheme,lastSpeedSpawnTime,lastSlowSpawnTime,lastShieldSpawnTime,
             waterTime,waterStreams,crystalTime,crystals,crystalPending,stormCover,stormIntensity,flightCoinBalance,flightStartingCoins,lastKnownDiffIdx};
@@ -62,6 +62,7 @@ window.FlightWorld=(()=>{
             foodPortions,drinkCount,overeatTime,drunkTime,currentOvereatFactor,currentDrunkFactor,iceCreamCount,freezeTime,currentFreezeFactor,
             lowStaminaSoundTimer,lastCompressSpawnTime,lastSpawnedItemType,prevDistMult,pipesSinceIceCream,pipesSinceTheme,lastSpeedSpawnTime,lastSlowSpawnTime,lastShieldSpawnTime,
             waterTime,waterStreams,crystalTime,crystals,crystalPending,stormCover,stormIntensity,flightCoinBalance,flightStartingCoins,lastKnownDiffIdx}=o);
+        badShieldTime=o.badShieldTime||0;
         Object.assign(owl,o.owl);Object.assign(WX,o.wx);Object.assign(STORM,o.storm);
         FlightQuiz.restoreProtection(o.protection);
         camZoom=o.camZoom??1;

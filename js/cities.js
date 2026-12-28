@@ -311,7 +311,12 @@ function applyCityTopics() {
     panel.style.setProperty('--topic',flightColor(topic));
     panel.style.setProperty('--stage',CITIES[route.current].color);
     document.getElementById('flightTopicName').textContent=topic.name;
-    document.getElementById('flightTopicIcon').className='fa-solid '+topic.icon;
+    const icon=document.getElementById('flightTopicIcon');
+    icon.className='fa-solid '+topic.icon;
+    // Холст и интерфейс используют один символ из локального шрифта темы.
+    const glyph=getComputedStyle(icon,'::before').content.slice(1,-1);
+    Object.assign(CATEGORIES.question,{name:'Значок темы',faClass:topic.icon,
+        iconCode:glyph.length===1?glyph:'\uf128'});
     document.getElementById('flightGoal').textContent=FLIGHT_GOAL;
     renderRulesGoal();
 }

@@ -293,6 +293,33 @@ function drawInfiniteFeather(g, color, glow) {
     g.stroke(featherLoopPath);
 }
 
+// Оптические поправки к центру видимого контура, в координатах жетона.
+// У широких рисунков и узкого анха выравниваем также зрительный размер.
+const TOPIC_GLYPHS = {
+    'fa-puzzle-piece':[.42,-.42], 'fa-car':[0,-.12], 'fa-ankh':[0,.44,1.14],
+    'fa-shapes':[-.15,-.8], 'fa-music':[-.54,0], 'fa-clapperboard':[0,-.39,.96],
+    'fa-paw':[0,-.28], 'fa-gamepad':[0,0,.92], 'fa-face-laugh-squint':[0,.17],
+    'fa-hat-wizard':[-.18,-.8,1.04], 'fa-book-open':[0,0,.9], 'fa-landmark':[0,-.34],
+    'fa-earth-europe':[.36,0], 'fa-flask':[0,-.7], 'fa-rocket':[-.35,.35],
+    'fa-hippo':[.18,.12,.92], 'fa-burger':[0,-.14,1.08], 'fa-palette':[.23,.2]
+};
+function paintTopicGlyph(g,cat) {
+    // Границы считаем при подготовке спрайта. Базовая линия шрифта в WebKit
+    // и Chrome различается даже при одинаковом размере рисунка.
+    const [dx=0,dy=0,k=1]=TOPIC_GLYPHS[cat.faClass]||[];
+    g.save();
+    // На крупной сетке округление метрик до пикселя не сдвигает узкие рисунки.
+    g.font='900 64px "Font Awesome 6 Free"';
+    g.textAlign='left';
+    g.textBaseline='alphabetic';
+    const m=g.measureText(cat.iconCode), scale=k*23/64;
+    g.translate(dx,dy);
+    g.scale(scale,scale);
+    g.fillText(cat.iconCode,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,
+        (m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
+    g.restore();
+}
+
 const TOKEN_THEMATIC = new Set(['music', 'logic', 'kino', 'series', 'secret', 'question']);
 function drawToken(item) {
     if(item.frost)return NorthFrost.draw(ctx,item,paintToken);
@@ -433,6 +460,12 @@ function paintToken(ctx,item,wave=null) {
         ctx.restore();
         return;
     }
+    if (item.tutorialQuestionMark) {
+        const age=item.bubbleFrame==null?0:(frame-item.bubbleFrame)/60;
+        SkyArt.questionMark(ctx, CATEGORIES.question.color, frame/60, currentScale*item.radius/22, age);
+        ctx.restore();
+        return;
+    }
     if (item.type.startsWith('relic')) {
         const scale=currentScale*item.radius/28*(item.preview ? 1 : 1.05);
         ctx.scale(scale,scale);
@@ -555,9 +588,12 @@ function paintToken(ctx,item,wave=null) {
             ctx.drawImage(spr.c, spr.x, spr.y, spr.w, spr.h);
         } else drawInfiniteFeather(ctx, col, false);
     } else {
-        const oc = cat.id ? [0,-.7] : TOKEN_OPTICAL[item.type];
-        ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));
-        if (cat.faClass === 'fa-basketball') ctx.scale(1.09, 1.09);
+        const topic = item.type==='question' && !tutorialSession && !item.sky;
+        const code = item.type==='question' && !topic ? '\uf128' : cat.iconCode;
+        if (!topic) {
+            const oc = cat.id ? [0,-.7] : TOKEN_OPTICAL[item.type];
+            ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));
+        }
         ctx.shadowBlur = 10;   // сама иконка подсвечена чуть сильнее
         ctx.shadowColor = col;
         ctx.fillStyle = col;
@@ -567,20 +603,21 @@ function paintToken(ctx,item,wave=null) {
         if (item.type === 'secret') drawSecretCube(ctx,item,devR,lowQ);
         else if (tokFontsReady()) {
             // иконка со свечением — из заготовки (шрифт уже загружен)
-            const code = cat.iconCode, pad = 16 + (lowQ ? 1 : 24 / devR), gk = (lowQ ? -devR : devR) + code + col;
+            const pad = 16 + (lowQ ? 1 : 24 / devR), gk = (lowQ ? -devR : devR) + code + col;
             const spr = (item.__gk === gk && item.__gs) ? item.__gs : (item.__gk = gk, item.__gs = tokSprite(`g|${item.type}|${code}|${col}|${devR}|${lowQ ? 1 : 0}`, devR, pad, pad, (g) => {
                 if (!lowQ && item.type!=='drone') { g.shadowBlur = 10; g.shadowColor = col; }
                 g.fillStyle = col;
                 g.font = '900 23px "Font Awesome 6 Free"';
                 g.textAlign = 'center';
                 g.textBaseline = 'middle';
-                drawGlyph(g, code, 0, 0.5);
+                if (topic) paintTopicGlyph(g,cat);
+                else drawGlyph(g, code, 0, 0.5);
             }));
             ctx.shadowBlur = 0;
             ctx.drawImage(spr.c, spr.x, spr.y, spr.w, spr.h);
             ctx.shadowBlur = 10;
         }
-        else drawGlyph(ctx, cat.iconCode, 0, 0.5);
+        else drawGlyph(ctx, code, 0, 0.5);
         if (item.type === 'crystal') {
             // огонёк переливается искрами, как огненные шары: на пламени мерцает блик, вверх вылетают звёздочки-искры
             const ph = item.floatOffset || 0, n = gfxQuality === 'low' ? 4 : 8;

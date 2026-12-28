@@ -199,13 +199,17 @@ window.FlightQuiz=(()=>{
     // Таймер, панель, удержание пальца и отсчёт те же, что в обычном полёте.
     function example(q,blitz,done){
         if(!tutorialSession||active)return;
-        const size=bank.plan().length,lv=qzLevel(q.lvl),now=Date.now();
+        const size=bank.plan().length,lv=qzLevel(q.lvl);
         const ev={sample:true,tour:1,blitz:blitz?size:0,order:'ABCD',phase:'ask',
-            prize:blitz?bank.prices().at(-1):lv.coins,open:now,ready:now+conf.read*1000};
-        ev.deadline=ev.ready+lv.seconds*1000;
+            prize:blitz?bank.prices().at(-1):lv.coins};
         sample={queue:[ev],done,blitz:{size,target:size-1},blitzRight:size-2,blitzAsked:size-1};
         active=true;current=q;lastTime=0;
-        audio(true);card.open();card.question(sample,ev,q);tick();
+        audio(true);card.open(blitz);card.question(sample,ev,q);
+        // Как в небе, оставляем всё время на чтение после прилёта карточки.
+        ev.open=Date.now()+card.unfold();
+        ev.ready=ev.open+conf.read*1000;
+        ev.deadline=ev.ready+lv.seconds*1000;
+        tick();
     }
     function finishExample(){
         const done=sample.done;
@@ -254,18 +258,21 @@ window.FlightQuiz=(()=>{
         waitForTap=true;countAt=0;cancelAnimationFrame(frameId);
         card.message('Полёт на паузе','Вернёшься на то же место после короткого отсчёта.','fly','К полёту');
     }
+    // На 0:00 возможна ещё заработанная карточка, но возвращать управление уже не нужно.
+    const noMoreFlight=()=>!sample&&state().sky?.leg===3&&SkyFlight.collectionEnded(state());
     function resume(){
+        if(sample&&countAt)return;
         const s=state();s.returning=true;if(!sample)bank.save();
         if(s.sky&&!document.hidden){
             AudioFX.skyMix(true);audio(false);
             SkyArt.sound('exit');
         }
         if(document.hidden||sceneUnavailable||waitForTap){askReturn();return}
-        const fold=!!s.sky&&!goalMotion.matches&&card.el.querySelector('.fq-panel')?.dataset.view==='answer';
+        const fold=(s.sky||sample)&&!goalMotion.matches&&card.el.querySelector('.fq-panel')?.dataset.view==='answer';
         countLast=performance.now();
         const travel=fold?card.fold():0;
         countAt=countLast+travel;
-        if(!travel)card.count(3);
+        if(!travel&&!noMoreFlight())card.count(3);
         frameId=requestAnimationFrame(countdown);
     }
     function countdown(now){
@@ -277,7 +284,7 @@ window.FlightQuiz=(()=>{
         countLast=now;
         if(now<countAt){frameId=requestAnimationFrame(countdown);return}
         const step=Math.floor((now-countAt)/500);
-        if(step<3||pressed.size){
+        if(!noMoreFlight()&&(step<3||pressed.size)){
             card.count(step>=3?'•':3-step);
             frameId=requestAnimationFrame(countdown);return;
         }

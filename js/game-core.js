@@ -91,6 +91,7 @@ function buildDiffBars() {
                     <div class="diff-mask" id="${dId(prefix, 'Mask')}"><div class="diff-shine"></div></div>
                 </div>
                 ${ticks}
+                ${prefix||tutorialSession?'':'<i class="diff-stop fa-solid fa-cloud"></i><i class="diff-stop fa-solid fa-cloud"></i><i class="diff-stop fa-solid fa-bolt"></i>'}
                 <div class="diff-glow" id="${dId(prefix, 'Glow')}"></div>
             </div>`;
         const mask=card.querySelector('.diff-mask');
@@ -344,6 +345,11 @@ function staminaDrainMult() {
 }
 let invulnerableTime = 0;
 let shieldTime = 0;
+const BAD_SHIELD_FRAMES = 10*60;
+let badShieldTime = 0;
+function endBadShield(){
+    if(badShieldTime>0){shieldTime=badShieldTime=shieldAppearAnim=0}
+}
 let shieldAppearAnim = 0;
 let infiniteStaminaTime = 0;
 let speedBoostTime = 0;
@@ -423,7 +429,7 @@ function shieldPop(ang, pw, n) {
         const side = Math.random() < 0.5 ? -1 : 1;
         const a = a0 + side * (1.3 + Math.random() * 1.1);   // разлетаются вдоль сферы и назад, от препятствия
         const sp = 0.6 + Math.random() * (1.2 + 1.6 * pw);
-        shieldBubbles.push({ x: owl.x + Math.cos(a0) * R, y: owl.y + Math.sin(a0) * R, vx: Math.cos(a) * sp + (Math.random() - 0.5) * 0.3, vy: Math.sin(a) * sp - 0.15,
+        shieldBubbles.push({ bad:badShieldTime>0, x: owl.x + Math.cos(a0) * R, y: owl.y + Math.sin(a0) * R, vx: Math.cos(a) * sp + (Math.random() - 0.5) * 0.3, vy: Math.sin(a) * sp - 0.15,
             r: 1.4 + Math.random() * (2.2 + 2.2 * pw), life: 1, decay: 0.012 + Math.random() * 0.014, ph: Math.random() * 6.28 });
     }
 }
@@ -442,9 +448,9 @@ function drawShieldBubbles() {
     for (const b of shieldBubbles) {
         const a = Math.min(1, b.life * 1.6), r = b.r * (1 + 0.06 * Math.sin(b.ph)) * (b.life < 0.15 ? 1 + (0.15 - b.life) * 4 : 1);   // в конце чуть раздуваются и лопаются
         const g = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.35, 0, b.x, b.y, r);
-        g.addColorStop(0, `rgba(230,255,240,${(0.10 * a).toFixed(3)})`); g.addColorStop(0.75, `rgba(134,239,172,${(0.16 * a).toFixed(3)})`); g.addColorStop(1, `rgba(94,234,212,${(0.5 * a).toFixed(3)})`);
+        g.addColorStop(0, `rgba(${b.bad?'255,227,231':'230,255,240'},${(0.10 * a).toFixed(3)})`); g.addColorStop(0.75, `rgba(${b.bad?'255,105,130':'134,239,172'},${(0.16 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${b.bad?'255,66,95':'94,234,212'},${(0.5 * a).toFixed(3)})`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();
-        ctx.lineWidth = 0.9; ctx.strokeStyle = `rgba(187,247,208,${(0.75 * a).toFixed(3)})`; ctx.stroke();
+        ctx.lineWidth = 0.9; ctx.strokeStyle = `rgba(${b.bad?'255,156,165':'187,247,208'},${(0.75 * a).toFixed(3)})`; ctx.stroke();
         ctx.fillStyle = `rgba(255,255,255,${(0.85 * a).toFixed(3)})`; ctx.beginPath(); ctx.arc(b.x - r * 0.38, b.y - r * 0.4, Math.max(0.5, r * 0.22), 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
@@ -481,7 +487,7 @@ function shieldBump(ang, power) {
                 x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
                 size: 0.9 + Math.random() * 1.0, rot: Math.random() * 3, vr: (Math.random() - 0.5) * 0.3,
                 life: 0.8, decay: 0.045 + Math.random() * 0.03,
-                color: Math.random() < 0.5 ? '#BBF7D0' : '#FFFFFF'
+                color: Math.random() < 0.5 ? (badShieldTime>0?'#FF8194':'#BBF7D0') : '#FFFFFF'
             });
         }
     }
@@ -524,7 +530,7 @@ CATEGORIES.question.count = FLIGHT_GOAL;
 const THEME_KEYS_ALL = HUD_THEME_KEYS;
 let TOTAL_THEMES = FLIGHT_GOAL;
 function renderRulesGoal() {
-    const html = 'Выбери любую тему на открытой карте. За <b>7 туров</b> собери <b>'+FLIGHT_GOAL+' знаков вопроса</b> и сыграй в Блиц. Очки всех полётов приносят ключи к новым картам.';
+    const html = 'Выбери любую тему на открытой карте. За <b>7 туров</b> собери <b>'+FLIGHT_GOAL+' значков темы</b> и сыграй в Блиц. Очки всех полётов приносят ключи к новым картам.';
     const el=document.getElementById('rulesGoalText');
     if (el) el.innerHTML=html;
 }

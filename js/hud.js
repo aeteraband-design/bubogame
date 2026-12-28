@@ -1,4 +1,4 @@
-// монеты на пути по уровням сложности — мелкие, но попадаются чаще (экономика: монеты копят)
+// Прежняя цена пары сохранена в семи группах. Места выдачи определяет SkyFlight.
 const COIN_PATH_VALUES = [3, 4, 5, 6, 8, 10, 12];
 let pipes = [];
 let items = [];
@@ -36,6 +36,7 @@ function resize(soft) {
     width = cw / (viewScale * WORLD_K);
     height = ch / (viewScale * WORLD_K);
     if (oldHeight && height && !tutorialSession && !document.getElementById('bottomHud').classList.contains('hidden')) {
+        if(oldWidth!==width||oldHeight!==height){FlightRing.clear();window.FlightWallet?.clear()}
         fitFlightToScreen(oldWidth,oldHeight);
     }
     renderScale = computeRenderScale();
@@ -77,13 +78,12 @@ function getTotalCollectedThemes() {
     return collected.question;
 }
 
-function getDifficultyIndex() {
-    const total = getTotalCollectedThemes();
+function getDifficultyIndex(total=getTotalCollectedThemes()) {
     return Math.max(0, Math.min(DIFF_LEVELS.length - 1, roundAt(total)));
 }
 
-function getDifficultyMultipliers() {
-    const idx = getDifficultyIndex();
+function getDifficultyMultipliers(total) {
+    const idx = getDifficultyIndex(total);
     const L = DIFF_LEVELS[idx];
     return { speedMult: L.speedMult, targetSqueeze: L.targetSqueeze, musicTempoMult: L.musicTempoMult, level: L.name, color: L.color, idx: idx, negChance: L.negChance };
 }
@@ -109,9 +109,10 @@ function flightHudVisible() {
 const flightCues=[];
 let flightCueTimer, activeCue;
 function pauseFlightCues(ending) {
+    window.FlightWallet?.clear();
     clearTimeout(flightCueTimer);
     flightCueTimer=null;
-    if(ending)flightCues.length=0;
+    if(ending){FlightRing.clear();flightCues.length=0}
     else if(activeCue)flightCues.unshift(activeCue);
     activeCue=null;
     document.getElementById('flightCue').classList.remove('visible');
@@ -138,6 +139,7 @@ function nextFlightCue() {
     else symbol.className='fa-solid '+icon;
     cue.style.setProperty('--accent',color);
     cue.querySelector('strong').textContent=title;
+    cue.classList.toggle('split-cue',!!detail?.includes('\n'));
     cue.querySelector('span').textContent=detail;
     cue.classList.add('visible');
     flightCueTimer=setTimeout(()=>{
@@ -200,10 +202,10 @@ function triggerDiffLevelUp(info) {
 }
 
 function updateDifficultyHUD() {
-    const total = getTotalCollectedThemes();
+    const total = tutorialSession?getTotalCollectedThemes():FlightRing.shown();
     const p = Math.min(100, (total / TOTAL_THEMES) * 100);
     const percent = Math.round(p);
-    const info = getDifficultyMultipliers();
+    const info = getDifficultyMultipliers(total);
     // сила свечения плавно растёт вместе с заполнением шкалы (а значит и с каждым уровнем)
     const g = Math.pow(p / 100, 0.85);
 
@@ -217,6 +219,15 @@ function updateDifficultyHUD() {
         if (pct) pct.textContent=percent+'%';
         if (mask) mask.style.width = `${p}%`;
         if (card) {
+            if(!prefix&&!tutorialSession){
+                const stops=card.querySelectorAll('.diff-stop');
+                for(let i=0;i<stops.length;i++){
+                    const at=SkyFlight.goal(i+1);
+                    stops[i].style.left=(at*100/FLIGHT_GOAL)+'%';
+                    stops[i].classList.toggle('reached',total>=at);
+                    stops[i].setAttribute('aria-label',(i===2?'Блиц':'Небо')+' · '+at);
+                }
+            }
             card.style.setProperty('--lvl', info.color);
             card.style.setProperty('--tour-ink', CATEGORIES.question.color);
             card.querySelectorAll('.diff-tick').forEach(t => t.classList.toggle('lit', info.idx >= parseInt(t.dataset.k, 10)));
@@ -380,8 +391,8 @@ function findArrivalTarget(targetType) {
     let targetElem = null;
     let isThemeBadge = false;
 
-    // Шарик летит ровно в иконку: вопрос — в значок вопроса, силы/перо — в значок пера, жизнь — в то сердечко, которое наполняется,
-    // значок темы — в стопку, кристалл — к значку рядом со счётчиком.
+    // Шарик летит ровно в иконку: значок темы — в кольцо, силы/перо — в значок пера, жизнь — в то сердечко, которое наполняется,
+    // кристалл — к значку рядом со счётчиком.
     if (targetType === 'stamina') {
         targetElem = document.getElementById('staminaIcon') || document.getElementById('staminaBadge');
     } else if (targetType === 'heart') {
@@ -393,6 +404,9 @@ function findArrivalTarget(targetType) {
         } else targetElem = cont;
     } else if (targetType === 'attempts') {
         targetElem = document.getElementById('attemptsVal');
+    } else if (targetType === 'question') {
+        targetElem = document.getElementById('flightTopicIcon');
+        isThemeBadge = true;
     } else if (THEME_KEYS_ALL.includes(targetType)) {
         targetElem = document.getElementById(`icon_${targetType}`);
         isThemeBadge = true;
@@ -731,6 +745,16 @@ function spawnHeartBreak(slot, glyphPx) {
 let _hudFitKey = '';
 // Вертикальный отступ равен промежутку между жизнями и силой.
 // Читаем раскладку, чтобы подпрыгивание одной из плашек не сдвигало таймеры.
+// У верхнего края приглушаем только плашки над совой. Размеры берём
+// из расчёта HUD, чтобы не измерять вёрстку на каждом кадре.
+function clearOwlView(){
+    const active=gameActive&&!tutorialSession&&!flightHeld&&!waitingFirstTap;
+    const edge=(hudBoundsCache?.top||74)+owl.radius+19;
+    const near=active&&owl.y<edge;
+    const tags=active&&owl.y<edge+30*Math.max(1,document.getElementById('buffBar').childElementCount);
+    container.classList.toggle('owl-near-hearts',near);
+    container.classList.toggle('owl-near-timers',tags);
+}
 function positionHudTimers(hud, bounds) {
     const stats = document.getElementById('topHudStats');
     const style = getComputedStyle(hud);
@@ -868,6 +892,8 @@ function renderStaminaHUD() {
 }
 
 function updateAttemptsHUD() {
+    if(gameActive)window.FlightWallet?.changed();
+    else window.FlightWallet?.sync();
     if ((hudPending.attempts || 0) > 0) return; // цифра сменится, когда долетит анимация
     const attVal = document.getElementById('attemptsVal');
     if (attVal) attVal.innerText = String(FlightAttempts.free());
@@ -875,7 +901,7 @@ function updateAttemptsHUD() {
 
 function triggerBadgeAnimation(key, isLoss) {
     const el = document.getElementById(`badge-${key}`);
-    const icon = document.getElementById(`icon_${key}`);
+    const icon = document.getElementById(key==='question'?'flightTopicIcon':`icon_${key}`);
     const col = (CATEGORIES[key] && CATEGORIES[key].color) || '#FE7600';
     if (el) {
         if (isLoss) {
@@ -928,8 +954,9 @@ function triggerBadgeAnimation(key, isLoss) {
 
 function renderCollectionHUD() {
     if (tutorialSession) return;
-    const n=collected.question;
-    document.getElementById('flightCollected').textContent=n;
+    const n=FlightRing.shown();
+    const counter=document.getElementById('flightCollected');
+    if(counter.textContent!==String(n))counter.textContent=n;
     syncFlightGoals();
     FlightRing.paint(1);
     updateDifficultyHUD();
@@ -1203,7 +1230,7 @@ function spawnPipe(startX) {
 }
 
 const pickupGaps = {
-    coin:3, secret:4, infinite:5, heart:3, apple:APPLE_GAP,
+    secret:4, infinite:5, heart:3, apple:APPLE_GAP,
     pizza:2, burger:2, hotdog:2, drink:2, mocktail:2, egyptBeer:2, icecream:2, honey:2
 };
 function needsHealing(){return lives<maxLives}
@@ -1292,21 +1319,10 @@ function recordPickup(type,item) {
     if (type === 'speedup') lastSpeedSpawnTime = frame;
     if (type === 'slowmo') lastSlowSpawnTime = frame;
     if (type === 'shield') lastShieldSpawnTime = frame;
-    if (type === 'coin') {
-        const lv=getDifficultyIndex();
-        collected.coins[lv]++;
-        if(item)item.coinOffer=lv;
-    }
     if (type && type === crystalPending) crystalPending = false;
 }
 
 const specialKeys=['compress','speedup','slowmo','shield'];
-// Четыре окна за тур. Сначала даём место лечению, вопросам и опасностям карты.
-function coinDue(lv) {
-    const n=collected.coins[lv];
-    return FLIGHT_GOAL>=70 && !collected.quiz?.practice && n<COINS_PER_ROUND && collected.question-ROUND_ENDS[lv] >= 1+Math.floor(n*(ROUND_ENDS[lv+1]-ROUND_ENDS[lv])/COINS_PER_ROUND)
-        && pickupAllowed('coin');
-}
 function availableSpecials(lv) {
     const pickLv = arr => arr[Math.min(arr.length-1,lv)];
     const sec = s => s*60;
@@ -1340,7 +1356,6 @@ function fillFlightGap() {
     const feather=pickupAllowed('stamina') && !items.some(it=>!it.collected && it.x>owl.x &&
         (it.type==='stamina' || it.type==='infinite'));
     if (feather && stamina<50 && infiniteStaminaTime<=0) return 'stamina';
-    if (coinDue(lv)) return 'coin';
     if (needsHealing() && pickupHistory.dry>=13 && pickupAllowed('heart')) return 'heart';
     if (canAsk && questionClock>=5.0) return 'question';
     if (feather && stamina<75 && !recent.slice(0,6).includes('stamina') && infiniteStaminaTime<=0) return 'stamina';
@@ -1371,7 +1386,7 @@ function rollPipeItemType(empty,feathersOnly=false,afterDrop=false) {
     relicClock+=seconds;
     // Обычная неподвижная цель, без потери гарантированного лечения,
     // кристалла коллекции или следующего знака при смыве.
-    if(afterDrop) return coinDue(lv)?'coin':energyTreat()||'mocktail';
+    if(afterDrop) return energyTreat()||'mocktail';
     if (empty) {
         // Чаще заполняем вторую паузу. После семи значков оставляем передышку.
         const recent=pickupHistory.recent;
@@ -1422,14 +1437,13 @@ function rollPipeItemType(empty,feathersOnly=false,afterDrop=false) {
     const goal=flightGoalToken();
     if (goal==='question') return goal;
     // Кристалл занимает случайный бонус или свободное место.
-    // Лечение, еда, перья, монеты и назначенные препятствия сохраняют приоритет.
+    // Лечение, еда, перья и назначенные препятствия сохраняют приоритет.
     if (crystalPending && !cityPipesActive()) crystalPending=false;
     if (crystalPending && crystalTime<=0 && waterTime<=0 &&
         stamina>=30 && pickupAllowed(crystalPending)) return crystalPending;
 
     if (!pendingFeather && infiniteStaminaTime<=0 && stamina<60 &&
         pickupAllowed('stamina') && FlightDice.draw('gifts') < (stamina<40 ? .4 : .10)) return 'stamina';
-    if (coinDue(lv)) return 'coin';
     const specials=availableSpecials(lv);
     if (!specialKeys.includes(lastSpawnedItemType)) {
         const hit = specials.find(s=>s.since>=s.gap && pickupAllowed(s.t) && FlightDice.draw('gifts')<s.p);
@@ -1454,7 +1468,6 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if (PIPE_HAZARDS.includes(itemType) && !cityPipesActive()) return;
     const { x: px, top: topHeight, gap: baseGap, width: pipeWidth } = pipe;
     const tokenRadius = 26;
-    const coinVal=itemType==='coin' ? Math.floor((COIN_PATH_VALUES[getDifficultyIndex()]+collected.coins[getDifficultyIndex()]%2)/2) : 0;
     const fixedFeather = tutorialSession && stationary && itemType === 'stamina';
     if ((itemType === 'stamina' && !fixedFeather) || itemType === 'infinite') {
         items.push({
@@ -1465,13 +1478,14 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     } else {
         items.push({
             x: px + pipeWidth / 2, y: topHeight + baseGap / 2, baseY: topHeight + baseGap / 2,
-            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: FlightDice.draw('gifts') * Math.PI * 2, coins: coinVal
+            radius: tokenRadius, type: itemType, isMoving: false, collected: false, floatOffset: FlightDice.draw('gifts') * Math.PI * 2
         });
     }
     if(!tutorialSession&&itemType.startsWith('relic'))GemBook.assign(items.at(-1));
     if (!tutorialSession) pipe.pickup=items[items.length-1];
     else {
         pipe.tutorialItem = items[items.length - 1];
+        if (itemType === 'question') pipe.tutorialItem.tutorialQuestionMark = true;
         pipe.tutorialItem.tutorialDemo = demo && ['drink', 'hotdog', 'icecream'].includes(itemType);
         if (fixedFeather) pipe.tutorialItem.tutorialStationary = true;
     }
@@ -1508,13 +1522,16 @@ function createTapRipple(clientX, clientY) {
     }, 500);
 }
 
+// Старые браузеры могут отсчитывать время от эпохи вместо открытия вкладки.
+function flightInputTime(e) {
+    return e?.timeStamp>1e12 ? e.timeStamp-performance.timeOrigin : e?.timeStamp;
+}
 function handleTap(e) {
     if(sceneUnavailable||window.FlightQuiz?.frozen)return;
     if (container.inert || document.documentElement.classList.contains('needs-tutorial') || tutorialSession?.lesson?.interceptTap(e)) return;
     if (flightHeld) {
         // Событие из очереди до паузы может прийти уже после восстановления Canvas.
-        // У старых браузеров timeStamp бывает относительно эпохи, а не начала вкладки.
-        const pressed=e?.timeStamp>1e12?e.timeStamp-performance.timeOrigin:e?.timeStamp;
+        const pressed=flightInputTime(e);
         if(pressed>0&&pressed<Math.max(heldAt,sceneRestoredAt))return;
         const waking=document.getElementById('tapToStartMsg').classList.contains('after-nap');
         const reading=!document.getElementById('hazardHint').hidden;
@@ -1533,8 +1550,10 @@ function handleTap(e) {
         setFlightButton(!tutorialSession);
         waitingFirstTap = false;
         gameActive = true;
+        window.FlightWallet?.sync();
         if (!tutorialSession) {
             medals.health();
+            AudioFX.prepareLake();
             startTrial();
             launchTourOnce(getDifficultyMultipliers());
         }
@@ -1549,6 +1568,10 @@ function handleTap(e) {
         // Купленное «на старт» срабатывает на следующем новом вылете.
         if(!tutorialSession&&FlightWorld.takeOff()){
             if(SkyFlight.current()){
+                if(SkyFlight.current().retry){
+                    delete SkyFlight.current().retry;
+                    shopOnFlightStart();
+                }
                 SkyFlight.hud();
                 if(SkyFlight.current().phase==='ready')SkyFlight.tap();
             }
@@ -1587,11 +1610,12 @@ const cancelHintPress = () => { hintPress = null; };
 window.addEventListener('blur', cancelHintPress);
 document.addEventListener('visibilitychange', cancelHintPress);
 window.addEventListener('pointercancel', cancelHintPress);
+canvas.addEventListener('contextlost', cancelHintPress);
 window.addEventListener('pointerup', e => {
     const press = hintPress;
     if (!press || press.id !== e.pointerId) return;
     cancelHintPress();
-    if (press.since !== hazardUnlockAt || !canAcknowledgeHint(e)) return;
+    if (press.since !== hazardUnlockAt || Math.hypot(e.clientX-press.x, e.clientY-press.y) > 12 || !canAcknowledgeHint(e)) return;
     handleTap(e);
 });
 
@@ -1610,7 +1634,7 @@ container.addEventListener('pointerdown', (e) => {
     if (e.target.closest('#tutorialControls, #rulesModal, #adminModal, #gameOverModal, #rouletteModal, #winModal, #resetConfirmModal, #startScreen, #homeBtn, #goalInfo, #goalsDialog, #musicToggleBtn')) return;
     if (!gameActive && !waitingFirstTap) return;
     if (document.getElementById('tapToStartMsg').classList.contains('hazard-hint')) {
-        hintPress = canAcknowledgeHint(e) ? {id:e.pointerId, since:hazardUnlockAt} : null;
+        hintPress = canAcknowledgeHint(e) ? {id:e.pointerId, since:hazardUnlockAt, x:e.clientX, y:e.clientY} : null;
         return;
     }
     handleTap(e);

@@ -7,9 +7,14 @@ const DailyProgress=(()=>{
         if(runs[id]?.uid!==uid)runs[id]={uid,signs:0,answers:0,sky:[0,0,0],tours:{}};
         return runs[id];
     }
+    // Монеты, в том числе в Блице, принадлежат туру последнего значка темы.
+    function currentTour(f){
+        const k=f?.quiz?.sky;
+        return k?DailyRoutes.coinRound(k.leg,f):roundAt(f.question);
+    }
     function collect(t,kind,value){
         const r=attempt(t),sign=kind==='sign',m=t.counts??={};
-        const i=roundAt(sign?value-1:collected.question);
+        const i=sign?roundAt(value-1):currentTour(collected);
         const tour=r.tours[i]??={signs:0,picks:0,cash:0};
         const inc=key=>m[key]=(m[key]||0)+1;
         const best=(key,v)=>m[key]=Math.max(m[key]||0,v);
@@ -113,19 +118,19 @@ const DailyProgress=(()=>{
             if(key==='mix'||key==='combo'){
                 const single=key==='mix';
                 return add(title,icon,[
-                    ['signPart',single?3:5,m.signPart||0,single?'За тур поймай 3 знака «?»':'За тур поймай 5 знаков «?»'],
-                    ['pickPart',single?1:2,m.pickPart||0,single?'подбери монетный значок':'подбери 2 монетных значка']
+                    ['signPart',single?3:5,m.signPart||0,single?'За тур поймай 3 значка темы':'За тур поймай 5 значков темы'],
+                    ['pickPart',single?1:2,m.pickPart||0,single?'подбери в небе монетный значок':'подбери в небе 2 монетных значка']
                 ],true);
             }
             add(title,icon,[[key,n,m[key]||0,text]]);
         }
-        if(t.first)add('На взлёт!','fa-feather',[['signs',5,m.signs||0,'Поймай 5 знаков вопроса']]);
+        if(t.first)add('На взлёт!','fa-feather',[['signs',5,m.signs||0,'Поймай 5 значков темы']]);
         else general(DailyTasks.short[t.a]);
         if(t.map>=0){
             const [action,n,label]=DailyTasks.maps[t.map][t.kind];
             const icon=['basket','food','link','bananaCatch'].includes(action)?'fa-apple-whole':
                 action==='stone'?'fa-shield-halved':'fa-bolt';
-            const signs=t.alt+' '+ruPlural(t.alt,['знак','знака','знаков']);
+            const signs=t.alt+' '+ruPlural(t.alt,['значок','значка','значков'])+' темы';
             add(CITIES[t.map].name,icon,[[action,n,m.action||0,label],['mapSigns',t.alt,m.mapSigns||0,'поймай '+signs+' на этой карте']]);
         }else general(DailyTasks.short[t.fallback]);
         general(DailyTasks.long[t.n]);
@@ -144,9 +149,9 @@ const DailyProgress=(()=>{
         const active=!!q?.uid&&!q.practice&&FlightAttempts.ongoing(f);
         const saved=d.tasks.runs?.[PairBook.key(route.current,selectedTopic())];
         const run=active&&saved?.uid===q.uid?saved:null;
-        const tour=run?.tours?.[roundAt(f.question)];
-        const inTour=active&&f.question<FLIGHT_GOAL;
         const sky=active&&q.sky?.phase!=='down'?q.sky?.leg:0;
+        const tour=run?.tours?.[currentTour(f)];
+        const inTour=active&&(f.question<FLIGHT_GOAL||sky===3);
         function current(values,labels){
             const parts=g.parts.map(([id,n],i)=>[id,n,values[i]||0,labels[i]]);
             return {...g,parts};
@@ -154,15 +159,15 @@ const DailyProgress=(()=>{
         const best=scope=>g.parts.some(part=>part[2]>0)?{...g,scope}:g;
         switch(kind){
             case 'signPart':
-                return inTour?current([tour?.signs,tour?.picks],['В этом туре поймай '+goal+' '+ruPlural(goal,['знак','знака','знаков'])+' «?»',g.parts[1][3]]):best('Лучший тур за день');
+                return inTour?current([tour?.signs,tour?.picks],['В этом туре поймай '+goal+' '+ruPlural(goal,['значок','значка','значков'])+' темы',g.parts[1][3]]):best('Лучший тур за день');
             case 'tourPicks':
-                return inTour?current([tour?.picks],['В этом туре подбери '+goal+' монетных значка']):best('Лучший тур за день');
+                return inTour?current([tour?.picks],['В этом туре подбери в небе '+goal+' монетных значка']):best('Лучший тур за день');
             case 'tourCash':
-                return inTour?current([tour?.cash],['В этом туре собери '+goal+' монет со значков']):best('Лучший тур за день');
+                return inTour?current([tour?.cash],['В этом туре собери в небе '+goal+' монет']):best('Лучший тур за день');
             case 'flightAnswers':
                 return active?current([run?.answers,0],['В этом полёте ответь верно '+goal+' раз','победи']):best('Лучший полёт за день');
             case 'flightSigns':
-                return active?current([run?.signs],['В этом полёте поймай '+goal+' знаков вопроса']):best('Лучший полёт за день');
+                return active?current([run?.signs],['В этом полёте поймай '+goal+' значков темы']):best('Лучший полёт за день');
             case 'sky':
                 return sky===1||sky===2?current([run?.sky?.[sky-1]],['В этом подъёме дай '+goal+' верных ответа']):best('Лучший подъём за день');
             case 'blitz':

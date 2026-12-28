@@ -1,6 +1,12 @@
-// Для витрины загружается только выбранная тема. В старой коллекции и на финише
+// Для витрины загружается только выбранная тема. В миниатюрах профиля и наград
 // сохраняем отдельные изображения и маски. У двух новых тем маску даёт альфа.
-const showcaseArt=Object.fromEntries(FIGURE_TOPICS.map(id=>[id,'assets/figures/studio/'+id+'.webp?v=0.21.2']));
+const showcaseArt=Object.fromEntries(FIGURE_TOPICS.map(id=>[id,'assets/figures/studio/'+id+'.webp?v=0.21.3']));
+const showcasePreview={
+    all:'assets/figures/preview/all.webp?v=0.21.3',
+    internet:'assets/figures/preview/internet.webp?v=0.21.3'
+};
+// Для картинки и маски нужен одинаковый режим запроса. Для местных файлов оставляем обычную загрузку.
+const shareFigureMask=location.protocol==='http:'||location.protocol==='https:';
 function goalFigureUrl(id,unlocked) {
     if(id==='all'||id==='internet')return showcaseArt[id];
     return 'assets/figures/'+id+(unlocked?'':'-mask')+'.webp?v=0.18.49';
@@ -126,35 +132,76 @@ function figureSymbol(topic){
 }
 function prepareStage(id){
     const ratio=previewAllFigures()?1:GemBook.ratio(id);
-    if(preparedStage?.id===id&&preparedStage.ratio===ratio)return preparedStage;
+    if(preparedStage?.id===id){
+        if(preparedStage.ratio===ratio)return preparedStage;
+        // Подбор кристалла меняет свет и стекло, рисунок и отражение остаются прежними.
+        const {node}=preparedStage;
+        preparedStage.ratio=ratio;
+        node.classList.toggle('open',ratio>=1);
+        node.setAttribute('aria-label',ratio>=1?'Коллекционная фигурка открыта':'Коллекционная фигурка закрыта');
+        return preparedStage;
+    }
     const host=document.createElement('div');
-    const glass=!!showcaseArt[id];
     host.innerHTML=figureStage(qzTheme(id),ratio>=1,true);
     const node=host.firstElementChild,img=node.querySelector('img');
-    const stage=preparedStage={id,ratio,node,glass,ready:false};
+    const stage=preparedStage={id,ratio,node,ready:false};
     showcaseTouch(node);
-    if(glass){
-        node.insertAdjacentHTML('beforeend','<div class="geo-dim" aria-hidden="true"></div><div class="geo-mist" aria-hidden="true"></div>');
-    }
+    node.insertAdjacentHTML('beforeend','<div class="geo-dim" aria-hidden="true"></div><div class="geo-mist" aria-hidden="true"></div>');
+    node.setAttribute('aria-busy','true');
     stage.pending=(async()=>{
-        const original=glass||ratio>=1;
-        try{
-            if(original)await img.decode();
-            else await CrystalFigure.show(node,id,ratio,true);
-            if(glass&&img.naturalWidth)await renderPlinthReflection(node,img.currentSrc||img.src);
-        }catch{
-            // Ошибка чтения пикселей не должна скрывать загруженную фигурку.
+        if(await decodeFigure(img)){
+            paintFigure(stage,img);
+            return;
         }
-        if(original?!img.naturalWidth:!node.querySelector('[data-drawn]')){
-            if(preparedStage===stage)preparedStage=null;
-            if(!img.naturalWidth)node.innerHTML=figureSymbol(qzTheme(id));
-        }
+        // При следующем открытии повторим запрос оригинала. Здесь оставим малую копию.
+        await stage.preview;
+        if(preparedStage===stage)preparedStage=null;
+        if(stage.ready)return;
+        node.classList.add('figure-unavailable');
+        node.textContent='Фигурка не загрузилась';
+        node.setAttribute('aria-label',node.textContent);
+        node.removeAttribute('aria-busy');
         stage.ready=true;
     })();
     return stage;
 }
+async function decodeFigure(img){
+    try{await img.decode()}catch{
+        if(!img.complete)await new Promise(resolve=>{img.onload=img.onerror=resolve});
+    }
+    return img.naturalWidth>0;
+}
+function paintFigure(stage,img){
+    const {node}=stage, current=node.querySelector('img.figure');
+    if(current!==img){
+        current.replaceWith(img);
+        node.querySelector('.case-lit').style.setProperty('--silhouette','url("'+img.src+'")');
+    }
+    // Меняем рисунок, подсветку и отражение в одном кадре, сохраняя движение стекла.
+    renderPlinthReflection(node,img.currentSrc||img.src).catch(()=>{});
+    node.removeAttribute('aria-busy');
+    stage.ready=true;
+}
+function whenFigureVisible(stage){
+    // Прогрев меню не запрашивает копию. Она нужна только при открытии до готовности оригинала.
+    if(!stage.ready&&!stage.preview&&showcasePreview[stage.id]){
+        const small=new Image();
+        small.alt='';
+        small.className='figure';
+        small.fetchPriority='high';
+        if(shareFigureMask)small.crossOrigin='anonymous';
+        small.src=showcasePreview[stage.id];
+        stage.preview=decodeFigure(small).then(ok=>{
+            if(ok&&!stage.ready)paintFigure(stage,small);
+        });
+        // Ошибка малой копии не должна прерывать загрузку оригинала.
+        stage.visible=Promise.race([stage.preview,stage.pending]).then(()=>stage.ready?undefined:stage.pending);
+    }
+    return stage.visible||stage.pending;
+}
 function figureStage(topic,unlocked,showcase=false){
     const studio=showcase&&showcaseArt[topic.id];
+    const cors=studio&&showcasePreview[topic.id]&&shareFigureMask?' crossorigin="anonymous"':'';
     const full=unlocked||studio;
     const sparkles=showcase?[]:[
         topic.id==='russian' ? [19,21,15] : [22,29,17],
@@ -163,7 +210,7 @@ function figureStage(topic,unlocked,showcase=false){
     return `<div class="figstage${unlocked?' open':''}${studio?' in-studio':''}" role="img" aria-label="Коллекционная фигурка ${unlocked?'открыта':'закрыта'}">
                 ${showcase?showcaseRoom():''}
                 <div class="deckLight" aria-hidden="true"><div class="base-orbit"></div></div>
-                <img alt="" class="${full?'figure':'shade'}" src="${studio||goalFigureUrl(topic.id,unlocked)}">
+                <img alt=""${cors} class="${full?'figure':'shade'}" src="${studio||goalFigureUrl(topic.id,unlocked)}">
                 ${studio?reflectedLight(studio):''}
                 ${full?'':'<canvas class="gem-art" aria-hidden="true"></canvas>'}
                 ${sparkles.map(([x,y,r],j)=>`<em aria-hidden="true" style="left:${x}%;top:${y}%;font-size:${r}px;animation-delay:-${j*.83}s">✦</em>`).join('')}
@@ -238,7 +285,7 @@ function flightNextStop(f){
     const leg=!(done&1)?1:!(done&2)?2:3;
     const target=SkyFlight.goal(leg,f), left=target-f.question;
     if(left<=0 || leg<3 && f.points?.peak>=target)return leg===3?'Впереди Блиц':'Впереди подъём в небо';
-    return (leg===3?'До Блица':'До подъёма в небо')+' <b>'+left+' '+ruPlural(left,['знак','знака','знаков'])+'</b>';
+    return (leg===3?'До Блица':'До подъёма в небо')+' <b>'+left+' '+ruPlural(left,['значок','значка','значков'])+'</b>';
 }
 function renderFigureGoals(source='info',prepared=null) {
     const d=goalsDialog;
@@ -251,10 +298,11 @@ function renderFigureGoals(source='info',prepared=null) {
     const collection=source==='collection', f=menu?SkyFlight.preview(topicFlight()):topicFlight(), topic=qzTheme(selectedTopic());
     const mixed=topic.id==='all', figure=hasTopicFigure(topic.id);
     const crystals=figure?GemBook.count(topic.id):0, unlocked=crystals>=CRYSTAL_GOAL || previewAllFigures();
-    const compact=menu&&figure, peek=live&&figure;
+    // Итоги и повторная попытка используют ту же витрину сразу, с собственными кнопками.
+    const compact=!live&&figure, peek=live&&figure;
     const stage=compact?(prepared||prepareStage(topic.id)):null;
     pendingGoal?.();
-    if(stage&&!stage.ready&&!prepared){
+    if(menu&&stage&&!stage.ready&&!prepared){
         // На слабой связи даём запустить полёт, даже если картинка ещё загружается.
         const cancel=()=>{
             clearTimeout(timer);
@@ -272,12 +320,12 @@ function renderFigureGoals(source='info',prepared=null) {
         pendingGoal=cancel;
         document.addEventListener('pointerdown',cancel,true);
         document.addEventListener('keydown',cancel,true);
-        stage.pending.then(reveal);
+        whenFigureVisible(stage).then(reveal);
         return;
     }
-    d.classList.toggle('showcase',compact||peek);
-    const rounds=completedRounds(f), level=DIFF_LEVELS[Math.min(rounds,DIFF_LEVELS.length-1)];
-    d.classList.toggle('preflight',launch);
+    d.classList.toggle('showcase',figure);
+    const rounds=completedRounds(f);
+    d.classList.toggle('preflight',launch||collection);
     const stars=n=>'<i class="fa-solid fa-star" aria-hidden="true"></i>'.repeat(n);
     d.dataset.topic=topic.id;
     d.toggleAttribute('data-symbol',!figure);
@@ -295,28 +343,28 @@ function renderFigureGoals(source='info',prepared=null) {
                 <i class="fa-solid fa-gem" aria-hidden="true"></i><span>Показать фигурку</span><b>${crystals}<small>/${CRYSTAL_GOAL}</small></b><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
             </button><div id="liveRoom" hidden><div class="stage-slot"></div></div>`:''}
             <div class="goal-road">
-                ${launch?'<p class="route-tip">Лови знаки «?» и отвечай в небе</p>':''}
+                ${launch?'<p class="route-tip">Лови значки темы, отвечай в небе</p>':''}
                 <div class="goal-counter"><span><i class="fa-solid fa-flag-checkered"></i>Тур ${Math.min(rounds+1,ROUND_GOAL)} из ${ROUND_GOAL}</span>
-                <span><i class="fa-solid fa-circle-question" aria-hidden="true"></i>${launch?'<span class="sr-only">Знаки</span>':'Знаки'}<b>${f.question}<small>/${FLIGHT_GOAL}</small></b></span></div>
+                <span><i class="fa-solid fa-layer-group" aria-hidden="true"></i>${launch?'<span class="sr-only">Значки</span>':'Значки'}<b>${f.question}<small>/${FLIGHT_GOAL}</small></b></span></div>
                 <div class="goal-road-bar" aria-hidden="true"><i style="width:${100*flightShare(f)}%"></i>${ROUND_ENDS.slice(1,-1).map(n=>'<b style="left:'+100*n/FLIGHT_GOAL+'%"></b>').join('')}</div>
-                ${launch||live?'<div class="sky-stops">'+[1,2,3].map(leg=>{
+                <div class="sky-stops">${[1,2,3].map(leg=>{
                     const n=SkyFlight.goal(leg,f);
-                    return '<span aria-label="'+(leg===3?'Блиц':'Подъём в небо')+' после '+n+' '+ruPlural(n,['знака','знаков','знаков'])+'" style="left:'+100*n/FLIGHT_GOAL+'%"><i aria-hidden="true" class="fa-solid '+(leg===3?'fa-bolt':'fa-cloud')+'"></i>'+(leg===3?'Блиц':'Небо')+' '+n+'</span>';
-                }).join('')+'</div>':''}
+                    return '<span aria-label="'+(leg===3?'Блиц':'Подъём в небо')+' после '+n+' '+ruPlural(n,['значка','значков','значков'])+'" style="left:'+100*n/FLIGHT_GOAL+'%"><i aria-hidden="true" class="fa-solid '+(leg===3?'fa-bolt':'fa-cloud')+'"></i>'+(leg===3?'Блиц':'Небо')+' '+n+'</span>';
+                }).join('')}</div>
             </div>
-            ${live?'<div class="next-stop">'+flightNextStop(f)+'</div>':stage?'<div class="stage-slot"></div>':figure?figureStage(topic,unlocked):'<div class="figstage">'+figureSymbol(topic)+'</div>'}
+            ${live?'<div class="next-stop">'+flightNextStop(f)+'</div>':stage?'<div class="stage-slot"></div>':'<div class="figstage">'+figureSymbol(topic)+'</div>'}
             ${!figure?'':
             `<div class="gem-progress${unlocked?' unsealed':''}">
                 <div class="goal-counter">
-                  <span><i class="fa-solid ${unlocked?'fa-circle-check':'fa-lock'}"></i>${unlocked?'Фигурка открыта':compact||peek?'Кристаллы для фигурки':'Фигурка · '+GemBook.percent()+'%'}</span>
+                  <span><i class="fa-solid ${unlocked?'fa-circle-check':'fa-lock'}"></i>${unlocked?'Фигурка открыта':'Кристаллы для фигурки'}</span>
                   <span><i class="fa-solid fa-gem"></i><b>${crystals}<small>/${CRYSTAL_GOAL}</small></b></span>
                 </div>
                 ${GemBook.meter(topic.id)}
             </div>`}
-            ${!figure||live||menu?topicSummary(topic,f,live,launch):''}
+            ${first&&figure?'':topicSummary(topic,f,live,launch||collection)}
             ${!live||hasTopicGear(topic.id)&&StarBook.progress(topic.id).due?wardrobeGoal(topic.id,compact):''}
             <div class="sky-panel star-guide">
-               <div><b role="img" aria-label="Одна звезда">${stars(1)}</b><span>${launch||live?'Заверши <strong>полёт</strong>':'Собери <strong>'+FLIGHT_GOAL+' знаков</strong>'}</span></div>
+               <div><b role="img" aria-label="Одна звезда">${stars(1)}</b><span>Заверши <strong>полёт</strong></span></div>
                <div><b role="img" aria-label="Две звезды">${stars(2)}</b><span>Набери <strong>${pfFmt(FlightScore.thresholds[1])} очков</strong></span></div>
                <div><b role="img" aria-label="Три звезды">${stars(3)}</b><span><strong>${pfFmt(FlightScore.thresholds[2])} очков</strong><span class="goal-answer-tail"> и верные ответы</span></span></div>
                <div class="goal-accuracy"><span><i class="fa-solid fa-circle-check"></i>В пути <b>70%</b></span><span><i class="fa-solid fa-bolt"></i>Блиц <b>${FlightQuestions.plan().length-1} из ${FlightQuestions.plan().length}</b></span></div>
@@ -326,27 +374,23 @@ function renderFigureGoals(source='info',prepared=null) {
         <button class="btn-bubo${!collection?' flight-launch':''}" type="button">${!collection
             ? '<div class="flex items-center justify-center"><i class="fa-solid fa-play" aria-hidden="true"></i><span class="font-black">'+(live?'К ПОЛЁТУ':'В ПОЛЁТ!')+'</span></div>'
             : 'К ИТОГАМ'}</button>
-        ${collection||compact?'':'<button type="button" class="btn-secondary goal-home"><i class="fa-solid fa-house" aria-hidden="true"></i>В ГЛАВНОЕ МЕНЮ</button>'}`;
+        ${collection||menu&&figure?'':'<button type="button" class="btn-secondary goal-home"><i class="fa-solid fa-house" aria-hidden="true"></i>В ГЛАВНОЕ МЕНЮ</button>'}`;
     function mountDisplay(stage){
+        const visible=whenFigureVisible(stage);
         const display=document.createElement('section');
         display.className='figure-display';
         display.setAttribute('aria-label','Коллекционная фигурка');
-        d.querySelector('.stage-slot').replaceWith(display);
-        const art=stage.ready?stage.node:stage.node.cloneNode(false);
-        if(!stage.ready){
-            art.innerHTML=figureSymbol(topic);
-            art.setAttribute('aria-busy','true');
-            stage.pending.then(()=>{
-                if(!d.open||!art.isConnected||selectedTopic()!==stage.id)return;
-                art.replaceWith(stage.node);
-                if(stage.glass&&stage.ratio>=1)display.classList.add('revealed');
-            });
-        }
-        display.append(art,d.querySelector('.gem-progress'));
-        if(stage.glass){
-            lightShowcase(display,stage.ratio);
-            display.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="geo-panels"><div class="geo-glass"></div><div class="geo-glass right"></div></div>');
-            display.classList.toggle('revealed',stage.ready&&stage.ratio>=1);
+        const slot=d.querySelector('.stage-slot, .figure-display');
+        display.append(stage.node,d.querySelector('.gem-progress'));
+        slot.replaceWith(display);
+        lightShowcase(display,stage.ratio);
+        display.insertAdjacentHTML('beforeend','<div aria-hidden="true" class="geo-panels"><div class="geo-glass"></div><div class="geo-glass right"></div></div>');
+        if(stage.ratio>=1){
+            const reveal=()=>{
+                if(stage.node.parentElement===display&&stage.node.querySelector('img.figure'))display.classList.add('revealed');
+            };
+            if(stage.ready)reveal();
+            else visible.then(reveal);
         }
         const shirt=d.querySelector('.goal-shirt');
         if(compact&&shirt)display.after(shirt);
@@ -388,7 +432,7 @@ function renderFigureGoals(source='info',prepared=null) {
             toggle.setAttribute('aria-expanded',String(open));
             label.textContent=open?'Скрыть фигурку':'Показать фигурку';
             if(open){
-                if(room.querySelector('.stage-slot'))mountDisplay(prepareStage(topic.id));
+                if(room.querySelector('.stage-slot, .figure-unavailable'))mountDisplay(prepareStage(topic.id));
                 room.hidden=false;
             }
             const finish=()=>{
@@ -449,7 +493,7 @@ function renderFigureGoals(source='info',prepared=null) {
         guide.innerHTML=(need?(live?'<em>Нужно</em><span>В пути <b>'+roadTarget+'</b></span>':'<span>В небе <b>от 70%</b></span>'):'')+
             '<span>'+(need?'Блиц':'Только Блиц')+' <b>'+target+' из '+size+'</b></span>';
     };
-    if(launch||live)preflightAccuracy(true,FlightQuestions.plan().length-1,FlightQuestions.plan().length);
+    preflightAccuracy(true,FlightQuestions.plan().length-1,FlightQuestions.plan().length);
     const syncStock=()=>{
         if(!guide.isConnected)return;
         const counter=d.querySelector('[data-bank-size]');
@@ -476,8 +520,8 @@ function renderFigureGoals(source='info',prepared=null) {
             const tip=d.querySelector('.route-tip');
             if(s?.blitz?.aerial&&(s.sky?.phase==='down'||s.skyDone&4))tip.textContent='Завершай полёт';
             else if(s?.blitz?.aerial)tip.textContent=size>(s.blitzAsked||0)?'Продолжай Блиц над облаками':'Долетай до конца минуты';
-            else if(!count&&!size)tip.textContent='Собирай знаки «?», чтобы пройти маршрут';
-            else if(info.finalOnly)tip.textContent='Собирай «?» — на финише тебя ждёт Блиц';
+            else if(!count&&!size)tip.textContent='Собирай значки темы, чтобы пройти маршрут';
+            else if(info.finalOnly)tip.textContent='Лови значки темы. На финише Блиц';
         }
         if(!size&&s?.queue?.some(e=>e.id&&!e.blitz)){
             guide.innerHTML='<span class="goal-notice">'+(live&&roadTarget!=='—'?'В пути нужно '+roadTarget:'В небе нужно 70% верных ответов')+'</span>';
@@ -497,7 +541,7 @@ function renderFigureGoals(source='info',prepared=null) {
                     return;
                 }
             }
-            if(launch || (live&&need))return preflightAccuracy(need,target,size);
+            if(!live||need)return preflightAccuracy(need,target,size);
             guide.innerHTML=(need?'<span><i class="fa-solid fa-circle-check"></i>В пути <b>70%</b></span>':'')+
               '<span><i class="fa-solid fa-bolt"></i>'+(need?'Блиц':'Только Блиц')+' <b>'+target+' из '+size+'</b></span>';
         }
@@ -523,7 +567,6 @@ function renderFigureGoals(source='info',prepared=null) {
         bar.prepend(again);
     }
     d.querySelector('.win-x').onclick=()=>d.close();
-    if(!live&&!stage&&figure&&!unlocked)CrystalFigure.show(d,topic.id);
     d.querySelector('.btn-bubo').onclick=()=>{
         confirmed=true;d.close();
         if (menu) startOrResumeFlight(topic.id);

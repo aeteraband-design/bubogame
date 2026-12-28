@@ -280,3 +280,9 @@
 #goalsDialog.showcase .flight-goals-scroll:focus-visible{
     outline:2px solid var(--tone);outline-offset:-3px;border-radius:12px;
 }
+
+/* Загружаем сову за стеклом. Комната и шкала не меняют места при появлении рисунка. */
+#goalsDialog.showcase .figstage[aria-busy] :is(img.figure,.deckLight,.case-lit){visibility:hidden}
+#goalsDialog.showcase .figstage.figure-unavailable{font:700 14px/1.3 Onest,sans-serif;color:var(--pale)}
+#goalsDialog.showcase .figure-unavailable::after,
+#goalsDialog.showcase .figure-unavailable~.geo-panels{display:none}

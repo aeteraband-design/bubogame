@@ -115,7 +115,7 @@ function showCityResult() {
         </button>
         <div class="win-gains win-stats" role="group" aria-label="Полёт и вопросы">
           ${stat('fa-flag-checkered',count(completedRounds(f),ROUND_GOAL),'Туры','var(--pale)')}
-          ${stat('fa-circle-question',count(f.question,FLIGHT_GOAL),'Знаки','var(--pale)')}
+          ${stat('fa-layer-group',count(f.question,FLIGHT_GOAL),'Значки','var(--pale)')}
           ${stat('fa-circle-check',count(f.quiz.right,f.quiz.asked),'Верно в&nbsp;пути','#70efba')}
           ${stat('fa-bolt',count(f.quiz.blitzRight,f.quiz.blitzAsked,f.quiz.blitz?.size),f.quiz.blitzAsked?'Верно в&nbsp;Блице':'Вопросы Блица','#cfabff')}
         </div>
@@ -252,9 +252,9 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
     const condition=(met,label)=>`<span><i class="fa-solid fa-circle-${met?'check':'xmark'}"
         role="img" aria-label="${met?'Выполнено':'Не выполнено'}"></i>${label}</span>`;
     const basics=[
-     ['circle-question','Знаки вопроса','За каждый из '+FLIGHT_GOAL+' собранных знаков. Прогресс сохраняется между попытками.'],
-     ['bullseye','Меткость','Возьми знак при первом появлении. За пропущенный знак бонус меткости уже не получить.'],
-     ['feather','Чистый полёт','Доберись до следующего знака без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
+     ['layer-group','Значки темы','За каждый из '+FLIGHT_GOAL+' собранных значков. Прогресс сохраняется между попытками.'],
+     ['bullseye','Меткость','Возьми значок при первом появлении. За пропущенный значок бонус меткости уже не получить.'],
+     ['feather','Чистый полёт','Доберись до следующего значка без столкновений и потери здоровья. Касание трубы со щитом тоже считается столкновением.']
     ];
     const bonuses=[
      ['fire','Опасные трубы','Пройди трубы с огнём или водой без столкновений и потери здоровья.'],
@@ -262,8 +262,8 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
      ['arrows-up-down','Реакция','Пройди суженный проём без касаний.'],
      ['heart','Выносливость','Не дай запасу сил упасть до нуля за весь тур.'],
      ['bolt','После ШАЗАМа','Чисто пройди первую пару труб после окончания ШАЗАМа.'],
-     ['layer-group','Серия','Возьми все знаки тура с первого раза.'],
-     ['flag-checkered','Идеальный финиш','Собери все знаки последнего тура без пропусков, столкновений и урона.']
+     ['layer-group','Серия','Возьми все значки тура с первого раза.'],
+     ['flag-checkered','Идеальный финиш','Собери все значки последнего тура без пропусков, столкновений и урона.']
     ];
     const row=([ico,label,help],[n,price])=>`
         <details class="stat-item${n?'':' empty'}">

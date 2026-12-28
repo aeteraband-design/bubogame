@@ -160,7 +160,7 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
 }
 @keyframes showcaseRim{to{--showcase-angle:360deg}}
 #goalsDialog.showcase.figure-goals.briefing #goalsTitle.collection-title{margin:6px auto 10px}
-#goalsDialog.figure-goals.showcase[data-view]:has(.topic-summary) .figstage{
+#goalsDialog.figure-goals.showcase[data-view] .figstage{
     --glow:var(--tone);--beam:color-mix(in srgb,var(--tone) 75%,white);
     /* Сохраняем видимым условие третьей звезды над кнопкой. */
     height:clamp(120px,calc(94dvh / var(--window-scale,1) - 574px),244px);margin:0;
@@ -342,18 +342,20 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
 #goalsDialog.showcase .topic-summary p,#goalsDialog.showcase .goal-shirt span{display:none}
 #goalsDialog.figure-goals.showcase[data-view] .topic-summary{margin:11px 5px 0}
 #goalsDialog.showcase .topic-summary>div{padding-block:7px}
-#goalsDialog.figure-goals.showcase:has(.topic-summary) .goal-shirt{margin:11px 6px 0}
+#goalsDialog.figure-goals.showcase[data-view] .goal-shirt{margin:11px 6px 0}
 #goalsDialog.figure-goals.showcase[data-view] .star-guide{margin:12px 5px}
 #goalsDialog.showcase.preflight.figure-goals .star-guide>div:not(.goal-accuracy){padding-block:6px}
 #goalsDialog.showcase.figure-goals.preflight .route-tip{margin-bottom:6px}
 @media(max-height:740px){
     #goalsDialog.showcase.figure-goals.briefing #goalsTitle.collection-title{margin:4px auto 6px;width:78%}
-    #goalsDialog.figure-goals.showcase[data-view]:has(.topic-summary) .figstage{height:clamp(119px,calc(94dvh / var(--window-scale,1) - 530px),190px)}
+    #goalsDialog.figure-goals.showcase[data-view] .figstage{height:clamp(119px,calc(94dvh / var(--window-scale,1) - 530px),190px)}
+    /* После «Заново» над двумя кнопками нужно место для последней строки. */
+    #goalsDialog.figure-goals.showcase[data-view=start] .figstage{height:clamp(114px,calc(94dvh / var(--window-scale,1) - 535px),190px)}
     #goalsDialog.showcase.preflight.figure-goals .star-guide>div:not(.goal-accuracy){padding-block:4px}
     #goalsDialog.showcase .topic-summary>div>div{gap:2px}
     #goalsDialog.showcase .topic-summary>div{padding-block:5px}
     #goalsDialog.showcase .gem-progress{margin-top:2px;margin-inline:12px}
-    #goalsDialog.figure-goals.showcase:has(.topic-summary) .goal-shirt{margin-top:9px}
+    #goalsDialog.figure-goals.showcase[data-view] .goal-shirt{margin-top:9px}
     #goalsDialog.showcase .figure-display{padding-bottom:11px;margin-top:9px}
     #goalsDialog.figure-goals.showcase[data-view] .topic-summary{margin-top:9px}
     #goalsDialog.figure-goals.showcase[data-view] .star-guide{margin-block:9px;padding-block:8px;gap:5px}

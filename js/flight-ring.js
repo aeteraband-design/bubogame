@@ -2,6 +2,49 @@
 const FlightRing=(()=>{
     const config={rhythm:'ring',fade:1,damage:4,minimum:8,grace:5,progress:7,blitz:5,read:5,entry:'safe',returnMode:'same',background:'frost',brakeMs:420};
     let display=0,painted=-1,last=null,el,trail,paintedLabel;
+    // Состояние начисления сохраняется сразу. Счётчик и дуга ждут прилёта
+    // значка. Время берём из шага игры, чтобы остановиться вместе с паузой.
+    const marks=[];
+    function launch(x,y,previousPeak){
+        if(tutorialSession||goalMotion.matches||window.__quiet019||!gameActive)return;
+        const icon=document.getElementById('flightTopicIcon');
+        const rect=icon.getBoundingClientRect(),host=container.getBoundingClientRect();
+        if(!rect.width)return;
+        const node=document.createElement('i');
+        node.className='route-pickup '+icon.className;
+        node.setAttribute('aria-hidden','true');
+        node.style.color=CATEGORIES.question.color;
+        const z=viewScale*WORLD_K;
+        const a=((x-width/2)*camZoom+width/2)*z,b=((y-height/2)*camZoom+height/2)*z;
+        const dx=rect.left+rect.width/2-host.left-a,dy=rect.top+rect.height/2-host.top-b;
+        node.style.left=a+'px';node.style.top=b+'px';
+        container.append(node);
+        marks.push({node,dx,dy,f:collected,previousPeak,t:0});
+    }
+    function clear(){
+        if(!marks.length)return;
+        for(const m of marks)m.node.remove();
+        marks.length=0;updateCollectionHUD();
+    }
+    function land(dt){
+        if(!marks.length)return;
+        if(marks[0].f!==collected||goalMotion.matches||window.__quiet019){clear();return}
+        for(let i=marks.length-1;i>=0;i--){
+            const m=marks[i],t=Math.min(1,clamp(((m.t+=dt)-4)/25)),arc=Math.sin(Math.PI*t);
+            const u=t*t*(3-2*t);
+            m.node.style.transform='translate('+ (m.dx*u+42*arc)+'px,'+(m.dy*u-32*arc)+'px) scale('+(1+.13*arc-.18*t)+')';
+            m.node.style.opacity=String(Math.min(1,t*9));
+            if(t<1)continue;
+            m.node.remove();marks.splice(i,1);updateCollectionHUD();
+            const ring=document.querySelector('#flightTopic .topic-ring');
+            trail?.cancel();
+            trail=ring.animate([{scale:1},{scale:1.16,filter:'brightness(1.45)',offset:.28},{scale:1}],
+                {duration:360,easing:'ease-out'});
+        }
+    }
+    function shown(){
+        return Math.max(0,collected.question-(marks[0]?.f===collected?marks.length:0));
+    }
     const clamp=n=>Math.min(100,Math.max(0,n));
     function state(f=collected){
         if(!f.quiz?.uid){
@@ -31,12 +74,6 @@ const FlightRing=(()=>{
         if(!sign)return;
         s.totals[kind]=(s.totals[kind]||0)+n;
         if(collected.question>=FIND_AT)s.closed=true;
-        const target=document.querySelector('#flightTopic .topic-ring');
-        if(target&&!goalMotion.matches&&!window.__quiet019){
-            const k=n<0?.91:n>=6?1.19:n>=1?1.095:1.04;
-            trail?.cancel();
-            trail=target.animate([{scale:1},{scale:k,offset:.34},{scale:1}],{duration:sign?460:260,easing:'ease-out'});
-        }
     }
     function pickup(it){
         if(!it||tutorialSession||!gameActive)return;
@@ -49,6 +86,7 @@ const FlightRing=(()=>{
     function tick(dt){
         if(!gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||dt<=0)return;
         const s=state();
+        land(dt);
         const sec=dt/60;
         if(!s.sky||s.sky.phase==='fly')s.seconds+=sec;
         if(s.queue.length)s.wait+=sec;
@@ -56,7 +94,7 @@ const FlightRing=(()=>{
     function paint(dt=0,example=null){
         if(tutorialSession&&example===null||window.__quiet019)return;
         const s=collected.quiz, sky=example===null&&s?.skyDone!=null;
-        const target=example!==null?clamp(example):s?.queue?.length?100:sky?SkyFlight.progress(s):clamp(s?.charge||0);
+        const target=example!==null?clamp(example):s?.queue?.length?100:sky?SkyFlight.progress(s,marks[0]?.f===collected?marks[0].previousPeak:undefined):clamp(s?.charge||0);
         if(last!==collected||goalMotion.matches||!dt){display=target;last=collected}
         else display+=(target-display)*(1-Math.exp(-dt/5));
         if(Math.abs(target-display)<.06)display=target;
@@ -90,13 +128,13 @@ const FlightRing=(()=>{
         if(status)ring.removeAttribute('aria-valuenow');
         else ring.setAttribute('aria-valuenow',String(end?100:Math.floor(target)));
     }
-    return {config,state,practice,add,pickup,tick,paint};
+    return {config,state,practice,add,pickup,tick,paint,launch,clear,shown};
 })();
 
 // Случайные события игры не зависят от частоты рисования частиц и облаков.
 // Каждая пара хранит только последние состояния генераторов.
 const FlightDice=(()=>{
-    const keys=['layout','gifts','food','wild','storm','secret','freeze','fire','find','meet','card','flight','help','lake','jet','spin','frost','supply'];
+    const keys=['layout','gifts','food','wild','storm','secret','freeze','fire','find','meet','card','flight','help','lake','jet','spin','frost','supply','visitors'];
     function init(s,seed){
         if(!s.streams||seed!==undefined){
             s.origin=seed??crypto.getRandomValues(new Uint32Array(1))[0];
@@ -104,7 +142,7 @@ const FlightDice=(()=>{
             s.streams=Object.fromEntries(keys.map(k=>[k,(rng()*4294967296)>>>0]));
         }
         // Пара до появления раздельных потоков продолжает прежние последовательности.
-        if(s.streams.lake==null||s.streams.jet==null||s.streams.spin==null||s.streams.frost==null||s.streams.supply==null){
+        if(s.streams.lake==null||s.streams.jet==null||s.streams.spin==null||s.streams.frost==null||s.streams.supply==null||s.streams.visitors==null){
             const rng=cityRng(s.origin);
             for(const k of keys){const value=rng()*4294967296>>>0;s.streams[k]??=value}
         }

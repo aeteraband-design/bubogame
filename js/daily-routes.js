@@ -18,12 +18,12 @@ const DailyRoutes=(()=>{
     // Раскладка колец и базовая скорость из SkyFlight. Для уже начатой
     // минуты не обещаем обязательного ускорения или ШАЗАМа.
     const normal=[30,73,93],final=[24,32,39,46,54];
+    const played=(s,progress,f)=>s?.skyDone??(Number(progress>SkyFlight.goal(1,f))+2*Number(progress>SkyFlight.goal(2,f)));
+    const lastMark=k=>((k.distance||0)+Math.max(0,60-k.elapsed)*60*3.03-206)/54;
     function reachable(k){
         if(k.phase==='down')return 0;
         const costs=k.leg===3?final:normal;
-        const time=Math.max(0,60-k.elapsed);
-        const last=(k.distance||0)+time*60*3.03-206;
-        const ahead=time?Math.max(0,1+Math.floor(last/54)-(k.first||0)):0;
+        const ahead=k.elapsed<60?Math.max(0,1+Math.floor(lastMark(k))-(k.first||0)):0;
         let marks=k.collected+ahead,n=k.opened;
         while(n<costs.length&&marks>=costs[n])marks-=costs[n++];
         // В обычном подъёме первый вопрос доступен и в 0:00 без кольца.
@@ -35,7 +35,7 @@ const DailyRoutes=(()=>{
         const k=s?.sky,ev=reservation(s);
         const expired=!!ev?.deadline&&ev.deadline<=now;
         const review=k?.phase==='question'&&(!!s.queue[0]?.result||!!s.returning);
-        const done=s?.skyDone??(Number(progress>SkyFlight.goal(1,f))+2*Number(progress>SkyFlight.goal(2,f)));
+        const done=played(s,progress,f);
         let asked=s?.asked||0;
         if(!s?.blitz&&!s?.finishing){
             for(let i=0;i<2;i++){
@@ -68,20 +68,29 @@ const DailyRoutes=(()=>{
         }
         return {legs,first};
     }
-    // recordPickup учитывает уже выпущенные значки, в том числе ещё летящие.
-    // Два соседних значка вместе дают COIN_PATH_VALUES[i]. Без «Монетного нюха».
-    function coins(f){
+    // Тур определяет значок темы, открывший небо. На границе это предыдущий
+    // тур, в том числе VII при 100/100. Номер группы задаёт только номинал.
+    const coinRound=(leg,f)=>roundAt(SkyFlight.goal(leg,f)-1);
+    function coins(f,progress,s){
         const coinTours=Array(ROUND_GOAL).fill(0),coinCash=Array(ROUND_GOAL).fill(0);
+        const done=played(s,progress,f),k=s?.sky;
         let coinPicks=0,coinBase=0,coinMax=0;
-        for(let i=roundAt(f?.question||0);i<ROUND_GOAL;i++){
-            const shown=f?.coins?.[i]||0,price=COIN_PATH_VALUES[i];
-            if(shown>=COINS_PER_ROUND)continue;
-            coinTours[i]=COINS_PER_ROUND-shown;
-            coinCash[i]=Math.floor(COINS_PER_ROUND*price/2)-Math.floor(shown*price/2);
-            coinPicks+=coinTours[i];
-            coinBase+=coinCash[i];
-            coinMax=Math.max(coinMax,Math.ceil(price/2));
-        }
+        SkyFlight.coinPlans.forEach((plan,i)=>{
+            const leg=i+1;
+            if((done&(1<<i))||k?.leg>leg||s?.finishing||(s?.blitz&&leg<3))return;
+            const active=k?.leg===leg;
+            if(active&&(k.phase==='down'||k.elapsed>=60))return;
+            const tour=coinRound(leg,f),last=active?lastMark(k):Infinity;
+            const layout=active?SkyFlight.coinPlan(k):plan;
+            layout.forEach(({group,part,coins,shift=0},index)=>{
+                // Выданное место расходуется даже при промахе. В старой паузе
+                // до переноса монет часть индексов уже могла пройти без выдачи.
+                if(f?.coins?.[group]>part)return;
+                if(active&&(index<k.bonus||index*7+4.5+shift>last))return;
+                coinTours[tour]++;coinCash[tour]+=coins;
+                coinPicks++;coinBase+=coins;coinMax=Math.max(coinMax,coins);
+            });
+        });
         return {coinPicks,coinBase,coinMax,coinTours,coinCash};
     }
     function blocked(){
@@ -110,7 +119,7 @@ const DailyRoutes=(()=>{
                 const row={city,topic,paused,held,current:city===route.current&&topic===selectedTopic(),
                     progress,left:FLIGHT_GOAL-progress,leftTours:ROUND_GOAL-roundAt(progress),
                     canContinue:!after&&!!(free||(held&&FlightAttempts.current(f.attempt))),
-                    ready:!!counts,...plan,...coins(paused?f:null)};
+                    ready:!!counts,...plan,...coins(paused?f:{skyStops:f?.nextSkyStops||f?.skyStops},progress,s)};
                 if(after)row.after={city:after.city,topic:after.topic};
                 rows.push(row);
             }
@@ -142,5 +151,5 @@ const DailyRoutes=(()=>{
         }
         return Array.from(result.values());
     }
-    return {available,next};
+    return {available,next,coinRound};
 })();

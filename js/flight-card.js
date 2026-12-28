@@ -9,17 +9,20 @@ const FlightCard=(()=>{
     image.className='fq-back';el.append(image,panel);container.appendChild(el);
     const at=s=>panel.querySelector(s);
     let touch=null,unlock=0,mode='',motion=null;
-    function open(){
+    function open(lessonBlitz=false){
         el.hidden=false;el.classList.remove('returning');el.classList.add('waiting');
         el.dataset.scene=conf.background;el.dataset.layout=conf.layout||'keys';
         const theme=qzTheme(selectedTopic());
         el.style.setProperty('--ink',theme.col);
         const sky=SkyFlight.current();
-        el.dataset.blitz=sky?.leg===3?'true':'false';
+        const blitz=lessonBlitz||sky?.leg===3;
+        el.dataset.blitz=blitz?'true':'false';
         const mapColor=CITIES[route.current].color;
-        el.style.setProperty('--clock-ink',sky?.leg===3?'#ff785f':sky?.color||mapColor);
+        // Знак сохраняет цвет полёта, в том числе в учебном Блице.
+        el.style.setProperty('--mark-ink',sky?.color||CATEGORIES.question.color);
+        el.style.setProperty('--clock-ink',blitz?'#ff785f':sky?.color||mapColor);
         // В отсчёте возвращаем цвет карты, с закатным светом второго неба и Блица.
-        el.style.setProperty('--return-ink',sky?.leg===3?'var(--clock-ink)':sky?.leg===2?
+        el.style.setProperty('--return-ink',blitz?'var(--clock-ink)':sky?.leg===2?
             'color-mix(in srgb,'+mapColor+' 56%,#ffb3af)':mapColor);
         if(conf.background==='frost'){
             const k=Math.min(1,270/canvas.width),w=Math.ceil(canvas.width*k),h=Math.ceil(canvas.height*k);
@@ -166,7 +169,10 @@ const FlightCard=(()=>{
             return `<button class="${small?'fq-key':'fq-option'}${state}" data-pick="${i}" style="--key:${palette[i]}" aria-label="${QZ_LABELS[i]}. ${qzEscape(text)}${note}" disabled><b>${badge}</b>${small?'':'<span>'+choice(text)+'</span>'}</button>`;
         };
         const four=small=>[0,1,2,3].map(i=>key(i,small)).join('');
-        const next=ev.sample&&ev.blitz?'Завершить урок':ev.sky?'Продолжить полёт':ev.blitz?(ev.blitz>=s.blitz.size?'Итоги':'Дальше'):s.finishing?'К Блицу':'Продолжить полёт';
+        const next=ev.sample&&ev.blitz?'Завершить урок':
+            ev.sky===3&&SkyFlight.collectionEnded(s)?(SkyFlight.blitzLeft(s)>0?'Дальше':'Итоги'):
+            ev.sky?'Продолжить полёт':ev.blitz?(ev.blitz>=s.blitz.size?'Итоги':'Дальше'):
+            s.finishing?'К Блицу':'Продолжить полёт';
         const win=answer&&result.ok;
         const feedback=answer?outcomeHTML(s,ev,q):'';
         const wording=prompt(q,ev);
@@ -175,7 +181,7 @@ const FlightCard=(()=>{
         page(answer?'answer':'ask',`
             <header><span class="fq-icon">${icon(headingIcon)}</span>
                 <div class="fq-title"><strong>${ev.sample?'Учебный полёт':txt(t.name)}</strong><small>${heading} · <span class="fq-level" style="--level:${lv.col}">${txt(lv.name)}</span></small></div>
-                ${answer?'<div class="fq-outcome '+(win?'correct':result.timeout?'late':'wrong')+'">'+icon(win?'check':result.timeout?'clock':'xmark')+'</div>':'<div class="fq-timer"><b></b></div>'}
+                ${answer?'<div class="fq-outcome '+(win?'correct':result.timeout?'late':'wrong')+'">'+icon(win?'check':result.timeout?'clock':'xmark')+'</div>':'<div class="fq-timer" role="timer"><b></b></div>'}
             </header>
             ${blurb}
             <div class="fq-scroll">
@@ -221,7 +227,7 @@ const FlightCard=(()=>{
         }
     }
     new ResizeObserver(fitOptions).observe(el);
-    // Одна звезда из ночного неба. След и окно проходят одну точку
+    // Знак из неба. След и окно проходят одну точку
     // в момент передачи света. Во время чтения эффект полностью снят.
     function questionFlight(leaving,ms,height,focus,centers){
         const layer=document.createElement('span');
@@ -229,21 +235,26 @@ const FlightCard=(()=>{
         const flash=layer.appendChild(document.createElement('i'));
         const mark=layer.appendChild(document.createElement('canvas'));
         mark.width=mark.height=192;
-        mark.getContext('2d').drawImage(SkyArt.token(el.style.getPropertyValue('--clock-ink')),0,0);
+        mark.getContext('2d').drawImage(SkyArt.token(el.style.getPropertyValue('--mark-ink')),0,0);
         const width=el.clientWidth;
         const diameter=Math.min(width-14,420);
         flash.style.width=diameter+'px';
         flash.style.height=Math.min(diameter*1.35,height*.55)+'px';
         el.appendChild(layer);
         const pulse=[],glyph=[];
+        // В небе видимый край большого знака подхватывает звон счётчика
+        // в первом же кадре. Выход и учебный показ остаются прежними.
+        const pickup=!leaving&&!!SkyFlight.current();
+        const rect=el.getBoundingClientRect();
+        const origin=pickup&&rect.height?(SkyPanel.center().y-rect.top)*height/rect.height-height*.5:height*.5+42;
         const clamp=f=>Math.max(0,Math.min(1,f));
         for(const {t,y} of centers){
             const f=leaving?Math.max(0,(t-.6)/.4):Math.max(0,1-t/.22);
-            const shift=leaving?-(height*.5+focus+85)*f**1.45:(height*.5-focus+42)*f**1.45;
+            const shift=leaving?-(height*.5+focus+85)*f**1.45:(origin-focus)*f**1.45;
             const peak=(t-(leaving ? .435 : .347))/.119;
             const energy=Math.exp(-peak*peak);
             const scale=.32+.68*energy;
-            const opacity=leaving?clamp(Math.min((t-.36)/.12,(1-t)*6)):clamp(Math.min(t*13,(.435-t)/.125));
+            const opacity=leaving?clamp(Math.min((t-.36)/.12,(1-t)*6)):clamp(Math.min(pickup?1:t*13,(.435-t)/.125));
             const z=.5+.4*Math.exp(-(((t-(leaving ? .55 : .245))/.135)**2));
             pulse.push({transform:'translate3d(0,'+y+'px,0) scale('+scale+')',opacity:energy});
             glyph.push({transform:'translate3d(0,'+(y+shift)+'px,0) scale('+z+')',opacity});
@@ -321,10 +332,16 @@ const FlightCard=(()=>{
         if(panel.dataset.phase!==phase||!at('.fq-hint').textContent){
             panel.dataset.phase=phase;
             panel.querySelectorAll('[data-pick]').forEach(b=>b.disabled=reading);
-            at('.fq-hint').textContent=reading?'Прочитай вопрос':'Выбери ответ';
+            const hint=reading?'Прочитай вопрос':'Выбери ответ';
+            at('.fq-hint').textContent=hint;
+            ring.setAttribute('aria-label',hint);
+            if(reading)ring.firstChild.innerHTML=icon('eye');
         }
-        ring.style.setProperty('--time',Math.min(1,ratio)*100+'%');
+        // Пока карточка летит, чтение ещё не началось. Кольцо вокруг
+        // глаза заполняется, затем вокруг секунд убывает с полного круга.
+        ring.style.setProperty('--time',(reading?Math.max(0,1-ratio):Math.min(1,ratio))*100+'%');
         ring.classList.toggle('urgent',!reading&&left<=3000);
+        if(reading)return;
         const value=String(Math.ceil(Math.min(left,t-ev.open)/1000));
         if(ring.firstChild.textContent!==value){
             ring.firstChild.textContent=value;

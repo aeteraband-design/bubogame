@@ -98,38 +98,49 @@ window.SkyAmbience=(()=>{
             }
         });
     }
+    // Два огонька на разной глубине. Свет остаётся только за ними.
     function drawOrbit(g,t,travel,second,halo,span){
-        g.save();g.translate(-travel*.16,3*sin(.27*t));
+        g.save();
         for(let i=0;i<2;i++){
-            const l=i?73:44, q=i?.44:.68;
-            // Световые орбиты наблюдаются под небольшим углом к горизонту.
-            const curve=x=>143+l+q*x-.00087*x*x;
-            const beam=g.createLinearGradient(0,0,span,0);
-            beam.addColorStop(0,'#62faff00'); beam.addColorStop(.31,i?'#eadaff4a':'#6fe6ff70');
-            beam.addColorStop(.76,i?'#ff8bdf3e':'#8ff5ff68'); beam.addColorStop(1,'#c7daff00');
-            g.strokeStyle=beam;g.lineWidth=i?.7:1;
-            g.beginPath();g.moveTo(0,curve(0));g.quadraticCurveTo(span*.5,curve(0)+q*195,span,curve(390));g.stroke();
+            const l=i?73:44,q=i?.44:.68;
             const x=((t*(i?23:34)+78+284*i)%432)-21;
-            const y=curve(x);
-            g.save();g.globalAlpha*=smooth(x/54)*smooth((390-x)/51);
-            g.translate(x*span/390,y);g.rotate(Math.atan((q-.00174*x)*390/span));
-            g.drawImage(halo,-23,-7,44,14);
-            g.fillStyle=second?'#ffe3ff':'#ccfcff';
-            g.beginPath();g.ellipse(0,0,3.8,1.05,0,0,tau);g.fill();g.restore();
+            const y=143+l+q*x-.00087*x*x+3*sin(.27*t);
+            g.save();
+            g.globalAlpha*=smooth(x/54)*smooth((390-x)/51)*(i?.61:.82);
+            g.translate(x*span/390-travel*.16,y);
+            g.rotate(Math.atan((q-.00174*x)*390/span));
+            const width=i?30:48;
+            const tint=i?'#efbfff':'#8deaff';
+            const tail=g.createLinearGradient(-width,0,0,0);
+            tail.addColorStop(0,tint+'00');
+            tail.addColorStop(.58,tint+'42');
+            tail.addColorStop(1,'#fffcdded');
+            g.fillStyle=tail;
+            g.beginPath();g.moveTo(-width,-1.5);
+            g.quadraticCurveTo(-width*.45,-1,0,-1.3);
+            g.lineTo(0,1.3);g.quadraticCurveTo(-width*.5,.1,-width,-1.5);g.fill();
+            g.drawImage(halo,-16,-7,29,14);
+            g.fillStyle=second?'#ffe3ff':'#eaffff';
+            g.beginPath();g.ellipse(0,0,2.7,1.32,0,0,tau);g.fill();g.restore();
         }
         g.restore();
     }
-    function beams(g,t,moon,second,span){
-        g.save();g.translate(moon+14,skyMoon.y(span));
-        g.rotate(.50+.04*sin(.19*t));
-        for(let i=0;i<3;i++){
-            const tilt=[-.21,.02,.15][i],w=[30,39,15][i];
-            g.save();g.rotate(tilt);
-            shine(g,0,229,w,235,second?'#ffcd7b':'#dfff9c',.155);
-            shine(g,0,327,w*1.6,185,'#ffdc6b',.065);
-            g.restore();
-        }
-        g.restore();
+    // Лунный свет в тумане джунглей. Общий мягкий конус с рассеянным
+    // краем гаснет над облаками, нижняя половина экрана остаётся свободной.
+    function moonlight(second){
+        return texture(176,216,g=>{
+            g.translate(88,0);
+            for(let j=0;j<216;j++){
+                const w=17+j*.32;
+                const c=g.createLinearGradient(-w,0,w,0);
+                const tone=second?'#ffe1ac':'#f3ffd1';
+                c.addColorStop(0,tone+'00');c.addColorStop(.22,tone+'59');
+                c.addColorStop(.39,tone+'c8');c.addColorStop(.51,tone+'ff');
+                c.addColorStop(.66,tone+'8f');c.addColorStop(1,tone+'00');
+                g.globalAlpha=.135*smooth(j/42)*smooth((216-j)/175);
+                g.fillStyle=c;g.fillRect(-w-1,j,w*2+2,1);
+            }
+        });
     }
     function dust(g,t,travel,city,halo,full,span){
         const forest=city===3, count=Math.ceil((full?15:8)*span/390),period=span+81;
@@ -157,6 +168,7 @@ window.SkyAmbience=(()=>{
         if(scene?.city!==city||scene.leg!==leg||scene.w!==w){
             scene={city,leg,w,
                 sky:atmosphere(city,second,blitz),
+                light:city===4?moonlight(second||blitz):null,
                 bands:city===2?aurora(w):null,
                 halo:texture(36,36,c=>shine(c,18,18,18,18,blitz&&city!==3?'#ffda79':palette[city][4],1))
             };
@@ -185,7 +197,12 @@ window.SkyAmbience=(()=>{
             }
             g.restore();
         }
-        if(city===4)beams(g,t,moon,second||blitz,span);
+        if(scene.light){
+            g.save();g.translate(moon+11,skyMoon.y(span));
+            g.rotate(.47+.028*sin(.19*t));
+            g.drawImage(scene.light,-176,0,352,432);
+            g.restore();
+        }
         if(blitz||city===3||city===5)dust(g,t,travel,city,scene.halo,full,span);
         g.restore();
     }

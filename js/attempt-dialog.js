@@ -24,7 +24,7 @@ const AttemptDialog=(()=>{
         const theme=qzTheme(row.id);
         return '<span class="ad-symbol" aria-hidden="true"><i class="fa-solid '+theme.icon+'"></i></span>'+
             '<span class="ad-route"><b>'+theme.name+'</b><span>'+CITIES[row.i].name+'</span></span>'+
-            '<strong class="ad-count"><i class="fa-solid fa-circle-question" aria-hidden="true"></i>'+
+            '<strong class="ad-count"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>'+
             row.f.question+'<small>/'+FLIGHT_GOAL+'</small></strong>';
     }
     function paused(){
@@ -53,15 +53,15 @@ const AttemptDialog=(()=>{
         const same=row.f===target, free=FlightAttempts.free();
         const canStart=free>0;
         const dual=!same&&FlightAttempts.ongoing(target);
-        const loss=dual?(bound?'Ты потеряешь попытку и знаки обеих карт.':'Знаки этой темы на обеих картах обнулятся.'):
-            bound?(row.f.question?'Ты потеряешь попытку и собранные знаки.':'Если начать заново, эта попытка сгорит.'):'Собранные знаки в этом полёте обнулятся.';
+        const loss=dual?(bound?'Ты потеряешь попытку и значки на обеих картах.':'Значки темы на обеих картах обнулятся.'):
+            bound?(row.f.question?'Ты потеряешь попытку и собранные значки.':'Если начать заново, эта попытка сгорит.'):'Значки этого полёта обнулятся.';
         const action=same?(canStart?'Новый полёт займёт свободную попытку.':'Для нового полёта нужна свободная попытка.'):
             'Для полёта на карте «'+CITIES[dest].name.replaceAll(' ',' ')+'» понадобится одна свободная попытка.';
         const note=canStart?loss+' '+action:action;
         const d=open('triangle-exclamation','Начать заново?',
             '<div class="ad-card" style="--ad-tone:'+flightColor(qzTheme(row.id))+'">'+label(row)+'</div>'+
             '<p id="attemptNote">'+note+'</p>'+
-            '<p class="ad-save">'+(canStart?'Рекорды, монеты и награды останутся у тебя.':bound?'Можно продолжить полёт с той же попыткой.':'Знаки сохранятся до возвращения.')+'</p>'+
+            '<p class="ad-save">'+(canStart?'Рекорды, монеты и награды останутся у тебя.':bound?'Можно продолжить полёт с той же попыткой.':'Значки сохранятся до возвращения.')+'</p>'+
             '<button type="button" class="btn-bubo gd-main ad-stay"><i class="fa-solid fa-play" aria-hidden="true"></i><span class="font-black">'+(bound||canStart?'Продолжить полёт':'Полёты на паузе')+'</span></button>'+
             '<button type="button" class="gd-alt ad-next"><i class="fa-solid '+(canStart?'fa-rotate-left':'fa-store')+'" aria-hidden="true"></i>'+
                 '<span class="font-black">'+(canStart?'Начать заново':'В лавку за попыткой')+'</span></button>',()=>restart(row));

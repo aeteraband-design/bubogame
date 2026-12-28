@@ -5,7 +5,7 @@ function coinsGet() { try { return Math.max(0, parseInt(BuboStorage.getItem(COIN
 function coinBadge(id) {
     return `<div class="sh-coins" id="${id}"><i class="fa-solid fa-coins sh-cg"></i><i class="mc-tw" style="left:7px;top:4px;--s:7px;--d:0s">✦</i><i class="mc-tw" style="left:27px;top:24px;--s:6px;--d:1.3s">✦</i><span id="${id}N">${coinsGet()}</span></div>`;
 }
-function coinsSet(n) { try { BuboStorage.setItem(COINS_KEY, String(Math.max(0, Math.round(n)))); } catch (e) {} shopSyncBtn(); }
+function coinsSet(n) { try { BuboStorage.setItem(COINS_KEY, String(Math.max(0, Math.round(n)))); } catch (e) {} shopSyncBtn(); window.FlightWallet?.changed(); }
 function coinsAdd(n) { coinsSet(coinsGet() + n); }
 
 // бонусы «на старт полёта»: купил — сработают, когда полетишь в следующий раз
@@ -16,7 +16,7 @@ function shopOnFlightStart() {
     shopSetPend({});
     setTimeout(() => {
         try {
-            if (p.shield) { shieldTime = Math.max(shieldTime, shieldSecs() * 60); shieldAppearAnim = 12; AudioFX.playShieldCollect(); }
+            if (p.shield) { endBadShield(); shieldTime = Math.max(shieldTime, shieldSecs() * 60); shieldAppearAnim = 12; AudioFX.playShieldCollect(); }
             if (p.slow) { speedBoostTime = 0; slowMotionTime = ADMIN_CFG.slowSec * 60; AudioFX.onSpeedChanged(); }
             if (p.shazam && typeof shazamStart === 'function' && SHZ.state === 'idle') shazamStart();
             Haptics.powerup();
@@ -447,7 +447,7 @@ function shopBuild() {
         <div class="ru-nav"><div id="shTabs" class="sh-tabs ru-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" class="ru-tab" style="--c:${group.color}" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div></div>
         <div class="sh-grid" id="shGrid"></div>
         </div>
-        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Лови <b>монеты</b> в&nbsp;полёте и&nbsp;отвечай на&nbsp;вопросы в&nbsp;пути и&nbsp;в&nbsp;Блице.</span><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Собирай <b>монеты</b> в&nbsp;небе и&nbsp;отвечай на&nbsp;вопросы.</span><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
         <div class="sh-foot">
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;

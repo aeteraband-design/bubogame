@@ -307,7 +307,8 @@ const routeMotion=(()=>{
         else if(running&&time>prev){
             if(duckOnScreen&&crossed(30,12.5))AudioFX.playLake('duck');
             if(duckOnScreen&&crossed(30,12.86))AudioFX.playLake('reply');
-            if(crossed(49,16)&&stormCover<.5)AudioFX.playLake('owl');
+            // Голос совы не перебивает короткую реплику утки на озере.
+            if(crossed(49,16)&&stormCover<.5&&(cycle<8.7||cycle>13.7))AudioFX.playLake('owl');
             if(crossed(21,9)&&stormCover<.5){
                 const cycle=Math.floor(time/21);
                 fishDirection=cycle%2?-1:1;
@@ -551,7 +552,8 @@ const routeMotion=(()=>{
     let lastCroak=-Infinity, croakClock;
     function croak(variant){
         const a=AudioFX;
-        if(!gameActive||waitingFirstTap||flightHeld||isFlightPaused||tutorialSession||a.isSfxMuted||a.ctx?.state!=='running')return;
+        if(!gameActive||waitingFirstTap||flightHeld||isFlightPaused||tutorialSession||document.hidden||
+           a.isSfxMuted||!a.sfxVolume||a.ctx?.state!=='running'||SkyFlight.current())return;
         // На другом маршруте и после восстановления время панорамы может пойти назад.
         const now=a.ctx.currentTime;
         if(a.ctx===croakClock&&now-lastCroak<10)return;

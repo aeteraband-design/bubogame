@@ -62,7 +62,7 @@ function invUse(k, btn) {
     let label = null;
     try {
         if (k === 'shield') {
-            AudioFX.playShieldCollect(); shieldTime = Math.max(shieldTime, shieldSecs() * 60); shieldAppearAnim = 12;
+            endBadShield(); AudioFX.playShieldCollect(); shieldTime = Math.max(shieldTime, shieldSecs() * 60); shieldAppearAnim = 12;
             label = [skShieldText(), '#22C55E', 'fa-shield-halved'];
         } else if (k === 'speed') {
             AudioFX.playStarCollect(); slowMotionTime = 0;

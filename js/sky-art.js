@@ -14,7 +14,7 @@ const SkyArt=(()=>{
     }
     function sound(kind){
         const c=AudioFX.ctx,output=AudioFX.sfxGain;
-        if(!c||!output||AudioFX.isSfxMuted||c.state!=='running')return;
+        if(!c||!output||AudioFX.isSfxMuted||AudioFX.sfxVolume===0||document.hidden||c.state!=='running')return;
         const now=c.currentTime;
         function ping(a,b,life,power,delay=0,type='sine'){
             const t=now+delay,o=c.createOscillator(),v=c.createGain();
@@ -65,8 +65,25 @@ const SkyArt=(()=>{
             return;
         }
         if(kind==='blitz'){ping(143,476,.3,.085,.0,'triangle');ping(746,1809,.31,.045,.24);return}
+        // Два последних подбора перед кольцом поднимают тон без наложения
+        // второго сигнала на обычный звук знака.
+        if(kind==='bubble'){
+            ping(510,1320,.104,.062);ping(970,1610,.098,.024,.044);return;
+        }
+        if(kind==='nearMark'){ping(1190,1550,.123,.052);ping(1860,1930,.14,.023,.032);return}
+        if(kind==='readyMark'){
+            ping(790,1210,.15,.07);ping(1480,1670,.16,.043,.063);return;
+        }
         if(kind==='mark'){ping(1090,1400,.14,.054);ping(2100,2360,.19,.021,.027);return}
-        if(kind==='unlock'){ping(413,1455,.57,.07);ping(1740,1700,.48,.024,.23);return}
+        if(kind==='unlock'){
+            // Захват и короткий взлёт. Отклик играет при попадании в счётчик.
+            ping(681,484,.15,.088);ping(530,1530,.47,.064,.034);
+            return;
+        }
+        if(kind==='ringHit'){
+            ping(1520,1536,.49,.038);ping(2280,2304,.31,.016,.004);
+            return;
+        }
         const up=kind==='up',duration=up?1.54:1.04;
         const n=c.createBuffer(1,Math.ceil(c.sampleRate*duration),c.sampleRate),channel=n.getChannelData(0);
         let seed=552;
@@ -102,33 +119,108 @@ const SkyArt=(()=>{
         g.lineWidth=.85;g.strokeStyle='#fffef9';g.stroke(hook);
         return stamp;
     }
+    // Оболочка отделяется от знака только при переходе к соседнему.
+    function questionMark(g,color,clock,scale=1,age=1,ready=true,shellOnly=false){
+        const still=goalMotion.matches,shine=still?.5:.5-.5*cos(clock*8);
+        const angle=still?-.98:clock*3.55;
+        const t=still?1:clamp(age/.29);
+        const rise=smooth(0,.44,t),pop=rise*(1-smooth(.44,1,t));
+        const size=.75+.25*rise+.145*pop;
+        const flex=.102*sin(t*tau)*(1-t);
+        const r=20+1.15*shine;
+        g.save();
+        g.scale(scale*size*(1-flex),scale*size*(1+flex));
+        g.save();
+        g.globalAlpha*=smooth(0,.32,t)*(ready?1:.84);
+        const glow=g.createRadialGradient(0,0,r-2,0,0,r+11);
+        glow.addColorStop(0,color+'c4');glow.addColorStop(1,color+'00');
+        dot(g,0,0,r+11,glow);
+        const glass=g.createRadialGradient(0,-2,6,0,0,r);
+        glass.addColorStop(0,'#130d32f5');glass.addColorStop(.63,'#181431e8');
+        glass.addColorStop(1,color+'80');
+        dot(g,0,0,r,glass);
+        g.strokeStyle='#251339';g.lineWidth=4.4;g.stroke();
+        g.strokeStyle=color;g.lineWidth=2.6;g.stroke();
+        g.lineCap='round';
+        g.beginPath();g.arc(0,0,r-4,3.55,4.2);g.strokeStyle='#ffffffe0';g.lineWidth=2.5;g.stroke();
+        dot(g,4-r,0,1.15,'#ffffffaa');
+        for(let j=0;j<2;j++){
+            const a=angle+j*PI;
+            g.beginPath();g.arc(0,0,r,a-.94,a+.1);
+            g.strokeStyle='#fffade';g.lineWidth=2.4;g.stroke();
+            star(g,r*cos(a),r*sin(a),j?2.45:3.5+shine,'#fffef1');
+        }
+        g.restore();
+        if(!shellOnly)g.drawImage(token(color),-32,-32,64,64);
+        g.restore();
+    }
     function mark(g,k,i,x,y,scale=1,last=false){
         const u=k.clock*3.65-i*.75;
-        const shine=last?(goalMotion.matches?.5:.5+.5*sin(k.clock*6)):0;
-        const f=.755*scale*(goalMotion.matches?1:1+.044*sin(u))*(last?1.12+.09*shine:1);
-        g.save();g.translate(x,y);g.rotate(goalMotion.matches?0:.075*sin(u*.81));g.scale(f,f);
-        if(last){
-            const r=22+2*shine;
-            const halo=g.createRadialGradient(0,0,4,0,0,r*1.52);
-            halo.addColorStop(0,k.color+'42');halo.addColorStop(.58,k.color+'91');halo.addColorStop(1,k.color+'00');
-            g.fillStyle=halo;g.beginPath();g.arc(0,0,1.52*r,0,tau);g.fill();
-            const a=goalMotion.matches?-.86:k.clock*2.7;
-            for(let j=0;j<2;j++){
-                const v=a+j*PI;
-                g.lineWidth=1.5;g.strokeStyle=j?'#ffffffb5':k.color;
-                g.beginPath();g.arc(0,0,r,v-1.17,v+.27);g.stroke();
-                star(g,r*cos(v),r*sin(v),3.8+j+shine,j?'#fff':k.color);
-            }
+        g.save();g.translate(x,y);
+        if(last)questionMark(g,k.color,k.clock,scale);
+        else{
+            const f=.755*scale*(goalMotion.matches?1:1+.044*sin(u));
+            g.rotate(goalMotion.matches?0:.075*sin(u*.81));g.scale(f,f);
+            g.drawImage(token(k.color),-32,-32,64,64);
+            if(!goalMotion.matches)star(g,6,-9,1.25+2.2*max(0,sin(u*1.6)),'#fffdeb');
         }
-        g.drawImage(token(k.color),-32,-32,64,64);
-        if(!goalMotion.matches)star(g,6,-9,1.25+2.2*max(0,sin(u*1.6)),'#fffdeb');
+        g.restore();
+    }
+    // Время и позиции знаков берём из текущего кадра полёта, включая
+    // паузу и ускорение. По дуге перескакивает только стекло.
+    let bubble;
+    function drawMarks(g,k,each){
+        let target,prev;
+        each(k,(i,x,y,last)=>{
+            if(last)target={i,x,y};
+            else if(bubble?.sky===k&&(i===bubble.i||i===bubble.from)){
+                // Два промаха подряд. Прежний знак не исчезает из ряда.
+                if(prev)mark(g,k,prev.i,prev.x,prev.y);
+                prev={i,x,y};
+            }
+            else mark(g,k,i,x,y);
+        },true);
+        if(!target){
+            if(prev)mark(g,k,prev.i,prev.x,prev.y);
+            bubble=null;
+            return;
+        }
+        const {i,x,y}=target,ready=i===k.first;
+        if(bubble?.sky!==k||bubble.i!==i){
+            const move=prev&&prev.i===bubble.i&&!goalMotion.matches;
+            bubble={sky:k,i,born:k.clock,from:move?prev.i:null};
+            if(move)bubble.span=(ready ? .134 : .205)/max(1,k.pace||1);
+        }
+        const age=k.clock-bubble.born;
+        if(prev&&bubble.from!=null&&age<bubble.span&&!goalMotion.matches){
+            const u=smooth(0,bubble.span,age),lift=sin(PI*u);
+            const dx=x-prev.x,dy=y-prev.y;
+            const a=Math.atan2(dy,dx);
+            g.save();
+            g.translate(prev.x+u*dx,prev.y+u*dy-13*lift);
+            g.rotate(a);
+            g.scale(1+.22*lift,1-.16*lift);
+            g.rotate(-a);
+            // На просвет виден фон. Подсветка внутри не выглядит как ещё один предмет.
+            g.globalAlpha*=1-.38*lift;
+            questionMark(g,k.color,k.clock,1,1,ready,true);
+            g.restore();
+            // При переходе стекла оба вопроса видны на своих местах.
+            mark(g,k,prev.i,prev.x,prev.y,1+.32*(1-u));
+            mark(g,k,i,x,y,1+.32*u);
+            return;
+        }
+        if(prev)mark(g,k,prev.i,prev.x,prev.y);
+        bubble.from=null;
+        g.save();g.translate(x,y);
+        questionMark(g,k.color,k.clock,1,bubble.span?1:age,ready);
         g.restore();
     }
     function glints(g,k,trail){
         if(goalMotion.matches)return;
         for(const p of trail){
             const t=k.clock-p.born;
-            if(t>.31)continue;
+            if(t<0||t>.31)continue;
             for(let r=0;r<6;r++){
                 const a=r*tau/6+2*t,rad=12+98*t;
                 star(g,p.x+rad*cos(a),p.y+rad*sin(a),max(0,3.8-12*t),r%2?k.color:'#fff');
@@ -156,10 +248,11 @@ const SkyArt=(()=>{
     }
     function credit(g,k,b,p){
         const time=k.clock-p.born;
+        if(time<0)return;
         if(time>=p.travel){
             const a=(time-p.travel)/.18;
             if(a>1)return;
-            g.save();g.globalAlpha=1-a*a;
+            g.save();g.globalAlpha*=1-a*a;
             for(let i=0;i<5;i++){
                 const dir=i*tau/5+.42,r=5+9*a;
                 star(g,b.markX+r*cos(dir),b.markY+r*sin(dir),(1-a)*(p.last?3.5:2.55),i%2?k.color:'#fff');
@@ -167,8 +260,7 @@ const SkyArt=(()=>{
             g.restore();
             return;
         }
-        // Едва разная дуга в начале, затем к значку слева от цифры.
-        // Последние пиксели проходим со стороны кольца, в обход названия темы.
+        // Дуги из разных точек сходятся у знака над счётчиком в центре кольца.
         const v=smooth(0,p.travel,time),step=min(.031,8/max(80,b.markY-p.y));
         const dx=b.markX-p.x,dy=b.markY-p.y;
         for(let j=7;j>=0;j--){
@@ -180,8 +272,8 @@ const SkyArt=(()=>{
         }
     }
     function reveal(k,b,trail){
-        const age=k.chargedAt==null?2:k.elapsed-k.chargedAt+(k.phase==='unlock'?k.t:0);
-        const burst=age>=.36&&age<1.09;
+        const remaining=k.phase==='unlock'?(k.arcTime??.46)-k.t:Infinity;
+        const burst=remaining<=.16&&remaining>0;
         if(goalMotion.matches||!(k.phase==='fly'||k.phase==='unlock')||!burst&&!trail.length){
             if(flare)flare.hidden=true;
             return;
@@ -190,9 +282,15 @@ const SkyArt=(()=>{
         flare.hidden=false;
         const {g,left,top,w,h}=region;
         g.clearRect(left,top,w,h);
-        for(const p of trail)credit(g,k,b,p);
+        // Сам особый знак виден до счётчика. Остальные следы успевают погаснуть.
+        g.save();
+        for(const p of trail){
+            g.globalAlpha=p.last?1:smooth(0,.055,remaining);
+            credit(g,k,b,p);
+        }
+        g.restore();
         if(!burst)return;
-        const s=smooth(.36,1.09,age);
+        const s=1-smooth(0,.16,remaining);
         g.save();g.globalAlpha=sin(s*PI);
         for(let j=0;j<7;j++){
             const angle=(j-3)*.39,dist=20+(31+j%2*13)*s;
@@ -201,15 +299,48 @@ const SkyArt=(()=>{
         }
         g.restore();
     }
-    function drops(g,t){
-        if(goalMotion.matches)return;
-        for(let i=0;i<42;i++){
-            const a=t-2.85-.44*rnd(i+11);if(a<=0||a>.68)continue;
-            const u=tau*rnd(172+i),v=97+155*rnd(i+92),vx=cos(u)*v,vy=sin(u)*v-104;
-            const x=owl.x+cos(u)*31+vx*a-45*a*a,y=owl.y+sin(u)*34+vy*a+275*a*a;
-            g.save();g.globalAlpha*=(1-smooth(.25,.68,a))*smooth(0,.027,a);
-            g.translate(x,y);g.rotate(Math.atan2(vy+550*a,vx));g.scale(1.45,1);
-            const s=.85+2.03*rnd(i+32);dot(g,0,0,s,'#8ee5ff');dot(g,.22*s,-.22*s,.49*s,'#ffffff');g.restore();
+    // Держим каплю на пере до рывка. После отрыва начало дуги уже не зависит от совы.
+    const rainPath=new Path2D('M0 -1.74C-.23 -1.03 -1.05 -.29 -1 .31C-.95 1.52 .96 1.52 1 .31C1.05 -.29 .23 -1.03 0 -1.74Z');
+    const beads=[[-6,-11,3.35,2.994],[-11,1.3,3.15,3.026,1],[.6,-14,2.6,3.13],[-5,4,2.35,3.16,1],[9,6.4,2.5,3.078]];
+    // Точки отрыва нужны и после восстановления Canvas. В сохранение они не попадают.
+    const sprayByAscent=new WeakMap();
+    function rain(g,x,y,r,turn,opacity){
+        g.save();g.globalAlpha*=opacity;g.translate(x,y);g.rotate(turn);g.scale(r,r);
+        g.fillStyle='#72d9ff';g.fill(rainPath);
+        g.lineWidth=.2;g.strokeStyle='#2365a8';g.stroke(rainPath);
+        g.beginPath();g.ellipse(-.29,-.18,.23,.55,.49,0,tau);g.fillStyle='white';g.fill();
+        g.restore();
+    }
+    function drops(g,k,t,zoom){
+        if(goalMotion.matches||t<2.39||t>3.885)return;
+        let origins=sprayByAscent.get(k);
+        if(!origins)sprayByAscent.set(k,origins=[]);
+        const rot=owl.rotation+(owl.lean||0),sc=zoom*owlBodyScale(SHZ);
+        for(let i=0;i<beads.length;i++){
+            const [bx,by,r,at,wing]=beads[i],a=t-at;
+            if(a>.68)continue;
+            let x=bx,y=by+.8*smooth(2.4,at,t);
+            if(wing){
+                const w=.52*owl.wing-.16*(owl.boostK||0)-.1;
+                x=-4+cos(w)*bx-sin(w)*by;
+                y=1.5+sin(w)*bx+cos(w)*by;
+            }
+            const dx=x-OWL_CX,dy=y-OWL_CY;
+            const px=owl.x+sc*(OWL_CX+dx*cos(rot)-dy*sin(rot)),py=owl.y+sc*(OWL_CY+dx*sin(rot)+dy*cos(rot));
+            if(a<0){
+                origins[i]=null;
+                rain(g,px,py,r,-.12+rot*.33,smooth(2.42+i*.026,2.58+i*.026,t));
+                continue;
+            }
+            const start=origins[i]??={x:px,y:py};
+            for(let j=0;j<4;j++){
+                const age=a-.015*j;if(age<0||age>.62)continue;
+                const z=i*11+j,d=i===2||i===4?1:-1;
+                const vx=d*(95+129*rnd(z+39)+(j?0:42)),vy=-55-174*rnd(z+5)-(wing?-81:18);
+                const x=start.x+vx*age,y=start.y+vy*age+317*age*age;
+                const dir=Math.atan2(-vx,vy+634*age);
+                rain(g,x,y,(j?1.32+rnd(z+2)*.79:r*1.1)*(1-.32*age),dir*smooth(0,.068,age),1-smooth(.26,.62,age));
+            }
         }
     }
     function streaks(g,k,rise){
@@ -239,7 +370,7 @@ const SkyArt=(()=>{
         const age=k.clock-k.bounceAt;
         if(age<0||age>=.115)return null;
         if(!contact||contact.at!==k.bounceAt){
-            contact={at:k.bounceAt,x:owl.x,force:.67+.33*smooth(5.35,7.5,-owl.vy)};
+            contact={at:k.bounceAt,x:owl.x,force:.67+.33*smooth(5.7,7.95,-owl.vy)};
         }
         const {x,force}=contact, gap=max(0,b.floor-owl.y);
         const press=smooth(-.017,.016,age)*(1-smooth(.016,.067,age));
@@ -312,15 +443,32 @@ const SkyArt=(()=>{
         }
         g.restore();
     }
-    function front(g,t,rise,side,leg){
+    // Смешиваем гряду целиком. Иначе наложенные клубы закроют сову даже при низкой альфе.
+    let veil;
+    function front(g,t,rise,side,leg,up=false){
         if(rise<.1||rise>.999)return;
         g.save();g.scale(width/390,height/844);
-        cloudBurst(g,t,owl.x*390/width,owl.y*844/height,rise,side,leg);g.restore();
+        const x=owl.x*390/width,y=owl.y*844/height;
+        const ascending=up&&side&&!goalMotion.matches;
+        if(ascending&&rise>.25&&rise<.77){
+            if(!veil){
+                const layer=document.createElement('canvas');
+                layer.width=585;layer.height=1266;
+                veil=layer.getContext('2d');
+                veil.setTransform(1.5,0,0,1.5,0,0);
+            }
+            veil.clearRect(0,0,390,844);
+            cloudBurst(veil,t,x,y,rise,true,leg,true);
+            g.globalAlpha*=1-.27*smooth(.28,.44,rise)*(1-smooth(.57,.74,rise));
+            g.drawImage(veil.canvas,0,0,390,844);
+        }else cloudBurst(g,t,x,y,rise,side,leg,ascending);
+        g.restore();
     }
     function draw(g,k,b,each,trail){
+        const unlockTime=k.phase==='unlock'?(k.arcTime??.46):0;
         const gate=k.phase==='gate',up=k.phase==='up',down=k.phase==='down';
-        const flying=!gate&&!up&&k.phase!=='ready'&&!down;
-        const t=k.t+1.12,rise=gate?0:down?1-smooth(.53,2.28,k.t):up?smooth(1.46,2.68,t):1;
+        const flying=!gate&&!up&&k.phase!=='ready'&&!down,finish=down&&k.leg===3;
+        const t=k.t+1.12,rise=gate?0:down&&!finish?1-smooth(.53,2.28,k.t):up?smooth(1.46,2.68,t):1;
         const opening=up?smooth(2.24,3.8,t):1;
         if(rise<.585){
             g.save();
@@ -351,7 +499,7 @@ const SkyArt=(()=>{
             g.save();
             const unlock=k.phase==='unlock';
             if(down)g.globalAlpha*=k.fromCard?0:1-smooth(.14,.72,k.t);
-            const fading=unlock?smooth(.14,.94,k.t):k.phase==='question'?1:0;
+            const fading=unlock?smooth(.08,unlockTime,k.t):k.phase==='question'?1:0;
             if(g.globalAlpha>0&&fading<1){
                 g.save();
                 g.globalAlpha*=1-fading;
@@ -359,29 +507,43 @@ const SkyArt=(()=>{
                 shazamDrawStreaks();
                 if(unlock||down)g.translate(-182*((k.coast||0)-(k.glide||0)),0);
                 if(k.cool>0)g.globalAlpha*=smooth(0,.24,.55-k.cool);
-                each(k,(i,x,y,last)=>mark(g,k,i,x,y,1,last),true);
-                items.forEach(encounters.drawPickup);
+                // Во время притяжения ШАЗАМа предметы пересекают дорожку.
+                // Оставляем вопрос и его пузырёк на переднем плане.
+                for(const it of items){
+                    if(it.type!=='coin'){encounters.drawPickup(it);continue}
+                    g.save();g.translate(it.x,it.y);g.scale(.6,.6);g.translate(-it.x,-it.y);
+                    encounters.drawPickup(it);
+                    g.restore();
+                }
+                const visitor=k.crossing?.bird;
+                if(visitor){
+                    g.save();g.globalAlpha*=visitor.fade??1;
+                    SkyVisitors.draw(g,visitor.x,visitor.y,k.clock,route.current);
+                    g.restore();
+                }
+                drawMarks(g,k,each);
                 g.restore();
             }
             glints(g,k,trail);
             g.restore();
         }
         const coast=(down&&!k.fromCard)||k.phase==='unlock';
+        const coastTime=unlockTime||.46;
         if(gate||k.phase==='fly'||coast){
             g.save();
-            if(coast)g.globalAlpha*=1-smooth(0,.46,k.t);
-            if(!coast||k.t<.46){
+            if(coast)g.globalAlpha*=1-smooth(0,coastTime,k.t);
+            if(!coast||k.t<coastTime){
                 drawParticleList(particles);
                 drawSpeedStars();
             }
             g.restore();
         }
         const zoom=gate?1:up||k.phase==='ready'?1+.36*smooth(1.37,1.91,t)+.34*smooth(2.33,2.76,t)-.32*smooth(3.21,3.86,t):
-            down?1:1+.38*(1-smooth(0,.61,k.elapsed));
+            down?1+(finish&&!goalMotion.matches?.36*smooth(0,.93,k.t):0):1+.38*(1-smooth(0,.61,k.elapsed));
         const squint=owl.speedSquint;
         if(up)owl.speedSquint=max(squint||0,.59*smooth(1.34,1.67,t)*(1-smooth(2.15,2.74,t)),.98*pulse(t,3.09,.135));
         g.save();
-        if(down||gate){
+        if(gate||down&&!finish){
             const lens=1+(camZoom-1)*(down?smooth(1.38,2.39,k.t):1-smooth(0,.66,k.t));
             g.translate(width/2,height/2);g.scale(lens,lens);g.translate(-width/2,-height/2);
         }
@@ -390,20 +552,22 @@ const SkyArt=(()=>{
         if(wave)g.rotate(wave.turn);
         g.scale(zoom*(1+squeeze*.75),zoom*(1-squeeze));g.translate(-owl.x,-owl.y);
         try{drawFlightOwl()}finally{g.restore();owl.speedSquint=squint}
-        if(k.phase==='fly'||coast&&k.t<.46){
+        if(k.phase==='fly'||coast&&k.t<coastTime){
             g.save();
-            if(coast)g.globalAlpha*=1-smooth(0,.46,k.t);
+            if(coast)g.globalAlpha*=1-smooth(0,coastTime,k.t);
             drawShieldBubbles();shazamDrawFx();drawIceShards();
             g.restore();
         }
-        if(up||down)front(g,t,rise,true,k.leg);
+        if(up||down)front(g,t,rise,true,k.leg,up);
         reveal(k,b,trail);
-        if(up||k.phase==='ready'&&t<4.2)drops(g,t);
+        if(up||k.phase==='ready'&&t<4.2)drops(g,k,t,zoom);
     }
     function release(){
-        stamp=patch=contact=null;
+        stamp=patch=contact=bubble=null;
+        veil=null;
         if(flare){flare.remove();flare=region=null}
         releaseSkyBanks();releaseSkyPuffs();SkyAmbience.release();
     }
-    return {draw,sound,token,release};
+    function drawFinalSky(g,k){backdrop(g,k,k.air,1,1)}
+    return {draw,drawFinalSky,sound,token,questionMark,release};
 })();

@@ -28,6 +28,7 @@ function restoreFlightEnergy(it,units,art=routeFood.get(it.type)) {
 // Обычный полёт, урок, броски, смыв и находки сохраняют свою траекторию.
 function pickupAltitude(it,squeeze,vision){
     if(it.tutorialStationary)return it.baseY;
+    if(it.sky&&it.type==='coin')return it.baseY+Math.sin(frame*.07+it.floatOffset);
     const flying=it.isMoving,phase=frame*(flying?it.waveSpeed:.07)+it.floatOffset;
     const base=flying?it.waveAmp:3.5;
     const sway=currentDrunkFactor;
@@ -133,7 +134,8 @@ function update() {
     }
 
     if (shieldTime > 0) {
-        shieldTime -= dtMult;
+        shieldTime = Math.max(0,shieldTime-dtMult);
+        if(badShieldTime>0)badShieldTime=shieldTime;
         if (shieldAppearAnim > 0) shieldAppearAnim -= dtMult;
     }
 
@@ -369,6 +371,28 @@ function update() {
 }
 
 // И в небе, и под облаками предмет использует один обработчик подбора и подсказок.
+// Отражённая иконка остаётся только в слое частиц. Такой предмет
+// нельзя притянуть, подобрать повторно или зачесть в испытание.
+function deflectPickup(it,speed){
+    if(!badShieldTime||tutorialSession||it.sky||it.collected||it.type==='phantom')return false;
+    const dx=it.x-owl.x,dy=it.y-owl.y,d=Math.hypot(dx,dy);
+    const reach=owlShieldRadius()*owlBodyScale()+it.radius;
+    const radius=Math.max(skPickupRadius(it),reach);
+    if(d>radius)return false;
+    const angle=Math.atan2(dy,dx),nx=Math.cos(angle),ny=Math.sin(angle);
+    const vx=-Math.max(2.4,speed+(it.isMoving?it.speedX||1.2:0)),vy=-owl.vy;
+    const impulse=Math.max(2,-(vx*nx+vy*ny));
+    const spin=ny>.01?1:-1;
+    particles.push({kind:'ricochet',token:{type:it.type,radius:it.radius,floatOffset:it.floatOffset||0,cubeTime:it.cubeTime,droneKind:it.droneKind},
+        x:owl.x+nx*radius,y:owl.y+ny*radius,
+        vx:vx+nx*(impulse*1.7+2.35),vy:ny*(impulse*1.7+2.35)-2.5,
+        spin:spin*1.45,alpha:1,decay:1/33,grav:.155});
+    shieldBump(angle,.76);
+    if(it.type==='question'&&!it.missed){it.missed=true;FlightScore.miss()}
+    it.x=-100;
+    if(it.afterGate)StarBook.depart(it);
+    return true;
+}
 function updateFlightItems(currentSpeed,activeSqueeze) {
     const pickupVision=routeEffects.pickupVision();
     for (let i = items.length - 1; i >= 0; i--) {
@@ -397,6 +421,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
 
                 if (!it.healedLastHalf) spawnCollectionStarBurst(burstX, burstY, it.type==='secret'?tokenAccent(it):itemCat.color);
 
+                if (it.type === 'coin') window.FlightWallet?.launch(it,burstX,burstY);
                 if (it.pendingFX) {
                     const pair=it.extraFX ? [] : null;
                     const named = it.type==='apple' || it.type==='stamina' || routeFood.roles.includes(it.type);
@@ -438,6 +463,10 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             continue;
         }
         if(it.type==='phantom')continue;
+        if(deflectPickup(it,currentSpeed)){
+            items.splice(i,1);
+            continue;
+        }
         if(!it.collected && route.current===4 && it.type==='icecream'){
             warnHazard('orchid',it,it.x,it.y);
             if(flightHeld)return;
@@ -494,9 +523,12 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 if (checkVictoryCondition()) return;
                 continue;
             } else if (it.type === 'question') {
-                AudioFX.playThemeCollect();
+                if (it.tutorialQuestionMark) tutorialSession.lesson.playQuestionSound('unlock');
+                else AudioFX.playThemeCollect();
+                const before=collected.question,peak=Math.max(before,collected.points?.peak||0);
                 collectFlightQuestion();
-                it.pendingFX = {target:'question', text:'+1 вопрос', color:CATEGORIES.question.color, icon:CATEGORIES.question.faClass};
+                if(tutorialSession)it.pendingFX={target:'question',text:'+1 вопрос',color:CATEGORIES.question.color,icon:CATEGORIES.question.faClass};
+                else if(collected.question>before)FlightRing.launch(collectX,collectY,peak);
                 if (checkVictoryCondition()) return;
             } else if (it.type === 'stamina') {
                 AudioFX.playCollect(true);
@@ -536,7 +568,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             } else if (it.type === 'coin') {
                 const n = pfFlightCoins(it.coins || COIN_PATH_VALUES[0]);
                 AudioFX.playCoin();
-                if(n)it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
+                if(n&&!window.FlightWallet?.collect(it,n))it.pendingFX = {target:'other',text:'+'+n+' '+ruPlural(n,['монета','монеты','монет']),color:'#FFC53D',icon:'fa-coins'};
             } else if (it.type === 'water') {
                 pipePickups.prime(it,currentSpeed);   // Из труб льётся вода
             } else if (it.type === 'crystal') {
@@ -720,8 +752,8 @@ function updateBuffHUD() {
     if (!drone && !routeEffects.active() && !lastBuffStateKey && !bar.childElementCount && shieldTime<=0 && infiniteStaminaTime<=0 &&
         compressionTime<=0 && speedBoostTime<=0 && slowMotionTime<=0 && overeatTime<=0 &&
         freezeTime<=0 && drunkTime<=0 && crystalTime<=0 && waterTime<=0 && !shazamBusy()) return;
-    const sig = Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
-                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + (drone?drone.kind+Math.ceil((600-drone.age)/60):'');
+    const sig = (badShieldTime>0?'red|':'normal|') + (Math.ceil(shieldTime / 60) + Math.ceil(infiniteStaminaTime / 60) * 31 + Math.ceil(compressionTime / 60) * 961 + Math.ceil(speedBoostTime / 60) * 29791 +
+                Math.ceil(slowMotionTime / 60) * 923521 + Math.ceil(overeatTime / 60) * 28629151 + Math.ceil(freezeTime / 60) * 887503681 + Math.ceil(drunkTime / 60) * 27512614111 + Math.ceil(crystalTime / 60) * 3571 + Math.ceil(((typeof waterTime !== 'undefined') ? waterTime : 0) / 60) * 7919 ) + '|' + shazamSecLeft() + (shazamBusy() ? 'b' : '') + '|' + routeEffects.status + (drone?drone.kind+Math.ceil((600-drone.age)/60):'');
     if (sig === lastBuffSig && lastBuffStateKey !== '') return;   // ни одна секунда не сменилась — нечего перерисовывать
     // (при продлении эффекта секунда подскакивает вверх — это тоже смена, проверка ниже сработает сразу)
     lastBuffSig = sig;
@@ -731,7 +763,10 @@ function updateBuffHUD() {
     const special = routeEffects.buff();
     if (special) activeBuffs.push(special);
     if (shazamBusy()) activeBuffs.push({ key: 'shazam', left: SHZ.state === 'active' ? SHZ.left : SHZ.DUR + SHZ.FADE, text: `ШАЗАМ: ${shazamSecLeft()}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' });
-    if (shieldTime > 0) {
+    if(badShieldTime>0){
+        activeBuffs.push({key:'badShield',left:badShieldTime,text:'КРАСНЫЙ ЩИТ: '+Math.ceil(badShieldTime/60)+'с',
+            color:'#FF758B',icon:'fa-shield-halved'});
+    }else if (shieldTime > 0) {
         activeBuffs.push({
             key: 'shield', left: shieldTime, text: `ЩИТ: ${Math.ceil(shieldTime / 60)}с`,
             color: '#22C55E',
@@ -1017,7 +1052,7 @@ function clearBuffBar() {
 function clearAllBuffs() {
     if (typeof shazamReset === 'function') shazamReset();
     resetOvereatDrunk();
-    shieldTime = 0;
+    shieldTime = badShieldTime = 0;
     shieldAppearAnim = 0;
     infiniteStaminaTime = 0;
     compressionTime = 0;
@@ -1075,7 +1110,7 @@ function applySecretChange(delta) {
     }
     if (loss) { AudioFX.playHit(); Haptics.hit(); }
     else { AudioFX.playStarCollect(); Haptics.powerup(); }
-    const noun = coins ? 'монет' : delta === -3 ? 'знака' : 'знак';
+    const noun = coins ? 'монет' : delta === -3 ? 'значка' : 'значок';
     return {
         label: (loss ? 'Штраф: −' : 'Бонус: +') + Math.abs(delta) + ' ' + noun,
         target: coins ? 'other' : 'question',
@@ -1093,6 +1128,8 @@ function handleSecretRoulette(originX, originY) {
     const negativeChance = getDifficultyMultipliers().negChance;
 
     if (FlightDice.draw('secret') < negativeChance) {
+        // Внутри прежнего шанса штрафа. Действующий щит не заменяем.
+        const red=!tutorialSession&&!SkyFlight.current()&&shieldTime<=0&&!shazamBusy();
         return pickWeightedNoRepeat('neg', [
             { w: 25, kind: 'life', run() {
                 const label = 'Штраф: ' + lifeChangeText(-Math.min(1, lives));
@@ -1148,7 +1185,14 @@ function handleSecretRoulette(originX, originY) {
                 AudioFX.onSpeedChanged();
                 Haptics.powerup();
                 return { label: `Ускорение ${ADMIN_CFG.speedSec}с`, color: '#FACC15', icon: 'fa-bolt' };
-            } }
+            } },
+            ...(red?[{w:6,kind:'badShield',run(){
+                shieldTime=badShieldTime=BAD_SHIELD_FRAMES;
+                shieldAppearAnim=12;
+                AudioFX.playHit();Haptics.hit();
+                showFlightCue({title:'Красный щит',detail:'Защищает от труб,\nотбивает предметы',icon:'fa-shield-halved',color:'#FF758B',duration:2900});
+                return {skip:true};
+            }}]:[]),
         ]).run();
     }
 
@@ -1275,6 +1319,8 @@ function triggerOwlFeatherExplosion() {
 
 function handleRunFailure(reason, opts) {
     if (!gameActive || tutorialSession) return;
+    FlightRing.clear();window.FlightWallet?.clear();
+    AudioFX.stopLake();
     SkyFlight.loss();
     delete collected.rest;
     runHelp=restoreRunHelp({breath:runHelp.breath==='ready'?'ready':null,seeker:runHelp.seeker && !GemBook.eligible()});
@@ -1323,7 +1369,7 @@ function syncLossAttempts(){
     document.getElementById('finalAttempts').innerText=String(free);
     document.getElementById('finalAttemptsLabel').textContent=paused?'Свободно':ruPlural(free,['Попытка','Попытки','Попыток']);
     document.getElementById('continueAttemptTitle').textContent=occupied?'ПОЛЁТЫ НА ПАУЗЕ':'ПРОДОЛЖИТЬ ПОЛЁТ';
-    document.getElementById('gameOverSave').textContent=occupied?'Знаки сохранены · Все попытки заняты':'Прогресс сохранён · '+qzTheme(selectedTopic()).name;
+    document.getElementById('gameOverSave').textContent=occupied?'Значки сохранены · Все попытки заняты':'Прогресс сохранён · '+qzTheme(selectedTopic()).name;
     return has;
 }
 

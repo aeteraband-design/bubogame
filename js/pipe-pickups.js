@@ -14,13 +14,6 @@ const pipePickups = (() => {
         if(wash?.pipe===p)wash=null;
         if(charge?.target===p)charge.target=null;
     }
-    // Монета, которую забрала струя до подлёта, не занимает окно тура.
-    // Возвращаем ровно одно назначение в той ступени, где оно состоялось.
-    function releaseOffer(it){
-        if(it.type!=='coin'||it.collected||!Number.isInteger(it.coinOffer))return;
-        if(collected.coins[it.coinOffer]>0)collected.coins[it.coinOffer]--;
-        delete it.coinOffer;
-    }
     // Сначала создаётся обычный предмет в следующем проёме. Он остаётся
     // доступен, если каплю пропустили. Пустую трубу из старой партии не заполняем.
     function prepare(p) {
@@ -28,7 +21,6 @@ const pipePickups = (() => {
         charge.target=p;
         const it=p.pickup;
         if(!it || it.isMoving || !available(it) || !items.includes(it))return;
-        releaseOffer(it);
         wash={item:it,pipe:p,elapsed:0};
     }
     function followsDrop(p) {
@@ -108,7 +100,6 @@ const pipePickups = (() => {
         if((h.t+=dt)>=19)delete it.dent;
     }
     function washDown(it,p,ox=0,oy=-1){
-        releaseOffer(it);
         it.pipeFall={p,dir:1,kind:'water',vy:3+flightIntensity(),y:it.y};
         press(it,'water',ox,oy);
     }
@@ -157,7 +148,6 @@ const pipePickups = (() => {
     function enter(it,p,dir,vy,y){
         if(!it.fireHit||it.pipeFall||vy<=0||!fitsMouth(it,p))return false;
         const dx=it.x-p.x-p.width/2;
-        releaseOffer(it);
         it.pipeFall={p,dir,kind:'fire',dx,vy:Math.max(2.6,vy),y};
         delete it.kick;delete it.drift;delete it.sway;delete it.offset;
         AudioFX.playTokenContact('sink');

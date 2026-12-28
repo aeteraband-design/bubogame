@@ -150,7 +150,7 @@ const encounters = (() => {
         if(--nextSpell>0 || stormCover>=.8 || routeEffects.active())return;
         // Прячем только обычные предметы. Вино и мираж занимают свободный проём.
         const danger=['compress','slowmo','oasisWine'];
-        const bait=['heart','shield','speedup','coin','drink','mocktail','stamina'];
+        const bait=['heart','shield','speedup','drink','mocktail','stamina'];
         if(item && ![...danger,'shield','speedup','drink','mocktail','icecream','egyptBeer'].includes(item.type))return;
         if(!item)spawnPipeItem(p,random()<.52?'phantom':'oasisWine');
         const it=p.pickup;

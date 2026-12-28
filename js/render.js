@@ -5,6 +5,7 @@ let waveSurface;
 function draw(preview) {
     const main=ctx;
     const sky=!preview&&SkyFlight.current();
+    if(!preview&&ctx.canvas===canvas)clearOwlView();
     if(sky){
         const z=viewScale*renderScale*WORLD_K;
         ctx.setTransform(z,0,0,z,0,0);
@@ -88,6 +89,17 @@ function drawParticleList(list) {
     const alpha=ctx.globalAlpha;
     list.forEach(pt => {
         if ((pt.kind === 'wdrop' || pt.kind === 'wbub') && typeof waterDrawPart === 'function') { waterDrawPart(pt); return; }   // брызги «Водонапора»
+        if(pt.kind==='ricochet'){
+            const t=1-pt.alpha;
+            ctx.save();ctx.translate(pt.x,pt.y);
+            ctx.rotate(pt.spin*t);
+            ctx.globalAlpha=alpha*Math.min(1,pt.alpha*2.35);
+            const squeeze=Math.max(0,1-t*6);
+            ctx.scale(1-.21*squeeze,1+.12*squeeze);
+            paintToken(ctx,{...pt.token,x:0,y:0,scale:1-.56*t*t});
+            ctx.restore();
+            return;
+        }
         if (pt.kind === 'snow' || pt.kind === 'bubble') {
             const spr = pt.kind === 'snow' ? flapSnowSprite() : flapBubbleSprite(), s = pt.size * 2;
             ctx.globalAlpha = alpha*Math.max(0, Math.min(1, pt.alpha));
@@ -396,17 +408,18 @@ function hintSpeed(ms) {
     }
     return 1;
 }
-// Урок и предупреждения в полёте используют одну видимую зону продолжения.
-// Берём текущие координаты с учётом масштаба и плавного движения плашки.
+// После чтения подходит всё свободное игровое поле. При захвате указателя
+// target остаётся прежним, поэтому при отпускании проверяем точку под пальцем.
 function canAcknowledgeHint(e) {
     const prompt = document.getElementById('tapToStartMsg');
     if (!e || document.hidden || !hazardUnlockAt || performance.now() < hazardUnlockAt ||
         !prompt.classList.contains('hazard-hint') || prompt.classList.contains('reading') ||
         prompt.classList.contains('hidden')) return false;
+    if (sceneUnavailable || flightInputTime(e) < Math.max(hazardUnlockAt,sceneRestoredAt)) return false;
     if (e.keyboard) return true;
-    if (!e.isPrimary || e.button !== 0 || e.timeStamp < hazardUnlockAt) return false;
-    const r = prompt.querySelector('.glass-panel').getBoundingClientRect();
-    return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+    if (!e.isPrimary || e.button !== 0) return false;
+    const target = document.elementFromPoint(e.clientX, e.clientY);
+    return container.contains(target) && !target.closest('button, a, input, select, textarea, [role="button"], dialog');
 }
 function startHintRing(prompt){
     const panel=prompt.querySelector('.glass-panel');
@@ -518,6 +531,8 @@ function holdFlight(on,reason='') {
     if (flightHeld === on) return;
     if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
     flightHeld = on;
+    if(on)AudioFX.stopLake();
+    window.FlightWallet?.hold(on);
     if(SkyFlight.current())SkyFlight.hud();
     lastTime = 0;
     if (on) {
@@ -571,6 +586,7 @@ function advanceSceneMotion(){
 let sceneUnavailable=false,sceneLostAt=null,sceneRestoredAt=0;
 canvas.addEventListener('contextlost',()=>{
     sceneUnavailable=true;
+    window.FlightWallet?.hold(true);
     lastTime=0;
     if(gameActive&&!tutorialSession&&!waitingFirstTap&&!flightHeld&&!window.FlightQuiz?.frozen)
         sceneLostAt??=performance.now();
@@ -612,10 +628,34 @@ canvas.addEventListener('contextrestored',()=>{
     sceneLostAt=null;
     // Не снимаем ручную паузу, подсказку или паузу скрытой вкладки.
     if(longBreak&&!flightHeld)holdFlight(true);
+    window.FlightWallet?.hold(flightHeld);
 });
+// На время итогов оставляем основной холст в небе. При смене размера или
+// восстановлении контекста достаточно заново нарисовать фон, без игрового мира.
+let blitzFrame=null;
+function holdBlitzFrame(k){
+    const {leg,phase,t,air,elapsed,lastTap,distance,coast,windTravel}=k;
+    blitzFrame={leg,phase,t,air,elapsed,lastTap,distance,coast,windTravel};
+    container.classList.add('keep-blitz-sky');
+}
 function gameLoop(timestamp) {
     if(BuboStorage.stopped)return;
     if(sceneUnavailable){lastTime=0;requestAnimationFrame(gameLoop);return}
+    if(blitzFrame){
+        if(window.FlightQuiz?.frozen || !document.getElementById('winModal').classList.contains('hidden')){
+            if(canvas.__resized&&!document.hidden){
+                canvas.__resized=false;
+                const z=viewScale*renderScale*WORLD_K;
+                ctx.save();
+                try{ctx.setTransform(z,0,0,z,0,0);SkyArt.drawFinalSky(ctx,blitzFrame)}
+                finally{ctx.restore()}
+            }
+            lastTime=0;requestAnimationFrame(gameLoop);return;
+        }
+        blitzFrame=null;
+        container.classList.remove('keep-blitz-sky');
+        SkyArt.release();
+    }
     if(window.FlightQuiz?.frozen){
         lastTime=0;
         requestAnimationFrame(gameLoop);return;
@@ -729,7 +769,7 @@ function gameLoop(timestamp) {
         const step = Math.max(0, dtMult) * 0.02;
         tutorialCameraDrunk = Math.abs(delta) <= step ? null : tutorialCameraDrunk + Math.sign(delta) * step;
     }
-    draw();
+    if(!blitzFrame)draw();
     if(!tutorialSession&&gameActive)window.FlightQuiz?.check();
     if (tutorialSession) tutorialSession.lesson?.afterFrame();
     requestAnimationFrame(gameLoop);
@@ -816,6 +856,7 @@ function startOrResumeFlight(briefedTopic=null,confirmedRestart=null) {
     if (!isFlightPaused) {
         if(!collected.rest)medals.endFlight();
         lastHeartArt.reset();
+        badShieldTime=0;
         flightCoinBalance = 0;
         flightStartingCoins = coinsGet();
         // новый полёт (не продолжение паузы): сова сухая, без льда; эффекты труб прошлого полёта не продолжаются
@@ -841,7 +882,7 @@ function startOrResumeFlight(briefedTopic=null,confirmedRestart=null) {
         owl.wing = 0; 
         hoverAngle = 0;
         pipes = []; items = []; particles = [];
-        if(tutorialSession||!collected.rest)spawnInitialPipes();
+        if(tutorialSession||(!collected.rest&&!collected.quiz?.sky?.retry))spawnInitialPipes();
     } else {
         owl.visible = true;
         owl.x = getOwlStartX();
@@ -867,6 +908,7 @@ function startOrResumeFlight(briefedTopic=null,confirmedRestart=null) {
 
     lastTime = 0;
     FlightWorld.reset();FlightQuiz.reset();
+    if(!tutorialSession)SkyFlight.retry();
     if(!tutorialSession && collected.rest)FlightWorld.restore();
     if (briefedTopic && !confirmedRestart && briefedTopic===selectedTopic()) collected.goalsSeen=true;
     updateHUDAll(); StorageManager.save();
@@ -935,6 +977,7 @@ function startNewQuestKeepScore() {
 function resetEntireGame(opts) {
     approachingHint=null;hintResumeMs=0;
     const o = opts || {};
+    badShieldTime=0;
     if(!o.keepAttempts)paidAttempts=0;
     attempts = o.keepAttempts ? attempts : (typeof o.attempts === 'number' ? o.attempts : MAX_ATTEMPTS); score = 0; heartOverflow = 0; zeroDay = failedTopic = ''; startLives = 3.0; maxLives = ADMIN_CFG.maxLives; lives = startLives; hasStartedCampaign = false;
     if (o.keepCity) stamina = maxStamina;
@@ -1003,6 +1046,7 @@ let pausedSnapshot = null;
 // ставим новую шину эффектов, старую (со всеми ещё звучащими хвостами) за 0,12 с уводим в тишину и отключаем.
 // Погода (дождь/ветер) подключена к шине постоянно — её переносим на новую шину.
 function cutGameSfx() {
+    AudioFX.stopLake();
     routeFauna.silence();
     try {
         const A = AudioFX, ac = A.ctx, old = A.sfxGain;

@@ -66,6 +66,8 @@
     max-width:calc(100% - 76px);
 }
 #flightCue [hidden] {display:none!important}
+#flightCue.split-cue span {width:max-content;white-space:pre}
+#flightCue.split-cue > div {translate:-1.5px 0}
 #flightCue > i {width:34px;text-align:center;color:var(--accent);font-size:25px;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--accent) 56%,transparent))}
 #flightCue canvas {width:46px;height:46px;flex:none}
 #flightCue > div {display:grid;gap:2px;text-align:left}
