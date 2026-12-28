@@ -459,3 +459,35 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 
 #pfWin .pf-records :is(summary,details>div){grid-template-columns:minmax(0,1fr) 65px 56px 12px}
 #pfWin .pf-records summary>span,#pfWin .pf-records details>div>span{text-wrap:balance}
+#profModal #pfWin:not(.in-closet){
+    --ru-offset:41px;scroll-padding-top:110px
+}
+#profModal #pfWin:not(.in-closet):has(.goals-nav){scroll-padding-top:150px}
+#profModal #pfWin:not(.in-closet,.medals-view)>.pf-x{
+    position:sticky!important;top:-8px!important;right:auto!important;
+    align-self:flex-end;z-index:11;flex:none;
+    margin:-8px calc(var(--win-right,var(--win-edge)) - var(--pf-inset)) calc(-6px - var(--win-control)) 0!important
+}
+#profModal #pfWin.medals-view>.pf-x{z-index:11}
+#pfWin:not(.in-closet) .pf-hero{
+    position:sticky;top:-18px;z-index:8;pointer-events:none
+}
+#pfWin:not(.in-closet) .pf-hero :is(.pf-hav,.pf-ptschip){pointer-events:auto}
+#pfWin:not(.in-closet).pf-condensed .pf-hero>*{visibility:hidden}
+#pfWin:not(.in-closet).pf-condensed .pf-hero::after{
+    content:"ПРОФИЛЬ";position:absolute;left:calc(-1 * var(--pf-inset));right:calc(-1 * var(--pf-inset));top:0;
+    height:68px;padding:0 54px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+    color:white;font:900 24px/58px Onest,sans-serif;
+    background:linear-gradient(var(--pf-rank,#1d0936) 52px,transparent)
+}
+#pfWin:not(.in-closet) .ru-nav.pinned::before{
+    inset:-18px -18px -28px;background:linear-gradient(var(--pf-rank,#1d0936) calc(100% - 10px),transparent)
+}
+
+#pfWin:not(.in-closet).pf-condensed .pf-hero::before{content:"";flex:0 0 98px;height:98px}
+@media(max-width:319px){#pfWin:not(.in-closet).pf-condensed .pf-hero::before{flex-basis:90px;height:90px}}
+#pfWin:not(.in-closet).pf-condensed .pf-hero>.pf-hav{
+    visibility:visible;position:absolute;z-index:2;top:10px;left:calc(10px - var(--pf-inset));width:38px;height:38px
+}
+#pfWin.pf-condensed .pf-hav :is(.pf-av,.pf-ring){inset:2px}
+#pfWin.pf-condensed .pf-hav .pf-tw{display:none}

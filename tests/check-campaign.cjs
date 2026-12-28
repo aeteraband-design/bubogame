@@ -109,6 +109,21 @@ for (const hosted of [true, false]) {
     assert.equal(load().api.getItem('bubo_profile'),null);
     for (const [key,value] of Object.entries(archive)) assert.equal(localStorage.getItem(key),value);
 
+    // Если браузер временно запретил чтение, повторная запись не должна затереть опыт.
+    const saveKey=prefix+'guest',saved=JSON.stringify({bubo_prog:'{"xp":53}'});
+    localStorage.removeItem(prefix+'active');
+    localStorage.setItem(saveKey,saved);
+    for(const concurrent of [false,true]){
+        const {api,events}=load();
+        assert.equal(api.stopped,false);
+        localStorage.getItem=()=>{throw Error('SecurityError')};
+        if(concurrent)events.storage({key:saveKey});
+        else assert.throws(()=>api.setItem('bubo_prog','{"xp":0}'),/SecurityError/);
+        delete localStorage.getItem;
+        assert.equal(api.stopped,true);
+        assert.throws(()=>api.setItem('bubo_prog','{"xp":1}'),/остановлена/);
+        assert.equal(localStorage.getItem(saveKey),saved);
+    }
     // Испорченная запись остаётся на месте до явного восстановления.
     for(const extra of [undefined,0,10,40,90,11,'10',-1]){
         const day='2026-12-28';

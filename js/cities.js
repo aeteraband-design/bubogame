@@ -376,7 +376,7 @@ function chooseCity(i, restoreFocus=false, topic=selectedTopic()) {
         if (i!==route.current) { cityOffset=0; }
         if(topic!==selectedTopic())route.slider=PairBook.pageFor(topic);
         route.current=i;
-        route.selected.fill(topic);
+        route.selected[i]=topic;
         collected=topicFlight();
         hasWonGame=flightComplete(collected) && (collected.quiz?.uid ? !!collected.quiz.complete : collected.wins>0);
         isFlightPaused = false;

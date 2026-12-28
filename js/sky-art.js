@@ -127,11 +127,17 @@ const SkyArt=(()=>{
         const rise=smooth(0,.44,t),pop=rise*(1-smooth(.44,1,t));
         const size=.75+.25*rise+.145*pop;
         const flex=.102*sin(t*tau)*(1-t);
-        const r=20+1.15*shine;
+        const r=22+1.4*shine;
         g.save();
         g.scale(scale*size*(1-flex),scale*size*(1+flex));
         g.save();
-        g.globalAlpha*=smooth(0,.32,t)*(ready?1:.84);
+        g.globalAlpha*=smooth(0,.26,t);
+        // Пульсирующий светлый обод не зависит от контраста цвета темы с небом.
+        g.save();
+        g.globalAlpha*=.48+.38*shine;
+        g.beginPath();g.arc(0,0,r+4+1.5*shine,0,tau);
+        g.strokeStyle='#fffade';g.lineWidth=ready?2.3:1.55;g.stroke();
+        g.restore();
         const glow=g.createRadialGradient(0,0,r-2,0,0,r+11);
         glow.addColorStop(0,color+'c4');glow.addColorStop(1,color+'00');
         dot(g,0,0,r+11,glow);
@@ -151,7 +157,7 @@ const SkyArt=(()=>{
             star(g,r*cos(a),r*sin(a),j?2.45:3.5+shine,'#fffef1');
         }
         g.restore();
-        if(!shellOnly)g.drawImage(token(color),-32,-32,64,64);
+        if(!shellOnly)g.drawImage(token(color),-38,-38,76,76);
         g.restore();
     }
     function mark(g,k,i,x,y,scale=1,last=false){
@@ -420,6 +426,7 @@ const SkyArt=(()=>{
         highSide(g,t,rise,travel,slip,route.current,k.leg,release,span,k.windTravel||0);
         SkyAmbience.draw(g,t,rise,travel,route.current,k.leg,gfxQuality,span);
         g.restore();
+        if(tutorialSession){g.save();drawMoon();g.restore()}
     }
     function airLines(g,k,b){
         if(!k.wind||k.wind<.02||goalMotion.matches)return;
@@ -564,5 +571,5 @@ const SkyArt=(()=>{
         releaseSkyBanks();releaseSkyPuffs();SkyAmbience.release();
     }
     function drawFinalSky(g,k){backdrop(g,k,k.air,1,1)}
-    return {draw,drawFinalSky,sound,token,questionMark,release};
+    return {draw,drawFinalSky,sound,token,mark,questionMark,release};
 })();

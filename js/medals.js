@@ -186,15 +186,16 @@ const medals = (() => {
         if (old) {
             win.querySelector('.med-up').remove();
             old.replaceWith(...old.children);
-            win.classList.remove('medals-view');
+            win.classList.remove('medals-view','pf-condensed');
         }
         if (!on) return;
         win.classList.add('medals-view');
         const roll=document.createElement('div'), up=document.createElement('button');
         const foot=win.querySelector('.pf-foot');
         roll.className='med-roll';
-        while(win.firstElementChild!==foot) roll.append(win.firstElementChild);
-        win.prepend(roll);
+        const close=win.querySelector('.pf-x');
+        while(close.nextElementSibling!==foot)roll.append(close.nextElementSibling);
+        close.after(roll);
         up.type='button';
         up.className='med-up';
         up.setAttribute('aria-label','Наверх');
@@ -203,7 +204,7 @@ const medals = (() => {
         function fade(){
             const y=roll.scrollTop, rem=roll.scrollHeight-roll.clientHeight-y, show=y>180;
             const clear=47*Math.min(1,Math.max(0,(y-125)/55));
-            roll.style.setProperty('--top',Math.min(32,y)+'px');
+            syncPinnedTabs(roll);
             roll.style.setProperty('--clear',clear+'px');
             roll.style.setProperty('--bottom',(clear+Math.min(17,Math.max(0,rem)))+'px');
             up.classList.toggle('show',show);

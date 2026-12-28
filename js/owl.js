@@ -876,7 +876,7 @@ const owl = {
             }
             ctx.restore();
         }
-        if (typeof stormDrawOwlWet === 'function' && currentFreezeFactor < 0.5) stormDrawOwlWet(ctx, this);   // мокрая сова в дождь
+        if (typeof stormDrawOwlWet === 'function' && currentFreezeFactor < 0.5 && (!SkyFlight.current()||SkyFlight.current().phase==='gate')) stormDrawOwlWet(ctx, this);   // мокрая сова в дождь
 
         ctx.restore();
 

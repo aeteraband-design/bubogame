@@ -346,3 +346,31 @@ html:not(.menu-pc) #pfWin .closet:has(.treasures) .closet-stage canvas{height:cl
     #shopModal.fitting #shWin .fit-acts{grid-template-columns:minmax(0,1fr) 98px}
     #shopModal.fitting #shWin .fit-acts button{min-height:44px;font-size:12px}
 }
+
+#profModal #pfWin.in-closet{
+    --ru-offset:calc(var(--win-control) + 12px);
+    scroll-padding-top:calc(var(--ru-offset) + 48px)
+}
+#profModal #pfWin.in-closet>.pf-x{
+    position:sticky!important;top:0!important;right:auto!important;align-self:flex-end;z-index:11;
+    margin:0 calc(var(--win-right,var(--win-edge)) - var(--pf-inset)) calc(-14px - var(--win-control)) 0!important
+}
+#pfWin.in-closet>.closet>header{position:sticky;top:0;z-index:9;isolation:isolate}
+#profModal #pfWin.in-closet>.closet>header button.win-back{
+    top:0!important;left:calc(var(--win-edge) - var(--pf-inset))
+}
+#pfWin.in-closet.pf-condensed>.closet>header::before{
+    content:"";position:absolute;inset:-12px calc(-1 * var(--pf-inset)) -10px;z-index:-1;
+    background:linear-gradient(var(--pf-base,#1d0936) calc(100% - 6px),transparent);pointer-events:none
+}
+#pfWin.in-closet:has(.gallery){--pf-base:#101d40}
+#pfWin.in-closet .ru-nav.pinned::before{
+    inset:-16px calc(-1 * var(--pf-inset)) -18px;
+    background:linear-gradient(var(--pf-base,#1d0936) calc(100% - 15px),transparent)
+}
+#pfWin.in-closet dialog.outfit-dialog{zoom:1}
+
+html.menu-pc #pfWin>.closet:not(.gallery){flex:1 1 auto;min-height:0}
+html.menu-pc #pfWin .closet-grid{
+    min-height:0;overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain
+}

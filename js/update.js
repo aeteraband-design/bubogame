@@ -523,7 +523,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 if (checkVictoryCondition()) return;
                 continue;
             } else if (it.type === 'question') {
-                if (it.tutorialQuestionMark) tutorialSession.lesson.playQuestionSound('unlock');
+                if (it.tutorialSign) tutorialSession.lesson.playQuestionSound('unlock');
                 else AudioFX.playThemeCollect();
                 const before=collected.question,peak=Math.max(before,collected.points?.peak||0);
                 collectFlightQuestion();
@@ -834,7 +834,7 @@ function updateBuffHUD() {
         activeBuffs.push({
             key: 'drunk', left: drunkTime, text: `ОПЬЯНЕНИЕ: ${Math.ceil(drunkTime / 60)}с`,
             color: '#2DD4BF',
-            icon: 'fa-martini-glass-citrus'
+            icon: 'fa-face-dizzy'
         });
     }
 
@@ -1367,7 +1367,7 @@ function syncLossAttempts(){
     const free=FlightAttempts.free(), paused=FlightAttempts.occupied().length>0;
     const has=attempts>0||paused, occupied=has&&!free;
     document.getElementById('finalAttempts').innerText=String(free);
-    document.getElementById('finalAttemptsLabel').textContent=paused?'Свободно':ruPlural(free,['Попытка','Попытки','Попыток']);
+    document.getElementById('finalAttemptsLabel').textContent=ruPlural(free,['Попытка','Попытки','Попыток']);
     document.getElementById('continueAttemptTitle').textContent=occupied?'ПОЛЁТЫ НА ПАУЗЕ':'ПРОДОЛЖИТЬ ПОЛЁТ';
     document.getElementById('gameOverSave').textContent=occupied?'Значки сохранены · Все попытки заняты':'Прогресс сохранён · '+qzTheme(selectedTopic()).name;
     return has;

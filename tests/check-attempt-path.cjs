@@ -1,6 +1,6 @@
 // Через Playwright на новом локальном профиле после пропуска обучения и закрытия целей.
 // await require('./tests/check-attempt-path.cjs')(page). Меняет профиль и часы страницы.
-// Вызовы получения знаков и завершения урока ускорены. Подборов, ответов и покупок до скидки нет.
+// Сбор значков темы, «?» в небе и урок вызваны напрямую. Монет с дороги, ответов и покупок до скидки нет.
 const assert = require('node:assert/strict');
 module.exports = async function checkAttemptPath(page) {
     const read = () => page.evaluate(() => ({
@@ -36,6 +36,9 @@ module.exports = async function checkAttemptPath(page) {
             handleTap();
             if(!gameActive)throw Error('Полёт не начался');
             for(let j=0;j<10;j++)collectFlightQuestion();
+            // Положение совы и переход в небо не моделируем. Календарь даёт только «?».
+            if(!pfAwards.record().days && coinsGet()!==5)throw Error('До неба нужна только выплата за задачу');
+            pfAwards.update('skySign');
             handleRunFailure('Закончились силы',{delay:10});
         });
         await page.waitForSelector('#gameOverModal:not(.hidden)');
@@ -76,9 +79,12 @@ module.exports = async function checkAttemptPath(page) {
     await page.evaluate(()=>{
         if(!FlightAttempts.start())throw Error('Продолжение');
         collectFlightQuestion();
+        if(coinsGet() || savedGiftAttempt())throw Error('Наземный знак дал подарок');
+        pfAwards.update('skySign');
+        pfAwards.update('skySign');
         pfAwards.update();
     });
-    const final=await point('новый знак',{coins:10,days:2,signs:21,xp:92,free:3,attempts:4,paid:1,held:1,reserve:1,used:true});
+    const final=await point('«?» второго дня',{coins:10,days:2,signs:21,xp:92,free:3,attempts:4,paid:1,held:1,reserve:1,used:true});
     await reload();
     await point('повторный вход',final);
     return history;

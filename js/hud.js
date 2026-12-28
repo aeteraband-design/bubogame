@@ -15,6 +15,8 @@ function uiFx() { return __uiFx || (parseFloat(getComputedStyle(document.documen
 function resize(soft) {
     soft = soft === true;   // из события resize приходит объект события — это не мягкий режим
     const cw = container.clientWidth, ch = container.clientHeight;
+    // Скрытый контейнер может вернуться к тем же размерам без второго resize.
+    if (!cw || !ch) return;
     // На телефоне масштаб 1, на большом экране мир увеличивается по высоте окна
     // На ПК мир и интерфейс заметно крупнее (ноутбук ~800px по высоте → ×1.33, большой монитор → до ×2)
     // На телефоне всё (мир, сова, панели, шрифты) масштабируется от ширины 360px — картинка одинаковая на любом телефоне и в любом браузере
@@ -155,7 +157,7 @@ function clearBonusBanners() {
 function showAttemptBanner() {
     AudioFX.playAttemptBonus();
     Haptics.powerup();
-    showFlightCue({title:'Ещё одна попытка!',detail:'Свободно · '+FlightAttempts.free(),icon:'fa-rotate-right',color:'#FFAC55'});
+    showFlightCue({title:'Ещё одна попытка!',detail:'Попыток · '+FlightAttempts.free(),icon:'fa-rotate-right',color:'#FFAC55'});
 }
 
 function launchTourOnce(info) {
@@ -978,7 +980,7 @@ function syncAttemptCountdown() {
     const sub = document.getElementById('startBtnSub');
     if (!sub) return;
     if (attempts > 0 || FlightAttempts.occupied().length) {
-        sub.textContent = 'СВОБОДНЫХ ПОПЫТОК: ' + FlightAttempts.free();
+        sub.textContent = 'ПОПЫТОК: ' + FlightAttempts.free();
         return;
     }
     function tick() {
@@ -1120,7 +1122,42 @@ function pipeSpawnX() {
 function pipeLaneTop(vb,from,raw) {
     const low=Math.max(vb.min,from-90), high=Math.min(vb.max,from+90);
     const fraction=(raw-vb.min)/Math.max(1,vb.max-vb.min);
-    return high>low ? Math.round(low+(high-low)*fraction) : raw;
+    if(high<=low)return raw;
+    const step=low+(high-low)*fraction-from;
+    // Больше средних перепадов без новых крайних высот и лишнего броска кубика.
+    const room=step<0?from-low:high-from;
+    const calm=!shazamBusy()&&speedBoostTime<=0&&gameSpeedFactor<=1.03;
+    const gain=calm&&room>0?1+.65*Math.max(0,1-Math.abs(step)/room):1;
+    return Math.round(from+step*gain);
+}
+// Редкий перепад только в свободном проёме на спокойном участке.
+// Используем уже выпавшее число раскладки, не сдвигая ни один поток событий.
+function rarePipeStep(pipe,prev,vb) {
+    const seed=collected.quiz?.streams?.layout;
+    if(!prev||pipe.stepRest||FlightSupply.lane!=='delta'||!Number.isInteger(seed)||
+        collected.question<3||getDifficultyIndex()>3||lives<2||stamina<45||
+        !prev.pickup||!['question','stamina','heart','shield','infinite','apple'].includes(prev.pickup.type)||
+        prev.life?.action||prev.pickup.charm||prev.toucans||prev.wardrobe||prev.exitFind||
+        flightGaps.plan.at(-1)!==false||speedBoostTime>0||slowMotionTime>0||shazamBusy()||
+        Math.abs(gameSpeedFactor-1)>.001||compressionTime>0||currentCompressionFactor>.001||
+        freezeTime>0||drunkTime>0||overeatTime>0||waterTime>0||crystalTime>0||
+        currentFreezeFactor>.01||currentDrunkFactor>.01||currentOvereatFactor>.01||
+        routeEffects.active()||encounters.drone||stormIntensity>.1||
+        route.current===2&&(NorthShots.incoming||visitorArt.windingUp)||
+        route.current===3&&forestLife.incoming||route.current===4&&routeFauna.incoming)return;
+    const roll=FlightDice.next(seed^0x59d32af1);
+    if(roll%100>=34)return;
+    const from=prev.top+(prev.gap-pipe.gap)/2,span=vb.max-vb.min;
+    const step=Math.min(126+((roll>>>10)%17),Math.round(span*(.79+.01*((roll>>>18)%9))));
+    if(step<72||step<Math.abs(pipe.top-from)+10)return;
+    let dir=roll&1?1:-1;
+    if(from+dir*step<vb.min||from+dir*step>vb.max)dir=-dir;
+    const top=Math.round(from+dir*step);
+    if(top<vb.min||top>vb.max)return;
+    pipe.top=top;
+    pipe.bottom=height-pipe.gap-top;
+    pipe.stepRest=9;
+    delete pipe.cityStep;
 }
 function spawnPipe(startX) {
     const px = (startX !== undefined) ? startX : pipeSpawnX();
@@ -1161,6 +1198,7 @@ function spawnPipe(startX) {
         passed: false
     };
     if (options?.tag !== undefined) pipe.tutorialTag = options.tag;
+    if(!options&&pipes.at(-1)?.stepRest>1)pipe.stepRest=pipes.at(-1).stepRest-1;
     routeGates.assignVariant(pipe);
     pipes.push(pipe);
     if (!options && StarBook.spawn(pipe)) {
@@ -1217,6 +1255,7 @@ function spawnPipe(startX) {
         spawnPipeItem(pipe, itemType, options?.demo === true, options?.stationary === true);
     }
     if (!tutorialSession) {
+        if(startX===undefined&&empty&&!pipe.pickup)rarePipeStep(pipe,pipes.at(-2),vb);
         routeGates.populate(pipe, empty);
         if (!empty) encounters.prepare(pipe);
         if (!empty && !pipe.pickup && !pipe.life?.action) {
@@ -1486,7 +1525,7 @@ function spawnPipeItem(pipe, itemType, demo = false, stationary = false) {
     if (!tutorialSession) pipe.pickup=items[items.length-1];
     else {
         pipe.tutorialItem = items[items.length - 1];
-        if (itemType === 'question') pipe.tutorialItem.tutorialQuestionMark = true;
+        if (itemType === 'question') pipe.tutorialItem.tutorialSign = true;
         pipe.tutorialItem.tutorialDemo = demo && ['drink', 'hotdog', 'icecream'].includes(itemType);
         if (fixedFeather) pipe.tutorialItem.tutorialStationary = true;
     }
@@ -1538,7 +1577,7 @@ function handleTap(e) {
         const reading=!document.getElementById('hazardHint').hidden;
         if(reading && !canAcknowledgeHint(e))return;
         holdFlight(false);
-        if(reading){hintResumeMs=320;AudioFX.resume();return;}
+        if(reading)hintResumeMs=320;
         // Продолжение после Дрёмы запускает плавный разгон без второго толчка к верхней колонне.
         if(waking){AudioFX.resume();return}
     }

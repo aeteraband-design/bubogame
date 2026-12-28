@@ -89,10 +89,12 @@ const PairBook = (() => {
                 route.pairs[key(i,id)]=structuredClone(route.flights[id]);
             }
         }
-        if(!open(route.current))route.current=0;
-        const id=prev?.selected?.[prev.current];
-        route.selected.fill(valid(id)&&(!pilot||id==='hp'||id==='all')?id:'all');
-        if(!dual||!Number.isInteger(prev.slider))route.slider=pageFor(route.selected[0]);
+        if(!open(route.current))route.current=maps().find(open)??0;
+        route.selected=route.ids.map(city=>{
+            const id=prev?.selected?.[prev.ids?.indexOf(city)];
+            return valid(id)&&(!pilot||id==='hp'||id==='all')?id:'all';
+        });
+        if(!dual||!Number.isInteger(prev.slider))route.slider=pageFor(route.selected[route.current]);
     }
     return {pilot,maps,topics,valid,pageFor,open,get,key,load,fresh};
 })();

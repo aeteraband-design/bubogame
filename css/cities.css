@@ -55,7 +55,7 @@
 #cityTitle,.goals-kicker{font:900 24px/1.1 Onest,sans-serif;background:linear-gradient(100deg,#91e8ff,#efeaff,#dfa3ff);background-clip:text;color:transparent}
 #cityHint:empty{height:0;margin:0 auto 14px}
 #cityHint{white-space:pre-line;text-wrap-style:pretty;font:600 12px/1.4 Onest,sans-serif;margin:7px auto 14px;max-width:316px;color:#d9c8f7}
-#cityList{--rail:42px;--dot:30px;--gap:12px;position:relative;display:grid;grid-auto-rows:max-content;gap:var(--gap);touch-action:pan-y;scroll-padding-block:var(--halo-space)}
+#cityList{--gap:12px;position:relative;display:grid;grid-auto-rows:max-content;gap:var(--gap);touch-action:pan-y;scroll-padding-block:var(--halo-space)}
 #cityList{
     --fade-top:0px;
     --fade-bottom:0px;
@@ -84,31 +84,16 @@
 @media(max-height:495px){#cityWindow .city-compass{display:none}}
 
 
-.city-stop{
-    position:relative;padding-left:var(--rail);
-    --rail-bg:#190b31;
-    --rail-start:color-mix(in srgb,var(--city) 40%,var(--rail-bg));
+.city-stop{position:relative;min-width:0}
+#startScreen :is(#topicChoices,.topic-peek) .flight-count:has(.fa-circle-pause){
+    position:relative;color:var(--topic);isolation:isolate
 }
-.city-node{
-    position:absolute;z-index:1;top:50%;left:0;transform:translateY(-50%);cursor:pointer;
-    width:var(--dot);height:var(--dot);box-sizing:border-box;display:grid;place-items:center;
-    --tone:color-mix(in srgb,var(--city) 74%,var(--rail-bg));
-    border-radius:50%;border:1px solid var(--rail-start);color:var(--tone);font-size:14px;
-    background:color-mix(in srgb,var(--city) 10%,var(--rail-bg))
+#startScreen :is(#topicChoices,.topic-peek) .flight-count:has(.fa-circle-pause)::before{
+    content:"";position:absolute;inset:-3px -6px;border-radius:10px;z-index:-1;
+    background:color-mix(in srgb,var(--topic) 16%,#140d27);border:1px solid color-mix(in srgb,var(--topic) 50%,transparent)
 }
-.city-card[aria-pressed=true]+.city-node{
-    color:var(--city);border-color:var(--tone);font-size:15px;
-    background:color-mix(in srgb,var(--city) 20%,var(--rail-bg));
-    box-shadow:0 0 0 3px color-mix(in srgb,var(--city) 9%,transparent)
-}
-.city-card[aria-expanded]+.city-node{
-    color:color-mix(in srgb,var(--city) 68%,var(--rail-bg));font-size:13px;
-    border-color:color-mix(in srgb,var(--city) 31%,var(--rail-bg));
-    background:color-mix(in srgb,var(--city) 7%,var(--rail-bg))
-}
-.city-card[aria-expanded=true]+.city-node{background:var(--tone);color:var(--rail-bg)}
+#cityContinue:disabled{opacity:.55;box-shadow:none;cursor:default}
 @media(max-width:365px){
-    #cityList{--rail:34px;--dot:25px}
     .city-stop .city-card{--card-inset:9px}
     .city-stop .city-caption b{font-size:16px}
     .city-stop .city-caption em,.city-stop .city-topics span{font-size:10px}
@@ -141,8 +126,8 @@
 .city-info{display:grid;background:color-mix(in srgb,var(--scene-base) 68%,#000);border-top:1px solid color-mix(in srgb,var(--city) 14%,transparent)}
 .city-info>*{grid-area:1/1}
 .city-instruction{display:none}
-.city-card[aria-expanded=true] .city-topics{visibility:hidden}
-.city-card[aria-expanded=true] .city-instruction{display:grid;align-content:center;justify-items:center;gap:3px;padding:5px var(--card-inset);text-align:center;color:#e6dcfc;font:650 11px/1.26 Onest,sans-serif}
+.city-card[aria-expanded=true] .city-topics>span:first-child{visibility:hidden}
+.city-card[aria-expanded=true] .city-instruction{display:grid;align-content:center;justify-items:center;gap:3px;padding:5px 40px;text-align:center;color:#e6dcfc;font:650 11px/1.26 Onest,sans-serif}
 .city-instruction b{font-weight:900;color:var(--city)}
 /* Одинаковый отступ с заголовком. Средняя тема остаётся на оси карточки. */
 .city-topics {
@@ -158,6 +143,29 @@
     display:grid; place-items:center; flex:0 0 15px; height:15px;
     font-size:12px; line-height:1;
 }
+#cityList .city-card{--card-inset:15px;overflow:hidden}
+#cityList .city-scene{min-height:86px;align-items:center;padding-block:9px;background:linear-gradient(90deg,color-mix(in srgb,var(--city) 12%,#100722),#0b061e)}
+#cityList .city-scene img{width:72%;object-position:center 55%;mask-image:linear-gradient(90deg,transparent,#0004 24%,#000 60%)}
+#cityList .city-card:is([data-city="0"],[data-city="2"]) img{width:68%}
+#cityList .city-scene::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,transparent 28%,color-mix(in srgb,var(--city) 8%,#100722) 56%,transparent 80%);opacity:.58;pointer-events:none}
+#cityList .city-card[data-city="5"] .city-scene{background:linear-gradient(90deg,#21142b,#100922)}
+#cityList .city-card[data-city="5"] img{filter:brightness(.91) saturate(.88)}
+#cityList .city-caption{z-index:1;text-shadow:none;gap:5px}
+#cityList .city-caption b{font-size:20px;opacity:1;filter:none}
+#cityList .city-caption small{font-size:11px;opacity:1;filter:none}
+#cityList .city-caption em:empty{display:none}
+#cityList .city-caption em{font-size:13px;color:#f6eeff}
+#cityList .city-info{position:relative;background:linear-gradient(90deg,color-mix(in srgb,var(--city) 12%,#100722),#0b061eeb);border-top:1px solid color-mix(in srgb,var(--city) 23%,transparent)}
+#cityWindow #cityList .city-topics{padding:5px 58px 5px var(--card-inset);opacity:1;filter:none;min-height:49px}
+#cityList .city-topics span{font-size:16px;gap:8px;color:white;text-shadow:0 1px 5px #0a0326}
+#cityList .city-topics span:first-child i{font-size:19px;color:var(--ink,var(--city));flex-basis:21px;height:21px}
+#cityList .city-card[aria-expanded=false] img{opacity:.79;filter:saturate(.76)}
+#cityList .city-card[aria-expanded=true] .city-instruction{justify-items:start;text-align:left;padding:4px 60px 4px 15px;text-shadow:0 1px 4px #0b0328;font-size:12px}
+#cityWindow #cityList .city-topics .city-meter{font-size:14px;gap:5px;color:#f5efff}
+#cityList .city-meter i{color:var(--city);font-size:14px}
+#cityList .city-topics span[style]{color:color-mix(in srgb,var(--ink) 70%,white)}
+#cityList .city-topics span:first-child{max-width:100%;white-space:nowrap}
+#cityList .city-card[aria-pressed=false]{opacity:.94}
 .city-actions{display:flex;gap:10px;width:100%;margin-top:14px;flex-shrink:0}
 #cityContinue{flex:1;min-width:0;min-height:50px;display:flex;align-items:center;justify-content:center;gap:8px;font:900 15px/1.1 Onest,sans-serif;letter-spacing:.015em;text-transform:uppercase;border-radius:15px}
 #cityContinue i{font-size:13px}

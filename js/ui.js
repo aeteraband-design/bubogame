@@ -195,6 +195,17 @@ function updateToggleVisual(btn, thumb, isActive) {
     }
 }
 
+// Заголовок остаётся над списком. Тот же отступ внутри списка сохраняет
+// длину прокрутки, пока эмблема уходит за верхний край.
+function foldWindowEmblem(list){
+    const win=list.parentElement;
+    const emblem=win.querySelector('.st-emb, .route-emblem');
+    if(!emblem||!win.offsetWidth)return;
+    const height=emblem.offsetHeight;
+    const offset=Math.min(height,Math.max(0,list.scrollTop));
+    win.style.setProperty('--fold',offset+'px');
+    win.style.setProperty('--fold-ratio',height?offset/height:0);
+}
 if (openSettingsBtn) {
     openSettingsBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -316,7 +327,7 @@ const startBtn = document.getElementById('startBtn');
 if (startBtn) startBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if(!tutorialSession && !route.pending && !route.draw && (attempts>0||FlightAttempts.held(collected))){
-        if(!FlightAttempts.held(collected)&&!FlightAttempts.free()&&!FlightAttempts.other())AttemptDialog.paused();
+        if(!FlightAttempts.held(collected)&&!FlightAttempts.free())AttemptDialog.paused();
         else showFlightGoals('menu');
     }
     else startOrResumeFlight();

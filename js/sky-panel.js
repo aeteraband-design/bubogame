@@ -78,7 +78,7 @@ const SkyPanel=(()=>{
         view=key;
         panel.dataset.size=limit;
         heading.textContent=leg===3?'Блиц':'Ответы';
-        const list=collected.quiz.answers;
+        const list=k.lessonAnswers??collected.quiz.answers;
         const names=[];
         results.replaceChildren();
         for(let i=0;i<limit;i++){
@@ -100,7 +100,7 @@ const SkyPanel=(()=>{
     function update(k,n,wanted,credits){
         stage(k);
         if(k.phase==='gate'||k.phase==='down')return;
-        const value=window.FlightWallet?.skyTotal?.()??k.pickedCoins??0;
+        const value=k.lessonAnswers?k.pickedCoins:window.FlightWallet?.skyTotal?.()??k.pickedCoins??0;
         if(value!==lastCoins){
             coins.textContent=value.toLocaleString('ru-RU');
             lastCoins=value;

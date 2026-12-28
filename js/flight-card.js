@@ -152,7 +152,8 @@ const FlightCard=(()=>{
             const need=s.blitz.target-s.blitzRight;
             const left=SkyFlight.blitzLeft(s);
             let info;
-            if(need<=0)info='Блиц зачтён · '+s.blitzRight+' '+ruPlural(s.blitzRight,['верный ответ','верных ответа','верных ответов']);
+            if(ev.sample)info='Верно '+s.blitzRight+' из '+s.blitz.size;
+            else if(need<=0)info='Блиц зачтён · '+s.blitzRight+' '+ruPlural(s.blitzRight,['верный ответ','верных ответа','верных ответов']);
             else if(need>left)info=ev.sample?'Урок засчитан и с ошибкой':s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
             else if(need===left)info=need===1?'Нужен ещё 1 верный ответ':'Верно '+s.blitzRight+' · ещё '+need+' без ошибок';
             else info='Верно '+s.blitzRight+' · нужно '+s.blitz.target;
@@ -169,7 +170,7 @@ const FlightCard=(()=>{
             return `<button class="${small?'fq-key':'fq-option'}${state}" data-pick="${i}" style="--key:${palette[i]}" aria-label="${QZ_LABELS[i]}. ${qzEscape(text)}${note}" disabled><b>${badge}</b>${small?'':'<span>'+choice(text)+'</span>'}</button>`;
         };
         const four=small=>[0,1,2,3].map(i=>key(i,small)).join('');
-        const next=ev.sample&&ev.blitz?'Завершить урок':
+        const next=ev.sample&&ev.blitz?(ev.blitz===s.blitz.size?'К флажку':'Продолжить полёт'):
             ev.sky===3&&SkyFlight.collectionEnded(s)?(SkyFlight.blitzLeft(s)>0?'Дальше':'Итоги'):
             ev.sky?'Продолжить полёт':ev.blitz?(ev.blitz>=s.blitz.size?'Итоги':'Дальше'):
             s.finishing?'К Блицу':'Продолжить полёт';

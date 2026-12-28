@@ -197,12 +197,11 @@ window.FlightQuiz=(()=>{
     }
     // Только внутри учебной сцены. У примера нет ID, брони, записи и выплаты.
     // Таймер, панель, удержание пальца и отсчёт те же, что в обычном полёте.
-    function example(q,blitz,done){
+    function example(q,index,size,right,done){
         if(!tutorialSession||active)return;
-        const size=bank.plan().length,lv=qzLevel(q.lvl);
-        const ev={sample:true,tour:1,blitz:blitz?size:0,order:'ABCD',phase:'ask',
-            prize:blitz?bank.prices().at(-1):lv.coins};
-        sample={queue:[ev],done,blitz:{size,target:size-1},blitzRight:size-2,blitzAsked:size-1};
+        const blitz=index+1,lv=qzLevel(q.lvl);
+        const ev={sample:true,tour:1,blitz,order:'ABCD',phase:'ask',prize:bank.prices()[index]};
+        sample={queue:[ev],done,blitz:{size,target:size-1},blitzRight:right,blitzAsked:index};
         active=true;current=q;lastTime=0;
         audio(true);card.open(blitz);card.question(sample,ev,q);
         // Как в небе, оставляем всё время на чтение после прилёта карточки.
@@ -212,10 +211,10 @@ window.FlightQuiz=(()=>{
         tick();
     }
     function finishExample(){
-        const done=sample.done;
+        const done=sample.done,right=sample.blitzRight,result=sample.queue[0].result;
         sample=null;
         close();
-        done();
+        done(right,result);
     }
     function pick(i){
         if(!active||!current||!event())return;

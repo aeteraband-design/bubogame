@@ -123,11 +123,11 @@ const BuboStorage = (() => {
     }
     function commit(next){
         if(stopped)throw Error('Эта вкладка остановлена');
-        if(localStorage.getItem(slot)!==raw){
-            freeze('Прогресс изменился в другой вкладке. Загрузи свежие данные.');
-            throw Error('Профиль обновился');
-        }
         try{
+            if(localStorage.getItem(slot)!==raw){
+                freeze('Прогресс изменился в другой вкладке. Загрузи свежие данные.');
+                throw Error('Профиль обновился');
+            }
             const text=JSON.stringify(next);
             if(text!==raw)localStorage.setItem(slot,text);
             raw=text;values=next;
@@ -148,8 +148,11 @@ const BuboStorage = (() => {
         }finally{batch=null}
     }
     addEventListener('storage',e=>{
-        if(e.key===slot&&localStorage.getItem(slot)!==raw)
-            freeze('В другой вкладке продолжили полёт. Загрузи свежие данные.');
+        if(stopped||e.key!==slot&&e.key!==null)return;
+        try{
+            if(localStorage.getItem(slot)!==raw)
+                freeze('В другой вкладке продолжили полёт. Загрузи свежие данные.');
+        }catch{freeze('Не удалось проверить сохранение. Восстанови доступ и загрузи профиль.')}
     });
     function getForVk(id,key){
         const target=accountSlot(id);

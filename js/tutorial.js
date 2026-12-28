@@ -163,7 +163,7 @@
                             if(attemptDiscount()?.earned)pfTodayXp().lessonDeal=true;
                             coinsAdd(PF_XP.tutorialCoins);
                             pfXpAdd(PF_XP.tutorial);
-                            reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins, key: MapKeys.learn() };
+                            reward = { xp: PF_XP.tutorial, coins: PF_XP.tutorialCoins, key: MapKeys.summary().first };
                             if (!StorageManager.saveLocal()) throw Error('Не удалось сохранить урок');
                         }
                         return true;
@@ -216,10 +216,11 @@
         e.stopPropagation();
         const p = pfGet();
         if (!p?.tutorialPending || flightFrame || container.inert) return;
-        // Сначала показываем цели. Просмотр не занимает попытку, награда за урок остаётся доступна.
+        // Первую карту выбирает сам игрок. Просмотр не занимает попытку.
         pfSet({...p, tutorialSkipped:true});
         updateMenuVisibility();
-        showFlightGoals('menu');
+        if(MapKeys.summary().first)openCities();
+        else showFlightGoals('menu');
     });
     window.BuboTutorial = {
         resumeSkipped() {
@@ -251,7 +252,7 @@ function startLesson() {
     const startFlight = document.getElementById('tutorialStartFlight');
     const bubbleText = bubbleBody.querySelector('span');
     const chapters = {
-        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Знак вопроса', drink: 'Коктейль', drunk: 'Опьянение',
+        flap: 'Взмах', gate: 'Широкие проёмы', heart: 'Сердце', music: 'Значок темы', drink: 'Коктейль', drunk: 'Опьянение',
         food: 'Еда', overeat: 'Переедание', icecream: 'Мороженое', freeze: 'Замерзание', feather: 'Перо сил',
         exhaust: 'Истощение', skills: 'Навыки', practice: 'Обычные проёмы', narrow: 'Узкие проёмы', blitz: 'Блиц'
     };
@@ -259,7 +260,7 @@ function startLesson() {
     const units = [
         ['Управление','hand-pointer',['flap','gate']],
         ['Жизни и значки','heart',['heart','music']],
-        ['Опьянение','martini-glass-citrus',['drink','drunk']],
+        ['Опьянение','face-dizzy',['drink','drunk']],
         ['Переедание','burger',['food','overeat']],
         ['Замерзание','snowflake',['icecream','freeze']],
         ['Запас сил','feather-pointed',['feather','exhaust']],
@@ -271,7 +272,7 @@ function startLesson() {
     const pickups = {
         heart: { itemType:'heart', intro:'Лови сердце! Оно вернёт жизнь. Удар о трубу отнимает одну.', retry:'Лови следующее сердце!' },
         // Сохраняем ключ шага для продолжения начатого урока.
-        music: { itemType:'question', intro:'Лови знак вопроса! Сначала читай, потом отвечай. В игре значки темы ждут на карте, а «?» и монеты — в небе.', retry:'Лови следующий знак вопроса!' },
+        music: { itemType:'question', intro:'Лови шапочку! Значки темы открывают путь в небо.', retry:'Лови следующую шапочку!' },
         drink: { itemType:'drink', intro:'Коктейль пополняет силы. Поймай его и следи за зелёным пером вверху.', retry:'Лови следующий коктейль!' },
         drunk: { itemType:'drink', intro:`Обычно меня качает с ${portions.drink}‑го напитка. В уроке начнёт уже сейчас. Держись в центре!`, retry:'Лови следующий коктейль!', timer:()=>drunkTime },
         food: { itemType:'burger', intro:'Бургер вернёт до 0,5 жизни!', retry:'Лови следующий бургер!' },
@@ -283,7 +284,7 @@ function startLesson() {
     const gapOffsets = { drink: 32, drunk: 32, food: 22, overeat: 22, icecream: 12, freeze: 12, feather: 0, exhaust: 32, skills: 0, practice: 0 };
     const practicePasses = 2;
     const lateDialogueGap = 156;
-    const narrowIntro = 'К финишу проходы сужаются. Пролети три подряд без касаний. За флажком — Блиц!';
+    const narrowIntro = 'К финишу проходы сужаются. Пролети три подряд без касаний. Поток из трубы поднимет нас в небо!';
     let step = keys.includes(tutorialSession.step) ? tutorialSession.step : 'flap';
     let mode = 'talk', started = false, hitExplained = tutorialSession.hitExplained;
     let exhaustionExplained = tutorialSession.exhaustionExplained, exhaustionDemo = false;
@@ -327,6 +328,8 @@ function startLesson() {
         const unit = done ? units.length-1 : units.findIndex(u=>u[2].includes(step));
         const [title, icon, steps] = units[unit];
         const fraction = done ? 1 : (unit + steps.indexOf(step) / steps.length) / units.length;
+        // Последняя наземная серия уже идёт при полной луне.
+        tutorialSession.lunarPhase=.06+.94*Math.min(1,fraction*units.length/(units.length-1));
         progressBar.style.transform = 'scaleX(' + fraction + ')';
         status.setAttribute('aria-valuenow', String(Math.round(fraction * 100)));
         let detail = '';
@@ -334,7 +337,7 @@ function startLesson() {
         if (step === 'skills' || step === 'practice') detail = `. Чистых ${Math.min(clean, practicePasses)} из ${practicePasses}`;
         if (step === 'narrow') detail = `. Чистых подряд ${clean} из 3`;
         status.setAttribute('aria-valuetext', done ? 'Обучение пройдено' : `Этап ${unit + 1} из ${units.length}. ${chapters[step]}${detail}`);
-        chapter.firstElementChild.className='fa-solid fa-'+icon;
+        chapter.firstElementChild.className='fa-solid fa-'+(done?'circle-check':icon);
         chapter.querySelector('strong').textContent=step==='narrow' ? 'Пройдено подряд '+clean+' из 3' : title;
         chapter.querySelector('span').textContent=(unit+1)+' / '+units.length;
         chapter.style.setProperty('--tone',['#FFB36B','#FF839E','#54E6D1','#FFB36B','#82E6FF','#71ECB4','#D5ACFF','#FFD36A'][unit]);
@@ -464,45 +467,17 @@ function startLesson() {
         if (step !== 'done') tutorialSession.checkpoint(step);
     }
 
-    // Флажок отмечает третье чистое прохождение. Подбирать его и менять траекторию не нужно.
-    function drawFinishFlag(){
-        if(step!=='narrow'||clean!==2)return;
-        const p=pipes.find(p=>p.tutorialTag?.group===group&&!p.tutorialTag.counted&&!p.tutorialTouched&&p.x+p.width>=owl.x-owl.radius);
-        if(!p||p.x>width+22)return;
-        const clock=reducedMotion.matches?0:frame*.09;
-        const stem=p.x+p.width/2-18,base=p.top+(p.tutorialItem? -51:p.gap/2);
+    // Финиш появляется вместо вопроса только после Блица.
+    function drawFinishFlag(time){
         ctx.save();
-        ctx.translate(stem,base);
-        const halo=ctx.createRadialGradient(18,0,10,18,0,51);
-        halo.addColorStop(0,'#ffb32673');halo.addColorStop(1,'#ffb32600');
-        ctx.fillStyle=halo;ctx.fillRect(-34,-52,105,104);
-        ctx.lineJoin='round';ctx.lineCap='round';
-        const path=(x,y)=>[x*40,-19+28*y+4*x+Math.sin(x*5-clock)*x*4.4];
-        const patch=(x,y,w,h)=>{
-            ctx.beginPath();ctx.moveTo(...path(x,y));
-            for(let s=1;s<=12;s++)ctx.lineTo(...path(x+w*s/12,y));
-            for(let s=12;s>=0;s--)ctx.lineTo(...path(x+w*s/12,y+h));
-            ctx.closePath();
-        };
-        patch(0,0,1,1);ctx.strokeStyle='#2e1145';ctx.lineWidth=7;ctx.stroke();
-        ctx.strokeStyle='#fff4a8';ctx.lineWidth=3.5;ctx.stroke();
-        ctx.fillStyle='#ffdd5b';ctx.fill();
-        ctx.fillStyle='#501f73';
-        for(let i=0;i<5;i++)for(let j=0;j<4;j++)if((i+j)%2===0){
-            patch(i/5,j/4,1/5,1/4);ctx.fill();
-        }
-        patch(0,0,1,1);const shine=ctx.createLinearGradient(0,0,40,0);
-        shine.addColorStop(0,'#fff5');shine.addColorStop(.38,'#4c13282a');shine.addColorStop(.75,'#feffd744');shine.addColorStop(1,'#8023330a');
-        ctx.fillStyle=shine;ctx.fill();
-        ctx.beginPath();ctx.moveTo(-2,22);ctx.lineTo(-2,-22);
-        ctx.lineWidth=8;ctx.strokeStyle='#361346';ctx.stroke();
-        ctx.lineWidth=4;ctx.strokeStyle='#ffe898';ctx.stroke();
-        ctx.beginPath();ctx.arc(-2,-23,3.8,0,Math.PI*2);ctx.fillStyle='#fff6bb';ctx.fill();
-        drawSparkleStar(45,-18,4,4+Math.sin(clock),1.25,'#fff5ae',.95);
-        drawSparkleStar(22,20,4,3.5-Math.sin(clock),1,'#ffdf69',.9);
+        ctx.rotate(reducedMotion.matches?0:.045*Math.sin(time*5));
+        ctx.font='900 38px "Font Awesome 6 Free"';
+        ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillStyle='#ffe28a';ctx.shadowColor='#46123e';ctx.shadowBlur=6;
+        ctx.fillText('\uf11e',0,0);
         ctx.restore();
     }
-    // Два локальных примера без чтения банка. Рамка и кольцо рисуются как в полёте.
+    // Рамка и кольцо рисуются как в полёте.
     function showLessonRing(){
         container.classList.add('lesson-ring');
         const panel=document.getElementById('flightTopic');
@@ -515,37 +490,200 @@ function startLesson() {
         updateDifficultyHUD();
         FlightRing.paint(0,100-FlightRing.config.progress);
     }
-    function lessonQuestion(){
+    // Учебный подъём не создаёт полёт и не расходует вопросы профиля.
+    let skyDemo=null;
+    const practiceCards=[
+        {lvl:'s',question:'Что вернёт целую жизнь?',
+            options:{A:'Бургер',B:'Перо',C:'Сердце',D:'Коктейль'},correct:'C',
+            why:'Сердце вернёт целую жизнь, а бургер — половину.'},
+        {lvl:'s',question:'Что собирать на карте, чтобы взлететь над облаками?',
+            options:{A:'Значки темы',B:'Перья',C:'Сердца',D:'Монеты'},correct:'A',
+            why:'На карте собирай значки темы. В небе знаки вопроса открывают карточку с вопросом.'},
+        {lvl:'s',question:'За что дают ключи от карт?',
+            options:{A:'За перья',B:'За очки',C:'За сердца',D:'За монеты'},correct:'B',
+            why:'Каждые '+pfFmt(MapKeys.price)+' очков полёта дают ключ. Его можно потратить на любую закрытую карту.'}
+    ];
+    function blitzIntro(){
         mode='example';
         hideCue();
-        FlightQuiz.example({
-            lvl:'s',question:'Что вернёт целую жизнь?',
-            options:{A:'Бургер',B:'Перо',C:'Сердце',D:'Коктейль'},correct:'C',
-            why:'Сердце вернёт целую жизнь, бургер — половину. После отсчёта продолжишь с того же места.'
-        },false,()=>{
-            change('drink');
-            ramp=0;lastTime=0;
-            canvas.focus({preventScroll:true});
-            mode='flying';
+        launch.classList.add('hidden');
+        const k={phase:'gate',leg:3,t:0,clock:0,air:0,elapsed:0,distance:0,lastTap:-10,color:CATEGORIES.question.color,
+            initX:owl.x/width,startX:owl.x/width,initY:owl.y/height,initV:owl.vy,
+            initWing:owl.wing,initTilt:owl.rotation,rustled:reducedMotion.matches};
+        skyDemo={k,last:performance.now(),index:0,right:0,marks:0,coins:0,x:.76,y:.49,
+            panel:{phase:'fly',leg:3,opened:0,limit:practiceCards.length,lessonAnswers:[],color:k.color,pickedCoins:0,clock:0}};
+    }
+    // Три отрезка чистого игрового времени. Чтение и карточки время не расходуют.
+    const segmentSeconds=15,signGoal=12;
+    function skyControls(visible){
+        container.classList.toggle('lesson-ring',visible);
+        const timer=document.getElementById('skyClock');
+        timer.hidden=!visible;
+        if(!visible){SkyPanel.hide();return}
+        timer.style.setProperty('--sky-accent','#ff785f');
+        positionHudTimers(document.getElementById('topHud'),container.getBoundingClientRect());
+        document.querySelector('#skyPanel .sky-earned span').textContent='В уроке';
+    }
+    function skyProgress(){
+        const d=skyDemo,{index,marks}=d;
+        const left=Math.max(0,Math.ceil((practiceCards.length-index)*segmentSeconds-d.k.elapsed));
+        const title=index===practiceCards.length?'Лови флажок!':
+            'Вопрос '+(index+1)+' из 3 · '+(marks===signGoal?'Бонусы':'Знаки '+marks+'/'+signGoal);
+        const clock='0:'+String(left).padStart(2,'0');
+        const timer=document.getElementById('skyClock');
+        if(index<practiceCards.length){
+            d.panel.clock=d.k.clock;d.panel.pickedCoins=d.coins;d.panel.opened=index;
+            SkyPanel.update(d.panel,marks,signGoal,index+Number(marks===signGoal));
+            if(timer.lastElementChild.textContent!==clock){
+                timer.lastElementChild.textContent=clock;
+                timer.classList.toggle('last',left<=10);
+            }
+        }
+        if(d.label===title+clock+d.coins)return;
+        d.label=title+clock+d.coins;
+        chapter.querySelector('strong').textContent=title;
+        chapter.querySelector('span').textContent=index===practiceCards.length?'8 / 8':clock;
+        status.setAttribute('aria-valuetext',title+' · '+clock);
+    }
+    function skyRoad(d){
+        d.road=[];
+        for(let i=0;i<23;i++){
+            const at=i===22?14.84:.95+i*.62;
+            d.road.push({at,y:.46+.105*Math.sin(i*.65+d.index*2),i});
+            if(i%5===2)d.road.push({at:at+.28,y:.46+.105*Math.sin(i*.65+d.index*2)+(i%2?.13:-.13),coin:true});
+        }
+    }
+    function collectSky(d,dt){
+        const {k}=d;
+        for(const m of d.road){
+            const until=m.at-k.elapsed;
+            if(m.hit||until<-.32||until>2.8)continue;
+            const x=owl.x+until*width*.53;
+            if(x>width+36)continue;
+            const left=23-m.i;
+            // После промахов помогаем раньше. Последние нужные знаки следуют за совой.
+            const must=!m.coin&&left<=signGoal-d.marks;
+            const pull=must?ease(Math.min(1,Math.max(0,1-until/.72))):0;
+            const y=m.y*height*(1-pull)+owl.y*pull;
+            const bonus=m.coin||d.marks>=signGoal-1&&m.i!==22;
+            if(Math.hypot(x-owl.x,y-owl.y)<(bonus?38:44)||must&&until<=0){
+                m.hit=true;
+                if(bonus){d.coins++;AudioFX.playCoin()}
+                else{d.marks++;playQuestionSound(d.marks===signGoal?'unlock':'readyMark')}
+                continue;
+            }
+            if(bonus)drawToken({type:'coin',coins:1,sky:true,x,y,baseY:y,radius:20,floatOffset:k.clock,scale:.8});
+            else SkyArt.mark(ctx,k,m.i,x,y,1,d.marks===signGoal-1);
+        }
+        skyProgress();
+        if(k.elapsed<segmentSeconds)return;
+        mode='example';
+        d.panel.phase='question';SkyPanel.stage(d.panel);
+        FlightQuiz.example(practiceCards[d.index],d.index,practiceCards.length,d.right,(right,result)=>{
+            d.panel.lessonAnswers.push(result);
+            d.panel.phase='fly';
+            d.right=right;d.index++;d.marks=0;
+            d.x=1.08;d.y=.49;k.elapsed=0;d.last=performance.now();
+            if(d.index===practiceCards.length)skyControls(false);
+            owl.vy=0;mode='sky';skyRoad(d);skyProgress();canvas.focus({preventScroll:true});
         });
     }
-    function blitzIntro(){
-        const n=FlightQuestions.plan().length;
-        speak('В Блице снова лови «?» над облаками. Цель для третьей звезды — '+(n-1)+' из '+n+'. Попробуй последний вопрос!',()=>{
-            mode='example';
-            FlightQuiz.example({
-                lvl:'s',question:'За что дают ключи от карт?',
-                options:{A:'За перья',B:'За очки',C:'За сердца',D:'За монеты'},correct:'B',
-                why:'Каждые '+pfFmt(MapKeys.price)+' очков полёта дают ключ. Его можно потратить на любую закрытую карту.'
-            },true,()=>{
-                if(tutorialSession.complete())finishLesson();
-                else tutorialSession.exit();
-            });
-        });
+    function skyFlap(){
+        const energy=stamina;
+        owl.flap();
+        stamina=energy;
+        updateStaminaHUD();
+    }
+    function skyStep(d,dt,b){
+        const {k}=d;
+        k.elapsed+=dt;k.distance+=dt*182;
+        const speed=reducedMotion.matches?1:.18+.82*ease(Math.min(1,k.elapsed/.32));
+        const frames=dt*60*speed;
+        if(!d.index)owl.x=width*(.5-.24*ease(Math.min(1,k.elapsed/.65)));
+        owl.vy=Math.min(6,owl.vy+owl.gravity*frames);
+        owl.y+=owl.vy*frames;
+        if(owl.y>b.floor){owl.y=b.floor;owl.vy=owl.jump}
+        if(owl.y<b.top){owl.y=b.top;owl.vy=0}
+        owl.rotation=owl.vy*.055;
+        owl.wing=.5+.5*Math.sin(k.clock*14);
+        if(d.index<practiceCards.length)return;
+        d.x-=Math.min(175,width*.52)*dt*speed/width;
+        const tug=ease(Math.min(1,Math.max(0,(.72-d.x)/.38)));
+        d.y=.49+(owl.y/height-.49)*tug;
+        if(Math.hypot(d.x*width-owl.x,d.y*height-owl.y)<24){
+            d.finishX=owl.x/width;d.finishY=owl.y/height;d.end=k.clock;
+            d.tilt=owl.rotation;
+            mode='landing';
+        }
+    }
+    function paintSky(now){
+        if(!skyDemo)return false;
+        const d=skyDemo,{k}=d;
+        const dt=Math.max(0,Math.min(.06,(now-d.last)/1000));
+        d.last=now;
+        if(document.hidden||FlightQuiz.frozen)return true;
+        k.clock+=dt;
+        const stop=mode==='landing'?Math.min(1,(k.clock-d.end)/.5):mode==='done'?1:0;
+        k.air+=dt*(1-ease(stop));
+        if(mode==='landing')k.distance+=dt*182*(1-ease(stop));
+        const b={gateY:height*.64,restY:height*.49,top:height*.19,floor:height*.74};
+        const z=viewScale*renderScale*WORLD_K,old=dtMult;
+        ctx.save();
+        try{
+            dtMult=k.phase==='gate'?dt*60:0;
+            ctx.setTransform(z,0,0,z,0,0);
+            if(k.phase==='gate'){
+                const u=reducedMotion.matches?1:Math.min(1,k.clock/1.35);
+                k.x=width*(1.15+(k.startX-1.15)*u);
+                owl.y=height*(k.initY+(.5-k.initY)*ease(u));
+                if(u===1){k.phase='up';k.initY=.5;k.initV=0;SkyArt.sound('up')}
+            }
+            if(k.phase==='up'){
+                k.t=reducedMotion.matches?2.65:Math.min(2.65,k.t+dt);
+                SkyFlight.lessonPose(k,b);
+                if(k.t>=2.65){
+                    k.phase='question';
+                    skyControls(true);skyRoad(d);skyProgress();
+                    showSpeech('Лови «?», чтобы заполнить кольцо внизу. Каждые 12 знаков откроют вопрос. В уроке их три!',()=>{
+                        mode='example';k.phase='practice';skyFlap();
+                    });
+                }
+            }
+            if(k.phase==='practice'&&mode==='example'&&!FlightQuiz.frozen)mode='sky';
+            if(mode==='sky')skyStep(d,dt,b);
+            if(mode==='landing'||mode==='done'){
+                const u=reducedMotion.matches?1:ease(stop);
+                owl.x=width*(d.finishX+(.5-d.finishX)*u);
+                owl.y=height*(d.finishY+(.51-d.finishY)*u);
+                owl.rotation=d.tilt*(1-u);
+                if(mode==='landing'&&u===1){
+                    if(!tutorialSession.complete()){tutorialSession.exit();return true}
+                    finishLesson();
+                }
+            }
+            SkyArt.draw(ctx,k,b,()=>{},[]);
+            if(mode==='landing'||mode==='done'){
+                const fade=reducedMotion.matches?0:Math.max(0,1-(k.clock-d.end)/.18);
+                if(fade){
+                    ctx.globalAlpha=fade;
+                    ctx.translate(width*d.x,height*d.y);
+                    ctx.scale(fade,fade);
+                    drawFinishFlag(k.clock);
+                }
+            }else if(mode==='sky'&&d.index<practiceCards.length){
+                collectSky(d,dt);
+            }else if(k.phase==='practice'||k.phase==='question'){
+                ctx.translate(width*d.x,height*d.y);
+                if(d.index===practiceCards.length)drawFinishFlag(k.clock);
+                else SkyArt.questionMark(ctx,k.color,k.clock);
+            }
+        }finally{ctx.restore();dtMult=old}
+        return true;
     }
     function finishLesson() {
         startFlight.hidden = !tutorialSession.canStartFlight;
         change('done');
+        chapter.querySelector('strong').textContent='Финиш · Верно '+skyDemo.right+' из 3';
         showCue('Обучение пройдено!', 'fa-flag-checkered', '#FFD36A', true);
         mode = 'done';
         overlay.prepend(document.getElementById('vicConfetti'));
@@ -654,7 +792,7 @@ function startLesson() {
                 const p=pickupPipe();
                 if(frame>=dialogueAfter&&(!p||p.x+p.width<owl.x-owl.radius-4)){
                     FlightRing.paint(0,100);
-                    lessonQuestion();
+                    nextPickupStage();
                 }
                 return;
             }
@@ -686,7 +824,7 @@ function startLesson() {
             pickupExplained = true;
             if(step==='music')showLessonRing();
             speak(pickup.intro);
-        } else if (item.tutorialQuestionMark && pickupExplained && item.bubbleFrame==null &&
+        } else if (item.tutorialSign && pickupExplained && item.bubbleFrame==null &&
                    item.x + item.radius <= width && !document.hidden) {
             // Подсказка и торможение уже закончились. У повторной попытки свой знак.
             item.bubbleFrame = frame;
@@ -792,7 +930,8 @@ function startLesson() {
         if (!previousSize) return;
         const dx = getOwlStartX() - owl.x, ky = height / previousSize.height;
         if (width !== previousSize.width || ky !== 1) {
-            owl.x += dx; owl.y *= ky; owl.baseY *= ky;
+            if(skyDemo)owl.x*=width/previousSize.width;else owl.x+=dx;
+            owl.y *= ky; owl.baseY *= ky;
             for (const pipe of pipes) { pipe.x += dx; pipe.top = (pipe.top + pipe.gap / 2) * ky - pipe.gap / 2; pipe.bottom = height - pipe.top - pipe.gap; }
             for (const item of items) {
                 item.x += dx; item.y *= ky; item.baseY *= ky;
@@ -802,12 +941,12 @@ function startLesson() {
             for (const point of particles) { point.x += dx; point.y *= ky; }
             previousSize = { width, height };
         }
-        if (mode !== 'flying') { const dt = dtMult; dtMult = 0; draw(); dtMult = dt; }
+        if(skyDemo&&!document.getElementById('skyClock').hidden)positionHudTimers(document.getElementById('topHud'),container.getBoundingClientRect());
+        if (mode !== 'flying' && !skyDemo) { const dt = dtMult; dtMult = 0; draw(); dtMult = dt; }
         place();
     }
 
     tutorialSession.lesson = {
-        drawFinishFlag,
         playQuestionSound,
         // Один коэффициент для совы, труб, предметов и таймеров. Длительность в реальном времени.
         timeScale(ms) {
@@ -818,6 +957,7 @@ function startLesson() {
             ramp = Math.min(1, ramp+Math.max(0,ms)/320);
             return .18+.82*ease(ramp);
         },
+        paintSky,
         get paused() { return mode !== 'flying'; },
         get pipeSpacing() { return pickupLesson() && !pickupTag && !pickupCaught ? 310 : 360; },
         pipePlan,
@@ -832,7 +972,8 @@ function startLesson() {
             if (!heartsRestoredExplained) heartsRestoredPending = true;
         },
         interceptTap(e) {
-            // После чтения продолжаем прежнее движение. Только старту нужен первый взмах.
+            if(mode==='sky'){skyFlap();return true}
+            // Подтверждение даёт один взмах, если реплика действительно вернула полёт.
             const resume = mode === 'talk' && !waitingFirstTap;
             if (mode === 'talk') {
                 if (!currentNotice || !canAcknowledgeHint(e)) return true;
@@ -853,7 +994,7 @@ function startLesson() {
                     progress();
                 }
             }
-            return resume || mode !== 'flying';
+            return mode !== 'flying';
         },
         freeze,
         pauseManually: tutorialSession.exit,

@@ -262,6 +262,15 @@ function rwCardInner(k) {
         </div></div>`;
 }
 function rwCardStyle(k) { const c = k==='treasure-space'?'#49C1FF':RL_PRIZES[k].col; return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
+function rwHeader(){
+    const win=rwEl('rwWindow'), head=win.querySelector('.rwp-head');
+    const scale=win.getBoundingClientRect().width/win.offsetWidth;
+    if(!scale)return;
+    const sub=head.querySelector('.rwp-sub');
+    const gap=(sub.getBoundingClientRect().top-win.getBoundingClientRect().top)/scale;
+    win.style.setProperty('--rw-sub-opacity',Math.min(1,Math.max(0,(gap-45)/9)));
+    win.style.setProperty('--rw-shade',Math.min(1,Math.max(0,win.scrollTop/24)));
+}
 function rwLayout() {
     const reel = rwEl('rwReel'), win = rwEl('rwWindow'); if (!reel || !win) return;
     const zoom = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);
@@ -290,7 +299,9 @@ function rwLayout() {
     if (old > 0) rw.pos = (rw.pos + oldW/2) * rw.pitch / old - W/2;
     win.style.height = 'auto';
     win.style.justifyContent = 'flex-start';
+    win.style.setProperty('--rw-pad',getComputedStyle(win).paddingTop);
     win.classList.toggle('can-scroll',win.scrollHeight>win.clientHeight+1);
+    rwHeader();
     const headPad = parseFloat(getComputedStyle(win.querySelector('.rwp-head') || win).paddingTop) || 0;
     win.style.setProperty('--rw-btn-gap', (parseFloat(getComputedStyle(win).paddingTop) + headPad).toFixed(1) + 'px');
     if(rw.single)rw.pos=rw.pitch*1.5-W/2;
@@ -460,6 +471,7 @@ function openRoulette(opts) {
     const reel = rwEl('rwReel'); if (reel) reel.classList.remove('rw-done');
     m.classList.remove('hidden');
     if (AudioFX.mode !== 'victory') AudioFX.setMode('victory', { fade: true });   // в рулетке — её музыка (и когда зашли из меню)
+    rwEl('rwWindow').scrollTop=0;
     rw.orders=[[],[]];
     rw.finishCity=opts?.finishCity ?? null;
     rwMode(route.draw ? !!route.draw.gold : route.pending ? route.gold.pending : opts?.gold ?? false);
@@ -755,6 +767,7 @@ function initRouletteUI() {
     try { rwBuildWheel(); } catch (e) {}
     const on = (id, fn) => { const el = rwEl(id); if (el) el.addEventListener('click', (e) => { e.stopPropagation(); fn(); }); };
     on('openRouletteBtn', () => openRoulette({gold:!rouletteSpins&&goldCount()>0}));
+    rwEl('rwWindow').addEventListener('scroll',rwHeader,{passive:true});
     on('closeRouletteBtn', closeRoulette);
     on('rwLaterBtn', closeRoulette);
     rwEl('wheelModes').onclick=e=>{

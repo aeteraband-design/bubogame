@@ -530,7 +530,16 @@ const SkyFlight=(()=>{
         const target=paint&&k.phase==='fly'&&k.chargedAt==null&&need>0&&need<=3?k.first+need-1:-1;
         for(let i=k.first,x;(x=position(k,i))<width+32;i++){
             if(paint&&x< -32)continue;
-            fn(i,x,markY(k,i,b),i===target);
+            let y=markY(k,i,b);
+            // Угол ряда остаётся узнаваемым. Притяжение одинаково в кадре и при подборе.
+            if(shazamActive()&&x<owl.x+165){
+                const dx=x-owl.x,dy=y-owl.y,d=Math.hypot(dx,dy);
+                const power=smooth(0,8,Math.min(SHZ.t,SHZ.left))*smooth(-owl.radius-31,0,dx);
+                const pull=power*smooth(165,32,d)*Math.min(.46,28/Math.max(1,d));
+                x-=dx*pull*.42;
+                y-=dy*pull;
+            }
+            fn(i,x,y,i===target);
         }
     }
     // 56 мест за вылет. Данные прежнего кошелька и уже показанные значки
@@ -758,6 +767,7 @@ const SkyFlight=(()=>{
         const b=measure(),travel=.315+Math.min(.086,Math.hypot(b.markX-x,b.markY-y)*.000145);
         trail.push({x,y,born:k.clock,turn:i%2?1:-1,last,travel});
         if(last)charge(k);
+        pfAwards.update('skySign');
     }
     function advance(k){
         const b=measure(),h=dtMult;
@@ -865,7 +875,12 @@ const SkyFlight=(()=>{
         FlightWorld.capture(true);
     }
     function draw(g,k){
+        // Выше облаков нет осадков. На спуске погоду снова ведёт stormUpdate.
+        if(k.phase!=='gate'&&(STORM.sndRain||STORM.sndWind||STORM.sndSand)){
+            STORM.sndRain=STORM.sndWind=STORM.sndSand=STORM.sndT=0;
+            AudioFX.weatherSet(0,0,false,true);
+        }
         SkyArt.draw(g,k,measure(),forEachMark,trail);
     }
-    return {init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
+    return {lessonPose:pose,init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
 })();

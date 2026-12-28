@@ -100,17 +100,13 @@ const DailyRoutes=(()=>{
         const maps=PairBook.maps().filter(PairBook.open),topics=PairBook.topics();
         const rows=[],now=Date.now();
         for(const topic of topics){
-            // Одна тема может иметь остатки на двух картах старого профиля.
-            // Проверка совпадает с AttemptDialog.enter для каждой пары отдельно.
+            // На каждой карте свой полёт даже при совпадении темы. Банк вопросов общий.
             const flights=maps.map(i=>after?.city===i&&after.topic===topic?null:PairBook.get(i,topic,false));
-            const occupied=flights.some(FlightAttempts.held);
-            const started=flights.some(FlightAttempts.ongoing);
             const shared=after&&(topic==='all'||after.topic==='all'||topic===after.topic);
             const pool=Math.max(0,(counts?.[topic]||0)-(shared?spent:0));
             for(let j=0;j<maps.length;j++){
                 const city=maps[j],f=flights[j];
                 const held=FlightAttempts.held(f),paused=FlightAttempts.ongoing(f);
-                if(!held&&(occupied||(!paused&&started)))continue;
                 if(after&&paused)continue;
                 const s=paused?f.quiz:null;
                 if(s?.practice||(!free&&!held&&!s?.paused&&!s?.returning&&!s?.finishing))continue;

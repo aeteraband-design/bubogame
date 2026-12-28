@@ -377,7 +377,7 @@
         const ab = $('admAttBtn'); if (!ab) return;
         let fresh = false;
         try {
-            fresh = !previewAllFigures() && MapKeys.count()===1 && !route.keys.total && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !quizSeen().length && !Object.keys(route.journal).length && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !goldCount() && !(typeof PG !== 'undefined' && PG.xp);
+            fresh = !previewAllFigures() && MapKeys.count()<=1 && !route.keys.total && attempts >= MAX_ATTEMPTS && !score && !hasStartedCampaign && getTotalCollectedThemes() === 0 && !quizSeen().length && !Object.keys(route.journal).length && !(typeof coinsGet === 'function' && coinsGet()) && !rouletteSpins && !goldCount() && !(typeof PG !== 'undefined' && PG.xp);
         } catch (er) {}
         ab.disabled = fresh;
         ab.style.opacity = fresh ? '.4' : ''; ab.style.pointerEvents = fresh ? 'none' : ''; ab.style.filter = fresh ? 'saturate(.4)' : '';

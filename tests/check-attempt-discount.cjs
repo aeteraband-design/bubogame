@@ -13,9 +13,10 @@ module.exports=function checkAttemptDiscount(){
     const now=Date.now(), start=new Date().setHours(0,0,0,0), next=new Date().setHours(24,0,0,0);
     const record=(n,ok,more={})=>({key:'test/'+n,answered:now,result:{ok},...more});
     const calendar=pfAwards.record();
-    calendar.days=1;calendar.last='2000-01-01';
+    calendar.days=1;calendar.last=new Date(Date.parse(todayKey()+'T00:00:00Z')-86400000).toISOString().slice(0,10);
     BuboStorage.setItem(pfAwards.key,JSON.stringify(calendar));
     pfOnFlightQuestion(1);
+    pfAwards.update('skySign');
     check(attempts===3 && savedGiftAttempt()===1,'Запасная попытка');
     lose('day');
     check(!pfTodayXp().shortStart && attemptPrice()===350,'Первое поражение');

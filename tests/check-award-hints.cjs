@@ -36,13 +36,14 @@ module.exports = function checkAwardHints() {
     const kino = pause('kino', 99);
     chooseCity(0, false, 'all');
     check(!FlightAttempts.free(), 'Обе попытки заняты');
+    const sky = text => text.includes('?') && /неб/iu.test(text) && !text.includes('значок темы');
     const day = '2026-12-24';
-    check(read(day).hint.includes('«Кино» поймай 100-й значок'), 'Выбрана пауза, где доступен новый знак');
+    check(sky(read(day).hint), 'Обе паузы не меняют условие «?»');
     kino.question = 100;
     kino.points.peak = 100;
-    check(read(day).hint.includes('в новом полёте'), 'Обе паузы на 100/100');
+    check(sky(read(day).hint), 'Обе паузы на 100/100');
     kino.question = 0;
-    check(read(day).hint.includes('в новом полёте'), 'При откате учитывается лучший результат полёта');
+    check(sky(read(day).hint), 'Условие «?» после отката');
     chooseCity(0, false, 'kino');
     kino.best = 3;
     attempts++;
@@ -51,7 +52,7 @@ module.exports = function checkAwardHints() {
     FlightRing.state();
     FlightWorld.capture(true);
     chooseCity(0, false, 'all');
-    check(read(day).hint.includes('«Кино» поймай первый значок'), 'В повторном полёте старый рекорд не мешает');
+    check(sky(read(day).hint), 'Условие «?» в повторном полёте');
     check(geo.question === 100 && geo.points.peak === 100, 'Первая пауза сохранена');
 
     // Монеты из секретного кубика идут в кошелёк, но не закрывают задание на значки.

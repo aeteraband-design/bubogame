@@ -4,10 +4,21 @@ const pfAwards=(()=>{
     const key='bubo_achievements',noticeKey='bubo_award_notice';
     const sections=[['daily','fa-calendar-check','Испытания'],['career','fa-medal','Достижения']];
     const glues=t=>t.replace(/(^|\s)(на|от|с|из|и|в|во|к|без|за|по|до|у|для|не|или|\d+) (?=\S)/gi,'$1$2 ');
+    // Сравниваем календарные даты, без зависимости от длины суток при смене часового пояса.
+    function previousDay(day){
+        return new Date(Date.parse(day+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+    }
     function record(){
         const data=pfLoad(key,{});
         if(data.v===2){
             data.reserve=giftReserveCount(data.reserve)??0;
+            const day=todayKey();
+            if(data.last&&data.last<day&&data.last!==previousDay(day)){
+                // Сохраняем разовую выдачу новичку и весь запас, сбрасываем только серию.
+                if(data.days>=2||data.welcomePrize)data.welcomeUsed=true;
+                data.days=0;
+                delete data.welcomePrize;
+            }
             return data;
         }
         const paid=['sky','mind','tour'].map(k=>!!data.daily?.includes(k));
@@ -37,7 +48,7 @@ const pfAwards=(()=>{
         return DailyProgress.goals(d,r);
     }
     const cycle=days=>days?(days-1)%7+1:0;
-    const giftDay=days=>days===2||cycle(days)===7;
+    const giftDay=(days,r)=>cycle(days)===7||(days===2&&!r.welcomeUsed);
     const dailyCoins=days=>days%7*5;
     const reserveLimit=()=>PG.lvl>=10?3:2;
     const canReserve=(r=record())=>r.reserve<reserveLimit()&&attempts<99;
@@ -56,11 +67,11 @@ const pfAwards=(()=>{
     function update(kind,value){
         if(tutorialSession||BuboStorage.stopped||FLIGHT_GOAL<70||collected?.quiz?.practice)return;
         const d=pfTodayXp(),r=record();
-        if(r.day>d.day)return;
+        if(r.day>d.day||kind==='skySign'&&r.last>=d.day)return;
         const t=prepare(d,r);
         if(r.day!==d.day){r.day=d.day;r.paid=[false,false,false];r.extra=0}
         DailyProgress.track(t,kind,value);
-        const countDay=d.flightQuestions>0&&r.last!==d.day;
+        const countDay=kind==='skySign';
         const arrived=goals(d,r).filter(g=>g.done&&!g.paid);
         // Продолжение третьего задания. Повторный расчёт календаря, F5 и
         // посторонние награды не могут ни выдать, ни приблизить доплату.
@@ -78,7 +89,7 @@ const pfAwards=(()=>{
                 r.days++;
                 coins=dailyCoins(r.days);
                 present='coins';
-                if(giftDay(r.days)){
+                if(giftDay(r.days,r)){
                     if(addReserve(r))present='attempt';
                     else coins+=100;
                     r.prizeLimit=present==='coins'&&r.reserve<reserveLimit();
@@ -96,6 +107,7 @@ const pfAwards=(()=>{
             if(arrived.length&&r.paid.every(Boolean))r.triple=true;
             BuboStorage.setItem(key,JSON.stringify(r));
             if(coins)coinsAdd(coins);
+            if(countDay&&!StorageManager.saveLocal())throw Error('Не удалось сохранить подарок дня');
             if(arrived.length)medals.daily(r.total,r.triple);
             pfSaveProg();
             if(pfStatsDirty){pfStore(PS_KEY,PS);pfStatsDirty=false}
@@ -122,8 +134,9 @@ const pfAwards=(()=>{
     function card(g){
         const {id,parts,title,coins,paid,bank}=g;
         const rows=parts.map(([,goal,value,text],index)=>{
+            if(paid&&!g.both&&value<goal&&parts.some(([,n,v])=>v>=n))return '';
             const count=Math.min(value,goal);
-            const label=(index?(g.both?'и ':'или '):'')+glues(text);
+            const label=(index&&(!paid||g.both)?(g.both?'и ':'или '):'')+glues(paid&&index&&!g.both?text[0].toUpperCase()+text.slice(1):text);
             return '<div class="goal-line'+(count===goal?' met':'')+'"><span>'+label+'</span><b>'+count+'/'+goal+'</b></div>';
         }).join('');
         const fractions=parts.map(([,goal,value])=>Math.min(1,value/goal));
@@ -132,12 +145,14 @@ const pfAwards=(()=>{
         if(bank){
             const {earned,found}=bank,tiers=DailyTasks.tiers;
             const next=tiers.find(([n])=>n>found);
-            prize=earned?'+'+earned:'до 100';
-            hint=earned?'Начислено '+earned+' монет':'Награда до 100 монет';
+            prize=earned?'Получено +'+earned:'+10';
+            hint=earned?'Начислено '+earned+' монет':'Награда 10 монет, с бонусами до 100';
             if(paid){
                 const goal=next?.[0]||1000;
+                const left=goal-found;
+                const bonus=next?'Ещё '+left+' '+ruPlural(left,['монета','монеты','монет'])+' в небе — бонус +'+(next[1]-earned):'';
                 pct=Math.min(1,found/goal);
-                description='<div class="goal-line met" aria-label="Собрано '+found+' монет в небе"><span>'+(next?'Зачтено! Дальше по желанию':'Все награды получены')+
+                description='<div class="goal-line met" aria-label="Собрано '+found+' монет в небе"><span>'+(next?bonus:'Все награды получены')+
                     '</span><b>'+(found>=1000?'1 000':found)+'/'+(goal===1000?'1 000':goal)+'</b></div>';
             }
             steps='<div class="goal-tiers">'+tiers.map(([n,sum],i)=>{
@@ -156,63 +171,51 @@ const pfAwards=(()=>{
             '<div>'+description+'</div><div class="goal-progress"><i style="width:'+pct*100+'%"></i></div>'+
             steps+'</div></div>';
     }
-    // День даёт первый прирост лучшего результата текущего полёта.
-    // Если после штрафа было 12, а стало 11, нужен 13-й знак.
-    function dayAction(){
-        function nextSign(f){
-            const peak=Math.max(f?.question||0,f?.points?.peak||0);
-            if(peak>=FLIGHT_GOAL||f?.quiz?.practice||f?.quiz?.complete)return '';
-            return (peak?(peak+1)+'‑й':'первый')+' значок темы';
-        }
-        const target=hasWonGame?'':nextSign(collected);
-        if(!target||(!FlightAttempts.held(collected)&&!FlightAttempts.free())){
-            const paused=FlightAttempts.occupied();
-            const next=paused.find(({f})=>nextSign(f));
-            if(next)return 'В теме «'+pfEsc(qzTheme(next.id).name)+'» поймай '+nextSign(next.f);
-            if(!target||paused.length)return 'Поймай первый значок темы в новом полёте';
-        }
-        return 'Поймай '+target;
-    }
+    const dayAction=()=> 'Поймай «?» в небе';
     function calendar(r,day){
         const today=r.last===day;
         const progress=today?cycle(r.days):r.days%7;
         const credited=today&&Number.isSafeInteger(r.prizeCoins);
-        const limit=attempts>=99&&r.reserve<reserveLimit();
         // На старом календаре 7, 14 и 21 давали 25 монет, 28 — попытку или замену.
         const oldWeek=progress===7&&!credited;
         const full=progress===7?(oldWeek&&r.days%28!==0)||r.lastPrize==='coins':!canReserve(r);
-        const welcome=r.days<2?(full?'coins':'attempt'):r.welcomePrize;
+        const welcome=r.welcomeUsed?null:r.days<2?(full?'coins':'attempt'):r.welcomePrize;
         function step(n){
             const done=progress>=n, attempt=n===7&&!full;
             const extra=n===2&&r.days-progress===0&&welcome;
             const prize=attempt?1:n===7?(oldWeek?25:100):dailyCoins(n)+(extra==='coins'?100:0);
             const description=extra==='attempt'?', ещё 1 запасная попытка':'';
-            const state=done?' received':n===progress+1?' near':'';
+            const current=n===(today?progress:progress+1);
+            const state=(done?' received':'')+(current?' near':'');
             const name=attempt?'запасная попытка':ruPlural(prize,['монета','монеты','монет']);
-            return `<div class="gift-stop${state}" aria-label="День ${n}, ${prize} ${name}${description}${done?', получено':''}">
+            return `<div class="gift-stop${state}" ${current?'aria-current="date"':''} aria-label="День ${n}, ${prize} ${name}${description}${done?', получено':n===progress+1?(today?', завтра':', сегодня'):''}">
                 <span>${done?'<i class="fa-solid fa-check"></i>':n+'‑й'}</span>
                 <i class="fa-solid ${attempt?'fa-rotate-right':'fa-coins'}"></i><strong>+${prize}</strong>
             </div>`;
         }
-        let rule=dayAction()+' — и подарок твой!';
+        let rule='Поймай первый «?» в небе.';
         if(today){
             const prize=r.prizeCoins?'+'+r.prizeCoins+' монет':'';
             const extra=r.lastPrize==='attempt'?'+1 попытка':'';
-            rule=credited?'День '+progress+' из 7  ·  '+[prize,extra].filter(Boolean).join(' и '):'Сегодняшний день засчитан';
+            rule=credited?'Сегодня получено '+[prize,extra].filter(Boolean).join(' и '):'Сегодняшний день засчитан';
         }
-        let note='На 7-й день — попытка в запас.';
-        if(full)note=limit?'При 99 попытках на 7-й день — 100 монет.':'При полном запасе на 7-й день — 100 монет.';
-        if(r.days<2)note='Бонус второго дня — '+(full?'100 монет':'запасная попытка')+'.';
-        if(progress===7)note=oldWeek?'Следующий подарок начнёт новую неделю.':'Неделя пройдена! Попытка начислена.';
-        if(credited&&giftDay(r.days)&&r.lastPrize==='coins'){
+        let note;
+        if(credited&&giftDay(r.days,r)&&r.lastPrize==='coins'){
             const reason=r.prizeLimit?'Лимит 99 попыток':'Запас был полон';
             note=reason+'. За попытку — 100 монет.';
+        }else if(progress===7){
+            note=oldWeek?'Следующий подарок начнёт новую неделю.':'Неделя пройдена! Попытка начислена.';
+        }else{
+            const n=progress+1;
+            const bonus=r.days===1&&!r.welcomeUsed&&!full?(today?' и попытка':' и запасная попытка'):'';
+            const amount=n===7?100:dailyCoins(n)+(r.days===1&&!r.welcomeUsed&&full?100:0);
+            note=(today?'Завтра — ':'Сегодня — ')+(n===7&&!full?'запасная попытка':amount+' монет'+bonus);
         }
         return `<div class="goals-heading cal-title"><span><i class="fa-solid fa-gift"></i> Подарки за полёты</span><b>Запас попыток ${r.reserve}/${reserveLimit()}</b></div>
         <div class="gift-panel" aria-label="Календарь подарков">
+            <p>День ${today?progress:progress+1} из 7 · ${glues(rule)}</p><p class="gift-status">${glues(note)}</p>
             <div class="gift-path">${Array.from({length:7},(_,i)=>step(i+1)).join('')}</div>
-            <p>${glues(rule)}</p><p class="gift-status">${glues(note)}</p>
-            <span class="gift-keep">Пропуски не сбрасывают прогресс.</span>
+            <span class="gift-keep">Пропустишь день — серия начнётся заново.</span>
         </div>`;
     }
     // Только из меню. В ходе ответа журнал обновляется раньше зачёта задания,
@@ -250,7 +253,7 @@ const pfAwards=(()=>{
         };
         const daily=section==='daily',total=list.filter(g=>g.paid).length;
         if(!daily)body.classList.add('goals-career');
-        body.innerHTML=daily?`<div class="goals-heading">Сегодня · до полуночи<b>${total} из 3</b></div>
+        body.innerHTML=daily?`<div class="goals-heading">Испытания до полуночи<b>${total} из 3</b></div>
             ${list.map(g=>card(DailyProgress.view(g,d))).join('')}${calendar(r,d.day)}`:medals.list();
         medals.scroll(pane.closest('#pfWin'),!daily);
         // Положение закреплённых вкладок зависит от высоты уже заполненной панели.
@@ -274,7 +277,7 @@ const pfAwards=(()=>{
         const button=document.getElementById('openDailyBtn');
         if(!button||tutorialSession)return;
         const r=record(),day=todayKey(),total=r.day===day?r.paid.filter(Boolean).length:0;
-        const ready=giftDay(r.days+1)&&r.last!==day;
+        const ready=giftDay(r.days+1,r)&&r.last!==day;
         button.classList.toggle('all-done',total===3);
         button.classList.toggle('bonus-day',ready);
         const label='Испытания сегодня · '+total+' из 3'+(ready?' · Есть подарок':'');
@@ -284,7 +287,7 @@ const pfAwards=(()=>{
         if(tutorialSession||!pfGet()||route.pending||route.draw||!attempts)return null;
         const d=pfTodayXp(),r=record();
         const seen=pfLoad(noticeKey,{});
-        const isNew=r.last!==d.day, upcoming=giftDay(r.days+1);
+        const isNew=r.last!==d.day, upcoming=giftDay(r.days+1,r);
         let tag,text;
         if(isNew){
             tag='today';
@@ -298,7 +301,7 @@ const pfAwards=(()=>{
                 'На сегодня есть три испытания. Нажми на ракету!';
         }else if(upcoming){
             tag='gift';
-            text=canReserve(r)?'В следующий день игры подарю запасную попытку за значок темы!':'Ещё один игровой день — и 100 монет твои!';
+            text=canReserve(r)?'Завтра поймай «?» в небе и получи запасную попытку!':'Завтра поймай «?» в небе и получи 100 монет!';
         }else{
             const left=goals(d,r).filter(g=>!g.paid);
             if(!left.length){tag='all';text='Три из трёх! Завтра приготовлю новые задания.'}
@@ -320,7 +323,7 @@ const pfAwards=(()=>{
     // Анонс редкого приза показываем один раз в меню. Вопрос, урок и итоги не прерываем.
     function invite(){
         const menu=document.getElementById('startScreen'),r=record(),day=todayKey();
-        if(tutorialSession||BuboStorage.stopped||!attempts||!canReserve(r)||r.last===day||!giftDay(r.days+1)||
+        if(tutorialSession||BuboStorage.stopped||!attempts||!canReserve(r)||r.last===day||!giftDay(r.days+1,r)||
             r.invited===day||!pfGet()||document.hidden||gameActive||route.pending||route.draw||
             !menu.offsetWidth||menu.classList.contains('menu-under-pop')||
             document.documentElement.matches('.booting,.needs-tutorial')||
@@ -330,7 +333,7 @@ const pfAwards=(()=>{
         modal.innerHTML=`<button class="gift-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
             <div class="gift-emblem"><i class="fa-solid fa-rotate-right"></i><b>+1</b></div>
             <h2 id="giftTitle">Запасная попытка!</h2>
-            <p>Поймай сегодня значок темы в обычном полёте. Запасная попытка не сгорит в полночь.</p>
+            <p>Поймай сегодня «?» в небе или в Блице. Запасная попытка не сгорит в полночь.</p>
             <button type="button" class="btn-bubo gift-open" autofocus><i class="fa-solid fa-calendar-check"></i> К испытаниям</button>`;
         document.body.append(modal);
         modal.querySelector('.gift-close').onclick=()=>modal.close();

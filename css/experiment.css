@@ -25,7 +25,6 @@
 #topicDots button[aria-current=true]::after{scale:1.33333;background:var(--map-ink);box-shadow:0 0 3px var(--map-ink),0 0 8px color-mix(in srgb,var(--map-ink) 70%,transparent);opacity:1}
 #topicDots button:focus-visible{outline:1px solid var(--map-ink);outline-offset:-1px;border-radius:12px}
 @media(prefers-reduced-motion:reduce){#topicDots button::after{transition:none}}
-@media(max-width:350px){#startScreen :is(#topicChoices,.topic-peek).single button{column-gap:7px;--flight-ring-size:55px} #startScreen :is(#topicChoices,.topic-peek).single button .topic-name{font-size:18px}}
 #goalsDialog.figure-goals .figstage{background:radial-gradient(ellipse closest-side at 50% 54%,color-mix(in srgb,var(--tone) 21%,transparent),transparent 100%)}
 #goalsDialog.figure-goals .symbol{font-size:88px;color:var(--tone);display:grid;place-items:center;position:absolute;inset:0;text-shadow:0 0 26px color-mix(in srgb,var(--tone) 40%,transparent)}
 #goalsDialog.figure-goals .symbol::after{content:'';position:absolute;width:154px;height:154px;border-radius:50%;border:1px solid var(--tone);box-shadow:inset 0 0 24px color-mix(in srgb,var(--tone) 24%,transparent)}
@@ -148,7 +147,8 @@
 #cityList .city-topics{grid-template-columns:minmax(0,1fr) max-content;gap:7px;min-height:44px}
 #cityList .city-topics .city-meter{justify-self:end;font-weight:850;font-variant-numeric:tabular-nums;color:var(--city)}
 #cityList .city-meter i{font-size:11px;width:13px;flex-basis:13px}
-#cityList .city-star-count{gap:3px}
+#cityList .city-star-count{gap:3px;font-weight:900!important}
+#cityList .city-star-count>i{translate:0 -1.25px}
 
 /* Экран паузы между попытками. Цвет знаков — тема, рамка — карта. */
 #goWin #gameOverInfo>div{justify-content:center;text-align:center;text-wrap:balance}
@@ -416,29 +416,38 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 .key-bar strong{white-space:nowrap;font-weight:900}
 .key-bar strong small{color:#d0bce6;font:700 13px/1 Onest,sans-serif}
 .city-counts .stock b{color:inherit}
-.key-line{flex:1;background:#130721;box-shadow:0 0 0 1px #b592644a;border-radius:20px;height:7px;position:relative}
-.key-line b{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#ff9829,#ffeb8c);box-shadow:0 0 8px #fbc25370}
+.key-line{flex:1;background:#160a2e;box-shadow:0 0 0 1px #ad89dc59,inset 0 1px 3px #09031e66;border-radius:20px;height:7px;position:relative}
+.key-line b{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#9269ef,#dac5ff);box-shadow:0 0 8px #b992ff80}
 #cityHint .key-caption{color:#dfd2f3;margin:5px auto 0;font:650 12px/1.32 Onest,sans-serif;text-align:center;text-wrap-style:pretty}
 #cityWindow .city-card[aria-expanded=true]{box-shadow:0 0 0 1.5px var(--city),0 0 13px color-mix(in srgb,var(--city) 39%,transparent)}
 #cityWindow .city-card[aria-expanded=true] .city-scene img{opacity:.94;filter:none}
 #cityWindow .city-card[aria-expanded=true] .city-instruction{line-height:1.26;gap:2px}
 #cityWindow .key-price i{font-size:11px}
-#cityContinue:disabled{opacity:1}
+#cityContinue:disabled{opacity:.55}
+#cityWindow:has(.unlocking) #cityContinue:disabled{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .unlocking .city-scene:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(112deg,transparent 38%,#fff5ce59 50%,transparent 62%) 100% 0 / 300% 100%;animation:cityShine .62s .36s both}
+ @keyframes cityShine{to{background-position:0 0}}
+}
 #cityWindow .city-card{position:relative}
-.unlock-seal{position:absolute;isolation:isolate;right:13%;top:32%;translate:50% -50%;width:60px;height:60px;display:grid;place-items:center;pointer-events:none;border-radius:50%;
- background:radial-gradient(#391956fa 16%,#261243ed 68%,#532f54);box-shadow:0 0 0 1.5px #ffe2a2,0 0 13px #ffc66d99;animation:keyReveal 1.04s both}
-.unlock-seal>i{position:absolute;width:18px;height:20px;border:4px solid #fff3bb;top:15px;left:21px;border-radius:11px 11px 0 0;border-bottom:0;box-shadow:inset 0 1px 3px #8f4e17;transform-origin:88% 100%;animation:keyShackle 1.04s both}
-.unlock-seal>b{position:absolute;top:27px;left:17px;width:26px;height:19px;border-radius:5px;background:linear-gradient(162deg,#ffffda,#ffe367 42%,#ffa52c);box-shadow:0 2px 0 #ab551e,0 0 9px #f2b03566}
-.unlock-seal>b:before,.unlock-seal>b:after{content:'';position:absolute;left:50%;translate:-50% 0;background:#6c342a;border-radius:50%;width:6px;height:6px;top:5px}
-.unlock-seal>b:after{top:9px;width:3px;height:6px;border-radius:2px}
+#cityList .city-caption small .fa-check{display:none;margin-left:6px}
+#cityList [aria-pressed=true] .city-caption small .fa-check{display:inline}
+.unlock-seal{position:absolute;right:calc(var(--card-inset) - 20px);bottom:-5px;width:60px;height:60px;pointer-events:none;color:var(--city);display:grid;place-items:center}
+.unlock-seal>b{position:absolute;background:currentColor}
+.unlock-seal>b{width:18px;height:12px;top:28px;left:21px;border-radius:3px}
+.unlock-seal>svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:3}
+#cityList .city-any{opacity:.68}
+.city-card[aria-expanded]:not(.unlocking) .unlock-seal{opacity:.64}
+.unlocking .unlock-seal{animation:keyReveal 1.04s both}
+#cityList .unlocking .city-instruction span{display:flex;align-items:center;color:white;gap:8px;font-size:16px;font-weight:750}
+#cityList .unlocking .city-instruction i{width:21px;text-align:center;font-size:19px;color:var(--city)}
+.unlocking .fa-lock-open{animation:keyOpen 1.04s both}
 .unlock-seal em{position:absolute;top:26px;left:26px;width:8px;height:8px;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 62%,50% 100%,36% 62%,0 50%,36% 36%);background:#fff8bc;rotate:var(--spin);animation:keySpark 1.04s both}
 .unlock-seal em:nth-child(odd){background:#ffc03b;scale:.67}
-@keyframes keyReveal{0%{scale:.68;opacity:0}18%{scale:1.08;opacity:1}32%{scale:1}46%{scale:1.09;box-shadow:0 0 0 2px #ffe2a2,0 0 24px #ffc66ddb}70%{scale:1;opacity:1}100%{scale:.86;opacity:0}}
-@keyframes keyShackle{0%,24%{transform:none}30%{transform:translateY(2px)}45%{transform:translateY(-5px) rotate(34deg)}60%,100%{transform:translateY(-3px) rotate(24deg)}}
+@keyframes keyReveal{0%{opacity:.64;color:var(--city)}25%,100%{opacity:1}100%{color:var(--city)}40%,60%{color:#ffeb98;filter:drop-shadow(0 0 7px #ffba37)}}
 @keyframes keySpark{0%,32%{transform:translateY(-22px);opacity:0}50%{transform:translateY(-34px);opacity:1}90%,100%{transform:translateY(-54px);opacity:0}}
 @media(prefers-reduced-motion:reduce){
- .unlock-seal,.unlock-seal>i,.unlock-seal em{animation:none}
- .unlock-seal>i{transform:translateY(-3px) rotate(24deg)}
+ .unlocking .unlock-seal,.unlock-seal em{animation:none}
  .unlock-seal em{display:none}
 }
 

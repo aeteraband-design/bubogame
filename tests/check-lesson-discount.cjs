@@ -37,7 +37,7 @@ module.exports=async function checkLessonDiscount(page){
         if(n===3)await page.tap('#gameOverHomeBtn');
     }
     const before=await read();
-    assert.deepEqual(before,{price:60,balance:10,xp:430,level:3,attempts:0,days:1,used:false,stopped:false});
+    assert.deepEqual(before,{price:60,balance:5,xp:430,level:3,attempts:0,days:0,used:false,stopped:false});
     await page.tap('#earnAttemptBtn[data-action="lesson"]');
     await page.waitForSelector('#tutorialFrame.ready');
     await page.evaluate(()=>{
@@ -47,7 +47,7 @@ module.exports=async function checkLessonDiscount(page){
         lesson.exit();
     });
     const after=await read();
-    assert.deepEqual(after,{...before,balance:100,xp:480,level:4});
+    assert.deepEqual(after,{...before,balance:95,xp:480,level:4});
     await reload();
     assert.deepEqual(await read(),after);
     assert.equal(await page.evaluate(()=>shopPrice(SHOP_ITEMS.find(i=>i.key==='life'),shopStock())),80);
@@ -61,7 +61,7 @@ module.exports=async function checkLessonDiscount(page){
     await page.waitForFunction(()=>shopStock().attemptUsed);
     await reload();
     const bought=await read();
-    assert.deepEqual(bought,{...after,balance:40,price:350,attempts:1,used:true});
+    assert.deepEqual(bought,{...after,balance:35,price:350,attempts:1,used:true});
     await page.evaluate(()=>{FlightAttempts.start();FlightAttempts.loss()});
     assert.equal((await read()).price,350);
     return {before,after,bought};

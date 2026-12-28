@@ -6,9 +6,9 @@ module.exports = function checkCalendar() {
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
         !PG.xp && !coinsGet() && !pfAwards.record().days && FLIGHT_GOAL === 100,
         'Нужен новый профиль после пропуска урока');
-    const day = todayKey(), past = '2000-01-01', record = pfAwards.record;
+    const day = todayKey(), past = new Date(Date.parse(todayKey()+'T00:00:00Z')-86400000).toISOString().slice(0,10), record = pfAwards.record;
     function preset(days, reserve=false, limit=false) {
-        const data = {...record(), days, reserve, day:past, last:past, paid:[false,false,false]};
+        const data = {...record(), days, welcomeUsed:false, reserve, day:past, last:past, paid:[false,false,false]};
         BuboStorage.setItem(pfAwards.key, JSON.stringify(data));
         // Независимые дни. Уберём из кошелька влияние награды за переход уровня.
         PG.xp = 0; PG.lvl = 1;
@@ -28,7 +28,10 @@ module.exports = function checkCalendar() {
             record().days === days && coinsGet() === start.coins, 'Восстановление знака после штрафа');
         collectFlightQuestion();
         check(collected.question === 13 && pfTodayXp().flightQuestions === 1 &&
-            record().days === days + 1 && record().last === day, 'Первый новый знак в этот день');
+            record().days === days, 'Значок темы не открывает подарок');
+        pfAwards.update('skySign');
+        check(record().days===days+1&&record().last===day,'Первый вопросительный знак в небе');
+        pfAwards.update('skySign');
         collectFlightQuestion();
         pfAwards.update();
         check(record().days === days + 1 && coinsGet() === start.coins + coins &&
@@ -76,10 +79,21 @@ module.exports = function checkCalendar() {
     play(28,5,0);
     play(29,10,0);
     play(55,0,1);
+    preset(6,1);
+    const missed=new Date(Date.parse(past+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+    BuboStorage.setItem(pfAwards.key,JSON.stringify({...record(),last:missed,day:missed}));
+    const wallet=coinsGet();
+    check(record().days===0 && record().welcomeUsed && record().reserve===1,'Пропуск сбрасывает только серию');
+    pfAwards.update('skySign');
+    check(record().days===1 && coinsGet()===wallet+5 && attempts===3,'Снова первый день');
+    BuboStorage.setItem(pfAwards.key,JSON.stringify({...record(),last:past,day:past}));
+    pfAwards.update('skySign');
+    check(record().days===2 && coinsGet()===wallet+15 && attempts===3,'Стартовая попытка не повторяется');
     preset(1);
     FlightRing.state().practice = true;
     collectFlightQuestion();
     collectFlightQuestion();
+    pfAwards.update('skySign');
     check(record().days === 1 && attempts === 2, 'Тренировка не даёт день или подарок');
     return 'Календарь, повторы, пропуск, 2-й день, восемь недель, резерв, лимит и тренировка OK';
 };

@@ -47,7 +47,7 @@ function cityFrame(index,home) {
     const sky=home?[0,20,0,20,72,0][index]:0;
     const h=height+sky,w=h*(home?1.8:2.2);
     const x=focus-w*(home ? .43 : .64)+(home&&index===0?102:0);
-    return {x:Math.max(0,Math.min(1000-w,x)),y:top-sky,w,h};
+    return {x:Math.max(0,Math.min(1000-w,x)),y:top-sky+(!home&&index===2?21:0),w,h};
 }
 // Reuse the finished panorama when quality drops mid-flight.
 function reducePanorama(source,w,h){
@@ -103,6 +103,7 @@ function cityPicture(index, preview=false, mountains=false) {
         for(let i=0;i<130;i++)dot(random()*1000,random()*330,.8+random()*1.7,'#F7EDFFB0');
         let [,,,mx,my,r]=cityFrames[index];
         if(preview===true && index===0)mx=710;
+        if(preview===true && north)my+=31;
         if(preview==='home'){
             const {x,y,h}=cityFrame(index,true);
             // Одинаковый видимый диаметр при разном масштабе панорам.

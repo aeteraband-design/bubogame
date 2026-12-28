@@ -4,7 +4,7 @@ const AttemptDialog=(()=>{
         const d=goldDialog(goldEmblem(icon)+'<h2 id="attemptTitle">'+heading+'</h2>'+body);
         d.classList.add('attempt-dialog');
         d.setAttribute('aria-labelledby','attemptTitle');
-        d.setAttribute('aria-describedby','attemptNote');
+        d.setAttribute('aria-describedby','attemptBalance attemptNote');
         d.redrawAttempts=redraw;
         // Кнопка могла быть нажата до первого тика новых суток. Никогда
         // не выполняем новое действие по старой подписи.
@@ -27,6 +27,10 @@ const AttemptDialog=(()=>{
             '<strong class="ad-count"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>'+
             row.f.question+'<small>/'+FLIGHT_GOAL+'</small></strong>';
     }
+    function balance(free){
+        return '<div id="attemptBalance"><span>Попытки для новых полётов:</span>'+
+            '<strong><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>'+free+'</span></strong></div>';
+    }
     function paused(){
         if(gameActive||route.pending||route.draw||document.querySelector('.attempt-dialog[open]'))return;
         const rows=FlightAttempts.occupied();
@@ -34,11 +38,11 @@ const AttemptDialog=(()=>{
         const free=FlightAttempts.free();
         const pastDay=rows.some(row=>!FlightAttempts.current(row.f.attempt));
         const d=open('pause','Полёты на паузе',
-            '<p id="attemptNote">'+(free?'Свободных попыток — '+free+'. ':'Свободных попыток нет. ')+
-            (rows.length===1?'Начатый полёт можно продолжить с той же попыткой.':'Выбери полёт и продолжай играть с той же попыткой.')+'</p>'+
+            balance(free)+'<p id="attemptNote">'+
+            (rows.length===1?'Продолжай начатый полёт без новой попытки.':'Выбери полёт. Новая попытка не понадобится.')+'</p>'+
             '<div class="ad-list">'+rows.map(row=>'<button type="button" class="ad-card" style="--ad-tone:'+flightColor(qzTheme(row.id))+'">'+
-                label(row)+'<i aria-hidden="true" class="fa-solid fa-play"></i></button>').join('')+'</div>'+
-            '<p class="ad-save">'+(pastDay?'Полёты с прошлых дней можно завершить без расхода сегодняшних попыток.':'После победы попытка снова будет свободна.')+'</p>'+
+                '<span class="sr-only">Продолжить полёт </span>'+label(row)+'<i aria-hidden="true" class="fa-solid fa-play"></i></button>').join('')+'</div>'+
+            '<p class="ad-save">'+(pastDay?'Полёты с прошлых дней можно завершить без расхода сегодняшних попыток.':'После победы попытку можно использовать снова.')+'</p>'+
             (!free?'<button type="button" class="gd-alt ad-shop"><i class="fa-solid fa-store" aria-hidden="true"></i><span class="font-black">В лавку</span></button>':''),paused);
         d.querySelectorAll('.ad-list button').forEach((b,index)=>b.onclick=()=>{
             if(!d.open)return;
@@ -50,17 +54,15 @@ const AttemptDialog=(()=>{
     function restart(row){
         if(gameActive||route.pending||route.draw||document.querySelector('.attempt-dialog[open]'))return;
         const bound=FlightAttempts.held(row.f), target=collected, dest=route.current;
-        const same=row.f===target, free=FlightAttempts.free();
-        const canStart=free>0;
-        const dual=!same&&FlightAttempts.ongoing(target);
-        const loss=dual?(bound?'Ты потеряешь попытку и значки на обеих картах.':'Значки темы на обеих картах обнулятся.'):
-            bound?(row.f.question?'Ты потеряешь попытку и собранные значки.':'Если начать заново, эта попытка сгорит.'):'Значки этого полёта обнулятся.';
-        const action=same?(canStart?'Новый полёт займёт свободную попытку.':'Для нового полёта нужна свободная попытка.'):
-            'Для полёта на карте «'+CITIES[dest].name.replaceAll(' ',' ')+'» понадобится одна свободная попытка.';
-        const note=canStart?loss+' '+action:action;
+        if(row.f!==target)return;
+        const free=FlightAttempts.free(),canStart=free>0;
+        const loss=bound?(row.f.question?'Ты потеряешь попытку и собранные значки.':'Если начать заново, эта попытка сгорит.'):'Значки этого полёта обнулятся.';
+        const note=(canStart?
+            'Чтобы начать заново, нужна одна попытка. '+loss:
+            'Для нового полёта нужна ещё одна попытка.');
         const d=open('triangle-exclamation','Начать заново?',
             '<div class="ad-card" style="--ad-tone:'+flightColor(qzTheme(row.id))+'">'+label(row)+'</div>'+
-            '<p id="attemptNote">'+note+'</p>'+
+            balance(free)+'<p id="attemptNote">'+note+'</p>'+
             '<p class="ad-save">'+(canStart?'Рекорды, монеты и награды останутся у тебя.':bound?'Можно продолжить полёт с той же попыткой.':'Значки сохранятся до возвращения.')+'</p>'+
             '<button type="button" class="btn-bubo gd-main ad-stay"><i class="fa-solid fa-play" aria-hidden="true"></i><span class="font-black">'+(bound||canStart?'Продолжить полёт':'Полёты на паузе')+'</span></button>'+
             '<button type="button" class="gd-alt ad-next"><i class="fa-solid '+(canStart?'fa-rotate-left':'fa-store')+'" aria-hidden="true"></i>'+
@@ -81,12 +83,7 @@ const AttemptDialog=(()=>{
     function enter(confirmed){
         if(gameActive||BuboStorage.stopped)return false;
         if(!confirmed&&FlightAttempts.held(collected))return true;
-        const other=FlightAttempts.other();
-        if(confirmed&&confirmed!==collected&&confirmed!==other?.f)return false;
-        if(confirmed&&FlightAttempts.held(other?.f)&&confirmed!==other.f)return false;
-        if(!confirmed&&other&&(FlightAttempts.held(other.f)||!FlightAttempts.ongoing(collected))){
-            restart(other);return false;
-        }
+        if(confirmed&&confirmed!==collected)return false;
         if(!FlightAttempts.free()){
             if(collected.quiz?.finishing||collected.quiz?.paused||collected.quiz?.returning)return true;
             if(!document.getElementById('gameOverModal').classList.contains('hidden'))returnToHome();
@@ -95,8 +92,7 @@ const AttemptDialog=(()=>{
         return FlightAttempts.start(confirmed);
     }
     function again(){
-        const prior=FlightAttempts.other();
-        restart(FlightAttempts.held(prior?.f)?prior:{i:route.current,id:selectedTopic(),f:collected});
+        restart({i:route.current,id:selectedTopic(),f:collected});
     }
     function refresh(){
         const d=document.querySelector('.attempt-dialog[open]');

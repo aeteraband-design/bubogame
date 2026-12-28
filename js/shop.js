@@ -476,7 +476,7 @@ function showShopInfo(key) {
         const coin='<i class="fa-solid fa-coins" aria-hidden="true"></i>';
         facts.innerHTML='<span>Цена<b aria-label="'+attemptCostText(price)+'">'+coin+price+'</b></span>'+
             '<span>На счету<b aria-label="'+attemptCostText(balance)+'">'+(balance<100000?coin:'')+pfFmt(balance)+'</b></span>'+
-            '<span>Свободно<b>'+free+(reason?'':' → '+(free+1))+'</b></span>';
+            '<span>Попытки<b>'+free+(reason?'':' → '+(free+1))+'</b></span>';
         description.before(facts);
         if(reason){
             const status=document.createElement('div');

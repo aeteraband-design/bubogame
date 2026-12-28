@@ -460,12 +460,6 @@ function paintToken(ctx,item,wave=null) {
         ctx.restore();
         return;
     }
-    if (item.tutorialQuestionMark) {
-        const age=item.bubbleFrame==null?0:(frame-item.bubbleFrame)/60;
-        SkyArt.questionMark(ctx, CATEGORIES.question.color, frame/60, currentScale*item.radius/22, age);
-        ctx.restore();
-        return;
-    }
     if (item.type.startsWith('relic')) {
         const scale=currentScale*item.radius/28*(item.preview ? 1 : 1.05);
         ctx.scale(scale,scale);
@@ -589,7 +583,7 @@ function paintToken(ctx,item,wave=null) {
         } else drawInfiniteFeather(ctx, col, false);
     } else {
         const topic = item.type==='question' && !tutorialSession && !item.sky;
-        const code = item.type==='question' && !topic ? '\uf128' : cat.iconCode;
+        const code = item.type==='question' && !topic ? (tutorialSession?'\uf19d':'\uf128') : cat.iconCode;
         if (!topic) {
             const oc = cat.id ? [0,-.7] : TOKEN_OPTICAL[item.type];
             ctx.translate(-(oc?.[0] || 0), -(oc?.[1] || 0) - (isThematic ? .8 : .55));

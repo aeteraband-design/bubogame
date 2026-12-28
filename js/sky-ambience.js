@@ -183,7 +183,7 @@ window.SkyAmbience=(()=>{
         mask.moveTo(moon,moonY-32);
         mask.arc(moon,moonY,32,-PI/2,PI/2);
         mask.closePath();
-        g.clip(mask,'evenodd');
+        if(!tutorialSession)g.clip(mask,'evenodd');
         g.drawImage(scene.sky,0,0,span,844);
         g.translate(0,-lift);
         if(city===1)drawOrbit(g,t,travel,second,scene.halo,span);

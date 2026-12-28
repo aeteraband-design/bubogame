@@ -1060,7 +1060,7 @@ const personalWardrobe = (() => {
         root.className='closet';
         root.setAttribute('aria-label','Гардероб');
         root.innerHTML=`
-            <header><button type="button" class="closet-back win-back" aria-label="Назад в профиль"><i class="fa-solid fa-arrow-left"></i></button>Гардероб</header>
+            <header><button type="button" class="closet-back win-back" aria-label="Назад в профиль"><i class="fa-solid fa-arrow-left"></i></button><span class="closet-caption">Гардероб</span></header>
             <div class="closet-scroll">
             <div class="closet-stage"><img alt="" hidden><div class="closet-sky" aria-hidden="true"><span></span></div><canvas width="640" height="360" aria-label="Примерка"></canvas>
                 <strong></strong></div>
@@ -1358,12 +1358,16 @@ const personalWardrobe = (() => {
             const worn=slot==='sets' && list.find(o=>matches(current,o.look));
             const picked=slot==='sets' && list.find(o=>matches(look,o.look));
             grid.innerHTML=list.map(o=>{
+                const label=slot==='sets'?o.name:o.name
+                    .replace('путешественника','путешествен\u00adника')
+                    .replace('Кибернетическое','Кибернети\u00adческое')
+                    .replace('Геометрические','Геометри\u00adческие');
                 const active=slot==='sets'?o===picked:look[slot].id===o.look[slot].id;
                 const on=slot==='sets'?o===worn:current[slot].id===o.look[slot].id;
                 const status=on?'Надето':o.index!=null?'Мой образ':o.set?'<span class="look-goal"><span>За ' + StarBook.mapGoal + ' побед</span> <span>на 3 <i class="fa-solid fa-star" aria-label="звезды"></i></span></span>':'Базовый';
                 return `<button class="${slot!=='sets'&&emptyPiece(o.look[slot])?'empty-piece':''}" data-pick="${o.id}" aria-pressed="${active}">
                     ${freshCard(o)?'<span class="look-new">Новое</span>':''}
-                    <canvas width="180" height="150"></canvas><b>${pfEsc(o.name)}</b>
+                    <canvas width="180" height="150"></canvas><b>${pfEsc(label)}</b>
                     ${slot!=='sets'&&!on?'':`<small class="${on?'wearing':'owned'}">${status}</small>`}
                 </button>`;
             }).join('');

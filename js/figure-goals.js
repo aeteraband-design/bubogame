@@ -332,9 +332,9 @@ function renderFigureGoals(source='info',prepared=null) {
     d.classList.remove('forest-figure');
     d.innerHTML=`
         ${collectionSky()}
+        <button type="button" class="win-x" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
         <div class="flight-goals-scroll" tabindex="0" role="region" aria-labelledby="goalsTitle">
             <div class="goals-kicker">${collection?'КОЛЛЕКЦИЯ ТЕМЫ':FLIGHT_GOAL<70||f.quiz?.practice&&!f.quiz.complete?'ТРЕНИРОВКА БЕЗ НАГРАД':CITIES[route.current].name.toUpperCase()}</div>
-            <button type="button" class="win-x" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
             <h2 id="goalsTitle" class="collection-title">${topicLettering(topic.name,'album')}</h2>
             ${peek?`<button class="live-toy" type="button" aria-controls="liveRoom" aria-expanded="false">
                 <i class="fa-solid fa-gem" aria-hidden="true"></i><span>Показать фигурку</span><b>${crystals}<small>/${CRYSTAL_GOAL}</small></b><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
@@ -550,7 +550,7 @@ function renderFigureGoals(source='info',prepared=null) {
         if(guide.isConnected)guide.innerHTML='<span class="goal-notice">Не удалось загрузить вопросы. Повторим в полёте.</span>';
     });
     let confirmed=false;
-    if(menu&&FlightAttempts.ongoing(f)&&!FlightAttempts.held(FlightAttempts.other()?.f)){
+    if(menu&&FlightAttempts.ongoing(f)){
         const launchBtn=d.querySelector('.flight-launch');
         launchBtn.querySelector('span').textContent='ПРОДОЛЖИТЬ';
         const bar=document.createElement('div');

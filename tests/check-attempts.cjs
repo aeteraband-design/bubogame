@@ -52,9 +52,10 @@ module.exports = async function checkAttempts() {
     // Контрольная точка перед первым знаком второго активного дня.
     const calendar = pfAwards.record();
     calendar.days = 1;
-    calendar.last = '2000-01-01';
+    calendar.last = new Date(Date.parse(todayKey()+'T00:00:00Z')-86400000).toISOString().slice(0,10);
     BuboStorage.setItem(pfAwards.key, JSON.stringify(calendar));
     pfOnFlightQuestion(1);
+    pfAwards.update('skySign');
     balance(4, 2, 1, 1);
     start('kino', 'gift');
     start('hp', 'paid');
@@ -121,7 +122,7 @@ module.exports = async function checkAttempts() {
     check(dialog()?.querySelector('.ad-shop'), 'В списке всё занято');
     nextDay();
     check(dialog()?.querySelectorAll('.ad-list button').length === 3 && !dialog().querySelector('.ad-shop') &&
-        dialog().querySelector('#attemptNote').textContent.includes('2'), 'Список сохранил три паузы и показал две свободные');
+        dialog().querySelector('#attemptBalance strong').textContent.trim()==='2', 'Список сохранил три паузы и показал две свободные');
     dialog().close();
 
     for (let i = 0; i < 2; i++) { start('hp', 'day'); seats.loss(); }

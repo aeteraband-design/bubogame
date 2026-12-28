@@ -784,7 +784,7 @@ let moonPhase = -1, moonRendered = -1;   // фаза луны: доля осве
 // Один случайный момент ночи на всю загрузку, включая поворот экрана.
 const loadingMoonPhase = .06 + .94 * Math.random();
 function moonPhaseTarget() {
-    if (tutorialSession) return 1;
+    if (tutorialSession) return tutorialSession.lunarPhase??.06;
     if (window.__booting) return loadingMoonPhase;
     const lastLevelStart = (DIFF_LEVELS.length - 1) / DIFF_LEVELS.length;
     const progress = Math.min(1, getTotalCollectedThemes() / TOTAL_THEMES / lastLevelStart);
@@ -800,15 +800,15 @@ function drawMoon() {
     const target = moonPhaseTarget();
     const menu = drawMoon.menu ||= document.getElementById('startScreen');
     const inMenu = !!menu && !menu.classList.contains('hidden');
-    if (moonPhase < 0 || inMenu || window.__booting || window.__logoDrop || tutorialSession ||
+    if (moonPhase < 0 || inMenu || window.__booting || window.__logoDrop || (tutorialSession && !tutorialSession.lunarReady) ||
         drawMoon.__menu !== inMenu || target < moonPhase - .05) moonPhase = target;
     else moonPhase += (target - moonPhase) * Math.min(1, .02 * dtMult);
+    if(tutorialSession)tutorialSession.lunarReady=true;
     drawMoon.__menu = inMenu;
     const rr = Math.max(0, Math.min(1, (moonPhase - 0.06) / 0.94)), re = rr * rr * (3 - 2 * rr);
     const park=route.current===1&&!tutorialSession;
     const rise=height*(park?.311:.455);
-    const moonY = tutorialSession ? Math.round(Math.min(130, height * 0.30))
-        : Math.round(rise + (130 - rise) * re);
+    const moonY = tutorialSession ? Math.round(Math.min(130,height*.3)) : Math.round(rise + (130 - rise) * re);
     const half = Math.ceil(moonRadius * 2.8) + 2;
     const S = Math.max(1, viewScale * renderScale);
     if(drawMoon.map!==route.current){moonRendered=-1;drawMoon.map=route.current}

@@ -17,7 +17,7 @@ module.exports=async function checkDailyRoutes(){
         attempts=n;playDay=todayKey();quizSeen=()=>[];
         route={...saved.route,current:0,unlocked:0,keys:MapKeys.fresh(),selected:CITIES.map(()=>'internet'),
             pairs:{},journal:{},pending:false,draw:null};
-        route.keys.opened=[CITIES[5].id];
+        route.keys.opened=[CITIES[0].id,CITIES[5].id];
         collected=PairBook.get(0,'internet');
     }
     function keep(x,y=0){
@@ -115,7 +115,7 @@ module.exports=async function checkDailyRoutes(){
         check(pair(rows).legs.join('')==='000'&&pair(rows,5,'kino').legs.join('')==='104','Остатки у двух пауз независимы');
         attempts=4;
         rows=api.available();
-        check(rows.length===50&&!pair(rows,0,'kino')&&!pair(rows,5),'Чужая пауза запрещает старт с нуля даже при запасе');
+        check(rows.length===52&&!pair(rows,0,'kino').paused&&!pair(rows,5).paused,'При наличии попытки другая карта той же темы доступна с нуля');
         delete city.attempt;
         city.question=30;city.points.peak=39;
         city.quiz.skyDone=Number(city.points.peak>=SkyFlight.goal(1,city));
@@ -124,7 +124,9 @@ module.exports=async function checkDailyRoutes(){
         check(!here()&&api.available().length===1,'Продолжение после потери требует попытки');
         attempts=2;
         const mirror=pause(5,'internet',9);
-        check(!here()&&pair(api.available(),5).held,'Старое незакреплённое сохранение уступает активному полёту');
+        check(!here()&&pair(api.available(),5).held,'При всех занятых попытках незакреплённый маршрут недоступен');
+        attempts=3;
+        check(here().paused&&!here().held&&pair(api.available(),5).held,'Свободная попытка разрешает продолжение этой же темы на другой карте');
         delete mirror.attempt;
         check(here().paused&&pair(api.available(),5).paused,'Два старых остатка без закрепления не стирают друг друга');
         city.quiz.practice=true;
@@ -194,7 +196,7 @@ module.exports=async function checkDailyRoutes(){
             'После победы не строим цепочку из нескольких новых полётов');
         check(replay.after.city===0&&replay.after.topic==='internet'&&!replay.paused&&replay.left===100,'Своя карта доступна после победы');
         check(replay.legs.join('')==='101'&&pair(later,0,'all').legs.join('')==='102','Следующий заход учитывает расход своей и общей темы');
-        check(!pair(later,0,'kino')&&!pair(later,5,'kino'),'Следующий запуск не трогает другую паузу');
+        check(pair(later,0,'kino')&&!pair(later,5,'kino'),'Следующий запуск не трогает другую паузу');
         check(JSON.stringify(route)===copy&&new Set(later.map(r=>r.city+'/'+r.topic)).size===later.length,'Прогноз не меняет профиль и не дублирует пары');
         late.attempt.day='2000-01-01';attempts=1;
         check(here().held&&!here().canContinue&&!api.next().length,'Вчерашняя дневная попытка не добавится к сегодняшним');

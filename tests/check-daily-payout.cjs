@@ -69,14 +69,17 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         eq(read(),expected,'Состояние после перезагрузки');
         if(step==='check')return stable();
     } else if(step==='tomorrow') {
-        assert(day!==expected.day && expected.signs===35 && expected.days===1,'Нужен следующий день после первой тройки');
+        assert(Date.parse(day)-Date.parse(expected.day)===86400000 && expected.signs===35 && expected.days===1,'Нужен следующий день после первой тройки');
         checkDailyReset();
         eq([coinsGet(),PS.coins,pfTodayXp().found||0,pfTodayXp().flightQuestions],
             [expected.coins,expected.earned,0,0],'Смена дня не даёт денег и не переносит подборы');
-        eq(book().days,1,'Вход без нового знака');
+        eq(book().days,1,'Вход без «?»');
         collectFlightQuestion();
+        eq([book().days,coinsGet(),savedGiftAttempt()],[1,expected.coins,0],'Значок темы не даёт подарок');
+        pfAwards.update('skySign');
+        pfAwards.update('skySign');
         const r=stable();
-        eq([r.days,r.last,r.signs,r.reserve,r.attempts,r.price],[2,day,1,1,3,350],'Запас за первый новый знак');
+        eq([r.days,r.last,r.signs,r.reserve,r.attempts,r.price],[2,day,1,1,3,350],'Запас за первый «?» в небе');
         eq([r.paid,r.total,r.extra,r.coins],[[false,false,false],100,0,expected.coins+10],'Новые места, без повторного начисления');
         eq([r.m41,r.m42],[expected.m41,expected.m42],'Награды не переоткрыты');
         return r;
@@ -111,6 +114,7 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
             const before=read();
             eq(pfFlightCoins(35),0,'Подбор в тренировке');
             collectFlightQuestion();
+            pfAwards.update('skySign');
             eq(stable(),before,'Тренировка без календаря и наград');
             return before;
         }
@@ -151,6 +155,8 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         }
         assert(['full','shop'].includes(step),'Неизвестный шаг теста');
         collectFlightQuestion();
+        eq([book().days,coinsGet()],[0,0],'Значок темы не даёт день');
+        pfAwards.update('skySign');
         const r=book(), d=pfTodayXp();
         eq([r.days,d.tasks.a,d.tasks.n,d.tasks.map,d.tasks.kind,d.tasks.alt,d.tasks.first,d.tasks.bank],
             [1,'A01','N1',0,1,35,true,bank],'Задания первого дня');

@@ -21,7 +21,7 @@ module.exports = function checkReserve() {
         for (const {f} of seats.occupied()) f.attempt.day = playDay;
         check(checkDailyReset(), 'Смена суток');
     }
-    const today = todayKey(), past = '2000-01-01';
+    const today = todayKey(), past = new Date(Date.parse(todayKey()+'T00:00:00Z')-86400000).toISOString().slice(0,10);
     function preset(reserve, total = MAX_ATTEMPTS + Number(reserve)) {
         const r = {...pfAwards.record(), reserve, days:27, day:past, last:past, paid:[false,false,false]};
         BuboStorage.setItem(pfAwards.key, JSON.stringify(r));
@@ -35,6 +35,7 @@ module.exports = function checkReserve() {
         PG.xp = Array.from({length:level - 1}, (_,i) => pfNeed(i + 1)).reduce((a,b) => a+b, 0);
         const before = coinsGet();
         pfOnFlightQuestion(1);
+    pfAwards.update('skySign');
         pfAwards.update();
         check(coinsGet() - before === (expected ? 0 : 100), 'Замена при полном резерве или лимите 99');
         balance(total + expected, total + expected, Number(reserve) + expected);

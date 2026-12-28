@@ -228,3 +228,23 @@ html.menu-pc #rulesModal > #rlWin {--menu-zoom:1.05;max-width:620px!important}
 #rulesModal #ruPane{padding-bottom:8px}
 #shScroll #shGrid{padding-bottom:12px}
 #rouletteModal #rwWindow .rw-btns{margin-top:8px!important}
+#rulesModal #rlWin{
+    --ru-offset:51px;scroll-padding-top:110px;
+}
+#rlWin .ru-head{display:contents}
+#rlWin .ru-emb{align-self:center;margin-bottom:-4px}
+#rlWin .ru-title{
+    position:sticky;top:calc(var(--win-control) / 4 - 4.5px);z-index:8;
+    isolation:isolate;pointer-events:none
+}
+@media(max-width:370px){#rlWin .ru-title{top:3px}}
+#rlWin:has(>.ru-nav.pinned) .ru-title::before{
+    content:"";position:absolute;inset:-28px -14px 0;z-index:-1;background:#1d0936
+}
+#rlWin>.ru-nav.pinned::before{
+    inset:-28px -15.55px -25px;background:linear-gradient(#1d0936 calc(100% - 23px),#1d0936db calc(100% - 17px),transparent)
+}
+#rulesModal #rlWin>#closeRulesBtn{
+    position:sticky!important;top:-2px!important;right:auto!important;align-self:flex-end;z-index:11;
+    margin:-2px calc(var(--win-right,var(--win-edge)) - 14px) calc(-10px - var(--win-control)) 0!important
+}

@@ -29,19 +29,6 @@ const FlightAttempts=(()=>{
         }
         return day>0?'day':reserve>0?'gift':paid>0?'paid':null;
     }
-    function other(id=selectedTopic()){
-        // Старые сохранения могут содержать несколько маршрутов одной темы.
-        // Никогда не очищаем их при загрузке, выборе карты или листании.
-        let prior;
-        for(const i of PairBook.maps()){
-            if(i===route.current||!PairBook.open(i))continue;
-            const f=PairBook.get(i,id,false);
-            if(!ongoing(f))continue;
-            if(held(f))return {i,id,f};
-            if(!prior)prior={i,id,f};
-        }
-        return prior;
-    }
     function pilot(){
         return {lives,startLives,maxLives,sixHeartRun,heartOverflow,stamina,maxStamina,magicFeathersCaught,
             featherMaxBonus,runHelp:{...runHelp},half:!!route.medalAttempt?.half};
@@ -139,18 +126,11 @@ const FlightAttempts=(()=>{
     function start(old=null){
         if(BuboStorage.stopped||gameActive)return false;
         if(!old&&held(collected))return true;
-        const prior=other();
-        if(held(prior?.f)&&old!==prior.f)return false;
-        if(old&&old!==collected&&(old!==prior?.f||held(collected)))return false;
+        if(old&&old!==collected)return false;
         const kind=source();
         if(!kind||!free())return false;
         return BuboStorage.transaction(()=>{
-            if(old){
-                abandon(old);
-                // До разделения у одной темы могли остаться знаки на обеих картах.
-                // Второй маршрут сбрасываем только при явном старте с нуля.
-                if(old!==collected&&ongoing(collected))abandon(collected);
-            }
+            if(old)abandon(old);
             if(hasWonGame){
                 resetTopicRun(collected);
                 hasWonGame=false;
@@ -161,5 +141,5 @@ const FlightAttempts=(()=>{
             return true;
         });
     }
-    return {held,ongoing,occupied,current,free,other,swap,restore,release,loss,start};
+    return {held,ongoing,occupied,current,free,swap,restore,release,loss,start};
 })();

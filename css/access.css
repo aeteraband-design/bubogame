@@ -35,3 +35,23 @@
 #accessBtn .fa-crown{color:#ffc53d}
 #accessBtn .fa-chevron-right{font-size:9px}
 #pwWin .pw-btn{width:100%;padding:13px 10px;border-radius:16px;font-weight:900;font-size:13px;letter-spacing:.05em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}
+#accessModal #pwWin{scroll-padding-top:68px}
+#accessModal #pwWin>#closeAccessBtn{
+    position:sticky!important;top:-6px!important;right:auto!important;
+    align-self:flex-end;z-index:11;flex:none;
+    margin:-6px calc(var(--win-right,var(--win-edge)) - 16px) calc(-8px - var(--win-control)) 0!important
+}
+#pwWin .pw-title{display:contents}
+#pwWin #accessTitle{
+    position:sticky;top:0;z-index:8;isolation:isolate;text-align:center;
+    margin-top:-6px
+}
+#pwWin #accessStatus{text-align:center;margin-top:-8px}
+#pwWin.pw-condensed #accessTitle::before{
+    content:"";position:absolute;inset:-24px -18px -24px;z-index:-1;
+    background:linear-gradient(#1d0936 calc(100% - 14px),transparent)
+}
+#pwWin.pw-condensed #accessTitle{font-size:19px!important;line-height:26px;top:calc(var(--win-control) / 2 - 19px);color:#ffe0a2;background:none;animation:none}
+
+
+@media(min-width:391px) and (max-width:700px){#pwWin.pw-condensed #accessTitle{line-height:calc(26px / var(--menu-zoom,1));top:calc(6px / var(--menu-zoom,1) - 6px)}}

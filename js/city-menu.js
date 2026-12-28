@@ -4,13 +4,13 @@ cityModal.id = 'cityModal';
 cityModal.className = 'hidden';
 cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" aria-labelledby="cityTitle">
     <button id="closeCitiesBtn" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-    <div class="city-compass" aria-hidden="true">
+    <div class="route-emblem"><div class="city-compass" aria-hidden="true">
         <i class="fa-solid fa-map-location-dot"></i>
         <span style="left:2%;top:33%;--s:8px;--d:0s">✦</span>
         <span style="left:100%;top:60%;--s:7px;--d:.9s">✦</span>
         <span style="left:83%;top:10%;--s:6px;--d:1.7s">✦</span>
     </div>
-    <h2 id="cityTitle">НОЧНОЙ МАРШРУТ</h2><div id="cityHint" aria-live="polite"></div>
+    </div><h2 id="cityTitle">МАРШРУТ</h2><div id="cityHint" aria-live="polite"></div>
     <div id="cityList" aria-label="Карты" role="group"></div>
     <div class="city-actions">
         <button id="cityContinue" type="button" class="btn-bubo"></button>
@@ -36,7 +36,8 @@ function cityPreview(el,i) {
         cityPictures.delete(i+':'+mode+':false');
     }
     const img=el.querySelector('img');
-    if(i===0)img.style.objectPosition=home?'left':'right';
+    if(!home)img.style.objectPosition='center '+[62,55,36,49,61,51][i]+'%';
+    else if(i===0)img.style.objectPosition='left';
     img.src=cache[kind];
 }
 const topicChoices=document.getElementById('topicChoices');
@@ -252,7 +253,7 @@ function renderTopicChoices(c) {
     const ids=topicSlider.page();
     const key=[FLIGHT_GOAL,route.current,selectedTopic(),route.pending,route.slider,PairBook.topics().length,...ids.map(id=>{
         const f=PairBook.get(route.current,id,false);
-        return id+':'+(f?.question||0)+'-'+(f?.best||0);
+        return id+':'+(f?.question||0)+'-'+(f?.best||0)+'-'+FlightAttempts.held(f);
     })].join('|');
     if (topicChoices.dataset.state===key) return;
     topicChoices.dataset.state=key;
@@ -267,7 +268,7 @@ function topicMarkup(ids,preview=false){
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>
             ${cityStars(f.best,preview?'peek-'+id:id)}
             <b class="topic-name${t.name.length>=10?' long':''}">${t.name}</b>
-            <span class="flight-count"><i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>
+            <span class="flight-count">${FlightAttempts.held(f)?'<i class="fa-solid fa-circle-pause" aria-label="Полёт на паузе"></i>':'<i class="fa-solid fa-layer-group" aria-label="Значки темы"></i>'}
                 <span class="topic-value"><strong>${f.question}</strong>/<span>${FLIGHT_GOAL}</span></span>
             </span>
             </button>`;
@@ -277,11 +278,11 @@ function syncChosenName(){
     const sub=document.getElementById('startBtnSub');
     if(!sub||route.pending||route.draw)return;
     const free=FlightAttempts.free();
-    if(FlightAttempts.held(collected))sub.textContent='ТА ЖЕ ПОПЫТКА';
+    if(FlightAttempts.held(collected))sub.textContent='БЕЗ НОВОЙ ПОПЫТКИ';
     else if(!free&&FlightAttempts.occupied().length)sub.textContent='ВСЕ ПОПЫТКИ ЗАНЯТЫ';
     else if(!free||(!hasWonGame&&getTotalCollectedThemes()===TOTAL_THEMES))return;
     else if(FlightAttempts.ongoing(collected))sub.textContent='ЗАЙМЁТ 1 ПОПЫТКУ';
-    else if(topicSlider.page().includes(selectedTopic()))sub.textContent='СВОБОДНЫХ ПОПЫТОК: '+free;
+    else if(topicSlider.page().includes(selectedTopic()))sub.textContent='ПОПЫТОК: '+free;
     else sub.textContent='Тема · '+qzTheme(selectedTopic()).name;
 }
 function syncCityMenu() {
@@ -289,13 +290,13 @@ function syncCityMenu() {
     const c=CITIES[route.current], count=getTotalCollectedThemes();
     renderTopicChoices(c);
     const status=route.pending ? (route.prize?'К призу':'Рулетка') : '';
-    const keys=MapKeys.summary().keys;
-    const key=[FLIGHT_GOAL,route.current,status,keys].join('|');
+    const {keys,first}=MapKeys.summary();
+    const key=[FLIGHT_GOAL,route.current,status,keys,first].join('|');
     if(cityButton.dataset.route!==key) {
         cityButton.dataset.route=key;
         cityButton.style.setProperty('--city',c.color);
         cityButton.innerHTML=`<img alt="" width="300" height="162">
-            <span class="city-caption"><small>КАРТА ${PairBook.maps().indexOf(route.current)+1} ИЗ ${PairBook.maps().length}</small><b>${c.name}</b></span>
+            <span class="city-caption"><small>${first?"НОЧНОЙ МАРШРУТ":"КАРТА "+(PairBook.maps().indexOf(route.current)+1)+" ИЗ "+PairBook.maps().length}</small><b>${first?"Выбери карту":c.name}</b></span>
             ${status ? `<span class="city-score">${status}</span>` : keys?'<span class="keys-ready" aria-label="Ключей для новых карт '+keys+'"><i class="fa-solid fa-key"></i>'+keys+'</span>':''}<i class="fa-solid fa-chevron-right" aria-hidden="true"></i>`;
         cityPreview(cityButton,route.current);
     }
@@ -304,9 +305,9 @@ function syncCityMenu() {
     const paused=FlightAttempts.occupied().length;
     const counter=document.getElementById('menuAttempts');
     counter.disabled=!paused;
-    counter.querySelector('span').textContent=paused?'Свободно:':'Попытки:';
+    counter.querySelector('span').textContent='Попытки:';
     document.getElementById('menuAttemptsVal').textContent=free;
-    counter.setAttribute('aria-label','Свободных попыток '+free+(paused?'. Открыть полёты на паузе, '+paused:''));
+    counter.setAttribute('aria-label','Попыток для новых полётов '+free+(paused?'. Открыть полёты на паузе, '+paused:''));
     if(!hasWonGame && count===TOTAL_THEMES && (held||free||collected.quiz?.finishing||collected.quiz?.paused)) {
         label.textContent=collected.quiz?.sky?'ПРОДОЛЖИТЬ БЛИЦ':'ЗАВЕРШИТЬ ТЕМУ';
         sub.textContent=`7 ТУРОВ · ${FLIGHT_GOAL} ЗНАЧКОВ`;
@@ -321,11 +322,16 @@ function syncCityMenu() {
     } else if (hasWonGame && attempts>0) label.textContent='ПРОЙТИ ЕЩЁ РАЗ';
     else if(!count&&!collected.rest&&!isFlightPaused&&attempts>0)label.textContent='НАЧАТЬ ПОЛЁТ';
     syncChosenName();
+    if(first){
+        label.textContent='ВЫБРАТЬ КАРТУ';
+        sub.textContent='1 КЛЮЧ НА СТАРТЕ';
+    }
 }
 function cityStars(n,id) {
     return `<span class="city-stars" role="img" aria-label="${n} из 3 звёзд">${[0,1,2].map(i=>resultStar(id+i,i<n,true)).join('')}</span>`;
 }
 function closeCities(restoreFocus = false){
+    if(cityUnlockTimer&&!PairBook.open(route.current))return;
     stopCityScroll();
     clearTimeout(cityUnlockTimer);cityUnlockTimer=0;
     cityModal.classList.add('hidden');
@@ -338,6 +344,7 @@ const cityList=document.getElementById('cityList');
 let cityScrollFrame=0, cityScrollTarget=0;
 // Маска зависит от оставшегося расстояния. Крайние карты видны целиком на упорах.
 function cityFades(){
+    foldWindowEmblem(cityList);
     const remaining=cityList.scrollHeight-cityList.clientHeight-cityList.scrollTop;
     const edge=Math.min(58,cityList.clientHeight*.14);
     const depth=n=>Math.min(edge,Math.max(0,n-1)).toFixed(1)+'px';
@@ -379,10 +386,12 @@ function openCities(afterPrize=false) {
     if (tutorialSession || gameActive) return;
     if(cityUnlockTimer)return;
     medals.defer();
-    cityChoice=route.current;
+    cityChoice=MapKeys.summary().first?-1:route.current;
     renderCities();
     document.getElementById('startScreen').inert=true;
     cityModal.classList.remove('hidden');
+    cityList.scrollTop=0;
+    foldWindowEmblem(cityList);
     const card=cityList.querySelector('[data-city="'+cityChoice+'"]')?.parentElement||cityList.firstElementChild;
     cityList.scrollTop=card.offsetTop-(cityList.clientHeight-card.offsetHeight)/2;
     cityFades();
@@ -391,33 +400,58 @@ function openCities(afterPrize=false) {
 function cityUnlockHint() {
     if (route.pending) return '<b>Заверши получение награды.</b>После этого можно продолжить маршрут.';
     const state=MapKeys.summary();
-    if(state.keys)return '<b>Все темы будут доступны сразу</b>Выбранная карта останется у тебя.';
+    if(state.keys)return '<b>Открыть эту карту?</b>Будут доступны все темы.';
     const points=pfFmt(state.remaining).replace(/ /g,' ')+' '+ruPlural(state.remaining,['очко','очка','очков']);
     return '<b>Ключей нет</b>Набери ещё '+points+' на любой карте.';
+}
+// При переходе на новую карту можно начать ту же тему с отдельной попыткой.
+function cityFlightTopic(i){
+    const preferred=selectedTopic(i);
+    const active=id=>FlightAttempts.ongoing(PairBook.get(i,id,false));
+    if(active(preferred))return preferred;
+    if(active(selectedTopic()))return selectedTopic();
+    return PairBook.topics().find(active)||selectedTopic();
+}
+// Проекция цельной дужки. Правая ножка уходит внутрь корпуса при любой высоте.
+function cityShackle(turn,lift){
+    const x=34.5-9*Math.cos(Math.PI*turn), y=26-lift, mid=(x+34.5)/2;
+    return 'M'+x+' '+(30-lift)+' V'+y+' Q'+x+' '+(y-4.5)+' '+mid+' '+(y-4.5)+' T34.5 '+y+' V31';
+}
+function turnCityLock(card,reduce){
+    const path=card.querySelector('.unlock-seal path');
+    if(reduce){path.setAttribute('d',cityShackle(1,1));return;}
+    const motion=document.createElementNS('http://www.w3.org/2000/svg','animate');
+    motion.setAttribute('attributeName','d');
+    motion.setAttribute('begin','indefinite');
+    motion.setAttribute('fill','freeze');
+    motion.setAttribute('dur','1.04s');
+    motion.setAttribute('keyTimes','0;.09;.25;.33;.41;.49;.57;.72;1');
+    motion.setAttribute('values',[[0,0],[0,0],[0,4],[.25,4],[.5,4],[.75,4],[1,4],[1,1],[1,1]]
+        .map(([turn,lift])=>cityShackle(turn,lift)).join(';'));
+    path.append(motion);
+    motion.beginElement();
 }
 function renderCities() {
     cityList.innerHTML=PairBook.maps().map((i,index)=>{
         const c=CITIES[i];
         const locked=!PairBook.open(i);
         const ids=PairBook.topics(), wins=ids.map(id=>PairBook.get(i,id,false)).filter(f=>f?.wins);
-        const status=locked ? '<span class="key-price"><i class="fa-solid fa-key" aria-hidden="true"></i> 1 ключ</span>' : 'Пройдено тем · '+wins.length+' из '+ids.length;
-        const topic=qzTheme(selectedTopic());
+        const topic=qzTheme(cityFlightTopic(i));
         const pair=PairBook.get(i,topic.id,false);
-        const meter=locked?'<i class="fa-solid fa-lock"></i>Закрыто':
-            '<i class="fa-solid fa-layer-group"></i>'+(pair?.question||0)+' / '+FLIGHT_GOAL;
-        const topics='<span><i style="color:'+flightColor(topic)+'" class="fa-solid '+topic.icon+'"></i>'+topic.name+'</span>'+
-            '<span class="city-meter">'+meter+'</span>';
+        const ongoing=!locked&&FlightAttempts.ongoing(pair);
+        const status=locked?'':wins.length?'Пройдено '+wins.length+' из '+ids.length+' тем':'';
+        const meter=ongoing?'<span class="city-meter"><i class="fa-solid fa-layer-group"></i>'+pair.question+'/'+FLIGHT_GOAL+'</span>':'';
+        const topics=ongoing?'<span style="--ink:'+flightColor(topic)+'"><i class="fa-solid '+topic.icon+'"></i>'+topic.name+'</span>'+meter:
+            '<span class="city-any"><i class="fa-solid fa-layer-group" aria-hidden="true"></i>Любая тема</span>';
         const stars=wins.reduce((n,f)=>n+f.best,0);
         const badge=stars && !locked ? '<span class="city-star-count" aria-label="Звёзд на карте"><i class="fa-solid fa-star"></i>'+stars+'</span>' : '';
-        const passed=wins.length>0;
-        const marker=locked?'lock':i===cityChoice?'location-dot':passed?'check':'lock-open';
         return `<div class="city-stop" style="--city:${c.color}">
             <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} ${route.pending||route.draw?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
-            <small>КАРТА ${index+1}</small><b>${c.name}</b><em>${badge}${status}</em></span>
+            <small>КАРТА ${index+1}<i class="fa-solid fa-check" aria-hidden="true"></i></small><b>${c.name}</b><em>${badge}${status}</em></span>
             </span>
-            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint()+'</span>':''}</span></button>
-            <span class="city-node" aria-hidden="true"><i class="fa-solid fa-${marker}"></i></span>
+            <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint()+'</span>':''}</span>
+            <span class="unlock-seal" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="${locked?cityShackle(0,0):cityShackle(1,1)}"/></svg><b></b></span></button>
         </div>`;
     }).join('');
     // Сначала видимые карты, не больше одной новой миниатюры за кадр.
@@ -441,7 +475,7 @@ function renderCityHint(s){
         return;
     }
     const full=s.keys===s.locked;
-    const caption=!s.locked?'На каждой карте доступны все темы':full?'Выбери карту для открытия':
+    const caption=s.first?'Выбери первую карту за стартовый ключ':!s.locked?'На каждой карте доступны все темы':full?'Выбери карту для открытия':
         'За '+pfFmt(s.price).replace(/ /g,' ')+' очков полёта — ключ от любой карты';
     hint.innerHTML=`<div class="city-counts">
         <span>Открыто <b>${CITIES.length-s.locked} из ${CITIES.length}</b></span>
@@ -458,18 +492,16 @@ function syncCityChoice(){
     for(const card of cityModal.querySelectorAll('.city-card')){
         const i=Number(card.dataset.city),active=i===cityChoice,available=PairBook.open(i);
         card.setAttribute(available?'aria-pressed':'aria-expanded',String(active));
-        const passed=PairBook.topics().some(id=>PairBook.get(i,id,false)?.wins);
-        card.nextElementSibling.firstElementChild.className='fa-solid fa-'+(available?(active?'location-dot':passed?'check':'lock-open'):'lock');
     }
     const action=document.getElementById('cityContinue');
-    action.disabled=false;
+    action.disabled=cityChoice<0;
     const [icon,text]=pending?['dice',route.draw||route.prize?'Забрать приз':'Вращать рулетку']:
-        !locked?['circle-check','Выбрать карту']:s.keys?['key','Открыть за 1 ключ']:['house','В меню'];
+        cityChoice<0?['map','Выбери карту']:!locked?['circle-check','Выбрать карту']:s.keys?['lock-open','Открыть за 1 ключ']:['house','В меню'];
     action.innerHTML='<i class="fa-solid fa-'+icon+'" aria-hidden="true"></i><span>'+text+'</span>';
-    action.setAttribute('aria-label',text+(pending||locked&&!s.keys?'':' · '+CITIES[cityChoice].name));
+    action.setAttribute('aria-label',text+(cityChoice<0||pending||locked&&!s.keys?'':' · '+CITIES[cityChoice].name));
 }
 function unlockChosenCity(restoreFocus){
-    const i=cityChoice;
+    const i=cityChoice,first=MapKeys.summary().first;
     if(cityUnlockTimer||!MapKeys.unlock(i))return;
     const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const card=cityList.querySelector('[data-city="'+i+'"]'),action=document.getElementById('cityContinue');
@@ -477,14 +509,22 @@ function unlockChosenCity(restoreFocus){
     action.setAttribute('aria-label','Открыта карта «'+CITIES[i].name+'»');
     action.innerHTML='<i class="fa-solid fa-lock-open"></i><span>Карта открыта!</span>';
     card.classList.add('unlocking');
+    turnCityLock(card,reduce);
+    card.querySelector('.city-instruction').innerHTML=card.querySelector('.city-topics').innerHTML;
     renderCityHint(MapKeys.summary());
-    card.insertAdjacentHTML('beforeend','<span class="unlock-seal" aria-hidden="true"><i></i><b></b>'+
-        Array.from({length:10},(_,i)=>'<em style="--spin:'+36*i+'deg"></em>').join('')+'</span>');
+    card.querySelector('.unlock-seal').insertAdjacentHTML('beforeend',
+        Array.from({length:10},(_,i)=>'<em style="--spin:'+36*i+'deg"></em>').join(''));
     syncCityMenu();
     AudioFX.playUnlock(reduce);Haptics.powerup();
     cityUnlockTimer=setTimeout(()=>{
         cityUnlockTimer=0;
         if(cityModal.classList.contains('hidden'))return;
+        if(first){
+            chooseCity(i,restoreFocus);
+            syncCityMenu();
+            showFlightGoals('menu');
+            return;
+        }
         const top=cityList.scrollTop;
         renderCities();
         cityList.scrollTop=top;cityFades();
@@ -497,6 +537,7 @@ cityModal.addEventListener('click',e=>{
     e.stopPropagation();
     // Только клавиатуре и вспомогательным устройствам нужно вернуть фокус на карту.
     const restoreFocus = e.detail === 0;
+    if(cityUnlockTimer&&!PairBook.open(route.current))return;
     if(e.target===cityModal || e.target.closest('#closeCitiesBtn')) { closeCities(restoreFocus); return; }
     if(cityUnlockTimer)return;
     const card=e.target.closest('.city-stop')?.querySelector('[data-city]');
@@ -517,7 +558,7 @@ cityModal.addEventListener('click',e=>{
             else unlockChosenCity(restoreFocus);
         }
         else if(!gameActive){
-            chooseCity(cityChoice,restoreFocus);
+            chooseCity(cityChoice,restoreFocus,cityFlightTopic(cityChoice));
             syncCityMenu();
         }
     }

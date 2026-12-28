@@ -90,8 +90,6 @@ html[data-flight-map="5"] #startScreen{--daily-tone:#ffbd8b;--spin-tone:#92e7ff;
 .gift-stop>span>i{transform:translateY(1px)}
 .gift-stop>i{font-size:13px;line-height:14px}
 .gift-stop strong{font-weight:900;line-height:14px}
-.gift-stop:last-child{background:#ff932916;box-shadow:inset 0 0 0 1px #ffae525c;color:#ffac59}
-.gift-stop:last-child>span{color:#ffd4a8}
 .gift-stop.near{background:#ffbd3920;box-shadow:inset 0 0 0 1px #ffcf61}
 .gift-stop.near>span{color:#fff}
 .gift-stop.received{background:#52eac518;box-shadow:inset 0 0 0 1px #52eac560}
@@ -130,3 +128,11 @@ body:has(.gift-invite[open]) :is(.lg-say,.owl-marker){visibility:hidden}
 }
 @keyframes giftShow{from{opacity:0;transform:scale(.94) translateY(9px)}}
 @keyframes giftTurn{from{transform:rotate(-325deg)}}
+
+.gift-stop.received:not(.near){background:none;box-shadow:none;color:#dacbe9}
+.gift-stop.near.received{background:#52eac518;box-shadow:inset 0 0 0 1px #70edce}
+.gift-stop.near.received>span{color:#7ef0cf}
+.gift-panel p{margin:0;text-wrap:pretty}
+.gift-panel .gift-status{color:#ffd47d;margin:3px 0 9px}
+.gift-panel .gift-keep{margin-top:8px;text-wrap:pretty}
+.gift-stop{padding:7px 0 5px}

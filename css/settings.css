@@ -107,11 +107,11 @@ html body #settingsModal > #stWin {
 #stWin .st-sw {box-shadow:inset 0 0 0 1px #e3c9ff36}
 #stWin .st-sw:has(.translate-x-5),#stWin .st-side .st-sw {background:linear-gradient(110deg,#8034e9,#9e53fa)}
 #stWin .st-sw > div {box-shadow:0 1px 5px #1a004777}
-#stWin .st-side {display:grid;grid-template-columns:1fr 44px 1fr;gap:4px;align-items:center;font-size:11.5px}
+#stWin .st-side {display:grid;grid-template-columns:1fr 44px 1fr;gap:10px;align-items:center;font-size:11.5px}
 #stWin .st-side > span {opacity:1!important;display:grid;place-items:center;min-height:32px}
 #stWin .st-side > .text-purple-300 {color:#b69acc}
 #stWin .st-side > .text-white {color:white}
-#stWin .st-group .st-row:has(.st-side) {display:grid;grid-template-columns:minmax(0,1fr) 134px;gap:8px;align-items:center}
+#stWin .st-group .st-row:has(.st-side) {display:grid;grid-template-columns:minmax(0,1fr) min(150px,50%);gap:10px;align-items:center}
 #stWin .st-group .st-row:has(.st-side) .st-lbl {font:850 12px/1.25 Onest,sans-serif;gap:8px}
 #stWin .st-sub {align-items:center;line-height:1.3}
 #stWin .st-sub b,#stWin .st-val {color:color-mix(in srgb,var(--c) 60%,white);font-size:13px;font-variant-numeric:tabular-nums}

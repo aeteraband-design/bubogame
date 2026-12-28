@@ -157,7 +157,7 @@ function drawParticleList(list) {
 
 function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     // Непрозрачный градиент неба сам заполняет холст целиком.
-    if (!preview) stormUpdate();
+    if (!preview && (!backgroundOnly || SkyFlight.current()?.phase==='gate')) stormUpdate();
     ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
 
     drawRouteSky();
@@ -195,8 +195,9 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
         const mr = dsEl.h.firstElementChild && dsEl.h.firstElementChild.getBoundingClientRect();   // base — центр свечения без сдвига (с учётом зума)
         if (cr.height && mr && mr.height) { const base = mr.top + mr.height / 2 - (dsEl.h.__dy || 0), dy = Math.round((cr.top + MENU_PIPE.cy / height * cr.height - base) * 2) / 2; if (dsEl.h.__dy !== dy) { dsEl.h.__dy = dy; dsEl.h.style.transform = 'translateY(' + dy + 'px)'; } }
     }   // свечение совы — только в меню
-    if(skyDrop)ctx.translate(0,skyDrop);
+    if(skyDrop&&!tutorialSession)ctx.translate(0,skyDrop);
     drawMoon();
+    if(skyDrop&&tutorialSession)ctx.translate(0,skyDrop);
     stormDrawBack();      // гроза: тучи, зарницы и разряды — позади домов
     // фон на загрузке может ускоряться (сова в ускорении, рывок ШАЗАМа) — после загрузки плавно возвращается к обычному
     if (!window.__booting && (window.__bgSpeed || 1) > 1.001) window.__bgSpeed += (1 - window.__bgSpeed) * Math.min(1, 0.035 * dtMult);
@@ -232,7 +233,6 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     // потоки «Водонапора» — за трубами; в дождь вода рисуется один раз — поверх серой пелены (stormDrawHotFx), а не дважды
     if (!detailedStorm && typeof drawWater === 'function') drawWater();
     if (isStartMenuOpen && typeof drawMenuPipes === 'function') drawMenuPipes(); else pipes.forEach(drawPipe);   // в меню — свои декоративные трубы вокруг логотипа
-    if(tutorialSession)tutorialSession.lesson?.drawFinishFlag();
     if (!isStartMenuOpen && route.current === 3 && !tutorialSession) routeGates.drawBirds();
     if (typeof crystalDrawHeat === 'function') crystalDrawHeat(0.5);   // «Опасные трубы»: трубы калятся, из устьев — красный туман
     if (typeof drawWaterFront === 'function') drawWaterFront();   // пена и водяная пыль «Водонапора» — поверх труб
@@ -437,7 +437,7 @@ function startHintRing(prompt){
     }));
     const progress=ring.animate(frames,{duration:3000,fill:'both'});
     hazardUnlockAt=performance.now()+3000;
-    progress.onfinish=()=>{if(ring.isConnected){prompt.classList.remove('reading');ring.remove()}};
+    progress.onfinish=()=>{if(ring.isConnected){prompt.classList.remove('reading')}};
 }
 function placeFlightPrompt(){
     const hint=document.getElementById('hazardHint');
@@ -458,7 +458,9 @@ function placeFlightPrompt(){
         const dy=(waking?35:43)*scale*zoom+half+15;
         const top=Math.max(hud,...['buffBar','skyClock'].map(id=>
             document.getElementById(id).getBoundingClientRect().bottom-prompt.getBoundingClientRect().top));
-        const tap=cy+dy+half<=floor-8?cy+dy:Math.max(top+half+9,cy-dy);
+        const min=top+half+10,max=floor-half-10;
+        const near=cy+dy<=max?cy+dy:cy-dy;
+        const tap=cy<min||cy>max||near<min||near>max?(min+max)/2:near;
         prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
         return;
     }
@@ -489,7 +491,8 @@ function placeFlightPrompt(){
     const tap=fits(lower)
         ? (free(lower) || !fits(iy+clearance) ? lower : iy+clearance)
         : (free(upper) || !fits(iy-clearance) ? upper : iy-clearance);
-    prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
+    const safe=fits(tap)?tap:(hud+floor)/2;
+    prompt.style.setProperty('--hint-tap',(100*safe/h)+'%');
 }
 // Предупреждаем до контакта, когда значок или сама опасность видны целиком.
 function warnHazard(key,source,x,y){
@@ -640,7 +643,7 @@ function holdBlitzFrame(k){
 }
 function gameLoop(timestamp) {
     if(BuboStorage.stopped)return;
-    if(sceneUnavailable){lastTime=0;requestAnimationFrame(gameLoop);return}
+    if(sceneUnavailable||!width||!height){lastTime=0;requestAnimationFrame(gameLoop);return}
     if(blitzFrame){
         if(window.FlightQuiz?.frozen || !document.getElementById('winModal').classList.contains('hidden')){
             if(canvas.__resized&&!document.hidden){
@@ -657,6 +660,12 @@ function gameLoop(timestamp) {
         SkyArt.release();
     }
     if(window.FlightQuiz?.frozen){
+        // Поворот очищает холст. В отсчёте снова виден сам полёт под карточкой.
+        if(canvas.__resized&&!document.hidden&&!tutorialSession){
+            canvas.__resized=false;
+            const step=dtMult;
+            try{dtMult=0;draw()}finally{dtMult=step}
+        }
         lastTime=0;
         requestAnimationFrame(gameLoop);return;
     }
@@ -695,7 +704,7 @@ function gameLoop(timestamp) {
     backdropHeld=covered;
     canvas.__resized=false;
     if (container.inert || tutorialSession?.lesson?.paused) {
-        if (!container.inert && tutorialSession) drawTutorialPause(timestamp);
+        if (!container.inert && tutorialSession && !tutorialSession.lesson?.paintSky(timestamp)) drawTutorialPause(timestamp);
         lastTime = 0;
         requestAnimationFrame(gameLoop);
         return;
@@ -794,6 +803,7 @@ function startOrResumeFlight(briefedTopic=null,confirmedRestart=null) {
     if (!tutorialSession && (route.pending || route.draw)) { openRoulette({}); return; }
     if(!tutorialSession){
         checkDailyReset();
+        if(!PairBook.open(route.current)){openCities();return}
         if(!AttemptDialog.enter(confirmedRestart))return;
     }
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем

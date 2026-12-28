@@ -418,6 +418,7 @@ function collectionSky() {
 }
 
 function showFlightGoals(source='info') {
+    if(!gameActive&&!tutorialSession&&MapKeys.summary().first){openCities();return}
     renderFigureGoals(source);
 }
 goalsDialog.addEventListener('pointerdown',e=>e.stopPropagation());

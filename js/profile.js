@@ -881,7 +881,7 @@ function pfSkillInfo(key,source) {
     // В низком окне оставляем сравнение над закреплёнными кнопками.
     const bottom = el.querySelector('.sk-summary').getBoundingClientRect().bottom;
     if (bottom + 12 > win.querySelector('.pf-foot').getBoundingClientRect().top) {
-        win.scrollTop = win.querySelector('.pf-tabs').offsetTop - win.querySelector('.pf-hero').offsetTop;
+        win.scrollTop = Math.max(0,win.querySelector('.pf-tabs').offsetTop - 59);
     }
     pfRoot.querySelector('[data-pf="skills-back"]').focus({preventScroll:true});
 }
