@@ -321,9 +321,43 @@ function northSceneUnit(bottom){
 // Линия лесного берега (390 + 60) в координатах панорамы высотой 660.
 const ROUTE_SHORE=450/660;
 function northLift(){return height*(394/540-ROUTE_SHORE)}
+// При ясной погоде оба вертикальных градиента неподвижны. Сохраняем
+// столбец во всю физическую высоту холста, включая слой качания в лесу.
+let clearSkyBand;
+function paintRouteSky(sky, tint) {
+    if(tint && stormCover===0 && ctx.globalAlpha===1){
+        const m=ctx.getTransform(), h=ctx.canvas.height;
+        if(!m.b&&!m.c&&!m.f&&m.d>0&&Math.abs(m.d*height-h)<1){
+            if(!clearSkyBand){
+                clearSkyBand=document.createElement('canvas');
+                clearSkyBand.addEventListener('contextrestored',()=>{clearSkyBand=null});
+            }
+            const band=clearSkyBand;
+            const g=band.getContext('2d',{alpha:false});
+            if(g&&!g.isContextLost?.()){
+                if(band.sky!==sky||band.tint!==tint||band.height!==h||band.scale!==m.d){
+                    if(band.width!==8)band.width=8;
+                    if(band.height!==h)band.height=h;
+                    g.setTransform(1,0,0,m.d,0,0);
+                    g.fillStyle=sky;g.fillRect(0,0,8,height+1);
+                    g.globalAlpha=.8;g.fillStyle=tint;g.fillRect(0,0,8,height+1);
+                    g.globalAlpha=1;
+                    band.sky=sky;band.tint=tint;band.scale=m.d;
+                }
+                ctx.drawImage(band,0,0,width,h/m.d);
+                return;
+            }
+        }
+    }
+    ctx.fillStyle=sky;ctx.fillRect(0,0,width,height);
+    if(tint){
+        ctx.globalAlpha=.8*(1-.82*stormCover);
+        ctx.fillStyle=tint;ctx.fillRect(0,0,width,height);
+    }
+}
 function drawRouteSky(mountains=false) {
     const i=route.current;
-    if (!i || tutorialSession) return;
+    if (!i || tutorialSession) {if(!mountains)paintRouteSky(stormSkyGrad(),null);return}
     const scene=CITIES[i].scene;
     // Свет над тучами и его слабый отблеск на облаках используют те же
     // ленты одного кадра. По мере сгущения туч меняется только доля света.
@@ -337,9 +371,7 @@ function drawRouteSky(mountains=false) {
             colors.forEach((v,n)=>portGradient.addColorStop(n/(colors.length-1),v));
         }
         ctx.save();
-        ctx.globalAlpha=.8*(1-.82*stormCover);
-        ctx.fillStyle=portGradient;
-        ctx.fillRect(0,0,width,height);
+        paintRouteSky(stormSkyGrad(),portGradient);
         if(i===2 && veil<1){
             ctx.globalAlpha=.4*(1-veil);
             routeMotion.aurora();

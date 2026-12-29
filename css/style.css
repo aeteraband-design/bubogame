@@ -1864,12 +1864,17 @@
 
 #rwWindow .rwp-deco { position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit; overflow: hidden; }
 
-#rwWindow .rwp-blob { position: absolute; border-radius: 50%; filter: blur(38px); opacity: 0.5; }
-
-#rwWindow .rwp-blob.b1 { width: 70%; height: 32%; left: 15%; top: -8%; background: radial-gradient(circle, rgba(254, 118, 0, 0.55), rgba(254, 118, 0, 0) 70%); animation: rwpBlob 9s ease-in-out infinite alternate; }
-
-#rwWindow .rwp-blob.b2 { width: 80%; height: 34%; left: 10%; bottom: -10%; background: radial-gradient(circle, rgba(139, 92, 246, 0.55), rgba(139, 92, 246, 0) 70%); animation: rwpBlob 11s ease-in-out infinite alternate-reverse; }
-
+/* Профиль мягкого пятна вместо повторного размытия большого слоя под лентой. */
+#rwWindow .rwp-blob {position:absolute;opacity:.5}
+#rwWindow .rwp-blob.b1 {--rgb:254,118,0;width:70%;height:32%;left:15%;top:-8%;animation:rwpBlob 9s ease-in-out infinite alternate}
+#rwWindow .rwp-blob.b2 {--rgb:139,92,246;width:80%;height:34%;left:10%;bottom:-10%;animation:rwpBlob 11s ease-in-out infinite alternate-reverse}
+#rwWindow .rwp-blob::before {
+    content:'';position:absolute;inset:-40%;
+    background:radial-gradient(circle closest-side,
+        rgba(var(--rgb),.336), rgba(var(--rgb),.315) 12%, rgba(var(--rgb),.26) 24%,
+        rgba(var(--rgb),.186) 36%, rgba(var(--rgb),.113) 48%, rgba(var(--rgb),.054) 60%,
+        rgba(var(--rgb),.019) 72%, rgba(var(--rgb),.005) 84%, rgba(var(--rgb),0) 100%);
+}
 @keyframes rwpBlob { from { transform: translate3d(-6%, 0, 0) scale(1); } to { transform: translate3d(6%, 4%, 0) scale(1.08); } }
 
 /* тонкая рамка окна с бегущим светом */
@@ -1886,7 +1891,7 @@
 /* мерцающие искорки */
 #rwWindow .rwp-spark { position: absolute; width: var(--s, 9px); height: var(--s, 9px); transform: translate(-50%, -50%); animation: rwHeaderGlint 3.2s ease-in-out infinite backwards; animation-delay: var(--d, 0s); opacity: .75; }
 
-#rwWindow .rwp-spark::before { content: ''; position: absolute; inset: 0; background: #FFD98A; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 4px rgba(255, 197, 61, 1)) drop-shadow(0 0 8px rgba(255, 170, 60, 0.6)); }
+#rwWindow .rwp-spark::before { content: ''; position: absolute; inset: 0; background: #FFD98A; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); }
 
 @keyframes rwpTwinkle { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(0deg); } 45% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(45deg); } 70% { opacity: 0.3; } }
 @keyframes rwHeaderGlint { 0%, 100% { opacity: .42; transform: translate(-50%, -50%) scale(.68); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } }

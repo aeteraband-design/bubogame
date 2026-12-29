@@ -21,7 +21,7 @@ function draw(preview) {
     const fresh=!forestLayers[key];
     const waveSurface=forestLayers[key]??=document.createElement('canvas');
     if(waveSurface.width!==w||waveSurface.height!==h){waveSurface.width=w;waveSurface.height=h}
-    const layer=waveSurface.getContext('2d',vision?{willReadFrequently:true}:{});
+    const layer=waveSurface.getContext('2d',vision?{willReadFrequently:true}:{alpha:false});
     if(!layer||layer.isContextLost?.()){
         forestLayers[key]=null;
         ctx.setTransform(scale,0,0,scale,0,0);
@@ -182,8 +182,6 @@ function drawParticleList(list) {
 function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     // Непрозрачный градиент неба сам заполняет холст целиком.
     if (!preview && (!backgroundOnly || SkyFlight.current()?.phase==='gate')) stormUpdate();
-    ctx.fillStyle = stormSkyGrad(); ctx.fillRect(0, 0, width, height);   // ночное небо; в грозу плавно уходит в сине-серые тона
-
     drawRouteSky();
     if (!window.__starGlow) {
         const c = document.createElement('canvas'); c.width = c.height = 32;
