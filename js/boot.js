@@ -186,18 +186,42 @@
             var dismissed = false, exitT0 = 0, entryT0 = 0, revealed = false;
             var ENTRY = 0.9;   // секунд на прилёт совы
             // звуки загрузки — те же, что в игре. Пока по экрану ни разу не нажимали, браузер звук не пускает: тогда они просто молчат
-            var SND = {};
+            var SND = {}, touched = false, cueId = 0;
+            function cue(name, pulse) {
+                try { signal(name, pulse); } catch (e) { /* Заставка работает и без аудиоустройства. */ }
+            }
+            function signal(name, pulse) {
+                var id = ++cueId;
+                if (document.hidden) return;
+                if (touched && pulse && typeof Haptics !== 'undefined') Haptics.vibrate(pulse, true);
+                if (typeof AudioFX === 'undefined' || !AudioFX.ctx) return;
+                var c = AudioFX.ctx;
+                function play() {
+                    if (id === cueId && !document.hidden && el.isConnected && !AudioFX.isSfxMuted && AudioFX.sfxVolume > 0) AudioFX[name]();
+                }
+                if (c.state === 'running') { play(); return; }
+                if (!touched) return;
+                // resume() завершается асинхронно. Ждём только текущий короткий сигнал.
+                var until = performance.now() + 200;
+                function clear() { c.removeEventListener('statechange', onReady); }
+                function onReady() {
+                    if (c.state !== 'running') return;
+                    clear();
+                    if (performance.now() <= until) play();
+                }
+                c.addEventListener('statechange', onReady);
+                setTimeout(clear, 210);
+            }
             function sfx(key, name) {
-                if (SND[key]) return; SND[key] = 1;
-                try { if (typeof AudioFX !== 'undefined' && AudioFX[name]) { if (AudioFX.ctx && AudioFX.ctx.state === 'running') AudioFX[name](); } } catch (e) {}
-                // Демонстрация без автоматической вибрации. Отклик даёт нажатие игрока.
+                if (SND[key]) return;
+                SND[key] = 1;
+                cue(name, key === 'f' ? 16 : key === 'ft' ? 9 : key === 'o' || key === 'd' ? 12 : 8);
             }
             function dismiss() {
                 if (dismissed || !ready) return; dismissed = true; window.__bootIdle = false;
                 try { window.__bootPipes = true; if (typeof menuPipesBootStart === 'function') menuPipesBootStart(); } catch (e) {}   // трубы меню выезжают сверху и снизу вокруг совы
                 exitT0 = performance.now();   // сова улетает вправо, как в ШАЗАМе; экран гаснет следом
-                try { if (typeof AudioFX !== 'undefined') { AudioFX.resume(); AudioFX.playShazamCharge(); } } catch (e) {}   // зарядка — тот же звук, что у ШАЗАМа в игре
-                try { Haptics.powerup(); } catch (e) {}   // зарядка ШАЗАМа — вибрация, как в игре (тап — жест, поэтому сработает и на iPhone)
+                cue('playShazamCharge', [23, 24, 32]);
                 setTimeout(finishDismiss, 1100);
             }
             function finishDismiss() {
@@ -240,7 +264,10 @@
             }
             el.addEventListener('click', function (e) { e.stopPropagation();
                 if (loadFailed) { location.reload(); return; }
-                if (!ready && e.isTrusted && typeof Haptics !== 'undefined') Haptics.flap();
+                if (dismissed) return;
+                if (e.isTrusted) touched = true;
+                if (typeof AudioFX !== 'undefined') AudioFX.resume();
+                if (!ready && e.isTrusted) cue('playFlap', 8);
                 dismiss(); });
             (function tick() {
                 if (loadFailed || !el.parentNode) return;
@@ -280,7 +307,7 @@
                     MV.shz = Math.min(1, ct * 1.4);
                     if (ct < 1) { MV.exit = 0; MV.x = -4 * Math.sin(ct * Math.PI); MV.y = 0; MV.rot = 0; MV.wing = -1; MV.charge = ct; }
                     else {
-                        if (!MV.flapped) { MV.flapped = true; try { AudioFX.playShazamLaunch(); } catch (e) {} }
+                        if (!MV.flapped) { MV.flapped = true; cue('playShazamLaunch', 18); }
                         var q = Math.min(1, (now - exitT0 - 600) / 450); MV.exit = q; MV.charge = 0;
                         MV.x = (MV.half + 90) * q * q; MV.y = -6 * q; MV.rot = -0.05; MV.wing = 0;
                     }

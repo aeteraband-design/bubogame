@@ -532,10 +532,13 @@ function drawRoofCat(g,x,y,t,progress,mode,b){
 
 function patrolReflection(layer,off,t){
     if(!(t>=0&&t<encounters.streetDuration)||!gameActive||tutorialSession||route.current!==0||goalMotion.matches)return;
-    const u=t/encounters.streetDuration,x=(width+180)*u-90;
+    const u=t/encounters.streetDuration,x=(width+180)*encounters.streetPosition(t)-90;
     // Источник у улицы, за ближним рядом. На стекле отражение уже, чем на стене.
     const y=height*.835, rise=height*.18, span=Math.min(138,rise*1.14);
-    const phase=2*Math.PI*(1.25*t+.82*Math.max(0,Math.min(3,t-3)));
+    const kind=encounters.streetKind;
+    const middle=Math.max(0,Math.min(3,t-3));
+    const turns=kind===2?1.12*t+1.24*middle:kind===1?1.58*t-.54*middle:1.25*t+.82*middle;
+    const phase=2*Math.PI*turns;
     const pulse=.5+.5*Math.sin(phase),pass=Math.sin(Math.PI*u)**2;
     ctx.save();
     ctx.globalCompositeOperation='lighter';

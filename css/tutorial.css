@@ -128,6 +128,9 @@
 #lessonChapter strong{color:#fff;font-weight:900}
 #lessonChapter span{margin-left:auto;font-size:12px;letter-spacing:.04em}
 #lessonChapter i{width:18px;text-align:center}
+#lessonChapter .lesson-coins{display:inline-flex;align-items:center;gap:5px;letter-spacing:0;white-space:nowrap;color:white}
+#lessonChapter .lesson-coins i{width:auto;margin-left:2px;color:#ffd36a;font-size:14px}
+#lessonChapter .lesson-coins b{font-weight:900}
 #tutorialOverlay .lg-say-b>span{font:inherit;color:inherit}
 
 @media (max-width:390px){

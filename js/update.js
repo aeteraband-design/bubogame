@@ -1213,7 +1213,7 @@ function startBadShield(){
     s.lastBadShield=s.seconds;
     shieldTime=badShieldTime=BAD_SHIELD_FRAMES;
     shieldAppearAnim=12;
-    AudioFX.playHit();Haptics.hit();
+    AudioFX.playShieldCollect(true);Haptics.powerup();
     return {target:'other',text:'Плохой щит',color:'#FF758B',icon:'fa-shield-halved'};
 }
 // Секретный кубик: шанс штрафа зависит от уровня сложности (см. DIFF_LEVELS).

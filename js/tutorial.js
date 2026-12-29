@@ -785,7 +785,10 @@ function startLesson() {
     function finishLesson() {
         change('done');
         chapter.querySelector('strong').textContent='Верно '+skyDemo.right+' из '+practiceCards.length;
-        chapter.querySelector('span').textContent='В уроке: '+skyDemo.coins+' '+ruPlural(skyDemo.coins,['монета','монеты','монет']);
+        const tally=chapter.querySelector('span');
+        tally.className='lesson-coins';
+        tally.innerHTML='В уроке <i class="fa-solid fa-coins" aria-hidden="true"></i><b></b>';
+        tally.querySelector('b').textContent='+'+skyDemo.coins+' '+ruPlural(skyDemo.coins,['монета','монеты','монет']);
         showCue('Обучение пройдено!', 'fa-flag-checkered', '#FFD36A', true);
         mode = 'done';
         overlay.prepend(document.getElementById('vicConfetti'));

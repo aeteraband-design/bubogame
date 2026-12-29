@@ -1985,10 +1985,10 @@
 
 .fly-label-tag.meal-arrival{animation:mealHold 1.3s linear forwards;overflow:hidden;width:max-content}
 .meal-arrival>span:last-child{display:grid;grid-template-columns:minmax(0,1fr);overflow:hidden;flex:none;width:max(var(--meal-from),var(--meal-to));padding-block:1px}
-.meal-arrival.meal-sized>span:last-child{animation:mealWidth .26s .52s ease-in-out both}
+.meal-arrival.meal-sized>span:last-child{animation:mealWidth .12s .48s ease-in-out both}
 .meal-arrival>span:last-child>span{grid-area:1/1;justify-self:start;width:max-content;font-weight:900!important}
-.meal-arrival>span:last-child>span:first-child{animation:mealName .13s .48s ease-in-out both}
-.meal-arrival>span:last-child>span:last-child{animation:mealName .15s .68s ease-in-out reverse both}
+.meal-arrival>span:last-child>span:first-child{animation:mealName .10s .48s ease-in-out both}
+.meal-arrival>span:last-child>span:last-child{animation:mealName .10s .48s ease-in-out reverse both}
 @keyframes mealWidth{from{width:var(--meal-from)}to{width:var(--meal-to)}}
 @keyframes mealName{from{opacity:1}to{opacity:0}}
 @keyframes mealHold{0%{opacity:0;transform:translateY(4px)}11%,89%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-3px)}}

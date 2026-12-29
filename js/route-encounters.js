@@ -32,14 +32,32 @@ const encounters = (() => {
     // Один общий пролёт на ступень темы. После нового финиша ступени открываются заново.
     // Отдельное время проезда, чтобы не менять последовательность встреч.
     const streetDuration=9;
-    let streetTime=-20,streetVoice;
+    // Секунды, положение на улице и скорость звука. Площадь под каждой кривой скорости — 9 с.
+    const patrols=[
+        [[0,0,1],[9,1,1]],
+        [[0,1,1],[3,2/3,1.15],[6,1/3,.85],[9,0,1]],
+        [[0,0,1],[3,.41,1],[4,.46,.78],[5,.46,1.22],[6,.51,1],[9,1,1]]
+    ];
+    let streetTime=-20,streetVoice,streetKind=-1;
+    const patrolRandom=cityRng(Date.now()^9371);
+    function streetPosition(t){
+        const path=patrols[streetKind]||patrols[0];
+        for(let i=1;i<path.length;i++){
+            const [a,x]=path[i-1],[b,y]=path[i];
+            if(t<=b)return x+(y-x)*clamp((t-a)/(b-a));
+        }
+        return path[path.length-1][1];
+    }
     function citySky(dt){
         const previous=streetTime;
         streetTime+=dt/60;
-        if(previous<0)streetVoice=null;
+        if(previous<0&&streetTime>=0){
+            streetVoice=null;
+            streetKind=streetKind<0?Math.floor(patrolRandom()*3):(streetKind+1+Math.floor(patrolRandom()*2))%3;
+        }
         if(streetTime>=0&&streetTime<streetDuration&&(!streetVoice||streetVoice.interrupted)
             &&AudioFX.ctx?.state==='running'&&!AudioFX.isSfxMuted&&AudioFX.sfxVolume){
-            streetVoice=AudioFX.playLake('siren',streetTime);
+            streetVoice=AudioFX.playLake('siren',streetTime,patrols[streetKind]);
         }
         if(streetTime>=streetDuration)streetTime=-65;
         farSky(dt);
@@ -486,8 +504,8 @@ const encounters = (() => {
             }
         }
     }
-    return {streetDuration,get streetTime(){return streetTime},seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {streetTime,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
-    buboRestore(data){streetVoice=null;({streetTime=-20,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory={},lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
+    return {streetDuration,streetPosition,get streetKind(){return streetKind},get streetTime(){return streetTime},seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {streetTime,streetKind,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
+    buboRestore(data){streetVoice=null;({streetTime=-20,streetKind=0,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory={},lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
     departDrone,drawDeparture(){if(drone?.phase==='leave')visitorArt.patrol(drone)},
     get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
 })();

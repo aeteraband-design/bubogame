@@ -32,6 +32,20 @@ module.exports=async function checkRedShield(){
             return result;
         }finally{FlightDice.draw=previous}
     }
+    function checkActivation(activate){
+        const before=[lives,stamina,coinsGet(),PG.xp].join();
+        const calls=[],restore=[];
+        try{
+            for(const [owner,key] of [[AudioFX,'playShieldCollect'],[AudioFX,'playHit'],[Haptics,'hit'],[Haptics,'powerup']]){
+                const fn=owner[key];
+                owner[key]=function(...args){calls.push([key,...args]);return fn.apply(this,args)};
+                restore.push(()=>owner[key]=fn);
+            }
+            activate();
+            check(before===[lives,stamina,coinsGet(),PG.xp].join(),'Щит изменил ресурсы');
+            check(JSON.stringify(calls)===JSON.stringify([['playShieldCollect',true],['powerup']]),'Отклик щита: '+JSON.stringify(calls));
+        }finally{restore.forEach(fn=>fn())}
+    }
     function cube(){
         const it=forcePenalty(()=>pickup('secret'));
         check(it.collected&&it.isCollecting,'Кубик не подобран');
@@ -103,7 +117,7 @@ module.exports=async function checkRedShield(){
         delete collected.rest;
         const icon=items.at(-1);
         icon.x=owl.x;icon.y=icon.baseY=owl.y;
-        updateFlightItems(0,0);
+        checkActivation(()=>updateFlightItems(0,0));
         check(buffKeyForLabel(icon.pendingFX?.text)==='badShield','Нет подсказки для таймера');
         check(icon.collected&&badShieldTime===600&&shieldTime===600,'Нет эффекта отдельного щита');
         items.length=pipes.length=0;
@@ -113,7 +127,7 @@ module.exports=async function checkRedShield(){
         items.length=0;shieldTime=0;
         collected.question=q0;
         s.seconds+=21;
-        cube();
+        checkActivation(cube);
         check(shieldTime===600&&badShieldTime===600&&__lastPick.neg==='badShield','Ожидался красный щит на 10 секунд');
         check(/Плохой\s+щит/i.test(bar()?.textContent)&&bar()?.querySelector('.bt-t')?.dataset.v==='10','Нет красного щита на панели');
         // Подсчитываем и сами обращения к обработчикам, даже если на сегодня

@@ -887,7 +887,7 @@ const AudioFX = {
         }
         this._lakeVoices.clear();
     },
-    playLake(kind,offset=0) {
+    playLake(kind,offset=0,patrol=null) {
         const c=this.ctx;
         if(c?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
             !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||SkyFlight.current())return;
@@ -906,11 +906,26 @@ const AudioFX = {
             gain.gain.setValueAtTime(0,c.currentTime);
             gain.gain.linearRampToValueAtTime(level,c.currentTime+.14);
         }else gain.gain.value=level;
-        if(kind==='siren'&&c.createStereoPanner){
-            const pan=c.createStereoPanner();
-            pan.pan.setValueAtTime(-.67+1.34*offset/buffer.duration,c.currentTime);
-            pan.pan.linearRampToValueAtTime(.67,c.currentTime+buffer.duration-offset);
-            src.connect(pan);pan.connect(gain);
+        if(kind==='siren'){
+            const path=patrol||[[0,0,1],[buffer.duration,1,1]];
+            const pan=c.createStereoPanner?.(),now=c.currentTime;
+            // После паузы находим позицию в записи по уже сыгранным участкам.
+            let played=0;
+            for(let i=1;i<path.length;i++){
+                const [a,x,r]=path[i-1],[b,y,s]=path[i];
+                const dt=Math.max(0,Math.min(b-a,offset-a)),u=dt/(b-a);
+                const rate=r+(s-r)*u;
+                played+=dt*(r+rate)/2;
+                if(offset>=b)continue;
+                if(offset>=a){
+                    src.playbackRate.setValueAtTime(rate,now);
+                    pan?.pan.setValueAtTime(-.67+1.34*(x+(y-x)*u),now);
+                }
+                src.playbackRate.linearRampToValueAtTime(s,now+b-offset);
+                pan?.pan.linearRampToValueAtTime(-.67+1.34*y,now+b-offset);
+            }
+            offset=played;
+            if(pan){src.connect(pan);pan.connect(gain)}else src.connect(gain);
         }else src.connect(gain);
         gain.connect(this.sfxGain);
         // Два приглушённых отражения от фасадов. Общая громкость гасит и хвост при паузе.
@@ -2571,18 +2586,18 @@ const AudioFX = {
             });
         } catch (e) {}
     },
-    playShieldCollect() {
+    playShieldCollect(red = false) {
         // возникновение энергетического щита: мягкий низкий «пузырь» надувается, гудит и растворяется (~0.4 с)
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
             const now = this.ctx.currentTime, out = this.sfxGain || this.ctx.destination;
-            // 1) низкий глухой толчок — щит «включился»
+            // У красного щита мягче атака, ниже гул и нисходящее мерцание.
             const th = this.ctx.createOscillator(), thg = this.ctx.createGain();
             th.type = 'sine';
             th.frequency.setValueAtTime(150, now);
             th.frequency.exponentialRampToValueAtTime(65, now + 0.16);
             thg.gain.setValueAtTime(0.0001, now);
-            thg.gain.linearRampToValueAtTime(0.3, now + 0.015);
+            thg.gain.linearRampToValueAtTime(red ? 0.09 : 0.3, now + (red ? 0.055 : 0.015));
             thg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
             th.connect(thg); thg.connect(out); th.start(now); th.stop(now + 0.22);
             // 2) мягкий гул поля: два тона с лёгкой расстройкой, тёмный фильтр, нарастание и спад
@@ -2595,7 +2610,8 @@ const AudioFX = {
             hg.gain.setValueAtTime(0.0001, now);
             hg.gain.linearRampToValueAtTime(0.15, now + 0.1);
             hg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
-            [[130.8, 196], [131.6, 197.5]].forEach(([f0, f1]) => {
+            const field = red ? [[118, 167], [121, 174]] : [[130.8, 196], [131.6, 197.5]];
+            field.forEach(([f0, f1]) => {
                 const os = this.ctx.createOscillator();
                 os.type = 'triangle';
                 os.frequency.setValueAtTime(f0, now);
@@ -2607,9 +2623,9 @@ const AudioFX = {
             const sh = this.ctx.createOscillator(), shg = this.ctx.createGain();
             const lfo = this.ctx.createOscillator(), lfoG = this.ctx.createGain();
             sh.type = 'sine';
-            sh.frequency.setValueAtTime(520, now + 0.05);
-            sh.frequency.exponentialRampToValueAtTime(780, now + 0.25);
-            lfo.frequency.setValueAtTime(14, now); lfoG.gain.setValueAtTime(14, now);
+            sh.frequency.setValueAtTime(red ? 580 : 520, now + 0.05);
+            sh.frequency.exponentialRampToValueAtTime(red ? 395 : 780, now + 0.25);
+            lfo.frequency.setValueAtTime(14, now); lfoG.gain.setValueAtTime(red ? 23 : 14, now);
             lfo.connect(lfoG); lfoG.connect(sh.frequency);
             shg.gain.setValueAtTime(0.0001, now + 0.05);
             shg.gain.linearRampToValueAtTime(0.06, now + 0.14);

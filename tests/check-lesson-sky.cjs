@@ -72,7 +72,9 @@ module.exports=async function checkLessonSky(page,shot=async()=>{}){
     }
     await f.waitForSelector('#tutorialOverlay[data-step=done]');
     assert.match(await f.innerText('#lessonChapter'),/3 из 3/);
-    assert.match(await f.innerText('#lessonChapter'),/В уроке: ([2-9]|1[0-2])\s+монет/);
+    const tally=f.locator('#lessonChapter .lesson-coins');
+    assert.ok(await tally.locator('.fa-coins').isVisible());
+    assert.match(await tally.locator('b').innerText(),/^\+([2-9]|1[0-2])\s+монет/);
     assert(await f.evaluate(()=>hops>0));
     await shot('finish');
 };
