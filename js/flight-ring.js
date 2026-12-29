@@ -57,7 +57,7 @@ const FlightRing=(()=>{
     function clear(){
         trail?.cancel();trail=null;rock?.cancel();rock=null;
         if(!marks.length)return;
-        for(const m of marks)m.node.remove();
+        for(const m of marks){m.node.remove();m.dust?.remove()}
         marks.length=0;updateCollectionHUD();
     }
     const smooth=t=>t*t*(3-2*t);
@@ -111,17 +111,51 @@ const FlightRing=(()=>{
         }
         g.restore();
     }
-    function behindOwl(g){
+    function behindOwl(g,zoom=camZoom){
         for(const m of marks){
-            const z=viewScale*WORLD_K,inv=1/(z*camZoom);
+            const z=viewScale*WORLD_K,inv=1/(z*zoom);
             g.save();
-            g.translate(width/2+(m.a/z-width/2)/camZoom,height/2+(m.b/z-height/2)/camZoom);
+            g.translate(width/2+(m.a/z-width/2)/zoom,height/2+(m.b/z-height/2)/zoom);
             g.scale(inv,inv);
             if(m.t<26)openRim(g,m);
             if(m.t<7){
                 const w=m.size*m.scale;
                 g.drawImage(m.node,m.x-w/2,m.y-w/2,w,w);
             }
+            g.restore();
+        }
+    }
+    // Короткое встречное движение у кольца, синхронное с последней третью дуги.
+    function gather(m,t){
+        if(t<.61||t>=1)return;
+        if(!m.dust){
+            const dust=m.dust=document.createElement('canvas');
+            const side=96*m.k;
+            dust.className='route-pickup';
+            dust.setAttribute('aria-hidden','true');
+            dust.width=dust.height=Math.ceil(side*renderScale);
+            dust.style.width=dust.style.height=side+'px';
+            dust.style.left=(m.a+m.dx-side/2)+'px';
+            dust.style.top=(m.b+m.dy-side/2)+'px';
+            container.append(dust);
+        }
+        const g=m.dust.getContext('2d');
+        if(!g)return;
+        const z=m.dust.width/96;
+        g.setTransform(z,0,0,z,48*z,48*z);
+        g.clearRect(-48,-48,96,96);
+        g.fillStyle=m.color;
+        for(let i=0;i<(gfxQuality==='low'?2:3);i++){
+            const start=.61+.04*i,u=(t-start)/(1-start);
+            if(u<=0)continue;
+            const a=[-2.53,-.97,-1.88][i]+.24*u;
+            const d=10+(i===2?26:31)*(1-smooth(u));
+            const size=(i===2?3.2:4.2)*(1-.4*u);
+            g.save();
+            g.translate(d*Math.cos(a),d*Math.sin(a));
+            g.globalAlpha=.88*Math.sin(Math.PI*u);
+            g.rotate(.45*(1-u));g.scale(size,size);
+            g.fill(hitStar);
             g.restore();
         }
     }
@@ -137,8 +171,9 @@ const FlightRing=(()=>{
             if(m.t<7)continue;
             m.node.style.transform='translate('+m.x+'px,'+m.y+'px) scale('+m.scale+')';
             m.node.style.opacity=String(1-smooth(Math.max(0,(t-.85)/.15)));
+            gather(m,t);
             if(t<1)continue;
-            m.node.remove();marks.splice(i,1);updateCollectionHUD();
+            m.dust?.remove();m.node.remove();marks.splice(i,1);updateCollectionHUD();
             pulse();
         }
     }

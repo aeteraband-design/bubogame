@@ -453,9 +453,9 @@ function deflectPickup(it,speed){
     it.x=-100;
     return true;
 }
-function updateFlightItems(currentSpeed,activeSqueeze) {
-    const pickupVision=routeEffects.pickupVision();
-    for(let i=particles.length-1;i>=0;i--){
+function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
+    const pickupVision=settling?0:routeEffects.pickupVision();
+    for(let i=settling?-1:particles.length-1;i>=0;i--){
         const pt=particles[i],it=pt.rebound;
         if(!it||it.type==='skySign'||!!it.sky!==!!SkyFlight.current()||!catchBounce(pt))continue;
         particles.splice(i,1);
@@ -464,6 +464,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
     }
     for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
+        if(settling&&!it.isCollecting)continue;
 
         if (!it.centerX) {
             it.centerX = it.x;
@@ -472,7 +473,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
 
         if (it.isCollecting) {
             // При выходе из дрёмы разгоняется полёт, а собранный значок исчезает сразу в обычном темпе.
-            it.shrinkStep = (it.shrinkStep || 0) + routeEffects.pickupTime;
+            it.shrinkStep = (it.shrinkStep || 0) + (settling?dtMult:routeEffects.pickupTime);
             
             // Пузырёк уже летит к кольцу. Срок очистки сохраняем для перехода в небо.
             if(it.ringFlight){

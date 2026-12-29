@@ -543,6 +543,10 @@ const SkyArt=(()=>{
             glints(g,k,trail);
             g.restore();
         }
+        if(gate){
+            for(const it of items)if(it.isCollecting&&!it.ringFlight)encounters.drawPickup(it);
+            FlightRing.behindOwl(g,1);
+        }
         const coast=(down&&!k.fromCard)||k.phase==='unlock';
         const coastTime=unlockTime||.46;
         if(gate||k.phase==='fly'||coast){

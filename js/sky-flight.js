@@ -271,7 +271,7 @@ const SkyFlight=(()=>{
             k.exitSpeed=clamp(FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor*shazamSpeedMul(),2.77,4.6);
         }
         layout='';trail=[];
-        pipeDistanceTracker=0;items.length=0;
+        pipeDistanceTracker=0;items=items.filter(it=>it.isCollecting);
         if(!qzBankReady)qzLoadBank().then(()=>{
             // Во время загрузки игрок мог уже выбрать другую карту или тему.
             if(collected?.quiz!==s||s.sky!==k||k.phase==='question')return;
@@ -440,7 +440,7 @@ const SkyFlight=(()=>{
             k.finishFlag={x:width+30,y:measure().mid,progress:0,passes:0,caught:false};
             delete k.chargedAt;
             if(k.crossing)delete k.crossing.bird;
-            items.length=0;trail=[];
+            items=items.filter(it=>it.isCollecting);trail=[];
             change(k,'fly');
             return;
         }
@@ -481,6 +481,8 @@ const SkyFlight=(()=>{
         const h=dtMult,b=measure();
         k.t+=h/60;k.clock+=h/60;
         if(k.air)k.air+=h/60;
+        // Во время смены сцены завершаем только уже состоявшиеся подборы.
+        if(items.length&&['gate','unlock','down'].includes(k.phase))updateFlightItems(0,0,true);
         if(k.phase==='gate')drift(k,h,b);
         else if(k.phase==='up'||k.phase==='ready'){
             pose(k,b);
@@ -752,6 +754,12 @@ const SkyFlight=(()=>{
         // Без дуги (запас, гарантированный вопрос, сокращение движения)
         // остаётся прежнее время остановки совы.
         k.arcTime=last&&!goalMotion.matches?last.travel-(k.clock-last.born):.46;
+        // Оставляем время на сжатие предмета и полёт к счётчику.
+        if(!goalMotion.matches){
+            const coin=window.FlightWallet?.remaining()||0;
+            k.arcTime=Math.max(k.arcTime,coin?coin+.09:0,items.some(it=>it.isCollecting) ? .62 : 0);
+            if(last)last.travel=k.clock-last.born+k.arcTime;
+        }
         snap(k);
         k.glide=k.coast||0;
         Haptics.vibrate(14);
@@ -859,7 +867,7 @@ const SkyFlight=(()=>{
         const extra=Math.max(0,k.pace-1);
         k.wind=(k.wind||0)+(clamp(extra/.22)-(k.wind||0))*(1-Math.exp(-h/10));
         k.windTravel=(k.windTravel||0)+extra*h/60*1.52;
-        if(k.finishFlag){approachFlag(k,b,h/60);return}
+        if(k.finishFlag){if(items.length)updateFlightItems(0,0,true);approachFlag(k,b,h/60);return}
         while(k.missedMarks?.length&&position(k,k.missedMarks[0])< -32)k.missedMarks.shift();
         trail=trail.filter(p=>k.clock>=p.born&&k.clock-p.born<p.travel+.19);
         bonus(k,b,pace);

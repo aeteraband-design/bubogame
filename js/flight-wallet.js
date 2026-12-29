@@ -174,7 +174,7 @@ window.FlightWallet=(()=>{
         if(!visible(k)||!icon.getClientRects().length){stop();return}
         entry.flying=true;
         const duration=k.phase==='unlock'?Math.max(100,Math.min(460,((k.arcTime??.46)-k.t)*1000-45)):460;
-        flyCoin(x,y,skyTotal(true),duration,()=>{
+        entry.motion=flyCoin(x,y,skyTotal(true),duration,()=>{
             pending.delete(item);
             if(!Array.from(pending.values()).some(p=>p.flying))clearShift();
             if(!visible(k)||sky()!==k){stop();return false}
@@ -197,7 +197,7 @@ window.FlightWallet=(()=>{
             animate(dot,frames.map((f,i)=>({...f,opacity:Math.sin(Math.PI*i/35)*(.85-.105*j)})),
                 {duration,delay:13*j,fill:'both'},()=>remove(dot));
         }
-        animate(coin,frames,{duration,fill:'both'},()=>{
+        return animate(coin,frames,{duration,fill:'both'},()=>{
             if(!credit())return;
             animate(coin,[{transform:path(1,.69),opacity:1},{transform:path(1,.24),opacity:0}],
                 {duration:130,fill:'forwards'},()=>remove(coin));
@@ -207,5 +207,12 @@ window.FlightWallet=(()=>{
     document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
     window.addEventListener('pagehide',clear);
     goalMotion.addEventListener('change',clear);
-    return {sync,changed,collect,launch,flyCoin,hold,clear,skyTotal,deposited};
+    function remaining(){
+        let ms=0;
+        for(const {motion} of pending.values()){
+            if(motion)ms=Math.max(ms,motion.effect.getTiming().duration-(motion.currentTime||0));
+        }
+        return ms/1000;
+    }
+    return {sync,changed,collect,launch,flyCoin,hold,clear,skyTotal,deposited,remaining};
 })();
