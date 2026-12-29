@@ -1,5 +1,7 @@
 /* Верхняя полоса меню. Между лавкой и рулеткой — ракета того же размера. */
 #startScreen #openShopBtn.rw-menu-btn {right:calc(30px + 2 * var(--menu-top-size,44px))!important}
+#startScreen #openShopBtn.rw-menu-btn>i{translate:0 1px}
+html.needs-tutorial #startScreen #openShopBtn.rw-menu-btn{right:calc(22px + var(--menu-top-size,44px))!important}
 #startScreen #openDailyBtn.rw-menu-btn{
     position:absolute!important;z-index:6;zoom:var(--ui-zoom,1);top:12px!important;
     right:calc(22px + var(--menu-top-size,44px))!important;left:auto!important;

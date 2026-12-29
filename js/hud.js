@@ -551,7 +551,7 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
         tag.style.color = color;
         tag.style.border = `1.5px solid ${color}`;
         tag.style.boxShadow = `0 0 12px ${color}88`;
-        tag.innerHTML = `<span style="display:inline-flex;min-width:11px;height:14px;justify-content:center;align-items:center;flex-shrink:0">${iconHtml}</span><span style="font-weight:900!important;">${THEME_KEYS_ALL.includes(targetType) ? textLabel : buffTxtHtml(textLabel)}</span>`; // иконки одной ширины — текст подсказок ровно по левому краю
+        tag.innerHTML = `<span style="display:inline-flex;min-width:11px;height:14px;justify-content:center;align-items:center;flex-shrink:0">${iconHtml}</span><span style="font-weight:900!important;">${coin || THEME_KEYS_ALL.includes(targetType) ? textLabel : buffTxtHtml(textLabel)}</span>`; // иконки одной ширины — текст подсказок ровно по левому краю
         fxLayer.appendChild(tag);
         tag.style.justifyContent = 'flex-start';
         tag.style.textAlign = 'left';
@@ -568,8 +568,6 @@ function spawnFlyingArrivalFX(startX, startY, targetType, textLabel, color, faIc
             const from=name.offsetWidth, to=value.offsetWidth;
             label.style.setProperty('--meal-from',from+'px');
             label.style.setProperty('--meal-to',to+'px');
-            // При расширении меняем текст в конце, при сужении — до начала движения.
-            label.style.setProperty('--meal-switch',to>from?'.7s':'.6s');
         } else if (!bKey) tag.style.animationDuration='0.9s';
         layoutHintTag(tag, startX, startY, pair);
         if(mealName)tag.classList.add('meal-sized');
@@ -1095,6 +1093,7 @@ function fitFlightToScreen(oldWidth,oldHeight) {
         pipe.bottom=height-top-pipe.gap;
     }
     owl.x+=dx; owl.y+=owlShift; owl.baseY+=owlShift;
+    for(const pt of particles)if(pt.rebound){pt.x+=dx;pt.y*=k}
     if(routeEffects.napping)routeEffects.shiftRest(owlShift);
     // Вспышка рывка и искры магнита сохраняют расстояние до совы при смене высоты окна.
     for(const group of [SHZ.rings,SHZ.sparks]){
@@ -1149,7 +1148,7 @@ function rarePipeStep(pipe,prev,vb) {
     const roll=FlightDice.next(seed^0x59d32af1);
     if(roll%100>=34)return;
     const from=prev.top+(prev.gap-pipe.gap)/2,span=vb.max-vb.min;
-    const step=Math.min(126+((roll>>>10)%17),Math.round(span*(.79+.01*((roll>>>18)%9))));
+    const step=Math.min(134+((roll>>>10)%17),Math.round(span*(.82+.01*((roll>>>18)%9))));
     if(step<72||step<Math.abs(pipe.top-from)+10)return;
     let dir=roll&1?1:-1;
     if(from+dir*step<vb.min||from+dir*step>vb.max)dir=-dir;
@@ -1627,6 +1626,8 @@ function handleTap(e) {
         if (!tutorialSession) {
             medals.health();
             AudioFX.prepareLake();
+            // После первого тапа кнопки запаса доступны сразу, до очередного обновления панели.
+            if(document.getElementById('invBar')?.childElementCount)invRender();
             startTrial();
             launchTourOnce(getDifficultyMultipliers());
         }

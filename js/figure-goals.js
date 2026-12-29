@@ -38,7 +38,7 @@ function showcaseRoom(){
 
 // Полная сцена живёт в одном экземпляре, отдельно от миниатюр профиля.
 function prepareGoalFigures() {
-    if(tutorialSession)return;
+    if(tutorialSession||window.__booting)return;
     const id=selectedTopic();
     if(hasTopicFigure(id))prepareStage(id);
     else preparedStage=null;

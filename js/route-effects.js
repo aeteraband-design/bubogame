@@ -718,6 +718,7 @@ function createRouteEffects(preview=false){
     g.drawImage(visionFrame,-W/2,-H/2);g.restore();
     output.drawImage(scene,0,0,output.canvas.width,output.canvas.height);
     output.restore();
+    return true;
  }
  function spiral(x,y){
     if(visible()!==4 && visible()!==5)return;

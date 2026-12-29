@@ -308,6 +308,7 @@ const routeMotion=(()=>{
             if(duckOnScreen&&crossed(30,12.5))AudioFX.playLake('duck');
             if(duckOnScreen&&crossed(30,12.86))AudioFX.playLake('reply');
             // Голос совы не перебивает короткую реплику утки на озере.
+            if(moonPhase>=.995&&crossed(64,36)&&stormCover<.5)AudioFX.playLake('wolf');
             if(crossed(49,16)&&stormCover<.5&&(cycle<8.7||cycle>13.7))AudioFX.playLake('owl');
             if(crossed(21,9)&&stormCover<.5){
                 const cycle=Math.floor(time/21);
@@ -563,7 +564,7 @@ const routeMotion=(()=>{
             const start=now+i*.21,f=pitch*(1-i*.15);
             for(let j=0;j<6;j++){
                 const v=sin((j+.5)*PI/6),hz=f*(.93+.26*v-j*.018);
-                a._toneSweep(start+j*.027,.049,hz,hz*.84,1250,520,.037*v,'triangle',.36);
+                a._toneSweep(start+j*.027,.049,hz,hz*.84,1250,520,.030*v,'triangle',.36);
                 a._toneSweep(start+j*.027,.042,hz*2.9,hz*2.35,1700,800,.012*v,'sine',.22);
             }
         }

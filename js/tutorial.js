@@ -339,12 +339,12 @@ function startLesson() {
         function fit(rightEdge) {
             fitFlightSpeech(bubbleBody, Math.min(step === 'skills' ? 254 : 230, rightEdge - 16));
             const w = bubbleBody.offsetWidth, h = bubbleBody.offsetHeight;
-            const left = Math.max(8, Math.min(rightEdge - w - 8, x - Math.min(25, w / 4)));
+            const left = Math.max(8, Math.min(rightEdge - w - 8, x - Math.min(skyDemo ? 43 : 25, w / 4)));
             const below = head - h - 17 < hudBottom;
             const bottom = Math.min(below ? y + 25 * scale + 15 + h : head - 15, footerTop - 12);
             return { w, left, below, bottom, top: bottom - h };
         }
-        let placement = fit(area.width);
+        let placement = fit(area.width - (skyDemo ? 16 : 0));
         if (item && !item.collected && item.x > owl.x + owl.radius * 2) {
             const halo = (item.radius + 6) * scale, itemY = item.y * scale, itemLeft = item.x * scale - halo;
             if (itemLeft >= 128 && itemLeft < area.width && placement.left + placement.w + 8 > itemLeft &&
@@ -468,15 +468,15 @@ function startLesson() {
     // Учебный подъём не создаёт полёт и не расходует вопросы профиля.
     let skyDemo=null;
     const practiceCards=[
-        {lvl:'s',question:'Что вернёт целую жизнь?',
+        {lvl:'s',question:'Что поймать, чтобы вернуть целую жизнь?',
             options:{A:'Бургер',B:'Перо',C:'Сердце',D:'Коктейль'},correct:'C',
-            why:'Сердце вернёт целую жизнь, а бургер — половину.'},
-        {lvl:'s',question:'Что собирать на карте, чтобы взлететь над облаками?',
+            why:'Сердце возвращает одну жизнь, а бургер — до половины.'},
+        {lvl:'s',question:'Что открывает путь в небо?',
             options:{A:'Значки темы',B:'Перья',C:'Сердца',D:'Монеты'},correct:'A',
-            why:'На карте собирай значки темы. В небе знаки вопроса открывают карточку с вопросом.'},
-        {lvl:'s',question:'За что дают ключи от карт?',
-            options:{A:'За перья',B:'За очки',C:'За сердца',D:'За монеты'},correct:'B',
-            why:'Каждые '+pfFmt(MapKeys.price)+' очков полёта дают ключ. Его можно потратить на любую закрытую карту.'}
+            why:'На карте собирай значки темы, а в небе лови знаки вопроса.'},
+        {lvl:'s',question:'Что показывает перо вверху экрана?',
+            options:{A:'Время полёта',B:'Запас сил',C:'Число жизней',D:'Счёт'},correct:'B',
+            why:'Перо показывает, сколько сил осталось. Лови перья и напитки, чтобы пополнить запас.'}
     ];
     function blitzIntro(resuming=false){
         mode='example';
@@ -485,10 +485,10 @@ function startLesson() {
         const k={phase:'gate',leg:3,t:0,clock:0,air:0,elapsed:0,distance:0,lastTap:-10,color:CATEGORIES.question.color,
             initX:owl.x/width,startX:owl.x/width,initY:owl.y/height,initV:owl.vy,
             initWing:owl.wing,initTilt:owl.rotation,rustled:reducedMotion.matches};
-        // Последняя пройденная труба уходит за край, пока появляется поток.
-        pipes=pipes.filter(p=>p.x<owl.x);
+        // До появления потока оставляем свободный участок за последней трубой.
+        k.runout=Math.max(0,...pipes.map(p=>p.x+p.width+32))/180+.32;
         items.length=particles.length=0;
-        k.exitPipes=true;k.x=width+65;
+        k.exitPipes=true;k.x=width+128;
         setFlightButton(true);
         skyDemo={k,last:performance.now(),index:0,right:0,marks:0,coins:0,paid:0,trail:[],road:[],x:1.08,y:.49,
             panel:{phase:'fly',leg:3,opened:0,limit:practiceCards.length,lessonAnswers:[],color:k.color,pickedCoins:0,clock:0}};
@@ -585,7 +585,7 @@ function startLesson() {
             if(m.coin){
                 if(Math.hypot(x-owl.x,y-owl.y)<owl.radius+19){
                     m.hit=true;d.coins++;
-                    SkyPanel.pickup(d.panel,1);
+                    SkyPanel.pickup(d.panel,1,x,y);
                     AudioFX.playCoin();
                     if(reducedMotion.matches)d.paid=d.coins;
                     else FlightWallet.flyCoin(x,y,d.coins,460,()=>{
@@ -670,18 +670,20 @@ function startLesson() {
             if(k.phase!=='gate'&&k.phase!=='up')dtMult=0;
             ctx.setTransform(z,0,0,z,0,0);
             if(k.phase==='gate'&&!heldMode){
-                const u=Math.min(1,k.clock/1.65),t=ease(u);
+                const flight=Math.max(0,k.clock-k.runout);
+                const span=(width+128-owl.x-42)/166.2;
+                const u=Math.min(1,flight/span),t=ease(Math.min(1,k.clock/(span+k.runout)));
                 const end=owl.x+42;
-                k.x=width+65+(end-width-65)*u;
+                k.x=width+128+(end-width-128)*u;
                 for(const pipe of pipes)pipe.x-=dt*180;
                 cityOffset+=dt*139;
                 const aim=b.gateY-Math.min(104,(b.gateY-b.top)*.32);
-                owl.y=k.initY*height+(aim-k.initY*height)*t+60*k.initV*k.clock*(1-u)**8;
+                owl.y=k.initY*height+(aim-k.initY*height)*t+60*k.initV*k.clock*Math.exp(-7*k.clock)*(1-t);
                 owl.rotation=k.initTilt*(1-t)-.19*t;owl.wing=.5+.46*Math.sin(k.clock*14);
                 if(!k.vent&&k.x-owl.x<=134){k.vent=true;playQuestionSound('vent')}
                 if(u===1){
                     k.phase='up';k.startX=k.x/width;k.initX=owl.x/width;k.initY=owl.y/height;
-                    k.initTilt=owl.rotation;k.initWing=owl.wing;k.initV=0;
+                    k.initTilt=owl.rotation;k.initWing=owl.wing;k.initV=-1.6;k.t=0;
                     pipes.length=0;playQuestionSound('up');
                 }
             }
@@ -745,7 +747,8 @@ function startLesson() {
     }
     function finishLesson() {
         change('done');
-        chapter.querySelector('strong').textContent='Финиш · Верно '+skyDemo.right+' из 3';
+        chapter.querySelector('strong').textContent='Верно '+skyDemo.right+' из '+practiceCards.length;
+        chapter.querySelector('span').textContent='В уроке: '+skyDemo.coins+' '+ruPlural(skyDemo.coins,['монета','монеты','монет']);
         showCue('Обучение пройдено!', 'fa-flag-checkered', '#FFD36A', true);
         mode = 'done';
         overlay.prepend(document.getElementById('vicConfetti'));
@@ -771,20 +774,18 @@ function startLesson() {
         const practice = step === 'skills' || step === 'practice';
         const opening = spacer ? gap : step === 'narrow' ? narrowGap(gap, issued) : gap + (gapOffsets[step] ?? 40);
         const plan = { gap: opening, lane: [0.46, 0.53, 0.49, 0.55][issued % 4], tag };
-        const readyForPickup = step !== 'feather' || stamina <= maxStamina * 0.8;
+        const readyForPickup = step !== 'feather' || (pickupExplained && !braking && stamina <= maxStamina * 0.8);
         if (pickup && !spacer && readyForPickup && !pickupTag && !pickupCaught) {
             pickupTag = tag;
             plan.itemType = pickup.itemType;
             if (pickup.timer) plan.demo = true;
             if (step === 'feather') {
-                plan.stationary = true;
                 lastSupportIssued = totalIssued;
             }
         } else if (step === 'practice' && issued >= 2 && !practiceFeatherPlanned) {
             practiceFeatherPlanned = true;
             tag.support = true;
             plan.itemType = 'stamina';
-            plan.stationary = true;
             lastSupportIssued = totalIssued;
         } else if ((!practice || practiceFeatherPlanned) && keys.indexOf(step) > keys.indexOf('exhaust') &&
                    (step !== 'narrow' || issued < 3) &&
@@ -961,6 +962,9 @@ function startLesson() {
         }
         if (step === 'gate' && clean >= 2) {
             change('heart');
+        } else if (step==='feather'&&!pickupExplained&&frame>=dialogueAfter&&stamina<=maxStamina*.8) {
+            pickupExplained=true;
+            speak(pickup.intro);
         } else if (pickup) {
             checkPickup(pickup, ahead);
         } else if (step === 'exhaust' && !exhaustionDemo && frame >= dialogueAfter && canShowExhaustion()) {
@@ -1022,6 +1026,10 @@ function startLesson() {
         },
         paintSky,
         get paused() { return mode !== 'flying'; },
+        // При промахе clean обнуляется, и появление труб сразу возобновляется.
+        get lastApproach(){
+            return step==='narrow' && clean+pipes.filter(p=>p.tutorialTag?.group===group&&!p.tutorialTag.counted).length>=3;
+        },
         get pipeSpacing() { return pickupLesson() && !pickupTag && !pickupCaught ? 280 : 320; },
         pipePlan,
         afterFrame,

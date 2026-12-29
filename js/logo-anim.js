@@ -316,7 +316,8 @@
             }
             tile.style.setProperty('--lc', state.line);
         }
-        if (!canRun()) { stop(); return; }
+        // После «Сразу в игру» учебная реплика больше не относится к открытому меню.
+        if (!canRun() || (tutorialPrompts.includes(flags.say) && !needsTutorial())) { stop(); return; }
         const L = sizeCanvas(), t = (now - t0) / 1000, { tx, ty, ts } = L;
         g.clearRect(0, 0, L.w, L.h);
         const OS = ts * 1.3, col = state.glow;
@@ -396,6 +397,9 @@
         { id:'shz3', state:'shazam', text:'Слышишь отсчёт? Пора вернуться в проём, пока действует ШАЗАМ!' },
         { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е перо с ∞ даёт +20% к запасу сил до конца попытки.` },
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
+        { id:'badShield', text:'Красный щит отбивает значки. Догони их и подбери!' },
+        { id:'dailySign', text:'Поймай первый знак вопроса в небе за день и получи подарок!' },
+        { id:'finishFlag', text:'После Блица поймай флажок. Промахнулся? Он появится снова.' },
         { id:'star', text:'Секретный кубик может дать бонус, а может и отнять сердце!' },
         { id:'food', state:'fat', text:'Еда вернёт 0,5 жизни. Три мигающие дуги? Я переем!' },
         { id:'coin', text:'Лови монеты над облаками. Их можно потратить в лавке!' },
@@ -407,7 +411,7 @@
         { id:'stam', text:'Обычное перо вернёт до 40% сил. Лови его, когда запас уменьшится!' },
         { id:'them', text:'Собирай значки темы без пропусков и получай больше очков!' },
         { id:'hit', state:'dizzy', text:'После удара о трубу я неуязвима около двух секунд.' },
-        { id:'save', text:'Попытки кончились? Собранные значки темы сохранятся.' },
+        { id:'save', text:'Попытки кончились? Загляни в лавку или дождись полуночи.' },
 
         // Погода, препятствия и состояния
         { id:'rain', cities:[0,1,3,4], state:'wet', text:'Под дождём голова быстрее перестаёт кружиться!' },
@@ -465,7 +469,7 @@
     function noAttemptHint() {
         const next = attemptNext();
         const tips = [];
-        if (!next.sale && next.afford) tips.push({id:'na-shop', text:`На попытку хватает! В лавке она стоит ${attemptCostText(next.price)}.`});
+        if (!next.sale && next.afford) tips.push({id:'na-shop', target:'openShopBtn', text:`На попытку хватает! В лавке она стоит ${attemptCostText(next.price)}.`});
         if (rouletteSpins>0) tips.push({id:'na-spin', text:'В обычной рулетке можно выиграть попытку.'});
         else if(goldCount())tips.push({id:'na-spin',text:'В золотой рулетке можно выиграть монеты на попытку.'});
         tips.push({id:'na-midnight', text:'В полночь вернутся попытки. Значки и очки сохранятся!'});
@@ -476,7 +480,12 @@
     const LS_SET = (k, v) => { try { BuboStorage.setItem(k, v); } catch (e) {} };
     const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
     let greetPending = LS_GET('bubo_hello_day') !== dayKey(), lastShown = true, sayNow = null, sayHideT = 0, announcedEmpty = false;
-    let tutorialPromptShown = false;
+    let tutorialPromptIndex = 0;
+    const tutorialPrompts = [TUTORIAL_START,
+        {id:'tutorial-help',text:'В обучении покажу, как играть.'},
+        {id:'tutorial-try',text:'Потренируйся, чтобы сберечь попытки.'},
+        {id:'tutorial-skip',text:'Можно сразу выбрать тему и лететь.'}
+    ];
     const shownMaps = new Set();
     // До загрузки банка смотрим только на текущий вылет. Меню не создаёт его снимок.
     function quizPays(){
@@ -484,11 +493,15 @@
         return FLIGHT_GOAL>=70 && !(s?.practice&&!s.complete) && !s?.empty;
     }
     function nextHint() {   // по кругу без повторов
+        const empty=noAttempts(), inStock=shopLeft('a1',shopStock())>0;
+        const giftReady=pfAwards.record().last!==todayKey();
         const ids = HINTS.filter(h => h && (h.text || h.resolve) &&
             (h.city == null || h.city === route.current) && (!h.cities || h.cities.includes(route.current)) &&
             (h.id!=='quiz'||quizPays()) &&
             (h.id!=='paus'||FlightAttempts.occupied().length) &&
-            (!noAttempts() || !['qatt','quiz','save'].includes(h.id))).map(h => h.id);
+            (h.id!=='dailySign'||giftReady) &&
+            (inStock||!['qatt','save'].includes(h.id)) &&
+            (!empty || !['qatt','quiz','save'].includes(h.id))).map(h => h.id);
         if (!ids.length) return null;
         let q = []; try { q = JSON.parse(LS_GET('bubo_hint_q') || '[]').filter(id => ids.indexOf(id) >= 0); } catch (e) {}
         if (!q.some(id => !recent.includes(id))) {
@@ -539,21 +552,27 @@
     say.innerHTML = '<div class="lg-say-b"><span></span></div>';
     say.style.display = 'none';
     wrap.appendChild(say);
-    const sayB = say.firstElementChild, sayT = sayB.querySelector('span'), dots = say.querySelectorAll('i'); let saySteps = [];
+    const sayB = say.firstElementChild, sayT = sayB.querySelector('span'); let saySteps = [];
     const sayStep = (fn, ms) => saySteps.push(setTimeout(fn, ms));
     const sayClear = () => { saySteps.forEach(clearTimeout); saySteps = []; };
     let lastAttemptGuide = null;
     function pickSay() {   // какую реплику скажет сова при этом появлении (или промолчит)
         if (!noAttempts()) { announcedEmpty = false; lastAttemptGuide = null; }
-        if (!needsTutorial()) tutorialPromptShown = false;
-        else if (!tutorialPromptShown || window.__owlSayNext?.id === 'welcome') {
-            tutorialPromptShown = true;
+        if (!needsTutorial()) tutorialPromptIndex = 0;
+        else {
+            if(window.__owlSayNext?.id==='welcome')tutorialPromptIndex=0;
             window.__owlSayNext = null;
             greetPending = false;
             lastShown = true;
-            return TUTORIAL_START;
+            return tutorialPrompts[tutorialPromptIndex++ % tutorialPrompts.length];
         }
         if (window.__owlSayNext) { const s = window.__owlSayNext; window.__owlSayNext = null; greetPending = false; lastShown = true; return s; }   // сказать сразу (приветствие после регистрации)
+        if(!route.pending&&!FlightAttempts.free()&&FlightAttempts.occupied().length&&!recent.includes('resume-held')){
+            return remember({id:'resume-held',target:'menuAttempts',text:'Нажми «Попытки» и продолжи полёт на паузе. Новая попытка не нужна.'});
+        }
+        if(!route.pending&&FlightAttempts.free()&&FlightAttempts.ongoing(collected)&&!FlightAttempts.held(collected)&&!recent.includes('retry-topic')){
+            return remember({id:'retry-topic',text:'Прогресс сохранён. Чтобы продолжить, начни новую попытку.'});
+        }
         const guide = noAttempts() && attemptGuide();
         if (guide && guide.id !== lastAttemptGuide) {
             announcedEmpty = lastShown = true;
@@ -585,15 +604,13 @@
             return remember(START);
         return remember(nextHint());
     }
-    // ставим облачко: хвостик из кружочков ведёт к голове совы, плашка — выше и правее плитки, в пределах экрана и ниже кнопок верхней панели
+    // ставим облачко: хвостик ведёт к голове совы, плашка — выше и правее плитки, в пределах экрана и ниже кнопок верхней панели
     function sayPlace(L) {
         const W = wrap.clientWidth, H = wrap.clientHeight;
         if (!W) return;
         const cx = cv.offsetLeft + L.tx, top = cv.offsetTop + L.ty - L.ts / 2, ts = L.ts;
-        const u = Math.max(0.8, Math.min(1.25, ts / 74));   // кружочки — под размер плитки
-        const ds = [[9, 8], [4, 4.5]];   // [сдвиг вбок, диаметр]: большой касается облачка, маленький — у совы
+        const u = Math.max(0.8, Math.min(1.25, ts / 74));   // отступ — под размер плитки
         const ax = cx + ts * 0.16, ay = top - ts * 0.04;      // точка у головы совы
-        dots.forEach((d, i) => { const [dx, s] = ds[i]; d.style.width = d.style.height = (s * u).toFixed(1) + 'px'; d.style.left = (dx * u - s * u / 2).toFixed(1) + 'px'; });
         const tailH = 11 * u;
         // ширина плашки: короткая реплика — в одну строку, длинная — не шире ~268px и края экрана
         const compact = top < 122 || document.documentElement.classList.contains('menu-pc');
@@ -639,11 +656,7 @@
         sayB.style.left = px.toFixed(1) + 'px';
         sayB.style.setProperty('--ox', Math.max(0, Math.min(100, -px / pw * 100)).toFixed(0) + '%');
         sayB.style.setProperty('--tx', Math.max(12, Math.min(pw - 12, -px + 6 * u)).toFixed(1) + 'px');   // уголок — над головой совы
-        // хвостик тянется от плашки к сове: верхний кружок — у низа плашки, нижний — у головы
-        const span = Math.max(8, ay - pb);
-        dots.forEach((d, i) => { const s = ds[i][1]; d.style.top = (i ? span * 0.7 - s * u / 2 : -s * u * 0.2).toFixed(1) + 'px'; });   // большой наполовину заходит под облачко
     }
-    // показ: кружок у совы → средний → верхний → облачко; скрытие — в обратном порядке
     // Маркер живёт ровно столько, сколько реплика. Рисуем с небольшим нахлёстом,
     // измеряя видимую кнопку после масштабирования и без изменения зоны нажатия.
     const owlMarker=(()=>{
@@ -720,7 +733,7 @@
         owlMarker.show(h);
         sayNow = h; sayT.textContent = formatOwlSpeech(String(typeof h.text === 'function' ? h.text() : h.text));
         say.style.setProperty('--sc', (state && state.line) || '#C4A1FF');
-        [sayB, ...dots].forEach(e => e.classList.remove('v', 'h'));
+        sayB.classList.remove('v', 'h');
         say.style.display = '';
         sayPlace(L);
         sayStep(() => sayB.classList.add('v'), 30);
@@ -730,10 +743,9 @@
         if (!sayNow && say.style.display === 'none') return;
         owlMarker.hide(now);
         sayNow = null; sayClear();
-        if (now) { [sayB, ...dots].forEach(e => e.classList.remove('v', 'h')); say.style.display = 'none'; return; }
-        const swap = (e) => { if (e.classList.contains('v')) { e.classList.remove('v'); e.classList.add('h'); } };
-        swap(sayB);
-        sayStep(() => { say.style.display = 'none'; [sayB, ...dots].forEach(e => e.classList.remove('v', 'h')); }, 500);
+        if (now) { sayB.classList.remove('v', 'h'); say.style.display = 'none'; return; }
+        sayB.classList.replace('v','h');
+        sayStep(() => { say.style.display = 'none'; sayB.classList.remove('v', 'h'); }, 500);
     }
     function stop() {
         sayHide(true);

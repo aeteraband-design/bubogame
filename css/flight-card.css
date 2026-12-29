@@ -272,6 +272,7 @@
 }
 .fq-win-amount b{font-weight:900;font-variant-numeric:tabular-nums}
 .fq-win-amount i{font-size:.84em;text-shadow:0 0 8px #f7a62273}
+.fq-win-amount.gold i{font-size:.98em}
 .fq-win-amount.xp{color:#fff}
 .fq-win-amount.xp i{color:#cd90ff;font-size:1em;text-shadow:0 0 8px #b052ff66}
 #fqLayer>.fq-confetti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5;contain:strict}

@@ -45,6 +45,9 @@ window.FlightWorld=(()=>{
             foodPortions,drinkCount,overeatTime,drunkTime,currentOvereatFactor,currentDrunkFactor,iceCreamCount,freezeTime,currentFreezeFactor,
             lowStaminaSoundTimer,lastCompressSpawnTime,lastSpawnedItemType,prevDistMult,pipesSinceIceCream,pipesSinceTheme,lastSpeedSpawnTime,lastSlowSpawnTime,lastShieldSpawnTime,
             waterTime,waterStreams,crystalTime,crystals,crystalPending,stormCover,stormIntensity,flightCoinBalance,flightStartingCoins,lastKnownDiffIdx};
+        // После отскока предмет ещё можно подобрать. Декоративные частицы не сохраняем.
+        const rebounds=particles.filter(p=>p.rebound);
+        if(rebounds.length)world.rebounds=rebounds;
         collected.rest=pack(world);
     }
     function shift(t){
@@ -63,6 +66,7 @@ window.FlightWorld=(()=>{
             lowStaminaSoundTimer,lastCompressSpawnTime,lastSpawnedItemType,prevDistMult,pipesSinceIceCream,pipesSinceTheme,lastSpeedSpawnTime,lastSlowSpawnTime,lastShieldSpawnTime,
             waterTime,waterStreams,crystalTime,crystals,crystalPending,stormCover,stormIntensity,flightCoinBalance,flightStartingCoins,lastKnownDiffIdx}=o);
         badShieldTime=o.badShieldTime||0;
+        particles=o.rebounds||[];
         Object.assign(owl,o.owl);Object.assign(WX,o.wx);Object.assign(STORM,o.storm);
         FlightQuiz.restoreProtection(o.protection);
         camZoom=o.camZoom??1;

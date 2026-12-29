@@ -9,6 +9,18 @@
             document.documentElement.classList.add('booting');   // пока идёт загрузка, меню скрыто: за экраном загрузки виден только фон игры (небо, город, облака)
             window.__booting = true;
             var shown = 0, target = 12, t0 = performance.now(), ready = false, lastT = t0, loFrame = 0;
+            // При пропавшем скрипте ждать первого кадра бесполезно.
+            var loadFailed = false;
+            function assetError(e) {
+                if (e.target?.tagName !== 'SCRIPT' || !e.target.src || e.target.async || ready) return;
+                loadFailed = true;
+                go.textContent = 'Сбой загрузки. Повторить';
+                go.classList.add('ready');
+                el.querySelector('.bl-foot').classList.add('done');
+                window.removeEventListener('resize', initStars);
+                window.removeEventListener('error', assetError, true);
+            }
+            window.addEventListener('error', assetError, true);
             function set(t) { if (t > target) target = t; }
             document.addEventListener('DOMContentLoaded', function () { set(45); }, {once:true});
             if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { set(75); });
@@ -212,26 +224,31 @@
                     el.remove();
                     oc.width = oc.height = 0;
                     window.__bootDone = null;
+                    // Загружаем витрину выбранного профиля после ухода заставки.
+                    if (typeof prepareGoalFigures === 'function') prepareGoalFigures();
                     if(!tutorialSession && collected.quiz?.unseen && hasWonGame){
                         AudioFX.setMode('victory');openVictoryModal();
                     }
                 }, 480);
             }
             el.addEventListener('click', function (e) { e.stopPropagation();
+                if (loadFailed) { location.reload(); return; }
                 if (!ready && e.isTrusted && typeof Haptics !== 'undefined') Haptics.flap();
                 dismiss(); });
             (function tick() {
-                if (!el.parentNode) return;
+                if (loadFailed || !el.parentNode) return;
                 var now = performance.now();
                 if (document.hidden || (ready && !exitT0 && now - lastT < 29)) {
                     requestAnimationFrame(tick);
                     return;
                 }
-                var k = Math.min(3, Math.max(0.3, (now - lastT) / 16.7)); lastT = now;
+                // Частицы ограничиваем тремя тактами. Проценты идут по времени даже при низком FPS.
+                var elapsed = Math.min(250, now - lastT) / 16.7;
+                var k = Math.min(3, Math.max(0.3, elapsed)); lastT = now;
                 if (!entryT0 && owlOk && window.__sceneDrawn && typeof owl !== 'undefined' && owl && owl.draw) entryT0 = now;   // прилёт начинается, когда игра готова рисовать сову
                 var ep = entryT0 ? Math.min(1, (now - entryT0) / 1000 / ENTRY) : 0;
-                var step = (target - shown) * 0.1 * k + 0.35 * k;
-                shown += Math.min(step, 0.5 * k);   // не быстрее ~30% в секунду: состояния совы сменяются плавно, но недолго
+                var step = ((target - shown) * 0.1 + 0.35) * elapsed;
+                shown += Math.min(step, 0.5 * elapsed);   // не быстрее ~30% в секунду: состояния совы сменяются плавно, но недолго
                 if (shown > target) shown = target;
                 if (ep < 1 && shown > 16) shown = 16;   // пока сова летит к центру, состояния не начинаются
                 // движение: прилетает слева тремя прыжками, как в игре (взмах — подскок — снижение), и садится в центр
@@ -277,7 +294,7 @@
                 if (owlBox) { owlBox.style.setProperty('--hx', (MV.x * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--hy', (MV.y * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--ho', Math.max(0, 1 - (MV.exit || 0) * 1.1).toFixed(3)); }
                 syncLogo();
                 if (!ready) {
-                    if (shown >= 99.9 && ep >= 1) { ready = true; window.__bootIdle = true; go.classList.add('ready'); el.querySelector('.bl-foot').classList.add('done'); }
+                    if (shown >= 99.9 && ep >= 1) { window.removeEventListener('error', assetError, true); ready = true; window.__bootIdle = true; go.classList.add('ready'); el.querySelector('.bl-foot').classList.add('done'); }
                 }
                 requestAnimationFrame(tick);
             })();

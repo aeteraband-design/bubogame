@@ -53,6 +53,10 @@ const BuboStorage = (() => {
         object('bubo_stats');object('bubo_profile');object('bubo_inv');
         // Повреждённая запись не должна выглядеть как первый день и давать второй приз.
         const rewards=object('bubo_achievements');
+        // История участвует в подборе вопроса до первого сохранения полёта.
+        if(Object.hasOwn(data,'bubo_quiz_seen')&&!Array.isArray(JSON.parse(data.bubo_quiz_seen)))throw Error();
+        // Записи без версии и v1 читаются как прежний календарь. Более новые не затираем.
+        whole(rewards?.v,0,2);
         if(rewards?.v===2){
             for(const k of ['days','total']){
                 if(rewards[k]===undefined)throw Error();

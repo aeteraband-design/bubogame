@@ -47,7 +47,14 @@ module.exports=async function checkDailyCoins(){
                 const paid=coinsGet();
                 k.elapsed=59.995;k.first=k.bonus=1000;dtMult=1;
                 SkyFlight.advance(k);
-                for(let i=0;i<80&&s.sky;i++)SkyFlight.transition();
+                check(k.finishFlag&&!k.finishFlag.caught&&!s.finishing&&coinsGet()===paid,
+                    'До флажка нет итогов и повторной выплаты');
+                for(let i=0;i<1300&&k.phase==='fly';i++){
+                    owl.y=k.finishFlag.y;owl.vy=0;
+                    SkyFlight.advance(k);
+                }
+                check(k.finishFlag.caught&&k.phase==='down','Нет захвата флажка');
+                for(let i=0;i<180&&s.sky;i++)SkyFlight.transition();
                 check(!s.sky&&s.finishing&&!k.swoop&&!document.querySelector('.wallet-deposit')&&coinsGet()===paid,
                     'Блиц должен вести к итогам без спуска и повторной выплаты');
             }

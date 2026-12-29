@@ -51,9 +51,9 @@ const FlightRing=(()=>{
         if(!marks.length)return;
         if(marks[0].f!==collected||goalMotion.matches||window.__quiet019){clear();return}
         for(let i=marks.length-1;i>=0;i--){
-            const m=marks[i],t=Math.min(1,clamp(((m.t+=dt)-4)/25)),arc=Math.sin(Math.PI*t);
-            const u=t*t*(3-2*t);
-            m.node.style.transform='translate('+ (m.dx*u+42*arc)+'px,'+(m.dy*u-32*arc)+'px) rotate('+(-17*arc)+'deg) scale('+(1+.13*arc-.18*t)+')';
+            const m=marks[i],t=Math.min(1,clamp(((m.t+=dt)-4)/25));
+            const u=t*t*(3-2*t),arc=Math.sin(Math.PI*u);
+            m.node.style.transform='translate('+ (m.dx*u+16*arc)+'px,'+(m.dy*u-21*arc)+'px) rotate('+(-17*arc)+'deg) scale('+(1+.13*arc-.18*t)+')';
             m.node.style.opacity=String(Math.min(1,t*9));
             if(t<1)continue;
             m.node.remove();marks.splice(i,1);updateCollectionHUD();

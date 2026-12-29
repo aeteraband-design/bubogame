@@ -4,18 +4,9 @@ const SkyPanel=(()=>{
     const hud=id('bottomHud'),road=id('flightTopic'),panel=id('skyPanel');
     const coins=id('skyCoins'),heading=id('skyHeading'),results=id('skyResults'),ring=id('skyScore');
     const caption=panel.querySelector('.sky-earned span'),normalCaption=caption.textContent;
-    let gain=0,gainAt=-Infinity;
-    function resetGain(){
-        gain=0;gainAt=-Infinity;
-        caption.style.removeProperty('color');
-        caption.textContent=flight?.lessonAnswers?'В уроке':normalCaption;
-    }
-    function pickup(k,amount){
-        if(!k||k!==flight||amount<=0)return;
-        gain=(k.clock-gainAt<=.8?gain:0)+amount;
-        gainAt=k.clock;
-        caption.style.color='#ffdc81';
-        caption.textContent='+'+gain+' '+ruPlural(gain,['монета','монеты','монет']);
+    function pickup(k,amount,x,y){
+        if(!k||amount<=0)return;
+        spawnFlyingArrivalFX(x,y,'other','+'+amount+' '+ruPlural(amount,['монета','монеты','монет']),'#FFC53D','fa-coins');
     }
     const canvas=ring.querySelector('canvas'),g=canvas.getContext('2d');
     const still=()=>goalMotion.matches||window.__quiet019;
@@ -61,8 +52,7 @@ const SkyPanel=(()=>{
         dirty=true;
     }
     function stage(k){
-        if(flight!==k){hide();flight=k;resetGain()}
-        if(gain&&(k.phase==='question'||k.clock-gainAt>1.3))resetGain();
+        if(flight!==k){hide();flight=k;caption.textContent=k.lessonAnswers?'В уроке':normalCaption}
         const next=k.phase;
         // На третьем подъёме дождаться окончания заставки Блица.
         if(phase===next){

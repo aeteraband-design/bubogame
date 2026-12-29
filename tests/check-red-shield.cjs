@@ -133,11 +133,16 @@ module.exports=async function checkRedShield(){
                 const trail=particles.filter(p=>p.kind==='ricochet'&&p.token.type===type);
                 check(!it.collected&&!it.isCollecting&&!items.includes(it),'Подбор вместо отбоя '+type);
                 check(trail.length===1&&trail[0].vx>0&&Number.isFinite(trail[0].vy),'Нет отскока '+type);
-                if(type==='question')check(it.missed&&collected.points.missed,'Значок темы не отмечен пропущенным');
+                if(type==='question')check(!it.missed,'Рано считать отскок промахом');
             }
             check(!events.length,'События от отбитых предметов '+events.join());
             check(before===rewardState()&&badShieldTime===600,'Отбитые предметы изменили награды или полёт');
         }finally{for(const restoreMethod of restore)restoreMethod()}
+        const sign=particles.find(p=>p.rebound?.type==='question'),n=collected.question;
+        sign.age=12;sign.x=owl.x;sign.y=owl.y;
+        updateFlightItems(0,0);updateFlightItems(0,0);
+        check(collected.question===n+1&&!particles.includes(sign),'Повторный подбор ровно один раз');
+        particles.length=items.length=0;
         // Подводим сову к верхнему краю настоящего проёма.
         const p={x:owl.x-43,width:86,top:owl.y+2,gap:200,bottom:height-owl.y-202,artVariant:0};
         pipes.push(p);update();
@@ -172,8 +177,28 @@ module.exports=async function checkRedShield(){
         check(badShieldTime===600,'Нет щита перед подъёмом');
         collected.question=collected.points.peak=SkyFlight.goal(1);
         for(let i=0;i<800&&!SkyFlight.current();i++)SkyFlight.transition();
-        check(SkyFlight.current()?.leg===1&&!badShieldTime&&!shieldTime,'Красный щит перенесён в небо');
-        __lastPick.neg=null;
+        check(SkyFlight.current()?.leg===1&&badShieldTime===600&&shieldTime===600,'На подъёме потеряно время щита');
+        const sky=SkyFlight.current();
+        for(let i=0;i<800&&sky.phase!=='ready';i++)SkyFlight.transition();
+        check(sky.phase==='ready'&&SkyFlight.tap(),'Старт в небе');
+        sky.elapsed=2;sky.distance=192;
+        const art=SkyArt.draw;
+        let first;
+        try{
+            SkyArt.draw=(g,k,b,each)=>each(k,(i,x,y)=>{first??={i,x,y}});
+            SkyFlight.draw(ctx,sky);
+        }finally{SkyArt.draw=art}
+        check(!!first,'Нет видимого знака');
+        center();owl.y=first.y;
+        const total=sky.total;
+        SkyFlight.advance(sky);
+        const mark=particles.find(p=>p.rebound?.type==='skySign');
+        check(mark&&sky.total===total&&sky.first>first.i,'Нет отбоя в небе');
+        draw();
+        Object.assign(mark,{x:owl.x,y:owl.y,age:12});
+        SkyFlight.advance(sky);SkyFlight.advance(sky);
+        check(!particles.includes(mark)&&sky.total===total+1,'Повторный подбор знака в небе');
+        endBadShield();__lastPick.neg=null;
         forcePenalty(()=>handleSecretRoulette(owl.x,owl.y));
         check(!badShieldTime,'Красный щит выпал в небе');
         return {checks,types:kinds,seconds:10};

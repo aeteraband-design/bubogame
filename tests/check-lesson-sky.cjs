@@ -34,7 +34,7 @@ module.exports=async function checkLessonSky(page,shot=async()=>{}){
     const tap=()=>f.tap('#gameCanvas',{force:true,position:{x:120,y:190}});
     await tap();
     await f.waitForFunction(()=>document.querySelector('#skyCoins').textContent==='2');
-    assert.match(await f.innerText('.sky-earned span'),/^\+2\sмонеты$/);
+    assert.equal(await f.innerText('.sky-earned span'),'В уроке');
     await f.evaluate(()=>window.pair=true);
     await shot('pair');
     await f.tap('#homeBtn');
@@ -59,6 +59,7 @@ module.exports=async function checkLessonSky(page,shot=async()=>{}){
     }
     await f.waitForSelector('#tutorialOverlay[data-step=done]');
     assert.match(await f.innerText('#lessonChapter'),/3 из 3/);
+    assert.match(await f.innerText('#lessonChapter'),/В уроке: ([2-9]|1[0-2])\s+монет/);
     assert(await f.evaluate(()=>hops>0));
     await shot('finish');
 };

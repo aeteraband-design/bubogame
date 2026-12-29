@@ -30,7 +30,18 @@ const encounters = (() => {
         if(liner.elapsed>=liner.duration)liner=nextPlane(liner.n+1);
     }
     // Один общий пролёт на ступень темы. После нового финиша ступени открываются заново.
+    // Отдельное время проезда, чтобы не менять последовательность встреч.
+    const streetDuration=9;
+    let streetTime=-20,streetVoice;
     function citySky(dt){
+        const previous=streetTime;
+        streetTime+=dt/60;
+        if(previous<0)streetVoice=null;
+        if(streetTime>=0&&streetTime<streetDuration&&(!streetVoice||streetVoice.interrupted)
+            &&AudioFX.ctx?.state==='running'&&!AudioFX.isSfxMuted&&AudioFX.sfxVolume){
+            streetVoice=AudioFX.playLake('siren',streetTime);
+        }
+        if(streetTime>=streetDuration)streetTime=-65;
         farSky(dt);
         const before=skyTime;
         skyTime+=dt/60;
@@ -52,6 +63,8 @@ const encounters = (() => {
     }
     const flyers=[],beetles=[];
     function reset({keepMasks=false}={}){
+        if(!keepMasks)streetTime=-20;
+        else if(streetTime>=0)streetTime=-50;
         nextDecor=4+decorPick(3);skyTime=-5-decorPick(10);pass=null;liner=null;beetles.length=0;
         drone=dust=null; flyers.length=0;
         // После спуска с небес продолжается та же попытка.
@@ -437,17 +450,21 @@ const encounters = (() => {
         }
     }
     // Короткие перекрывающиеся импульсы затихают сами при паузе и выходе в меню.
+    let rotorVoice;
     function rotor(before){
         const t=skyTime;
         const a=AudioFX;
         if(!a.sfxGain || a.ctx?.state!=='running' || a.isSfxMuted || document.hidden)return;
+        if(a._lakeBuffers.get('heli')){
+            if(!a._lakeVoices.has(rotorVoice)||before===0)rotorVoice=a.playLake('heli',t);
+            return;
+        }
         const pulse=Math.floor(skyTime*10);
         if(pulse===Math.floor(before*10))return;
         const gain=Math.sin(Math.PI*t/pass.duration)**2*(1-.82*stormCover);
         if(gain<.035)return;
         const time=a.ctx.currentTime+.012,pitch=1.04-.08*ease((t-4)/3);
-        a._noiseBand(time,.135,460*pitch,185*pitch,1.3,gain*.045,.19);
-        a._toneSweep(time,.125,108*pitch,91*pitch,330,170,gain*(pulse%2?.005:.009),'triangle',.24);
+        a.rotorPulse(time,pitch,gain,pulse%2===0);
     }
     function sky(){
         if(!gameActive || tutorialSession || route.current!==0)return;
@@ -469,8 +486,8 @@ const encounters = (() => {
             }
         }
     }
-    return {seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
-    buboRestore(data){({drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory={},lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
+    return {streetDuration,get streetTime(){return streetTime},seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {streetTime,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
+    buboRestore(data){streetVoice=null;({streetTime=-20,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory={},lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
     departDrone,drawDeparture(){if(drone?.phase==='leave')visitorArt.patrol(drone)},
     get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
 })();

@@ -439,6 +439,13 @@ const AudioFX = {
             this.menuSince = this.step;
         }
         if (this.step % 4 === 0 && this.step - this.menuSince >= 4) {
+            if(this.menuMap!==map&&!this._pendMode&&!this.isMusicMuted){
+                const t=this.ctx.currentTime,g=this.musicGain.gain;
+                g.cancelScheduledValues(t);
+                g.setValueAtTime(g.value,t);
+                g.linearRampToValueAtTime(.68*this.musicVolume,t+.095);
+                g.linearRampToValueAtTime(this.musicVolume,t+.58);
+            }
             this.menuMap = map;
             if (topic !== this.menuTopic) {
                 this.menuTopic = topic;
@@ -744,7 +751,7 @@ const AudioFX = {
         }
     },
     // Полоса шума с плавным движением частоты — «ветер»: мягкое нарастание, удержание и затухание без щелчков
-    _noiseBand(t, dur, f0, f1, q, vol, att) {
+    _noiseBand(t, dur, f0, f1, q, vol, att, output = this.sfxGain) {
         const ctx = this.ctx;
         this._ensureWindBuf();
         const src = ctx.createBufferSource(); src.buffer = this._windBuf; src.loop = true;
@@ -753,7 +760,7 @@ const AudioFX = {
         const g = ctx.createGain();
         g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + dur * att);
         g.gain.setValueAtTime(vol, t + Math.max(dur * att, dur * 0.7)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
-        src.connect(bp); bp.connect(g); g.connect(this.sfxGain || ctx.destination);
+        src.connect(bp); bp.connect(g); g.connect(output || ctx.destination);
         src.start(t, Math.random() * 3); src.stop(t + dur + 0.04);
     },
     // Тон с одновременным сдвигом высоты и тембра (фильтр открывается/закрывается) — «гул оборотов» или «тормозящая плёнка»
@@ -767,6 +774,24 @@ const AudioFX = {
         g.gain.setValueAtTime(vol, t + Math.max(dur * att, dur * 0.65)); g.gain.linearRampToValueAtTime(0.0001, t + dur);
         osc.connect(lp); lp.connect(g); g.connect(this.sfxGain || ctx.destination);
         osc.start(t); osc.stop(t + dur + 0.05);
+    },
+    rotorPulse(t,pitch,volume,strong) {
+        this._ensureWindBuf();
+        const c=this.ctx, noise=c.createBufferSource(), hum=c.createOscillator(), bp=c.createBiquadFilter();
+        const dur=.21;
+        noise.buffer=this._windBuf;
+        bp.type='bandpass';bp.Q.value=1.1;bp.frequency.value=310*pitch;
+        hum.frequency.value=99*pitch;
+        noise.connect(bp);
+        for(const [src,level] of [[bp,.031],[hum,strong?.007:.004]]){
+            const g=c.createGain();
+            g.gain.setValueAtTime(0,t);
+            g.gain.linearRampToValueAtTime(level*volume,t+.055);
+            g.gain.linearRampToValueAtTime(0,t+dur);
+            src.connect(g);g.connect(this.sfxGain);
+        }
+        noise.start(t,Math.random()*Math.max(0,noise.buffer.duration-dur-.01),dur);
+        hum.start(t);hum.stop(t+dur+.01);
     },
     playPipesHeat() {     // «Опасные трубы» включились: глухой «вух» поджига газа, короткая тревожная двухнотная сирена и треск огня
         try {
@@ -810,7 +835,7 @@ const AudioFX = {
     prepareLake(){
         const c=this.ctx;
         if(!c||tutorialSession||this.isSfxMuted||!this.sfxVolume)return;
-        const names=route.current===3?['duck','owl','lake']:route.current===2?['lake']:[];
+        const names=route.current===0?['cat','siren','heli']:route.current===3?['duck','owl','lake','wolf']:route.current===2?['lake']:[];
         for(const name of names){
             if(this._lakeBuffers.has(name))continue;
             this._lakeBuffers.set(name,null);
@@ -822,32 +847,61 @@ const AudioFX = {
         }
     },
     stopLake(){
-        for(const {src,gain} of this._lakeVoices){
+        for(const voice of this._lakeVoices){
+            const {src,gain}=voice;
+            voice.interrupted=true;
             const t=src.context.currentTime;
+            gain.gain.cancelScheduledValues(t);
             gain.gain.setTargetAtTime(0,t,.009);
             src.stop(t+.055);
         }
         this._lakeVoices.clear();
     },
-    playLake(kind) {
+    playLake(kind,offset=0) {
         const c=this.ctx;
         if(c?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
             !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||SkyFlight.current())return;
-        if(route.current!==3&&!(route.current===2&&kind==='splash'))return;
+        if(kind==='cat'||kind==='siren'||kind==='heli'){if(route.current!==0)return}
+        else if(route.current!==3&&!(route.current===2&&kind==='splash'))return;
         const name=kind==='reply'?'duck':kind==='splash'?'lake':kind;
         const buffer=this._lakeBuffers.get(name);
         if(!buffer){this.prepareLake();return}
         const src=c.createBufferSource(),gain=c.createGain(),v={src,gain};
         src.buffer=buffer;
         // Кряканье совпадает с двумя поворотами клюва. Второй зов тише и ниже.
-        const level={duck:.092,reply:.067,owl:.042,splash:.117}[kind];
-        const rate={duck:1,reply:.89,owl:1,splash:1}[kind];
-        src.playbackRate.value=rate*(.974+Math.random()*.052);
-        gain.gain.value=level;
-        src.connect(gain);gain.connect(this.sfxGain);
-        src.onended=()=>{this._lakeVoices.delete(v);src.disconnect();gain.disconnect()};
+        const level={duck:.073,reply:.052,owl:.042,splash:.095,cat:.052,wolf:.049,siren:.019,heli:.054}[kind];
+        const rate=kind==='reply'?.89:1;
+        src.playbackRate.value=(kind==='heli'||kind==='siren')?1:rate*(.974+Math.random()*.052);
+        if(offset>0){
+            gain.gain.setValueAtTime(0,c.currentTime);
+            gain.gain.linearRampToValueAtTime(level,c.currentTime+.14);
+        }else gain.gain.value=level;
+        if(kind==='siren'&&c.createStereoPanner){
+            const pan=c.createStereoPanner();
+            pan.pan.setValueAtTime(-.67+1.34*offset/buffer.duration,c.currentTime);
+            pan.pan.linearRampToValueAtTime(.67,c.currentTime+buffer.duration-offset);
+            src.connect(pan);pan.connect(gain);
+        }else src.connect(gain);
+        gain.connect(this.sfxGain);
+        // Два приглушённых отражения от фасадов. Общая громкость гасит и хвост при паузе.
+        const city=kind==='cat'||kind==='siren';
+        if(city){
+            const wall=c.createBiquadFilter();
+            wall.type='lowpass';wall.frequency.value=1850;
+            src.connect(wall);
+            for(const [delay,amount] of [[.107,.17],[.218,.078]]){
+                const path=c.createDelay(.3),wet=c.createGain();
+                path.delayTime.value=delay;wet.gain.value=amount;
+                wall.connect(path);path.connect(wet);wet.connect(gain);
+            }
+        }
+        src.onended=()=>{
+            const release=()=>{this._lakeVoices.delete(v);src.disconnect();gain.disconnect()};
+            if(city)setTimeout(release,260);else release();
+        };
         this._lakeVoices.add(v);
-        src.start();
+        src.start(0,offset);
+        return v;
     },
     playFrost(kind,hit=0) {
         if(this.ctx?.state!=='running'||this.isSfxMuted||this.sfxVolume===0)return;
@@ -1047,9 +1101,13 @@ const AudioFX = {
     },
 
     // Плавное изменение темпа/высоты музыки (около 1–1.5 с): ускорение до 1.3, замедление всего до 0.8
+    musicSpeedTarget() {
+        const boosted = (typeof speedBoostTime !== 'undefined' && speedBoostTime > 0) || (typeof shazamActive === 'function' && shazamActive());
+        return boosted ? 1.3 : ((typeof slowMotionTime !== 'undefined' && slowMotionTime > 0) ? 0.88 : 1.0);
+    },
     updateSpeedFactor() {
         const now = performance.now();
-        const target = (speedBoostTime > 0 || (typeof shazamActive === 'function' && shazamActive())) ? 1.3 : (slowMotionTime > 0 ? 0.88 : 1.0);
+        const target = this.musicSpeedTarget();
         if (this.factorTarget !== target) {
             this.factorFrom = (this.speedFactor === undefined) ? 1 : this.speedFactor;
             this.factorTarget = target;
@@ -1062,7 +1120,8 @@ const AudioFX = {
 
     // Мгновенно ставит темп музыки в нужное положение (без плавного разгона/торможения) — при старте новой игры и при загрузке прогресса
     snapSpeedFactor() {
-        const target = (typeof speedBoostTime !== 'undefined' && speedBoostTime > 0) ? 1.3 : ((typeof slowMotionTime !== 'undefined' && slowMotionTime > 0) ? 0.88 : 1.0);
+        const target = this.musicSpeedTarget();
+        this._shK = typeof shazamActive === 'function' && shazamActive() ? Math.min(1,SHZ.left/300) : 0;
         this.speedFactor = this.factorFrom = this.factorTarget = target;
         this.factorStart = performance.now() - 2000;
     },
@@ -1105,6 +1164,74 @@ const AudioFX = {
     _skyNote(s) {
         return this._skyLeg===3?this._workshopNote(s):this._libraryNote(s)*2;
     },
+    _band(now){
+        const out = this.musicGain;
+        const tone = (type, f, vol, dur, f2) => {
+            const os = this.ctx.createOscillator(), g = this.ctx.createGain();
+            os.type = type;
+            os.frequency.value = f; os.frequency.setValueAtTime(f, now);
+            if (f2) os.frequency.exponentialRampToValueAtTime(f2, now + dur * 0.8);
+            g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, now);
+            g.gain.linearRampToValueAtTime(vol, now + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            g.gain.linearRampToValueAtTime(0, now + dur + 0.01);
+            os.connect(g); g.connect(out);
+            os.start(now); os.stop(now + dur + 0.02);
+        };
+        const noise = (fType, freq, vol, dur, q) => {
+            if (!this._noiseBuf) {
+                const nb = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.7), this.ctx.sampleRate);
+                const d = nb.getChannelData(0);
+                for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+                this._noiseBuf = nb;
+            }
+            const ns = this.ctx.createBufferSource(), fl = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+            ns.buffer = this._noiseBuf;
+            fl.type = fType; fl.frequency.value = freq; fl.frequency.setValueAtTime(freq, now); if (q) { fl.Q.value = q; fl.Q.setValueAtTime(q, now); }
+            g.gain.value = vol; g.gain.setValueAtTime(vol, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            ns.connect(fl); fl.connect(g); g.connect(out);
+            ns.start(now); ns.stop(now + dur + 0.02);
+        };
+        return {tone,noise,out};
+    },
+    _shazamLayer(now,s8,bar,len,lvl,chord,band){
+        // ===== ШАЗАМ: свой слой поверх музыки уровня — плавно вступает, а за 5 с до конца так же плавно стихает =====
+        let tgt = 0;
+        try { if (typeof shazamActive === 'function' && shazamActive()) tgt = Math.max(0, Math.min(1, SHZ.left / 300)); } catch (e) {}
+        this._shK = (this._shK || 0) + (tgt - (this._shK || 0)) * (tgt > (this._shK || 0) ? 0.14 : 0.25);
+        const k = this._shK;
+        if (k > 0.02) {
+            const {tone,noise,out}=band||this._band(now);
+            const ch = chord();
+            // ШАЗАМ — геройская «электро-фанфара»: мягкая «медь» (квадрат + треугольник через фильтр, без «пилы»),
+            // скачущий бас октавами, марш-барабан и редкие электрические разряды. Без высоких «пиков» — не путается со звуком сбора
+            const brass = (f, vol, dur) => {
+                const os = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), lp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+                os.type = 'square'; os.frequency.setValueAtTime(f, now);
+                o2.type = 'triangle'; o2.frequency.setValueAtTime(f / 2, now);
+                lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.setValueAtTime(500, now); lp.frequency.linearRampToValueAtTime(1500, now + 0.06); lp.frequency.exponentialRampToValueAtTime(800, now + dur);
+                g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(vol, now + 0.03); g.gain.setValueAtTime(vol, now + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+                os.connect(lp); o2.connect(lp); lp.connect(g); g.connect(out);
+                os.start(now); o2.start(now); os.stop(now + dur + 0.02); o2.stop(now + dur + 0.02);
+            };
+            // ритм фанфары на такт: ТАА — та-ТАА — та-та (как у героев в кино); ноты — звуки аккорда, через такт мотив поднимается
+            const up = bar % 2;
+            const FAN = { 0: [ch[0], 0.42], 3: [ch[2], 0.14], 4: [up ? ch[0] * 2 : ch[1] * 2, 0.5], 6: [ch[2], 0.14], 7: [up ? ch[1] * 2 : ch[0] * 2, 0.16] };
+            const fn = FAN[s8];
+            if (fn) { const v = (lvl >= 5 ? 0.05 : 0.04) * k; brass(fn[0], v, fn[1] * len); if (s8 === 0 || s8 === 4) brass(fn[0] * 1.498, v * 0.6, fn[1] * len); }   // на сильных долях — с квинтой, звучит мощно
+            // скачущий бас: корень — октава выше, восьмыми
+            tone('triangle', s8 % 2 ? ch[0] : ch[0] / 2, 0.07 * k, 0.12 * len);
+            // марш: «малый барабан» на 2 и 4 долю, в конце чётного такта — короткая дробь
+            if (s8 === 2 || s8 === 6) noise('bandpass', 1700, 0.07 * k, 0.12 * len, 0.9);
+            if (s8 === 7 && bar % 2 === 0) noise('bandpass', 1700, 0.04 * k, 0.05, 0.9);
+            // электричество: в конце нечётного такта — треск разряда, уходящий вниз; в начале фразы — гул набегающего тока
+            if (s8 === 7 && bar % 2 === 1) this._crackle(now, 0.22 * len, 5200, 1200, 0.07 * k, 1.4, out);
+            if (s8 === 0 && bar % 4 === 0) this._noiseBand(now, 0.5 * len, 300, 2400, 1.1, 0.04 * k, 0.2, out);
+            // Хард и выше: глухой силовой удар в начале такта
+            if (lvl >= 5 && s8 === 0) noise('lowpass', 220, 0.12 * k, 0.25 * len);
+        }
+    },
     _skyStep(now) {
         this.updateSpeedFactor();
         const s=this.step,beat=s%8,bar=Math.floor(s/8)%4;
@@ -1112,6 +1239,7 @@ const AudioFX = {
         const chord=final?this.wsChords[bar]:this.libChords[bar];
         const bass=final?this.wsRoots[bar]:chord[0]/2;
         const span=this._skyBeat(),f=this._skyNote(s);
+        this._shazamLayer(now,beat,bar,1/Math.max(.6,this.speedFactor||1),getDifficultyIndex(),()=>chord);
         const note=(type,hz,vol,len,rise,delay=0,end=0)=>{
             const o=this.ctx.createOscillator(),env=this.ctx.createGain(),t=now+delay;
             o.type=type;o.frequency.setValueAtTime(hz,t);
@@ -1491,34 +1619,7 @@ const AudioFX = {
                     this.trackSinger(os);
                 }
             }
-            const out = this.musicGain;
-            const tone = (type, f, vol, dur, f2) => {
-                const os = this.ctx.createOscillator(), g = this.ctx.createGain();
-                os.type = type;
-                os.frequency.value = f; os.frequency.setValueAtTime(f, now);
-                if (f2) os.frequency.exponentialRampToValueAtTime(f2, now + dur * 0.8);
-                g.gain.value = 0.0001; g.gain.setValueAtTime(0.0001, now);
-                g.gain.linearRampToValueAtTime(vol, now + 0.006);
-                g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-                g.gain.linearRampToValueAtTime(0, now + dur + 0.01);
-                os.connect(g); g.connect(out);
-                os.start(now); os.stop(now + dur + 0.02);
-            };
-            const noise = (fType, freq, vol, dur, q) => {
-                if (!this._noiseBuf) {
-                    const nb = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.7), this.ctx.sampleRate);
-                    const d = nb.getChannelData(0);
-                    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-                    this._noiseBuf = nb;
-                }
-                const ns = this.ctx.createBufferSource(), fl = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-                ns.buffer = this._noiseBuf;
-                fl.type = fType; fl.frequency.value = freq; fl.frequency.setValueAtTime(freq, now); if (q) { fl.Q.value = q; fl.Q.setValueAtTime(q, now); }
-                g.gain.value = vol; g.gain.setValueAtTime(vol, now);
-                g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-                ns.connect(fl); fl.connect(g); g.connect(out);
-                ns.start(now); ns.stop(now + dur + 0.02);
-            };
+            const {tone,noise,out}=this._band(now);
             const kick = (vol) => { tone('sine', 130, vol, 0.17, 42); tone('triangle', 190, vol * 0.6, 0.09, 70); noise('lowpass', 2600, vol * 0.25, 0.03); };
             const snare = (vol) => { noise('bandpass', 1900, vol, 0.13, 0.8); tone('triangle', 190, vol * 0.7, 0.08, 140); };
             const hat = (vol, dur) => noise('bandpass', 8500, vol * 0.5, Math.min(dur || 0.03, 0.08), 1.4);   // чистый короткий «цик» без шипения
@@ -1570,43 +1671,7 @@ const AudioFX = {
             }
             if (lead && this.step % 2 === 0) tone('square', aFreq * 2, 0.03, 0.12 * len);   // верхний голос во второй половине фразы — на Хард+ так же тихо, как на Хард (не перекрывает мелодию)
 
-            // ===== ШАЗАМ: свой слой поверх музыки уровня — плавно вступает, а за 5 с до конца так же плавно стихает =====
-            {
-                let tgt = 0;
-                try { if (typeof shazamActive === 'function' && shazamActive()) tgt = Math.max(0, Math.min(1, SHZ.left / 300)); } catch (e) {}
-                this._shK = (this._shK || 0) + (tgt - (this._shK || 0)) * (tgt > (this._shK || 0) ? 0.14 : 0.25);
-                const k = this._shK;
-                if (k > 0.02) {
-                    const ch = dark ? [aFreq / 2, aFreq / 2 * 1.189, aFreq / 2 * 1.498] : harmony.map(f => rm(f) * pitchMultiplier);
-                    const pool = [ch[0], ch[1], ch[2], ch[0] * 2, ch[1] * 2, ch[2] * 2];
-                    // ШАЗАМ — геройская «электро-фанфара»: мягкая «медь» (квадрат + треугольник через фильтр, без «пилы»),
-                    // скачущий бас октавами, марш-барабан и редкие электрические разряды. Без высоких «пиков» — не путается со звуком сбора
-                    const brass = (f, vol, dur) => {
-                        const os = this.ctx.createOscillator(), o2 = this.ctx.createOscillator(), lp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
-                        os.type = 'square'; os.frequency.setValueAtTime(f, now);
-                        o2.type = 'triangle'; o2.frequency.setValueAtTime(f / 2, now);
-                        lp.type = 'lowpass'; lp.Q.value = 0.7; lp.frequency.setValueAtTime(500, now); lp.frequency.linearRampToValueAtTime(1500, now + 0.06); lp.frequency.exponentialRampToValueAtTime(800, now + dur);
-                        g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(vol, now + 0.03); g.gain.setValueAtTime(vol, now + dur * 0.6); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-                        os.connect(lp); o2.connect(lp); lp.connect(g); g.connect(out);
-                        os.start(now); o2.start(now); os.stop(now + dur + 0.02); o2.stop(now + dur + 0.02);
-                    };
-                    // ритм фанфары на такт: ТАА — та-ТАА — та-та (как у героев в кино); ноты — звуки аккорда, через такт мотив поднимается
-                    const up = bar % 2;
-                    const FAN = { 0: [ch[0], 0.42], 3: [ch[2], 0.14], 4: [up ? ch[0] * 2 : ch[1] * 2, 0.5], 6: [ch[2], 0.14], 7: [up ? ch[1] * 2 : ch[0] * 2, 0.16] };
-                    const fn = FAN[s8];
-                    if (fn) { const v = (lvl >= 5 ? 0.05 : 0.04) * k; brass(fn[0], v, fn[1] * len); if (s8 === 0 || s8 === 4) brass(fn[0] * 1.498, v * 0.6, fn[1] * len); }   // на сильных долях — с квинтой, звучит мощно
-                    // скачущий бас: корень — октава выше, восьмыми
-                    tone('triangle', s8 % 2 ? ch[0] : ch[0] / 2, 0.07 * k, 0.12 * len);
-                    // марш: «малый барабан» на 2 и 4 долю, в конце чётного такта — короткая дробь
-                    if (s8 === 2 || s8 === 6) noise('bandpass', 1700, 0.07 * k, 0.12 * len, 0.9);
-                    if (s8 === 7 && bar % 2 === 0) noise('bandpass', 1700, 0.04 * k, 0.05, 0.9);
-                    // электричество: в конце нечётного такта — треск разряда, уходящий вниз; в начале фразы — гул набегающего тока
-                    if (s8 === 7 && bar % 2 === 1) this._crackle(now, 0.22 * len, 5200, 1200, 0.07 * k, 1.4);
-                    if (s8 === 0 && bar % 4 === 0) this._noiseBand(now, 0.5 * len, 300, 2400, 1.1, 0.04 * k, 0.2);
-                    // Хард и выше: глухой силовой удар в начале такта
-                    if (lvl >= 5 && s8 === 0) noise('lowpass', 220, 0.12 * k, 0.25 * len);
-                }
-            }
+            this._shazamLayer(now,s8,bar,len,lvl,()=>dark ? [aFreq / 2, aFreq / 2 * 1.189, aFreq / 2 * 1.498] : harmony.map(f => rm(f) * pitchMultiplier),{tone,noise,out});
 
             // дождь: тихая подложка-«вздох» на корне аккорда и редкая грустная нотка сверху
             if (rainK > 0.05 && s8 === 0 && !dark) {   // дождь: тихий «струнный» аккорд из нот такта и редкий колокольчик — всё в тональности
@@ -2371,7 +2436,7 @@ const AudioFX = {
     },
     // ===== ШАЗАМ: электрические звуки =====
     // треск: полоса шума, громкость которой скачет случайными ступеньками (как искрение)
-    _crackle(t, dur, f0, f1, vol, q) {
+    _crackle(t, dur, f0, f1, vol, q, output = this.sfxGain) {
         const ctx = this.ctx;
         this._ensureWindBuf();
         const src = ctx.createBufferSource(); src.buffer = this._windBuf; src.loop = true;
@@ -2385,7 +2450,7 @@ const AudioFX = {
             tt += 0.012 + Math.random() * 0.03;
         }
         g.gain.setValueAtTime(0.0001, t + dur);
-        src.connect(bp); bp.connect(g); g.connect(this.sfxGain || ctx.destination);
+        src.connect(bp); bp.connect(g); g.connect(output || ctx.destination);
         src.start(t, Math.random() * 3); src.stop(t + dur + 0.03);
     },
     // гудящий разряд: пила с быстрым дрожанием высоты

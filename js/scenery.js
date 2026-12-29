@@ -530,6 +530,54 @@ function drawRoofCat(g,x,y,t,progress,mode,b){
  g.restore()
 }
 
+function patrolReflection(layer,off,t){
+    if(!(t>=0&&t<encounters.streetDuration)||!gameActive||tutorialSession||route.current!==0||goalMotion.matches)return;
+    const u=t/encounters.streetDuration,x=(width+180)*u-90;
+    // Источник у улицы, за ближним рядом. На стекле отражение уже, чем на стене.
+    const y=height*.835, rise=height*.18, span=Math.min(138,rise*1.14);
+    const phase=2*Math.PI*(1.25*t+.82*Math.max(0,Math.min(3,t-3)));
+    const pulse=.5+.5*Math.sin(phase),pass=Math.sin(Math.PI*u)**2;
+    ctx.save();
+    ctx.globalCompositeOperation='lighter';
+    for(const side of [-1,1]){
+        const cx=x+side*22, rgb=side<0?'255,30,51':'35,100,255';
+        const power=pass*(.08+.92*(side<0?pulse:1-pulse));
+        ctx.save();
+        ctx.translate(cx,y);
+        ctx.scale(span,rise);
+        const light=ctx.createRadialGradient(0,0,0,0,0,1);
+        light.addColorStop(0,'rgba('+rgb+',.61)');
+        light.addColorStop(.32,'rgba('+rgb+',.32)');
+        light.addColorStop(.69,'rgba('+rgb+',.085)');
+        light.addColorStop(1,'rgba('+rgb+',0)');
+        ctx.fillStyle=light;
+        for(let start=-off;start<width;start+=layer.tileW){
+            for(const b of layer.bodies){
+                const left=start+b.x;
+                if(left+b.w<cx-span||left>cx+span)continue;
+                const top=Math.max(-1,(height-b.h-y)/rise);
+                ctx.globalAlpha=power*(.64+.32*((b.seed>>>0)%17)/16);
+                ctx.fillRect((left-cx)/span,top,(b.w-b.depth)/span,1-top);
+                ctx.globalAlpha*=.28;
+                ctx.fillRect((left+b.w-b.depth-cx)/span,top,b.depth/span,1-top);
+            }
+        }
+        ctx.restore();
+        ctx.fillStyle=side<0?'#ff5362':'#659fff';
+        for(const w of layer.windows){
+            const wy=height-layer.H+w.y,dy=(wy-y)/rise;
+            if(dy < -.82||dy>.2||w.a>.1)continue;
+            for(let sx=w.x-off;sx<width;sx+=layer.tileW){
+                const dx=(sx-cx)/span;
+                const glint=1-3.8*dx*dx-1.6*dy*dy;
+                if(glint<=0)continue;
+                ctx.globalAlpha=power*.48*glint*glint;
+                ctx.fillRect(sx,wy+w.h-1,w.w,1);
+            }
+        }
+    }
+    ctx.restore();
+}
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
     const i = tutorialSession ? 0 : route.current;
@@ -693,6 +741,7 @@ function drawCity() {
         ctx.fillStyle=far?mist.far:mist.near;
         const top=height*(far?.44:.64);
         ctx.fillRect(0,top,width,height-top);
+        if(far)patrolReflection(L,off,encounters.streetTime);
         // жизнь в окнах: свет то загорается, то гаснет, плавно
         for (let t = 0; t < 2; t++) {
             const wn = L.windows[Math.floor(Math.random() * L.windows.length)];
@@ -770,6 +819,10 @@ function drawCity() {
                 // На плоской крыше чередуем подход к краю и наблюдение за совой.
                 const visit=Math.floor(Math.abs(lap/2)/L.catRoof.length);
                 const mode=b.ledge?Math.abs(lap/2+1)%6:(visit%2?3:5);
+                if(!weather.called && x+b.w*.5<width*.72 && x+b.w*.5>width*.22 && !flightHeld && !waitingFirstTap){
+                    weather.called=true;
+                    if(cityRng((b.seed|0)^Math.imul(lap+1,17431)^(collected.quiz?.origin||0))()<.38)AudioFX.playLake('cat');
+                }
                 drawRoofCat(ctx,x,height-b.h-b.depth*.125,frame/60,(width-x)/(width+b.w),mode,b);
             }
         }

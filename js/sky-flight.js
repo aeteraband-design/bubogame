@@ -250,7 +250,6 @@ const SkyFlight=(()=>{
     }
     function enter(s,leg){
         AudioFX.stopLake();
-        if(badShieldTime){endBadShield();updateBuffHUD()}
         const k=s.sky={leg,phase:'gate',t:0,clock:0,elapsed:0,distance:0,first:0,bonus:0,pickedCoins:0,
             coinSeed:FlightDice.next((s.origin||0)^Math.imul(leg,0x9e3779b9)),
             x:Math.min(width+75,owl.x+416),limit:capacity(s,leg),opened:0,collected:0,
@@ -803,10 +802,9 @@ const SkyFlight=(()=>{
         else if(k.opened<k.limit&&k.collected>=count(k))unlock(k);
         else descend(k);
     }
-    function collect(k,i,x,y){
-        pass(k,i);
+    function collect(k,i,x,y,recovered=false){
+        if(!recovered){pass(k,i);k.first=i+1;}
         k.total++;k.collected++;
-        k.first=i+1;
         const live=k.opened<k.limit&&k.chargedAt==null;
         const last=live&&k.collected>=count(k);
         const b=measure(),travel=.315+Math.min(.086,Math.hypot(b.markX-x,b.markY-y)*.000145);
@@ -862,10 +860,18 @@ const SkyFlight=(()=>{
         // Ореол шире рисунка. Берём сам знак, у ШАЗАМа сохраняем прежний охват.
         const radius=owl.radius+(shazamActive()?31:9);
         const before=k.collected;
+        for(let j=particles.length-1;j>=0;j--){
+            const pt=particles[j],it=pt.rebound;
+            if(it?.type!=='skySign'||it.leg!==k.leg||!catchBounce(pt))continue;
+            particles.splice(j,1);
+            if(k.opened<k.limit)collect(k,it.index,pt.x,pt.y,true);
+        }
         forEachMark(k,(i,x,y)=>{
             if(k.phase!=='fly'||i<k.first)return;
             if(x<owl.x-radius){pass(k,i+1);return}
-            if(Math.hypot(x-owl.x,y-owl.y)<=radius)collect(k,i,x,y);
+            if(badShieldTime>0&&deflectPickup({type:'skySign',sky:true,index:i,leg:k.leg,radius:10,x,y},pace)){
+                pass(k,i);k.first=i+1;
+            }else if(Math.hypot(x-owl.x,y-owl.y)<=radius)collect(k,i,x,y);
         });
         // В ШАЗАМе можно поймать сразу два знака. Звук относится к итогу
         // этого шага, при заполнении уже прозвучал только захват.

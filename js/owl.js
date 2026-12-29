@@ -928,12 +928,13 @@ const owl = {
 const SHS = { pts: new Float32Array(2 * 64) };
 function shAngD(a, b) { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
 // Один и тот же упругий контур у сферы совы и задетого значка.
-function shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,breath) {
+function shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,breath,red=false) {
     // форма: вмятина от удара, упругая рябь после удара, еле заметное «дыхание»
     for (let i = 0; i < N; i++) {
         const a = i / N * Math.PI * 2, d = shAngD(a, dentLocal);
         let rr = R * (1 - 0.5 * dent * Math.exp(-(d * d) / 0.55));
         rr *= 1 + 0.035 * wob * Math.sin(4 * a + t * 22) + breath * Math.sin(3 * a + t * 1.7);
+        if(red)rr*=1+.023*Math.sin(8*a-4*t)+.012*Math.sin(13*a+5*t);
         if (shK) rr = shazamShieldR(rr, a + shzRot);
         P[i * 2] = Math.cos(a) * rr; P[i * 2 + 1] = Math.sin(a) * rr;
     }
@@ -952,7 +953,7 @@ function traceShieldRing(ctx,P,N) {
 function drawShieldSphere(R, dentLocal, rot0, shK, shCol, shzRot, redShield = false) {
     const N = 64, P = SHS.pts, t = frame / 60;
     const dent = typeof shieldDent === 'number' ? shieldDent : 0, wob = typeof shieldWob === 'number' ? shieldWob : 0;
-    shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,.012);
+    shapeShieldRing(P,N,R,dentLocal,dent,wob,t,shK,shzRot,.012,redShield);
     const path=()=>traceShieldRing(ctx,P,N);
     const wave = Math.sin(t * 0.9);
     const hue = redShield ? 356 + 7 * wave : shK ? 28 : 140 + 18 * wave;

@@ -75,11 +75,11 @@ module.exports=async function checkFlightWallet(page){
                 if(burst)step();
             };
             credit(4,false);
-            check(document.querySelector('.sky-earned span').textContent==='+4\u00a0монеты','Не видна сумма подбора');
+            check(document.querySelector('.coin-pickup')?.textContent.includes('+4')&&!document.querySelector('.sky-earned span').textContent.includes('+'),'Номинал в подсказке');
             await Promise.resolve();
             check(coinsGet()===10000&&total()===96&&collected.points.coins===200&&state.sky.pickedCoins===100,'Зачисление до вылета');
             step();
-            check(flies().length===1&&!document.querySelector('.coin-pickup'),'Ожидалась одна дуга без подсказки');
+            check(flies().length===1,'Ожидалась одна дуга');
             const node=flies()[0],arc=node.getAnimations()[0];
             holdFlight(true);
             await wait(550);

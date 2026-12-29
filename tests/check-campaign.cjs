@@ -133,6 +133,37 @@ for (const hosted of [true, false]) {
         assert.equal(load().api.stopped, ![undefined,0,10,40,90].includes(extra));
         assert.equal(localStorage.getItem(prefix+'guest'),value);
     }
+    // Сбой носителя во время последней записи не оставляет половину покупки.
+    {
+        localStorage.setItem(saveKey,saved);
+        const {api}=load();
+        localStorage.setItem=()=>{throw Error('QuotaExceededError')};
+        assert.throws(()=>api.transaction(()=>{
+            api.setItem('bubo_coins',0);
+            api.setItem('bubo_inv','{"speed":1}');
+        }),/QuotaExceededError/);
+        delete localStorage.setItem;
+        assert.equal(api.stopped,true);
+        assert.equal(localStorage.getItem(saveKey),saved);
+        assert.equal(load().api.getItem('bubo_inv'),null);
+    }
+    // Не подменяем будущий календарь старой схемой и не запускаем полёт без истории.
+    for(const partial of [
+        {bubo_achievements:'{"v":3,"days":8}'},
+        {bubo_achievements:'{"v":"2","total":6}'},
+        {bubo_quiz_seen:'{"wrong":1}'},
+        {bubo_quiz_seen:'[123,'}
+    ]){
+        const value=JSON.stringify(partial);
+        localStorage.setItem(saveKey,value);
+        const {api}=load();
+        assert.equal(api.stopped,true,value);
+        assert.equal(localStorage.getItem(saveKey),value);
+    }
+    for(const v of [undefined,1]){
+        localStorage.setItem(saveKey,JSON.stringify({bubo_achievements:JSON.stringify({v,daily:['sky']}),bubo_quiz_seen:'[11]'}));
+        assert.equal(load().api.stopped,false);
+    }
     const damaged = JSON.stringify({bubo_owl_flight_progress_v4:'{"attempts":1,"paidAttempts":2}'});
     localStorage.setItem(prefix+'guest',damaged);
     const broken = load().api;

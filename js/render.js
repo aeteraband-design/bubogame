@@ -6,20 +6,15 @@ function draw(preview) {
     const main=ctx;
     const sky=!preview&&SkyFlight.current();
     if(!preview&&ctx.canvas===canvas)clearOwlView();
-    if(sky){
-        const z=viewScale*renderScale*WORLD_K;
-        ctx.setTransform(z,0,0,z,0,0);
-        ctx.save();
-        try{SkyFlight.draw(ctx,sky)}finally{ctx.restore()}
-        return;
-    }
-    const lens=!preview&&gameActive&&route.current===3&&ctx.canvas===canvas&&routeEffects.pickupVision()>0;
+    const forest=!preview&&gameActive&&route.current===3&&ctx.canvas===canvas;
+    const tipsy=forest&&currentDrunkFactor>.001;
+    const lens=forest&&(tipsy||routeEffects.pickupVision()>0);
     const scale=viewScale*renderScale*WORLD_K;
     const longest=lens?Math.max(canvas.width,canvas.height):0;
-    const cap=gfxQuality==='high'?1536:gfxQuality==='medium'?1360:960;
+    const cap=tipsy?(gfxQuality==='high'?1200:gfxQuality==='medium'?1050:850):gfxQuality==='high'?1536:gfxQuality==='medium'?1360:960;
     if(longest<=cap){
         ctx.setTransform(scale,0,0,scale,0,0);
-        drawView(preview,main);
+        drawView(preview,main,sky);
         return;
     }
     const ratio=cap/longest;
@@ -30,16 +25,35 @@ function draw(preview) {
     if(!layer||layer.isContextLost?.()){
         waveSurface=null;
         ctx.setTransform(scale,0,0,scale,0,0);
-        drawView(preview,main);
+        drawView(preview,main,sky);
         return;
     }
     try{
         ctx=layer;
         ctx.setTransform(scale*w/canvas.width,0,0,scale*h/canvas.height,0,0);
-        drawView(preview,main);
+        drawView(preview,main,sky);
     }finally{ctx=main}
 }
-function drawView(preview,output) {
+function finishScene(output){
+    if(routeEffects.waves(ctx.canvas,width,output)||output===ctx)return;
+    output.save();
+    output.resetTransform();
+    output.drawImage(ctx.canvas,0,0,output.canvas.width,output.canvas.height);
+    output.restore();
+}
+function drawView(preview,output,sky) {
+    function scene(){
+        if(!sky){drawScene(preview,output);return}
+        ctx.save();
+        try{
+            SkyFlight.draw(ctx,sky);
+            if(routeEffects.visible()){
+                routeEffects.vision();
+                routeEffects.overlay();
+            }
+            finishScene(output);
+        }finally{ctx.restore()}
+    }
     const ssEl = draw.__ss || (draw.__ss = document.getElementById('startScreen'));
     const df = (ssEl && !ssEl.classList.contains('hidden')) ? 0 : (preview?.cameraDrunk ?? tutorialCameraDrunk ?? currentDrunkFactor);   // в меню — без «пьяного» качания экрана: меню сразу ровное
     if (df > 0.001) {
@@ -51,10 +65,10 @@ function drawView(preview,output) {
         const z = 1 + (0.07 + 0.025 * Math.sin(frame * 0.05 + 1)) * df;
         ctx.scale(z, z);
         ctx.translate(-width / 2, -height / 2);
-        drawScene(preview,output);
+        scene();
         ctx.restore();
     } else {
-        drawScene(preview,output);
+        scene();
     }
 }
 
@@ -92,7 +106,10 @@ function drawParticleList(list) {
         if(pt.kind==='ricochet'){
             ctx.save();ctx.translate(pt.x,pt.y);
             ctx.rotate(pt.angle||0);
-            paintToken(ctx,{...pt.token,x:0,y:0,scale:1});
+            if(pt.token.type==='skySign'){
+                const sky=SkyFlight.current();
+                if(sky)SkyArt.mark(ctx,sky,pt.rebound.index,0,0);
+            }else paintToken(ctx,{...pt.token,x:0,y:0,scale:1});
             ctx.restore();
             return;
         }
@@ -201,7 +218,7 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     if (!gameActive) cityOffset += 0.5 * dtMult * bgK;   // в меню и на паузе город медленно плывёт
     ctx.save();routeEffects.bend();
     drawCity();
-    ctx.restore();routeEffects.vision();
+    ctx.restore();if(!backgroundOnly)routeEffects.vision();
     stormDrawCityLight(); // мокрые крыши и подсветка фасадов вспышкой
     // На обычной графике тонируем только пейзаж. Не рисуем сову, щит,
     // воду и огонь повторно в отдельных холстах поверх затемнения.
@@ -295,7 +312,7 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     }
     if(!preview && !routeEffects.locked() && !routeEffects.napping)routeEffects.hideIceHint();
     stormDrawRain();
-    routeEffects.waves(ctx.canvas,width,output);
+    finishScene(output);
 }
 
 function drawFlightOwl() {

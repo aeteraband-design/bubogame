@@ -51,6 +51,7 @@ function pickupAltitude(it,squeeze,vision){
 function advanceRicochet(pt,dt,speed,squeeze,r=pt.token.radius,shifted=false,shield=badShieldTime>0){
     const steps=Math.max(1,Math.ceil(dt*(Math.hypot(pt.vx,pt.vy)+speed)/6));
     const h=dt/steps;
+    if(pt.rebound)pt.age+=dt;
     function bounce(nx,ny,depth,surfaceX,surfaceY){
         pt.x+=nx*(depth+.05);pt.y+=ny*(depth+.05);
         const inward=(pt.vx-surfaceX)*nx+(pt.vy-surfaceY)*ny;
@@ -63,7 +64,7 @@ function advanceRicochet(pt,dt,speed,squeeze,r=pt.token.radius,shifted=false,shi
         pt.vx=(pt.vx+speed)*Math.pow(.996,h)-speed;
         pt.x+=pt.vx*h;pt.y+=pt.vy*h;
         if(pt.spin)pt.angle+=pt.spin*h;
-        if(shield){
+        if(shield&&!pt.rebound){
             const dx=pt.x-owl.x,dy=pt.y-owl.y,d=Math.hypot(dx,dy);
             const reach=owlShieldRadius()*owlBodyScale()+r;
             if(d<reach&&d>0)bounce(dx/d,dy/d,reach-d,0,owl.vy);
@@ -84,7 +85,7 @@ function advanceFlightParticles() {
         if(pt.kind==='ricochet'){
             // На входе в небо основной шаг труб уже не выполняется.
             if(!SkyFlight.current())hasRicochet=true;
-            else if(!advanceRicochet(pt,dtMult,0,0))particles.splice(i,1);
+            else if(!advanceRicochet(pt,dtMult,0,0))discardBounce(i);
             continue;
         }
         pt.x += pt.vx * dtMult; 
@@ -130,7 +131,8 @@ function update() {
     }
     const sky=SkyFlight.current();
     const wasFlying = gameActive;
-    if(!sky)routeEffects.tick(dtMult);
+    // Переходы вышли выше. В управляемом небе продолжаем остаток эффекта.
+    routeEffects.tick(dtMult);
     // Прерываем только кадр поражения. В следующих кадрах перья ещё разлетаются.
     if (wasFlying && !gameActive) return;
     owl.update();
@@ -322,7 +324,7 @@ function update() {
         if (newestX > -1e8) pipeDistanceTracker = pipeSpawnX() - newestX;
     }
 
-    if (pipeDistanceTracker >= targetPipeDistance && !SkyFlight.pending()) {
+    if (pipeDistanceTracker >= targetPipeDistance && !tutorialSession?.lesson?.lastApproach && !SkyFlight.pending()) {
         // страховка: новая труба никогда не появляется слишком близко к предыдущей
         let newestPipeX = -1e9;
         for (const q of pipes) if (q.x > newestPipeX) newestPipeX = q.x;
@@ -339,7 +341,7 @@ function update() {
 
     if(hasRicochet)for(let i=particles.length-1;i>=0;i--){
         const pt=particles[i];
-        if(pt.kind==='ricochet'&&!advanceRicochet(pt,dtMult,currentSpeed,activeSqueeze))particles.splice(i,1);
+        if(pt.kind==='ricochet'&&!advanceRicochet(pt,dtMult,currentSpeed,activeSqueeze))discardBounce(i);
     }
     const obstacle = ['трубу','башню','льдину','пень','колонну','колонну'][tutorialSession?0:route.current];
     for (let i = pipes.length - 1; i >= 0; i--) {
@@ -414,10 +416,20 @@ function update() {
 }
 
 // И в небе, и под облаками предмет использует один обработчик подбора и подсказок.
-// Отражённая иконка остаётся только в слое частиц. Такой предмет
-// нельзя притянуть, подобрать повторно или зачесть в испытание.
+// Первое касание отбрасывает предмет. После короткого разлёта его
+// можно поймать обычным касанием, даже пока сам щит ещё действует.
+function discardBounce(i){
+    const it=particles[i].rebound;
+    particles.splice(i,1);
+    if(!it)return;
+    if(it.type==='question'&&!it.missed){it.missed=true;FlightScore.miss()}
+    if(it.afterGate)StarBook.depart(it);
+}
+function catchBounce(pt){
+    return pt.age>=10&&Math.hypot(pt.x-owl.x,pt.y-owl.y)<skPickupRadius(pt.rebound);
+}
 function deflectPickup(it,speed){
-    if(!badShieldTime||tutorialSession||it.sky||it.collected||it.type==='phantom')return false;
+    if(!badShieldTime||tutorialSession||it.recovered||it.collected||it.type==='phantom')return false;
     const dx=it.x-owl.x,dy=it.y-owl.y,d=Math.hypot(dx,dy);
     const reach=owlShieldRadius()*owlBodyScale()+it.radius;
     const radius=Math.max(skPickupRadius(it),reach);
@@ -426,18 +438,23 @@ function deflectPickup(it,speed){
     const vx=-Math.max(2.4,speed+(it.isMoving?it.speedX||1.2:0)),vy=-owl.vy;
     const impulse=Math.max(2,-(vx*nx+vy*ny));
     const spin=ny>.01?1:-1;
-    particles.push({kind:'ricochet',token:{type:it.type,radius:it.radius,floatOffset:it.floatOffset||0,cubeTime:it.cubeTime,droneKind:it.droneKind},
+    particles.push({kind:'ricochet',rebound:it,age:0,token:{type:it.type,radius:it.radius,floatOffset:it.floatOffset||0,cubeTime:it.cubeTime,droneKind:it.droneKind},
         x:owl.x+nx*radius,y:owl.y+ny*radius,
         vx:vx+nx*(impulse*1.7+2.35),vy:ny*(impulse*1.7+2.35)-2.5,
         spin:spin*.044,angle:0,alpha:1});
     shieldBump(angle,.76);
-    if(it.type==='question'&&!it.missed){it.missed=true;FlightScore.miss()}
     it.x=-100;
-    if(it.afterGate)StarBook.depart(it);
     return true;
 }
 function updateFlightItems(currentSpeed,activeSqueeze) {
     const pickupVision=routeEffects.pickupVision();
+    for(let i=particles.length-1;i>=0;i--){
+        const pt=particles[i],it=pt.rebound;
+        if(!it||it.type==='skySign'||!!it.sky!==!!SkyFlight.current()||!catchBounce(pt))continue;
+        particles.splice(i,1);
+        Object.assign(it,{x:pt.x,y:pt.y,baseY:pt.y,centerX:pt.x,centerY:pt.y,recovered:true,isMoving:false});
+        items.push(it);
+    }
     for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i];
 
@@ -483,67 +500,68 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             continue;
         }
 
-        if(it.inPaw&&it.pawFrame===frame){
-            // Координаты уже заданы рукой либо полётом после броска.
-        }else if(it.frost){
-            if(NorthFrost.step(it,currentSpeed,activeSqueeze,dtMult)){
+        if(!it.recovered){
+            if(it.inPaw&&it.pawFrame===frame){
+                // Координаты уже заданы рукой либо полётом после броска.
+            }else if(it.frost){
+                if(NorthFrost.step(it,currentSpeed,activeSqueeze,dtMult)){
+                    items.splice(i,1);
+                    continue;
+                }
+            }else {
+                it.x -= (currentSpeed + (it.isMoving?(it.speedX||1.2):0)) * dtMult;
+                it.y = pickupAltitude(it,activeSqueeze,pickupVision);
+                it.centerX = it.x;
+                it.centerY = it.y;
+            }
+            if (cityPipesActive() && pipePickups.step(it,currentSpeed,activeSqueeze)) {
                 items.splice(i,1);
                 continue;
             }
-        }else {
-            it.x -= (currentSpeed + (it.isMoving?(it.speedX||1.2):0)) * dtMult;
-            it.y = pickupAltitude(it,activeSqueeze,pickupVision);
-            it.centerX = it.x;
-            it.centerY = it.y;
-        }
-        if (cityPipesActive() && pipePickups.step(it,currentSpeed,activeSqueeze)) {
-            items.splice(i,1);
-            continue;
-        }
-        if (it.fadeAway || it.pipeFall || pipePickups.reserved(it)) continue;
-        if(it.charm && encounters.reveal(it,currentSpeed)){
-            items.splice(i,1);
-            continue;
-        }
-        if(it.type==='phantom')continue;
-        if(deflectPickup(it,currentSpeed)){
-            items.splice(i,1);
-            continue;
-        }
-        if(!it.collected && route.current===4 && it.type==='icecream'){
-            warnHazard('orchid',it,it.x,it.y);
-            if(flightHeld)return;
-        }
-        if(!it.collected && (it.type==='drone' || (cityPipesActive() && PIPE_HAZARDS.includes(it.type)))){
-            warnHazard(it.type==='drone'?it.droneKind:it.type,it,it.x,it.y);
-        }
-        if(it.type==='drone' && shazamBusy()){items.splice(i,1);continue}
-        if(it.type==='secret' && it.x-it.radius<=width){
-            it.cubeTime=(it.cubeTime||0)+dtMult;
-            if(it.cubeLight || it.x-owl.x<=skPickupRadius(it)+33*(currentSpeed+(it.isMoving?(it.speedX||1.2):0))){
-                it.cubeLight=Math.min(22,(it.cubeLight||0)+dtMult);
-            }
-        }
-        if(it.type==='shield'&&!it.shieldSeen&&!tutorialSession&&!it.sky&&it.x<=width-it.radius){
-            it.shieldSeen=true;
-            const s=collected.quiz;
-            if(s&&s.routeShieldAt==null)s.greenShieldsSeen=Math.min(3,(s.greenShieldsSeen||0)+1);
-        }
-        if(it.type==='badShield'){
-            // За краем экрана встреча ещё не состоялась. Пауза сохранит сам значок.
-            if(!tutorialSession&&!it.sky&&it.x<=width-it.radius)collected.quiz.routeShieldAt??=collected.quiz.seconds;
-            if(it.sky||!canStartBadShield()){
-                if(it.x< -40)items.splice(i,1);
+            if (it.fadeAway || it.pipeFall || pipePickups.reserved(it)) continue;
+            if(it.charm && encounters.reveal(it,currentSpeed)){
+                items.splice(i,1);
                 continue;
             }
+            if(it.type==='phantom')continue;
+            if(deflectPickup(it,currentSpeed)){
+                items.splice(i,1);
+                continue;
+            }
+            if(!it.collected && route.current===4 && it.type==='icecream'){
+                warnHazard('orchid',it,it.x,it.y);
+                if(flightHeld)return;
+            }
+            if(!it.collected && (it.type==='drone' || (cityPipesActive() && PIPE_HAZARDS.includes(it.type)))){
+                warnHazard(it.type==='drone'?it.droneKind:it.type,it,it.x,it.y);
+            }
+            if(it.type==='drone' && shazamBusy()){items.splice(i,1);continue}
+            if(it.type==='secret' && it.x-it.radius<=width){
+                it.cubeTime=(it.cubeTime||0)+dtMult;
+                if(it.cubeLight || it.x-owl.x<=skPickupRadius(it)+33*(currentSpeed+(it.isMoving?(it.speedX||1.2):0))){
+                    it.cubeLight=Math.min(22,(it.cubeLight||0)+dtMult);
+                }
+            }
+            if(it.type==='shield'&&!it.shieldSeen&&!tutorialSession&&!it.sky&&it.x<=width-it.radius){
+                it.shieldSeen=true;
+                const s=collected.quiz;
+                if(s&&s.routeShieldAt==null)s.greenShieldsSeen=Math.min(3,(s.greenShieldsSeen||0)+1);
+            }
+            if(it.type==='badShield'){
+                // За краем экрана встреча ещё не состоялась. Пауза сохранит сам значок.
+                if(!tutorialSession&&!it.sky&&it.x<=width-it.radius)collected.quiz.routeShieldAt??=collected.quiz.seconds;
+                if(it.sky||!canStartBadShield()){
+                    if(it.x< -40)items.splice(i,1);
+                    continue;
+                }
+            }
+            shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
+            if (it.isMoving) {
+                it.trail ??= [];
+                it.trail.unshift({x:it.x,y:it.y});
+                if (it.trail.length>8) it.trail.pop();
+            }
         }
-        shazamMagnet(it);   // ШАЗАМ: значки притягиваются к сове
-        if (it.isMoving) {
-            it.trail ??= [];
-            it.trail.unshift({x:it.x,y:it.y});
-            if (it.trail.length>8) it.trail.pop();
-        }
-
         if (Math.hypot(owl.x - it.x, owl.y - it.y) < skPickupRadius(it) && !it.collected) {
             it.collected = true;
             it.pipeFall=null;
@@ -645,6 +663,7 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             } else if (it.type === 'badShield') {
                 it.pendingFX=startBadShield();
             } else if (it.type === 'shield') {
+                if(it.recovered)endBadShield();
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
                 shieldAppearAnim = 12;

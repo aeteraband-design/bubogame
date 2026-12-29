@@ -161,7 +161,7 @@ window.FlightWallet=(()=>{
     function collect(item,amount){
         const k=sky();
         if(!item.sky||!k)return false;
-        SkyPanel.pickup(k,amount);
+        SkyPanel.pickup(k,amount,item.x,item.y);
         if(visible(k)&&icon.animate&&icon.getClientRects().length){
             pending.set(item,{amount,flying:false});
         }
