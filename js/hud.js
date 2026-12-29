@@ -438,7 +438,9 @@ function flyCrystalShards(x,y) {
     let cancelled=false;
     const active=()=>!cancelled&&gameActive&&collected===flight&&!flightHeld&&!waitingFirstTap&&!deathFreeze&&
         !document.hidden&&!window.FlightQuiz?.frozen&&!goalMotion.matches;
-    let arrived=0,nextTone=0;
+    // Предсказуемые прилёты. Запрашиваем отдачу чуть раньше касания счётчика.
+    const lead=12;
+    let arrived=0,nextTone=0,pulsed=0,nextPulse=0;
     function flash(cx,cy,r,alpha){
         const halo=g.createRadialGradient(cx,cy,0,cx,cy,r);
         halo.addColorStop(0,'#fff');halo.addColorStop(.28,'#b4ffffcc');halo.addColorStop(1,'#699aff00');
@@ -451,12 +453,18 @@ function flyCrystalShards(x,y) {
         if(ms>=1040 || cancelled){
             center.remove();c.remove();return;
         }
-        // После пропуска кадра раздвигаем звон и толчки одинаково, иначе они сольются в один.
+        // Планируем только ближайшие импульсы. После пропуска кадра не выдаём их пачкой.
+        const live=Math.max(ms,performance.now()-start);
+        while(pulsed<arrivals.length && ms+40>=arrivals[pulsed]){
+            const at=Math.max(live,nextPulse,arrivals[pulsed]-lead);
+            Haptics.schedule(6+pulsed,at-live,active);
+            nextPulse=at+18;
+            pulsed++;
+        }
         while(arrived<arrivals.length && ms>=arrivals[arrived]){
             if(!arrived)triggerBadgeAnimation('relic');
             const at=Math.max(ms,nextTone);
             AudioFX.playCrystalChime(arrived,(at-ms)/1000);
-            Haptics.schedule(6+arrived,at-ms,active);
             nextTone=at+18;
             arrived++;
         }

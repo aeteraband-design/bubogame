@@ -14,7 +14,11 @@ const SkyArt=(()=>{
     }
     function sound(kind){
         const c=AudioFX.ctx,output=AudioFX.sfxGain;
-        if(!c||!output||AudioFX.isSfxMuted||AudioFX.sfxVolume===0||document.hidden||c.state!=='running')return;
+        if(AudioFX.isSfxMuted||AudioFX.sfxVolume===0||document.hidden)return;
+        if(!c||!output||c.state!=='running'){
+            tutorialSession?.playQuestionSound?.(kind);
+            return;
+        }
         const now=c.currentTime;
         function ping(a,b,life,power,delay=0,type='sine'){
             const t=now+delay,o=c.createOscillator(),v=c.createGain();
@@ -524,7 +528,6 @@ const SkyArt=(()=>{
                 airLines(g,k,b);
                 shazamDrawStreaks();
                 if(unlock||down)g.translate(-182*((k.coast||0)-(k.glide||0)),0);
-                if(k.cool>0)g.globalAlpha*=smooth(0,.24,.55-k.cool);
                 // Во время притяжения ШАЗАМа предметы пересекают дорожку.
                 // Оставляем вопрос и его пузырёк на переднем плане.
                 for(const it of items)encounters.drawPickup(it);

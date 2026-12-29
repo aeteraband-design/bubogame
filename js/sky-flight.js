@@ -159,7 +159,11 @@ const SkyFlight=(()=>{
         const markX=(center.x-inv.left)/scale,markY=(center.y-inv.top)/scale;
         const restY=clamp(height*.43,top+24,Math.max(top+24,floor-85));
         // В уроке та же плашка привязана к фактической позиции совы на паузе.
-        if(!tutorialSession)caption.style.top=100*Math.min(floor-20,restY+84)/height+'%';
+        if(!tutorialSession&&!caption.hidden){
+            const inset=caption.offsetHeight/2+12;
+            const y=continuePromptY(inv.height,restY*scale,43*scale+inset,hb.top*scale+inset,hb.bottom*scale-inset);
+            caption.style.top=100*y/inv.height+'%';
+        }
         return bounds={top,floor,mid,restY,gateY:mid+Math.min(91,(floor-top)*.27),
             ringX:markX,ringY:markY,markX,markY};
     }
@@ -290,6 +294,14 @@ const SkyFlight=(()=>{
         hud(k);FlightRing.state().dirty=true;
     }
     const pull=dx=>smooth(236,73,dx);
+    function gateTap(k,soft=false){
+        const energy=stamina,vy=owl.vy;
+        owl.flap(soft);
+        // У самого устья взмах виден, но уже не сбивает подъём.
+        owl.vy=lerp(owl.vy,vy,pull(k.x-owl.x));
+        stamina=energy;updateStaminaHUD();
+        k.lastTap=k.elapsed;
+    }
     function tap(soft=false){
         const k=current();
         if(!k)return false;
@@ -298,17 +310,13 @@ const SkyFlight=(()=>{
             k.originX=owl.x/width;
             change(k,'fly');
         }
-        if(k.phase==='fly'||k.phase==='gate'){
-            const energy=stamina,vy=owl.vy;
+        if(k.phase==='gate')gateTap(k,soft);
+        if(k.phase==='fly'){
+            const vy=owl.vy;
             owl.flap(soft);
             // Сохраняем более сильный из двух импульсов. Даже в ШАЗАМе
             // за 0,24 с скорость отскока успевает упасть ниже обычного взмаха.
             if(!soft&&k.phase==='fly'&&k.clock-k.bounceAt<.24)owl.vy=Math.min(vy,owl.vy);
-            if(k.phase==='gate'){
-                // Взмах по-прежнему виден, у самого устья он больше не сбивает подъём.
-                owl.vy=lerp(owl.vy,vy,pull(k.x-owl.x));
-                stamina=energy;updateStaminaHUD();
-            }
             k.lastTap=k.elapsed;
         }
         return true;
@@ -350,7 +358,7 @@ const SkyFlight=(()=>{
         }
         if(owl.y>b.floor){owl.y=b.floor;owl.vy=-5.4;owl.wing=1}
         if(owl.y<b.top){owl.y=b.top;owl.vy=Math.max(0,owl.vy)}
-        if(dx<=42)rise(k);
+        return dx<=42;
     }
     function drift(k,h,b){
         if(route.current===1)encounters.departDrone(h,true);
@@ -366,7 +374,7 @@ const SkyFlight=(()=>{
             if(!pipes.length)delete k.exitPipes;
         }
         cityOffset+=2.32*h;
-        approach(k,h,b,pace);
+        if(approach(k,h,b,pace))rise(k);
     }
     function pose(k,b){
         const t=k.t+1.12,close=smooth(1.12,1.48,t),rise=smooth(1.46,2.68,t);
@@ -775,17 +783,21 @@ const SkyFlight=(()=>{
             time:s.seconds,sky:k.leg};
         s.queue.push(ev);s.wait=0;change(k,'question');
     }
+    function nextRing(k,s){
+        k.collected=Math.max(0,k.collected-count(k));
+        if(k.leg===3)k.opened=s.blitzAsked;
+        else if(s.empty&&!s.answers.some(a=>a.key===s.uid+'/q'+s.serial))k.limit=k.opened;
+        else if(k.opened<k.limit)k.opened++;
+        delete k.chargedAt;
+        if(s.empty||k.leg!==3&&s.finalOnly)k.limit=k.opened;
+    }
     function afterCard(s){
         const k=s.sky;
         if(!k||k.phase!=='question'||s.queue.length)return;
         // За карточкой часы неба остановлены. Остаток знаков сохраняем,
         // но погасшие перед вылетом следы на возврате не рисуем.
         trail=[];
-        k.collected=Math.max(0,k.collected-count(k));
-        if(k.leg===3)k.opened=s.blitzAsked;
-        else if(s.empty&&!s.answers.some(a=>a.key===s.uid+'/q'+s.serial))k.limit=k.opened;
-        else if(k.opened<k.limit)k.opened++;
-        delete k.chargedAt;
+        nextRing(k,s);
         k.cool=.55;
         if(k.crossing){
             delete k.crossing.bird;
@@ -794,7 +806,6 @@ const SkyFlight=(()=>{
         }
         k.rejoin=owl.x/width;
         owl.vy=clamp(k.initV*.45,-2.5,2.5);
-        if(s.empty||k.leg!==3&&s.finalOnly)k.limit=k.opened;
         // В сохранении или после разгона может быть запас на следующее кольцо. После 0:00
         // выдаём его без дополнительного кадра сбора или продления полёта.
         if(k.elapsed<duration)change(k,'fly');
@@ -934,7 +945,14 @@ const SkyFlight=(()=>{
             STORM.sndRain=STORM.sndWind=STORM.sndSand=STORM.sndT=0;
             AudioFX.weatherSet(0,0,false,true);
         }
+        // На отсчёте показываем ту же дорожку без хода часов и подбора.
+        if(k.phase==='question'&&FlightQuiz.returning&&k.elapsed<duration){
+            const next={...k,phase:'fly',cool:0,t:0,crossing:null};
+            nextRing(next,FlightRing.state());
+            SkyArt.draw(g,next,measure(),forEachMark,[]);
+            return;
+        }
         SkyArt.draw(g,k,measure(),forEachMark,trail);
     }
-    return {lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
+    return {gateTap,approach,lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
 })();

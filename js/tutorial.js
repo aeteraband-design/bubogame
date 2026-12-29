@@ -517,12 +517,9 @@ function startLesson() {
         const lower=(container.classList.contains('lesson-ring')?collection:controls).getBoundingClientRect().top-area.top;
         const inset=pill.height/2+12;
         const y=owl.y*area.width/width;
-        const above=y>(upper+lower)/2;
-        const preferred=area.height*(above ? .26 : .69);
         const top=upper+inset,bottom=(lower>upper?lower:area.height)-inset;
-        const safe=Math.max(top,Math.min(bottom,preferred));
-        const crowded=Math.abs(y-safe)<43*area.width/width+inset;
-        resumeLabel.style.top=100*(crowded?(above?top:bottom):safe)/area.height+'%';
+        const tap=continuePromptY(area.height,y,43*area.width/width+inset,top,bottom);
+        resumeLabel.style.top=100*tap/area.height+'%';
     }
     function pauseLesson(){
         if(heldMode||mode==='done'||mode==='talk'||mode==='ready'||FlightQuiz.frozen)return;
@@ -541,7 +538,8 @@ function startLesson() {
         FlightWallet.hold(false);tutorialSession.resumeMusic();
         if(skyDemo){
             skyDemo.last=performance.now();skyDemo.ramp=0;
-            if(mode==='sky')skyFlap(true);
+            if(skyDemo.k.phase==='gate')SkyFlight.gateTap(skyDemo.k,true);
+            else if(mode==='sky')skyFlap(true);
         }else{
             ramp=0;
             if(mode==='flying'&&!braking)owl.flap(true);
@@ -579,8 +577,9 @@ function startLesson() {
     }
     function skyRoad(d){
         d.road=[];d.trail=[];d.elapsed=0;d.ramp=0;
-        const at=i=>1.7+i*.51;
-        const lane=i=>.46+.105*Math.sin(i*.62+d.index*2);
+        // После карточки первые знаки уже видны, пары монет приходят в прежнее время.
+        const at=i=>1.7+i*.51-(d.index?Math.max(0,4-i)*.21:0);
+        const lane=i=>d.index&&i===0 ? .33 : .46+.105*Math.sin(i*.62+d.index*2);
         // Пары монет идут параллельно знакам на расстоянии одного взмаха.
         for(let i=0;i<16;i++){
             d.road.push({at:at(i),lane:lane(i),i});
@@ -589,7 +588,7 @@ function startLesson() {
             }
         }
     }
-    function collectSky(d,b){
+    function collectSky(d,b,preview=false){
         const {k}=d;
         d.trail=d.trail.filter(p=>k.clock-p.born<p.travel+.19);
         d.visible=[];
@@ -606,7 +605,7 @@ function startLesson() {
             const lane=b.top+(b.floor-b.top)*m.lane+(m.side||0)*58;
             const y=lane+(owl.y-lane)*pull;
             if(m.coin){
-                if(Math.hypot(x-owl.x,y-owl.y)<owl.radius+19){
+                if(!preview&&Math.hypot(x-owl.x,y-owl.y)<owl.radius+19){
                     m.hit=true;d.coins++;
                     SkyPanel.pickup(d.panel,1,x,y);
                     AudioFX.playCoin();
@@ -617,7 +616,7 @@ function startLesson() {
                 }else d.visible.push({type:'coin',coins:1,sky:true,x,y,baseY:y,radius:26,floatOffset:m.i*2.7});
                 continue;
             }
-            if(Math.hypot(x-owl.x,y-owl.y)<owl.radius+12||must&&until<=0){
+            if(!preview&&(Math.hypot(x-owl.x,y-owl.y)<owl.radius+12||must&&until<=0)){
                 m.hit=true;d.marks++;
                 if(!reducedMotion.matches)d.trail.push({x,y,born:k.clock,turn:m.i%2?1:-1,last,travel:.36});
                 playQuestionSound(last?'unlock':signGoal-d.marks<=2?'nearMark':'mark');
@@ -628,7 +627,24 @@ function startLesson() {
                 d.visible.push({i:m.i,x,y,last:target});
             }
         }
-        skyProgress();
+        if(!preview)skyProgress();
+    }
+    function previewSky(){
+        const d=skyDemo;
+        if(!d||d.index+1>=practiceCards.length)return;
+        const next={index:d.index+1,k:{...d.k,phase:'fly',t:0},marks:0};
+        skyRoad(next);
+        const b=SkyFlight.lessonBounds();
+        collectSky(next,b,true);
+        const oldItems=items,z=viewScale*renderScale*WORLD_K;
+        ctx.save();
+        try{
+            items=next.visible.filter(m=>m.type==='coin');
+            ctx.setTransform(z,0,0,z,0,0);
+            SkyArt.draw(ctx,next.k,b,(_,paint)=>{
+                for(const m of next.visible)if(!m.type)paint(m.i,m.x,m.y,m.last);
+            },[]);
+        }finally{items=oldItems;ctx.restore()}
     }
     function askLesson(d){
         const {k}=d;
@@ -641,7 +657,7 @@ function startLesson() {
             d.x=1.08;d.y=.49;d.last=performance.now();
             k.phase='fly';k.t=0;delete k.bounceAt;particles.length=0;
             if(d.index===practiceCards.length)skyControls(false);
-            owl.vy=0;mode='sky';skyRoad(d);d.visible=[];skyProgress();
+            owl.vy=0;mode='sky';skyRoad(d);d.visible=[];if(d.index<practiceCards.length)collectSky(d,SkyFlight.lessonBounds(),true);skyProgress();
             pauseLesson();canvas.focus({preventScroll:true});
         });
     }
@@ -695,18 +711,16 @@ function startLesson() {
             if(k.phase==='gate'&&!heldMode){
                 const flight=Math.max(0,k.clock-k.runout);
                 const span=(width+128-owl.x-42)/166.2;
-                const u=Math.min(1,flight/span),t=ease(Math.min(1,k.clock/(span+k.runout)));
+                const u=Math.min(1,flight/span);
                 const end=owl.x+42;
                 k.x=width+128+(end-width-128)*u;
                 for(const pipe of pipes)pipe.x-=dt*180;
                 cityOffset+=dt*139;
-                const aim=b.gateY-Math.min(104,(b.gateY-b.top)*.32);
-                owl.y=k.initY*height+(aim-k.initY*height)*t+60*k.initV*k.clock*Math.exp(-7*k.clock)*(1-t);
-                owl.rotation=k.initTilt*(1-t)-.19*t;owl.wing=.5+.46*Math.sin(k.clock*14);
+                const caught=SkyFlight.approach(k,dtMult,b,166.2/60);
                 if(!k.vent&&k.x-owl.x<=134){k.vent=true;playQuestionSound('vent')}
-                if(u===1){
+                if(caught||u===1){
                     k.phase='up';k.startX=k.x/width;k.initX=owl.x/width;k.initY=owl.y/height;
-                    k.initTilt=owl.rotation;k.initWing=owl.wing;k.initV=-1.6;k.t=0;
+                    k.initTilt=owl.rotation;k.initWing=owl.wing;k.initV=owl.vy;k.t=0;
                     pipes.length=0;playQuestionSound('up');
                 }
             }
@@ -1037,12 +1051,13 @@ function startLesson() {
         }
         if(skyDemo&&!document.getElementById('skyClock').hidden)positionHudTimers(document.getElementById('topHud'),container.getBoundingClientRect());
         if(heldMode)placeResumeLabel();
+        if(heldMode==='sky'&&skyDemo?.k.phase==='fly'&&skyDemo.index<practiceCards.length)collectSky(skyDemo,SkyFlight.lessonBounds(),true);
         if (mode !== 'flying' && !skyDemo) { const dt = dtMult; dtMult = 0; draw(); dtMult = dt; }
         place();
     }
 
     tutorialSession.lesson = {
-        playQuestionSound,
+        playQuestionSound,previewSky,
         // Один коэффициент для совы, труб, предметов и таймеров. Длительность в реальном времени.
         timeScale(ms) {
             if (braking) {
@@ -1072,6 +1087,7 @@ function startLesson() {
         },
         interceptTap(e) {
             if(heldMode){resumeLesson();return true}
+            if(skyDemo?.k.phase==='gate'){SkyFlight.gateTap(skyDemo.k);return true}
             if(mode==='sky'){if(skyDemo.k.phase==='fly')skyFlap();return true}
             // Подтверждение даёт один взмах, если реплика действительно вернула полёт.
             const resume = mode === 'talk' && !waitingFirstTap;

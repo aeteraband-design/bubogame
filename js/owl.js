@@ -266,6 +266,7 @@ const owl = {
     wing: 0,
     visible: true,
     flap(soft=false) {
+        Haptics.flap(true);
         const previous=this.vy;
         this.vy = this.jump * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.9 : 1);   // в ШАЗАМе взмах мягче — управлять приятнее на скорости
         if (currentFreezeFactor > 0) {
@@ -279,7 +280,6 @@ const owl = {
         routeEffects.flap(previous);
         this.wing = 1.0;
         AudioFX.playFlap();
-        Haptics.flap();
 
         // взмах тратит силы: чем чаще тапаешь, тем быстрее они уходят; объевшейся и замёрзшей сове каждый взмах даётся тяжелее
         stamina = Math.max(0, stamina - 0.399 * staminaDrainMult() * (1 + 0.5 * currentOvereatFactor + 0.5 * currentFreezeFactor));   // взмах чуть дороже; объевшейся и замёрзшей сове — заметно тяжелее

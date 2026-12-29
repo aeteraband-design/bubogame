@@ -30,7 +30,13 @@
             setTimeout(function () { set(100); }, 7000);   // страховка
             function ph(a, b) { var t = Math.max(0, Math.min(1, (shown - a) / (b - a))); return t * t * (3 - 2 * t); }
             // owl.js появляется раньше контура, глаз и эффектов из следующих скриптов.
-            var owlOk = false;
+            var owlOk = false, fontsOk = !document.fonts;
+            if (document.fonts) {
+                // Ждём только шрифты первого кадра, параллельно с кодом игры.
+                Promise.allSettled(['900 30px Onest','800 20px Onest','900 18px "Font Awesome 6 Free"']
+                    .map(function (font) { return document.fonts.load(font); }))
+                    .then(function () { fontsOk = true; });
+            }
             document.addEventListener('DOMContentLoaded', function () { owlOk = true; }, {once:true});
             // звёзды на фоне — такие же, как в игре: белые точки разного размера, мерцают, у крупных мягкое свечение
             var sc = document.getElementById('blStars'), sctx = sc.getContext('2d'), bgStars = [], starGlow = null, sdpr = 1;
@@ -175,7 +181,7 @@
                 cloneWrap.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
                 var key = Math.round(x) + ',' + y + ',' + Math.round(r.width) + ',' + Math.round(natW);
                 stable = key === lastKey ? stable + 1 : 0; lastKey = key;
-                if (!shownLogo && stable > 12) { shownLogo = true; cloneWrap.style.opacity = '1'; }
+                if (!shownLogo && revealed) { shownLogo = true; cloneWrap.style.opacity = '1'; }
             }
             var dismissed = false, exitT0 = 0, entryT0 = 0, revealed = false;
             var ENTRY = 0.9;   // секунд на прилёт совы
@@ -246,7 +252,17 @@
                 // Частицы ограничиваем тремя тактами. Проценты идут по времени даже при низком FPS.
                 var elapsed = Math.min(250, now - lastT) / 16.7;
                 var k = Math.min(3, Math.max(0.3, elapsed)); lastT = now;
-                if (!entryT0 && owlOk && window.__sceneDrawn && typeof owl !== 'undefined' && owl && owl.draw) entryT0 = now;   // прилёт начинается, когда игра готова рисовать сову
+                // Логотип и город открываем одним переходом. Медленный шрифт не блокирует игру.
+                if (!revealed && owlOk && window.__sceneDrawn && typeof owl !== 'undefined' && owl.draw &&
+                    (fontsOk || now - t0 > 1600)) {
+                    syncLogo();
+                    if (stable >= 1 || now - t0 > 1800) {
+                        entryT0 = now;
+                        revealed = true;
+                        starsUntil = now + 380;
+                        el.classList.add('reveal');
+                    }
+                }
                 var ep = entryT0 ? Math.min(1, (now - entryT0) / 1000 / ENTRY) : 0;
                 var step = ((target - shown) * 0.1 + 0.35) * elapsed;
                 shown += Math.min(step, 0.78 * elapsed);   // Ускоряем только заставку. Реальную готовность сцены проверяем выше.
@@ -269,8 +285,6 @@
                         MV.x = (MV.half + 90) * q * q; MV.y = -6 * q; MV.rot = -0.05; MV.wing = 0;
                     }
                 } else { MV.x = 0; MV.y = 0; MV.rot = 0; MV.wing = -1; }
-                // фон: как только игра начала рисовать свою сцену, тёмная подложка загрузки плавно уходит — видны небо, город и облака
-                if (!revealed && window.__sceneDrawn) { revealed = true; starsUntil = now + 750; el.classList.add('reveal'); }
                 if (!ready) {
                     fill.style.width = shown.toFixed(1) + '%';
                     pct.textContent = Math.round(shown) + '%';
@@ -293,7 +307,7 @@
                 drawOwl(now, d, fz, ov, fin, k);
                 // свечение — всегда за совой: прилетает с ней, а при ШАЗАМе улетает вместе с ней за край и тает
                 if (owlBox) { owlBox.style.setProperty('--hx', (MV.x * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--hy', (MV.y * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--ho', Math.max(0, 1 - (MV.exit || 0) * 1.1).toFixed(3)); }
-                syncLogo();
+                if (revealed) syncLogo();
                 if (!ready) {
                     if (shown >= 99.9 && ep >= 1) { window.removeEventListener('error', assetError, true); ready = true; window.__bootIdle = true; go.classList.add('ready'); el.querySelector('.bl-foot').classList.add('done'); }
                 }

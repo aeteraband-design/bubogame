@@ -30,11 +30,11 @@ module.exports=async function checkCrystalFeedback(){
         check(calls.sounds[0][0]===-1&&calls.pulses[0][0]===20,'Сигналы подбора');
         return calls;
     }
-    function compare(starts){
+    function compare(starts,lead=0){
         check(calls.sounds.length===starts.length+1&&calls.pulses.length===starts.length+1,'Число откликов');
         starts.forEach((start,i)=>{
             const [note,audio]=calls.sounds[i+1],[power,at]=calls.pulses[i+1];
-            check(note===i&&audio===start&&at===audio&&power===6+i,'Осколок '+i+' '+JSON.stringify(calls));
+            check(note===i&&audio===start&&at===(lead?timings[i]-lead:audio)&&power===6+i,'Осколок '+i+' '+JSON.stringify(calls));
         });
     }
     try{
@@ -47,8 +47,10 @@ module.exports=async function checkCrystalFeedback(){
         Haptics.vibrate=ms=>calls.pulses.push([ms,time]);
         Haptics.schedule=(ms,delay,valid)=>{guards.push(valid);calls.pulses.push([ms,time+delay])};
         const normal=pickup();
-        frame(684);compare([]);
-        timings.forEach(frame);compare(timings);frame(1040);
+        frame(640);compare([]);
+        for(let ms=650;ms<960;ms+=10)frame(ms);
+        compare(timings.map(t=>Math.ceil(t/10)*10),12);
+        frame(1040);
         const skipped=pickup();
         frame(936);compare(timings.map((_,i)=>936+18*i));
         check(guards.every(fn=>fn()),'Прилёты отменены без причины');

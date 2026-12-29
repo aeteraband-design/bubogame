@@ -488,6 +488,15 @@ function startHintRing(prompt){
     hazardUnlockAt=performance.now()+3000;
     progress.onfinish=()=>{if(ring.isConnected){prompt.classList.remove('reading')}};
 }
+// Центр экрана, при пересечении с совой — над ней. Снизу только у верхней панели.
+function continuePromptY(h,cy,gap,min,max){
+    if(max<=min)return (min+max)/2;
+    const center=Math.max(min,Math.min(max,h/2));
+    if(Math.abs(center-cy)>=gap)return center;
+    if(cy-gap>=min)return cy-gap;
+    if(cy+gap<=max)return cy+gap;
+    return cy-min>=max-cy?min:max;
+}
 function placeFlightPrompt(){
     const hint=document.getElementById('hazardHint');
     const returning=document.querySelector('#fqLayer.returning:not([hidden]) .fq-panel[data-view=resume]');
@@ -504,7 +513,6 @@ function placeFlightPrompt(){
     const hud=document.getElementById('topHud').getBoundingClientRect().bottom-prompt.getBoundingClientRect().top;
     const half=prompt.querySelector('.glass-panel').getBoundingClientRect().height/2;
     if(returning||hint.hidden){
-        // Ставим продолжение рядом с сохранённой совой. У нижнего края переносим вверх.
         const phase=collected.quiz?.sky?.phase;
         const zoom=phase&&phase!=='gate'&&phase!=='down'?1:camZoom;
         const cy=h/2+(y-h/2)*zoom;
@@ -512,11 +520,7 @@ function placeFlightPrompt(){
         const top=Math.max(hud,...['buffBar','skyClock'].map(id=>
             document.getElementById(id).getBoundingClientRect().bottom-prompt.getBoundingClientRect().top));
         const min=top+half+10,max=floor-half-10;
-        const near=cy+dy<=max?cy+dy:cy-dy;
-        const mid=(min+max)/2;
-        // На коротком экране центр полосы может попасть на сову. Используем более свободный край.
-        let tap=cy<min||cy>max||near<min||near>max?mid:near;
-        if(tap===mid&&max>min&&Math.abs(mid-cy)<dy)tap=cy>=mid?min:max;
+        const tap=continuePromptY(h,cy,dy,min,max);
         prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
         return;
     }
@@ -719,10 +723,15 @@ function gameLoop(timestamp) {
     }
     if(window.FlightQuiz?.frozen){
         // Поворот очищает холст. В отсчёте снова виден сам полёт под карточкой.
-        if(canvas.__resized&&!document.hidden&&!tutorialSession){
+        if(canvas.__resized&&!document.hidden&&(!tutorialSession||FlightQuiz.returning)){
             canvas.__resized=false;
             const step=dtMult;
-            try{dtMult=0;draw();placeFlightPrompt()}finally{dtMult=step}
+            try{
+                dtMult=0;
+                if(tutorialSession)tutorialSession.lesson.previewSky();
+                else draw();
+                placeFlightPrompt();
+            }finally{dtMult=step}
         }
         lastTime=0;
         requestAnimationFrame(gameLoop);return;

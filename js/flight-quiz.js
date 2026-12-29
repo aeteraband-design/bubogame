@@ -260,6 +260,7 @@ window.FlightQuiz=(()=>{
     }
     function askReturn(){
         waitForTap=true;countAt=0;cancelAnimationFrame(frameId);
+        canvas.__resized=true;
         card.continuePrompt();
     }
     // На 0:00 сразу переходим к следующей заработанной карточке или полёту за флагом.
@@ -267,11 +268,10 @@ window.FlightQuiz=(()=>{
     function resume(){
         if(sample&&countAt)return;
         const s=state();s.returning=true;if(!sample)bank.save();
-        if(s.sky&&!document.hidden){
-            AudioFX.skyMix(true);audio(false);
-            SkyArt.sound('exit');
-        }
         if(document.hidden||sceneUnavailable||waitForTap){askReturn();return}
+        if(s.sky||sample)canvas.__resized=true;
+        if(s.sky){AudioFX.skyMix(true);audio(false)}
+        if((s.sky||sample)&&card.el.querySelector('.fq-panel')?.dataset.view==='answer')SkyArt.sound('exit');
         const fold=(s.sky||sample)&&!goalMotion.matches&&card.el.querySelector('.fq-panel')?.dataset.view==='answer';
         countLast=performance.now();
         const travel=fold?card.fold():0;
@@ -379,6 +379,6 @@ window.FlightQuiz=(()=>{
     function restoreProtection(left){
         protect=Number.isFinite(left)?Math.min(120,Math.max(0,left)):0;
     }
-    return {get protection(){return protect},restoreProtection,get frozen(){return active},get guarded(){return protect>0},get braking(){return brake>0},
+    return {get protection(){return protect},restoreProtection,get frozen(){return active},get returning(){return active&&!!state().returning},get guarded(){return protect>0},get braking(){return brake>0},
         safe,planReturn,step,reset,check,scale,finish,restore,pick,act,suspend,stopDue,motion,rampUp,example};
 })();

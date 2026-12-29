@@ -84,7 +84,7 @@ const Haptics = {
         } catch (e) {}
         finally { label?.remove(); }
     },
-    flap() { this.vibrate(8); },
+    flap(immediate = false) { this.vibrate(8, immediate); },
     collectTheme() {
         const now = performance.now();
         if (now - this._lastCollect < 110 || !this.enabled || document.hidden) return;
