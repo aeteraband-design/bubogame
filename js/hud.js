@@ -12,8 +12,7 @@ let clouds = [
 
 let __uiFx = 0;
 function uiFx() { return __uiFx || (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fx')) || 1); }
-function resize(soft) {
-    soft = soft === true;   // из события resize приходит объект события — это не мягкий режим
+function resize() {
     const cw = container.clientWidth, ch = container.clientHeight;
     // Скрытый контейнер может вернуться к тем же размерам без второго resize.
     if (!cw || !ch) return;
@@ -46,19 +45,13 @@ function resize(soft) {
     canvas.__resized=true;
     if(canvas.width!==pixelW)canvas.width=pixelW;
     if(canvas.height!==pixelH)canvas.height=pixelH;
-    __gfxSoft = !!soft;
-    if (!soft) { __tokHoldK = 1; try { moonSprite = null; cloudSprite = null; } catch (e) {} } // перерисуются в нужном качестве
-    if (soft) {   // мягкое понижение качества: звёзды не перекладываем, лишние просто убираем
-        const n = Math.round((gfxQuality === 'low' ? 45 : 75) * Math.max(1, (width * height) / 356000));
-        if (stars.length > n) stars.length = n;
-    } else {
-        stars.length = 0;
-        for (let i = 0; i < Math.round((gfxQuality === 'low' ? 45 : 75) * Math.max(1, (width * height) / 356000)); i++) {
-            stars.push({
-                x: Math.random() * width, y: Math.random() * height,
-                size: (Math.random() * 1.15 + 0.4) / (typeof WORLD_K === 'number' ? WORLD_K : 1), alpha: Math.random() * 0.8 + 0.2, twinkleSpeed: Math.random() * 0.04 + 0.01   // как на экране загрузки
-            });
-        }
+    try { moonSprite = null; cloudSprite = null; } catch (e) {}
+    stars.length = 0;
+    for (let i = 0; i < Math.round((gfxQuality === 'low' ? 45 : 75) * Math.max(1, (width * height) / 356000)); i++) {
+        stars.push({
+            x: Math.random() * width, y: Math.random() * height,
+            size: (Math.random() * 1.15 + 0.4) / (typeof WORLD_K === 'number' ? WORLD_K : 1), alpha: Math.random() * 0.8 + 0.2, twinkleSpeed: Math.random() * 0.04 + 0.01   // как на экране загрузки
+        });
     }
 }
 window.addEventListener('resize', resize);
@@ -441,6 +434,10 @@ function flyCrystalShards(x,y) {
         [-79,49,.46,730,.98,'#a4beff']
     ];
     const arrivals=pieces.map(piece=>piece[3]).sort((a,b)=>a-b);
+    const flight=collected;
+    let cancelled=false;
+    const active=()=>!cancelled&&gameActive&&collected===flight&&!flightHeld&&!waitingFirstTap&&!deathFreeze&&
+        !document.hidden&&!window.FlightQuiz?.frozen&&!goalMotion.matches;
     let arrived=0,nextTone=0;
     function flash(cx,cy,r,alpha){
         const halo=g.createRadialGradient(cx,cy,0,cx,cy,r);
@@ -450,19 +447,19 @@ function flyCrystalShards(x,y) {
     }
     function tick(now){
         const ms=Math.max(0,now-start);
-        if(!c.isConnected || !gameActive || document.hidden || goalMotion.matches || !center.getClientRects().length){
+        cancelled=!c.isConnected || !active() || !center.getClientRects().length;
+        if(ms>=1040 || cancelled){
             center.remove();c.remove();return;
         }
-        // При пропуске кадра сохраняем каждый прилёт, чуть раздвигая удары по времени.
+        // После пропуска кадра раздвигаем звон и толчки одинаково, иначе они сольются в один.
         while(arrived<arrivals.length && ms>=arrivals[arrived]){
             if(!arrived)triggerBadgeAnimation('relic');
             const at=Math.max(ms,nextTone);
             AudioFX.playCrystalChime(arrived,(at-ms)/1000);
-            Haptics.vibrate(4+arrived);
+            Haptics.schedule(6+arrived,at-ms,active);
             nextTone=at+18;
             arrived++;
         }
-        if(ms>=1040){center.remove();c.remove();return}
         const rect=center.getBoundingClientRect();
         const tx=rect.left-box.left, ty=rect.top-box.top;
         g.clearRect(0,0,box.width,box.height);

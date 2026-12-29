@@ -8,6 +8,9 @@ module.exports = function checkInventory() {
     check(FlightAttempts.start(), 'Не удалось начать полёт');
     const button = k => document.querySelector('#invBar button[data-k="' + k + '"]');
     const tap = k => button(k).click();
+    // Читаем уже записанное в том же такте, до отложенного автосохранения.
+    const saved = () => JSON.parse(BuboStorage.getItem(StorageManager.LOCAL_KEY))
+        .route.pairs[PairBook.key(route.current, selectedTopic())];
     for (const [k, title] of Object.entries({shield:'Щит', slow:'Замедление', speed:'Ускорение', shazam:'ШАЗАМ'})) {
         invSetCount(k, 3);
         check(button(k).getAttribute('aria-label') === title + '. В запасе 3', 'Подпись ' + k);
@@ -27,6 +30,8 @@ module.exports = function checkInventory() {
             tap(k);
             tap(k);
             check(timer() === full && invCount(k) === 2, 'Повтор без продления ' + k);
+            const field = k === 'shield' ? 'shieldTime' : 'slowMotionTime';
+            check(saved().rest?.[0][field] === full, 'Таймер сохранён сразу со списанием ' + k);
             check(button(k).getAttribute('aria-disabled') === 'true', 'Полный таймер ' + k);
             if (k === 'shield') shieldTime -= 8;
             else slowMotionTime -= 8;
@@ -38,10 +43,14 @@ module.exports = function checkInventory() {
         tap('speed');
         tap('speed');
         check(SHZ.count === boosts + 2 && !slowMotionTime && invCount('speed') === 1, 'Два ускорения в серии');
+        check(saved().quiz.boosts === boosts + 2 && saved().rest[0].speedBoostTime === speedBoostTime,
+            'Серия и ускорение сохранены со списанием');
         if (SHZ.state === 'idle') tap('shazam');
         const left = invCount('shazam');
         tap('shazam');
         check(invCount('shazam') === left && SHZ.state !== 'idle', 'ШАЗАМ не списывается повторно');
+        const world = saved().rest;
+        check(world[world[0].shazam.r].state === SHZ.state, 'ШАЗАМ сохранён со списанием');
         return {shield:invCount('shield'), slow:invCount('slow'), speed:invCount('speed'), shazam:left};
     } finally { gameActive = false; }
 };

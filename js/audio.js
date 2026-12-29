@@ -7,10 +7,31 @@ const Haptics = {
         this._enabled = !!on;
         if (!this._enabled) this.cancel();
     },
+    _timers: new Set(),
+    _until: 0,
+    _priority: 0,
+    schedule(pattern, delayMs, valid) {
+        if (!this.enabled || document.hidden) return;
+        const play = () => {
+            if (!valid || valid()) this.vibrate(pattern, true);
+        };
+        if (!(delayMs > 0)) { play(); return; }
+        const id = setTimeout(() => {
+            this._timers.delete(id);
+            play();
+        }, delayMs);
+        this._timers.add(id);
+    },
     cancel() {
         this._down = this._pending = this._batch = null;
+        for (const id of this._timers) clearTimeout(id);
+        this._timers.clear();
+        if (this._until > performance.now()) {
+            try { navigator.vibrate?.(0); } catch (e) {}
+        }
+        this._until = this._priority = 0;
     },
-    vibrate(pattern) {
+    vibrate(pattern, immediate = false) {
         if (!this.enabled || document.hidden || navigator.userActivation?.hasBeenActive === false) return;
         const pulse = Array.isArray(pattern) ? pattern : [pattern];
         // Подбор и его эффект, удар и поражение могут произойти в одном шаге.
@@ -20,15 +41,24 @@ const Haptics = {
             return;
         }
         const batch = this._batch = {pulse};
-        queueMicrotask(() => {
+        const emit = () => {
             if (batch !== this._batch) return;
             this._batch = null;
             if (!this.enabled || document.hidden) return;
             try {
-                if (typeof navigator.vibrate === 'function') navigator.vibrate(batch.pulse);
-                else this.iosVibrate(batch.pulse);
+                if (typeof navigator.vibrate !== 'function') { this.iosVibrate(batch.pulse); return; }
+                // Новый вызов заменяет весь предыдущий рисунок. Взмах не должен
+                // обрывать удар, ответ или второй импульс награды.
+                const now = performance.now(), strength = batch.pulse[0];
+                if (now < this._until && strength < this._priority) return;
+                if (navigator.vibrate(batch.pulse) !== false) {
+                    this._until = now + batch.pulse.reduce((a,b) => a+b,0);
+                    this._priority = strength;
+                }
             } catch (e) {}
-        });
+        };
+        // Не задерживаем синхронный со звоном импульс до конца тяжёлого кадра.
+        if (immediate) emit(); else queueMicrotask(emit);
     },
     iosVibrate(pattern) {
         if (!this.enabled || document.hidden) return;
@@ -1100,10 +1130,11 @@ const AudioFX = {
         pump();
     },
 
-    // Плавное изменение темпа/высоты музыки (около 1–1.5 с): ускорение до 1.3, замедление всего до 0.8
+    // На карте молния и ШАЗАМ сохраняют прежний темп. В небе у них две ступени.
     musicSpeedTarget() {
-        const boosted = (typeof speedBoostTime !== 'undefined' && speedBoostTime > 0) || (typeof shazamActive === 'function' && shazamActive());
-        return boosted ? 1.3 : ((typeof slowMotionTime !== 'undefined' && slowMotionTime > 0) ? 0.88 : 1.0);
+        if (typeof shazamActive === 'function' && shazamActive()) return 1.3;
+        if (typeof speedBoostTime !== 'undefined' && speedBoostTime > 0) return this._inSky ? 1.15 : 1.3;
+        return typeof slowMotionTime !== 'undefined' && slowMotionTime > 0 ? 0.88 : 1;
     },
     updateSpeedFactor() {
         const now = performance.now();
@@ -1158,8 +1189,8 @@ const AudioFX = {
     // Используем мелодии самой BUBO. Наверху звучит арфа, на последнем
     // подъёме — более быстрый мотив мастерской без бытовых шумов.
     _skyBeat() {
-        const step=this._skyLeg===3 ? .166 : this._skyLeg===2 ? .192 : .207;
-        return step/(1+((this.speedFactor||1)-1)*.45);
+        const step=this._skyLeg===3 ? .205 : this._skyLeg===2 ? .225 : .240;
+        return step/(this.speedFactor||1);
     },
     _skyNote(s) {
         return this._skyLeg===3?this._workshopNote(s):this._libraryNote(s)*2;

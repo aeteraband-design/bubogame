@@ -73,20 +73,25 @@ const GFX_TEXT = {
     medium: { name: 'Средняя', hint: 'Баланс чёткости и скорости' },
     high: { name: 'Высокая', hint: 'Максимальная чёткость и все эффекты' }
 };
-function applyGfxQuality(soft) {
+function applyShadowQuality(context) {
     if (gfxQuality === 'low') {
         // на низкой графике тени не рисуются вообще (самая тяжёлая часть отрисовки)
-        Object.defineProperty(ctx, 'shadowBlur', { configurable: true, get() { return 0; }, set(v) { _shadowBlurDesc.set.call(this, 0); } });
+        Object.defineProperty(context, 'shadowBlur', { configurable: true, get() { return 0; }, set(v) { _shadowBlurDesc.set.call(this, 0); } });
     } else {
-        delete ctx.shadowBlur;
+        delete context.shadowBlur;
     }
+}
+function applyGfxQuality() {
+    applyShadowQuality(ctx);
+    forestLayers.vision=forestLayers.tilt=null;
+    graphicsAdvice.selected();
     document.documentElement.classList.toggle('gfx-low', gfxQuality === 'low');
-    const rs0 = renderScale;
-    resize(soft);
-    // мягкое понижение (автоматически, во время полёта): готовые заготовки значков и труб остаются прежней чёткости — не пересоздаются
-    __tokHoldK = soft ? Math.max(1, __tokHoldK * rs0 / (renderScale || 1)) : 1;
+    resize();
     const slider = document.getElementById('gfxSlider');
-    if (slider) slider.value = String(GFX_LEVELS.indexOf(gfxQuality));
+    if (slider) {
+        slider.value = String(GFX_LEVELS.indexOf(gfxQuality));
+        slider.setAttribute('aria-valuetext',GFX_TEXT[gfxQuality].name);
+    }
     const lbl = document.getElementById('gfxLabel');
     if (lbl) lbl.innerText = GFX_TEXT[gfxQuality].name;
     const hint = document.getElementById('gfxHint');
@@ -97,7 +102,9 @@ function applyGfxQuality(soft) {
     const slider = document.getElementById('gfxSlider');
     if (slider) {
         slider.addEventListener('input', () => {
-            gfxQuality = GFX_LEVELS[parseInt(slider.value, 10)] || 'medium';
+            const next = GFX_LEVELS[parseInt(slider.value, 10)] || 'medium';
+            if(next===gfxQuality)return;
+            gfxQuality = next;
             try { BuboStorage.setItem(GFX_KEY, gfxQuality); } catch (e) {}
             applyGfxQuality();
         });

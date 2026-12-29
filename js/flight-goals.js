@@ -148,9 +148,14 @@ const StarBook=(()=>{
     // который уже сдвинулся за сову, но ещё не был зачтён в этом кадре.
     const ahead=p=>!p.judged&&!p.findPassed&&(p.entered||p.x+p.width>=owl.x-owl.radius);
     const before=p=>pipes.filter(q=>q!==p&&q.x<p.x&&ahead(q));
+    // Красный щит переносит майку из items в частицы. До подбора или
+    // вылета за край это всё ещё та же находка, в том числе после паузы.
+    function airborne(find){
+        return particles.some(({rebound})=>rebound?.findTopic&&(find?rebound===find:rebound.findTopic===selectedTopic()));
+    }
     function make(p,m,fresh=false,exit=false){
         if(!m||p.wardrobe||p.judged||m.left>0&&before(p).length+1!==m.left)return false;
-        if(items.some(it=>it.findTopic===selectedTopic()&&!it.collected&&!it.missed))return false;
+        if(items.some(it=>it.findTopic===selectedTopic()&&!it.collected&&!it.missed)||airborne())return false;
         const previous=before(p).at(-1);
         // Плавный переход к центру. В этом проёме не должно быть струи, снаряда или встречи.
         if(fresh&&previous&&!p.pickup){
@@ -214,7 +219,11 @@ const StarBook=(()=>{
         const m=available();
         if(!m||p.findPassed)return;
         p.findPassed=true;
-        if(p.exitFind){
+        const find=p.exitFind||p.pickup;
+        if(find?.findTopic&&airborne(find)){
+            // discardBounce вызовет depart, только когда значок покинет экран.
+            m.left=0;find.afterGate=true;find.exitReady=true;
+        }else if(p.exitFind){
             // Сову ещё можно направить на значок за задней кромкой.
             m.left=0;p.exitFind.exitReady=true;
             depart(p.exitFind);
@@ -229,11 +238,19 @@ const StarBook=(()=>{
         const m=available(),id=selectedTopic();
         let changed=false;
         // На другой карте могли подобрать вещь или сдвинуть общий отсчёт.
+        const current=it=>m&&id===it.findTopic&&it.findNumber===m.shown&&
+            it.findRun===collected.quiz?.uid&&it.findMisses===value(m.missed);
+        for(let i=particles.length-1;i>=0;i--){
+            const it=particles[i].rebound;
+            if(it?.findTopic&&!current(it)){
+                particles.splice(i,1);
+                changed=true;
+            }
+        }
         for(const it of items.slice()){
             if(!it.findTopic||it.collected||it.missed)continue;
             const p=pipes.find(q=>q.pickup===it||q.exitFind===it);
-            if(m&&id===it.findTopic&&it.findNumber===m.shown&&it.findRun===collected.quiz?.uid&&
-               it.findMisses===value(m.missed)&&(!m.left||p&&before(p).length+1===m.left))continue;
+            if(current(it)&&(!m.left||p&&before(p).length+1===m.left))continue;
             items.splice(items.indexOf(it),1);changed=true;
             if(!p)continue;
             if(p.exitFind===it)delete p.exitFind;
@@ -257,7 +274,8 @@ const StarBook=(()=>{
         return true;
     }
     function blocking(){
-        return items.some(it=>it.findTopic&&!it.collected&&!it.missed&&it.x>=owl.x-it.radius-owl.radius&&it.x<owl.x+210);
+        return items.some(it=>it.findTopic&&!it.collected&&!it.missed&&it.x>=owl.x-it.radius-owl.radius&&it.x<owl.x+210)||
+            (particles.length>0&&airborne());
     }
     function collect(it){
         const id=selectedTopic(),m=available(),s=FlightRing.state();
@@ -343,7 +361,7 @@ function collectFlightExtra(it) {
         return;
     }
     if(GemBook.full())prepareGoalFigures();
-    Haptics.vibrate(20);
+    Haptics.vibrate(20,true);
     AudioFX.playCrystalChime();
     showRelicCue(it.type,relicCount(collected));
     syncFlightGoals();updateCollectionHUD();

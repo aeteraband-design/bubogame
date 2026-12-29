@@ -172,7 +172,10 @@
                 return true;
             },
             playFinishSound() {
-                if (flightFrame === frame && completed) AudioFX.playTutorialFinish();
+                if (flightFrame === frame && completed) {
+                    Haptics.powerup();
+                    AudioFX.playTutorialFinish();
+                }
             },
             exit: closeLesson
         };
@@ -500,15 +503,35 @@ function startLesson() {
     // Три отрезка чистого игрового времени. Чтение и карточки время не расходуют.
     const segmentSeconds=10,signGoal=12;
     const resumeLabel=document.getElementById('skyContinue');
-    let heldMode=null;
+    let heldMode=null,heldY=0;
+    function placeResumeLabel(){
+        const area=container.getBoundingClientRect();
+        if(!area.height||!area.width)return;
+        const pill=resumeLabel.getBoundingClientRect();
+        // В альбомном режиме часы стоят сбоку. Зазор по вертикали нужен только под пересекающейся панелью.
+        let upper=0;
+        for(const id of ['topHud','skyClock','buffBar']){
+            const box=document.getElementById(id).getBoundingClientRect();
+            if(box.right>pill.left-5&&box.left<pill.right+5)upper=Math.max(upper,box.bottom-area.top);
+        }
+        const lower=(container.classList.contains('lesson-ring')?collection:controls).getBoundingClientRect().top-area.top;
+        const inset=pill.height/2+12;
+        const y=owl.y*area.width/width;
+        const above=y>(upper+lower)/2;
+        const preferred=area.height*(above ? .26 : .69);
+        const top=upper+inset,bottom=(lower>upper?lower:area.height)-inset;
+        const safe=Math.max(top,Math.min(bottom,preferred));
+        const crowded=Math.abs(y-safe)<43*area.width/width+inset;
+        resumeLabel.style.top=100*(crowded?(above?top:bottom):safe)/area.height+'%';
+    }
     function pauseLesson(){
         if(heldMode||mode==='done'||mode==='talk'||mode==='ready'||FlightQuiz.frozen)return;
-        heldMode=mode;
+        heldMode=mode;heldY=owl.y/height;
         mode='held';
         resumeLabel.style.setProperty('--city',CITIES[0].color);
-        resumeLabel.style.top=owl.y>height*.5?'26%':'69%';
         resumeLabel.querySelector('.prompt-text').textContent=continueFlightText;
         resumeLabel.hidden=false;
+        placeResumeLabel();
         setFlightButton(false);
         FlightWallet.hold(true);
     }
@@ -1007,8 +1030,13 @@ function startLesson() {
             for (const point of particles) { point.x += dx; point.y *= ky; }
             previousSize = { width, height };
         }
-        if(skyDemo)SkyFlight.lessonBounds(true);
+        if(skyDemo){
+            const bounds=SkyFlight.lessonBounds(true);
+            // При повороте нижняя панель может подняться выше прежнего места совы.
+            if(heldMode==='sky')owl.y=Math.min(heldY*height,bounds.floor);
+        }
         if(skyDemo&&!document.getElementById('skyClock').hidden)positionHudTimers(document.getElementById('topHud'),container.getBoundingClientRect());
+        if(heldMode)placeResumeLabel();
         if (mode !== 'flying' && !skyDemo) { const dt = dtMult; dtMult = 0; draw(); dtMult = dt; }
         place();
     }

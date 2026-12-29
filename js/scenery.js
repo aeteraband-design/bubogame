@@ -598,11 +598,6 @@ function drawCity() {
         return;
     }
     const key = `${Math.round(height)}|${S.toFixed(2)}|${gfxQuality}|${i}`;
-    // автоматическое понижение качества: высота та же, а чёткость ниже — уже готовый город просто рисуется как есть (без пересборки и рывка)
-    if (!repaintCity && citySprites && citySpritesKey !== key && __gfxSoft && citySpritesKey.endsWith('|'+i) && citySpritesKey.split('|')[0] === String(Math.round(height)) && S <= parseFloat(citySpritesKey.split('|')[1])) {
-        if (gfxQuality === 'low' && citySprites.length > 1) citySprites = [citySprites[citySprites.length - 1]];
-        citySpritesKey = key;
-    }
     if (repaintCity || !citySprites || citySpritesKey !== key) {
         const previous = repaintCity && citySpritesKey === key ? citySprites : null;
         repaintCity=false;

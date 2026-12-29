@@ -663,6 +663,9 @@ function createRouteEffects(preview=false){
     }
     tapDots(master()?3:5,taps,31,false,refill);
  }
+ // Для многократных копий внутри эффекта держим его холсты в одном режиме,
+ // чтобы не читать основной ускоренный холст каждый кадр.
+ const visionContext={willReadFrequently:true};
  // Игровой мир уже отрисован. Один снимок кадра, без чтения пикселей с GPU.
  let scene,ghost,visionFrame;
  function waves(canvas=ctx.canvas,worldWidth=width,output=ctx){
@@ -680,8 +683,8 @@ function createRouteEffects(preview=false){
        scene.width=visionFrame.width=W;scene.height=visionFrame.height=H;
        ghost.width=Math.ceil(W/2);ghost.height=Math.ceil(H/2);
     }
-    const layer=visionFrame.getContext('2d');
-    const g=scene.getContext('2d'),d=ghost.getContext('2d');
+    const layer=visionFrame.getContext('2d',visionContext);
+    const g=scene.getContext('2d',visionContext),d=ghost.getContext('2d',visionContext);
     g.drawImage(canvas,0,0,W,H);
     const hue=(t*67+illusion*78)%360;
     const wave=sin(t*3.05);
@@ -885,7 +888,7 @@ function createRouteEffects(preview=false){
  let echo;
  function copies(){
     if(!echo){echo=document.createElement('canvas');echo.width=echo.height=192}
-    const g=echo.getContext('2d'),main=ctx,t=age();
+    const g=echo.getContext('2d',visionContext),main=ctx,t=age();
     g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,192,192);
     g.save();g.translate(96,96);g.scale(2,2);g.translate(-owl.x,-owl.y);
     ctx=g;try{owl.draw()}finally{ctx=main;g.restore()}
@@ -893,7 +896,7 @@ function createRouteEffects(preview=false){
     // Отдельный буфер сохраняет нетонированную сову для последнего прохода.
     const tint=copies.tint||(copies.tint=document.createElement('canvas'));
     if(tint.width!==192)tint.width=tint.height=192;
-    const layer=tint.getContext('2d');
+    const layer=tint.getContext('2d',visionContext);
     for(let j=3;j>=1;j--){
        layer.globalCompositeOperation='copy';layer.drawImage(echo,0,0);
        layer.globalCompositeOperation='source-atop';layer.fillStyle=['','#2CFFDDB3','#FF50EDB3','#9C70FFB3'][j];layer.fillRect(0,0,192,192);

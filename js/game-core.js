@@ -7,7 +7,6 @@ const GFX_KEY = 'bubo_gfx_quality';
 let gfxQuality = 'medium';
 try { const q = BuboStorage.getItem(GFX_KEY); if (q === 'low' || q === 'medium' || q === 'high') gfxQuality = q; } catch (e) {}
 let renderScale = 1;
-let __tokHoldK = 1, __gfxSoft = false;   // >1 после автоматического понижения качества: заготовки остаются прежней чёткости
 function computeRenderScale() {
     const dpr = window.devicePixelRatio || 1;
     if (gfxQuality === 'high') return Math.min(dpr, 3);     // максимальная чёткость
@@ -474,7 +473,7 @@ function shieldBump(ang, power) {
     if (t - shieldBumpSoundT > 220) {
         shieldBumpSoundT = t;
         AudioFX.playShieldBump();
-        Haptics.hit();
+        Haptics.vibrate(16);
         shieldPop(ang, pw, 4 + Math.round(6 * pw));   // от удара отлетают пузырьки
         // маленькие, еле заметные искорки из точки удара
         const R = owl.radius * 1.5;
@@ -627,6 +626,7 @@ const StorageManager = {
                     if(pfProgDirty){pfSaveProg();pfProgDirty=false}
                     if(pfStatsDirty){pfStore(PS_KEY,PS);pfStatsDirty=false}
                 }
+                BuboStorage.writeFlightMedals();
                 BuboStorage.setItem(this.LOCAL_KEY,JSON.stringify(payload));
             });
             return true;

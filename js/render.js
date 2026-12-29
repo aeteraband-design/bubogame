@@ -1,33 +1,34 @@
-// Волны уже накладываются на уменьшенную копию. На экране с высокой
-// плотностью сначала строим лес с запасом детализации в отдельном слое.
-// Обычный полёт, окна, пауза и предпросмотр остаются в родном разрешении.
-let waveSurface;
+// Волны читают изображение сцены каждый кадр. Не используем их источник
+// для обычного полёта и вращения камеры после окончания галлюцинаций.
+const forestLayers={vision:null,tilt:null};
 function draw(preview) {
     const main=ctx;
     const sky=!preview&&SkyFlight.current();
     if(!preview&&ctx.canvas===canvas)clearOwlView();
     const forest=!preview&&gameActive&&route.current===3&&ctx.canvas===canvas;
     const tipsy=forest&&currentDrunkFactor>.001;
-    const lens=forest&&(tipsy||routeEffects.pickupVision()>0);
+    const vision=forest&&routeEffects.pickupVision()>0;
     const scale=viewScale*renderScale*WORLD_K;
-    const longest=lens?Math.max(canvas.width,canvas.height):0;
+    if(!tipsy&&!vision){
+        ctx.setTransform(scale,0,0,scale,0,0);
+        drawView(preview,main,sky);
+        return;
+    }
     const cap=tipsy?(gfxQuality==='high'?1200:gfxQuality==='medium'?1050:850):gfxQuality==='high'?1536:gfxQuality==='medium'?1360:960;
-    if(longest<=cap){
-        ctx.setTransform(scale,0,0,scale,0,0);
-        drawView(preview,main,sky);
-        return;
-    }
-    const ratio=cap/longest;
+    const ratio=Math.min(1,cap/Math.max(canvas.width,canvas.height));
     const w=Math.round(canvas.width*ratio),h=Math.round(canvas.height*ratio);
-    waveSurface??=document.createElement('canvas');
+    const key=vision?'vision':'tilt';
+    const fresh=!forestLayers[key];
+    const waveSurface=forestLayers[key]??=document.createElement('canvas');
     if(waveSurface.width!==w||waveSurface.height!==h){waveSurface.width=w;waveSurface.height=h}
-    const layer=waveSurface.getContext('2d');
+    const layer=waveSurface.getContext('2d',vision?{willReadFrequently:true}:{});
     if(!layer||layer.isContextLost?.()){
-        waveSurface=null;
+        forestLayers[key]=null;
         ctx.setTransform(scale,0,0,scale,0,0);
         drawView(preview,main,sky);
         return;
     }
+    if(fresh)applyShadowQuality(layer);
     try{
         ctx=layer;
         ctx.setTransform(scale*w/canvas.width,0,0,scale*h/canvas.height,0,0);
@@ -42,8 +43,8 @@ function finishScene(output){
     output.restore();
 }
 function drawView(preview,output,sky) {
-    function scene(){
-        if(!sky){drawScene(preview,output);return}
+    function scene(target=output){
+        if(!sky){drawScene(preview,target);return}
         ctx.save();
         try{
             SkyFlight.draw(ctx,sky);
@@ -51,22 +52,32 @@ function drawView(preview,output,sky) {
                 routeEffects.vision();
                 routeEffects.overlay();
             }
-            finishScene(output);
+            finishScene(target);
         }finally{ctx.restore()}
     }
     const ssEl = draw.__ss || (draw.__ss = document.getElementById('startScreen'));
     const df = (ssEl && !ssEl.classList.contains('hidden')) ? 0 : (preview?.cameraDrunk ?? tutorialCameraDrunk ?? currentDrunkFactor);   // в меню — без «пьяного» качания экрана: меню сразу ровное
     if (df > 0.001) {
-        ctx.fillStyle = '#090117';
-        ctx.fillRect(0, 0, width, height);
-        ctx.save();
-        ctx.translate(width / 2, height / 2);
-        ctx.rotate(Math.sin(frame * 0.035) * 0.04 * df);
-        const z = 1 + (0.07 + 0.025 * Math.sin(frame * 0.05 + 1)) * df;
-        ctx.scale(z, z);
-        ctx.translate(-width / 2, -height / 2);
-        scene();
-        ctx.restore();
+        // В лесу используем отдельный слой и на небольшом экране. Поворачиваем
+        // его целиком, не заставляя каждую деталь озера рисоваться под углом.
+        // Для галлюцинаций сохраняем прежний порядок наложения волн.
+        const composite=output!==ctx&&!routeEffects.visible();
+        if(composite)scene(ctx);
+        const camera=composite?output:ctx;
+        camera.save();
+        try{
+            const scale=viewScale*renderScale*WORLD_K;
+            if(composite)camera.setTransform(scale,0,0,scale,0,0);
+            camera.fillStyle='#090117';
+            camera.fillRect(0,0,width,height);
+            camera.translate(width/2,height/2);
+            camera.rotate(Math.sin(frame*.035)*.04*df);
+            const z=1+(.07+.025*Math.sin(frame*.05+1))*df;
+            camera.scale(z,z);
+            camera.translate(-width/2,-height/2);
+            if(composite)camera.drawImage(ctx.canvas,0,0,output.canvas.width/scale,output.canvas.height/scale);
+            else scene();
+        }finally{camera.restore()}
     } else {
         scene();
     }
@@ -369,9 +380,34 @@ function drawTutorialPause(timestamp) {
     }
 }
 
-// Считаем реальное время: на 25 кадрах/с старый порог в 390 кадров
-// оставлял игру с перегрузкой дольше 15 секунд.
-let perfAvgDt=16.7, perfSlowMs=0, perfCooldownMs=650;
+// Совет в меню, без изменения выбора игрока. Считаем время между игровыми
+// кадрами, а не физический шаг, который сглаживается и замедляется.
+const graphicsAdvice=(()=>{
+    let warmup,elapsed,frames,slowWindows,pending=false,shown=false;
+    function reset(){
+        warmup=1000;
+        elapsed=frames=slowWindows=0;
+    }
+    reset();
+    return {
+        reset,
+        selected(){pending=false;reset()},
+        sample(dt){
+            if(shown||pending||gfxQuality==='low')return;
+            if(!(dt>0)||dt>500){reset();return}
+            if(warmup>0){warmup-=dt;return}
+            // Стабильные 30 кадров/с допустимы. Два медленных окна подряд
+            // отличают устойчивую нагрузку от короткого сбоя.
+            elapsed+=Math.min(100,dt);frames++;
+            if(elapsed<3000)return;
+            slowWindows=frames*1000<28*elapsed?slowWindows+1:0;
+            elapsed=frames=0;
+            if(slowWindows>=2)pending=true;
+        },
+        get ready(){return pending&&!shown&&gfxQuality!=='low'},
+        shown(){pending=false;shown=true}
+    };
+})();
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
 const touchDisplay=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
 const continueFlightText=touchDisplay?'Тапни, чтобы продолжить':'Нажми, чтобы продолжить';
@@ -454,16 +490,20 @@ function startHintRing(prompt){
 }
 function placeFlightPrompt(){
     const hint=document.getElementById('hazardHint');
-    const prompt=hint.parentElement, body=hint.firstElementChild;
+    const returning=document.querySelector('#fqLayer.returning:not([hidden]) .fq-panel[data-view=resume]');
+    const prompt=returning||hint.parentElement, body=hint.firstElementChild;
     const waking=prompt.classList.contains('after-nap');
     if(prompt.classList.contains('hidden'))return;
-    if(hint.hidden&&!prompt.matches('.flight-held,.flight-resume'))return;
+    if(!returning&&hint.hidden&&!prompt.matches('.flight-held,.flight-resume'))return;
     const scale=prompt.clientWidth/width, h=prompt.clientHeight;
     const x=owl.x*scale, y=owl.y*scale;
-    const floor=document.getElementById('bottomHud').getBoundingClientRect().top-prompt.getBoundingClientRect().top;
+    const lowerHud=document.getElementById('bottomHud');
+    // Во время вопроса нижняя панель неба уже за экраном.
+    const floor=returning&&lowerHud.matches('.in-clouds:not(.above-clouds)')?h:
+        lowerHud.getBoundingClientRect().top-prompt.getBoundingClientRect().top;
     const hud=document.getElementById('topHud').getBoundingClientRect().bottom-prompt.getBoundingClientRect().top;
     const half=prompt.querySelector('.glass-panel').getBoundingClientRect().height/2;
-    if(hint.hidden){
+    if(returning||hint.hidden){
         // Ставим продолжение рядом с сохранённой совой. У нижнего края переносим вверх.
         const phase=collected.quiz?.sky?.phase;
         const zoom=phase&&phase!=='gate'&&phase!=='down'?1:camZoom;
@@ -473,7 +513,10 @@ function placeFlightPrompt(){
             document.getElementById(id).getBoundingClientRect().bottom-prompt.getBoundingClientRect().top));
         const min=top+half+10,max=floor-half-10;
         const near=cy+dy<=max?cy+dy:cy-dy;
-        const tap=cy<min||cy>max||near<min||near>max?(min+max)/2:near;
+        const mid=(min+max)/2;
+        // На коротком экране центр полосы может попасть на сову. Используем более свободный край.
+        let tap=cy<min||cy>max||near<min||near>max?mid:near;
+        if(tap===mid&&max>min&&Math.abs(mid-cy)<dy)tap=cy>=mid?min:max;
         prompt.style.setProperty('--hint-tap',(100*tap/h)+'%');
         return;
     }
@@ -547,7 +590,7 @@ function holdFlight(on,reason='') {
     if (flightHeld === on) return;
     if (on && (!gameActive || waitingFirstTap || tutorialSession)) return;
     flightHeld = on;
-    if(on)AudioFX.stopLake();
+    if(on){ AudioFX.stopLake(); Haptics.cancel(); }
     window.FlightWallet?.hold(on);
     if(SkyFlight.current())SkyFlight.hud();
     lastTime = 0;
@@ -657,6 +700,7 @@ function holdBlitzFrame(k){
 }
 function gameLoop(timestamp) {
     if(BuboStorage.stopped)return;
+    if(!lastTime||canvas.__resized||flightHeld||document.hidden||window.FlightQuiz?.frozen)graphicsAdvice.reset();
     if(sceneUnavailable||!width||!height){lastTime=0;requestAnimationFrame(gameLoop);return}
     if(blitzFrame){
         if(window.FlightQuiz?.frozen || !document.getElementById('winModal').classList.contains('hidden')){
@@ -678,7 +722,7 @@ function gameLoop(timestamp) {
         if(canvas.__resized&&!document.hidden&&!tutorialSession){
             canvas.__resized=false;
             const step=dtMult;
-            try{dtMult=0;draw()}finally{dtMult=step}
+            try{dtMult=0;draw();placeFlightPrompt()}finally{dtMult=step}
         }
         lastTime=0;
         requestAnimationFrame(gameLoop);return;
@@ -757,22 +801,9 @@ function gameLoop(timestamp) {
             return;
         }
     }
-    // Автоматическое облегчение графики на слабых телефонах: если кадры стабильно долгие, снижаем качество на ступень.
-    // Скорость игры от этого не меняется (она считается по реальному времени кадра).
-    if (gameActive && !document.hidden && rawDt > 0) {
-        const sample=Math.min(60,rawDt);
-        perfAvgDt+=(sample-perfAvgDt)*Math.min(.2,sample/360);
-        if(perfCooldownMs>0) perfCooldownMs-=sample;
-        else if(gfxQuality!=='low') {
-            if(perfAvgDt>26 && rawDt>24) perfSlowMs+=sample;
-            else perfSlowMs=Math.max(0,perfSlowMs-1.6*sample);
-            if(perfSlowMs>=1150) {
-                gfxQuality=gfxQuality==='high'?'medium':'low';
-                applyGfxQuality(true);
-                perfSlowMs=0; perfCooldownMs=3000; perfAvgDt=16.7;
-            }
-        }
-    }
+    if(gameActive&&!tutorialSession&&!waitingFirstTap&&!deathFreeze&&!approachingHint&&!hintResumeMs&&!document.hidden)
+        graphicsAdvice.sample(rawDt);
+    else graphicsAdvice.reset();
 
     dtMult=routeFauna.pull(dtMult);
     if(routeEffects.locked()){routeEffects.refreeze(dtMult);dtMult=0;}

@@ -234,7 +234,10 @@ window.FlightQuiz=(()=>{
         if(document.hidden)return;
         if(ev.result.timeout){
             // Срок мог истечь давно, пока вкладка была заморожена.
-            if(Date.now()-ev.deadline<300)SkyArt.sound('timeout');
+            if(Date.now()-ev.deadline<300){
+                Haptics.vibrate(24);
+                SkyArt.sound('timeout');
+            }
             return;
         }
         Haptics.answer(ev.result.ok);
@@ -257,7 +260,7 @@ window.FlightQuiz=(()=>{
     }
     function askReturn(){
         waitForTap=true;countAt=0;cancelAnimationFrame(frameId);
-        card.message('Полёт на паузе','Вернёшься на то же место после короткого отсчёта.','fly','К полёту');
+        card.continuePrompt();
     }
     // На 0:00 сразу переходим к следующей заработанной карточке или полёту за флагом.
     const noMoreFlight=()=>sample?!!event()?.blitz:state().sky?.leg===3&&SkyFlight.collectionEnded(state());

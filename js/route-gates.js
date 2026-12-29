@@ -161,6 +161,13 @@ function contact(p,squeeze,shield){
  if(touches(16.6,-.7)||touches(14,-2)||touches(14,.6)||touches(1.4-3*boost,19.1-2.6*boost))return {upper}
  return null
 }
+// Только постоянные контуры птиц и веток. Клюв и веки меняются каждый кадр.
+const birdOutlines=new Map()
+function birdOutline(d){
+ let shape=birdOutlines.get(d)
+ if(!shape){shape=new Path2D(d);birdOutlines.set(d,shape)}
+ return shape
+}
 function paint(g,idx,c,y1,y2,variant,live,time,life){
  const varV=variant, friends=life?.monkey
  const TAU=2*Math.PI,C=Math.cos,S=Math.sin,P=Math.PI,R=cityRng(1647+idx*937+(idx===1||idx===3?variant*73:0)),ink='#120F2A';
@@ -448,7 +455,10 @@ function pine(){
  stump(false,variant,variant===1||variant===3?-1:1)
  return
  }
+ const movingPath=path,movingLine=line
  function bird(x,y,k,rot,b,fly){
+   const path=(d,...a)=>paint(birdOutline(d),...a)
+   const line=(d,s,w=1)=>path(d,null,s,w)
    at(x,y,()=>{
       const navy='#150F25',blue=b.tint===1
       const [plum,back,light,belly]=plumage[b.tint]
@@ -492,7 +502,7 @@ function pine(){
         const eye=(x,alpha)=>{
           if(alpha<=0)return
           g.save();g.translate(x*(1-alpha),0);g.scale(alpha,1)
-          if(shut)line('M'+(x-2)+' 0q2 3 4 0',navy,1.6)
+          if(shut)movingLine('M'+(x-2)+' 0q2 3 4 0',navy,1.6)
           else{
             circle(x,.25,3,navy);circle(x,.9,2.08,'#553545')
             circle(x+.36*z,.32,1.91,'#090819');circle(x+.9*z,-.66,1.02,'#fff')
@@ -502,8 +512,8 @@ function pine(){
         rainBead(g,-1.7,-6,1.52,time+b.phase,-2.1,1.18)
         eye(-4.05+7.25*z,1);eye(4.05+5.7*z,Math.max(0,1-1.45*z*z))
         const x=base-3*(1-z),v=base+3*(1-z),y=2.5-z
-        path('M'+x+' '+y+'Q'+(base+2*z)+' '+(y+4+jaw)+' '+(tip+1.9*(1-z))+' '+(y+1+jaw)+'L'+v+' '+y+'Z','#F5952E',navy,1)
-        path('M'+x+' '+y+'Q'+base+' '+(y-2.1)+' '+(v+2.6*z)+' '+(y-z)+'L'+tip+' '+(3.9-2.6*z)+'L'+x+' '+(y+.5)+'Z','#FFCD60',navy,1)
+        movingPath('M'+x+' '+y+'Q'+(base+2*z)+' '+(y+4+jaw)+' '+(tip+1.9*(1-z))+' '+(y+1+jaw)+'L'+v+' '+y+'Z','#F5952E',navy,1)
+        movingPath('M'+x+' '+y+'Q'+base+' '+(y-2.1)+' '+(v+2.6*z)+' '+(y-z)+'L'+tip+' '+(3.9-2.6*z)+'L'+x+' '+(y+.5)+'Z','#FFCD60',navy,1)
         g.restore()
       }else{
         g.save();g.translate(1,-14);g.rotate(nod);g.translate(-1,14)
@@ -513,8 +523,8 @@ function pine(){
       line('M0 -23Q3 -25 8 -24',light,1.2)
       // Верхняя половина неподвижна, подвижная нижняя соединена с уголком рта.
       const jaw=-16.6+3.1*gape
-      path('M12 -19Q17 -20 20 -17L18 '+jaw+'Q14 '+(jaw+1.6)+' 12 -15Z','#A74436',navy,1.33)
-      path('M12 -17.5L19 '+jaw+'Q15 '+(jaw+1.7)+' 12 -15Z','#F5952E',navy,.75)
+      movingPath('M12 -19Q17 -20 20 -17L18 '+jaw+'Q14 '+(jaw+1.6)+' 12 -15Z','#A74436',navy,1.33)
+      movingPath('M12 -17.5L19 '+jaw+'Q15 '+(jaw+1.7)+' 12 -15Z','#F5952E',navy,.75)
       path('M12 -19.3Q16 -21 20 -17.5L12 -16.9Z','#FFCD60',navy,1.08)
       if(!fly && (time+b.phase)%3.23<.095)line('M5 -17Q8 -14 11 -18',navy,1.7);else {circle(7.7,-18,3.55,navy);circle(7.9,-17.4,2.2,'#553545');circle(8,-18,1.97,'#090819');circle(8.8,-19.2,1.18,'#FFFFFF')}
       line('M14 -18.5L16.3 -18.3','#FFF0AB',.63)
@@ -1432,10 +1442,14 @@ function birdContact(x,y,large,palette,onDamage){
    particles.push({x,y,vx:Math.cos(a)*s+.7,vy:Math.sin(a)*s-1.6,tone,alpha:1,
      size:(large?7:5)+(j%4),decay:.020+(j%4)*.003,isFeather:true,angle:a,vAngle:j%2?.13:-.09})
  }
- if(protectedByShield)shieldTouch(Math.atan2(y-owl.y,x-owl.x),.76)
+ if(protectedByShield){
+   shieldTouch(Math.atan2(y-owl.y,x-owl.x),.76)
+   AudioFX.playShieldBump();Haptics.vibrate(16)
+ }
  if(protectedByShield || shazamBusy() || invulnerableTime>0 || window.FlightQuiz?.guarded)return true
  const loss=large?1:.5
  onDamage?.(loss)
+ AudioFX.playHit();Haptics.hit()
  showFlightLoss(Math.min(lives,loss))
  if(lives<=loss){handleRunFailure(palette?'Столкновение с птицей':'Столкновение с дроном');return true}
  lives-=loss;invulnerableTime=70;cityMarkDamage()
@@ -1464,7 +1478,7 @@ function perches(p,c,top,bottom,v){
  function twig(side,y){
    ctx.save();ctx.translate(c,y);ctx.scale(side,1);ctx.lineJoin='round';ctx.lineCap='round'
    const draw=(s,col,stroke,w=1)=>{
-      const part=new Path2D(s)
+      const part=birdOutline(s)
       if(col){ctx.fillStyle=col;ctx.fill(part)}
       if(stroke){ctx.lineWidth=w;ctx.strokeStyle=stroke;ctx.stroke(part)}
    }
@@ -1696,5 +1710,5 @@ return {drawForestSpring,drawParkLift,seed(n){dice.state=n},
     ({birdsIn,spiderIn,monkeyIn,snakeIn,quiet,parkLast=0,parkDirection=1}=data);
     flying.splice(0,flying.length,...data.flying)
  },
- bough,birdY,draw,contact,iceLimits,iceContact,discContact,birdContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();iceSpark=null}}
+ bough,birdY,draw,contact,iceLimits,iceContact,discContact,birdContact,advanceBirds,drawBirds,populate,takeOff,resetWildlife,release(){cache.clear();birdOutlines.clear();iceSpark=null}}
 })()

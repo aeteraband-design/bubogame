@@ -47,7 +47,10 @@ const medals = (() => {
             if(value>=target&&!s.got[id]){s.got[id]=Date.now();fresh.push(+id)}
         }
         const data=JSON.stringify(s);
-        if(BuboStorage.getItem(key)!==data)BuboStorage.setItem(key,data);
+        if(BuboStorage.getItem(key)!==data){
+            if(gameActive)BuboStorage.flightMedals(data);
+            else BuboStorage.setItem(key,data);
+        }
         if(!silent && fresh.length)enqueue(...fresh);
         return s;
     }
@@ -322,7 +325,10 @@ const medals = (() => {
         observer=new ResizeObserver(layout);
         for(const el of [host,cue,...host.querySelectorAll('#bottomHud,#winWindow,.win-btns')])observer.observe(el);
         layout();
-        if(!batch[0].shown)try { if(b)AudioFX.playLevelUp();else AudioFX.playStarCollect() } catch {}
+        if(!batch[0].shown){
+            Haptics.vibrate(18);
+            try { if(b)AudioFX.playLevelUp();else AudioFX.playStarCollect() } catch {}
+        }
         timer=setTimeout(()=>{observer.disconnect();cue.remove();cue=null;active=null;show()},3000);
     }
     // Одновременные награды собираются после завершения записи, без очереди из пяти плашек.

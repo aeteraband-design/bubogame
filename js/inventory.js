@@ -76,7 +76,8 @@ function invUse(k, btn) {
         }
         Haptics.powerup();
     } catch (e) { return; }
-    invSetCount(k, invCount(k) - 1);
+    // Списание и таймер эффекта должны попасть в один снимок даже при внезапном закрытии вкладки.
+    saveFlightReward(() => invSetCount(k, invCount(k) - 1));
     // подсказка вылетает из кнопки и улетает в таймер — как при подборе значка
     if (label && from?.width && typeof spawnFlyingArrivalFX === 'function') {
         try {
@@ -87,7 +88,6 @@ function invUse(k, btn) {
             spawnFlyingArrivalFX(x, y, 'other', label[0], label[1], label[2]);
         } catch (e) {}
     }
-    try { StorageManager.save(); } catch (e) {}
 }
 
 

@@ -140,9 +140,28 @@ module.exports=async function checkRedShield(){
         }finally{for(const restoreMethod of restore)restoreMethod()}
         const sign=particles.find(p=>p.rebound?.type==='question'),n=collected.question;
         sign.age=12;sign.x=owl.x;sign.y=owl.y;
+        updateFlightItems(0,0);
+        check(collected.question===n&&particles.includes(sign),'Повторное касание пробило красный щит');
+        const deflections=particles.filter(p=>p.rebound);
+        // Возвращаем каждый предмет с разных сторон при 30, 60 и 120 Гц.
+        for(const pt of deflections)for(const dt of [.5,1,2])for(const side of [-1,1]){
+            const reach=Math.max(skPickupRadius(pt.rebound),owlShieldRadius()*owlBodyScale()+pt.token.radius);
+            Object.assign(pt,{x:owl.x+side*(reach+.2),y:owl.y,vx:-4*side,vy:0});
+            const spin=pt.spin;
+            check(advanceRicochet(pt,dt,0,0)&&pt.vx*side>0&&pt.spin===-spin&&
+                !catchBounce(pt)&&!pt.rebound.collected,'Повторный удар '+pt.token.type+' / '+dt);
+        }
+        // Предмет с почти погашенной скоростью не лежит на краю щита.
+        Object.assign(sign,{x:owl.x,y:owl.y-pickupShieldRadius(sign.rebound),vx:0,vy:0});
+        check(advanceRicochet(sign,1,0,0)&&sign.vy< -1.99,'Значок прилип к щиту');
+        check(rewardState()===before,'За отскок начислена награда');
+        particles.length=0;particles.push(sign);
+        endBadShield();
+        Object.assign(sign,{x:owl.x,y:owl.y});
         updateFlightItems(0,0);updateFlightItems(0,0);
         check(collected.question===n+1&&!particles.includes(sign),'Повторный подбор ровно один раз');
         particles.length=items.length=0;
+        badShieldTime=shieldTime=600;
         // Подводим сову к верхнему краю настоящего проёма.
         const p={x:owl.x-43,width:86,top:owl.y+2,gap:200,bottom:height-owl.y-202,artVariant:0};
         pipes.push(p);update();
@@ -196,6 +215,10 @@ module.exports=async function checkRedShield(){
         check(mark&&sky.total===total&&sky.first>first.i,'Нет отбоя в небе');
         draw();
         Object.assign(mark,{x:owl.x,y:owl.y,age:12});
+        SkyFlight.advance(sky);
+        check(particles.includes(mark)&&sky.total===total,'Щит пропустил отбитый знак в небе');
+        endBadShield();
+        Object.assign(mark,{x:owl.x,y:owl.y});
         SkyFlight.advance(sky);SkyFlight.advance(sky);
         check(!particles.includes(mark)&&sky.total===total+1,'Повторный подбор знака в небе');
         endBadShield();__lastPick.neg=null;

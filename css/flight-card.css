@@ -132,6 +132,15 @@
     background:linear-gradient(145deg,var(--ink),#fff 48%,var(--ink));
     clip-path:polygon(50% 0,62% 35%,100% 50%,64% 61%,50% 100%,36% 61%,0 50%,36% 38%)
 }
+#fqLayer.returning .fq-panel[data-view=resume]{
+    position:absolute;inset:0;width:100%;max-width:none;padding:0;cursor:pointer;touch-action:manipulation;
+}
+#fqLayer.returning [data-fq=fly]{
+    position:absolute;top:var(--hint-tap,50%);transform:translateY(-50%);max-width:94%;font-family:Onest,sans-serif;
+}
+@media(prefers-reduced-motion:no-preference){
+    #fqLayer.returning [data-fq=fly]{animation:continueFloat 1.8s ease-in-out infinite}
+}
 #fqLayer.returning .fq-panel[data-view=count]{padding:0;pointer-events:none}
 .fq-count{
     --ink:var(--return-ink,var(--map-text));

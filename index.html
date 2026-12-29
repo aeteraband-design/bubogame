@@ -8,21 +8,51 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/icon-192.png?v=8">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=8">
-<style>html,body{margin:0;height:100%;background:#07010f}</style>
+<style>
+html,body{margin:0;height:100%;background:#07010f}
+body{display:grid;place-items:center}
+#retry{max-width:90%;padding:14px 18px;font:800 14px/1.4 Onest,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;background:#221135;border:1px solid #7841ae;border-radius:16px;color:#fff}
+#retry:disabled{color:#b7aed3;cursor:wait}
+</style>
 </head>
 <body>
+<button type="button" id="retry" hidden>Сбой загрузки. Повторить</button>
 <script>
-// Постоянная ссылка: этот файл не меняется. Номер версии берём из version.json (без кэша) и грузим актуальный app.html.
+// Постоянная ссылка: номер версии берём из version.json (без кэша) и грузим актуальный app.html.
 (function () {
     if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }   // чтобы игру можно было установить как приложение
-    fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
-        .then(function (r) { if (!r.ok) throw new Error('version ' + r.status); return r.json(); })
-        .then(function (j) {
-            return fetch('app.html?v=' + encodeURIComponent(j.v), { cache: 'no-store' })
-                .then(function (r) { if (!r.ok) throw new Error('app ' + r.status); return r.text(); });
-        })
-        .then(function (html) { document.open(); document.write(html); document.close(); })
-        .catch(function (e) { document.body.textContent = 'Ошибка загрузки: ' + e.message; });
+    var retry = document.getElementById('retry');
+    async function load() {
+        if (retry.disabled) return;
+        retry.disabled = true;
+        retry.textContent = 'Загрузка…';
+        var controller = new AbortController();
+        var timeout = setTimeout(function () { controller.abort(); }, 20000);
+        var options = { cache: 'no-store', signal: controller.signal };
+        var html;
+        try {
+            var version = await fetch('version.json?t=' + Date.now(), options);
+            if (!version.ok) throw new Error();
+            var j = await version.json();
+            if (!j.v) throw new Error();
+            var app = await fetch('app.html?v=' + encodeURIComponent(j.v), options);
+            if (!app.ok) throw new Error();
+            html = await app.text();
+            // При обновлении Pages два файла могут короткое время относиться к разным выпускам.
+            if (!html.includes('<title>BUBOGAME v' + j.v + '</title>') || !html.includes('</html>')) throw new Error();
+        } catch (e) {
+            retry.textContent = 'Сбой загрузки. Повторить';
+            retry.hidden = retry.disabled = false;
+            return;
+        } finally {
+            clearTimeout(timeout);
+        }
+        window.removeEventListener('online', load);
+        document.open(); document.write(html); document.close();
+    }
+    retry.onclick = load;
+    window.addEventListener('online', load);
+    load();
 })();
 </script>
 </body>

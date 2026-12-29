@@ -43,6 +43,19 @@ module.exports=async function checkLessonSky(page,shot=async()=>{}){
     const before=await snapshot();
     await page.waitForTimeout(380);
     assert.deepEqual(await snapshot(),before);
+    // Возврат из альбомного режима не должен ставить плашку на сову.
+    const viewport=page.viewportSize();
+    if(viewport){
+        for(const target of [{width:568,height:320},viewport]){
+            await page.setViewportSize(target);
+            await f.waitForFunction(()=>{
+                const label=document.getElementById('skyContinue').getBoundingClientRect();
+                const area=container.getBoundingClientRect(),scale=area.width/width;
+                const y=area.top+owl.y*scale;
+                return Math.max(label.top-y,y-label.bottom)>29*scale&&owl.y<=SkyFlight.lessonBounds().floor+.01;
+            },null,{timeout:5000});
+        }
+    }
     await shot('pause');
     await tap();
     for(let i=0;i<3;i++){

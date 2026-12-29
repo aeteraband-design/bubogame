@@ -351,6 +351,13 @@ const FlightCard=(()=>{
             if(!goalMotion.matches)ring.firstChild.animate([{transform:'scale(.89)',opacity:.75},{transform:'none',opacity:1}],{duration:170,easing:'ease-out'});
         }
     }
+    function continuePrompt(){
+        el.classList.add('returning');
+        el.style.setProperty('--city',CITIES[route.current].color);
+        page('resume','<button type="button" class="glass-panel flight-prompt" data-fq="fly">'+
+            icon('hand-pointer')+'<span class="prompt-text">'+continueFlightText+'</span></button>');
+        placeFlightPrompt();
+    }
     function count(value){
         if(mode!=='count'){
             el.classList.add('returning');
@@ -382,7 +389,7 @@ const FlightCard=(()=>{
         return true;
     }
     function unzoom(){return setZoom(false)}
-    const target=e=>e.target.closest('button');
+    const target=e=>mode==='resume'?at('[data-fq=fly]'):e.target.closest('button');
     el.addEventListener('pointerdown',e=>{
         e.stopPropagation();
         const b=target(e);touch=b&&!b.disabled&&performance.now()>=unlock?b:null;
@@ -411,5 +418,5 @@ const FlightCard=(()=>{
             else if(!e.shiftKey&&document.activeElement===opts.at(-1)){opts[0].focus();e.preventDefault()}
         }
     });
-    return {el,open,close,message,question,timer,count,unzoom,unfold,fold,outcomeMotion};
+    return {el,open,close,message,question,timer,continuePrompt,count,unzoom,unfold,fold,outcomeMotion};
 })();

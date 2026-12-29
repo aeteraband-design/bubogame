@@ -397,7 +397,7 @@
         { id:'shz3', state:'shazam', text:'Слышишь отсчёт? Пора вернуться в проём, пока действует ШАЗАМ!' },
         { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е перо с ∞ даёт +20% к запасу сил до конца попытки.` },
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
-        { id:'badShield', text:'Красный щит отбивает значки. Догони их и подбери!' },
+        { id:'badShield', text:'Пока щит красный, значки отскакивают. Дождись, когда он исчезнет!' },
         { id:'dailySign', text:'Поймай первый знак вопроса в небе за день и получи подарок!' },
         { id:'finishFlag', text:'После Блица поймай флажок. Промахнулся? Он появится снова.' },
         { id:'star', text:'Секретный кубик может дать бонус, а может и отнять сердце!' },
@@ -406,7 +406,6 @@
         { id:'qatt', text:'Ещё одну попытку можно купить в лавке или выиграть в рулетке.' },
         { id:'paus', text:'Нажми «Попытки» над темами, чтобы вернуться к полёту на паузе.' },
         { id:'rule', text:'Что делают значки в полёте? Загляни в «Правила» в главном меню.' },
-        { id:'sett', text:'Игра подтормаживает? Снизь качество графики в настройках.' },
         { id:'lowh', state:'dizzy', text:'Осталось 0,5 жизни? Лети дальше и ищи еду или сердце!' },
         { id:'stam', text:'Обычное перо вернёт до 40% сил. Лови его, когда запас уменьшится!' },
         { id:'them', text:'Собирай значки темы без пропусков и получай больше очков!' },
@@ -567,6 +566,12 @@
             return tutorialPrompts[tutorialPromptIndex++ % tutorialPrompts.length];
         }
         if (window.__owlSayNext) { const s = window.__owlSayNext; window.__owlSayNext = null; greetPending = false; lastShown = true; return s; }   // сказать сразу (приветствие после регистрации)
+        if(graphicsAdvice.ready&&!route.pending){
+            lastShown=true;
+            window.__saySoon=false;
+            return {id:'sett',target:'openSettingsBtn',shown:graphicsAdvice.shown,
+                text:gfxQuality==='high'?'Полёт тормозит? Попробуй среднюю графику в настройках.':'Полёт тормозит? Попробуй низкую графику в настройках.'};
+        }
         if(!route.pending&&!FlightAttempts.free()&&FlightAttempts.occupied().length&&!recent.includes('resume-held')){
             return remember({id:'resume-held',target:'menuAttempts',text:'Нажми «Попытки» и продолжи полёт на паузе. Новая попытка не нужна.'});
         }

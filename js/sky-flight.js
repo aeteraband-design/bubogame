@@ -158,7 +158,8 @@ const SkyFlight=(()=>{
         const center=SkyPanel.center();
         const markX=(center.x-inv.left)/scale,markY=(center.y-inv.top)/scale;
         const restY=clamp(height*.43,top+24,Math.max(top+24,floor-85));
-        caption.style.top=100*Math.min(floor-20,restY+84)/height+'%';
+        // В уроке та же плашка привязана к фактической позиции совы на паузе.
+        if(!tutorialSession)caption.style.top=100*Math.min(floor-20,restY+84)/height+'%';
         return bounds={top,floor,mid,restY,gateY:mid+Math.min(91,(floor-top)*.27),
             ringX:markX,ringY:markY,markX,markY};
     }
@@ -690,10 +691,8 @@ const SkyFlight=(()=>{
         if(routeGates.birdContact(x,y,large,plumage[m.kind==='gull'||m.kind==='tern'?2:map],loss=>{
             f.damage+=loss;
             delete f.bird;
-            AudioFX.playHit();Haptics.hit();
         })){
             delete f.bird;
-            if(shieldTime>0)AudioFX.playShieldBump();
             AudioFX.playSkyScatter(map===1,large);
         }
     }

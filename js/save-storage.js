@@ -109,7 +109,22 @@ const BuboStorage = (() => {
         preflight(data);
         values=data;
     }catch{freeze('Не удалось прочитать профиль. Исходные данные сохранены.')}
-    const read=key=>Object.hasOwn(batch||values,key)?(batch||values)[key]:null;
+    // Счётчик уже виден в этой вкладке, но на диск попадёт только с миром полёта.
+    const medalKey='bubo_medals_v2';
+    let pendingMedals=null;
+    const read=key=>key===medalKey&&pendingMedals!==null?pendingMedals:
+        Object.hasOwn(batch||values,key)?(batch||values)[key]:null;
+    function flightMedals(value){
+        // Начисления внутри общей транзакции уже сохраняются вместе с игрой.
+        if(batch){edit(medalKey,value);return}
+        if(pendingMedals===null)queueMicrotask(()=>{
+            if(pendingMedals!==null&&!stopped)StorageManager.saveLocal();
+        });
+        pendingMedals=value;
+    }
+    function writeFlightMedals(){
+        if(batch&&pendingMedals!==null)edit(medalKey,pendingMedals);
+    }
     function freeze(reason){
         if(stopped)return;
         stopped=true;
@@ -139,17 +154,20 @@ const BuboStorage = (() => {
     }
     function edit(key,value){
         const next=batch||{...values};
+        if(key===medalKey)pendingMedals=null;
         if(value==null)delete next[key];else next[key]=String(value);
         if(!batch)commit(next);
     }
     function transaction(fn){
         if(batch)return fn();
+        const previous=pendingMedals;
         batch={...values};
         try{
             const result=fn();
             if(result?.then)throw Error('Отложенная операция при записи');
             commit(batch);return result;
-        }finally{batch=null}
+        }catch(e){pendingMedals=previous;throw e}
+        finally{batch=null}
     }
     addEventListener('storage',e=>{
         if(stopped||e.key!==slot&&e.key!==null)return;
@@ -186,7 +204,7 @@ const BuboStorage = (() => {
         if(!profile?.vk||!profile.nick)throw new Error('Не найден профиль VK');
         localStorage.setItem(selection,id);
     }
-    return Object.freeze({activeVkId,initialGoal,transaction,freeze,get stopped(){return stopped},
+    return Object.freeze({activeVkId,initialGoal,transaction,freeze,flightMedals,writeFlightMedals,get stopped(){return stopped},
         getItem:read,setItem:(key,v)=>edit(key,String(v)),removeItem:key=>edit(key,null),
         selectVk,getForVk,setForVk
     });

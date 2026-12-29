@@ -17,7 +17,7 @@ function session({stars = 97, owned = [], mastery, topic = 'art', map = 0, uid =
         FLIGHT_TOPICS: topics, FIGURE_TOPICS: [...topics, 'all', 'internet'], PairBook: {topics: () => [...topics, 'all', 'internet']},
         hasTopicFigure: id => [...topics,'all','internet'].includes(id), hasTopicGear: id => [...topics,'all','internet'].includes(id), selectedTopic: () => topic, topicFlight: () => collected,
         route, collected, tutorialSession: false, hasWonGame: false, gameActive: true,
-        pipes: [], items: [], owl: {x: 50, radius: 12}, waterStreams: [], crystals: [],
+        pipes: [], items: [], particles: [], owl: {x: 50, radius: 12}, waterStreams: [], crystals: [],
         PIPE_HAZARDS: [], FLIGHT_PIPE_STEP: 280, pipePickups: {detach() {}}, routeGates: {populate() {}},
         spawnPipeItem(p, type) {
             p.pickup = {type, x: p.x + p.width / 2, radius: 25};
@@ -171,4 +171,43 @@ find.x--;
 exit.book.depart(find);
 exit.book.depart(find);
 assert.deepEqual([exit.stats().missed, exit.stats().left], [1, 10]);
+// Щит отбросил майку, и проём ушёл за сову раньше, чем игрок догнал значок.
+for (const recover of [false, true]) {
+    const run = session({stars: 100});
+    const p = run.gate();
+    assert.equal(run.book.spawn(p), true);
+    const it = run.a.items.pop();
+    it.x = -100;
+    run.a.particles.push({rebound: it});
+    run.pass(p);
+    assert.equal(run.stats().missed, 0);
+    assert.equal(run.book.spawn(run.gate()), false);
+    assert.equal(run.book.blocking(), true);
+    run.a.particles.pop();
+    if (recover) {
+        assert.equal(run.book.collect(it), true);
+        assert.equal(run.book.collect(it), false);
+        assert.deepEqual([run.stats().missed, run.stats().picked], [0, 1]);
+    } else {
+        run.book.depart(it);
+        run.book.depart(it);
+        assert.deepEqual([run.stats().missed, run.stats().left], [1, 10]);
+    }
+    assert.equal(run.book.blocking(), false);
+}
+// При возврате на карту старый отскок исчезает, если майку уже получили в другом полёте.
+{
+    const run = session({stars: 100});
+    const p = run.gate();
+    assert.equal(run.book.spawn(p), true);
+    const it = run.a.items.pop();
+    run.a.particles.push({rebound: it}, {rebound: {type: 'coin'}});
+    run.pass(p);
+    assert.equal(run.book.sync(), false);
+    Object.assign(run.route.mastery.art, {granted: true, due: false});
+    assert.equal(run.book.sync(), true);
+    assert.equal(run.a.particles.length, 1);
+    assert.equal(run.a.particles[0].rebound.type, 'coin');
+    assert.equal(run.book.blocking(), false);
+}
 console.log('Редкая вещь прошла проверку порогов, переноса, пропуска и однократной выдачи.');

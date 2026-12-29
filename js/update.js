@@ -46,29 +46,38 @@ function pickupAltitude(it,squeeze,vision){
     return it.baseY+Math.sin(phase+delta)*amplitude;
 }
 
+function pickupShieldRadius(it){
+    return Math.max(skPickupRadius(it),owlShieldRadius()*owlBodyScale()+it.radius);
+}
 // Скорость отражаем относительно движущейся поверхности. Короткие шаги
 // сохраняют столкновения с тонкими краями даже при пропуске кадра.
 function advanceRicochet(pt,dt,speed,squeeze,r=pt.token.radius,shifted=false,shield=badShieldTime>0){
     const steps=Math.max(1,Math.ceil(dt*(Math.hypot(pt.vx,pt.vy)+speed)/6));
     const h=dt/steps;
-    if(pt.rebound)pt.age+=dt;
-    function bounce(nx,ny,depth,surfaceX,surfaceY){
+    function bounce(nx,ny,depth,surfaceX,surfaceY,minOut=0){
         pt.x+=nx*(depth+.05);pt.y+=ny*(depth+.05);
         const inward=(pt.vx-surfaceX)*nx+(pt.vy-surfaceY)*ny;
         if(inward>=0)return;
-        pt.vx-=1.79*inward*nx;pt.vy-=1.79*inward*ny;
+        // Даже медленный значок должен отлететь, а не дрожать на верхушке щита.
+        const impulse=Math.max(-1.79*inward,minOut-inward);
+        pt.vx+=impulse*nx;pt.vy+=impulse*ny;
         if(pt.spin)pt.spin=-pt.spin;
     }
+    const reach=shield?(pt.rebound?pickupShieldRadius(pt.rebound):owlShieldRadius()*owlBodyScale()+r):0;
+    function reflectShield(){
+        const dx=pt.x-owl.x,dy=pt.y-owl.y,d=Math.hypot(dx,dy);
+        if(d>=reach)return;
+        // После возврата из меню центры иногда совпадают.
+        bounce(d?dx/d:1,d?dy/d:0,reach-d,0,owl.vy,pt.rebound?2:0);
+    }
+    // Сова уже сдвинулась в этом кадре. Проверяем касание до движения значка.
+    if(shield&&pt.rebound)reflectShield();
     for(let i=1;i<=steps;i++){
         pt.vy+=.155*h;
         pt.vx=(pt.vx+speed)*Math.pow(.996,h)-speed;
         pt.x+=pt.vx*h;pt.y+=pt.vy*h;
         if(pt.spin)pt.angle+=pt.spin*h;
-        if(shield&&!pt.rebound){
-            const dx=pt.x-owl.x,dy=pt.y-owl.y,d=Math.hypot(dx,dy);
-            const reach=owlShieldRadius()*owlBodyScale()+r;
-            if(d<reach&&d>0)bounce(dx/d,dy/d,reach-d,0,owl.vy);
-        }
+        if(shield)reflectShield();
         for(const p of pipes){
             const hit=routeGates.discContact(p,pt.x+speed*(i*h-(shifted?dt:0)),pt.y,r,squeeze);
             if(hit)bounce(hit.nx,hit.ny,hit.depth,-speed,0);
@@ -416,8 +425,6 @@ function update() {
 }
 
 // И в небе, и под облаками предмет использует один обработчик подбора и подсказок.
-// Первое касание отбрасывает предмет. После короткого разлёта его
-// можно поймать обычным касанием, даже пока сам щит ещё действует.
 function discardBounce(i){
     const it=particles[i].rebound;
     particles.splice(i,1);
@@ -425,20 +432,20 @@ function discardBounce(i){
     if(it.type==='question'&&!it.missed){it.missed=true;FlightScore.miss()}
     if(it.afterGate)StarBook.depart(it);
 }
+// Даже после паузы и повторного контакта значок доступен только без красного щита.
 function catchBounce(pt){
-    return pt.age>=10&&Math.hypot(pt.x-owl.x,pt.y-owl.y)<skPickupRadius(pt.rebound);
+    return badShieldTime<=0&&Math.hypot(pt.x-owl.x,pt.y-owl.y)<skPickupRadius(pt.rebound);
 }
 function deflectPickup(it,speed){
     if(!badShieldTime||tutorialSession||it.recovered||it.collected||it.type==='phantom')return false;
     const dx=it.x-owl.x,dy=it.y-owl.y,d=Math.hypot(dx,dy);
-    const reach=owlShieldRadius()*owlBodyScale()+it.radius;
-    const radius=Math.max(skPickupRadius(it),reach);
+    const radius=pickupShieldRadius(it);
     if(d>radius)return false;
     const angle=Math.atan2(dy,dx),nx=Math.cos(angle),ny=Math.sin(angle);
     const vx=-Math.max(2.4,speed+(it.isMoving?it.speedX||1.2:0)),vy=-owl.vy;
     const impulse=Math.max(2,-(vx*nx+vy*ny));
     const spin=ny>.01?1:-1;
-    particles.push({kind:'ricochet',rebound:it,age:0,token:{type:it.type,radius:it.radius,floatOffset:it.floatOffset||0,cubeTime:it.cubeTime,droneKind:it.droneKind},
+    particles.push({kind:'ricochet',rebound:it,token:{type:it.type,radius:it.radius,floatOffset:it.floatOffset||0,cubeTime:it.cubeTime,droneKind:it.droneKind},
         x:owl.x+nx*radius,y:owl.y+ny*radius,
         vx:vx+nx*(impulse*1.7+2.35),vy:ny*(impulse*1.7+2.35)-2.5,
         spin:spin*.044,angle:0,alpha:1});
@@ -663,7 +670,6 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             } else if (it.type === 'badShield') {
                 it.pendingFX=startBadShield();
             } else if (it.type === 'shield') {
-                if(it.recovered)endBadShield();
                 AudioFX.playShieldCollect();
                 shieldTime = Math.max(shieldTime, shieldSecs() * 60);
                 shieldAppearAnim = 12;
@@ -1177,9 +1183,12 @@ function applySecretChange(delta) {
     const coins = Math.abs(delta) === 5, loss = delta < 0;
     __lastPick.neg = loss ? (coins ? 'coins' : 'question') : null;
     if (coins) {
-        flightCoinBalance += delta;
-        collected.points.coins += delta;
-        coinsAdd(delta);
+        // Кошелёк и уже подобранный кубик должны пережить выгрузку вкладки вместе.
+        saveFlightReward(()=>{
+            flightCoinBalance += delta;
+            collected.points.coins += delta;
+            coinsAdd(delta);
+        });
     } else if (loss) {
         collected.question += delta;
         updateCollectionHUD();

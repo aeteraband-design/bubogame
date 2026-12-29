@@ -30,6 +30,10 @@ module.exports=async function checkReboundPause(){
         check(b.x===pt.x&&b.y===pt.y&&b.vx===pt.vx&&b.vy===pt.vy&&b.rebound.type===t.type,'Смещение при возврате');
         handleTap({keyboard:true});
         Object.assign(b,{x:owl.x,y:owl.y,age:12});
+        sky?SkyFlight.advance(q.sky):updateFlightItems(0,0);
+        check(badShieldTime>0&&bounced().includes(b)&&(sky?q.sky.total:collected.question)===score,'Подбор при активном щите после паузы');
+        endBadShield();
+        Object.assign(b,{x:owl.x,y:owl.y});
         for(let i=0;i<2;i++)sky?SkyFlight.advance(q.sky):updateFlightItems(0,0);
         check((sky?q.sky.total:collected.question)===score+1&&!bounced().includes(b),'Зачёт после паузы '+t.type);
     }
