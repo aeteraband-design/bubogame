@@ -183,11 +183,7 @@ function update() {
         return;
     }
 
-    if (shieldTime > 0) {
-        shieldTime = Math.max(0,shieldTime-dtMult);
-        if(badShieldTime>0)badShieldTime=shieldTime;
-        if (shieldAppearAnim > 0) shieldAppearAnim -= dtMult;
-    }
+    advanceShield(dtMult);
 
     if (speedBoostTime > 0) {
         speedBoostTime -= dtMult;

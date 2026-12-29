@@ -51,7 +51,7 @@ function owlSandLean(){
 function owlBodyScale(shz) {
     return 1.29 * (1 + 0.16 * easeFactor(currentOvereatFactor)) * (shz ? (1 - 0.2 * shz.depthBack + 0.06 * shz.depthFront) : 1);
 }
-// Два провала яркости и плавное выключение. Фаза зависит от остатка
+// Два мигания и восстановление яркости перед разрывом. Фаза зависит от остатка
 // времени щита, поэтому при паузе или восстановлении не перескакивает.
 function shieldOpacity(left,still){
     if(left>=120)return 1;
@@ -63,7 +63,7 @@ function shieldOpacity(left,still){
         const x=(left-center)/width;
         return Math.abs(x)<1 ? .5+.5*Math.cos(Math.PI*x):0;
     };
-    return fade*(1-.39*pulse(88,22)-.54*pulse(43,17)-.14*(1-left/120));
+    return 1-.64*pulse(64,17)-.76*pulse(24,13);
 }
 function owlShieldRadius() {
     return 2.5 + 25 * (1 - .9 * Math.max(0, shieldAppearAnim) / 12);

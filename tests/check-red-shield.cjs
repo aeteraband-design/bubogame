@@ -195,8 +195,21 @@ module.exports=async function checkRedShield(){
         dtMult=2;
         for(let i=0;i<299;i++){center();update()}
         check(badShieldTime===1&&shieldTime===1&&gameActive,'Щит закончился раньше 10 секунд');
-        dtMult=1;center();update();
-        check(!badShieldTime&&!shieldTime&&!bar(),'Щит остался на 601-м кадре');
+        const playEnd=AudioFX.playShieldEnd,pops=[];
+        AudioFX.playShieldEnd=red=>pops.push(red);
+        try{
+            dtMult=1;center();update();
+            check(!badShieldTime&&!shieldTime&&!bar(),'Щит остался на 601-м кадре');
+            advanceShield(1);
+            check(pops.length===1&&pops[0]===true,'Нужен один хлопок красного щита');
+            shieldTime=1.5;
+            advanceShield(2);
+            advanceShield(1);
+            check(pops.length===2&&pops[1]===false,'Нужен один хлопок обычного щита');
+            shieldTime=badShieldTime=60;
+            endBadShield();advanceShield(1);
+            check(pops.length===2,'Отмена щита вызвала хлопок');
+        }finally{AudioFX.playShieldEnd=playEnd}
         const q=collected.question;
         check(pickup('question').collected&&collected.question===q+1,'Значок темы после окончания щита');
         items.length=0;

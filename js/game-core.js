@@ -432,10 +432,43 @@ function shieldPop(ang, pw, n) {
             r: 1.4 + Math.random() * (2.2 + 2.2 * pw), life: 1, decay: 0.012 + Math.random() * 0.014, ph: Math.random() * 6.28 });
     }
 }
+// Только окончание по таймеру. Замена эффекта и выход из игры тихие.
+function advanceShield(dt){
+    if(shieldTime<=0)return;
+    const red=badShieldTime>0;
+    shieldTime=Math.max(0,shieldTime-dt);
+    if(red)badShieldTime=shieldTime;
+    if(shieldAppearAnim>0)shieldAppearAnim=Math.max(0,shieldAppearAnim-dt);
+    if(shieldTime>0)return;
+    AudioFX.playShieldEnd(red);
+    if(goalMotion.matches)return;
+    const scale=owlBodyScale(SHZ),r=owlShieldRadius()*scale;
+    const cx=owl.x+OWL_CX*scale,cy=owl.y+OWL_CY*scale;
+    // Отдельный поток не меняет последующие игровые события.
+    const rng=cityRng((frame|0)^0x518a);
+    // Кромка рвётся на дуги. Из каждой вылетают крупная капля и мелкие брызги.
+    const groups=gfxQuality==='low'?6:9,step=2*Math.PI/groups,offset=rng()*step;
+    for(let i=0;i<groups;i++){
+        const angle=offset+step*(i+.22*rng()),size=3.1+2.2*rng();
+        const spread=rng()<.5?2:3;
+        for(let j=0;j<spread&&shieldBubbles.length<96;j++){
+            const a=angle+(j===0?0:j===1?-.14:.17),dx=Math.cos(a),dy=Math.sin(a);
+            const speed=j?3.3+2.4*rng():1.8+1.6*rng(),side=(rng()-.5)*1.6;
+            shieldBubbles.push({bad:red,x:cx+dx*r,y:cy+dy*r,
+                vx:dx*speed-dy*side-.25,vy:dy*speed+dx*side-.27,
+                r:j?1.1+1.35*rng():size,life:1,decay:j ? .05+.025*rng():.028+.013*rng(),
+                ph:rng()*Math.PI*2,burstAge:0,
+                rim:j?null:{cx,cy,r,angle,arc:step*.44}});
+        }
+    }
+}
 function updateShieldBubbles(dt) {
     for (let i = shieldBubbles.length - 1; i >= 0; i--) {
         const b = shieldBubbles[i];
-        b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= Math.pow(0.965, dt); b.vy = b.vy * Math.pow(0.965, dt) - 0.012 * dt;   // тормозят и чуть всплывают
+        const burst=b.burstAge!==undefined;
+        if(burst)b.burstAge+=dt;
+        const drag=Math.pow(burst ? .90 : .965,dt);
+        b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=drag;b.vy=b.vy*drag-.012*dt;   // тормозят и чуть всплывают
         b.ph += 0.15 * dt; b.life -= b.decay * dt;
         if (b.life <= 0) shieldBubbles.splice(i, 1);
     }
@@ -446,6 +479,16 @@ function drawShieldBubbles() {
     ctx.save();
     for (const b of shieldBubbles) {
         const a = Math.min(1, b.life * 1.6), r = b.r * (1 + 0.06 * Math.sin(b.ph)) * (b.life < 0.15 ? 1 + (0.15 - b.life) * 4 : 1);   // в конце чуть раздуваются и лопаются
+        if(b.rim&&b.burstAge<9){
+            const rim=b.rim,k=1-b.burstAge/9,arc=rim.arc*k;
+            ctx.save();
+            ctx.globalAlpha*=k;
+            ctx.strokeStyle=b.bad?'#ff8b9b':'#8affce';
+            ctx.lineWidth=1.9*k+.5;ctx.lineCap='round';
+            ctx.beginPath();
+            ctx.arc(rim.cx,rim.cy,rim.r+10*(1-k*k),rim.angle-arc,rim.angle+arc);
+            ctx.stroke();ctx.restore();
+        }
         const g = ctx.createRadialGradient(b.x - r * 0.3, b.y - r * 0.35, 0, b.x, b.y, r);
         g.addColorStop(0, `rgba(${b.bad?'255,227,231':'230,255,240'},${(0.10 * a).toFixed(3)})`); g.addColorStop(0.75, `rgba(${b.bad?'255,105,130':'134,239,172'},${(0.16 * a).toFixed(3)})`); g.addColorStop(1, `rgba(${b.bad?'255,66,95':'94,234,212'},${(0.5 * a).toFixed(3)})`);
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, Math.PI * 2); ctx.fill();

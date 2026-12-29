@@ -213,7 +213,7 @@ function launchFireworkShow(levelColor, count) {
         // Оставляем прежнее время полёта. В игре залп раскрывается в просвете над кронами.
         const oldY=.40+h*.12, target=gameActive ? .277+h*.061 : oldY;
         fireworks.push({
-            stage:'rocket',delay, flight:gameActive,
+            stage:'rocket',delay, flight:gameActive, salvo:i, count:n,
             x:gameActive ? Math.max(width*.21,Math.min(width*.79,x)) : x, y:height*.98, px:0, py:0,
             targetY:height*target, vy:-speed*(.98-target)/(.98-oldY),
             color:fwMix(color,0), light:fwMix(color,.12), flash: 0,
@@ -272,6 +272,7 @@ function updateDrawFireworks(originY) {
             ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x, oy + 14); ctx.stroke();
             if (f.y <= f.targetY) {
                 f.stage = 'burst'; f.flash = 1;
+                AudioFX.playFirework(f.salvo,f.count,f.x/width);
                 f.glit = [];
                 // три круга искр с разной скоростью + случайные искры — получается полный шар, а не кольцо
                 const rings = gfxQuality==="low" || fireworks.length>3 ? [[14,2.9,f.color],[9,1.9,f.light],[6,1,f.color]] : [[22, 2.9, f.color], [14, 1.9, f.light], [8, 1.0, f.color], [10, -1, f.light]];

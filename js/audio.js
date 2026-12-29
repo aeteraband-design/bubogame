@@ -2347,27 +2347,14 @@ const AudioFX = {
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
             const now = this.ctx.currentTime;
-            if(pipe){
-                // Низкий корпус и короткий призвук, слышимый на динамике телефона.
-                for(const [from,to,volume,tail,wave] of [[154,68,.34,.23,'sine'],[412,183,.125,.095,'triangle']]){
-                    const tone=this.ctx.createOscillator(),env=this.ctx.createGain();
-                    tone.type=wave;
-                    tone.frequency.setValueAtTime(from,now);
-                    tone.frequency.exponentialRampToValueAtTime(to,now+tail*.61);
-                    env.gain.setValueAtTime(.0001,now);
-                    env.gain.linearRampToValueAtTime(volume,now+.008);
-                    env.gain.exponentialRampToValueAtTime(.0001,now+tail);
-                    tone.connect(env);env.connect(this.sfxGain||this.ctx.destination);
-                    tone.start(now);tone.stop(now+tail+.005);
-                }
-                return;
-            }
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
             osc.type = 'square';
             osc.frequency.setValueAtTime(140, now);
             osc.frequency.exponentialRampToValueAtTime(40, now + 0.2);
-            gain.gain.setValueAtTime(0.3, now);
+            // Прежний тембр удара. Короткая атака убирает щелчок на старте.
+            gain.gain.setValueAtTime(pipe ? .0001 : .3, now);
+            if(pipe)gain.gain.linearRampToValueAtTime(.28,now+.004);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
             gain.gain.linearRampToValueAtTime(0, now + 0.2);
             osc.connect(gain);
@@ -2594,6 +2581,59 @@ const AudioFX = {
     },
     playShazamEnd() {     // эффект закончился: разряд стихает
         try { if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime; this._crackle(t, 0.6, 3200, 600, 0.1, 1.2); this._buzz(t, 0.6, 260, 60, 0.06, 900); } catch (e) {}
+    },
+    // Один короткий дальний хлопок. Два отражения и рассеянный хвост
+    // запекаются в тот же буфер, чтобы пауза гасила весь звук сразу.
+    _fireworkBuffer(c){
+        const rate=c.sampleRate;
+        if(this._salute?.sampleRate===rate)return this._salute;
+        const buffer=c.createBuffer(1,Math.ceil(rate*.72),rate);
+        const data=buffer.getChannelData(0),rand=cityRng(39721);
+        const k=hz=>1-Math.exp(-2*Math.PI*hz/rate);
+        const body=k(235),air=k(2450),floor=k(55),wall=k(790);
+        let low=0,mid=0,bass=0,blur=0;
+        const d1=Math.round(rate*.112),d2=Math.round(rate*.209);
+        for(let i=0;i<data.length;i++){
+            const t=i/rate,n=rand()*2-1;
+            low+=body*(n-low);mid+=air*(n-mid);bass+=floor*(low-bass);
+            const attack=1-Math.exp(-t*630);
+            const thud=Math.sin(2*Math.PI*(84*t+1.6*(1-Math.exp(-t*48))));
+            const dry=attack*((low-bass)*2.6*Math.exp(-t*7.8)+
+                .83*(mid-low)*Math.exp(-t*45)+thud*.37*Math.exp(-t*24));
+            blur+=wall*((i>=d1 ? .23*data[i-d1]:0)+(i>=d2 ? .115*data[i-d2]:0)-blur);
+            data[i]=(dry+blur)*Math.min(1,(data.length-i)/(.06*rate));
+        }
+        return this._salute=buffer;
+    },
+    playFirework(index=0,count=1,x=.5){
+        const c=this.ctx;
+        if(c?.state!=='running'||!this.sfxGain||this.isSfxMuted||!this.sfxVolume||document.hidden)return;
+        const src=c.createBufferSource(),gain=c.createGain(),now=c.currentTime;
+        src.buffer=this._fireworkBuffer(c);
+        const tones=[1,.9,1.12,.96,1.055,.865,1.16];
+        src.playbackRate.value=tones[(index+count-1)%tones.length];
+        const close=now-this._lastSalute<.105;
+        this._lastSalute=now;
+        gain.gain.value=(close ? .068 : .125)/Math.sqrt(1+.075*(count-1));
+        if(c.createStereoPanner){
+            const pan=c.createStereoPanner();
+            pan.pan.value=Math.max(-.35,Math.min(.35,(x-.5)*.8));
+            src.connect(pan);pan.connect(gain);
+        }else src.connect(gain);
+        gain.connect(this.sfxGain);
+        const voice={src,gain};
+        this._lakeVoices.add(voice);
+        src.onended=()=>{this._lakeVoices.delete(voice);src.disconnect();gain.disconnect()};
+        src.start(now);
+    },
+    playShieldEnd(red) {
+        if(this.ctx?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden)return;
+        const t=this.ctx.currentTime,k=red ? .79 : 1;
+        // Короткий хлопок плёнки и два более тихих пузырька.
+        this._toneSweep(t,.071,392*k,858*k,2450,1600,.155,'sine',.055);
+        this._toneSweep(t+.006,.085,285*k,163*k,1080,620,.076,'triangle',.06);
+        this._toneSweep(t+.062,.053,674*k,1240*k,3200,2100,.075,'sine',.09);
+        this._toneSweep(t+.134,.044,885*k,1520*k,3600,2400,.037,'sine',.12);
     },
     playShieldBump() {
         try {
