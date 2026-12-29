@@ -301,7 +301,13 @@
     }
     window.releaseSkyBanks=()=>{banks.length=0};
     // Небо и маска света используют одну точку. Ожидание тапа не уводит луну.
+    // Координаты в виртуальном небе. Ограничиваем диаметр по ширине,
+    // чтобы на узких экранах край колец оставался внутри кадра.
     window.skyMoon={
+        planet(span,travel){
+            const size=Math.min(182.4,width*844/height*.52);
+            return {x:Math.min(this.x(span,travel),span/2+width*844/height/2-size*.39),y:this.y(span),size};
+        },
         x:(span,travel)=>span*.74-6*(1-Math.exp(-travel/34)),
         y:span=>149+Math.min(19,(span-390)*.22)
     };
@@ -318,7 +324,7 @@
         light(g,367+margin*.62,396-56*lift,191+margin*.5,303,blitz?'#ff6436':evening?'#d04eac':'#a54bcb',.32,.37);
         light(g,200,600-52*lift,310+margin*.82,149,blitz?'#ffdd88':evening?'#ffb1ba':'#ffa6d8',.81);
         starlight(g,t,rise);wideStars(g,t,rise,margin);
-        if(!tutorialSession)moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32,phase);
+        if(!tutorialSession&&city!==1)moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32,phase);
         distantClouds(g,t,travel,k,lift,open,margin,leg);
         for(let i=0;i<ridges.length;i++){
             cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints,windTravel);

@@ -431,6 +431,11 @@ const SkyArt=(()=>{
         const phase=k.leg===3?start+(1-start)*smooth(0,55,k.elapsed):start;
         highSide(g,t,rise,travel,slip,route.current,k.leg,release,span,k.windTravel||0,phase);
         SkyAmbience.draw(g,t,rise,travel,route.current,k.leg,gfxQuality,span);
+        if(route.current===1&&!tutorialSession){
+            const {x,y,size}=skyMoon.planet(span,travel);
+            const planet=planetForScreen(size,scale*viewScale*renderScale*WORLD_K);
+            g.drawImage(planet,x-size/2,y-size/2,size,size);
+        }
         g.restore();
         if(tutorialSession){g.save();drawMoon();g.restore()}
     }
@@ -486,11 +491,18 @@ const SkyArt=(()=>{
         g.fillText('\uf11e',0,0);
         g.restore();
     }
+    function riseAt(k){
+        if(k.phase==='gate')return 0;
+        if(k.phase==='up')return smooth(1.46,2.68,k.t+1.12);
+        if(k.phase==='down'&&k.leg!==3)return 1-smooth(.53,2.28,k.t);
+        return 1;
+    }
+    const mapVisible=k=>riseAt(k)<.585;
     function draw(g,k,b,each,trail){
         const unlockTime=k.phase==='unlock'?(k.arcTime??.46):0;
         const gate=k.phase==='gate',up=k.phase==='up',down=k.phase==='down';
         const flying=!gate&&!up&&k.phase!=='ready'&&!down,finish=down&&k.leg===3;
-        const t=k.t+1.12,rise=gate?0:down&&!finish?1-smooth(.53,2.28,k.t):up?smooth(1.46,2.68,t):1;
+        const t=k.t+1.12,rise=riseAt(k);
         const opening=up?smooth(2.24,3.8,t):1;
         if(rise<.585){
             g.save();
@@ -577,7 +589,7 @@ const SkyArt=(()=>{
         if(wave)g.rotate(wave.turn);
         g.scale(zoom*(1+squeeze*.75),zoom*(1-squeeze));g.translate(-owl.x,-owl.y);
         try{drawFlightOwl()}finally{g.restore();owl.speedSquint=squint}
-        if(k.phase==='fly'||coast&&k.t<coastTime){
+        if(gate||k.phase==='fly'||coast&&k.t<coastTime){
             g.save();
             if(coast)g.globalAlpha*=1-smooth(0,coastTime,k.t);
             drawShieldBubbles();shazamDrawFx();drawIceShards();
@@ -594,5 +606,5 @@ const SkyArt=(()=>{
         releaseSkyBanks();releaseSkyPuffs();SkyAmbience.release();
     }
     function drawFinalSky(g,k){backdrop(g,k,k.air,1,1)}
-    return {draw,drawFinishFlag,drawFinalSky,sound,token,mark,questionMark,release};
+    return {draw,mapVisible,drawFinishFlag,drawFinalSky,sound,token,mark,questionMark,release};
 })();

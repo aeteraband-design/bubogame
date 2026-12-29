@@ -181,7 +181,7 @@ function drawParticleList(list) {
 
 function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     // Непрозрачный градиент неба сам заполняет холст целиком.
-    if (!preview && (!backgroundOnly || SkyFlight.current()?.phase==='gate')) stormUpdate();
+    if (!preview && (!backgroundOnly || SkyFlight.current())) stormUpdate();
     drawRouteSky();
     if (!window.__starGlow) {
         const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -218,11 +218,9 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
         if (cr.height && mr && mr.height) { const base = mr.top + mr.height / 2 - (dsEl.h.__dy || 0), dy = Math.round((cr.top + MENU_PIPE.cy / height * cr.height - base) * 2) / 2; if (dsEl.h.__dy !== dy) { dsEl.h.__dy = dy; dsEl.h.style.transform = 'translateY(' + dy + 'px)'; } }
     }   // свечение совы — только в меню
     if(skyDrop&&!tutorialSession)ctx.translate(0,skyDrop);
-    drawMoon();
+    drawMoon(skyDrop);
     if(skyDrop&&tutorialSession)ctx.translate(0,skyDrop);
     stormDrawBack();      // гроза: тучи, зарницы и разряды — позади домов
-    // фон на загрузке может ускоряться (сова в ускорении, рывок ШАЗАМа) — после загрузки плавно возвращается к обычному
-    if (!window.__booting && (window.__bgSpeed || 1) > 1.001) window.__bgSpeed += (1 - window.__bgSpeed) * Math.min(1, 0.035 * dtMult);
     const bgK = window.__bgSpeed || 1;
     if (!gameActive) cityOffset += 0.5 * dtMult * bgK;   // в меню и на паузе город медленно плывёт
     ctx.save();routeEffects.bend();

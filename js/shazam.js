@@ -246,12 +246,16 @@ function shazamUpdate() {
         }
     }
 
+    shazamAdvanceFx();
+    shazamSyncBtn();
+}
+
+function shazamAdvanceFx(){
     // полосы скорости и кольца рывка
     if (SHZ.blur > 0.05 && Math.random() < 0.35 * SHZ.blur * dtMult) shazamAddStreak(false);
     for (let i = SHZ.streaks.length - 1; i >= 0; i--) { const s = SHZ.streaks[i]; s.x -= s.v * dtMult; if (s.x + s.len < 0) SHZ.streaks.splice(i, 1); }
     for (let i = SHZ.rings.length - 1; i >= 0; i--) { const r = SHZ.rings[i]; r.r += (r.slow ? 3 : 5.5) * dtMult; r.a -= 0.045 * dtMult; if (r.a <= 0) SHZ.rings.splice(i, 1); }
     shazamUpdateSparks();
-    shazamSyncBtn();
 }
 
 // полосы скорости поверх города

@@ -387,7 +387,7 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
     width:6px;height:6px;border-radius:50%;background:var(--panel-ink);box-shadow:0 0 0 2px #100921;
 }
 .sky-stops i{position:absolute;left:100%;top:50%;translate:-50% -50%;color:var(--tone)}
-#goalsDialog.preflight .topic-summary>div{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:6px}
+#goalsDialog.preflight .topic-summary>div{grid-template-columns:40% 60%;padding-block:6px}
 #goalsDialog.preflight .topic-summary>div>div{display:flex;justify-content:center;align-items:center;gap:7px}
 #goalsDialog.preflight .topic-summary b{font-size:14px}
 #goalsDialog.preflight .star-guide>div:nth-child(3){border-top:1px solid #ffffff24;padding-top:7px;margin-top:1px}

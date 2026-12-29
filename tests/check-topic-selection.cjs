@@ -11,7 +11,7 @@ module.exports=async function checkTopicSelection(page){
         popup:!!document.querySelector('dialog[open]')
     }));
     async function swipe(direction){
-        const {x,y,width,height}=await page.locator('#topicChoices').boundingBox();
+        const {x,y,width,height}=await page.locator('#topicViewport').boundingBox();
         const start=x+width*(direction===1?.85:.15),row=y+height*.25;
         await touch('touchStart',start,row);
         for(let i=1;i<=5;i++)await touch('touchMove',start-direction*width*.13*i,row);

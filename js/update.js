@@ -582,7 +582,7 @@ function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
             it.isCollecting = true;
             it.shrinkStep = 0;
             it.scale = 1.0;
-            if(!it.findTopic&&!it.type.startsWith('relic'))Haptics.collectTheme();
+            if(!it.findTopic&&!it.type.startsWith('relic'))Haptics.collectTheme(it.type==='question');
 
             if (tutorialSession && it.type === 'tutorialFinish') {
                 AudioFX.playCollect(false);

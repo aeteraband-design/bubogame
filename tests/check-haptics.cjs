@@ -14,6 +14,16 @@ module.exports=async function checkHaptics(){
     try{
         Haptics.cancel();Haptics.enabled=true;
         api(p=>{commands.push(p);return true});
+        Haptics.skyMark();Haptics.skyMark();Haptics.flap(true);await Promise.resolve();
+        same(commands,[[11]],'Серия знаков и взмах');
+        Haptics.cancel();commands.length=0;
+        Haptics.flap(true);Haptics.skyMark();await Promise.resolve();
+        same(commands,[[8]],'Одновременный взмах и подбор');
+        Haptics.cancel();commands.length=0;
+        Haptics.collectTheme();Haptics.collectTheme(true);await Promise.resolve();
+        Haptics.flap(true);Haptics.collectTheme(true);await Promise.resolve();
+        same(commands,[[19,29,10]],'Значок темы и быстрый повтор');
+        Haptics.cancel();commands.length=0;
         Haptics.flap();Haptics.powerup();Haptics.hit();await Promise.resolve();
         Haptics.flap();await Promise.resolve();
         same(commands,[[37,26,55]],'Защита удара от взмаха');

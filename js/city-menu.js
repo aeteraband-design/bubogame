@@ -70,6 +70,7 @@ const topicSlider=(()=>{
         return list[route.slider];
     }
     function paint(ids){
+        stopEntry();
         dots.style.setProperty('--map-ink',CITIES[route.current].color);
         area.classList.toggle('single',ids.length===1);
         const list=pages();
@@ -83,19 +84,28 @@ const topicSlider=(()=>{
         showNeighbors(list);
     }
     // Соседние темы уже видны в покое. Сдвигается одна непрерывная дорожка.
-    function showNeighbors(list,from=route.slider){
+    function showNeighbors(list,from=route.slider,through=1){
         track.querySelectorAll('.topic-peek').forEach(el=>el.remove());
-        for(const side of [-1,1]){
+        for(let side=-1;side<=through;side++){
+            if(!side)continue;
             const index=Math.sign(from-route.slider)===side?from:route.slider+side;
-            const ids=list[index];
+            const ids=list[through>1?index%list.length:index];
             if(!ids)continue;
             const peek=document.createElement('div');
             peek.index=index;
             peek.className='topic-peek'+(side<0?' previous':'')+(ids.length===1?' single':'');
+            if(side>1)peek.style.left=side*100+'%';
+            if(side>1||index>=list.length)peek.classList.add('entry-page');
             peek.inert=true;peek.setAttribute('aria-hidden','true');
-            peek.innerHTML=topicMarkup(ids,true);
+            peek.innerHTML=topicMarkup(ids,'peek-'+side+'-');
             track.append(peek);
         }
+    }
+    function stopEntry(){
+        if(!entry)return;
+        entry.cancel();
+        entry=null;
+        track.querySelectorAll('.entry-page').forEach(el=>el.remove());
     }
     function stopPeek(){
         anim?.cancel();anim=null;
@@ -132,7 +142,7 @@ const topicSlider=(()=>{
             !document.documentElement.classList.contains('needs-tutorial');
     }
     function suggest(){
-        if(!available())return;
+        if(entry||!available())return;
         const list=pages();
         if(route.slider===0)dir=1;
         if(route.slider===list.length-1)dir=-1;
@@ -155,7 +165,7 @@ const topicSlider=(()=>{
             hint=setTimeout(remind,4000);
         },2000);
     }
-    reduce.addEventListener('change',()=>{entry?.cancel();idle()});
+    reduce.addEventListener('change',()=>{stopEntry();idle()});
     addEventListener('blur',idle);
     const observer=new MutationObserver(idle);
     observer.observe(menu,{attributes:true,attributeFilter:['inert','class']});
@@ -169,9 +179,13 @@ const topicSlider=(()=>{
         document.removeEventListener('visibilitychange',reveal);
         document.removeEventListener('close',reveal,true);
         scheduleHint();
-        if(reduce.matches)return;
-        entry=track.animate([{opacity:0,translate:'0 24px'},{opacity:1,translate:'0 0'}],
-            {id:'topic-entry',duration:480,easing:'cubic-bezier(.18,.72,.24,1)'});
+        const list=pages(),distance=list.length-1;
+        if(reduce.matches||!distance)return;
+        // Прокручиваем только копии. Выбранная тема и страница остаются на месте.
+        showNeighbors(list,route.slider,distance);
+        entry=track.animate([{transform:translate(-distance)},{transform:translate(0)}],
+            {id:'topic-entry',duration:440+distance*55,easing:'cubic-bezier(.27,.12,.17,1)'});
+        entry.onfinish=stopEntry;
     }
     const firstMenu=new MutationObserver(reveal);
     firstMenu.observe(document.documentElement,{attributes:true,attributeFilter:['class']});
@@ -179,7 +193,7 @@ const topicSlider=(()=>{
     firstMenu.observe(area,{childList:true});
     document.addEventListener('visibilitychange',reveal);
     document.addEventListener('close',reveal,true);
-    document.addEventListener('keydown',idle,true);
+    document.addEventListener('keydown',()=>{stopEntry();idle()},true);
     dots.addEventListener('keydown',e=>{
         if(!e.target.matches('[data-page]'))return;
         const n=dots.childElementCount;
@@ -196,7 +210,7 @@ const topicSlider=(()=>{
         if(b)go(+b.dataset.page);
     });
     viewport.addEventListener('pointerdown',e=>{
-        entry?.finish();
+        stopEntry();
         if(!e.isPrimary||e.button!==0||route.pending)return;
         clearTimeout(hint);
         skip=false;
@@ -253,7 +267,7 @@ const topicSlider=(()=>{
     document.addEventListener('pointerup',release,true);
     document.addEventListener('pointercancel',release,true);
     document.addEventListener('visibilitychange',idle);
-    document.addEventListener('pointerdown',e=>{if(!viewport.contains(e.target))idle()},true);
+    document.addEventListener('pointerdown',e=>{if(!viewport.contains(e.target)){stopEntry();idle()}},true);
     document.addEventListener('scroll',idle,true);
     return {page,paint,go,pages,blockClick:()=>skip};
 })();
@@ -276,10 +290,10 @@ function topicStatus(f){
     if(FlightAttempts.held(f))return 'held';
     return FlightAttempts.ongoing(f)?'resume':'';
 }
-function topicMarkup(ids,preview=false){
+function topicMarkup(ids,preview=''){
     return ids.map(id=>{
         const t=qzTheme(id), f=PairBook.get(route.current,id,false)||{question:0,best:0};
-        const status=topicStatus(f),stars=cityStars(f.best,preview?'peek-'+id:id);
+        const status=topicStatus(f),stars=cityStars(f.best,preview+id);
         return `<button type="button" ${preview?'tabindex="-1"':'data-topic="'+id+'"'} style="--topic:${flightColor(t)};--flight-progress:${100*flightShare(f)}%;--ring-share:${flightShare(f)}" class="topic-panel" aria-pressed="${selectedTopic()===id}" ${route.pending && selectedTopic()!==id?'disabled':''}>
             <i class="fa-solid fa-circle-info menu-goals" ${selectedTopic()===id?'aria-label="О теме и статистика"':'aria-hidden="true"'}></i>
             <span class="topic-ring" aria-hidden="true"><i class="fa-solid ${t.icon}"></i></span>

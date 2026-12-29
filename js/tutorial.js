@@ -621,6 +621,7 @@ function startLesson() {
                 m.hit=true;d.marks++;
                 if(!reducedMotion.matches)d.trail.push({x,y,born:k.clock,turn:m.i%2?1:-1,last,travel:.36});
                 playQuestionSound(last?'unlock':signGoal-d.marks<=2?'nearMark':'mark');
+                if(!last)Haptics.skyMark();
                 if(last){d.unlockAt=d.elapsed;Haptics.vibrate(14);k.phase='unlock';k.t=0;k.arcTime=.48;break}
             }else{
                 const target=last&&!highlighted&&until>=0;
@@ -709,6 +710,7 @@ function startLesson() {
             advanceFlightParticles();
             if(k.phase!=='gate'&&k.phase!=='up')dtMult=0;
             ctx.setTransform(z,0,0,z,0,0);
+            if(!heldMode&&SkyArt.mapVisible(k))frame+=dtMult;
             if(k.phase==='gate'&&!heldMode){
                 const flight=Math.max(0,k.clock-k.runout);
                 const span=(width+128-owl.x-42)/166.2;

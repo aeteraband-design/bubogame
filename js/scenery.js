@@ -844,7 +844,7 @@ function moonPhaseTarget() {
     const transition = window.__logoDrop;
     return transition ? loadingMoonPhase + (target - loadingMoonPhase) * transition.kp : target;
 }
-function drawMoon() {
+function drawMoon(skyDrop=0) {
     const moonRadius = 40;
     const moonX = width > height * 1.15 ? width - 96 : Math.min(width - (route.current===1?80:64), Math.max(416, width * 2 / 3));   // на ПК — у самого края, как на телефоне, не наезжает на логотип
     // В полёте луна поднимается с ростом сложности.
@@ -878,6 +878,19 @@ function drawMoon() {
     const x=parkHome?width*.744:moonX-(park?6:0);
     const y=parkHome?height*(width/height>.516?.141:.155):moonY;
     const size=half*2*(parkHome?Math.max(.49,Math.min(.82,height/Math.max(1,width)*.86-1.03)):1);
+    if(park&&skyDrop>0){
+        // До смешения слоёв доводим Сатурн до той же точки в небе.
+        // Вычитаем смещение города, чтобы планета не падала вместе с домами.
+        const k=SkyFlight.current(),scale=height/844,span=Math.max(390,width/scale);
+        const dest=skyMoon.planet(span,k.distance/182+(k.coast||0));
+        const u=Math.min(1,skyDrop/(height*.96*.415)),blend=u*u*(3-2*u);
+        const px=x+((width-span*scale)/2+dest.x*scale-x)*blend;
+        const py=y+(dest.y*scale-y)*blend-skyDrop;
+        const side=size+(dest.size*scale-size)*blend;
+        ctx.drawImage(parkPlanetSprite(),px-side/2,py-side/2,side,side);
+        window.__moonPos=[px-side/2,py-side/2,side];
+        return;
+    }
     moonDrawAt(x - size/2, y - size/2, size, citySand()?1-.55*stormCover:1);
     window.__moonPos = [x - size/2, y - size/2, size];
 }

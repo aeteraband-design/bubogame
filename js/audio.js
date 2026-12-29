@@ -10,6 +10,8 @@ const Haptics = {
     _timers: new Set(),
     _until: 0,
     _priority: 0,
+    _lightUntil: 0,
+    _flapUntil: 0,
     schedule(pattern, delayMs, valid) {
         if (!this.enabled || document.hidden) return;
         const play = () => {
@@ -29,7 +31,7 @@ const Haptics = {
         if (this._until > performance.now()) {
             try { navigator.vibrate?.(0); } catch (e) {}
         }
-        this._until = this._priority = 0;
+        this._until = this._priority = this._flapUntil = this._lightUntil = 0;
     },
     vibrate(pattern, immediate = false) {
         if (!this.enabled || document.hidden || navigator.userActivation?.hasBeenActive === false) return;
@@ -84,12 +86,27 @@ const Haptics = {
         } catch (e) {}
         finally { label?.remove(); }
     },
-    flap(immediate = false) { this.vibrate(8, immediate); },
-    collectTheme() {
+    // Один лёгкий отклик на близкие касания и знаки. Сильные сигналы не задерживаем.
+    flap(immediate = false) {
+        const now=performance.now();
+        if(now<this._lightUntil)return;
+        this._flapUntil=now+48;
+        this.vibrate(8, immediate);
+    },
+    skyMark() {
+        const now=performance.now();
+        if(now<this._lightUntil||now<this._flapUntil||now<this._until||!this.enabled||document.hidden)return;
+        this._lightUntil=now+100;
+        this.vibrate(11);
+    },
+    collectTheme(isTopic=false) {
         const now = performance.now();
-        if (now - this._lastCollect < 110 || !this.enabled || document.hidden) return;
+        if (!this.enabled || document.hidden) return;
+        // В одной серии значок темы важнее обычной монеты.
+        if (now - this._lastCollect < 110 && (!isTopic || this._lastWasTopic)) return;
+        this._lastWasTopic = isTopic;
         this._lastCollect = now;
-        this.vibrate(13);
+        this.vibrate(isTopic ? [19, 29, 10] : 13);
     },
     answer(ok) { this.vibrate(ok ? 17 : [15, 32, 13]); },
     powerup() { this.vibrate([23, 24, 32]); },
@@ -890,7 +907,9 @@ const AudioFX = {
     playLake(kind,offset=0,patrol=null) {
         const c=this.ctx;
         if(c?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
-            !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze||SkyFlight.current())return;
+            !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze)return;
+        const sky=SkyFlight.current();
+        if(sky&&!SkyArt.mapVisible(sky))return;
         if(kind==='cat'||kind==='siren'||kind==='heli'){if(route.current!==0)return}
         else if(route.current!==3&&!(route.current===2&&kind==='splash'))return;
         const name=kind==='reply'?'duck':kind==='splash'?'lake':kind;

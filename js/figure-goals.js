@@ -266,9 +266,9 @@ function topicSummary(topic,f,inFlight,launch){
         block('fa-coins','Монеты',number(f.points.coins)):
         (launch?'':block('fa-book-open','Вопросов','…',' data-bank-size'))+
         block('fa-trophy','Побед',number(f.wins))+
-        block('fa-star','Рекорд',number(f.bestScore||null));
+        block('fa-star',launch?'Лучший полёт':'Рекорд',number(f.bestScore||null));
     return '<div class="topic-summary">'+intro+'<div role="group" aria-label="'+
-        (inFlight?'Текущее прохождение':launch?'Победы и рекорд на этой карте':'Вопросы в базе, победы и рекорд на этой карте')+'">'+stats+'</div></div>';
+        (inFlight?'Текущее прохождение':launch?'Победы и лучший полёт в этой теме на карте':'Вопросы в базе, победы и рекорд на этой карте')+'">'+stats+'</div></div>';
 }
 // Общая сцена для старта, подсказки в полёте и возврата к итогам.
 let pendingGoal;

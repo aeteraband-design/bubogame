@@ -254,7 +254,6 @@ const SkyFlight=(()=>{
         FlightQuestions.refresh(s);
     }
     function enter(s,leg){
-        AudioFX.stopLake();
         const k=s.sky={leg,phase:'gate',t:0,clock:0,elapsed:0,distance:0,first:0,bonus:0,pickedCoins:0,
             coinSeed:FlightDice.next((s.origin||0)^Math.imul(leg,0x9e3779b9)),
             x:Math.min(width+75,owl.x+416),limit:capacity(s,leg),opened:0,collected:0,
@@ -479,7 +478,16 @@ const SkyFlight=(()=>{
         }
         if(k.phase==='fly')return false;
         const h=dtMult,b=measure();
+        const wasVisible=SkyArt.mapVisible(k);
         k.t+=h/60;k.clock+=h/60;
+        // Фон живёт до перекрытия облаками. Новые встречи и столкновения не запускаем.
+        if(k.phase==='gate'||k.phase==='unlock'||k.phase==='down'&&k.t<.46){
+            updateSpeedStars();updateIceShards();shazamAdvanceFx();
+        }
+        if(SkyArt.mapVisible(k)){
+            frame+=h;
+            encounters.advanceBackdrop(h);
+        }else if(wasVisible)AudioFX.stopLake();
         if(k.air)k.air+=h/60;
         // Во время смены сцены завершаем только уже состоявшиеся подборы.
         if(items.length&&['gate','unlock','down'].includes(k.phase))updateFlightItems(0,0,true);
@@ -900,7 +908,10 @@ const SkyFlight=(()=>{
             k.warning=true;
             if(k.chargedAt==null&&!forced&&(!picked||left>3))SkyArt.sound('return');
         }
-        if(picked&&k.elapsed<duration)SkyArt.sound(left===1?'readyMark':left===2?'nearMark':left===3?'bubble':'mark');
+        if(picked&&k.elapsed<duration){
+            SkyArt.sound(left===1?'readyMark':left===2?'nearMark':left===3?'bubble':'mark');
+            Haptics.skyMark();
+        }
         if(k.chargedAt==null&&k.opened<k.limit&&k.collected>=count(k))charge(k);
         if(k.chargedAt!=null){
             const last=trail.find(p=>p.last&&!p.credited);
@@ -949,7 +960,7 @@ const SkyFlight=(()=>{
     }
     function draw(g,k){
         // Выше облаков нет осадков. На спуске погоду снова ведёт stormUpdate.
-        if(k.phase!=='gate'&&(STORM.sndRain||STORM.sndWind||STORM.sndSand)){
+        if(!SkyArt.mapVisible(k)&&(STORM.sndRain||STORM.sndWind||STORM.sndSand)){
             STORM.sndRain=STORM.sndWind=STORM.sndSand=STORM.sndT=0;
             AudioFX.weatherSet(0,0,false,true);
         }
