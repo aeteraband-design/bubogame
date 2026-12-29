@@ -204,13 +204,14 @@ function launchFireworkShow(levelColor, count) {
     const base = levelColor || '#FFD166';
     const palette=[base,'#39CFFF','#FF67C4','#FFCB43','#A58AFF','#36E7BE','#FF8056'];
     const n = Math.max(1, count || 3);
+    const rhythm=[0,18,31.5,54,67.5,85.5,108];
     for (let i = 0; i < n; i++) {
         const color=palette[i%palette.length];
         const slot = (i + 0.5) / n;   // равномерно по ширине экрана, чтобы залпы не слипались
-        const delay=i*18;
+        const delay=gameActive?(rhythm[i]??i*18):i*18;
         const x=width*(.1+.8*slot)+(Math.random()-.5)*24;
         const h=Math.random(), speed=4.6+Math.random()*1.2;
-        // Оставляем прежнее время полёта. В игре залп раскрывается в просвете над кронами.
+        // В игре залп раскрывается в просвете над кронами. В меню скорость свободная.
         const oldY=.40+h*.12, target=gameActive ? .277+h*.061 : oldY;
         fireworks.push({
             stage:'rocket',delay, flight:gameActive, salvo:i, count:n,
@@ -261,8 +262,13 @@ function updateDrawFireworks(originY) {
         if(!f.flight)f.x -= 0.25 * dtMult;
         if (f.delay > 0) { f.delay -= dtMult; continue; }
         if (f.stage === 'rocket') {
-            if(originY!=null && !f.started){
-                f.y=originY;
+            if(!f.started){
+                if(originY!=null)f.y=originY;
+                // Одинаковое время подъёма сохраняет порядок нот при разной высоте вспышек.
+                if(f.flight){
+                    f.vy=(f.targetY-f.y)/Math.max(1,(f.y-height*.31)/6.7);
+                    if(f.salvo<7&&AudioFX.ctx&&!AudioFX.isMusicMuted&&!AudioFX.isSfxMuted)AudioFX._saluteNote(f.salvo);
+                }
                 f.started=true;
             }
             const oy = f.y;
@@ -272,7 +278,7 @@ function updateDrawFireworks(originY) {
             ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x, oy + 14); ctx.stroke();
             if (f.y <= f.targetY) {
                 f.stage = 'burst'; f.flash = 1;
-                AudioFX.playFirework(f.salvo,f.count,f.x/width);
+                AudioFX.playFirework(f.salvo,f.count,f.x/width,f.flight);
                 f.glit = [];
                 // три круга искр с разной скоростью + случайные искры — получается полный шар, а не кольцо
                 const rings = gfxQuality==="low" || fireworks.length>3 ? [[14,2.9,f.color],[9,1.9,f.light],[6,1,f.color]] : [[22, 2.9, f.color], [14, 1.9, f.light], [8, 1.0, f.color], [10, -1, f.light]];

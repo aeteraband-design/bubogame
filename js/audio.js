@@ -2605,16 +2605,43 @@ const AudioFX = {
         }
         return this._salute=buffer;
     },
-    playFirework(index=0,count=1,x=.5){
+    // Каждый тур повторяет начало той же фразы и добавляет один звук.
+    // Моно-сэмплы строятся по одному при старте ракеты, без загрузки файлов.
+    _saluteNotes:[],
+    _saluteNote(index){
+        if(this._saluteNotes[index])return this._saluteNotes[index];
+        const hz=440*2**(([66,73,71,68,70,75,78][index]-69)/12);
+        const rate=24000,n=rate*1.5,buffer=this.ctx.createBuffer(1,n,rate),data=buffer.getChannelData(0);
+        const length=index===6?1.28:1;
+        for(const [ratio,level,decay,attack] of [[1,1,.215,.008],[2.004,.27,.12,.005],
+            [3.01,.094,.084,.004],[4.18,.042,.049,.004],[.5,.32,.115,.008],[1.004,.27,.255,.014]]){
+            const fall=Math.exp(-1/(rate*decay*length)),rise=Math.exp(-1/(rate*attack));
+            const w=2*Math.PI*hz*ratio;
+            let amp=level*(370/hz)**.28,on=1;
+            for(let i=0;i<rate*1.2&&amp>.0001;i++){
+                const t=i/rate;
+                data[i]+=Math.sin(w*(t+.000094*(1-Math.exp(-63*t))))*amp*(1-on);
+                amp*=fall;on*=rise;
+            }
+        }
+        // Короткие отражения улицы. Обратный проход не даёт повторного эха.
+        for(let i=n-1;i>=2880;i--){
+            data[i]+=.142*data[i-2880]+(i>=5496 ? .067*data[i-5496] : 0);
+        }
+        return this._saluteNotes[index]=buffer;
+    },
+    playFirework(index=0,count=1,x=.5,flight=false){
         const c=this.ctx;
         if(c?.state!=='running'||!this.sfxGain||this.isSfxMuted||!this.sfxVolume||document.hidden)return;
         const src=c.createBufferSource(),gain=c.createGain(),now=c.currentTime;
         src.buffer=this._fireworkBuffer(c);
         const tones=[1,.9,1.12,.96,1.055,.865,1.16];
-        src.playbackRate.value=tones[(index+count-1)%tones.length];
+        const melodic=flight&&index<7;
+        const accent=melodic?[1,.87,.79,.94,.80,.85,1.03][index]:1;
+        src.playbackRate.value=melodic?[.96,1.10,1.04,.92,1.02,1.13,.89][index]:tones[(index+count-1)%tones.length];
         const close=now-this._lastSalute<.105;
         this._lastSalute=now;
-        gain.gain.value=(close ? .068 : .125)/Math.sqrt(1+.075*(count-1));
+        gain.gain.value=accent*(close ? .068 : .125)/Math.sqrt(1+.075*(count-1));
         if(c.createStereoPanner){
             const pan=c.createStereoPanner();
             pan.pan.value=Math.max(-.35,Math.min(.35,(x-.5)*.8));
@@ -2625,6 +2652,16 @@ const AudioFX = {
         this._lakeVoices.add(voice);
         src.onended=()=>{this._lakeVoices.delete(voice);src.disconnect();gain.disconnect()};
         src.start(now);
+        if(melodic&&this.musicGain&&!this.isMusicMuted&&this.musicVolume>0){
+            const note=c.createBufferSource(),level=c.createGain();
+            note.buffer=this._saluteNote(index);
+            level.gain.value=.032*accent*Math.min(1,this.sfxVolume);
+            note.connect(level);level.connect(this.musicGain);
+            const tail={src:note,gain:level};
+            this._lakeVoices.add(tail);
+            note.onended=()=>{this._lakeVoices.delete(tail);note.disconnect();level.disconnect()};
+            note.start(now+.013);
+        }
     },
     playShieldEnd(red) {
         if(this.ctx?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden)return;
