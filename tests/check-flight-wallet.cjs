@@ -164,14 +164,21 @@ module.exports=async function checkFlightWallet(page){
                 k.pickedCoins===125&&FlightWallet.skyTotal()===125,'Ответ попал в счётчик подбора');
             // Завершаем подъём обычным спуском. На кошельке только подсказка, без выдачи.
             k.elapsed=59.995;k.cool=0;k.first=k.bonus=1000;
-            dtMult=1;SkyFlight.advance(k);
-            check(k.phase==='down'&&coinsGet()===paid,'Спуск');
-            for(let i=0;i<160&&s.sky;i++)SkyFlight.transition();
+            const coinSound=AudioFX.playCoin;
+            let jingles=0;
+            AudioFX.playCoin=()=>{jingles++};
+            try{
+                dtMult=1;SkyFlight.advance(k);
+                check(k.phase==='down'&&coinsGet()===paid,'Начало спуска');
+                for(let i=0;i<160&&s.sky;i++)SkyFlight.transition();
+            }finally{AudioFX.playCoin=coinSound}
+            check(jingles===1,'Один сигнал зачисления при спуске');
+            check(coinsGet()===paid,'Спуск');
             check(!s.sky&&s.skyDone===1&&shown()===paid&&document.querySelector('#normalCoins i').getClientRects().length,
                 'При возврате нужен фактический баланс');
             const deposit=()=>document.querySelectorAll('.wallet-deposit');
             await new Promise(resolve=>requestAnimationFrame(resolve));
-            check(deposit().length===1&&deposit()[0].textContent.trim()==='+125','Отдельная сумма подбора');
+            check(deposit().length===1&&deposit()[0].textContent.trim().replace(/\s/g,' ')==='+125','Отдельная сумма подбора');
             const motion=deposit()[0].getAnimations()[0];
             const glow=document.getElementById('normalCoins').getAnimations().find(a=>
                 a.effect.getKeyframes().some(frame=>frame.filter?.includes('brightness')));
@@ -180,7 +187,7 @@ module.exports=async function checkFlightWallet(page){
             check(flightHeld&&prompt.classList.contains('flight-held')&&!prompt.classList.contains('reading')&&
                 document.getElementById('tapToStartLabel').textContent===continueFlightText,'Нет паузы после спуска');
             await new Promise(resolve=>requestAnimationFrame(resolve));
-            check(motion.playState==='paused'&&glow.playState==='paused','Подсказка продолжилась на паузе');
+            check(motion.playState==='running'&&glow.playState==='running','Итог не показан при приземлении');
             container.inert=false;
             handleTap({keyboard:true});
             container.inert=true;

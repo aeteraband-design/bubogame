@@ -97,7 +97,7 @@ function qzRenderHistory(win, root) {
         const picked = result?.chosen && !result.ok && result.chosen !== q.correct && q.options[result.chosen];
         const pic = q.photo&&!q.anagramRows ? `<button type="button" class="qc-zoom" data-qc="zoom" data-id="${q.id}">${icon('fa-magnifying-glass-plus')}Увеличить фото</button>` : '';
         return `<details data-card="${q.id}"><summary><small style="color:${lv.col}">${lv.name}${status}</small>
-            ${text(q.question)}${qzPhoto(q,true)}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
+            ${qzPrompt(q.question)}${qzPhoto(q,true)}<div class="qc-hint">${icon('fa-eye')} Показать ответ</div></summary>
             <div class="qc-solution">
                 ${picked?`<div class="qc-wrong">Твой ответ — ${text(picked)}</div>`:''}
                 <div class="qc-answer">${icon('fa-check')}<span>${text(q.options[q.correct])}</span></div>

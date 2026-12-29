@@ -51,11 +51,10 @@ const FlightCard=(()=>{
     }
     // Слова в обычном регистре и ребусы без подстановки остаются простым текстом.
     function prompt(q,ev){
-        const masked=/(^|[^\p{L}\p{N}_])(ИКС|ИГРЕК|ЗЕТ|АЛЬФА|БЕТА|ГАММА|ЭТО|BUBO|ПРОПУСК)(?![\p{L}\p{N}_])/gu;
-        const line=txt(q.question);
-        if(!masked.test(q.question)||q.question===q.question.toUpperCase())return line;
+        const line=qzPrompt(q.question);
+        if(!line.includes('class="fq-word"'))return line;
         if(!ev.sample&&!ev.result&&!ev.deadline&&BuboStorage.getItem('bubo_replacement_seen')!=='1')ev.hint=true;
-        return line.replace(masked,'$1<em class="fq-word">$2</em>');
+        return line;
     }
     // Слова в плитках берём из банка. SVG-исходник и лупа здесь не нужны.
     function questionVisual(q,wording,help=''){

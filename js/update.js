@@ -1354,7 +1354,7 @@ function showFlightLoss(amount, color = '#ff667a') {
 }
 
 function handleHit(cause = 'Сова врезалась в трубу', source) {
-    AudioFX.playHit();
+    AudioFX.playHit(source==='pipe');
     Haptics.hit();
 
     if (lives <= 1 && !tutorialSession) {

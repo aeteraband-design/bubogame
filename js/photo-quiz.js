@@ -2,6 +2,17 @@
 function qzEscape(s) {
     return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+// Только прописные слова-подстановки. Латинская X в названиях и на схемах — обычный текст.
+function qzPrompt(question){
+    const line=qzText(question);
+    if(!question||question===question.toUpperCase())return line;
+    const token=/(^|[^\p{L}\p{N}_])((?:ИКС|ИГРЕК|ЗЕТ|ПРОПУСК)(?:АМИ|АМ|АХ|ОМ|ОВ|Ы|А|У|Е)?|(?:АЛЬФ|БЕТ|ГАММ)(?:ОЙ|ОЮ|АМИ|АМ|АХ|А|Ы|У|Е)|ЭТО(?:МУ|ГО|М|Й|Т)?|ЭТИ(?:М|Х|МИ)?|ЭТА|ЭТУ|BUBO)(?![\p{L}\p{N}_])/gu;
+    const base=word=>word.match(/^(ИКС|ИГРЕК|ЗЕТ|ПРОПУСК|АЛЬФ|БЕТ|ГАММ|ЭТ|BUBO)/u)[0];
+    const ask=question.trim().split(/[.?!…]\s+/u).pop();
+    const targets=new Set(Array.from(ask.matchAll(token),m=>base(m[2])));
+    return line.replace(token,(match,space,word)=>targets.size&&!targets.has(base(word))?
+        match:space+'<em class="fq-word">'+word+'</em>');
+}
 // Перенос в карточках и истории. Длинная последняя пара может разойтись по словам.
 function qzText(t,compact=false){
     const units=t=>t.replace(/(\d) +(?=(?:млн|млрд|трлн|тыс\.?|кг|км|мм|см|км\/ч|м\/с|кВт|ч|мин|сек|м|с|г|л|%|°C|лет|год|года|век|века|рублей|рубля|°F|м³|см³|км²|г\/см³|км\/с|К|Гц|мг|нм|монет|баллов)(?![\p{L}\d]))/giu,'$1\u00a0');

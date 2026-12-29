@@ -37,24 +37,34 @@ window.FlightWallet=(()=>{
     }
     // Сумма уже в кошельке. При спуске только показываем её у новой панели.
     let transfer=null;
+    function clearDeposit(){
+        if(!transfer)return;
+        transfer.motion.cancel();transfer.glow.cancel();transfer.el.remove();transfer=null;
+    }
     function deposited(amount){
-        if(!amount||goalMotion.matches||window.__quiet019||!gameActive||document.hidden)return;
+        clearDeposit();
+        if(!(amount>0)||window.__quiet019||!gameActive||document.hidden)return;
         const el=document.createElement('span');
         el.className='wallet-deposit';el.setAttribute('aria-hidden','true');
         el.textContent='+'+grouped(amount);
+        const badge=document.createElement('span');
+        badge.className='fa-solid fa-coins';
+        el.prepend(badge);
         const area=document.getElementById('normalCoins');
         area.append(el);
-        const motion=el.animate([
-            {opacity:0,translate:'0 -13px',scale:.84},
-            {opacity:1,translate:'0 0',scale:1,offset:.21},
-            {opacity:1,translate:'0 0',scale:1,offset:.70},
-            {opacity:0,translate:'0 17px',scale:.68}
-        ],{delay:200,duration:1080,fill:'both',easing:'ease-in-out'});
-        const glow=area.animate([{filter:'none'},{filter:'brightness(1.38) drop-shadow(0 0 5px #ffbd51)',offset:.27},{filter:'none'}],
-            {duration:420,delay:1170});
+        const still=goalMotion.matches;
+        const motion=el.animate(still?[{opacity:1},{opacity:1,offset:.87},{opacity:0}]:[
+            {opacity:0,transform:'translateY(17px) scale(.92)'},
+            {opacity:1,transform:'translateY(-3px)',offset:.2},
+            {opacity:1,transform:'translateY(-9px)',offset:.7},
+            {opacity:0,transform:'translateY(-20px)'}
+        ],{duration:1380,fill:'both',easing:'ease-out'});
+        const glow=area.animate([{filter:'none'},
+            {filter:'brightness(1.34) drop-shadow(0 0 4px #ffbd51)',transform:still?'none':'scale(1.08)',offset:.3},
+            {filter:'none'}],{duration:420});
         transfer={motion,glow,el};
-        motion.onfinish=()=>el.remove();
-        glow.onfinish=()=>{if(transfer?.glow===glow)transfer=null};
+        AudioFX.playCoin();
+        motion.onfinish=()=>{el.remove();if(transfer?.motion===motion)transfer=null};
     }
     function sync(){
         const active=normal(),k=sky();
@@ -78,9 +88,7 @@ window.FlightWallet=(()=>{
         queueMicrotask(()=>{scheduled=false;sync()});
     }
     function clear(){
-        if(transfer){
-            transfer.motion.cancel();transfer.glow.cancel();transfer.el.remove();transfer=null;
-        }
+        clearDeposit();
         if(!effects.size&&!pending.size)return;
         stop();
         const k=sky();

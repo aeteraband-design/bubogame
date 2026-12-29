@@ -348,6 +348,16 @@ const medals = (() => {
     }
     function enqueue(...ids){push({ids,coins:0,titles:[]})}
     function notify(titles,coins,present='',extra=0){push({ids:[],coins,titles,present,extra})}
+    // Подарок уже зачислен. Не переносим плашку входа из меню в полёт.
+    function leaveMenu(){
+        const gift=e=>e?.present&&!e.ids.length&&!e.titles.length&&!e.extra;
+        if(gift(active)){
+            clearTimeout(timer);observer?.disconnect();
+            cue.remove();cue=null;active=null;
+        }
+        for(let i=queue.length-1;i>=0;i--)if(gift(queue[i]))queue.splice(i,1);
+        if(queue.length)queueMicrotask(show);
+    }
     function defer(modal){
         if(cue){
             clearTimeout(timer);observer?.disconnect();
@@ -378,6 +388,6 @@ const medals = (() => {
         exitObserver?.disconnect();exitObserver=null;
         BuboStorage.removeItem(key);BuboStorage.removeItem(legacyKey);
     }
-    return {defer,endFlight,add,crystal,combo,meal,health,damage,question,finish,answer,bonus,daily,notify,
+    return {defer,leaveMenu,endFlight,add,crystal,combo,meal,health,damage,question,finish,answer,bonus,daily,notify,
         list,scroll,place,resume:show,reset,sync,receipt};
 })();

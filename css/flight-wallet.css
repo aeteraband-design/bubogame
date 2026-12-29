@@ -1,11 +1,13 @@
 #normalCoins {position:relative}
 .wallet-deposit {
-    position:absolute;right:0;bottom:calc(100% + 23px);pointer-events:none;
-    color:#ffe4a3;background:#251532f5;border:1px solid #ffc859aa;
-    border-radius:14px;min-width:45px;padding:5px 8px 3px;line-height:1;
-    text-align:center;font:900 15px/1 Onest,sans-serif;
-    box-shadow:0 2px 12px #10071e55;
+    position:absolute;right:0;bottom:calc(100% + 15px);pointer-events:none;
+    display:flex;align-items:center;gap:5px;white-space:nowrap;
+    color:#ffdf80;font:900 16px/19px Onest,sans-serif;
+    text-shadow:0 1px 3px #140628,0 0 7px #321529,0 0 10px #ffb52866;
 }
+.wallet-deposit .fa-coins {font-size:13px;color:#ffd675}
+#normalCoins:has(.wallet-deposit){transform-origin:right center}
+
 /* Скрытая строка не занимает ячейку в небе и на уроке. */
 #normalRight {display:contents}
 #normalCoins {display:none}

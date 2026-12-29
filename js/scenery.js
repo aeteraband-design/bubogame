@@ -544,7 +544,7 @@ function patrolReflection(layer,off,t){
     ctx.globalCompositeOperation='lighter';
     for(const side of [-1,1]){
         const cx=x+side*22, rgb=side<0?'255,30,51':'35,100,255';
-        const power=pass*(.08+.92*(side<0?pulse:1-pulse));
+        const power=.74*pass*(.08+.92*(side<0?pulse:1-pulse));
         ctx.save();
         ctx.translate(cx,y);
         ctx.scale(span,rise);
@@ -558,11 +558,20 @@ function patrolReflection(layer,off,t){
             for(const b of layer.bodies){
                 const left=start+b.x;
                 if(left+b.w<cx-span||left>cx+span)continue;
-                const top=Math.max(-1,(height-b.h-y)/rise);
-                ctx.globalAlpha=power*(.64+.32*((b.seed>>>0)%17)/16);
-                ctx.fillRect((left-cx)/span,top,(b.w-b.depth)/span,1-top);
-                ctx.globalAlpha*=.28;
-                ctx.fillRect((left+b.w-b.depth-cx)/span,top,b.depth/span,1-top);
+                // Та же проекция, что у slab. Торец светлеет, когда машина выходит из-за угла.
+                const front=(left-cx)/span,end=front+b.w/span,corner=end-b.depth/span;
+                const top=(height-b.h-y)/rise,back=top-b.depth*.25/rise;
+                const intensity=power*(.64+.32*((b.seed>>>0)%17)/16);
+                ctx.globalAlpha=intensity;
+                ctx.fillRect(front,top,corner-front,1-top);
+                const facing=.5-.5*Math.tanh(corner*3);
+                ctx.globalAlpha=intensity*(.21+.52*facing);
+                ctx.beginPath();
+                ctx.moveTo(corner,top);ctx.lineTo(end,back);
+                ctx.lineTo(end,1);ctx.lineTo(corner,1);ctx.fill();
+                ctx.globalAlpha=intensity*(.13+.14*facing);
+                ctx.fillRect(corner-.65/span,top,1.3/span,1-top);
+                ctx.fillRect(front,top,(corner-front),1.5/rise);
             }
         }
         ctx.restore();

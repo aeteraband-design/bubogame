@@ -856,6 +856,7 @@ function startOrResumeFlight(briefedTopic=null,confirmedRestart=null) {
         if(!PairBook.open(route.current)){openCities();return}
         if(!AttemptDialog.enter(confirmedRestart))return;
     }
+    medals.leaveMenu();
     if (typeof menuFxLeave === 'function') menuFxLeave();   // эффекты меню убираем (фейерверки тоже), эффекты паузы возвращаем
     try { if (typeof window.logoAnimStop === 'function') window.logoAnimStop(); } catch (e) {}   // анимация логотипа и облачко-подсказка совы — сразу прочь
     window.__bootMoon = false;   // луна с экрана загрузки держится в меню до первого полёта, дальше — луна игры

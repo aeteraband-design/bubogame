@@ -904,7 +904,8 @@ const AudioFX = {
         }
         this._lakeVoices.clear();
     },
-    playLake(kind,offset=0,patrol=null) {
+    _catTake: -1,
+    playLake(kind,offset=0,patrol=null,replyAt=0) {
         const c=this.ctx;
         if(c?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden||
             !gameActive||waitingFirstTap||flightHeld||tutorialSession||deathFreeze)return;
@@ -918,9 +919,25 @@ const AudioFX = {
         const src=c.createBufferSource(),gain=c.createGain(),v={src,gain};
         src.buffer=buffer;
         // Кряканье совпадает с двумя поворотами клюва. Второй зов тише и ниже.
-        const level={duck:.073,reply:.052,owl:.042,splash:.095,cat:.052,wolf:.049,siren:.019,heli:.054}[kind];
+        const level={duck:.073,reply:.052,owl:.042,splash:.095,cat:replyAt ? .029 : .041,wolf:.049,siren:.019,heli:.054}[kind];
         const rate=kind==='reply'?.89:1;
         src.playbackRate.value=(kind==='heli'||kind==='siren')?1:rate*(.974+Math.random()*.052);
+        if(kind==='cat'){
+            // Та же запись в трёх интонациях. Ответ планируем на аудиочасах:
+            // он тоже принадлежит _lakeVoices и снимается при паузе.
+            if(replyAt)src.playbackRate.value=.945;
+            else{
+                this._catTake=(this._catTake+1)%3;
+                if(this._catTake===1){
+                    src.playbackRate.setValueAtTime(.94,c.currentTime);
+                    src.playbackRate.linearRampToValueAtTime(1.025,c.currentTime+.56);
+                    src.playbackRate.linearRampToValueAtTime(.89,c.currentTime+1.24);
+                }else if(this._catTake===2){
+                    src.playbackRate.value=1.095;
+                    this.playLake('cat',0,null,c.currentTime+buffer.duration/1.095+.26);
+                }
+            }
+        }
         if(offset>0){
             gain.gain.setValueAtTime(0,c.currentTime);
             gain.gain.linearRampToValueAtTime(level,c.currentTime+.14);
@@ -964,7 +981,7 @@ const AudioFX = {
             if(city)setTimeout(release,260);else release();
         };
         this._lakeVoices.add(v);
-        src.start(0,offset);
+        src.start(replyAt,offset);
         return v;
     },
     playFrost(kind,hit=0) {
@@ -2326,10 +2343,25 @@ const AudioFX = {
             this._noiseBand(t+.142,.13,2200*pitch,530*pitch,1.12,.09,.13);
         } catch(e) {}
     },
-    playHit() {
+    playHit(pipe=false) {
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
             const now = this.ctx.currentTime;
+            if(pipe){
+                // Низкий корпус и короткий призвук, слышимый на динамике телефона.
+                for(const [from,to,volume,tail,wave] of [[154,68,.34,.23,'sine'],[412,183,.125,.095,'triangle']]){
+                    const tone=this.ctx.createOscillator(),env=this.ctx.createGain();
+                    tone.type=wave;
+                    tone.frequency.setValueAtTime(from,now);
+                    tone.frequency.exponentialRampToValueAtTime(to,now+tail*.61);
+                    env.gain.setValueAtTime(.0001,now);
+                    env.gain.linearRampToValueAtTime(volume,now+.008);
+                    env.gain.exponentialRampToValueAtTime(.0001,now+tail);
+                    tone.connect(env);env.connect(this.sfxGain||this.ctx.destination);
+                    tone.start(now);tone.stop(now+tail+.005);
+                }
+                return;
+            }
             const osc = this.ctx.createOscillator();
             const gain = this.ctx.createGain();
             osc.type = 'square';
@@ -2616,7 +2648,7 @@ const AudioFX = {
             th.frequency.setValueAtTime(150, now);
             th.frequency.exponentialRampToValueAtTime(65, now + 0.16);
             thg.gain.setValueAtTime(0.0001, now);
-            thg.gain.linearRampToValueAtTime(red ? 0.09 : 0.3, now + (red ? 0.055 : 0.015));
+            thg.gain.linearRampToValueAtTime(red ? 0.13 : 0.3, now + (red ? 0.055 : 0.015));
             thg.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
             th.connect(thg); thg.connect(out); th.start(now); th.stop(now + 0.22);
             // 2) мягкий гул поля: два тона с лёгкой расстройкой, тёмный фильтр, нарастание и спад
@@ -2627,7 +2659,7 @@ const AudioFX = {
             lp.frequency.exponentialRampToValueAtTime(420, now + 0.42);
             const hg = this.ctx.createGain();
             hg.gain.setValueAtTime(0.0001, now);
-            hg.gain.linearRampToValueAtTime(0.15, now + 0.1);
+            hg.gain.linearRampToValueAtTime(red ? 0.18 : 0.15, now + 0.1);
             hg.gain.exponentialRampToValueAtTime(0.001, now + 0.44);
             const field = red ? [[118, 167], [121, 174]] : [[130.8, 196], [131.6, 197.5]];
             field.forEach(([f0, f1]) => {
@@ -2647,7 +2679,7 @@ const AudioFX = {
             lfo.frequency.setValueAtTime(14, now); lfoG.gain.setValueAtTime(red ? 23 : 14, now);
             lfo.connect(lfoG); lfoG.connect(sh.frequency);
             shg.gain.setValueAtTime(0.0001, now + 0.05);
-            shg.gain.linearRampToValueAtTime(0.06, now + 0.14);
+            shg.gain.linearRampToValueAtTime(red ? 0.092 : 0.06, now + 0.14);
             shg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
             sh.connect(shg); shg.connect(out);
             sh.start(now + 0.05); sh.stop(now + 0.44); lfo.start(now + 0.05); lfo.stop(now + 0.44);

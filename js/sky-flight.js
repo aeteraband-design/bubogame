@@ -421,7 +421,6 @@ const SkyFlight=(()=>{
             return;
         }
         // Не создаём трубу рядом с совой. Первая входит с края по обычным правилам.
-        window.FlightWallet?.deposited(k.pickedCoins);
         pipeDistanceTracker=0;spawnInitialPipes({keepMasks:true});
         if(lives<=1&&stamina<16&&infiniteStaminaTime<=0){
             items.push({type:'stamina',skyRescue:true,x:owl.x+144,y:owl.y,baseY:owl.y,
@@ -430,6 +429,8 @@ const SkyFlight=(()=>{
         FlightRing.paint();
         // На карте ждём один мягкий взмах. Пока полёт остановлен, разгон не расходуется.
         holdFlight(true);
+        // Показать итог сразу при приземлении, пока сова ждёт касания.
+        window.FlightWallet?.deposited(k.pickedCoins);
         FlightQuiz.rampUp();
     }
     // Сбор уже завершён. Оставляем управление до касания, без новых предметов и вопросов.
