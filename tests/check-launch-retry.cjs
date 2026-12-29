@@ -10,8 +10,9 @@ async function run(){
     const retry = {hidden:true}, calls = [], events = {}, writes = [];
     let release, timer;
     const queue = [
-        {ok:false}, current, {ok:false}, {v:'older'}, html,
-        current, html.slice(0, -32), current, 'hang', current, html
+        {ok:false}, {ok:false}, current, {ok:false}, current, {ok:false},
+        {v:'older'}, html, {v:'older'}, html,
+        current, html.slice(0, -32), current, html.slice(0, -32), current, 'hang', current, html
     ];
     vm.runInNewContext(script, {
         navigator:{}, AbortController,
@@ -45,7 +46,7 @@ async function run(){
             assert.equal(typeof release,'function');
             assert.ok(retry.disabled);
             await events.online();
-            assert.equal(calls.length,9);
+            assert.equal(calls.length,16);
             timer();
         }
         await load;
@@ -59,4 +60,31 @@ async function run(){
     assert.equal(queue.length,0);
     console.log('Загрузка после ошибки версии, ошибки HTML, несовпадения версий, обрыва и таймаута OK');
 }
-run().catch(error=>{console.error(error);process.exitCode=1});
+async function checkWorker(){
+    const scope='https://example.test/bubogame/';
+    let handler, calls, failure;
+    vm.runInNewContext(fs.readFileSync('sw.js','utf8'),{
+        URL, self:{registration:{scope},addEventListener(name,fn){if(name==='fetch')handler=fn}},
+        async fetch(req,opts){
+            calls.push([req.url,opts?.cache]);
+            if(failure==='offline'&&calls.length===1)throw Error('offline');
+            return {status:calls.length===1?failure:200};
+        }
+    });
+    async function request(path,destination,status,count){
+        calls=[];failure=status;
+        const url=new URL(path,scope).href;
+        let result;
+        handler({request:{method:'GET',destination,url,signal:{}},respondWith(p){result=p}});
+        await result;
+        assert.equal(calls.length,count,path);
+        if(count===2)assert.deepEqual(calls[1],[url,'reload']);
+    }
+    await request('js/render.js?v=1','script',200,1);
+    await request('js/render.js?v=1','script',503,2);
+    await request('css/boot.css?v=1','style','offline',2);
+    await request('js/render.js?v=1','script',404,1);
+    await request('quiz-new/music.js?v=1','script',503,0);
+    await request('https://outside.test/js/render.js?v=1','script',503,0);
+}
+run().then(checkWorker).catch(error=>{console.error(error);process.exitCode=1});

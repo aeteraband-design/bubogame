@@ -1,4 +1,5 @@
         (function () {
+            if (window.__bootSourceFailed) return;
             if (tutorialSession) { document.getElementById('bootLoader').remove(); return; }
             // Экран загрузки: по центру крупно проценты, над ними сова, которая по ходу загрузки плавно меняется — пьяная, замёрзшая, объевшаяся.
             // Сову рисует сама игра (те же функции, что в полёте). В конце внизу пульсирует надпись; нажать можно в любом месте —
@@ -177,7 +178,7 @@
                 if (!shownLogo && stable > 12) { shownLogo = true; cloneWrap.style.opacity = '1'; }
             }
             var dismissed = false, exitT0 = 0, entryT0 = 0, revealed = false;
-            var ENTRY = 1.1;   // секунд на прилёт совы
+            var ENTRY = 0.9;   // секунд на прилёт совы
             // звуки загрузки — те же, что в игре. Пока по экрану ни разу не нажимали, браузер звук не пускает: тогда они просто молчат
             var SND = {};
             function sfx(key, name) {
@@ -248,7 +249,7 @@
                 if (!entryT0 && owlOk && window.__sceneDrawn && typeof owl !== 'undefined' && owl && owl.draw) entryT0 = now;   // прилёт начинается, когда игра готова рисовать сову
                 var ep = entryT0 ? Math.min(1, (now - entryT0) / 1000 / ENTRY) : 0;
                 var step = ((target - shown) * 0.1 + 0.35) * elapsed;
-                shown += Math.min(step, 0.5 * elapsed);   // не быстрее ~30% в секунду: состояния совы сменяются плавно, но недолго
+                shown += Math.min(step, 0.78 * elapsed);   // Ускоряем только заставку. Реальную готовность сцены проверяем выше.
                 if (shown > target) shown = target;
                 if (ep < 1 && shown > 16) shown = 16;   // пока сова летит к центру, состояния не начинаются
                 // движение: прилетает слева тремя прыжками, как в игре (взмах — подскок — снижение), и садится в центр

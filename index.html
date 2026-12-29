@@ -20,33 +20,55 @@ body{display:grid;place-items:center}
 <script>
 // Постоянная ссылка: номер версии берём из version.json (без кэша) и грузим актуальный app.html.
 (function () {
-    if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {} }   // чтобы игру можно было установить как приложение
+    // На первом входе регистрация идёт параллельно с запросами версии и страницы.
+    var worker;
+    if ('serviceWorker' in navigator) {
+        try {
+            var sw = navigator.serviceWorker;
+            var registration = sw.register('sw.js').catch(function () { return null; });
+            if (!sw.controller) worker = new Promise(function (resolve) {
+                function done() {
+                    sw.removeEventListener('controllerchange', done);
+                    clearTimeout(limit);
+                    resolve();
+                }
+                var limit = setTimeout(done, 180);
+                sw.addEventListener('controllerchange', done);
+                registration.then(function (reg) { if (!reg || sw.controller) done(); });
+            });
+        } catch (e) {}
+    }
     var retry = document.getElementById('retry');
     async function load() {
         if (retry.disabled) return;
         retry.disabled = true;
         retry.textContent = 'Загрузка…';
-        var controller = new AbortController();
-        var timeout = setTimeout(function () { controller.abort(); }, 20000);
-        var options = { cache: 'no-store', signal: controller.signal };
         var html;
-        try {
-            var version = await fetch('version.json?t=' + Date.now(), options);
-            if (!version.ok) throw new Error();
-            var j = await version.json();
-            if (!j.v) throw new Error();
-            var app = await fetch('app.html?v=' + encodeURIComponent(j.v), options);
-            if (!app.ok) throw new Error();
-            html = await app.text();
-            // При обновлении Pages два файла могут короткое время относиться к разным выпускам.
-            if (!html.includes('<title>BUBOGAME v' + j.v + '</title>') || !html.includes('</html>')) throw new Error();
-        } catch (e) {
-            retry.textContent = 'Сбой загрузки. Повторить';
-            retry.hidden = retry.disabled = false;
-            return;
-        } finally {
-            clearTimeout(timeout);
+        for (var attempt = 0; attempt < 2; attempt++) {
+            var controller = new AbortController();
+            var timeout = setTimeout(function () { controller.abort(); }, 20000);
+            var options = { cache: 'no-store', signal: controller.signal };
+            try {
+                var version = await fetch('version.json?t=' + Date.now(), options);
+                if (!version.ok) throw new Error();
+                var j = await version.json();
+                if (!j.v) throw new Error();
+                var app = await fetch('app.html?v=' + encodeURIComponent(j.v) + (attempt ? '&retry=' + Date.now() : ''), options);
+                if (!app.ok) throw new Error();
+                html = await app.text();
+                // При обновлении Pages два файла могут короткое время относиться к разным выпускам.
+                if (!html.includes('<title>BUBOGAME v' + j.v + '</title>') || !html.includes('</html>')) throw new Error();
+                break;
+            } catch (e) {
+                if (!attempt && !controller.signal.aborted && navigator.onLine !== false) continue;
+                retry.textContent = 'Сбой загрузки. Повторить';
+                retry.hidden = retry.disabled = false;
+                return;
+            } finally {
+                clearTimeout(timeout);
+            }
         }
+        if (worker) await worker;
         window.removeEventListener('online', load);
         document.open(); document.write(html); document.close();
     }
