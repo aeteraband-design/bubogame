@@ -304,3 +304,22 @@
  #winWindow:has(.won-pair) #cityResult .vic-kicker{margin-top:19px}
  #winWindow:has(.won-pair) .win-scroll{padding-bottom:12px}
 }
+
+#winWindow .won-daily{background:linear-gradient(110deg,#113739,#132434);color:#89efd1;border-color:#51dda789;gap:10px}
+#winWindow .won-daily strong{color:#bbf6df;font-size:15px}
+#winWindow .won-daily>.daily-rocket{width:21px;height:21px;flex:none;color:#75efd5;translate:.4px 0}
+#winWindow .win-collection>span>i:first-child{
+    width:21px;flex:none;text-align:center;line-height:21px;font-size:17px
+}
+#winWindow .win-collection>span:first-child{gap:10px;font-size:15px}
+#winWindow .win-collection>span>.fa-gem:first-child{font-size:19px}
+#winWindow .win-text .win-collection b{font-size:14px}
+#winWindow .win-collection b+.fa-chevron-right{margin-left:0}
+#winWindow .won-daily b{margin-left:auto;color:#ffdc81;font:900 14px/1 Onest,sans-serif;white-space:nowrap}
+#winWindow .won-daily>.fa-chevron-right{margin-left:0}
+#winWindow .won-daily:active{background:#1b4545}
+#winWindow #vicSpinBtn{font-size:15px;letter-spacing:.015em}
+#winWindow #vicSpinLabel{font-size:inherit;line-height:1.1}
+#winWindow #vicHomeBtn{font-size:clamp(11.5px,3.35vw,13px);letter-spacing:.012em;white-space:nowrap}
+#resultsSheet[data-view=daily] .sheet-top h2{color:#92f2cf;font:900 18px/1.2 Onest,sans-serif}
+#resultsSheet[data-view=daily] .sheet-scroll{padding-block:14px}

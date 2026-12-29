@@ -158,7 +158,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     content:'';position:absolute;width:52%;aspect-ratio:1;border-radius:50%;
     background:linear-gradient(145deg,var(--ct4),#180a2e66);box-shadow:inset 0 0 0 1px var(--ct2),0 0 calc(var(--cwd)*.12) var(--ct4);
 }
-:is(#rwReel,.pr-lift) .rw-front .rw-top:after{
+.pr-lift .rw-front .rw-top:after{
     content:'✦';position:absolute;left:15%;top:24%;font-size:calc(var(--cwd)*.059);line-height:1;
     color:color-mix(in srgb,var(--c) 55%,white);text-shadow:calc(var(--cwd)*.63) calc(var(--cwd)*.32) 0 var(--c);
 }
@@ -374,18 +374,18 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
 
 /* Золотая рулетка */
 #rwWindow.is-gold{
-    --gold-ink:#38161b;
+    --gold-ink:#341443;
     --xc:var(--gold-ink)!important;
-    --sbTone:#84461d;
-    --sbLayers:radial-gradient(74% 48% at 50% 12%,#fff5b590,transparent 89%),linear-gradient(147deg,#d6913c 0%,#edbb62 37%,#e0a344 68%,#cc8031 100%);
+    --sbTone:#63337d;
+    --sbLayers:radial-gradient(ellipse 74% 40% at 50% 10%,#fff7e2,transparent 95%),linear-gradient(128deg,#ebbd81,#f9deaa 32%,#fff7e2 50%,#f9deaa 73%,#ebbd81);
     background:var(--sbLayers);
     border-color:#ffe698!important;
     box-shadow:inset 0 1px 5px #fff3bb7a,0 12px 58px #0f021999;
 }
 #rwWindow.is-gold .rwp-blob{display:none}
-#rwWindow.is-gold .rwp-emblem-glow{background:radial-gradient(circle,#fff6b8,transparent 70%)}
+#rwWindow.is-gold .rwp-emblem-glow{display:none}
 #rwWindow.is-gold .rwp-title{
-    background-image:linear-gradient(100deg,#301126 30%,#5e271f 44%,#301126 55%);
+    background-image:linear-gradient(104deg,#451653 30%,#833c89 40%,#bc6987 45%,#793676 49%,#451653 57%);
     filter:none!important;
 }
 #rwWindow.is-gold #rwSpinBtn.no-spins{
@@ -393,8 +393,6 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     border-color:#b78345;box-shadow:0 2px 8px #50270024;
 }
 #rwWindow.is-gold #rwSpinBtn.no-spins > :is(i, #rwSpinLabel){color:#ffeac4;opacity:.82}
-#rwWindow.is-gold #rwSpinBtn:not(.no-spins){border-color:rgba(255,244,197,.48)}
-#rwWindow.is-gold #rwReel{background:radial-gradient(55% 130% at 50% 50%,rgba(104,48,88,.18),transparent 70%),#150511!important}
 #rwWindow.is-gold #rwReel .rw-reel-ring{
     background:conic-gradient(from var(--rwp-ang),#ff9400,#ffbe21 40deg,#fff3a1 70deg,#ffae13 115deg,#ff9300 185deg,#ffcc30 225deg,#fff6ae 245deg,#ffc121 282deg,#ff9400 330deg);
 }
@@ -451,7 +449,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     }
     #rouletteModal #rwWindow .rw-btns::before{top:0;bottom:-16px;background:linear-gradient(transparent,#1d0936 14px,#1d0936)}
     #rouletteModal #rwWindow.is-gold .rw-btns::before{
-        background:linear-gradient(transparent,#d7923c 20px,#ce8432);opacity:0
+        background:linear-gradient(transparent,#f8dfb4 20px,#f2cf99);opacity:0
     }
     dialog.gold-dialog.gd-calendar{width:366px}
     dialog.gold-dialog{zoom:var(--window-scale,1);width:366px;max-width:none;max-height:calc(94dvh / var(--window-scale,1))}
@@ -639,7 +637,7 @@ body:has(#tutorialOverlay.speaking) .fly-label-tag{visibility:hidden}
     #rouletteModal #rwWindow .rw-hint{margin-top:5px!important}
     #rouletteModal #rwWindow .rw-btns{padding-top:8px!important;margin-top:0!important}
 }
-#rouletteModal #rwWindow.can-scroll.is-gold{background-color:#e2a547!important}
+#rouletteModal #rwWindow.can-scroll.is-gold{background-color:#f8dfb4!important}
 #pfWin.in-closet .closet header .closet-caption{
     font:900 24px/1.08 Onest,sans-serif;letter-spacing:0;text-transform:uppercase
 }

@@ -1,8 +1,12 @@
+// Один и тот же силуэт в меню, целях, уведомлении и итогах.
+function dailyRocket(){
+    return document.querySelector('#openDailyBtn .daily-rocket').outerHTML;
+}
 // Список закрепляем на местную дату при первом показе или начале полёта.
 // Сам просмотр не засчитывает день календаря и не выдаёт наград.
 const pfAwards=(()=>{
     const key='bubo_achievements',noticeKey='bubo_award_notice';
-    const sections=[['daily','fa-calendar-check','Испытания'],['career','fa-medal','Достижения']];
+    const sections=[['daily',null,'Испытания'],['career','fa-medal','Достижения']];
     const glues=t=>t.replace(/(^|\s)(на|от|с|из|и|в|во|к|без|за|по|до|у|для|не|или|\d+) (?=\S)/gi,'$1$2 ');
     // Сравниваем календарные даты, без зависимости от длины суток при смене часового пояса.
     function previousDay(day){
@@ -14,8 +18,9 @@ const pfAwards=(()=>{
             data.reserve=giftReserveCount(data.reserve)??0;
             const day=todayKey();
             if(data.last&&data.last<day&&data.last!==previousDay(day)){
-                // Сохраняем разовую выдачу новичку и весь запас, сбрасываем только серию.
-                if(data.days>=2||data.welcomePrize)data.welcomeUsed=true;
+                // Сбрасываем серию и отметки недели, сохраняя запас.
+                delete data.thirdPrize;
+                delete data.newCalendarFrom;
                 data.days=0;
                 delete data.welcomePrize;
             }
@@ -48,9 +53,11 @@ const pfAwards=(()=>{
         return DailyProgress.goals(d,r);
     }
     const cycle=days=>days?(days-1)%7+1:0;
-    const giftDay=(days,r)=>cycle(days)===7||(days===2&&!r.welcomeUsed);
-    const dailyCoins=days=>days%7*5;
-    const reserveLimit=()=>PG.lvl>=10?3:2;
+    // Ноль в недельном расписании означает запасную попытку.
+    const schedule=[5,10,0,15,20,25,0];
+    const dailyCoins=days=>schedule[cycle(days)-1];
+    const giftDay=days=>dailyCoins(days)===0;
+    const reserveLimit=()=>PG.lvl>=10?4:PG.lvl>=5?3:2;
     const canReserve=(r=record())=>r.reserve<reserveLimit()&&attempts<99;
     // И календарь, и рулетка выдают подарок внутри своей транзакции.
     function addReserve(r=record()){
@@ -67,11 +74,11 @@ const pfAwards=(()=>{
     function update(kind,value){
         if(tutorialSession||BuboStorage.stopped||FLIGHT_GOAL<70||collected?.quiz?.practice)return;
         const d=pfTodayXp(),r=record();
-        if(r.day>d.day||kind==='skySign'&&r.last>=d.day)return;
+        const countDay=kind==='login'||kind==='skySign';
+        if(r.day>d.day||countDay&&r.last>=d.day)return;
         const t=prepare(d,r);
         if(r.day!==d.day){r.day=d.day;r.paid=[false,false,false];r.extra=0}
         DailyProgress.track(t,kind,value);
-        const countDay=kind==='skySign';
         const arrived=goals(d,r).filter(g=>g.done&&!g.paid);
         // Продолжение третьего задания. Повторный расчёт календаря, F5 и
         // посторонние награды не могут ни выдать, ни приблизить доплату.
@@ -87,13 +94,14 @@ const pfAwards=(()=>{
             if(countDay){
                 r.last=d.day;
                 r.days++;
+                if(!r.newCalendarFrom)r.newCalendarFrom=r.days;
                 coins=dailyCoins(r.days);
                 present='coins';
-                if(giftDay(r.days,r)){
+                if(giftDay(r.days)){
                     if(addReserve(r))present='attempt';
                     else coins+=100;
                     r.prizeLimit=present==='coins'&&r.reserve<reserveLimit();
-                    if(r.days===2)r.welcomePrize=present;
+                    if(cycle(r.days)===3)r.thirdPrize=present;
                 }
                 // Отдельно от испытаний. Состав запаса может измениться до конца дня.
                 r.lastPrize=present;
@@ -171,20 +179,24 @@ const pfAwards=(()=>{
             '<div>'+description+'</div><div class="goal-progress"><i style="width:'+pct*100+'%"></i></div>'+
             steps+'</div></div>';
     }
-    const dayAction=()=> 'Поймай «?» в небе';
+    const dayAction=()=> 'Зайди в главное меню';
     function calendar(r,day){
         const today=r.last===day;
         const progress=today?cycle(r.days):r.days%7;
         const credited=today&&Number.isSafeInteger(r.prizeCoins);
         // На старом календаре 7, 14 и 21 давали 25 монет, 28 — попытку или замену.
         const oldWeek=progress===7&&!credited;
-        const full=progress===7?(oldWeek&&r.days%28!==0)||r.lastPrize==='coins':!canReserve(r);
-        const welcome=r.welcomeUsed?null:r.days<2?(full?'coins':'attempt'):r.welcomePrize;
+        const full=!canReserve(r);
         function step(n){
-            const done=progress>=n, attempt=n===7&&!full;
-            const extra=n===2&&r.days-progress===0&&welcome;
-            const prize=attempt?1:n===7?(oldWeek?25:100):dailyCoins(n)+(extra==='coins'?100:0);
-            const description=extra==='attempt'?', ещё 1 запасная попытка':'';
+            const done=progress>=n;
+            // До смены календаря третий день приносил 15 монет.
+            const legacy=done&&r.days===progress&&n===2&&r.welcomePrize;
+            const paid=done&&(n===3?r.thirdPrize:n===7?r.lastPrize:null);
+            const attempt=giftDay(n)&&(done?paid==='attempt':!full);
+            const former=done&&n>=3&&n<7&&(!r.newCalendarFrom||r.days-progress+n<r.newCalendarFrom);
+            const prize=attempt?1:n===7&&oldWeek?25:former?n*5:
+                giftDay(n)?100:dailyCoins(n)+(legacy==='coins'?100:0);
+            const description=legacy==='attempt'?', ещё 1 запасная попытка':'';
             const current=n===(today?progress:progress+1);
             const state=(done?' received':'')+(current?' near':'');
             const name=attempt?'запасная попытка':ruPlural(prize,['монета','монеты','монет']);
@@ -193,29 +205,28 @@ const pfAwards=(()=>{
                 <i class="fa-solid ${attempt?'fa-rotate-right':'fa-coins'}"></i><strong>+${prize}</strong>
             </div>`;
         }
-        let rule='Поймай первый «?» в небе.';
+        let rule='Зайди в главное меню за подарком.';
         if(today){
             const prize=r.prizeCoins?'+'+r.prizeCoins+' монет':'';
             const extra=r.lastPrize==='attempt'?'+1 попытка':'';
             rule=credited?'Сегодня получено '+[prize,extra].filter(Boolean).join(' и '):'Сегодняшний день засчитан';
         }
         let note;
-        if(credited&&giftDay(r.days,r)&&r.lastPrize==='coins'){
+        if(credited&&(progress===7||progress===3&&r.thirdPrize||r.days===2&&r.welcomePrize)&&r.lastPrize==='coins'){
             const reason=r.prizeLimit?'Лимит 99 попыток':'Запас был полон';
             note=reason+'. За попытку — 100 монет.';
         }else if(progress===7){
             note=oldWeek?'Следующий подарок начнёт новую неделю.':'Неделя пройдена! Попытка начислена.';
         }else{
             const n=progress+1;
-            const bonus=r.days===1&&!r.welcomeUsed&&!full?(today?' и попытка':' и запасная попытка'):'';
-            const amount=n===7?100:dailyCoins(n)+(r.days===1&&!r.welcomeUsed&&full?100:0);
-            note=(today?'Завтра — ':'Сегодня — ')+(n===7&&!full?'запасная попытка':amount+' монет'+bonus);
+            const amount=giftDay(n)?100:dailyCoins(n);
+            note=(today?'Завтра — ':'Сегодня — ')+(giftDay(n)&&!full?'запасная попытка':amount+' монет');
         }
-        return `<div class="goals-heading cal-title"><span><i class="fa-solid fa-gift"></i> Подарки за полёты</span><b>Запас попыток ${r.reserve}/${reserveLimit()}</b></div>
+        return `<div class="goals-heading cal-title"><span><i class="fa-solid fa-gift"></i> Подарки за вход</span><b class="gift-stock">Запас попыток <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>${r.reserve}/${reserveLimit()}</b></div>
         <div class="gift-panel" aria-label="Календарь подарков">
             <p>День ${today?progress:progress+1} из 7 · ${glues(rule)}</p><p class="gift-status">${glues(note)}</p>
             <div class="gift-path">${Array.from({length:7},(_,i)=>step(i+1)).join('')}</div>
-            <span class="gift-keep">Пропустишь день — серия начнётся заново.</span>
+            <span class="gift-keep">В запасе 2 места, с 5-го уровня — 3, с 10-го — 4.<br>Пропустишь день — серия начнётся заново.</span>
         </div>`;
     }
     // Только из меню. В ходе ответа журнал обновляется раньше зачёта задания,
@@ -236,11 +247,16 @@ const pfAwards=(()=>{
         return true;
     }
     let rollover,calendarDate;
+    function dailyCards(){
+        const r=record(),d=pfTodayXp(),list=goals(d,r);
+        return '<div class="goals-body"><div class="goals-heading">До полуночи<b>'+list.filter(g=>g.paid).length+' из '+list.length+'</b></div>'+
+            list.map(g=>card(DailyProgress.view(g,d))).join('')+'</div>';
+    }
     function render(pane,section='daily'){
         const r=record(),d=pfTodayXp();
         replaceQuestionTask(d,r);
         const list=goals(d,r);
-        const nav=sections.map(([id,icon,name])=>`<button type="button" class="ru-tab" style="--c:#ffd58b" data-goals="${id}" aria-pressed="${section===id}"><i class="fa-solid ${icon}"></i>${name}</button>`);
+        const nav=sections.map(([id,icon,name])=>`<button type="button" class="ru-tab" style="--c:#ffd58b" data-goals="${id}" aria-pressed="${section===id}">${icon?'<i class="fa-solid '+icon+'"></i>':dailyRocket()}${name}</button>`);
         pane.innerHTML='<div class="ru-nav"><div id="goalTabs" role="group" aria-label="Цели" class="goals-nav ru-tabs">'+nav.join('')+'</div></div><div class="goals-body"></div>';
         const body=pane.querySelector('.goals-body');
         pane.querySelector('.goals-nav').onclick=e=>{
@@ -268,7 +284,7 @@ const pfAwards=(()=>{
     }
     function refreshDate(){
         if(tutorialSession||BuboStorage.stopped)return;
-        checkDailyReset();badge();
+        checkDailyReset();menuReady();
         const pane=document.getElementById('pfPane');
         if(pane?.querySelector('[data-goals="daily"][aria-pressed=true]')&&!pfRoot.classList.contains('hidden'))render(pane);
         else midnight();
@@ -277,7 +293,7 @@ const pfAwards=(()=>{
         const button=document.getElementById('openDailyBtn');
         if(!button||tutorialSession)return;
         const r=record(),day=todayKey(),total=r.day===day?r.paid.filter(Boolean).length:0;
-        const ready=giftDay(r.days+1,r)&&r.last!==day;
+        const ready=giftDay(r.days+1)&&r.last!==day;
         button.classList.toggle('all-done',total===3);
         button.classList.toggle('bonus-day',ready);
         const label='Испытания сегодня · '+total+' из 3'+(ready?' · Есть подарок':'');
@@ -287,7 +303,7 @@ const pfAwards=(()=>{
         if(tutorialSession||!pfGet()||route.pending||route.draw||!attempts)return null;
         const d=pfTodayXp(),r=record();
         const seen=pfLoad(noticeKey,{});
-        const isNew=r.last!==d.day, upcoming=giftDay(r.days+1,r);
+        const isNew=r.last!==d.day, upcoming=giftDay(r.days+1);
         let tag,text;
         if(isNew){
             tag='today';
@@ -301,7 +317,7 @@ const pfAwards=(()=>{
                 'На сегодня есть три испытания. Нажми на ракету!';
         }else if(upcoming){
             tag='gift';
-            text=canReserve(r)?'Завтра поймай «?» в небе и получи запасную попытку!':'Завтра поймай «?» в небе и получи 100 монет!';
+            text=canReserve(r)?'Зайди завтра и получи запасную попытку!':'Зайди завтра и получи 100 монет!';
         }else{
             const left=goals(d,r).filter(g=>!g.paid);
             if(!left.length){tag='all';text='Три из трёх! Завтра приготовлю новые задания.'}
@@ -320,28 +336,6 @@ const pfAwards=(()=>{
             pfStore(noticeKey,{...(prev.day===d.day?prev:{}),day:d.day,[tag]:true});
         }};
     }
-    // Анонс редкого приза показываем один раз в меню. Вопрос, урок и итоги не прерываем.
-    function invite(){
-        const menu=document.getElementById('startScreen'),r=record(),day=todayKey();
-        if(tutorialSession||BuboStorage.stopped||!attempts||!canReserve(r)||r.last===day||!giftDay(r.days+1,r)||
-            r.invited===day||!pfGet()||document.hidden||gameActive||route.pending||route.draw||
-            !menu.offsetWidth||menu.classList.contains('menu-under-pop')||
-            document.documentElement.matches('.booting,.needs-tutorial')||
-            document.querySelector('dialog[open],#profModal:not(.hidden),#shopModal:not(.hidden),#rouletteModal:not(.hidden),#settingsModal:not(.hidden),#winModal:not(.hidden),#cityModal:not(.hidden),#rulesModal:not(.hidden),#gameOverModal:not(.hidden)'))return;
-        const modal=document.createElement('dialog');
-        modal.className='gift-invite';modal.setAttribute('aria-labelledby','giftTitle');
-        modal.innerHTML=`<button class="gift-close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
-            <div class="gift-emblem"><i class="fa-solid fa-rotate-right"></i><b>+1</b></div>
-            <h2 id="giftTitle">Запасная попытка!</h2>
-            <p>Поймай сегодня «?» в небе или в Блице. Запасная попытка не сгорит в полночь.</p>
-            <button type="button" class="btn-bubo gift-open" autofocus><i class="fa-solid fa-calendar-check"></i> К испытаниям</button>`;
-        document.body.append(modal);
-        modal.querySelector('.gift-close').onclick=()=>modal.close();
-        modal.querySelector('.gift-open').onclick=()=>{modal.close();openDaily()};
-        modal.onclose=()=>{modal.remove();medals.resume()};
-        modal.showModal();
-        r.invited=day;pfStore(key,r);
-    }
     function openDaily(){
         if(tutorialSession||!pfGet())return;
         pfFeedback();openProfile('awards');
@@ -351,14 +345,15 @@ const pfAwards=(()=>{
         const pane=document.getElementById('pfPane');
         if(pane?.querySelector('[data-goals="daily"][aria-pressed=true]')&&!pfRoot.classList.contains('hidden'))render(pane);
     }
-    let timer;
     function menuReady(){
-        badge();
-        if(!tutorialSession && !BuboStorage.stopped){
-            refreshQuestionTask();
-            clearTimeout(timer);
-            timer=setTimeout(invite,600);
+        if(tutorialSession||BuboStorage.stopped)return;
+        const menu=document.getElementById('startScreen');
+        if(!document.hidden&&!gameActive&&!container.inert&&menu?.offsetWidth&&
+            !document.documentElement.matches('.booting,.needs-tutorial')&&pfGet()&&record().last!==todayKey()){
+            update('login');
         }
+        badge();
+        refreshQuestionTask();
     }
     if(!tutorialSession){
         document.getElementById('openDailyBtn').addEventListener('click',e=>{e.stopPropagation();openDaily()});
@@ -380,5 +375,5 @@ const pfAwards=(()=>{
             window.addEventListener('pageshow',wake);
         });
     }
-    return {key,noticeKey,notice,record,prepare,goals,update,event,badge,render,spendReserve,addReserve,canReserve,reserveLimit,menuReady};
+    return {dailyCards,key,noticeKey,notice,record,prepare,goals,update,event,badge,render,spendReserve,addReserve,canReserve,reserveLimit,menuReady};
 })();

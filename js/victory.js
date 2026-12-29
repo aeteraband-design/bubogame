@@ -197,13 +197,15 @@ function showCityResult() {
     const [rounds,questions]=result.querySelectorAll('.win-stats .amount');
     const [cash,experience]=result.querySelectorAll('.win-pay .amount');
     const value=button.querySelector('b');
-    const awards=notice.querySelector('button.won-awards');
+    const awards=notice.querySelector('button.won-awards:not(.won-daily)');
+    const daily=notice.querySelector('.won-daily');
+    if(daily)daily.onclick=()=>openSheet(daily,'daily');
     button.onclick=()=>openSheet(button,'score');
     if(awards)awards.onclick=()=>openSheet(awards,'medals');
     function openSheet(opener,view){
         if(performance.now()<rwEl('winModal').__lockUntil)return;
         let sheet=document.getElementById('resultsSheet');
-        if(sheet?.dataset.view!==view){
+        if(view==='daily'||sheet?.dataset.view!==view){
             sheet?.observer?.disconnect();
             sheet?.remove();
             sheet=buildFlightDetails(data,c,topic,f,view);
@@ -308,10 +310,11 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
         </div>
         <div class="sheet-footer"><button id="backScore" class="btn-secondary"><i class="fa-solid fa-arrow-left"></i>К результату</button></div>`;
     sheet.dataset.view=view;
-    if(view==='medals'){
-        sheet.setAttribute('aria-label','Новые достижения');
-        sheet.querySelector('.sheet-head').innerHTML='<div class="sheet-top"><h2>Новые достижения</h2><button type="button" class="win-x" aria-label="Закрыть" id="exitSheet"><i class="fa-solid fa-xmark"></i></button></div>';
-        sheet.querySelector('.sheet-scroll').innerHTML=medals.list(f.quiz.finishPrizes.ids);
+    if(view==='medals'||view==='daily'){
+        const heading=view==='daily'?'Испытания':'Новые достижения';
+        sheet.setAttribute('aria-label',heading);
+        sheet.querySelector('.sheet-head').innerHTML='<div class="sheet-top"><h2>'+heading+'</h2><button type="button" class="win-x" aria-label="Закрыть" id="exitSheet"><i class="fa-solid fa-xmark"></i></button></div>';
+        sheet.querySelector('.sheet-scroll').innerHTML=view==='daily'?pfAwards.dailyCards():medals.list(f.quiz.finishPrizes.ids);
     }
     sheet.querySelector('#exitSheet').onclick=sheet.querySelector('#backScore').onclick=closeFlightDetails;
     const scroll=sheet.querySelector('.sheet-scroll');

@@ -79,7 +79,11 @@ html[data-flight-map="5"] #startScreen{--daily-tone:#ffbd8b;--spin-tone:#92e7ff;
 .goal-tier.next{background:#ffcb6317;box-shadow:inset 0 0 0 1px #ffcb6366;color:white}
 .goal-tier.received,.goal-tier.received strong{color:#81f1cb;background-color:#81f1cb12}
 .goal-tier.received strong{background:none}
+#goalTabs .daily-rocket{width:15px;height:15px;flex:none}
+.daily-burst .daily-rocket{width:24px;height:24px}
 .cal-title{margin-top:7px}
+.cal-title .gift-stock{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cal-title .gift-stock i{margin:0 0 0 3px;color:#ffda69;font-size:13px;line-height:1}
 .cal-title i{color:#ffd875;margin-right:3px}
 .gift-panel{background:linear-gradient(111deg,#37204c,#25133d);border:1px solid #744d88;border-radius:16px;padding:10px 9px 11px;text-align:center}
 .gift-path{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
@@ -131,7 +135,7 @@ body:has(.gift-invite[open]) :is(.lg-say,.owl-marker){visibility:hidden}
 @keyframes giftShow{from{opacity:0;transform:scale(.94) translateY(9px)}}
 @keyframes giftTurn{from{transform:rotate(-325deg)}}
 
-.gift-stop.received:not(.near){background:none;box-shadow:none;color:#dacbe9}
+.gift-stop.received:not(.near){background:#52eac51c;box-shadow:inset 0 0 0 1px #52eac56b;color:#7ef0cf}
 .gift-stop.near.received{background:#52eac518;box-shadow:inset 0 0 0 1px #70edce}
 .gift-stop.near.received>span{color:#7ef0cf}
 .gift-panel p{margin:0;text-wrap:pretty}

@@ -4,10 +4,28 @@
 }
 
 /* Один и тот же силуэт сверху и снизу. */
-#rouletteModal #rwReel .rw-pointer{width:39px!important}
-#rouletteModal #rwReel .rw-pointer svg{height:20px}
+#rouletteModal #rwReel .rw-pointer{width:36px!important}
+#rouletteModal #rwReel .rw-pointer svg{height:25px;opacity:.82}
 #rwReel .rw-card{--pin-main:var(--c);--pin-glow:color-mix(in srgb,var(--c) 59%,transparent)}
 #rwWindow.is-gold .rw-pointer{--pin-main:#ffda54}
+/* У каждой искры своя неподвижная точка роста. */
+#rwReel .rw-glints{position:absolute;inset:0;pointer-events:none}
+#rwReel .rw-glints::before,#rwReel .rw-glints::after{
+    content:'';position:absolute;width:7%;aspect-ratio:1;left:15%;top:23%;
+    clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%);
+    background:color-mix(in srgb,var(--c) 64%,white);
+    animation:rwGlint 3.2s ease-in-out infinite;
+}
+#rwReel .rw-glints::after{left:78%;top:63%;animation-delay:-1.6s;background:var(--c)}
+#rwReel .rw-card:nth-child(even) .rw-glints::before{animation-delay:-.8s}
+#rwReel .rw-card:nth-child(even) .rw-glints::after{animation-delay:-2.4s}
+@keyframes rwGlint{
+    0%,100%{transform:scale(.62);opacity:.48}
+    50%{transform:scale(1.14);opacity:1}
+}
+@media(prefers-reduced-motion:reduce){
+    #rwReel .rw-glints::before,#rwReel .rw-glints::after{animation:none}
+}
 /* При перерисовке ленты WebKit иногда показывает обратную сторону поверх лицевой. */
 #rwReel .rw-back-face{visibility:hidden;transition:visibility 0s .33s}
 #rwReel .rw-flipped .rw-back-face{visibility:visible;transition-delay:.27s}
@@ -51,3 +69,10 @@
     #rwArchive #rwLog{--section-emblem:58px;gap:8px;padding-block:10px}
     #rwLogTitle{font-size:20px}
 }
+
+/* Шампанское. Ободок остаётся неподвижным, сектора вращаются вместе с лентой. */
+#rwWindow.is-gold .rwp-wheel{filter:none}
+#rwWindow.is-gold .rwp-wheel>circle:first-of-type{fill:url(#rwChampagne);stroke:#bf7a27}
+#rwWindow.is-gold .rw-beads{stroke:#411854}
+#rwWindow.is-gold .rwp-wheel>circle:last-of-type{fill:#fffae6}
+#rwWindow.is-gold .rwp-core-ico{color:#411854;filter:none}

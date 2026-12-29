@@ -317,7 +317,8 @@
             .closet footer button:last-child,.outfit-dialog button[type=submit],
             #shGrid .fit-acts :is([data-fit=save],[data-fit=wardrobe]),
             .tutorial-primary,#restartFromGameOverBtn.restart-big,#rlSpinBtn,#rlClaimBtn
-        ):not(:disabled,.no-attempts,.no-spins,.sec,.gold,.deal-shine) {
+        ):not(:disabled,.no-attempts,.no-spins,.sec,.gold,.deal-shine),
+        #rwSpinBtn:disabled:not(.no-spins) {
             position:relative;overflow:hidden;isolation:isolate;
             background:linear-gradient(110deg,#FE7600 0%,#ff8c1a 35%,#ffb054 50%,#ff8c1a 65%,#FE7600 100%) 0 0 / 220% 100%;
             animation:btnFlow 3.2s ease-in-out infinite,btnBreath 2.4s ease-in-out infinite;
@@ -1804,33 +1805,6 @@
 
 
 
-#rwSpinBtn {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    background: linear-gradient(110deg, rgb(254, 118, 0) 0%, rgb(255, 140, 26) 35%, rgb(255, 176, 84) 50%, rgb(255, 140, 26) 65%, rgb(254, 118, 0) 100%) 0% 0% / 220% 100%;
-    animation: 3.2s ease-in-out 0s infinite normal none running btnFlow, 2.4s ease-in-out 0s infinite normal none running btnBreath;
-}
-
-#rwSpinBtn::after {
-    content: "";
-    position: absolute;
-    top: -20%;
-    bottom: -20%;
-    left: -60%;
-    width: 45%;
-    background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0.55) 50%, rgba(255, 255, 255, 0) 80%, transparent 100%);
-    transform: skewX(-20deg);
-    pointer-events: none;
-    z-index: 1;
-    animation: 2.8s ease-in-out 0s infinite normal none running btnShine;
-}
-
-#rwSpinBtn > * {
-    position: relative;
-    z-index: 2;
-}
-
 #rwSpinBtn.no-spins {
     cursor: default;
     animation: auto ease 0s 1 normal none running none !important;
@@ -1910,11 +1884,12 @@
 @keyframes rwpRing { to { --rwp-ang: 360deg; } }
 
 /* мерцающие искорки */
-#rwWindow .rwp-spark { position: absolute; width: var(--s, 9px); height: var(--s, 9px); transform: translate(-50%, -50%); animation: rwpTwinkle 2.4s ease-in-out infinite; animation-delay: var(--d, 0s); opacity: 0; }
+#rwWindow .rwp-spark { position: absolute; width: var(--s, 9px); height: var(--s, 9px); transform: translate(-50%, -50%); animation: rwHeaderGlint 3.2s ease-in-out infinite backwards; animation-delay: var(--d, 0s); opacity: .75; }
 
 #rwWindow .rwp-spark::before { content: ''; position: absolute; inset: 0; background: #FFD98A; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); filter: drop-shadow(0 0 4px rgba(255, 197, 61, 1)) drop-shadow(0 0 8px rgba(255, 170, 60, 0.6)); }
 
 @keyframes rwpTwinkle { 0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(0.5) rotate(0deg); } 45% { opacity: 1; transform: translate(-50%, -50%) scale(1.1) rotate(45deg); } 70% { opacity: 0.3; } }
+@keyframes rwHeaderGlint { 0%, 100% { opacity: .42; transform: translate(-50%, -50%) scale(.68); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.12); } }
 
 /* эмблема: колесо по мотивам примера — полупрозрачный обод, двухтоновые сектора в цветах игры, светлый центр с джойстиком, белая стрелка; объём за счёт теней и блика */
 #rwWindow .rwp-emblem { position: relative; margin: 0 auto 12px; }

@@ -299,7 +299,7 @@ const medals = (() => {
         const spare=present==='attempt',extra=batch.some(x=>x.extra);
         const name=b?.name||(spare?'+1 запасная попытка':titles.length>1?'Выполнено заданий · '+titles.length:titles[0]||(extra?'Полная копилка':money));
         let caption=ids.length>1?'Новых достижений · '+ids.length:b?'Достижение открыто!':
-            present&&!titles.length?'Подарок за полёты':titles.length>1?'Испытания выполнены!':'Испытание выполнено!';
+            present&&!titles.length?'Подарок за вход':titles.length>1?'Испытания выполнены!':'Испытание выполнено!';
         if(coins&&(titles.length||b||spare))caption=b||present?'За '+(present?'день':'испытания')+' · '+money:caption+'  '+money;
         if(ids.length>1&&coins)caption=ids.length+' '+ruPlural(ids.length,['медаль','медали','медалей'])+(present?' · За день ':' · За задания ')+money;
         if(extra&&!titles.length&&!b&&!present)caption='Ещё одна награда!  '+money;
@@ -310,7 +310,7 @@ const medals = (() => {
         cue.setAttribute('role','status');
         cue.style.setProperty('--medal-accent',b?.color||'#66efd3');
         cue.style.setProperty('--medal-title',b?.color||'#ffda73');
-        cue.innerHTML=(b?art(b):'<i class="daily-burst fa-solid '+(present?'fa-gift':'fa-calendar-check')+'"></i>')+'<div><span></span><strong></strong></div>';
+        cue.innerHTML=(b?art(b):present?'<i class="daily-burst fa-solid fa-gift"></i>':'<i class="daily-burst">'+dailyRocket()+'</i>')+'<div><span></span><strong></strong></div>';
         cue.querySelector('span').textContent=caption;
         const host=document.getElementById('gameContainer');
         host.append(cue);
@@ -362,13 +362,16 @@ const medals = (() => {
         const badges=r.ids.map(n=>medalArt.find(b=>b.number===n)).filter(Boolean);
         const coins=r.coins?'+'+r.coins+' '+ruPlural(r.coins,['монета','монеты','монет']):'';
         const extra=[r.present==='attempt'?'Запасная попытка':null,coins].filter(Boolean).join(' · ');
-        const symbols=badges.length?badges.slice(0,3).map(art).join(''):'<i class="fa-solid '+(r.present?'fa-gift':'fa-calendar-check')+'"></i>';
+        const link=coins&&!r.present?'<button type="button" class="won-awards won-daily" aria-expanded="false" aria-controls="resultsSheet">'+
+            dailyRocket()+'<strong>За испытания</strong><b>'+coins+'</b><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>':'';
+        if(link&&!badges.length)return link;
+        const symbols=badges.length?badges.slice(0,3).map(art).join(''):r.present?'<i class="fa-solid fa-gift"></i>':dailyRocket();
         const label=badges.length===1?'Новое достижение':'Новые достижения · '+badges.length;
-        const daily=extra?(r.present?'За полёты':'За испытания')+' · '+extra:'';
+        const daily=extra?(r.present?'За вход':'За испытания')+' · '+extra:'';
         const content='<div>'+symbols+'</div><div><strong>'+(badges.length?label:daily)+'</strong>'+
-            (badges.length&&extra?'<span>'+daily+'</span>':'')+'</div>';
+            (badges.length&&extra&&!link?'<span>'+daily+'</span>':'')+'</div>';
         return badges.length?'<button type="button" class="won-awards" aria-expanded="false" aria-controls="resultsSheet">'+content+
-            '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>':'<div class="won-awards">'+content+'</div>';
+            '<i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>'+link:'<div class="won-awards">'+content+'</div>';
     }
     function reset(){
         defer();queue.length=0;

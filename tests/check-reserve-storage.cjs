@@ -16,13 +16,13 @@ function load(reserve, progress = {v:7, lvl:10, xp:2660, sk:{coins:10}}) {
     const storage = vm.runInNewContext(source, env);
     return {storage, count:env.giftReserveCount(reserve)};
 }
-for (const value of [false, true, 0, 1, 2, 3]) {
+for (const value of [false, true, 0, 1, 2, 3, 4]) {
     const {storage, count} = load(value);
     assert.equal(storage.stopped, false);
     assert.equal(count, Number(value));
     assert.equal(JSON.parse(storage.getItem('bubo_achievements')).reserve, value);
 }
-for (const value of [undefined, null, -1, 4, 1.5, '2', {}, []]) {
+for (const value of [undefined, null, -1, 5, 1.5, '2', {}, []]) {
     const {storage, count} = load(value);
     assert.equal(storage.stopped, true);
     assert.equal(count, null);
@@ -30,4 +30,4 @@ for (const value of [undefined, null, -1, 4, 1.5, '2', {}, []]) {
 assert.equal(load(true, {v:6, lvl:9}).storage.stopped, false);
 assert.equal(load(3, {v:8}).storage.stopped, true);
 assert.equal(load(3, {v:7, sk:{coins:11}}).storage.stopped, true);
-console.log('Резерв 0–3, прежний флаг и защита повреждённых записей OK');
+console.log('Резерв 0–4, прежний флаг и защита повреждённых записей OK');

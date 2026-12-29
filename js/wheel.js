@@ -256,12 +256,13 @@ function rwCardInner(k) {
     const p = RL_PRIZES[k];
     const info = (rwDetails[k] || p.desc) + (rwPhysical(k) ? ' Тестовый приз. Осталось — '+goldRemaining(k)+'.' : '');
     return `<div class="rw-flip">
-        <div class="rw-front" data-prize="${k}"><div class="rw-top">${p.item?rwGearIcon(k):`<i class="fa-solid ${p.icon} rw-ico"></i>`}</div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
+        <div class="rw-front" data-prize="${k}"><div class="rw-top">${p.item?rwGearIcon(k):`<i class="fa-solid ${p.icon} rw-ico"></i>`}<span class="rw-glints" aria-hidden="true"></span></div><div class="rw-bot"><div class="rw-name">${p.card}</div><div class="rw-sub">${p.cardSub}</div></div></div>
         <div class="rw-back-face">
             <div class="rw-back-txt">${info}</div>
         </div></div>`;
 }
-function rwCardStyle(k) { const c = k==='treasure-space'?'#49C1FF':RL_PRIZES[k].col; return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
+const rwCardColor=k=>k==='treasure-space'?'#49C1FF':RL_PRIZES[k].col;
+function rwCardStyle(k) { const c = rwCardColor(k); return `--c:${c};--ct1:${c}D0;--ct2:${c}80;--ct3:${c}4D;--ct4:${c}26;--tt:${c}33;--tb:${c}52;--tt2:${c}4D;--tb2:${c}70;`; }
 function rwLayout() {
     const reel = rwEl('rwReel'), win = rwEl('rwWindow'); if (!reel || !win) return;
     const zoom = Math.min(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1, 1.1);
@@ -294,6 +295,7 @@ function rwLayout() {
     const headPad = parseFloat(getComputedStyle(win.querySelector('.rwp-head') || win).paddingTop) || 0;
     win.style.setProperty('--rw-btn-gap', (parseFloat(getComputedStyle(win).paddingTop) + headPad).toFixed(1) + 'px');
     if(rw.single)rw.pos=rw.pitch*1.5-W/2;
+    rw.lastAimAt=0;rw.aimSpeed=0;
     rwEnsurePool(); rwRender(rw.pos);
     // тёплое свечение за колесом-эмблемой — всегда ровно вокруг неё, куда бы ни сместилось содержимое
     try {
@@ -306,7 +308,15 @@ function rwLayout() {
     // фоновые искорки не должны перекрывать ничего в окне (текст, эмблему, ленту, счётчик, кнопки, крестик)
     try {
         const blocks = [...win.querySelectorAll('.rwp-emblem, .rwp-title, .rwp-sub, #wheelModes, #rwReel, .rw-hint, #rwSpinsPill, #rwSpinBtn, #rwLaterBtn, #closeRouletteBtn')].map(e => e.getBoundingClientRect());
-        win.querySelectorAll('.rwp-spark').forEach(sp => { const r = sp.getBoundingClientRect(); const hit = blocks.some(b => r.left < b.right + 4 && b.left - 4 < r.right && r.top < b.bottom + 4 && b.top - 4 < r.bottom); sp.style.display = hit ? 'none' : ''; });
+        // Проверяем полный размер искры, независимо от фазы мерцания и прошлого скрытия.
+        const layer=win.querySelector('.rwp-deco'),box=layer.getBoundingClientRect();
+        const scale=box.width/(layer.offsetWidth||1);
+        for(const sp of layer.querySelectorAll('.rwp-spark')){
+            const x=box.left+sp.offsetLeft*scale,y=box.top+sp.offsetTop*scale;
+            const margin=4+sp.offsetWidth*scale*.72;
+            const hit=blocks.some(b=>x<b.right+margin&&x>b.left-margin&&y<b.bottom+margin&&y>b.top-margin);
+            sp.style.visibility=hit?'hidden':'';
+        }
     } catch (e) {}
 }
 {
@@ -363,7 +373,7 @@ function rwRender(pos) {
     rwUpdateFocus(pos);
     rwSyncWheel(pos);
 }
-// Колесо в шапке крутится вместе с лентой: под оранжевой стрелкой всегда сектор той же карточки, что под стрелкой ленты
+// Колесо в шапке крутится вместе с лентой: под верхним указателем всегда сектор той же карточки, что под стрелкой ленты
 function rwSyncWheel(pos) {
     const rot = rw.rotorEl || (rw.rotorEl = document.querySelector('#rwWindow .rwp-rotor'));
     if (!rot) return;
@@ -376,18 +386,25 @@ function rwUpdateFocus(pos) {
     // В проёме между карточками свет уменьшается. На высокой скорости нет частого мигания.
     if(!el)return;
     const now=performance.now(),dt=Math.max(1,now-(rw.lastAimAt||now));
-    const rate=dt>125||!Number.isFinite(rw.lastAimPos)?0:Math.abs(pos-rw.lastAimPos)*1000/dt;
+    const rate=rw.lastAimAt&&Number.isFinite(rw.lastAimPos)?Math.abs(pos-rw.lastAimPos)*1000/dt:0;
     if(dt>=5||!rw.lastAimAt){
         rw.lastAimAt=now;rw.lastAimPos=pos;
-        rw.aimSpeed=dt>125?0:Math.max(rate,(rw.aimSpeed||0)*Math.exp(-dt/65));
+        // Разовые задержки между кадрами и событиями касания не должны гасить контур.
+        const prev=rw.aimSpeed||0;
+        rw.aimSpeed=prev+(rate-prev)*(1-Math.exp(-dt/85));
     }
     const u=(pos+rw.vw/2)/rw.pitch;
     // Координата обоих указателей в карточке, без промежутка между соседями.
     const offset=(u-Math.floor(u))*rw.pitch-RW_GAP/2;
-    const edge=Math.max(0,Math.min(1,offset/10,(rw.cw-offset)/10));
+    const edge=Math.max(0,Math.min(1,Math.min(offset,rw.cw-offset)/(rw.cw*.22)));
     const strength=goalMotion.matches?1:Math.max(0,Math.min(1,(rw.pitch*2.7-(rw.aimSpeed||0))/(rw.pitch*1.65)));
     const spot=(100*offset/rw.cw).toFixed(2)+'%';
-    const light=(edge*strength).toFixed(2);
+    const light=(edge*edge*(3-2*edge)*strength).toFixed(2);
+    // Меняем цвет только при смене приза. Интерполяцию ведёт сама подложка.
+    if(el._key){
+        const reel=rwEl('rwReel'),color=rwCardColor(el._key);
+        if(reel.style.getPropertyValue('--reel-light')!==color)reel.style.setProperty('--reel-light',color);
+    }
     if(el.style.getPropertyValue('--aim')!==light)el.style.setProperty('--aim',light);
     if(el.style.getPropertyValue('--spot')!==spot)el.style.setProperty('--spot',spot);
     if (el !== rw.focusEl || el && !el.classList.contains('rw-focus')) { if (rw.focusEl) rw.focusEl.classList.remove('rw-focus'); if (el) el.classList.add('rw-focus'); rw.focusEl = el; rw.lastInteract = performance.now(); }
@@ -541,11 +558,7 @@ function rwAnimatePrize(prizeKey){
     const D = d0 + rot * patW;
     const v0 = D / (t1 + (T - t1) / 3);
     const startT = performance.now();
-    let lastIdx = Math.floor((pos0 + vw / 2) / pitch), lastTick = 0, focusEl = null;
-    const setFocus = (posNow) => {
-        const el = rwCenterSlot(posNow);
-        if (el !== focusEl) { if (focusEl) focusEl.classList.remove('rw-focus'); if (el) el.classList.add('rw-focus'); focusEl = el; }
-    };
+    let lastIdx = Math.floor((pos0 + vw / 2) / pitch), lastTick = 0;
     const frame = (now) => {
         const quiet=goalMotion.matches||document.hidden||rw.single;
         const t = quiet?T:Math.max(0,(now-startT)/1000);
@@ -560,12 +573,10 @@ function rwAnimatePrize(prizeKey){
         const idx = Math.floor(center);
         if (!quiet && idx !== lastIdx) {
             lastIdx = idx;
-            if (t > RL_FAST_T + .52) setFocus(pos);
             if (now - lastTick > 28) { lastTick = now; AudioFX.playRouletteTick(); }
         }
         if (t < T) { requestAnimationFrame(frame); return; }
         const best = rwCenterSlot(pos);
-        if (focusEl) focusEl.classList.remove('rw-focus');
         if (best) best.classList.add('rw-win');
         viewport.classList.add('rw-done');
         rw.spinning = false; rw.prize = prizeKey;
@@ -855,7 +866,7 @@ function rwBuildWheel() {
     const dark = (h, k) => { const v = parseInt(h.slice(1), 16); return 'rgb(' + [v >> 16, (v >> 8) & 255, v & 255].map(c => Math.round(c * k)).join(',') + ')'; };
     let s = '';
     for (let i = 0; i < n; i++) {
-        const col = RL_PRIZES[RL_PATTERN[i%RL_PATTERN.length]].col, a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
+        const col = rwCardColor(RL_PATTERN[i%RL_PATTERN.length]), a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2;
         const ring = (ro, ri, fill) => { const o0 = P(ro, a0), o1 = P(ro, a1), i1 = P(ri, a1), i0 = P(ri, a0); return `<path d="M${o0} A${ro} ${ro} 0 0 1 ${o1} L${i1} A${ri} ${ri} 0 0 0 ${i0} Z" fill="${fill}" stroke="#1d0936" stroke-width="0.35"/>`; };
         s += ring(40, 31, dark(col, 0.95)) + ring(31, 21, dark(col, 0.55));
     }

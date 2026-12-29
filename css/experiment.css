@@ -274,7 +274,7 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
     --turn:#d39cff;--edge:#bf8aff65;--pale:#e7d5ff;--pad:#140827;--pad-up:#3b205f;
 }
 #rouletteModal #rwWindow.is-gold{
-    --turn:#ffda75;--edge:#ffe7a4;--pale:#411b18;--pad:linear-gradient(115deg,#723a12,#603014);--pad-up:#67351e;
+    --plum:linear-gradient(112deg,#411854,#793a80 58%,#411854);--turn:#69367f;--edge:#62357452;--pale:#643455;--pad:#fff5dc;--pad-up:#fff5dc;
 }
 #rouletteModal #rwWindow :is(.rwp-sub,.rw-hint){color:var(--pale)!important}
 #rouletteModal #rwWindow .rwp-sub{margin:8px 0 0!important;font-size:12px!important;font-weight:650!important}
@@ -292,9 +292,8 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 #rouletteModal #rwWindow #rwSpins{margin:0;color:#ffe27a!important;font:900 16px/1 Onest,sans-serif;font-variant-numeric:tabular-nums}
 #rouletteModal #rwWindow :is(#rwHistoryBtn,#closeRouletteBtn,#rwLaterBtn){background:var(--pad-up)!important;border-color:var(--edge)!important;color:#fff!important}
 #rouletteModal #rwWindow #rwLaterLabel{color:#fff!important}
-#rouletteModal #rwSpinBtn{overflow:hidden;isolation:isolate}
-#rouletteModal #rwWindow.is-gold #rwSpinBtn:not(.no-spins){background:linear-gradient(112deg,#ffb52e,#ffe48b 55%,#ffc443);box-shadow:0 2px 18px #ee9d3550,inset 0 1px #fff3bf}
-#rouletteModal #rwWindow.is-gold #rwSpinBtn:not(.no-spins) :is(i,#rwSpinLabel){color:#371a0c!important;text-shadow:none}
+#rouletteModal #rwWindow :is(#rwSpinBtn,#rwLaterBtn){box-shadow:none!important;filter:none!important}
+#rouletteModal #rwWindow #rwSpinBtn{height:56px;animation-name:btnFlow}
 @media(max-height:710px) {
     #rouletteModal #rwWindow .rwp-emblem{--disc:74px;margin-bottom:5px!important}
     #rouletteModal #rwWindow .rwp-sub{margin-top:5px!important}
@@ -304,12 +303,6 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 
 #rouletteModal #rwWindow .rwp-sub{font-size:14px!important}
 #rouletteModal #rwWindow .rw-hint{font-weight:550!important}
-#rouletteModal #rwWindow #rwSpinBtn::after{
-    inset:0;width:100%;transform:none;
-    background:linear-gradient(111deg,transparent 36%,#ffffff59 50%,transparent 64%) 140% center/300% 100% no-repeat;
-    animation:turn-gloss 3.2s ease-in-out infinite;
-}
-@keyframes turn-gloss{0%,32%{background-position:140% center}78%,100%{background-position:-40% center}}
 @media(prefers-reduced-motion:reduce){#rouletteModal #rwWindow #rwSpinBtn,#rouletteModal #rwWindow #rwSpinBtn::after{animation:none}}
 #rouletteModal #rwWindow #rwSpinsPill b{transform:translateY(-.05em)}
 #rouletteModal #rwWindow .pr-tools>*{gap:7px;line-height:1.2}
@@ -320,69 +313,47 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 
 #rouletteModal #rwWindow.is-gold .rw-btns::before{opacity:0}
 #rouletteModal #rwWindow.is-gold.can-scroll .rw-btns::before{opacity:1}
-#rouletteModal #rwWindow.is-gold #wheelModes{background:linear-gradient(116deg,#ffedb9,#fff4d6);border-color:#fff8de;box-shadow:inset 0 0 0 1px #be702c27}
-#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=normal] span{color:#522938}
-#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=normal]::after{background-color:#873d13}
-#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=gold]{background:linear-gradient(116deg,#79331c,#964c14);box-shadow:inset 0 1px 1px #ffe3755f,0 2px 6px #9a5c2133}
-#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=gold] span{color:#ffe49a}
-#rouletteModal #rwWindow.is-gold #rwSpinBtn:not(.no-spins){background:linear-gradient(108deg,#ffb424,#ffe479 54%,#ffbd2b);box-shadow:0 2px 14px #a3541555,inset 0 1px #fff4bc;border-color:#fff5be}
-#rouletteModal #rwWindow.is-gold :is(#rwHistoryBtn,#closeRouletteBtn,#rwLaterBtn){background:linear-gradient(120deg,#ffdf92,#ffedb9)!important;color:#441c1a!important;border-color:#fff0bd!important}
-#rouletteModal #rwWindow.is-gold :is(#rwHistoryBtn,#closeRouletteBtn,#rwLaterBtn) i,
-#rouletteModal #rwWindow.is-gold #rwLaterLabel{color:#57230e!important}
+#rouletteModal #rwWindow.is-gold #wheelModes{box-shadow:inset 0 1px #fff8df}
+#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=normal] span{color:#773f93}
+#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=normal]::after{background-color:#773f93}
+#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=gold]{background:var(--plum);color:#fff2c4;box-shadow:inset 0 1px #ffefb677}
+#rouletteModal #rwWindow.is-gold :is(#rwHistoryBtn,#closeRouletteBtn,#rwLaterBtn),#rouletteModal #rwWindow.is-gold #rwLaterLabel{color:var(--gold-ink)!important}
 #rouletteModal #rwWindow.is-gold .rw-hint{font-weight:650!important}
-
-#rouletteModal #rwWindow.is-gold #rwSpinsPill{border-color:#f9cb72;box-shadow:inset 0 1px 5px #57250a26}
+#rouletteModal #rwWindow.is-gold #rwSpinsPill{color:var(--gold-ink);box-shadow:none}
 #rouletteModal #rwWindow #wheelModes button{letter-spacing:0;font-weight:850}
 #rouletteModal #rwWindow #wheelModes button span{font-weight:750}
 #rouletteModal #rwWindow #wheelModes button:after{right:9px;top:8px}
-#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=normal]{color:#522938}
-#rouletteModal #rwWindow.is-gold .rwp-sub{color:#341315!important}
-#rouletteModal #rwWindow.is-gold #rwSpinsPill i{color:#ffe084!important}
-#rouletteModal #rwWindow.is-gold #rwSpins{color:#ffea80!important}
+#rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=normal]{color:var(--gold-ink)}
+#rouletteModal #rwWindow.is-gold .rwp-sub{color:var(--gold-ink)!important}
 
-/* Только золото. Блики остаются в пределах шапки и не касаются названия. */
-.rw-halo{display:none}
-#rwWindow.is-gold .rw-halo{position:absolute;inset:0;display:block;pointer-events:none}
-#rwWindow.is-gold .rwp-spark{display:none!important}
-#rwWindow.is-gold .rwp-deco::before,#rwWindow.is-gold .rwp-deco::after{
-    content:"";position:absolute;inset:0;pointer-events:none;
+#rwWindow.is-gold .rwp-spark::before{background:#d89324;filter:none}
+#rouletteModal #rwWindow #rwReel{
+    --reel-base:#110521;
+    background:radial-gradient(ellipse 50% 126% at center,color-mix(in srgb,var(--reel-base) 89%,transparent) 6%,color-mix(in srgb,var(--reel-base) 95%,transparent) 58%,var(--reel-base) 100%),var(--reel-light,var(--reel-base))!important;
+    transition:background-color .42s ease-out
 }
-#rwWindow.is-gold .rwp-deco::before{
-    background:linear-gradient(112deg,transparent 11%,#fff5b751 24%,transparent 34%,#fffcdd2a 36%,transparent 39%,transparent 62%,#fff4af52 78%,transparent 92%);
-    mask-image:linear-gradient(90deg,transparent,#000 22% 78%,transparent); animation:rwSunbeam 6.8s ease-in-out infinite alternate;
-}
-#rwWindow.is-gold .rwp-deco::after{
-    background:radial-gradient(ellipse at 50% 50%,#ffd986,transparent 70%);
-    top:-25%;height:68%;opacity:.4
-}
-#rwWindow.is-gold .rw-halo i{position:absolute;display:block;top:var(--y);left:var(--x);width:var(--w);height:var(--w);
-    animation:rwDust 3.45s ease-in-out var(--delay) infinite;opacity:.7;filter:drop-shadow(0 0 2px #e2961ade) drop-shadow(0 0 4px #fff7cf)}
-#rwWindow.is-gold .rw-halo i::before{content:"";position:absolute;inset:0;background:#fffef0;clip-path:polygon(50% 0,64% 36%,100% 50%,64% 64%,50% 100%,36% 64%,0 50%,36% 36%)}
-.rw-halo i:nth-of-type(1){--x:-79%;--y:31%;--w:18px;--delay:-1s}
-.rw-halo i:nth-of-type(2){--x:164%;--y:43%;--w:19px;--delay:-2.7s}
-.rw-halo i:nth-of-type(3){--x:-42%;--y:66%;--w:12px;--delay:-.4s}
-.rw-halo i:nth-of-type(4){--x:137%;--y:74%;--w:12px;--delay:-1.9s}
-.rw-halo i:nth-of-type(5){--x:127%;--y:8%;--w:14px;--delay:-3s}
-.rw-halo i:nth-of-type(6){--x:-26%;--y:15%;--w:11px;--delay:-2s}
-@keyframes rwDust{0%,100%{opacity:.42;transform:translateY(3px) scale(.7) rotate(-8deg)}53%{opacity:1;transform:translateY(-3px) scale(1.12) rotate(10deg)}}
-@keyframes rwSunbeam{from{transform:translateX(-32%);opacity:.63}to{transform:translateX(32%);opacity:.93}}
-#rouletteModal #rwWindow.is-gold #rwReel{background:radial-gradient(ellipse at 50% 30%,#33182e,transparent 72%),#150918!important}
+#rouletteModal #rwWindow.is-gold #rwReel{--reel-base:#140e19}
+#rouletteModal #rwWindow.rw-is-spinning #rwReel{transition-duration:.62s}
 @media (prefers-reduced-motion:reduce){
-    #rwWindow .rw-halo *,#rwWindow .rw-halo::before,#rwWindow .rwp-deco::before,#rwWindow .rwp-emblem-glow,#rwWindow .rw-reel-ring,#rwWindow .rwp-title{animation:none!important}
+    #rwWindow .rwp-deco::before,#rwWindow .rwp-emblem-glow,#rwWindow .rw-reel-ring,#rwWindow .rwp-title{animation:none!important}
 }
 
-#rouletteModal #rwWindow.is-gold #rwSpinBtn.no-spins{background:linear-gradient(115deg,#552e22,#432026);border-color:#f6cb86}
+#rouletteModal #rwWindow.is-gold #rwSpinBtn.no-spins{background:linear-gradient(115deg,#57236b,#341443);border-color:#f6cb86}
 #rouletteModal #rwWindow.is-gold #rwSpinBtn.no-spins :is(i,#rwSpinLabel){color:#ffe8b2;opacity:1}
 #rouletteModal #rwWindow:not(.is-gold) #rwSpinBtn.no-spins{background:linear-gradient(105deg,#28143e,#210f36)!important}
 #rwReel .rw-card .rw-front::before{
-    opacity:0;transition:none;border-radius:inherit;
-    background:radial-gradient(ellipse 42% 16% at var(--spot,50%) 0%,var(--pin-glow),transparent 73%),
-      radial-gradient(ellipse 42% 16% at var(--spot,50%) 100%,var(--pin-glow),transparent 73%);
+    opacity:0;transition:opacity .2s ease-out;border-radius:inherit;
+    background:radial-gradient(ellipse 17% 3% at var(--spot,50%) 0%,#fff9,transparent),
+      radial-gradient(ellipse 17% 3% at var(--spot,50%) 100%,#fff9,transparent),
+      radial-gradient(ellipse 48% 21% at var(--spot,50%) 0%,var(--pin-glow),transparent 73%),
+      radial-gradient(ellipse 48% 21% at var(--spot,50%) 100%,var(--pin-glow),transparent 73%);
     box-shadow:inset 0 0 0 1.65px var(--pin-main),inset 0 0 8px color-mix(in srgb,var(--pin-main) 38%,transparent);
 }
 #rwReel .rw-card.rw-focus .rw-front::before{opacity:calc(var(--aim,0)*.91)}
 #rwReel .rw-card.rw-win .rw-front::before{opacity:.83}
 #rwReel .rw-card .rw-back-face::before{opacity:0}
+#rouletteModal #rwReel .rw-reel-ring{animation-duration:9s}
+@media(prefers-reduced-motion:reduce){#rwReel .rw-card .rw-front::before{transition:none}}
 #rwReel .rw-pointer{transition:none}
 #rwReel .rw-pointer svg{isolation:isolate}
 
@@ -390,16 +361,15 @@ background:linear-gradient(to bottom,#fffcdf,var(--glint) 32%,transparent);filte
 #rouletteModal #rwWindow:not(.is-gold) #rwLaterBtn i{color:#ffa32f!important}
 #rouletteModal #rwWindow:not(.is-gold) #wheelModes [data-wheel=normal][aria-pressed=true] span{color:#ffdc75}
 #rouletteModal #rwWindow.is-gold #wheelModes [data-wheel=gold] span{color:#ffe278}
-#rouletteModal #rwWindow.is-gold #rwSpinsPill i,#rouletteModal #rwWindow.is-gold #rwSpins{color:#ffdf77!important}
-#rouletteModal #rwWindow.is-gold .rwp-pin{border-top-color:#ffb720;filter:drop-shadow(0 1px 3px #8f4a19)}
+#rouletteModal #rwWindow.is-gold #rwSpinsPill i,#rouletteModal #rwWindow.is-gold #rwSpins{color:var(--turn)!important}
+#rouletteModal #rwWindow.is-gold .rwp-pin{border-top-color:#ffbf20;filter:drop-shadow(0 1px 0 #77360c) drop-shadow(0 0 1px #884310)}
 
 #rouletteModal #rwWindow #rwSpinBtn{
-    gap:8px;align-items:center;color:#fff;padding-block:11px
+    gap:7px;align-items:center;color:#fff;padding-block:11px;font-size:15px;letter-spacing:.015em
 }
 #rouletteModal #rwWindow #rwSpinLabel{margin:0!important;color:inherit!important}
 
-#rouletteModal #rwWindow #rwSpinBtn .rw-rocket{display:grid;place-items:center;width:16px;height:20px;flex-shrink:0;color:inherit;font-size:15px;line-height:1;transform:translateY(.65px)}
-#rouletteModal #rwWindow.is-gold #rwSpinBtn:not(.no-spins){color:#371a0c}
+#rouletteModal #rwWindow #rwSpinBtn .rw-spin-icon{display:grid;place-items:center;width:20px;height:20px;flex-shrink:0;color:inherit;font-size:15px;line-height:1;transform:translateY(.3px)}
 #rouletteModal #rwWindow #rwSpinBtn.no-spins{color:#e2cdef}
 #rouletteModal #rwWindow.is-gold #rwSpinBtn.no-spins{color:#ffe8b2}
 

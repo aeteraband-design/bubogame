@@ -4,7 +4,7 @@
 module.exports = function checkCalendar() {
     const check = (v, message) => { if (!v) throw Error(message); };
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !PG.xp && !coinsGet() && !pfAwards.record().days && FLIGHT_GOAL === 100,
+        !PG.xp && coinsGet()===5 && pfAwards.record().days===1 && FLIGHT_GOAL === 100,
         'Нужен новый профиль после пропуска урока');
     const day = todayKey(), past = new Date(Date.parse(todayKey()+'T00:00:00Z')-86400000).toISOString().slice(0,10), record = pfAwards.record;
     function preset(days, reserve=false, limit=false) {
@@ -41,10 +41,10 @@ module.exports = function checkCalendar() {
     check(FlightAttempts.start(), 'Старт');
     FlightRing.state();
     for (let days=0;days<56;days++) {
-        const weekly=days%7===6, welcome=days===1;
-        const coins=weekly?0:(days%7+1)*5;
-        play(days,coins,Number(weekly||welcome));
-        check(record().prizeCoins===coins && record().lastPrize===(weekly||welcome?'attempt':'coins'), 'Фактический приз за день '+(days+1));
+        const weekly=days%7===6||days%7===2;
+        const coins=[5,10,0,15,20,25,0][days%7];
+        play(days,coins,Number(weekly));
+        check(record().prizeCoins===coins && record().lastPrize===(weekly?'attempt':'coins'), 'Фактический приз за день '+(days+1));
     }
     function panel(){
         openProfile('awards');
@@ -56,14 +56,16 @@ module.exports = function checkCalendar() {
         check(result.tiles.length===7, 'Семь игровых дней');
         return result;
     }
-    play(1,10,1,true);
-    check(panel().tiles[1][1].includes('1 запасная попытка'), 'Стартовый подарок сверх монет');
-    play(1,110,0,2);
-    check(panel().tiles[1][0]==='+110' && panel().note.includes('Запас был полон'), 'Второй день с полным запасом');
-    play(1,110,0,false,true);
+    play(1,10,0,true);
+    check(panel().tiles[1][0]==='+10','Второй день только монеты');
+    play(2,0,1,true);
+    check(panel().tiles[2][1].includes('1 запасная попытка'),'Третий день без монет');
+    play(2,100,0,2);
+    check(panel().tiles[2][0]==='+100' && panel().note.includes('Запас был полон'), 'Третий день с полным запасом');
+    play(2,100,0,false,true);
     check(panel().note.includes('99 попыток'), 'Общий предел отдельно от резерва');
     preset(7);
-    check(panel().tiles[1][0]==='+10' && !panel().tiles[1][1].includes('попытка'), 'Стартовый бонус только в первой неделе');
+    check(panel().tiles[1][0]==='+10' && !panel().tiles[1][1].includes('попытка'), 'Во второй неделе те же 10 монет');
     play(6,0,1,1);
     check(panel().tiles[6][0]==='+1', 'После начисления запас полон, показана выданная попытка');
     play(13,100,0,2);
@@ -83,17 +85,17 @@ module.exports = function checkCalendar() {
     const missed=new Date(Date.parse(past+'T00:00:00Z')-86400000).toISOString().slice(0,10);
     BuboStorage.setItem(pfAwards.key,JSON.stringify({...record(),last:missed,day:missed}));
     const wallet=coinsGet();
-    check(record().days===0 && record().welcomeUsed && record().reserve===1,'Пропуск сбрасывает только серию');
+    check(record().days===0 && record().reserve===1,'Пропуск сбрасывает только серию');
     pfAwards.update('skySign');
     check(record().days===1 && coinsGet()===wallet+5 && attempts===3,'Снова первый день');
     BuboStorage.setItem(pfAwards.key,JSON.stringify({...record(),last:past,day:past}));
     pfAwards.update('skySign');
-    check(record().days===2 && coinsGet()===wallet+15 && attempts===3,'Стартовая попытка не повторяется');
+    check(record().days===2 && coinsGet()===wallet+15 && attempts===3,'Снова второй день без попытки');
     preset(1);
     FlightRing.state().practice = true;
     collectFlightQuestion();
     collectFlightQuestion();
     pfAwards.update('skySign');
     check(record().days === 1 && attempts === 2, 'Тренировка не даёт день или подарок');
-    return 'Календарь, повторы, пропуск, 2-й день, восемь недель, резерв, лимит и тренировка OK';
+    return 'Календарь, повторы, пропуск, 3-й и 7-й дни, восемь недель, резерв, лимит и тренировка OK';
 };

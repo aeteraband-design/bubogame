@@ -4,7 +4,7 @@ module.exports = function checkReserve() {
     const seats = FlightAttempts;
     function check(ok, label) { if (!ok) throw Error(label); }
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !PG.xp && !coinsGet() && !pfAwards.record().days && !seats.occupied().length &&
+        !PG.xp && coinsGet()===5 && pfAwards.record().days===1 && !seats.occupied().length &&
         MAX_ATTEMPTS === 2 && FLIGHT_GOAL === 100, 'Нужен новый профиль после пропуска урока');
     function balance(total, free, gift, paid = 0) {
         const actual = [attempts, seats.free(), savedGiftAttempt(), paidAttempts];
@@ -55,11 +55,25 @@ module.exports = function checkReserve() {
     if (oldStock === null) BuboStorage.removeItem('bubo_shop_stock');
     else BuboStorage.setItem('bubo_shop_stock', oldStock);
     giftDay(1, true, 3, 1);
-    giftDay(9, 2, 4, 0);
+    giftDay(4, 2, 4, 0);
+    giftDay(5, 2, 4, 1);
+    giftDay(9, 3, 5, 0);
     giftDay(10, 2, 99, 0);
     giftDay(10, 2, 98, 1);
-    giftDay(10, 3, 5, 0);
-    giftDay(10, 2, 4, 1);
+    giftDay(10, 3, 5, 1);
+    balance(6, 6, 4);
+    check(StorageManager.saveLocal() && StorageManager.loadLocal(), 'Запись четырёх попыток');
+    balance(6, 6, 4);
+    tomorrow();
+    balance(6, 6, 4);
+    giftDay(10, 4, 6, 0);
+    giftDay(15, 4, 6, 0);
+    giftDay(10, 3, 5, 1);
+    rwGrant('a1', RL_PRIZES.a1);
+    balance(7, 7, 4);
+    tomorrow();
+    balance(6, 6, 4);
+    giftDay(5, 2, 4, 1);
 
     // Если есть место, рулетка пополняет резерв. Сверх него попытка действует до полуночи.
     preset(2);

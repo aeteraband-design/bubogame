@@ -30,6 +30,7 @@
         old.remove();
         container.inert = false;
         rulesPanel.inert = false;
+        pfAwards.menuReady();
         setLoading(opener, false);
         if (!toFlight && old.classList.contains('ready')) AudioFX.setMode('menu', { fade: true });
         if (!document.hidden) AudioFX.onVisible();

@@ -3,7 +3,7 @@ const tutorialSession = window.frameElement?.buboTutorial || null;
 // Прежний флаг означает одну попытку. Текущий уровень ограничивает только новую выдачу.
 function giftReserveCount(value) {
     if (typeof value === 'boolean') return Number(value);
-    return Number.isSafeInteger(value) && value >= 0 && value <= 3 ? value : null;
+    return Number.isSafeInteger(value) && value >= 0 && value <= 4 ? value : null;
 }
 const BuboStorage = (() => {
     if (tutorialSession) {
