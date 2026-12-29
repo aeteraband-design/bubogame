@@ -474,6 +474,11 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
             // При выходе из дрёмы разгоняется полёт, а собранный значок исчезает сразу в обычном темпе.
             it.shrinkStep = (it.shrinkStep || 0) + routeEffects.pickupTime;
             
+            // Пузырёк уже летит к кольцу. Срок очистки сохраняем для перехода в небо.
+            if(it.ringFlight){
+                if(it.shrinkStep>=7)items.splice(i,1);
+                continue;
+            }
             if (it.shrinkStep <= 2) {
                 it.scale = 1.0 + it.shrinkStep * 0.07;
             } else {
@@ -609,7 +614,10 @@ function updateFlightItems(currentSpeed,activeSqueeze) {
                 const before=collected.question,peak=Math.max(before,collected.points?.peak||0);
                 collectFlightQuestion();
                 if(tutorialSession)it.pendingFX={target:'question',text:'+1 вопрос',color:CATEGORIES.question.color,icon:CATEGORIES.question.faClass};
-                else if(collected.question>before)FlightRing.launch(collectX,collectY,peak);
+                else if(collected.question>before&&FlightRing.launch(collectX,collectY,peak,it)){
+                    it.ringFlight=true;
+                    it.scale=0;
+                }
                 if (checkVictoryCondition()) return;
             } else if (it.type === 'stamina') {
                 AudioFX.playCollect(true);

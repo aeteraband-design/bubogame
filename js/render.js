@@ -295,7 +295,7 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     if (!detailedStorm) items.forEach(encounters.drawPickup);   // в дождь значки рисуются позже, поверх серой «пелены»
     }
 
-    if(owlInPlay && !preview) encounters.draw();
+    if(owlInPlay && !preview) {encounters.draw();FlightRing.behindOwl(ctx)}
     drawParticleList(particles);
     if (owlInPlay && !preview && route.current===2 && !tutorialSession) NorthShots.overlay(ctx);
 

@@ -4,22 +4,35 @@ const FlightRing=(()=>{
     let display=0,painted=-1,last=null,el,trail,rock,paintedLabel;
     // Состояние начисления сохраняется сразу. Счётчик и дуга ждут прилёта
     // значка. Время берём из шага игры, чтобы остановиться вместе с паузой.
-    const marks=[];
-    function launch(x,y,previousPeak){
+    const marks=[],travelSteps=38;
+    function launch(x,y,previousPeak,item){
         if(tutorialSession||goalMotion.matches||window.__quiet019||!gameActive)return;
         const icon=document.getElementById('flightTopicIcon');
         const rect=icon.getBoundingClientRect(),host=container.getBoundingClientRect();
         if(!rect.width)return;
-        const node=document.createElement('i');
-        node.className='route-pickup '+icon.className;
+        // Оболочка остаётся в мире, в кольцо летит только светящаяся пиктограмма.
+        const node=document.createElement('canvas'),g=node.getContext('2d');
+        if(!g)return false;
+        node.className='route-pickup';
+        node.style.filter='drop-shadow(0 1px 2px #10072cd9)';
         node.setAttribute('aria-hidden','true');
-        node.style.color=CATEGORIES.question.color;
-        const z=viewScale*WORLD_K;
+        const z=viewScale*WORLD_K, k=z*camZoom*1.05, size=62*k;
+        const color=CATEGORIES.question.color;
+        node.width=node.height=Math.ceil(size*renderScale);
+        node.style.width=node.style.height=size+'px';
+        const scale=node.width/62;
+        g.setTransform(scale,0,0,scale,node.width/2,node.height/2);
+        g.fillStyle=color;
+        g.shadowColor=color;g.shadowBlur=6*scale;
+        paintTopicGlyph(g,CATEGORIES.question);
         const a=((x-width/2)*camZoom+width/2)*z,b=((y-height/2)*camZoom+height/2)*z;
         const dx=rect.left+rect.width/2-host.left-a,dy=rect.top+rect.height/2-host.top-b;
-        node.style.left=a+'px';node.style.top=b+'px';
+        node.style.left=(a-size/2)+'px';node.style.top=(b-size/2)+'px';
+        node.style.opacity='0';
         container.append(node);
-        marks.push({node,dx,dy,f:collected,previousPeak,t:0});
+        marks.push({node,dx,dy,f:collected,previousPeak,t:0,a,b,size,k,color,
+            radius:item?.radius||24,arc:Math.min(32*k,Math.hypot(dx,dy)*.22),x:0,y:0,scale:1});
+        return true;
     }
     function pulse(){
         if(goalMotion.matches||window.__quiet019||!gameActive||tutorialSession)return;
@@ -47,17 +60,83 @@ const FlightRing=(()=>{
         for(const m of marks)m.node.remove();
         marks.length=0;updateCollectionHUD();
     }
+    const smooth=t=>t*t*(3-2*t);
+    // Каждый участок ободка стягивается в одну искру. Время общее с полётом
+    // значка, поэтому пауза останавливает и разлёт. Случайные числа не нужны.
+    function openRim(g,m){
+        const age=m.t,low=gfxQuality==='low',n=low?4:6;
+        const sector=2*Math.PI/n;
+        g.save();
+        g.scale(m.k,m.k);
+        if(age<7){
+            g.save();
+            g.globalAlpha*=1-smooth(age/7);
+            const r=m.radius*(1+.09*smooth(age/7));
+            tokenPaint(g,r,m.color);
+            g.beginPath();g.arc(0,0,r,0,Math.PI*2);g.fill();
+            g.restore();
+        }
+        g.fillStyle=g.strokeStyle=m.color;
+        g.lineCap='round';
+        for(let i=0;i<n;i++){
+            const t=Math.max(0,age-(i%3)*.65);
+            const close=smooth(Math.min(1,t/9)),angle=.46+i*sector+.16*close;
+            const r=m.radius+5*close;
+            if(close<1){
+                const half=sector*(1-close)/2;
+                g.save();g.globalAlpha*=1-.56*close;
+                g.lineWidth=2-close;
+                g.beginPath();g.arc(0,0,r,angle-half,angle+half);g.stroke();
+                g.restore();
+            }
+            if(t<=3)continue;
+            const u=Math.min(1,(t-3)/(17+i%3*2));
+            if(u>=1)continue;
+            const flight=Math.max(0,(t-7)/(13+i%3*2));
+            const out=1-(1-flight)*(1-flight),d=r+(17+i*5%14)*out;
+            const fade=smooth(Math.max(0,(u-.32)/.68));
+            const size=(i%2?4:5.7)*smooth(Math.min(1,(t-3)/5))*(1-.65*fade);
+            g.save();
+            g.translate(d*Math.cos(angle),d*Math.sin(angle)+7*u*u);
+            g.globalAlpha*=1-fade;
+            if(!low){
+                g.save();g.globalAlpha*=.46;
+                g.drawImage(tokenHalo(m.color),-size*2,-size*2,size*4,size*4);
+                g.restore();
+            }
+            g.rotate((i%2?1:-1)*(.18+.64*out));
+            g.scale(size,size);
+            g.fill(hitStar);
+            g.restore();
+        }
+        g.restore();
+    }
+    function behindOwl(g){
+        for(const m of marks){
+            const z=viewScale*WORLD_K,inv=1/(z*camZoom);
+            g.save();
+            g.translate(width/2+(m.a/z-width/2)/camZoom,height/2+(m.b/z-height/2)/camZoom);
+            g.scale(inv,inv);
+            if(m.t<26)openRim(g,m);
+            if(m.t<7){
+                const w=m.size*m.scale;
+                g.drawImage(m.node,m.x-w/2,m.y-w/2,w,w);
+            }
+            g.restore();
+        }
+    }
     function land(dt){
         if(!marks.length)return;
         if(marks[0].f!==collected||goalMotion.matches||window.__quiet019){clear();return}
         for(let i=marks.length-1;i>=0;i--){
-            const m=marks[i],t=Math.min(1,clamp((m.t+=dt)/29));
-            // Сначала небольшой отскок вперёд и вверх, затем дуга в центр кольца.
-            const v=Math.max(0,(t-.2)/.8),u=v*v*(3-2*v);
-            const arc=Math.sin(Math.PI*t),kick=6.75*t*(1-t)*(1-t);
-            const x=m.dx*u+32*kick+15*arc, y=m.dy*u-18*kick;
-            m.node.style.transform='translate('+x+'px,'+y+'px) rotate('+(-17*arc)+'deg) scale('+(1+.13*arc-.18*t)+')';
-            m.node.style.opacity=String(Math.min(1,t*9));
+            const m=marks[i],t=Math.min(1,(m.t+=dt)/travelSteps);
+            const u=smooth(Math.max(0,(t-.12)/.88)),bow=6.75*t*(1-t)*(1-t);
+            m.x=m.dx*u+m.arc*bow;
+            m.y=m.dy*u-m.arc*.45*bow;
+            m.scale=1+.06*bow-.31*u;
+            if(m.t<7)continue;
+            m.node.style.transform='translate('+m.x+'px,'+m.y+'px) scale('+m.scale+')';
+            m.node.style.opacity=String(1-smooth(Math.max(0,(t-.85)/.15)));
             if(t<1)continue;
             m.node.remove();marks.splice(i,1);updateCollectionHUD();
             pulse();
@@ -151,7 +230,7 @@ const FlightRing=(()=>{
         else ring.setAttribute('aria-valuenow',String(end?100:Math.floor(target)));
     }
     goalMotion.addEventListener('change',clear);
-    return {config,state,practice,add,pickup,tick,paint,launch,clear,shown,pulse};
+    return {config,state,practice,add,pickup,tick,paint,launch,behindOwl,clear,shown,pulse};
 })();
 
 // Случайные события игры не зависят от частоты рисования частиц и облаков.

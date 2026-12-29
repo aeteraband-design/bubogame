@@ -32,7 +32,7 @@ module.exports=async function checkTopicPulse(page){
             centered();
             holdFlight(false);
             FlightRing.launch(owl.x,owl.y,collected.points.peak);
-            FlightRing.tick(28);
+            FlightRing.tick(37);
             check(!ring.getAnimations().length,'Кольцо вспыхнуло раньше прилёта');
             check(!icon.getAnimations().length,'Ранний поворот');
             FlightRing.tick(1);
