@@ -1151,9 +1151,9 @@ function rarePipeStep(pipe,prev,vb) {
         route.current===2&&(NorthShots.incoming||visitorArt.windingUp)||
         route.current===3&&forestLife.incoming||route.current===4&&routeFauna.incoming)return;
     const roll=FlightDice.next(seed^0x59d32af1);
-    if(roll%100>=34)return;
+    if(roll%100>=36)return;
     const from=prev.top+(prev.gap-pipe.gap)/2,span=vb.max-vb.min;
-    const step=Math.min(134+((roll>>>10)%17),Math.round(span*(.82+.01*((roll>>>18)%9))));
+    const step=Math.min(138+((roll>>>10)%17),Math.round(span*(.84+.01*((roll>>>18)%9))));
     if(step<72||step<Math.abs(pipe.top-from)+10)return;
     let dir=roll&1?1:-1;
     if(from+dir*step<vb.min||from+dir*step>vb.max)dir=-dir;

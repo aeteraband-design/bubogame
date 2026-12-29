@@ -2,6 +2,8 @@
 // await page.evaluate(require('./tests/check-cloud-passage.cjs'), 1)
 // Для проверки шага кадра передать, например, 0.5 или 2. Снижение движения задаёт браузер.
 module.exports = async function checkCloudPassage(step=1) {
+    const shield=typeof step==='object'?step.shield:null;
+    if(typeof step==='object')step=step.step||1;
     const check = (v, why) => { if (!v) throw Error(why); };
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
         !FlightAttempts.occupied().length && !PG.xp, 'Нужен новый профиль');
@@ -35,6 +37,10 @@ module.exports = async function checkCloudPassage(step=1) {
             return original.fill.apply(this, arguments);
         };
         for (const leg of [1,2,3]) {
+            if(shield){
+                shieldTime=240;
+                badShieldTime=shield==='red'?shieldTime:0;
+            }
             sheet = null;
             row = {leg,step,reduced,sounds:[],opacity:1,attached:0,spray:0,returnClouds:0};
             rows.push(row);
@@ -59,11 +65,12 @@ module.exports = async function checkCloudPassage(step=1) {
             drops=0;
             draw();
             check(!drops && !k.elapsed && !k.total, 'Сбор или капли до касания');
-            check(row.sounds.filter(x=>x==='shake').length===1, 'Нарушена синхронизация отряхивания');
+            check(row.sounds.filter(x=>x==='shake').length===(shield?0:1), 'Нарушена синхронизация отряхивания');
             if (reduced) check(!row.attached && !row.spray && !sheet,'Эффекты при снижении движения');
             else {
                 check(row.opacity>.6 && row.opacity<.85, 'Сова скрыта облаком или облако исчезло');
-                check(row.attached===5 && row.spray>5, 'Капли не осели на сове или не разлетелись');
+                if(shield)check(!row.attached&&!row.spray&&shieldTime===240,'Щит пропустил капли или потерял время');
+                else check(row.attached===5 && row.spray>5, 'Капли не осели на сове или не разлетелись');
             }
             check(SkyFlight.tap() && k.phase==='fly', 'Нет полёта после касания');
             // В обычном небе после одного вопроса нет обязательного разбора в 0:00.

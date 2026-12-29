@@ -322,7 +322,7 @@ const SkyArt=(()=>{
         g.restore();
     }
     function drops(g,k,t,zoom){
-        if(goalMotion.matches||t<2.39||t>3.885)return;
+        if(shieldTime>0||goalMotion.matches||t<2.39||t>3.885)return;
         let origins=sprayByAscent.get(k);
         if(!origins)sprayByAscent.set(k,origins=[]);
         const rot=owl.rotation+(owl.lean||0),sc=zoom*owlBodyScale(SHZ);

@@ -377,7 +377,8 @@ const SkyFlight=(()=>{
     }
     function pose(k,b){
         const t=k.t+1.12,close=smooth(1.12,1.48,t),rise=smooth(1.46,2.68,t);
-        const sway=Math.sin((t-2.84)*53),shake=Math.exp(-(((t-3.1)/.2)**2));
+        const dry=shieldTime>0;
+        const sway=Math.sin((t-2.84)*53),shake=dry?0:Math.exp(-(((t-3.1)/.2)**2));
         const scale=Math.min(1.25,height/844),settle=smooth(3.21,3.55,t);
         const lift=smooth(1.14,1.97,t),dive=smooth(1.96,2.49,t),hop=smooth(2.44,2.84,t);
         owl.x=lerp(k.initX*width,width*.5,smooth(1.12,2.89,t))+(sway*shake*4.2+Math.sin(t*3)*4*smooth(2.6,3.6,t))*scale;
@@ -391,10 +392,10 @@ const SkyFlight=(()=>{
         const bob=138*dive-94*hop+72*smooth(2.8,3.32,t)+Math.sin(5*t)*6*settle;
         owl.y=Math.min(b.gateY-4,lerp(y0+inertia,crest,lift)+bob*scale+(b.restY-116*scale-crest)*dive);
         if(k.phase==='up'&&u<.65)cityOffset+=2.32*dtMult*(1-smooth(.02,.65,u));
-        if(!k.rustled&&u>=1.74){k.rustled=true;SkyArt.sound('shake')}
+        if(!k.rustled&&u>=1.74){k.rustled=true;if(!dry)SkyArt.sound('shake')}
         const tilt=smooth(1.25,1.66,t)*(1-smooth(2.04,2.71,t));
         owl.rotation=lerp(k.initTilt,-.66*tilt+.24*shake*sway+.045*Math.sin(t*5),close);
-        owl.wing=lerp(k.initWing,.5+.5*Math.sin(t*14.8+rise*9.4+3.1*smooth(2.71,3.34,t)),close);
+        owl.wing=lerp(k.initWing,.5+.5*Math.sin(t*14.8+rise*9.4+(dry?0:3.1*smooth(2.71,3.34,t))),close);
         owl.vy=0;
         if(k.leg===3&&k.phase==='up'&&t>=3.83&&!k.introduced){
             k.introduced=true;

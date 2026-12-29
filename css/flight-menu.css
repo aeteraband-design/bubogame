@@ -1,3 +1,4 @@
+#startScreen.menu-arriving{overflow-y:hidden;scrollbar-width:none}
 html:not(.needs-tutorial) #startScreen .flight-actions{display:grid;grid-template-columns:56px minmax(0,1fr) 56px;gap:8px;align-items:center}
 html:not(.needs-tutorial) #startScreen .flight-actions>div{display:contents}
 html:not(.needs-tutorial) #startScreen .flight-actions #startBtn{grid-column:2;grid-row:1;margin:0;height:56px;padding:0 6px;gap:5px;container-type:inline-size}

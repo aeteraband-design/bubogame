@@ -170,22 +170,47 @@ const topicSlider=(()=>{
     const observer=new MutationObserver(idle);
     observer.observe(menu,{attributes:true,attributeFilter:['inert','class']});
     // Первый выезд считаем от видимого меню, в том числе после обучения.
-    // Двигаем только дорожку внутри окна, не затрагивая выбор карты и кнопки.
+    // Один выезд за загрузку. Отдельная координата translate сохраняет
+    // раскладку, подсветку и нажатие кнопок. Логотипом управляет boot.js.
+    let entered=false;
+    function enterMenu(){
+        if(entered)return;
+        entered=true;
+        if(reduce.matches)return;
+        // Выезжающие кнопки не должны создавать временную полосу прокрутки.
+        const fits=menu.scrollHeight<=menu.clientHeight;
+        if(fits)menu.classList.add('menu-arriving');
+        const slide=(el,y,delay,duration)=>{
+            if(!el)return;
+            const motion=el.animate([{translate:'0 '+y+'px',opacity:0},{translate:'0 0',opacity:1}],
+                {id:'menu-arrive',duration,delay,fill:'backwards',easing:'cubic-bezier(.2,.72,.24,1)'});
+            if(fits&&el.id==='openRulesBtn')
+                motion.onfinish=motion.oncancel=()=>menu.classList.remove('menu-arriving');
+        };
+        for(const el of menu.querySelectorAll('#profPlate,#menuCoins,#openShopBtn,#openDailyBtn,#openRouletteBtn,#openAdminBtn'))
+            slide(el,-68,0,490);
+        slide(menu.querySelector('#cityButton')?.parentElement,86,90,560);
+        for(const [id,delay] of [['startBtn',425],['openSettingsBtn',510],['openRulesBtn',595],
+            ['menuTutorialBtn',425],['skipLesson',510]])
+            slide(document.getElementById(id),72,delay,430);
+    }
     function reveal(){
-        if(document.hidden||document.documentElement.matches('.booting,.needs-tutorial')||
+        if(document.hidden||document.documentElement.matches('.booting')||
             !menu.classList.contains('has-prof')||menu.matches('.hidden,.menu-under-pop,[inert]')||
-            document.querySelector('dialog[open]')||!area.childElementCount)return;
+            document.querySelector('dialog[open]'))return;
+        enterMenu();
+        if(document.documentElement.classList.contains('needs-tutorial')||!area.childElementCount)return;
         firstMenu.disconnect();
         document.removeEventListener('visibilitychange',reveal);
         document.removeEventListener('close',reveal,true);
         scheduleHint();
-        const list=pages(),distance=list.length-1;
+        const list=pages(),distance=Math.min(2,list.length-1);
         if(reduce.matches||!distance)return;
         // Прокручиваем только копии. Выбранная тема и страница остаются на месте.
         showNeighbors(list,route.slider,distance);
         entry=track.animate([{transform:translate(-distance)},{transform:translate(0)}],
-            {id:'topic-entry',duration:440+distance*55,easing:'cubic-bezier(.27,.12,.17,1)'});
-        entry.onfinish=stopEntry;
+            {id:'topic-entry',delay:510,duration:785,fill:'backwards',easing:'cubic-bezier(.36,.03,.19,1)'});
+        entry.onfinish=()=>{stopEntry();scheduleHint()};
     }
     const firstMenu=new MutationObserver(reveal);
     firstMenu.observe(document.documentElement,{attributes:true,attributeFilter:['class']});

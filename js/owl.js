@@ -51,6 +51,20 @@ function owlSandLean(){
 function owlBodyScale(shz) {
     return 1.29 * (1 + 0.16 * easeFactor(currentOvereatFactor)) * (shz ? (1 - 0.2 * shz.depthBack + 0.06 * shz.depthFront) : 1);
 }
+// Два провала яркости и плавное выключение. Фаза зависит от остатка
+// времени щита, поэтому при паузе или восстановлении не перескакивает.
+function shieldOpacity(left,still){
+    if(left>=120)return 1;
+    if(left<=0)return 0;
+    const tail=Math.min(1,left/19);
+    const fade=tail*tail*(3-2*tail);
+    if(still)return fade;
+    const pulse=(center,width)=>{
+        const x=(left-center)/width;
+        return Math.abs(x)<1 ? .5+.5*Math.cos(Math.PI*x):0;
+    };
+    return fade*(1-.39*pulse(88,22)-.54*pulse(43,17)-.14*(1-left/120));
+}
 function owlShieldRadius() {
     return 2.5 + 25 * (1 - .9 * Math.max(0, shieldAppearAnim) / 12);
 }
@@ -400,12 +414,7 @@ const owl = {
             // Логотип и примерка рисуют ту же сову, пока полёт стоит на паузе.
             const redShield = typeof badShieldTime === 'number' && badShieldTime > 0 && !tutorialSession &&
                 !isFlightPaused && (gameActive || (waitingFirstTap && document.getElementById('startScreen')?.classList.contains('hidden')));
-            let auraAlpha = 1.0;
-            if (shieldVisual <= 120) {
-                const fadeRatio = shieldVisual / 120;
-                const blinkWave = 0.28 + 0.72 * Math.pow((Math.sin(frame * 0.26) + 1) / 2, 1.4);
-                auraAlpha = Math.max(0.06, fadeRatio * blinkWave);
-            }
+            const auraAlpha=shieldOpacity(shieldVisual,typeof goalMotion!=='undefined'&&goalMotion.matches);
 
             ctx.save();
             ctx.translate(OWL_CX, OWL_CY); // щит по визуальному центру совы
