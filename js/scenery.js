@@ -1796,6 +1796,8 @@ function menuLogoBox() {   // центр и высота логотипа в м�
     MENU_PIPE.lh = a.height / c.height * height;
     // Ограничиваем проём с двух сторон одинаково. На коротком экране
     // шляпки труб и кромки льдин должны оставаться над кнопкой тарифов.
+    // При выезде панелей их временный translate не должен менять размер проёма.
+    if (window.__logoDrop && MENU_PIPE.viewport === height && MENU_PIPE.maxGap != null) return;
     const top = document.getElementById('profPlate')?.getBoundingClientRect();
     const bottom = document.getElementById('accessBtn')?.getBoundingClientRect();
     const center = a.top + a.height / 2;
@@ -1837,20 +1839,21 @@ function drawMenuPipes() {
         MENU_PIPE.viewport = height;
     }
     if (!MENU_PIPE.lh) return;
-    const LD = window.__logoDrop;
-    if (LD && !window.__booting) {   // логотип опускается в конце перехода: проём труб едет от совы к логотипу синхронно с ним
-        menuLogoBox();
-        const cv = document.getElementById('gameCanvas'), ch = cv ? cv.getBoundingClientRect().height : 0;
-        const fin = MENU_PIPE.lc - (ch ? LD.off * (LD.zf || 1) / ch * height : 0);   // где логотип окажется в конце
-        if (LD.from == null) LD.from = MENU_PIPE.cy != null ? MENU_PIPE.cy : fin;
-        MENU_PIPE.cy = LD.from + (fin - LD.from) * (LD.kp || 0);
-    } else {
-        const tgt = window.__booting ? menuOwlCenter() : MENU_PIPE.lc;   // на загрузке — по сове, в меню — точно по логотипу
-        MENU_PIPE.cy = tgt;
-    }
-    const ia = MENU_PIPE.t0 ? Math.min(1, (performance.now() - MENU_PIPE.t0) / 380) : 1, off = (1 - (1 - Math.pow(1 - ia, 3))) * height * 0.6;   // выезд труб
+    // До полного вылета совы обе трубы держат её высоту.
+    const transition = window.__logoDrop;
+    if (window.__booting) {
+        MENU_PIPE.cy = menuOwlCenter();
+    } else if (transition) {
+        if (transition.from == null) transition.from = MENU_PIPE.cy ?? MENU_PIPE.lc;
+        const t = Math.min(1, (performance.now() - transition.t0) / transition.liftMs);
+        // Длинное торможение без резкой остановки у логотипа.
+        const remaining = (1 - t) ** 3 * (1 + 3 * t);
+        MENU_PIPE.cy = MENU_PIPE.lc + (transition.from - MENU_PIPE.lc) * remaining;
+    } else MENU_PIPE.cy = MENU_PIPE.lc;
+    const ia = MENU_PIPE.t0 ? Math.min(1, (performance.now() - MENU_PIPE.t0) / 380) : 1;
+    const off = (1 - ia) ** 3 * height * 0.6;
     const v = MENU_PIPE.speed * dtMult * (window.__bgSpeed || 1);
-    if (!window.__booting && typeof menuFxTick === 'function') menuFxTick(MENU_PIPE.speed * (window.__bgSpeed || 1));   // редкие эффекты меню: фейерверк, вода, огонь
+    if (!window.__booting && typeof menuFxTick === 'function') menuFxTick(MENU_PIPE.speed * (window.__bgSpeed || 1));
     menuPipes.forEach((p) => { p.x -= v; });
     menuPipes = menuPipes.filter((p) => p.x + p.width > -20);
     if (!menuPipes.length) { for (let x = width * 0.12; x < width + MENU_PIPE.step; x += MENU_PIPE.step) menuPipes.push(menuPipeMake(x)); }

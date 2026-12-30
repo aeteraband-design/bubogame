@@ -206,7 +206,7 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
     const dsEl = drawScene.__el || (drawScene.__el = { s: document.getElementById('startScreen'), g: document.getElementById('gameOverModal') });
     const isStartMenuOpen = !dsEl.s.classList.contains('hidden');
     const isGameOverOpen = !dsEl.g.classList.contains('hidden');
-    if (isStartMenuOpen && !drawScene.__wasMenu && !window.__booting) {   // вернулись из игры в меню — сразу готовый вид, как после загрузки: без доводки камеры, скорости фона и труб
+    if (isStartMenuOpen && !drawScene.__wasMenu && !window.__booting && !window.__logoDrop) {   // вернулись из игры в меню — сразу готовый вид, как после загрузки: без доводки камеры, скорости фона и труб
         camZoom = 1; window.__bgSpeed = 1;
         if (typeof MENU_PIPE !== 'undefined') { MENU_PIPE.cy = null; MENU_PIPE.t = 0; MENU_PIPE.t0 = 0; }
     }
@@ -758,7 +758,9 @@ function gameLoop(timestamp) {
     }
     // Не привязываем расход энергии к максимальной герцовке телефона.
     // Движение и таймеры по-прежнему используют весь интервал между кадрами.
-    const minStep=menu || window.__bootIdle ? 29 : touchDisplay || window.__booting ? 14.5 : 0;
+    // Сохраняем частоту заставки до завершения подъёма труб.
+    const minStep = menu && window.__logoDrop ? 14.5 :
+        menu || window.__bootIdle ? 29 : touchDisplay || window.__booting ? 14.5 : 0;
     if (lastTime && !covered && !backdropHeld && !canvas.__resized &&
         !tutorialSession && timestamp-lastTime<minStep) {
         requestAnimationFrame(gameLoop);
