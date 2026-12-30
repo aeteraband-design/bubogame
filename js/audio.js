@@ -1128,14 +1128,19 @@ const AudioFX = {
         for(const os of this.singers)os.stop();
         this.singers.clear();
     },
+    _soundingStep(now) {
+        // Планировщик уже ушёл вперёд. Берём шаг, слышимый сейчас.
+        for (let i=this.flightNotes.length-1;i>=0;i--) {
+            const n=this.flightNotes[i];
+            if(n.start<=now && now<n.start+n.duration)return n;
+        }
+        return null;
+    },
     flightBeat() {
         if (this.mode !== 'game' || this.isMusicMuted || !this.musicVolume || this.ctx?.state !== 'running') return null;
         const now = this.ctx.currentTime;
-        for (let i = this.flightNotes.length - 1; i >= 0; i--) {
-            const {start, duration, step} = this.flightNotes[i];
-            if (start <= now && now < start + duration) return (step + (now - start) / duration) / 4;
-        }
-        return null;
+        const n=this._soundingStep(now);
+        return n ? (n.step+(now-n.start)/n.duration)/4 : null;
     },
 
     startMusicLoop() {
@@ -1169,7 +1174,7 @@ const AudioFX = {
                             d /= this.updateSpeedFactor();
                         }
                         if (this.mode === 'game' && !this.isMusicMuted) {
-                            this.flightNotes.push({start:this.nextNoteTime, duration:d, step:this.step - 1});
+                            this.flightNotes.push({start:this.nextNoteTime, duration:d, step:this.step - 1, pitch:this._flightPitch});
                             if (this.flightNotes.length > 10) this.flightNotes.shift();
                         }
                         this.nextNoteTime += d;
@@ -1642,6 +1647,7 @@ const AudioFX = {
             const s16 = this.step % 16;
             // Фраза — 4 такта (Dm – B♭ – F – C), как в меню; на Хард+ — 8 тактов: вторая половина тёмная, с «нотками опасности».
             const bar = Math.floor(this.step / 8), i8 = this.step % 8, c4 = bar % 4, pass = Math.floor(bar / 4) % 2;
+            if(this.mode==='game')this._flightPitch=pitchMultiplier;
             const phrase=routeScore.phrase(this.step), harmony=phrase?.chord||this.menuChords[c4];
             let arpArr = phrase?.lead||this._cityBar(this.step), bassArr = phrase?.bass||this.gameBass4[c4], aMul = 1, lead = false, dark = false, warn = false;
             if (lvl === 5) {
@@ -2608,9 +2614,26 @@ const AudioFX = {
     // Каждый тур повторяет начало той же фразы и добавляет один звук.
     // Моно-сэмплы строятся по одному при старте ракеты, без загрузки файлов.
     _saluteNotes:[],
+    _saluteHz(index){
+        return 440*2**(([66,73,71,68,70,75,78][index]-69)/12);
+    },
+    _saluteRate(index,now){
+        const n=this.mode==='game' && this._soundingStep(now);
+        const step=n ? n.step : 0;
+        const chord=routeScore.phrase(step)?.chord || this.menuChords[Math.floor(step/8)%4];
+        // Сохраняем рисунок фразы, выбирая ближайший звук аккорда в любой октаве.
+        const hz=this._saluteHz(index);
+        let shift=Infinity;
+        for(const tone of chord){
+            const oct=Math.log2(tone/hz);
+            const delta=oct-Math.round(oct);
+            if(Math.abs(delta)<Math.abs(shift))shift=delta;
+        }
+        return 2**shift*(n?.pitch || 1);
+    },
     _saluteNote(index){
         if(this._saluteNotes[index])return this._saluteNotes[index];
-        const hz=440*2**(([66,73,71,68,70,75,78][index]-69)/12);
+        const hz=this._saluteHz(index);
         const rate=24000,n=rate*1.5,buffer=this.ctx.createBuffer(1,n,rate),data=buffer.getChannelData(0);
         const length=index===6?1.28:1;
         for(const [ratio,level,decay,attack] of [[1,1,.215,.008],[2.004,.27,.12,.005],
@@ -2639,7 +2662,7 @@ const AudioFX = {
         src.playbackRate.value=[.96,1.10,1.04,.92,1.02,1.13,.89][index]??1;
         const close=now-this._lastSalute<.105;
         this._lastSalute=now;
-        gain.gain.value=accent*(close ? .063 : .112);
+        gain.gain.value=accent*(close ? .044 : .078);
         if(c.createStereoPanner){
             const pan=c.createStereoPanner();
             pan.pan.value=Math.max(-.35,Math.min(.35,(x-.5)*.8));
@@ -2652,8 +2675,8 @@ const AudioFX = {
         if(index<7&&this.musicGain&&!this.isMusicMuted&&this.musicVolume>0){
             const note=c.createBufferSource(),level=c.createGain();
             note.buffer=this._saluteNote(index);
-            // При штатной громкости 38% сохраняем баланс ноты и хлопка из пробы.
-            level.gain.value=.069*accent*Math.min(1,this.sfxVolume);
+            note.playbackRate.value=this._saluteRate(index,now);
+            level.gain.value=.105*accent*Math.sqrt(Math.min(1,this.sfxVolume));
             note.connect(level);level.connect(this.musicGain);
             const tail={src:note,gain:level};
             this._lakeVoices.add(tail);

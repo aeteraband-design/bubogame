@@ -276,7 +276,7 @@ function updateDrawFireworks(originY) {
             ctx.beginPath(); ctx.moveTo(f.x, f.y); ctx.lineTo(f.x, oy + 14); ctx.stroke();
             if (f.y <= f.targetY) {
                 f.stage = 'burst'; f.flash = 1;
-                AudioFX.playFirework(f.salvo,f.count,f.x/width);
+                if(f.flight && gameActive) AudioFX.playFirework(f.salvo,f.count,f.x/width);
                 f.glit = [];
                 // три круга искр с разной скоростью + случайные искры — получается полный шар, а не кольцо
                 const rings = gfxQuality==="low" || fireworks.length>3 ? [[14,2.9,f.color],[9,1.9,f.light],[6,1,f.color]] : [[22, 2.9, f.color], [14, 1.9, f.light], [8, 1.0, f.color], [10, -1, f.light]];
