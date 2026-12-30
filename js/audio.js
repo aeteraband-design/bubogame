@@ -2617,17 +2617,38 @@ const AudioFX = {
     _saluteHz(index){
         return 440*2**(([66,73,71,68,70,75,78][index]-69)/12);
     },
+    saluteTravel(frames,dt){
+        // Подгоняем оставшийся путь ракеты под уже назначенный музыкальный шаг.
+        // Вспышка, нота и хлопок по-прежнему запускаются одним кадром.
+        if(this.mode!=='game'||this.isMusicMuted||this.isSfxMuted||!this.musicVolume||
+            !this.sfxVolume||this.ctx?.state!=='running')return frames;
+        const now=this.ctx.currentTime, target=now+(frames-dt)/60;
+        let best=frames, error=.095;
+        for(const n of this.flightNotes){
+            const diff=Math.abs(n.start-target);
+            if(diff<error && n.start>now+.08){
+                best=(n.start-now)*60+dt;
+                error=diff;
+            }
+        }
+        return best;
+    },
     _saluteRate(index,now){
         const n=this.mode==='game' && this._soundingStep(now);
         const step=n ? n.step : 0;
-        const chord=routeScore.phrase(step)?.chord || this.menuChords[Math.floor(step/8)%4];
-        // Сохраняем рисунок фразы, выбирая ближайший звук аккорда в любой октаве.
+        const phrase=routeScore.phrase(step);
+        const chord=phrase?.chord || this.menuChords[Math.floor(step/8)%4];
+        const lead=(phrase?.lead || this._cityBar(step))[step%8];
+        // Сохраняем контур фразы, избегая тесного диссонанса с ведущим голосом.
         const hz=this._saluteHz(index);
-        let shift=Infinity;
+        let shift=0, best=Infinity;
         for(const tone of chord){
             const oct=Math.log2(tone/hz);
             const delta=oct-Math.round(oct);
-            if(Math.abs(delta)<Math.abs(shift))shift=delta;
+            const interval=lead ? Math.abs(Math.round(12*Math.log2(tone/lead)))%12 : 0;
+            const clash=interval===1||interval===11||interval===6;
+            const cost=Math.abs(delta)*12+(clash ? 4 : 0);
+            if(cost<best){best=cost;shift=delta}
         }
         return 2**shift*(n?.pitch || 1);
     },

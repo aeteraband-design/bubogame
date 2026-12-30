@@ -269,6 +269,13 @@ function updateDrawFireworks(originY) {
                 if(f.salvo<7&&AudioFX.ctx&&!AudioFX.isMusicMuted&&!AudioFX.isSfxMuted)AudioFX._saluteNote(f.salvo);
                 f.started=true;
             }
+            if(f.flight && gameActive && !f.aligned && dtMult>0 && f.vy<0){
+                const left=(f.targetY-f.y)/f.vy;
+                if(left<=14 && left>0){
+                    f.aligned=true;
+                    f.vy=(f.targetY-f.y)/AudioFX.saluteTravel(left,dtMult);
+                }
+            }
             const oy = f.y;
             f.y += f.vy * dtMult;
             // светящийся хвост ракеты
