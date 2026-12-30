@@ -180,19 +180,35 @@ const topicSlider=(()=>{
         // Выезжающие кнопки не должны создавать временную полосу прокрутки.
         const fits=menu.scrollHeight<=menu.clientHeight;
         if(fits)menu.classList.add('menu-arriving');
-        const slide=(el,y,delay,duration)=>{
-            if(!el)return;
-            const motion=el.animate([{translate:'0 '+y+'px',opacity:0},{translate:'0 0',opacity:1}],
-                {id:'menu-arrive',duration,delay,fill:'backwards',easing:'cubic-bezier(.25,.55,.25,1)'});
-            if(fits&&el.id==='openRulesBtn')
-                motion.onfinish=motion.oncancel=()=>menu.classList.remove('menu-arriving');
-        };
+        let last, end=0;
+        function arrive(el,frames,delay,duration,easing='linear'){
+            if(!el||!el.getClientRects().length)return;
+            const motion=el.animate(frames,{id:'menu-arrive',duration,delay,fill:'backwards',easing});
+            if(delay+duration>end){last=motion;end=delay+duration}
+        }
         for(const el of menu.querySelectorAll('#profPlate,#menuCoins,#openShopBtn,#openDailyBtn,#openRouletteBtn,#openAdminBtn'))
-            slide(el,-58,0,570);
-        slide(menu.querySelector('#cityButton')?.parentElement,70,65,620);
-        for(const [id,delay] of [['startBtn',345],['openSettingsBtn',425],['openRulesBtn',505],
-            ['menuTutorialBtn',345],['skipLesson',425]])
-            slide(document.getElementById(id),60,delay,525);
+            arrive(el,[{translate:'0 -58px',opacity:0},{translate:'0 0',opacity:1}],0,570,'cubic-bezier(.25,.55,.25,1)');
+
+        // Карта и темы поднимаются одним блоком и чуть оседают на место.
+        arrive(menu.querySelector('#cityButton')?.parentElement,[
+            {translate:'0 calc(100% + 100px)',easing:'cubic-bezier(.2,.65,.25,1)'},
+            {translate:'0 -9px',offset:.68,easing:'cubic-bezier(.32,0,.24,1)'},
+            {translate:'0 0'}
+        ],40,540);
+        for(const [id,delay] of [['openRulesBtn',320],['startBtn',390],['openSettingsBtn',460],
+            ['resetProgressBtn',390],['menuTutorialBtn',320],['skipLesson',390]])
+            arrive(document.getElementById(id),[
+                {translate:'0 148px',easing:'cubic-bezier(.18,.68,.26,1)'},
+                {translate:'0 -4px',offset:.74,easing:'ease-in-out'},
+                {translate:'0 0'}
+            ],delay,390);
+        arrive(document.getElementById('accessBtn'),
+            [{translate:'0 15px',opacity:0},{translate:'0 0',opacity:1}],555,240,'cubic-bezier(.2,.7,.25,1)');
+        if(fits){
+            const clear=()=>menu.classList.remove('menu-arriving');
+            if(last)last.onfinish=last.oncancel=clear;
+            else clear();
+        }
     }
     function reveal(){
         if(document.hidden||document.documentElement.matches('.booting')||
