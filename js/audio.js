@@ -2630,18 +2630,16 @@ const AudioFX = {
         }
         return this._saluteNotes[index]=buffer;
     },
-    playFirework(index=0,count=1,x=.5,flight=false){
+    playFirework(index=0,count=1,x=.5){
         const c=this.ctx;
         if(c?.state!=='running'||!this.sfxGain||this.isSfxMuted||!this.sfxVolume||document.hidden)return;
         const src=c.createBufferSource(),gain=c.createGain(),now=c.currentTime;
         src.buffer=this._fireworkBuffer(c);
-        const tones=[1,.9,1.12,.96,1.055,.865,1.16];
-        const melodic=flight&&index<7;
-        const accent=melodic?[1,.87,.79,.94,.80,.85,1.03][index]:1;
-        src.playbackRate.value=melodic?[.96,1.10,1.04,.92,1.02,1.13,.89][index]:tones[(index+count-1)%tones.length];
+        const accent=[1,.87,.79,.94,.80,.85,1.03][index]??1;
+        src.playbackRate.value=[.96,1.10,1.04,.92,1.02,1.13,.89][index]??1;
         const close=now-this._lastSalute<.105;
         this._lastSalute=now;
-        gain.gain.value=accent*(close ? .068 : .125)/Math.sqrt(1+.075*(count-1));
+        gain.gain.value=accent*(close ? .063 : .112);
         if(c.createStereoPanner){
             const pan=c.createStereoPanner();
             pan.pan.value=Math.max(-.35,Math.min(.35,(x-.5)*.8));
@@ -2651,17 +2649,18 @@ const AudioFX = {
         const voice={src,gain};
         this._lakeVoices.add(voice);
         src.onended=()=>{this._lakeVoices.delete(voice);src.disconnect();gain.disconnect()};
-        src.start(now);
-        if(melodic&&this.musicGain&&!this.isMusicMuted&&this.musicVolume>0){
+        if(index<7&&this.musicGain&&!this.isMusicMuted&&this.musicVolume>0){
             const note=c.createBufferSource(),level=c.createGain();
             note.buffer=this._saluteNote(index);
-            level.gain.value=.032*accent*Math.min(1,this.sfxVolume);
+            // При штатной громкости 38% сохраняем баланс ноты и хлопка из пробы.
+            level.gain.value=.069*accent*Math.min(1,this.sfxVolume);
             note.connect(level);level.connect(this.musicGain);
             const tail={src:note,gain:level};
             this._lakeVoices.add(tail);
             note.onended=()=>{this._lakeVoices.delete(tail);note.disconnect();level.disconnect()};
-            note.start(now+.013);
+            note.start(now);
         }
+        src.start(now);
     },
     playShieldEnd(red) {
         if(this.ctx?.state!=='running'||this.isSfxMuted||!this.sfxVolume||document.hidden)return;
