@@ -183,16 +183,16 @@ const topicSlider=(()=>{
         const slide=(el,y,delay,duration)=>{
             if(!el)return;
             const motion=el.animate([{translate:'0 '+y+'px',opacity:0},{translate:'0 0',opacity:1}],
-                {id:'menu-arrive',duration,delay,fill:'backwards',easing:'cubic-bezier(.2,.72,.24,1)'});
+                {id:'menu-arrive',duration,delay,fill:'backwards',easing:'cubic-bezier(.25,.55,.25,1)'});
             if(fits&&el.id==='openRulesBtn')
                 motion.onfinish=motion.oncancel=()=>menu.classList.remove('menu-arriving');
         };
         for(const el of menu.querySelectorAll('#profPlate,#menuCoins,#openShopBtn,#openDailyBtn,#openRouletteBtn,#openAdminBtn'))
-            slide(el,-68,0,490);
-        slide(menu.querySelector('#cityButton')?.parentElement,86,90,560);
-        for(const [id,delay] of [['startBtn',425],['openSettingsBtn',510],['openRulesBtn',595],
-            ['menuTutorialBtn',425],['skipLesson',510]])
-            slide(document.getElementById(id),72,delay,430);
+            slide(el,-58,0,570);
+        slide(menu.querySelector('#cityButton')?.parentElement,70,65,620);
+        for(const [id,delay] of [['startBtn',345],['openSettingsBtn',425],['openRulesBtn',505],
+            ['menuTutorialBtn',345],['skipLesson',425]])
+            slide(document.getElementById(id),60,delay,525);
     }
     function reveal(){
         if(document.hidden||document.documentElement.matches('.booting')||
@@ -209,7 +209,7 @@ const topicSlider=(()=>{
         // Прокручиваем только копии. Выбранная тема и страница остаются на месте.
         showNeighbors(list,route.slider,distance);
         entry=track.animate([{transform:translate(-distance)},{transform:translate(0)}],
-            {id:'topic-entry',delay:510,duration:785,fill:'backwards',easing:'cubic-bezier(.36,.03,.19,1)'});
+            {id:'topic-entry',delay:645,duration:760,fill:'backwards',easing:'cubic-bezier(.36,.03,.19,1)'});
         entry.onfinish=()=>{stopEntry();scheduleHint()};
     }
     const firstMenu=new MutationObserver(reveal);

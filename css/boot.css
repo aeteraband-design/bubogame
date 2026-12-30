@@ -61,3 +61,10 @@ html.booting #menuHalo { visibility: hidden; }
 #bootLoader.handoff .bl-owlbox::before { visibility: hidden; }   /* при переходе в меню свечение берёт на себя #menuHalo */
 #bootLoader .bl-owlbox::before { left: calc(50% + var(--hx, 0px)); top: calc(50% + var(--hy, 0px)); -webkit-filter: opacity(var(--ho, 1)); filter: opacity(var(--ho, 1)); }   /* v0.13.82: свечение следует за совой и тает, когда она улетает */
 #menuHalo { display: none !important; }   /* v0.13.83: в меню свечения нет */
+
+/* Подсказка уходит ещё во время зарядки, до выезда панелей. */
+#bootLoader.departing :is(.bl-foot,#buildTag){opacity:0;transition:opacity .2s ease-out}
+#startScreen > .menu-logo-wrap .tracking-tight.boot-wordmark::after{
+    animation:bootWordShade 520ms cubic-bezier(.2,.7,.3,1) 910ms backwards;
+}
+@keyframes bootWordShade{from{opacity:0}to{opacity:1}}

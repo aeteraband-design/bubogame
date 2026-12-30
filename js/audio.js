@@ -2035,7 +2035,7 @@ const AudioFX = {
             });
         } catch(e) {}
     },
-    playOverEat() {
+    playOverEat(timeScale=1) {
         // Забавный звук надувающегося шарика / набора веса
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
@@ -2048,23 +2048,23 @@ const AudioFX = {
             const lfoGain = this.ctx.createGain();
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(130, now);
-            osc.frequency.exponentialRampToValueAtTime(460, now + 0.8);
+            osc.frequency.exponentialRampToValueAtTime(460, now + 0.8*timeScale);
             lfo.type = 'sine';
             lfo.frequency.setValueAtTime(11, now);
             lfoGain.gain.setValueAtTime(14, now);
             lfo.connect(lfoGain);
             lfoGain.connect(osc.frequency);
             gain.gain.setValueAtTime(0.0001, now);
-            gain.gain.linearRampToValueAtTime(0.2, now + 0.1);
-            gain.gain.setValueAtTime(0.2, now + 0.7);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.86);
+            gain.gain.linearRampToValueAtTime(0.2, now + 0.1*timeScale);
+            gain.gain.setValueAtTime(0.2, now + 0.7*timeScale);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.86*timeScale);
             osc.connect(gain);
             gain.connect(out);
             osc.start(now); lfo.start(now);
-            osc.stop(now + 0.88); lfo.stop(now + 0.88);
+            osc.stop(now + 0.88*timeScale); lfo.stop(now + 0.88*timeScale);
 
             // шипение воздуха
-            const len = Math.floor(this.ctx.sampleRate * 0.7);
+            const len = Math.floor(this.ctx.sampleRate * 0.7*timeScale);
             const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
             const data = buf.getChannelData(0);
             for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
@@ -2075,7 +2075,7 @@ const AudioFX = {
             bp.frequency.setValueAtTime(2200, now);
             const ng = this.ctx.createGain();
             ng.gain.setValueAtTime(0.09, now);
-            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.7);
+            ng.gain.exponentialRampToValueAtTime(0.001, now + 0.7*timeScale);
             noise.connect(bp); bp.connect(ng); ng.connect(out);
             noise.start(now);
 
@@ -2083,16 +2083,16 @@ const AudioFX = {
             const sq = this.ctx.createOscillator();
             const sg = this.ctx.createGain();
             sq.type = 'sine';
-            sq.frequency.setValueAtTime(700, now + 0.78);
-            sq.frequency.exponentialRampToValueAtTime(1150, now + 0.95);
-            sg.gain.setValueAtTime(0.0001, now + 0.78);
-            sg.gain.linearRampToValueAtTime(0.12, now + 0.8);
-            sg.gain.exponentialRampToValueAtTime(0.001, now + 0.96);
+            sq.frequency.setValueAtTime(700, now + 0.78*timeScale);
+            sq.frequency.exponentialRampToValueAtTime(1150, now + 0.95*timeScale);
+            sg.gain.setValueAtTime(0.0001, now + 0.78*timeScale);
+            sg.gain.linearRampToValueAtTime(0.12, now + 0.8*timeScale);
+            sg.gain.exponentialRampToValueAtTime(0.001, now + 0.96*timeScale);
             sq.connect(sg); sg.connect(out);
-            sq.start(now + 0.78); sq.stop(now + 0.97);
+            sq.start(now + 0.78*timeScale); sq.stop(now + 0.97*timeScale);
         } catch(e) {}
     },
-    playDrunk() {
+    playDrunk(timeScale=1) {
         // Забавная икота + «плывущий» звук
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
@@ -2104,16 +2104,16 @@ const AudioFX = {
                 const g = this.ctx.createGain();
                 o.type = 'square';
                 o.frequency.setValueAtTime(base, t);
-                o.frequency.exponentialRampToValueAtTime(base * 2.0, t + 0.04);
-                o.frequency.exponentialRampToValueAtTime(base * 0.8, t + 0.16);
+                o.frequency.exponentialRampToValueAtTime(base * 2.0, t + 0.04*timeScale);
+                o.frequency.exponentialRampToValueAtTime(base * 0.8, t + 0.16*timeScale);
                 g.gain.setValueAtTime(0.0001, t);
-                g.gain.linearRampToValueAtTime(0.13, t + 0.015);
-                g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+                g.gain.linearRampToValueAtTime(0.13, t + 0.015*timeScale);
+                g.gain.exponentialRampToValueAtTime(0.001, t + 0.17*timeScale);
                 o.connect(g); g.connect(out);
-                o.start(t); o.stop(t + 0.18);
+                o.start(t); o.stop(t + 0.18*timeScale);
             };
             hic(now, 210);
-            hic(now + 0.3, 185);
+            hic(now + 0.3*timeScale, 185);
 
             // «плывущее» пьяное вибрато
             const w = this.ctx.createOscillator();
@@ -2121,18 +2121,18 @@ const AudioFX = {
             const lfo = this.ctx.createOscillator();
             const lg = this.ctx.createGain();
             w.type = 'sine';
-            w.frequency.setValueAtTime(520, now + 0.55);
-            w.frequency.exponentialRampToValueAtTime(240, now + 1.25);
+            w.frequency.setValueAtTime(520, now + 0.55*timeScale);
+            w.frequency.exponentialRampToValueAtTime(240, now + 1.25*timeScale);
             lfo.type = 'sine';
-            lfo.frequency.setValueAtTime(7, now + 0.55);
-            lg.gain.setValueAtTime(34, now + 0.55);
+            lfo.frequency.setValueAtTime(7, now + 0.55*timeScale);
+            lg.gain.setValueAtTime(34, now + 0.55*timeScale);
             lfo.connect(lg); lg.connect(w.frequency);
-            wg.gain.setValueAtTime(0.0001, now + 0.55);
-            wg.gain.linearRampToValueAtTime(0.16, now + 0.65);
-            wg.gain.exponentialRampToValueAtTime(0.001, now + 1.25);
+            wg.gain.setValueAtTime(0.0001, now + 0.55*timeScale);
+            wg.gain.linearRampToValueAtTime(0.16, now + 0.65*timeScale);
+            wg.gain.exponentialRampToValueAtTime(0.001, now + 1.25*timeScale);
             w.connect(wg); wg.connect(out);
-            w.start(now + 0.55); lfo.start(now + 0.55);
-            w.stop(now + 1.27); lfo.stop(now + 1.27);
+            w.start(now + 0.55*timeScale); lfo.start(now + 0.55*timeScale);
+            w.stop(now + 1.27*timeScale); lfo.stop(now + 1.27*timeScale);
         } catch(e) {}
     },
     _iceNoise() {
@@ -2171,13 +2171,14 @@ const AudioFX = {
             });
         } catch (e) {}
     },
-    playFreezeEnd() {
+    playFreezeEnd(short=false) {
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
             const now = this.ctx.currentTime;
             // лёд трескается и осыпается звонкими осколками
-            this._iceCrack(now, 900, 0.4, 0.12);
-            for (let i = 0; i < 9; i++) this._iceCrack(now + 0.05 + i * 0.04 + Math.random() * 0.02, 3000 + Math.random() * 4000, 0.18, 0.06);
+            this._iceCrack(now, 900, short ? .13 : .4, 0.12);
+            for (let i = 0; i < (short ? 2 : 9); i++) this._iceCrack(now + 0.05 + i * 0.04 + Math.random() * 0.02, 3000 + Math.random() * 4000, short ? .07 : .18, 0.06);
+            if(short)return;
             [1046.5, 1318.51, 1567.98].forEach((f, i) => {
                 const o = this.ctx.createOscillator(), g = this.ctx.createGain();
                 o.type = 'triangle';
@@ -2556,10 +2557,10 @@ const AudioFX = {
     playShazamArm() {     // первое нажатие: кнопка «заряжена» — короткий щелчок-искра
         try { if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime; this._crackle(t, 0.16, 2600, 4200, 0.12, 2); this._buzz(t, 0.14, 420, 640, 0.05, 2200); } catch (e) {}
     },
-    playShazamCharge() {  // зарядка (1,6 с): треск нарастает, гул поднимается
+    playShazamCharge(duration=1.6) {  // зарядка (1,6 с): треск нарастает, гул поднимается
         try {
             if (!this.ctx || this.ctx.state !== 'running') return; const t = this.ctx.currentTime;
-            this._crackle(t, 1.6, 900, 5200, 0.16, 1.2); this._buzz(t, 1.6, 70, 260, 0.07, 900); this._toneSweep(t, 1.6, 110, 440, 300, 2400, 0.05, 'square', 0.85);
+            this._crackle(t, duration, 900, 5200, 0.16, 1.2); this._buzz(t, duration, 70, 260, 0.07, 900); this._toneSweep(t, duration, 110, 440, 300, 2400, 0.05, 'square', 0.85);
         } catch (e) {}
     },
     playShazamZap() {     // удар щита о трубу во время зарядки

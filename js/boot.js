@@ -186,7 +186,7 @@
             var dismissed = false, exitT0 = 0, entryT0 = 0, revealed = false;
             var ENTRY = 0.9;   // секунд на прилёт совы
             // звуки загрузки — те же, что в игре. Пока по экрану ни разу не нажимали, браузер звук не пускает: тогда они просто молчат
-            var SND = {}, touched = false, cueId = 0;
+            var chargeMs = 600, SND = {}, touched = false, cueId = 0;
             function cue(name, pulse) {
                 try { signal(name, pulse); } catch (e) { /* Заставка работает и без аудиоустройства. */ }
             }
@@ -197,12 +197,19 @@
                 if (typeof AudioFX === 'undefined' || !AudioFX.ctx) return;
                 var c = AudioFX.ctx;
                 function play() {
-                    if (id === cueId && !document.hidden && el.isConnected && !AudioFX.isSfxMuted && AudioFX.sfxVolume > 0) AudioFX[name]();
+                    if (id === cueId && !document.hidden && el.isConnected && !AudioFX.isSfxMuted && AudioFX.sfxVolume > 0) {
+                        // На заставке одна поза длится около 450 мс. Параметры полёта остаются прежними.
+                        if (name === 'playDrunk') AudioFX.playDrunk(.33);
+                        else if (name === 'playOverEat') AudioFX.playOverEat(.46);
+                        else if (name === 'playFreezeEnd') AudioFX.playFreezeEnd(true);
+                        else if (name === 'playShazamCharge') AudioFX.playShazamCharge(Math.max(.04,(exitT0+chargeMs-performance.now())/1000));
+                        else AudioFX[name]();
+                    }
                 }
                 if (c.state === 'running') { play(); return; }
                 if (!touched) return;
                 // resume() завершается асинхронно. Ждём только текущий короткий сигнал.
-                var until = performance.now() + 200;
+                var until = performance.now() + (name === 'playShazamCharge' ? 200 : 80);
                 function clear() { c.removeEventListener('statechange', onReady); }
                 function onReady() {
                     if (c.state !== 'running') return;
@@ -221,8 +228,9 @@
                 if (dismissed || !ready) return; dismissed = true; window.__bootIdle = false;
                 try { window.__bootPipes = true; if (typeof menuPipesBootStart === 'function') menuPipesBootStart(); } catch (e) {}   // трубы меню выезжают сверху и снизу вокруг совы
                 exitT0 = performance.now();   // сова улетает вправо, как в ШАЗАМе; экран гаснет следом
+                el.classList.add('departing');
                 cue('playShazamCharge', [23, 24, 32]);
-                setTimeout(finishDismiss, 1100);
+                setTimeout(finishDismiss, chargeMs + 500);
             }
             function finishDismiss() {
                 window.removeEventListener('resize', initStars);
@@ -237,11 +245,17 @@
                     window.__logoAnimHold = performance.now() + 2800;   // логотип прилетает (~0,8 с) и 2 с стоит джойстиком   // сначала джойстик, сова в логотипе — потом
                     var lw = document.querySelector('#startScreen > .menu-logo-wrap'), tl = lw && lw.querySelector('.fa-gamepad'), tile = tl && tl.parentElement;
                     var words = lw ? lw.querySelectorAll('.tracking-tight > span') : [];
-                    if (tile && tile.animate) {
+                    if (tile && tile.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+                        // Тень за GAME появляется только с самим словом.
+                        if (words.length > 1) {
+                            var wordmark = words[1].parentElement;
+                            wordmark.classList.add('boot-wordmark');
+                            setTimeout(function () { wordmark.classList.remove('boot-wordmark'); }, 1500);
+                        }
                         tile.animate([{ transform: 'scale(0) rotate(-25deg)', opacity: 0 }, { transform: 'scale(1.18) rotate(6deg)', opacity: 1, offset: 0.6 }, { transform: 'scale(0.96) rotate(-2deg)', offset: 0.8 }, { transform: 'scale(1) rotate(0)', opacity: 1 }],
                             { duration: 650, delay: 250, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' });
                         for (var wi = 0; wi < words.length; wi++) {
-                            words[wi].animate([{ clipPath: 'inset(-30px 100% -30px -30px)', transform: 'translateX(-10px)', opacity: 0.2 }, { clipPath: 'inset(-30px -30px -30px -30px)', transform: 'translateX(0)', opacity: 1 }],
+                            words[wi].animate([{ clipPath: 'inset(-30px 100% -30px -30px)', transform: 'translateX(-10px)', opacity: 0 }, { clipPath: 'inset(-30px -30px -30px -30px)', transform: 'translateX(0)', opacity: 1 }],
                                 { duration: 520, delay: 650 + wi * 260, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'backwards' });
                         }
                     }
@@ -268,7 +282,8 @@
                 if (dismissed) return;
                 if (e.isTrusted) touched = true;
                 if (typeof AudioFX !== 'undefined') AudioFX.resume();
-                if (!ready && e.isTrusted) cue('playFlap', 8);
+                // Касание подтверждаем вибрацией, взмах звучит только в кадре прыжка.
+                if (!ready && e.isTrusted && typeof Haptics !== 'undefined') Haptics.vibrate(8, true);
                 dismiss(); });
             (function tick() {
                 if (loadFailed || !el.parentNode) return;
@@ -304,12 +319,12 @@
                     sfx('hop' + Math.floor(hp), 'playFlap');   // каждый прыжок — взмах
                 } else if (exitT0) {
                     // как ШАЗАМ в игре: 0,6 с сова заряжается (оранжевое свечение, молнии вокруг, искры стягиваются), потом рывок вправо
-                    var ct = (now - exitT0) / 600;
+                    var ct = (now - exitT0) / chargeMs;
                     MV.shz = Math.min(1, ct * 1.4);
                     if (ct < 1) { MV.exit = 0; MV.x = -4 * Math.sin(ct * Math.PI); MV.y = 0; MV.rot = 0; MV.wing = -1; MV.charge = ct; }
                     else {
                         if (!MV.flapped) { MV.flapped = true; cue('playShazamLaunch', 18); }
-                        var q = Math.min(1, (now - exitT0 - 600) / 450); MV.exit = q; MV.charge = 0;
+                        var q = Math.min(1, (now - exitT0 - chargeMs) / 450); MV.exit = q; MV.charge = 0;
                         MV.x = (MV.half + 90) * q * q; MV.y = -6 * q; MV.rot = -0.05; MV.wing = 0;
                     }
                 } else { MV.x = 0; MV.y = 0; MV.rot = 0; MV.wing = -1; }
@@ -327,10 +342,12 @@
                 var d = ph(16, 22) * (1 - ph(36, 42)), fz = ph(38, 44) * (1 - ph(58, 64)), ov = ph(60, 66) * (1 - ph(80, 87));
                 var fin = ready || exitT0 ? 1 : ph(88, 100);
                 if (shown > 58 && !SND.thaw) { SND.thaw = 1; MV.thaw = true; sfx('ft', 'playFreezeEnd'); }   // заморозка кончается — лёд осыпается
-                if (shown > 17) sfx('d', 'playDrunk'); if (shown > 39) sfx('f', 'playFreeze'); if (shown > 61) sfx('o', 'playOverEat');   // звука ускорения на загрузке нет — он только у ШАЗАМа
+                if (d >= .25) sfx('d', 'playDrunk');
+                if (fz > .01) sfx('f', 'playFreeze');
+                if (ov >= .5) sfx('o', 'playOverEat');   // звука ускорения на загрузке нет — он только у ШАЗАМа
                 // фон показывает скорость совы: в ускорении небо и дома плывут быстрее, при рывке ШАЗАМа — мчатся
                 var bgT = 1 + 2.4 * fin;
-                if (exitT0) { var et = (now - exitT0) / 600; bgT = et < 1 ? 3.6 : 9; }
+                if (exitT0) { var et = (now - exitT0) / chargeMs; bgT = et < 1 ? 3.6 : 9; }
                 if (window.__booting) window.__bgSpeed = (window.__bgSpeed || 1) + (bgT - (window.__bgSpeed || 1)) * Math.min(1, 0.06 * k);
                 drawOwl(now, d, fz, ov, fin, k);
                 // свечение — всегда за совой: прилетает с ней, а при ШАЗАМе улетает вместе с ней за край и тает
