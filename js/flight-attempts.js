@@ -56,6 +56,7 @@ const FlightAttempts=(()=>{
     function restore(prev){
         if(Array.isArray(prev?.readyPilots))route.readyPilots=prev.readyPilots.slice(0,99);
         for(const f of Object.values(route.pairs)){
+            if(f.quiz?.uid||ongoing(f))SkyFlight.upgrade(f);
             if(f.attempt&&(!['day','paid','gift'].includes(f.attempt.source)||f.quiz?.complete))delete f.attempt;
         }
         // До разделения у игрока было одно общее здоровье. Сохраняем его за

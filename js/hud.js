@@ -10,6 +10,11 @@ let clouds = [
     { x: 440, y: 180, scale: 0.8, speed: 0.32, alpha: 0.32 }
 ];
 
+// В мобильном WebKit до унификации CSS zoom размеры и позиции
+// из разных zoom-контекстов могли возвращаться в разных координатах.
+const scaleFlightHud = /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+document.documentElement.classList.toggle('scale-flight-hud',scaleFlightHud);
 let __uiFx = 0;
 function uiFx() { return __uiFx || (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--fx')) || 1); }
 function resize() {
@@ -788,9 +793,9 @@ function positionHudTimers(hud, bounds) {
     const feather = document.getElementById('staminaBadge').getBoundingClientRect();
     const spacing = Math.max(hearts.left - feather.right, feather.left - hearts.right);
     const gap = spacing > 4 && spacing < 16 ? spacing : 6 * uiFx();
-    const top = Math.ceil(Math.max(row.bottom, stats.getBoundingClientRect().bottom) - bounds.top + gap);
+    const top = Math.ceil(Math.max(row.bottom, stats.getBoundingClientRect().bottom, hearts.bottom, feather.bottom) - bounds.top + gap);
     document.getElementById('buffBar').style.top = top + 'px';
-    document.getElementById('skyClock').style.top = top / uiFx() + 'px';
+    document.getElementById('skyClock').style.top = (scaleFlightHud ? top : top / uiFx()) + 'px';
 }
 // таймеры эффектов — ровно по краю верхней панели со своей стороны (по левому краю жизней или по правому краю кнопок)
 function alignBuffBar() {

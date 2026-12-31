@@ -665,6 +665,24 @@ html #rouletteModal > .glass-panel { max-width: calc(380px * var(--menu-zoom, 1)
 #gameContainer #buffBar { transition-property:opacity; }
 #topHud { zoom: var(--tophud-zoom, 1.1); }   /* второе значение — готовое число (iPhone не понимает calc в zoom) */
 #buffBar { top: calc(3.5rem + 6px); }
+/* На iOS шапка и оба вида таймеров используют одну систему координат.
+   Уменьшаем доступную ширину до масштабирования, сохраняя поля Android. */
+html.scale-flight-hud #topHud {
+    zoom: 1;
+    top: calc(.75rem * var(--tophud-zoom,1.1));
+    left: calc(.875rem * var(--tophud-zoom,1.1));
+    right: auto;
+    width: calc(100% / var(--tophud-zoom,1.1) - 1.75rem);
+    transform-origin: left top;
+    transform: scale(var(--tophud-zoom,1.1));
+}
+html.scale-flight-hud #gameContainer #skyClock {
+    zoom: 1;
+    --sky-inset: calc(.875rem * var(--tophud-zoom,1.1));
+    transform-origin: left top;
+    transform: scale(var(--fx,1));
+}
+html.scale-flight-hud.hud-ll #gameContainer #skyClock { transform-origin: right top; }
 /* На низком экране второй таймер попал бы на запас, третий — на сову.
    Первый остаётся у края панели. Остальным строкам оставляем край свободным. */
 @media (orientation:landscape) and (max-height:510px) {

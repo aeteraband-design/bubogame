@@ -11,14 +11,20 @@ const SkyFlight=(()=>{
     const classic=Object.freeze([1,2]), extended=Object.freeze([1,2,4]);
     const defaultStops=Object.freeze([19,47,79]);
     const windows=[[[9,11],[18,20]],[[35,38],[46,48]],[[63,67],[76,82]]];
+    const oldPair=(a,b)=>Number.isInteger(a)&&Number.isInteger(b)&&a>=23&&a<=43&&
+        b>=57&&b<=77&&b-a>=23&&b-a<=43;
     function validStops(stops){
         if(!Array.isArray(stops))return false;
-        if(stops.length===3)return windows.every((pair,i)=>Number.isInteger(stops[i])&&
-            pair.some(([from,to])=>stops[i]>=from&&stops[i]<=to));
-        if(stops.length!==2)return false;
-        const [a,b]=stops;
-        return Number.isInteger(a)&&Number.isInteger(b)&&a>=23&&a<=43&&
-            b>=57&&b<=77&&b-a>=23&&b-a<=43;
+        const [a,b,c]=stops;
+        if(stops.length===2)return oldPair(a,b);
+        if(stops.length!==3)return false;
+        if(windows.every((pair,i)=>Number.isInteger(stops[i])&&
+            pair.some(([from,to])=>stops[i]>=from&&stops[i]<=to)))return true;
+        // Прежние отметки могут быть вне новых окон. Принимаем только
+        // те тройки, которые могла создать миграция старой пары.
+        return a===19&&b>=34&&oldPair(b,c)||
+            oldPair(a,c)&&c-a>=100-c&&b===Math.round((a+c)/2)||
+            oldPair(a,b)&&b-a<100-b&&c===Math.round((b+100)/2);
     }
     const expanded=stops=>stops?.length===3&&validStops(stops);
     const legs=(f=collected)=>!tutorialSession&&(f===null?FLIGHT_GOAL>=70:expanded(f?.skyStops))?extended:classic;
@@ -45,9 +51,25 @@ const SkyFlight=(()=>{
             return Math.round(FLIGHT_GOAL*stops[index]/100);
         return Math.round(FLIGHT_GOAL*leg/3);
     }
-    // Старые начатые полёты без сохранённых отметок заканчиваются на прежних третях.
+    // Сохраняем обе обещанные границы. Не трогаем уже начатое небо,
+    // розданные монеты, историю вопросов и старые полёты без плана.
+    function upgrade(f){
+        const s=f.quiz;
+        if(tutorialSession||FLIGHT_GOAL<70||f.skyStops?.length!==2||!validStops(f.skyStops)||
+            s?.skyDone||s?.sky||s?.asked||s?.answers?.length||s?.queue?.length||s?.blitz||
+            s?.finishing||s?.complete||s?.practice||s?.award||f.coins&&(!Array.isArray(f.coins)||f.coins.some(Boolean)))return false;
+        const [a,b]=f.skyStops,peak=Math.max(f.question||0,f.points?.peak||0);
+        if(peak>=Math.round(a*FLIGHT_GOAL/100))return false;
+        // Если ранняя граница уже позади или слишком близко к первой,
+        // делим пополам более длинный из двух оставшихся отрезков.
+        if(a>=34&&peak<Math.round(19*FLIGHT_GOAL/100))f.skyStops=[19,a,b];
+        else if(b-a>=100-b)f.skyStops=[a,Math.round((a+b)/2),b];
+        else f.skyStops=[a,b,Math.round((b+100)/2)];
+        return true;
+    }
     function plan(f){
-        if(tutorialSession||FLIGHT_GOAL<70||expanded(f.skyStops)||f.quiz?.uid||FlightAttempts.ongoing(f))return false;
+        if(tutorialSession||FLIGHT_GOAL<70||expanded(f.skyStops)||f.quiz?.complete)return false;
+        if(f.quiz?.uid||FlightAttempts.ongoing(f))return upgrade(f);
         f.skyStops=roll();
         return true;
     }
@@ -94,6 +116,7 @@ const SkyFlight=(()=>{
     const clock=byId('skyClock'),caption=byId('skyContinue'),panel=byId('flightTopic');
     let bounds=null,layout='',lastSeconds=-1,lastPhase='',trail=[];
     function init(s){
+        upgrade(collected);
         // У начатой в 0.19.0 пары остаются уже заработанные карточки и ответы.
         // Давно пройденную границу задним числом не вставляем.
         if(!Number.isInteger(s.skyDone)){
@@ -1018,5 +1041,5 @@ const SkyFlight=(()=>{
         }
         SkyArt.draw(g,k,measure(),forEachMark,trail);
     }
-    return {gateTap,approach,lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,legs,roadMask,gateSpeed,defaultStops,plan,preview,renew,coinPlans,coinsFor,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
+    return {gateTap,approach,lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,legs,roadMask,gateSpeed,defaultStops,plan,upgrade,preview,renew,coinPlans,coinsFor,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
 })();

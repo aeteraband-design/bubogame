@@ -5,7 +5,11 @@ module.exports=async function checkMobileTimers(p){
  const raf=requestAnimationFrame;window.requestAnimationFrame=cb=>cb.name==='gameLoop'?0:raf.call(window,cb)})
  await wait(500)
  const out=[]
- for(const [w,h] of [[393,659],[393,852],[320,568],[375,667],[390,844],[412,839],[393,759],[393,852]]){
+ for(const [w,h] of [[440,894],[393,659],[393,852],[320,568],[375,667],[390,844],[412,839],[393,759],[393,852]]){
+ await p.evaluate(left=>{
+ document.documentElement.classList.toggle('hud-ll',left)
+ document.getElementById('topHud').classList.toggle('hud-swap',left)
+ },w===440||w===320)
  await p.setViewportSize({width:w,height:h});await wait(300)
  const a=await p.evaluate(()=>{
  draw()
@@ -16,6 +20,9 @@ module.exports=async function checkMobileTimers(p){
  renderBuffBar(bar,list)
  const tags=Array.from(bar.children)
  const before=tags.map(rect)
+ const hearts=rect(document.getElementById('livesContainer'))
+ if(document.documentElement.classList.contains('hud-ll')&&
+    (Math.abs(before[0][0]-hearts[0])>1 || before[0][1]<hearts[1]+hearts[3]+3))throw Error('Таймер заходит на жизни '+JSON.stringify({hearts,before}))
  const hud=['#topHudStats','#staminaBadge','#bottomHud','#flightTopic .topic-ring'].map(s=>rect(document.querySelector(s)))
  renderBuffBar(bar,[list[2]])
  const after=tags.map(rect)
