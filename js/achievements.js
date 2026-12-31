@@ -361,7 +361,9 @@ const pfAwards=(()=>{
         addEventListener('quizbankready',refreshQuestionTask);
         addEventListener('DOMContentLoaded',()=>{
             midnight();menuReady();
-            const check=()=>{if(!document.hidden)menuReady()};
+            // Наблюдатель также видит смену классов эффектов в полёте.
+            // Скрытую кнопку обновим при возвращении в меню.
+            const check=()=>{if(!document.hidden&&!gameActive)menuReady()};
             const monitor=new MutationObserver(check),attrs={attributes:true,attributeFilter:['class']};
             monitor.observe(document.getElementById('startScreen'),attrs);
             monitor.observe(document.documentElement,attrs);

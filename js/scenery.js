@@ -682,13 +682,17 @@ function drawCity() {
             {
                 const mp = window.__moonPos, mxL = mp ? mp[0] + mp[2] / 2 : width * 0.66;
                 const rainK = (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.2, 1, stormCover) : 0;
+                // Лунный свет и зарница складываются в одном проходе lighter.
+                const flashK = L.bodies ? STORM.cityF || 0 : 0;
+                const lightning = rainK * (.55 + .45 * Math.min(1,STORM.wet || 0)) >= .01 && flashK > .01
+                    ? .07 * flashK * (li === 0 && citySprites.length > 1 ? .7 : 1) : 0;
                 const Rl = 240 + 320 * moonLit, base = 0.3 * moonLit, near = 0.07 + 0.1 * moonLit, dk = 1 - 0.35 * rainK;
                 if ((base + near) * dk > 0.01 && gfxQuality !== 'low') {
                     ctx.globalCompositeOperation = 'lighter';
                     const N = gfxQuality === 'high' ? 24 : Math.max(12, Math.min(24, Math.ceil(width / 40))), sw = width / N;
                     for (let i = 0; i < N; i++) {
                         const sx0 = Math.round(i * sw), sx1 = Math.round((i + 1) * sw), cxs = (sx0 + sx1) / 2, dd = (cxs - mxL) / Rl, spot = Math.exp(-dd * dd);
-                        const a = dk * (base * (0.5 + 0.5 * spot) + near * spot);
+                        const a = lightning + dk * (base * (0.5 + 0.5 * spot) + near * spot);
                         if (a < 0.004) continue;
                         ctx.globalAlpha = Math.min(1, a);
                         for (let x = -off; x < width; x += L.tileW) {
@@ -698,8 +702,8 @@ function drawCity() {
                         }
                     }
                     ctx.globalAlpha = 1;
-                } else if (moonLit > 0.04) {   // слабая графика — как раньше, ровно
-                    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.3 * moonLit;
+                } else if (moonLit > 0.04 || lightning) {   // слабая графика — как раньше, ровно
+                    ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = lightning + (moonLit > .04 ? .3 * moonLit : 0);
                     for (let x = -off; x < width; x += L.tileW) {
                         const d0 = Math.max(0, x), d1 = Math.min(width, x + L.tileW);
                         if (d1 > d0) ctx.drawImage(L.canvas, (d0 - x) * k, 0, (d1 - d0) * k, L.canvas.height, d0, y0, d1 - d0, L.H);
@@ -755,7 +759,7 @@ function drawCity() {
                     }
                 }
             }
-            if (typeof stormCityLayerLight === 'function' && stormCover > 0.02) stormCityLayerLight(L, li, off, y0);   // в дождь: засветы от луны на крышах и стенах (до ближнего слоя — не ложатся поверх него)
+            if (window.__stormRims && stormCover > 0.02) stormCityLayerLight(L, li, off, y0);   // в дождь: засветы от луны на крышах и стенах (до ближнего слоя — не ложатся поверх него)
         }
         // Стёкла, огни и кошка остаются чёткими поверх дымки.
         const far=li<citySprites.length-1;
@@ -1709,9 +1713,12 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW, stumpRim = null) {
         // В сохранённом полёте могли остаться капли широкой прямой кромки.
         if (stumpRim) b.x = Math.max(capX + 5, Math.min(capX + capW - 5, b.x));
         const gr = Math.min(1, b.age / 35), fd = Math.min(1, (b.life - b.age) / 60), r = b.rm * (0.4 + 0.6 * gr) * (0.6 + 0.4 * fd), y = stumpRim ? stumpRim(b.x,b.c) : edges[b.c];
-        ctx.globalAlpha = 0.72 * Math.min(1, fd + 0.2);
+        // Дождевые капли плавно набирают и теряют яркость вместе с влажностью.
+        const rain = rainWet > 0 && !gw && !pipe._wet;
+        const visibility = rain ? gr * stormSmooth(.02,.32,rainWet) : 1;
+        ctx.globalAlpha = 0.72 * Math.min(1, fd + 0.2) * visibility;
         ctx.beginPath(); ctx.ellipse(b.x, y, r, r * 1.15, 0, Math.PI, 0); ctx.ellipse(b.x, y, r, r * 0.4, 0, 0, Math.PI); ctx.fill();
-        ctx.globalAlpha = 0.9 * fd; ctx.fillStyle = '#F2FAFF';
+        ctx.globalAlpha = (rain ? .36 : .9) * fd * visibility; ctx.fillStyle = rain ? '#A8C6E8' : '#F2FAFF';
         ctx.fillRect(b.x - r * 0.45, y - r * 0.85, Math.max(0.6, r * 0.45), Math.max(0.6, r * 0.45));
         ctx.fillStyle = 'rgb(172, 208, 245)';
     }

@@ -789,6 +789,8 @@ function sendTagToTimer(tag, key) {
 
         // Продолжает движение сам таймер. Не сдвигаем подсказку ради замера
         // и не подменяем цифры в конце полёта, когда уже сменилась секунда.
+        // Перед подлётом перепроверяем панель после смены высоты Safari.
+        alignBuffBar();
         const from = tag.getBoundingClientRect();
         const transition = timer.style.transition;
         timer.style.transition = 'none';

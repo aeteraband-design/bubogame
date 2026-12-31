@@ -763,11 +763,15 @@ function clearOwlView(){
 }
 function positionHudTimers(hud, bounds) {
     const stats = document.getElementById('topHudStats');
-    const style = getComputedStyle(hud);
-    const gap = parseFloat(getComputedStyle(stats).columnGap) ||
-        parseFloat(getComputedStyle(document.getElementById('livesContainer')).marginLeft);
-    const top = hud.getBoundingClientRect().bottom - bounds.top +
-        gap * (parseFloat(style.getPropertyValue('--tophud-zoom')) || 1.1);
+    const row = hud.getBoundingClientRect();
+    if (!row.height) return;
+    // Safari может изменить масштаб без изменения offsetWidth. Берём реальные
+    // края групп, включая зеркальный режим, без повторного умножения на zoom.
+    const hearts = document.getElementById('livesContainer').getBoundingClientRect();
+    const feather = document.getElementById('staminaBadge').getBoundingClientRect();
+    const spacing = Math.max(hearts.left - feather.right, feather.left - hearts.right);
+    const gap = spacing > 4 && spacing < 16 ? spacing : 6 * uiFx();
+    const top = Math.ceil(Math.max(row.bottom, stats.getBoundingClientRect().bottom) - bounds.top + gap);
     document.getElementById('buffBar').style.top = top + 'px';
     document.getElementById('skyClock').style.top = top / uiFx() + 'px';
 }
@@ -805,7 +809,7 @@ function fitTopHud() {
     const hud = document.getElementById('topHud'); if (!hud) return;
     const left = hud.firstElementChild, right = hud.lastElementChild; if (!left || !right || left === right) return;
     if (!left.offsetWidth) return;
-    const key = hud.offsetWidth + '|' + Math.ceil(maxLives) + '|' + hud.classList.contains('hud-swap');
+    const key = [hud.offsetWidth, uiFx(), document.documentElement.style.getPropertyValue('--tb'), document.documentElement.style.getPropertyValue('--stam-k')].join('|') + '|' + Math.ceil(maxLives) + '|' + hud.classList.contains('hud-swap');
     if (key === _hudFitKey) return;
     let k = 1; hud.style.setProperty('--hk', '1');
     // меряем в координатах самой панели (offset*): у панели свой zoom, getBoundingClientRect тут врёт
@@ -819,8 +823,18 @@ function fitTopHud() {
 }
 (function () {
     const hud = document.getElementById('topHud'); if (!hud || typeof ResizeObserver === 'undefined') return;
-    let raf = 0; const run = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fitTopHud(); }); };
-    const ro = new ResizeObserver(run); ro.observe(hud); [...hud.querySelectorAll('#livesContainer')].forEach(e => ro.observe(e));
+    let raf = 0;
+    const run = () => {
+        if (!raf) raf = requestAnimationFrame(() => {
+            raf = 0;
+            const key = _hudFitKey;
+            fitTopHud();
+            if (key === _hudFitKey) alignBuffBar();
+        });
+    };
+    window.visualViewport?.addEventListener('resize',run);
+    window.addEventListener('pageshow',run);
+    const ro = new ResizeObserver(run); ro.observe(hud); hud.querySelectorAll('#topHudStats,#livesContainer,#staminaBadge').forEach(e => ro.observe(e));
 })();
 
 function renderLivesHUD() {

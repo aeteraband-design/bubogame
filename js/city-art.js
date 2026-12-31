@@ -307,10 +307,18 @@ function tileRouteLayer(c,off,w,top=0,h=height-top) {
         return;
     }
     const snap=x=>(Math.round(x*a+e)-e)/a;
+    // На шве не передаём две панорамы целиком. Границы берём по холсту
+    // с запасом на фильтрацию, привязку общего стыка к пикселю сохраняем.
+    const minX=(-e-2)/a, maxX=(ctx.canvas.width-e+2)/a;
     let left=snap(-off);
     for(let n=1;n<=Math.ceil((width+off)/w);n++){
         const right=snap(n*w-off);
-        ctx.drawImage(c,left,top,right-left,h);
+        const k=(right-left)/c.width;
+        const x0=Math.max(0,Math.floor((minX-left)/k));
+        const x1=Math.min(c.width,Math.ceil((maxX-left)/k));
+        if (x1>x0) {
+            ctx.drawImage(c,x0,0,x1-x0,c.height,left+x0*k,top,(x1-x0)*k,h);
+        }
         left=right;
     }
 }

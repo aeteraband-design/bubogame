@@ -4,7 +4,7 @@
 module.exports = function checkInventory() {
     function check(ok, label) { if (!ok) throw Error(label); }
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !PG.xp && !coinsGet() && !PS.att && !Object.keys(invGet()).length, 'Нужен чистый профиль');
+        !PG.xp && coinsGet() === 5 && !PS.att && !Object.keys(invGet()).length, 'Нужен чистый профиль');
     check(FlightAttempts.start(), 'Не удалось начать полёт');
     const button = k => document.querySelector('#invBar button[data-k="' + k + '"]');
     const tap = k => button(k).click();

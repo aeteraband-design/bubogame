@@ -376,6 +376,76 @@ function drawTutorialPause(timestamp) {
     }
 }
 
+// Только для ручного прогона по ссылке ?qa=1. Без сети, записи и перехвата ввода.
+const flightMeter = new URLSearchParams(location.search).get('qa') === '1' ? (() => {
+    const panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;right:4px;top:calc(10% + 10px);z-index:1999;pointer-events:none;background:#160b32df;color:white;padding:5px;border-radius:6px;white-space:pre;font:11px/1.35 monospace';
+    panel.id = 'flightMeter';
+    panel.setAttribute('aria-hidden','true');
+    panel.hidden = true;
+    container.appendChild(panel);
+    let elapsed = 0, frames = 0, worst = 0, flash = 0, wasFlash = false;
+    // Сводка только в диагностике. Одна гистограмма на сценарий, без списка кадров.
+    const groups = new Map();
+    let previous = '', paused = false;
+    function summarize() {
+        if (paused || !groups.size) return;
+        paused = true;
+        const rows = ['FPS · p95 · >33 мс'];
+        for (const [label,g] of groups) {
+            let count = Math.ceil(g.n*.95), p95 = 0;
+            while (count > g.hist[p95]) count -= g.hist[p95++];
+            rows.push(label+'  '+Math.round(g.n*1000/g.ms)+' · '+p95+(p95===500?'+':'')+' · '+Math.round(100*g.slow/g.n)+'%');
+        }
+        panel.textContent = rows.join('\n');
+        panel.hidden = false;
+    }
+    function reset() {
+        if (!gameActive) groups.clear();
+        paused = false;
+        previous = '';
+        panel.hidden = true;
+        elapsed = frames = worst = flash = 0;
+        wasFlash = false;
+    }
+    function sample(dt) {
+        if (!gameActive || document.hidden || waitingFirstTap || flightHeld) return reset();
+        if (paused) reset();
+        if (!(dt > 0)) { previous = ''; return; }
+        if (previous) {
+            let g = groups.get(previous);
+            if (!g) {
+                g = {n:0,ms:0,slow:0,hist:new Uint32Array(501)};
+                groups.set(previous,g);
+            }
+            g.n++; g.ms += dt;
+            if (dt>33.34) g.slow++;
+            g.hist[Math.min(500,Math.round(dt))]++;
+        }
+        // Интервал относится к предыдущему нарисованному кадру.
+        if (wasFlash) flash = Math.max(flash,dt);
+        worst = Math.max(worst,dt);
+        elapsed += dt;
+        frames++;
+        if (elapsed < 1000) return;
+        const timer = document.querySelector('#buffBar .buff-tag:not([data-leaving]):not(.in-flight)');
+        const gap = timer ? Math.round(timer.getBoundingClientRect().top -
+            document.getElementById('topHudStats').getBoundingClientRect().bottom) : null;
+        panel.textContent = Math.round(frames*1000/elapsed)+' FPS · '+Math.round(worst)+' мс' +
+            '\nМолния макс. '+(flash ? Math.round(flash)+' мс' : '—') +
+            '\nЗазор '+(gap == null ? '—' : gap+' px');
+        panel.hidden = false;
+        elapsed = frames = worst = 0;
+    }
+    document.addEventListener('visibilitychange',reset);
+    function painted() {
+        wasFlash = STORM.flash > .01;
+        const tipsy = currentDrunkFactor>.01;
+        previous = SkyFlight.current() ? 'Небо' : wasFlash ? (tipsy?'Вспышка + эффект':'Вспышка') : tipsy ? 'Опьянение' : stormCover>.1 ? 'Непогода' : 'Полёт';
+    }
+    return {sample,reset,summarize,painted};
+})() : null;
+
 // Совет в меню, без изменения выбора игрока. Считаем время между игровыми
 // кадрами, а не физический шаг, который сглаживается и замедляется.
 const graphicsAdvice=(()=>{
@@ -699,6 +769,10 @@ function holdBlitzFrame(k){
     container.classList.add('keep-blitz-sky');
 }
 function gameLoop(timestamp) {
+    if (flightMeter) {
+        if (!gameActive || document.hidden) flightMeter.reset();
+        else if (flightHeld) flightMeter.summarize();
+    }
     if(BuboStorage.stopped)return;
     if(!lastTime||canvas.__resized||flightHeld||document.hidden||window.FlightQuiz?.frozen)graphicsAdvice.reset();
     if(sceneUnavailable||!width||!height){lastTime=0;requestAnimationFrame(gameLoop);return}
@@ -782,6 +856,7 @@ function gameLoop(timestamp) {
     lastTime = timestamp;
 
     const rawDt = dt;
+    flightMeter?.sample(rawDt);
     if (dt > 100 || dt < 0) dt = 16.666; 
     // Одиночный пропуск кадра не должен за один шаг переносить сову и трубы
     // на двойное расстояние. Возвращаем пропущенное время небольшими долями.
@@ -830,7 +905,10 @@ function gameLoop(timestamp) {
         const step = Math.max(0, dtMult) * 0.02;
         tutorialCameraDrunk = Math.abs(delta) <= step ? null : tutorialCameraDrunk + Math.sign(delta) * step;
     }
-    if(!blitzFrame)draw();
+    if (!blitzFrame) {
+        draw();
+        if (flightMeter && gameActive && !waitingFirstTap) flightMeter.painted();
+    }
     if(!tutorialSession&&gameActive)window.FlightQuiz?.check();
     if (tutorialSession) tutorialSession.lesson?.afterFrame();
     requestAnimationFrame(gameLoop);

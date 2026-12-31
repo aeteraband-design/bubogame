@@ -78,10 +78,12 @@ const Haptics = {
             input.setAttribute('switch', '');
             label = document.createElement('label');
             label.ariaHidden = 'true';
-            label.style.display = 'none';
+            // Системный switch должен участвовать в раскладке WebKit.
+            input.tabIndex = -1;
+            label.style.cssText = 'position:fixed;left:-32px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
             label.appendChild(input);
             for (const t of ['click', 'change']) label.addEventListener(t, e => e.stopPropagation());
-            document.head.appendChild(label);
+            document.body.appendChild(label);
             label.click();
         } catch (e) {}
         finally { label?.remove(); }
@@ -123,7 +125,7 @@ document.addEventListener('pointerdown', e => {
 document.addEventListener('pointerup', e => {
     const down = Haptics._down, pending = Haptics._pending;
     Haptics._pending = Haptics._down = null;
-    if (pending && down && e.pointerId === down.id && performance.now() - down.time < 180 &&
+    if (pending && down && e.pointerId === down.id && performance.now() - down.time < 350 &&
         Haptics.enabled && !document.hidden) Haptics.iosPlay(pending);
 }, true);
 for (const name of ['pointercancel','touchcancel','visibilitychange']) {

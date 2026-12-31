@@ -391,7 +391,18 @@ const FlightCard=(()=>{
     const target=e=>mode==='resume'?at('[data-fq=fly]'):e.target.closest('button');
     el.addEventListener('pointerdown',e=>{
         e.stopPropagation();
+        if(e.isPrimary===false){touch=null;return}
         const b=target(e);touch=b&&!b.disabled&&performance.now()>=unlock?b:null;
+    });
+    // На телефоне синтетический click иногда теряется. Засчитываем завершённый
+    // тап на том же ответе, не принимаем прокрутку и переход на другую кнопку.
+    el.addEventListener('pointerup',e=>{
+        if(e.pointerType!=='touch'||!e.isPrimary||!touch||touch.dataset.pick==null)return;
+        const b=touch;
+        touch=null;
+        if(!b.isConnected||b.disabled||mode!=='ask'||at('.fq-zoom:not([hidden])'))return;
+        if(document.elementFromPoint(e.clientX,e.clientY)?.closest('button')!==b)return;
+        FlightQuiz.pick(+b.dataset.pick);
     });
     el.addEventListener('pointercancel',()=>touch=null);
     el.addEventListener('click',e=>{

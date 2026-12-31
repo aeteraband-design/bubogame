@@ -30,7 +30,7 @@ module.exports = async function checkAttempts() {
     }
 
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !PG.xp && !coinsGet() && !PS.att && !route.pending && !route.draw &&
+        !PG.xp && coinsGet() === 5 && !PS.att && !route.pending && !route.draw &&
         selectedTopic() === 'all' && MAX_ATTEMPTS === 2, 'Нужен новый профиль после пропуска урока');
     balance(2, 2, 0, 0);
     start('all', 'day');
@@ -49,9 +49,9 @@ module.exports = async function checkAttempts() {
     check(collected.attempt.source === 'day', 'Новая покупка не заменяет занятую дневную попытку');
     check(seats.occupied().every(row => row.f.attempt.source === 'day'), 'Обе паузы остались дневными');
 
-    // Контрольная точка перед первым знаком второго активного дня.
+    // Контрольная точка перед первым знаком третьего активного дня.
     const calendar = pfAwards.record();
-    calendar.days = 1;
+    calendar.days = 2;
     calendar.last = new Date(Date.parse(todayKey()+'T00:00:00Z')-86400000).toISOString().slice(0,10);
     BuboStorage.setItem(pfAwards.key, JSON.stringify(calendar));
     pfOnFlightQuestion(1);
@@ -110,7 +110,7 @@ module.exports = async function checkAttempts() {
     start('geo', 'day'); start('all', 'day');
     const old = collected.attempt;
     AttemptDialog.again();
-    check(/В лавку/.test(button()?.textContent), 'Перед полуночью нет свободных попыток');
+    check(/В лавку/i.test(button()?.textContent), 'Перед полуночью нет свободных попыток');
     nextDay();
     check(/Начать заново/.test(button()?.textContent) && collected.attempt === old, 'Переход суток не перезапускает полёт');
     button().click();

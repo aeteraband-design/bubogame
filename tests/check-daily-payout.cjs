@@ -79,7 +79,7 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         pfAwards.update('skySign');
         pfAwards.update('skySign');
         const r=stable();
-        eq([r.days,r.last,r.signs,r.reserve,r.attempts,r.price],[2,day,1,1,3,350],'Запас за первый «?» в небе');
+        eq([r.days,r.last,r.signs,r.reserve,r.attempts,r.price],[2,day,1,0,2,350],'Второй день без добавочной попытки');
         eq([r.paid,r.total,r.extra,r.coins],[[false,false,false],100,0,expected.coins+10],'Новые места, без повторного начисления');
         eq([r.m41,r.m42],[expected.m41,expected.m42],'Награды не переоткрыты');
         return r;
@@ -104,7 +104,7 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         eq([later.coins,later.earned,later.total,later.paid,later.extra],[1021,1021,3,r.paid,0],'Старая тройка без новых доплат');
         return later;
     } else {
-        assert(!coinsGet() && !PS.coins && !PG.xp && !book().days && !book().total &&
+        assert(coinsGet()===5 && PS.coins===5 && !PG.xp && book().days===1 && !book().total &&
             !FlightAttempts.occupied().length && attempts===2 && !paidAttempts && !shopStock().attemptUsed,
             'Сценарий требует нового профиля');
         assert(FlightAttempts.start(),'Первая попытка');
@@ -125,7 +125,7 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
             BuboStorage.setItem(pfAwards.key,JSON.stringify(old));
             PG.daily={day,flightXp:20,flightQuestions:10,wins:0,quiz:0,found,pickups:paid?50:5};
             PG.xp=20;
-            coinsAdd(found+(paid?20:10));
+            coinsAdd(found+(paid?20:10)-5);
             medals.daily(old.total,paid);
             pfSaveProg();
             assert(StorageManager.saveLocal(),'Старый профиль v2');
@@ -135,27 +135,27 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
             assert(bank,'Для проверки ступеней нужен особый день');
             coinsAdd(1000);
             pfAwards.update();
-            eq([coinsGet(),pfTodayXp().found||0,book().total],[1000,0,0],'Прочие доходы не засчитываются');
+            eq([coinsGet(),pfTodayXp().found||0,book().total],[1005,0,0],'Прочие доходы не засчитываются');
             if(step==='skill') {
                 PG.sk.coins=10;
                 for(let i=0;i<5;i++)eq(pfFlightCoins(5),6,'Прибавка навыка');
                 eq([pfFlightCoins(4),pfTodayXp().found,PG.coinCarry],[4,34,80],'Сохранённая доля монеты');
                 eq([pfFlightCoins(1),PG.coinCarry],[2,0],'Целая монета за накопленные доли');
-                eq([pfTodayXp().found,coinsGet(),book().total],[36,1046,1],'Первый порог с «Монетным нюхом»');
+                eq([pfTodayXp().found,coinsGet(),book().total],[36,1051,1],'Первый порог с «Монетным нюхом»');
             } else {
                 reach(34);
-                eq([coinsGet(),book().total],[1034,0],'До первого порога');
+                eq([coinsGet(),book().total],[1039,0],'До первого порога');
                 // Синтетически пересекаем все четыре ступени одним зачислением.
                 pickup(969);
-                eq([coinsGet(),book().total,book().extra],[2103,1,90],'Один зачёт и всего 100');
+                eq([coinsGet(),book().total,book().extra],[2108,1,90],'Один зачёт и всего 100');
             }
             const r=stable();
-            eq([r.days,r.reserve,r.progress,r.paid],[0,0,1,[false,false,true]],'Монеты не дают день календаря');
+            eq([r.days,r.reserve,r.progress,r.paid],[1,0,1,[false,false,true]],'Монеты не дают день календаря');
             return r;
         }
         assert(['full','shop'].includes(step),'Неизвестный шаг теста');
         collectFlightQuestion();
-        eq([book().days,coinsGet()],[0,0],'Значок темы не даёт день');
+        eq([book().days,coinsGet()],[1,5],'Первый подарок уже получен при входе');
         pfAwards.update('skySign');
         const r=book(), d=pfTodayXp();
         eq([r.days,d.tasks.a,d.tasks.n,d.tasks.map,d.tasks.kind,d.tasks.alt,d.tasks.first,d.tasks.bank],

@@ -118,7 +118,7 @@ function stormInMenu() {
 }
 function stormClearNow() {
     STORM.snow.length=0; STORM.snowHits.length=0;
-    stormIntensity = 0; stormCover = 0; STORM.fade = 0; STORM.drops.length = 0; STORM.flashT0 = -1; STORM.flash = 0; STORM.bolt = null; STORM.nextAt = 0; STORM.wet = 0;
+    stormIntensity = 0; stormCover = 0; STORM.fade = 0; STORM.drops.length = 0; STORM.flashT0 = -1; STORM.flash = STORM.cityF = 0; STORM.bolt = null; STORM.nextAt = 0; STORM.wet = 0;
     STORM.cl = null; WX.on = false; WX.left = -1; WX.peak=0;
 }
 function stormUpdate() {
@@ -347,10 +347,32 @@ function stormSkyGrad() {
 }
 function stormStarK() { return 1 - 0.85 * stormSmooth(0, 0.85, stormCover); }
 
+// Два мягких ореола постоянного цвета. Во время вспышки меняется только яркость.
+function stormFlashSprites() {
+    if (STORM.glows) return STORM.glows;
+    function glow(inner, start, mid, end) {
+        const c = document.createElement('canvas');
+        c.width = c.height = 256;
+        const g = c.getContext('2d');
+        const fill = g.createRadialGradient(128,128,128*inner,128,128,128);
+        fill.addColorStop(0,start);
+        if (mid) fill.addColorStop(.5,mid);
+        fill.addColorStop(1,end);
+        g.fillStyle = fill;
+        g.fillRect(0,0,256,256);
+        return c;
+    }
+    return STORM.glows = {
+        back: glow(20/420,'rgba(120,210,255,.42)','rgba(80,150,230,.16)','rgba(60,120,220,0)'),
+        front: glow(10/300,'rgba(150,225,255,.28)',null,'rgba(150,225,255,0)')
+    };
+}
+
 // Сначала дальние планы, затем молния между тучами и ближний план.
 function stormDrawBack() {
     const cv=stormCover;
     if (cv<.001 || citySand()) return;
+    if (!STORM.glows && cv > .12) stormFlashSprites();
     const sprites=stormBuildClouds(), L=stormCloudSet(), yb=stormCloudBottom();
     ctx.save();
     try {
@@ -368,9 +390,8 @@ function stormDrawBack() {
         // вспышка подсвечивает и ближние тучи
         if (STORM.flash > 0.01) {
             ctx.globalCompositeOperation = 'lighter';
-            const g = ctx.createRadialGradient(STORM.flashX, yb - 40, 10, STORM.flashX, yb - 40, 300);
-            g.addColorStop(0, `rgba(150, 225, 255, ${0.28 * STORM.flash})`); g.addColorStop(1, 'rgba(150, 225, 255, 0)');
-            ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(STORM.flashX - 300, yb - 340, 600, 600);
+            ctx.globalAlpha = STORM.flash;
+            ctx.drawImage(stormFlashSprites().front, STORM.flashX - 300, yb - 340, 600, 600);
             ctx.globalCompositeOperation = 'source-over';
         }
     } finally { ctx.restore(); }
@@ -379,9 +400,9 @@ function stormDrawFlashBack(yb) {
     const f = STORM.flash, x = STORM.flashX;
     ctx.globalCompositeOperation = 'lighter';
     // широкая мягкая зарница: небо и тучи вокруг разряда загораются холодным светом
-    const g = ctx.createRadialGradient(x, yb - 20, 20, x, yb - 20, 420);
-    g.addColorStop(0, `rgba(120, 210, 255, ${0.42 * f})`); g.addColorStop(0.5, `rgba(80, 150, 230, ${0.16 * f})`); g.addColorStop(1, 'rgba(60, 120, 220, 0)');
-    ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(x - 420, yb - 440, 840, 840);
+    ctx.globalAlpha = f;
+    ctx.drawImage(stormFlashSprites().back, x - 420, yb - 440, 840, 840);
+    ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     const b = STORM.bolt;
     if (!b) return;
@@ -391,11 +412,22 @@ function stormDrawFlashBack(yb) {
         g.addColorStop(1,'rgb('+rgb+')');
         return g;
     };
-    const line = (pts) => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); };
+    // Геометрия разряда неизменна до затухания, меняются только цвет и яркость.
+    if (!b.paths) {
+        b.paths = [b.main,...b.branches].map(pts => {
+            const path = new Path2D();
+            for (let i=0; i<pts.length; i++) {
+                const [x,y] = pts[i];
+                if (i) path.lineTo(x,y); else path.moveTo(x,y);
+            }
+            return path;
+        });
+    }
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.35 * f; ctx.strokeStyle = stroke('120,220,255'); ctx.lineWidth = 7; line(b.main);   // ореол без размытия (дёшево)
-    ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = stroke('232,251,255'); ctx.lineWidth = 2; line(b.main);
-    ctx.lineWidth = 1.1; ctx.globalAlpha = 0.7 * f; b.branches.forEach(line);
+    ctx.globalAlpha = 0.35 * f; ctx.strokeStyle = stroke('120,220,255'); ctx.lineWidth = 7; ctx.stroke(b.paths[0]);   // ореол без размытия (дёшево)
+    ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = stroke('232,251,255'); ctx.lineWidth = 2; ctx.stroke(b.paths[0]);
+    ctx.lineWidth = 1.1; ctx.globalAlpha = 0.7 * f;
+    for (let i=1;i<b.paths.length;i++) ctx.stroke(b.paths[i]);
     ctx.globalAlpha = 1;
 }
 
@@ -496,15 +528,6 @@ function stormCityLayerLight(L, li, off, y0) {
             const side = 0.3 + 0.7 * Math.abs(vx) / len, t = stormClamp(0.5 + vx / Math.max(40, bd.w * 1.2));
             blit(R.r, k * side * t, x, sx, sw, sy, sh);
             blit(R.l, k * side * (1 - t), x, sx, sw, sy, sh);
-        }
-    }
-    // вспышка: весь слой на миг чуть светлеет
-    if (fl > 0.01) {
-        ctx.globalAlpha = 0.07 * fl * (far ? 0.7 : 1);
-        const kk = L.canvas.width / L.tileW;
-        for (let x = -off; x < width; x += L.tileW) {
-            const d0 = Math.max(0, x), d1 = Math.min(width, x + L.tileW);
-            if (d1 > d0) ctx.drawImage(L.canvas, (d0 - x) * kk, 0, (d1 - d0) * kk, L.canvas.height, d0, y0, d1 - d0, L.H);
         }
     }
     ctx.restore();

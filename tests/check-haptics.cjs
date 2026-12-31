@@ -60,9 +60,11 @@ module.exports=async function checkHaptics(){
         pointer('pointerup');pointer('pointerup');same(labels,start+1,'Ровно один щелчок');
         pointer('pointerdown');Haptics.flap();await Promise.resolve();pointer('pointercancel');pointer('pointerup');
         same(labels,start+1,'Отменённое нажатие');
+        pointer('pointerdown');Haptics.flap();await Promise.resolve();await wait(210);pointer('pointerup');
+        same(labels,start+2,'Обычное касание дольше 180 мс');
         Haptics.enabled=false;Haptics.hit();await Promise.resolve();Haptics.enabled=true;
-        same(labels,start+1,'Вибрация отключена');
-        same(document.head.querySelectorAll('input[switch]').length,0,'Остались переключатели');
+        same(labels,start+2,'Вибрация отключена');
+        same(document.querySelectorAll('input[switch]').length,0,'Остались переключатели');
         HTMLLabelElement.prototype.click=original;
         api(p=>{if(p)events.push(['pulse',p]);return true});
         await qzLoadBank();route.unlocked=5;chooseCity(3,false,'all');

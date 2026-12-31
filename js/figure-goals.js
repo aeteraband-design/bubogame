@@ -152,6 +152,7 @@ function prepareStage(id){
         }
         // При следующем открытии повторим запрос оригинала. Здесь оставим малую копию.
         await stage.preview;
+        // Прогрев может завершиться ошибкой ещё до открытия витрины.
         if(preparedStage===stage)preparedStage=null;
         if(stage.ready)return;
         node.classList.add('figure-unavailable');
@@ -171,6 +172,7 @@ async function decodeFigure(img){
 function paintFigure(stage,img){
     const {node}=stage, current=node.querySelector('img.figure');
     if(current!==img){
+        if(!current)return;
         current.replaceWith(img);
         node.querySelector('.case-lit').style.setProperty('--silhouette','url("'+img.src+'")');
     }
@@ -181,16 +183,24 @@ function paintFigure(stage,img){
 }
 function whenFigureVisible(stage){
     // Прогрев меню не запрашивает копию. Она нужна только при открытии до готовности оригинала.
-    if(!stage.ready&&!stage.preview&&showcasePreview[stage.id]){
-        const small=new Image();
-        small.alt='';
-        small.className='figure';
-        small.fetchPriority='high';
-        if(shareFigureMask)small.crossOrigin='anonymous';
-        small.src=showcasePreview[stage.id];
-        stage.preview=decodeFigure(small).then(ok=>{
-            if(ok&&!stage.ready)paintFigure(stage,small);
-        });
+    if(!stage.ready&&!stage.preview){
+        stage.preview=(async()=>{
+            // Для тем без специальной копии используем локальную миниатюру профиля.
+            const sources=[showcasePreview[stage.id],goalFigureUrl(stage.id)].filter(Boolean);
+            for(const src of sources){
+                if(stage.ready)return;
+                const small=new Image();
+                small.alt='';
+                small.className='figure';
+                small.fetchPriority='high';
+                if(shareFigureMask)small.crossOrigin='anonymous';
+                small.src=src;
+                if(await decodeFigure(small)){
+                    if(!stage.ready)paintFigure(stage,small);
+                    return;
+                }
+            }
+        })();
         // Ошибка малой копии не должна прерывать загрузку оригинала.
         stage.visible=Promise.race([stage.preview,stage.pending]).then(()=>stage.ready?undefined:stage.pending);
     }
