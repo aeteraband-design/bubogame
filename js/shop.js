@@ -828,7 +828,26 @@ function shopSyncBtn() {
     setInterval(shopSyncBtn, 2000);
     const openAdm = () => { const b = document.getElementById('openAdminBtn'); if (b) b.click(); };
     const ss = document.getElementById('startScreen');
-    if (ss) ss.addEventListener('touchstart', (e) => { if (e.touches && e.touches.length >= 3) { e.preventDefault(); openAdm(); } }, { passive: false });
+    // Считаем максимальное число одновременных касаний. Третий палец
+    // при жесте диагностики не должен успеть открыть админку.
+    let peak = 0, menuTouch = false;
+    function clearGesture() { peak = 0; menuTouch = false; }
+    window.addEventListener('touchstart', e => {
+        if (e.touches.length === e.changedTouches.length) clearGesture();
+        if (!peak) menuTouch = !!ss?.contains(e.target);
+        peak = Math.max(peak, e.touches.length);
+        if (peak >= 3 && e.cancelable) e.preventDefault();
+    }, {capture:true, passive:false});
+    window.addEventListener('touchend', e => {
+        if (peak >= 3 && e.cancelable) e.preventDefault();
+        if (e.touches.length) return;
+        const fingers = peak, admin = menuTouch && !ss?.classList.contains('hidden');
+        clearGesture();
+        if (fingers === 4 && typeof toggleFlightMeter === 'function') toggleFlightMeter();
+        else if (fingers === 3 && admin) openAdm();
+    }, {capture:true, passive:false});
+    window.addEventListener('touchcancel', clearGesture, true);
+    document.addEventListener('visibilitychange', clearGesture);
     window.addEventListener('keydown', (e) => { if (e.ctrlKey && e.shiftKey && (e.code === 'KeyA')) { e.preventDefault(); openAdm(); } });
 })();
 window.addEventListener('resize', () => { try { if (shRoot && !shRoot.classList.contains('hidden')) shopFit(); } catch (e) {} });

@@ -1697,15 +1697,18 @@ function handleTap(e) {
         } else {
             if (pipes.length === 0) spawnInitialPipes();
             if (typeof shopOnFlightStart === 'function') shopOnFlightStart();
-            if (!routeEffects.chip(e) && !routeFauna.tug()) owl.flap();
+            if (!routeEffects.chip(e) && !routeFauna.tug()) {flightMeter?.input(flightInputTime(e));owl.flap()}
             return;
         }
     }
     if (!gameActive) return;
-    if (SkyFlight.tap(soft)) return;
+    if (SkyFlight.tap(soft)) {
+        if(SkyFlight.current()?.phase==='fly')flightMeter?.input(flightInputTime(e));
+        return;
+    }
     if (routeEffects.wake(e) || routeEffects.chip(e)) return;
     if (typeof shazamBlocksTap === 'function' && shazamBlocksTap()) return;   // на зарядке ШАЗАМа сова скачет сама
-    if (!routeFauna.tug()) owl.flap(soft);
+    if (!routeFauna.tug()) {flightMeter?.input(flightInputTime(e));owl.flap(soft)}
 }
 
 window.addEventListener('keydown', (e) => {
@@ -1748,13 +1751,27 @@ for (const layer of container.querySelectorAll(
     layer.addEventListener('touchmove', preventFlightPan, {passive:false});
 }
 
+// На паузе отличаем одиночный тап от жеста диагностики до возобновления.
+let heldTouch = null;
+function cancelHeldTouch() { heldTouch = null; }
+window.addEventListener('pointerdown', cancelHeldTouch, true);
+window.addEventListener('pointercancel', cancelHeldTouch, true);
+document.addEventListener('visibilitychange', cancelHeldTouch);
+window.addEventListener('pointerup', e => {
+    if (!heldTouch || heldTouch.pointerId !== e.pointerId) return;
+    const press = heldTouch;
+    cancelHeldTouch();
+    if (flightHeld && gameActive && Math.hypot(e.clientX-press.clientX,e.clientY-press.clientY)<16) handleTap(press);
+}, true);
 container.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' && e.isPrimary === false) { cancelHintPress(); return; }
     if (e.target.closest('#tutorialControls, #rulesModal, #adminModal, #gameOverModal, #rouletteModal, #winModal, #resetConfirmModal, #startScreen, #homeBtn, #goalInfo, #goalsDialog, #musicToggleBtn')) return;
     if (!gameActive && !waitingFirstTap) return;
     if (document.getElementById('tapToStartMsg').classList.contains('hazard-hint')) {
         hintPress = canAcknowledgeHint(e) ? {id:e.pointerId, since:hazardUnlockAt, x:e.clientX, y:e.clientY} : null;
         return;
     }
+    if (flightHeld && e.pointerType === 'touch') { heldTouch = e; return; }
     handleTap(e);
 });
 

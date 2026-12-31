@@ -372,31 +372,143 @@ function drawTutorialPause(timestamp) {
 
 // ?qa=pause показывает только сводку после остановки. Без сети и записи.
 const flightMeterMode = new URLSearchParams(location.search).get('qa');
-const flightMeter = ['1','pause'].includes(flightMeterMode) ? (() => {
+let flightMeter = ['1','pause'].includes(flightMeterMode) ? createFlightMeter(flightMeterMode) : null;
+function createFlightMeter(mode) {
     const panel = document.createElement('div');
-    panel.style.cssText = 'position:fixed;right:4px;top:calc(10% + 10px);z-index:1999;pointer-events:none;background:#160b32df;color:white;padding:5px;border-radius:6px;white-space:pre;font:11px/1.35 monospace';
+    panel.style.cssText = 'position:fixed;left:8px;top:calc(10% + 10px);z-index:1999;pointer-events:none;background:#160b32df;color:white;padding:5px;border-radius:6px;white-space:pre;font:11px/1.35 monospace';
     panel.id = 'flightMeter';
     panel.setAttribute('aria-hidden','true');
     panel.hidden = true;
-    container.appendChild(panel);
+    document.body.appendChild(panel);
     let elapsed = 0, frames = 0, worst = 0, flash = 0, wasFlash = false;
     // Сводка только в диагностике. Одна гистограмма на сценарий, без списка кадров.
     const groups = new Map();
     let previous = '', paused = false;
+    function align() {
+        const right = document.documentElement.classList.contains('hud-ll');
+        panel.style.left = right ? 'auto' : '8px';
+        panel.style.right = right ? '8px' : 'auto';
+    }
+    // Суммы по миллисекундным интервалам дают 1% low без сортировки всех кадров.
+    const counts=new Uint32Array(2001), sums=new Float64Array(counts.length);
+    const slowest=Array.from({length:5},()=>({dt:0}));
+    let total=0, duration=0, logic=0, drawing=0, touches=0, latency=0, maxTap=0;
+    let pending=0, flags=0, map=0, leg=0, before=0, drawAt=0, logicMs=0, drawMs=0;
+    const names=['Молния','Непогода','Опьянение','ШАЗАМ','Щит','Плохой щит','Ускорение','Замедление',
+        'Лёд','Переедание','Сжатие','Перо','Галлюцинации'];
+    const effects=bits=>names.filter((_,i)=>bits&(1<<i)).join(', ')||'без эффектов';
+    function record(dt){
+        const bin=Math.min(2000,Math.round(dt));
+        counts[bin]++;sums[bin]+=dt;
+        total++;duration+=dt;logic+=logicMs;drawing+=drawMs;
+        if(dt<=slowest[4].dt)return;
+        const entry=slowest[4];
+        let i=4;
+        while(i&&slowest[i-1].dt<dt){slowest[i]=slowest[i-1];i--}
+        slowest[i]=entry;
+        entry.dt=dt;entry.at=duration;entry.flags=flags;entry.map=map;entry.leg=leg;
+        entry.logic=logicMs;entry.draw=drawMs;
+    }
+    function low(){
+        if(total<100)return '—';
+        const n=Math.ceil(total*.01);
+        let rest=n,ms=0;
+        for(let i=counts.length-1;i>=0&&rest;i--)if(counts[i]){
+            const take=Math.min(rest,counts[i]);
+            ms+=sums[i]*take/counts[i];rest-=take;
+        }
+        return Math.round(1000*n/ms);
+    }
+    function input(t){
+        if(t>0&&!pending)pending=t;
+    }
+    function beginDraw(){
+        drawAt=performance.now();
+        logicMs=drawAt-before;
+    }
+    function showReport(summary,report){
+        panel.classList.add('fps-report');
+        panel.removeAttribute('aria-hidden');
+        panel.innerHTML='<div class="fps-head"><strong></strong><button type="button" aria-expanded="false">Подробнее</button></div>'+
+            '<div class="fps-brief"></div><pre hidden></pre><button type="button" class="fps-copy">Скопировать отчёт</button>';
+        const details=panel.querySelector('pre'), toggle=panel.querySelector('button'), copy=panel.querySelector('.fps-copy');
+        panel.querySelector('strong').textContent=summary;
+        const brief=panel.querySelector('.fps-brief');
+        brief.textContent=report.slice(1,3).join('\n');
+        const text=report.join('\n');
+        details.textContent=text;
+        function expand(on){
+            details.hidden=!on;brief.hidden=on;
+            toggle.textContent=on?'Свернуть':'Подробнее';
+            toggle.setAttribute('aria-expanded',String(on));
+        }
+        toggle.onclick=()=>expand(details.hidden);
+        copy.onclick=async()=>{
+            try{
+                if(!navigator.clipboard?.writeText)throw Error();
+                await navigator.clipboard.writeText(text);
+                copy.textContent='Скопировано ✓';
+            }catch{
+                if(!copy.isConnected)return;
+                expand(true);
+                const range=document.createRange(),selection=window.getSelection();
+                range.selectNodeContents(details);
+                selection.removeAllRanges();selection.addRange(range);
+                let ok=false;
+                try{ok=document.execCommand('copy')}catch{}
+                if(ok)selection.removeAllRanges();
+                copy.textContent=ok?'Скопировано ✓':'Скопируй выделенный текст';
+            }
+        };
+        panel.hidden=false;
+    }
     function summarize() {
-        if (paused || !groups.size) return;
-        paused = true;
-        const rows = ['FPS · p95 · >33 мс'];
-        for (const [label,g] of groups) {
-            let count = Math.ceil(g.n*.95), p95 = 0;
-            while (count > g.hist[p95]) count -= g.hist[p95++];
+        if(menuStart)reset();
+        if(paused||!total)return;
+        paused=true;
+        const fps=Math.round(total*1000/duration);
+        let p=0,needed=Math.ceil(total*.95);
+        while(needed>counts[p])needed-=counts[p++];
+        const summary=fps+' FPS · 1% Low '+low();
+        const standalone=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+        const rows=[
+            document.title+' · '+CITIES[map].name,
+            'Пик '+Math.round(slowest[0].dt)+' мс · p95 '+p+(p===2000?'+':'')+' мс · '+(duration/1000).toFixed(1)+' с',
+            'Логика '+(logic/total).toFixed(1)+' мс · Рисование '+(drawing/total).toFixed(1)+' мс',
+            summary+' · Кадры '+total,
+            'Касание → отправка кадра, мс: '+(touches?(latency/touches).toFixed(1)+' сред., '+Math.round(maxTap)+' макс. ('+touches+')':'—'),
+            'Эффекты: '+effects(flags),
+            'Экран '+innerWidth+'×'+innerHeight+' · DPR '+devicePixelRatio,
+            'Холст '+canvas.width+'×'+canvas.height+' · '+gfxQuality,
+            (standalone?'С иконки':'Браузер')+' · '+(navigator.userAgentData?.platform||navigator.platform||'')+' · '+navigator.userAgent,
+            '', 'Сцены · FPS · p95 мс · >33 мс'
+        ];
+        for(const [label,g] of groups){
+            let count=Math.ceil(g.n*.95),p95=0;
+            while(count>g.hist[p95])count-=g.hist[p95++];
             rows.push(label+'  '+Math.round(g.n*1000/g.ms)+' · '+p95+(p95===500?'+':'')+' · '+Math.round(100*g.slow/g.n)+'%');
         }
-        panel.textContent = rows.join('\n');
-        panel.hidden = false;
+        rows.push('','Долгие кадры · время в полёте');
+        for(const f of slowest)if(f.dt){
+            rows.push((f.at/1000).toFixed(1)+' с · '+Math.round(f.dt)+' мс · '+CITIES[f.map].name+
+                (f.leg===3?' · Блиц':f.leg?' · Небо '+(f.leg===4?3:f.leg):'')+' · '+effects(f.flags)+
+                ' (логика '+f.logic.toFixed(1)+', рисование '+f.draw.toFixed(1)+' мс)');
+        }
+        showReport(summary,rows);
     }
     function reset() {
-        if (!gameActive) groups.clear();
+        menuStart = menuFrames = 0;
+        if (!gameActive && (total || touches)) {
+            groups.clear();counts.fill(0);sums.fill(0);
+            for(const f of slowest)f.dt=0;
+            total=duration=logic=drawing=touches=latency=maxTap=0;
+        }
+        if(paused){
+            panel.classList.remove('fps-report');
+            panel.setAttribute('aria-hidden','true');
+            panel.replaceChildren();
+        }
+        pending=0;
         paused = false;
         previous = '';
         panel.hidden = true;
@@ -404,10 +516,13 @@ const flightMeter = ['1','pause'].includes(flightMeterMode) ? (() => {
         wasFlash = false;
     }
     function sample(dt) {
-        if (!gameActive || document.hidden || waitingFirstTap || flightHeld) return reset();
-        if (paused) reset();
+        if (!gameActive) return;
+        before=performance.now();
+        if (document.hidden || waitingFirstTap || flightHeld) return reset();
+        if (paused || menuStart) {const tap=pending;reset();pending=tap}
         if (!(dt > 0)) { previous = ''; return; }
         if (previous) {
+            record(dt);
             let g = groups.get(previous);
             if (!g) {
                 g = {n:0,ms:0,slow:0,hist:new Uint32Array(501)};
@@ -417,13 +532,14 @@ const flightMeter = ['1','pause'].includes(flightMeterMode) ? (() => {
             if (dt>33.34) g.slow++;
             g.hist[Math.min(500,Math.round(dt))]++;
         }
-        if (flightMeterMode === 'pause') return;
+        if (mode === 'pause') return;
         // Интервал относится к предыдущему нарисованному кадру.
         if (wasFlash) flash = Math.max(flash,dt);
         worst = Math.max(worst,dt);
         elapsed += dt;
         frames++;
         if (elapsed < 1000) return;
+        align();
         const timer = document.querySelector('#buffBar .buff-tag:not([data-leaving]):not(.in-flight)');
         const gap = timer ? Math.round(timer.getBoundingClientRect().top -
             document.getElementById('topHudStats').getBoundingClientRect().bottom) : null;
@@ -435,12 +551,59 @@ const flightMeter = ['1','pause'].includes(flightMeterMode) ? (() => {
     }
     document.addEventListener('visibilitychange',reset);
     function painted() {
+        const end=performance.now();
+        drawMs=end-drawAt;
+        if(pending){
+            const ms=end-pending;
+            if(ms>=0){latency+=ms;touches++;maxTap=Math.max(maxTap,ms)}
+            pending=0;
+        }
+        map=route.current;
+        leg=SkyFlight.current()?.leg||0;
         wasFlash = STORM.flash > .01;
         const tipsy = currentDrunkFactor>.01;
-        previous = SkyFlight.current() ? 'Небо' : wasFlash ? (tipsy?'Вспышка + эффект':'Вспышка') : tipsy ? 'Опьянение' : stormCover>.1 ? 'Непогода' : 'Полёт';
+        flags=(wasFlash?1:0)|(stormCover>.1?2:0)|(tipsy?4:0)|(shazamBusy()?8:0)|
+            (shieldTime>0?16:0)|(badShieldTime>0?32:0)|(speedBoostTime>0?64:0)|(slowMotionTime>0?128:0)|
+            (freezeTime>0?256:0)|(overeatTime>0?512:0)|(compressionTime>0?1024:0)|
+            (infiniteStaminaTime>0?2048:0)|(routeEffects.pickupVision()>0?4096:0);
+        previous = leg ? 'Небо' : wasFlash ? (tipsy?'Вспышка + эффект':'Вспышка') : tipsy ? 'Опьянение' : stormCover>.1 ? 'Непогода' : 'Полёт';
     }
-    return {sample,reset,summarize,painted};
-})() : null;
+    // Вне полёта считаем кадры меню отдельно от полёта и его сводки.
+    let menuStart = 0, menuFrames = 0;
+
+    function menu(now) {
+        if (mode === 'pause') return;
+        if (!menuStart) {
+            reset();
+            menuStart = now;
+            align();
+            panel.textContent = 'FPS · …';
+            panel.hidden = false;
+        } else {
+            menuFrames++;
+            if (now - menuStart < 1000) return;
+            panel.textContent = Math.round(1000 * menuFrames / (now - menuStart)) + ' FPS · Меню';
+            menuStart = now;
+            menuFrames = 0;
+        }
+    }
+    function dispose() {
+        document.removeEventListener('visibilitychange',reset);
+        panel.remove();
+    }
+    return {sample,reset,summarize,painted,menu,dispose,input,beginDraw};
+}
+function toggleFlightMeter() {
+    flightMeter?.dispose();
+    flightMeter = flightMeter ? null : createFlightMeter('1');
+    const note = document.createElement('div');
+    note.id = 'meterNotice';
+    document.getElementById(note.id)?.remove();
+    note.style.cssText = 'position:fixed;top:calc(18% + 28px);left:50%;transform:translateX(-50%);z-index:10001;padding:7px 13px;border-radius:14px;background:#160b32ed;color:white;pointer-events:none;white-space:nowrap;font:700 13px Onest,sans-serif';
+    note.textContent = flightMeter ? 'FPS включён' : 'FPS выключен';
+    document.body.appendChild(note);
+    setTimeout(()=>note.remove(),950);
+}
 
 // Совет в меню, без изменения выбора игрока. Считаем время между игровыми
 // кадрами, а не физический шаг, который сглаживается и замедляется.
@@ -768,8 +931,12 @@ function holdBlitzFrame(k){
 }
 function gameLoop(timestamp) {
     if (flightMeter) {
-        if (!gameActive || document.hidden) flightMeter.reset();
-        else if (flightHeld) flightMeter.summarize();
+        if (document.hidden) flightMeter.reset();
+        else if (!gameActive && (sceneMenu.classList.contains('menu-under-pop') || sceneMenu.classList.contains('hidden'))) flightMeter.reset();
+        else if (flightHeld) {
+            try { flightMeter.summarize(); }
+            catch(error) { console.warn('FPS',error); flightMeter.dispose(); flightMeter=null; }
+        }
     }
     if(BuboStorage.stopped)return;
     if(!lastTime||canvas.__resized||flightHeld||document.hidden||window.FlightQuiz?.frozen)graphicsAdvice.reset();
@@ -904,8 +1071,10 @@ function gameLoop(timestamp) {
         tutorialCameraDrunk = Math.abs(delta) <= step ? null : tutorialCameraDrunk + Math.sign(delta) * step;
     }
     if (!blitzFrame) {
+        flightMeter?.beginDraw();
         draw();
         if (flightMeter && gameActive && !waitingFirstTap) flightMeter.painted();
+        else if (flightMeter && menu && !covered) flightMeter.menu(timestamp);
     }
     if(!tutorialSession&&gameActive)window.FlightQuiz?.check();
     if (tutorialSession) tutorialSession.lesson?.afterFrame();

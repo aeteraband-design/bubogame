@@ -756,3 +756,24 @@ html.menu-pc #rouletteModal #rwWindow .rw-btns { padding-top: 26px !important; }
 /* рулетка в меню: когда есть вращения — цвет как у надписи GAME в логотипе; кружок со счётчиком того же цвета и чуть ближе к центру кнопки */
 #startScreen #openRouletteBtn.rw-menu-btn.has-spins { color: #B979FF !important; border-color: #A855F7 !important; box-shadow: 0 0 12px rgba(168, 85, 247, 0.55) !important; }
 #openRouletteBtn .rw-badge { background: var(--notice,#B979FF); top: -5px; right: -5px; box-shadow: 0 0 8px #b979ff68; }
+
+/* Диагностика только по жесту или параметру qa. Пауза остаётся доступна. */
+#flightMeter.fps-report:not([hidden]){
+    position:fixed;inset:auto 0 auto 0!important;top:max(19%,env(safe-area-inset-top))!important;
+    margin:auto;width:min(342px,92vw);box-sizing:border-box;pointer-events:auto!important;
+    padding:11px 13px!important;border-radius:17px!important;color:#fff;
+    background:linear-gradient(145deg,#32164afc,#160c29fc)!important;border:1px solid #76518f;
+    font:600 13px/1.5 Onest,sans-serif!important;white-space:normal!important;
+}
+#flightMeter .fps-head{display:flex;align-items:center;justify-content:space-between;gap:4px}
+#flightMeter strong{font:800 clamp(13px,3.8vw,15px)/1.2 Onest,sans-serif}
+#flightMeter button{font:700 12px Onest,sans-serif;color:#f1ddff;border:0;border-radius:10px;background:#56346e;min-height:32px;padding:0 10px;cursor:pointer}
+#flightMeter .fps-copy{width:100%;margin-top:8px;min-height:37px;color:white;background:linear-gradient(110deg,#ff9823,#f56d00);font-size:14px}
+#flightMeter .fps-brief,#flightMeter pre{margin:7px 0 0;color:#e6d9f5;white-space:pre-wrap!important;font-variant-numeric:tabular-nums}
+#flightMeter pre{overflow:auto;max-height:34vh;overscroll-behavior:contain;touch-action:pan-y;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;-webkit-touch-callout:default;font:500 12px/1.45 Onest,sans-serif}
+#flightMeter [hidden]{display:none!important}
+@media(max-height:650px){
+    #flightMeter.fps-report:not([hidden]){padding:7px 10px!important;font-size:12px!important}
+    #flightMeter .fps-copy{margin-top:4px;min-height:32px}
+    #flightMeter pre{max-height:25vh}
+}
