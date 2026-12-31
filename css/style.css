@@ -230,6 +230,12 @@
             transition: background-color 0.3s, border-color 0.3s, box-shadow 0.3s;
         }
     
+        /* Когда игра занимает весь экран, внешняя тень целиком за его краями.
+           WebKit пересчитывал размытие вокруг всего холста даже при каждом взмахе. */
+        @media (max-width: 28rem) and (max-height: 920px), (min-width: 768px) {
+            #gameContainer { box-shadow: none; }
+        }
+
         /* Адаптив: на компьютере игра занимает весь экран */
         @media (min-width: 768px) {
             #gameContainer { max-width: none !important; max-height: none !important; aspect-ratio: auto !important; width: 100% !important; height: 100% !important; }

@@ -11,8 +11,11 @@ module.exports=async function checkPauseInput(page){
         const result=[];
         for(const keyboard of [false,true]){
             canvas.dispatchEvent(new Event('contextlost'));
+            const glow=stormFlashSprites();
             sceneLostAt=performance.now()-350;
             canvas.dispatchEvent(new Event('contextrestored'));
+            const rebuilt=stormFlashSprites();
+            if (rebuilt.front===glow.front || rebuilt.back===glow.back) throw Error('Не восстановлены вспышки грозы');
             const paused=flightHeld;
             const fire=t=>{
                 const event=keyboard?new KeyboardEvent('keydown',{code:'ArrowUp',bubbles:true,cancelable:true}):

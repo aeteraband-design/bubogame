@@ -36,9 +36,9 @@ module.exports = async function checkBreathPause() {
     }
 
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !PG.xp && !coinsGet() && !runHelp.breath && !shopStock().sold.breath && !route.pending &&
+        !PG.xp && coinsGet() === 5 && !runHelp.breath && !shopStock().sold.breath && !route.pending &&
         !route.draw && selectedTopic() === 'all' && FlightAttempts.free() === 2, 'Нужен новый профиль после пропуска урока');
-    coinsAdd(377);
+    coinsAdd(377 - coinsGet()); // Учитываем подарок за первый вход.
     check(item.can(), 'Без начатого полёта помощь недоступна');
     rwGrant('breath', RL_PRIZES.breath);
     pause('all', .5);

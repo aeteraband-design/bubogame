@@ -3,7 +3,7 @@
 module.exports = async function checkShazamResume() {
     const check = (v, message) => { if (!v) throw Error(message); };
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !Object.keys(route.journal).length && !PG.xp && !coinsGet() && !FlightAttempts.occupied().length, 'Нужен новый профиль');
+        !Object.keys(route.journal).length && !PG.xp && coinsGet() === 5 && !FlightAttempts.occupied().length, 'Нужен новый профиль');
     const rows = [];
     attempts = 10;
     function snap() {
@@ -38,7 +38,8 @@ module.exports = async function checkShazamResume() {
         pipe.bottom = height - pipe.top - pipe.gap;
         owl.y = y;
         owl.vy = 0;
-        const end = performance.now() + 3200;
+        // В WebKit после паузы замедлен старт. Ждём фактического прохода трубы.
+        const end = performance.now() + 16000;
         while (!pipe.judged && performance.now() < end) {
             if (owl.y > y + 30 && owl.vy > 0) handleTap({});
             await new Promise(resolve => requestAnimationFrame(resolve));

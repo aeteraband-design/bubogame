@@ -327,8 +327,27 @@ function stormDrawCloudLayer(layer, sprites, cover) {
         const side=Math.max(-1,Math.min(1,(mx-x)/(w*.47)));
         const glow=layer.opacity*density*(.19+light*.76);
         if(citySnow() && glow<.08) continue;
-        if(side<1){ctx.globalAlpha=glow*(1-side)*.5;ctx.drawImage(cloud.left,ox,oy,w,h)}
-        if(side>-1){ctx.globalAlpha=glow*(1+side)*.5;ctx.drawImage(cloud.right,ox,oy,w,h)}
+        if (!clipSpriteMargins) {
+            if(side<1){ctx.globalAlpha=glow*(1-side)*.5;ctx.drawImage(cloud.left,ox,oy,w,h)}
+            if(side>-1){ctx.globalAlpha=glow*(1+side)*.5;ctx.drawImage(cloud.right,ox,oy,w,h)}
+            continue;
+        }
+        // Радиусы бликов заканчиваются у x=141 и x=59 в спрайте 200×114.
+        // Отсекаем прозрачный край с запасом на фильтрацию, сохраняя матрицу.
+        if (side<1) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(ox-3,oy-3,w*.74+6,h+6); ctx.clip();
+            ctx.globalAlpha=glow*(1-side)*.5;
+            ctx.drawImage(cloud.left,ox,oy,w,h);
+            ctx.restore();
+        }
+        if (side>-1) {
+            ctx.save();
+            ctx.beginPath(); ctx.rect(ox+w*.26-3,oy-3,w*.74+6,h+6); ctx.clip();
+            ctx.globalAlpha=glow*(1+side)*.5;
+            ctx.drawImage(cloud.right,ox,oy,w,h);
+            ctx.restore();
+        }
     }
     ctx.globalAlpha=1;
 }
@@ -423,9 +442,11 @@ function stormDrawFlashBack(yb) {
             return path;
         });
     }
+    // Начало разряда неизменно на всём протяжении вспышки.
+    if (!b.inks) b.inks = [stroke('120,220,255'), stroke('232,251,255')];
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.globalAlpha = 0.35 * f; ctx.strokeStyle = stroke('120,220,255'); ctx.lineWidth = 7; ctx.stroke(b.paths[0]);   // ореол без размытия (дёшево)
-    ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = stroke('232,251,255'); ctx.lineWidth = 2; ctx.stroke(b.paths[0]);
+    ctx.globalAlpha = 0.35 * f; ctx.strokeStyle = b.inks[0]; ctx.lineWidth = 7; ctx.stroke(b.paths[0]);   // ореол без размытия (дёшево)
+    ctx.globalAlpha = 0.9 * f; ctx.strokeStyle = b.inks[1]; ctx.lineWidth = 2; ctx.stroke(b.paths[0]);
     ctx.lineWidth = 1.1; ctx.globalAlpha = 0.7 * f;
     for (let i=1;i<b.paths.length;i++) ctx.stroke(b.paths[i]);
     ctx.globalAlpha = 1;
@@ -710,7 +731,9 @@ function stormDrawLitOwl(k, cz) {
         const col = shz ? '#FF8A1F' : '#4ADE80';
         const g = fc.createRadialGradient(px / 2, px / 2, 0, px / 2, px / 2, px * 0.18);
         g.addColorStop(0, col + '40'); g.addColorStop(1, col + '00');
-        fc.fillStyle = g; fc.fillRect(0, 0, px, px);
+        // За радиусом свет прозрачен. Оставляем по пикселю под сглаживание.
+        const pad = Math.max(0, Math.floor(px * .32) - 1);
+        fc.fillStyle = g; fc.fillRect(0, pad, px, px-2*pad);
         fc.globalCompositeOperation = 'source-over';
         ctx.globalAlpha = Math.min(0.92, k * 1.15);
         ctx.drawImage(__owlShCv, owl.x - box / 2, owl.y - box / 2, box, box);

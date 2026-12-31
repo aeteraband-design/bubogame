@@ -4,7 +4,7 @@ module.exports = async function checkRestartQuestions() {
     const bank = FlightQuestions, seats = FlightAttempts, passed = [];
     function check(ok, label) { if (!ok) throw Error(label); passed.push(label); }
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !Object.keys(route.journal).length && !quizSeen().length && !PG.xp && !coinsGet(), 'Нужен новый профиль');
+        !Object.keys(route.journal).length && !quizSeen().length && !PG.xp && coinsGet() === 5, 'Нужен новый профиль');
     await qzLoadBank();
     chooseCity(0, false, 'geo');
     attempts = 5;
@@ -45,7 +45,7 @@ module.exports = async function checkRestartQuestions() {
     check(seats.start(collected) && StorageManager.loadLocal() &&
         route.journal[a.id]?.result?.timeout && quizSeen().includes(a.id) && !available(a.id) &&
         qzCollectionData().seen.has(a.id), 'Готовый результат и история сохранены');
-    check(!coinsGet() && !PG.xp && !pfTodayXp().losses, 'Перезапуски не дают монет, опыта и ранних поражений');
+    check(coinsGet() === 5 && !PG.xp && !pfTodayXp().losses, 'Перезапуски не дают монет, опыта и ранних поражений');
     // Старое состояние после отказа. Нет пары, которая ждёт ответ, зато остался ID.
     route.journal[b.id] = {key:'old/1/q1', shown:10, topic:'geo', theme:'geo'};
     quizMarkSeen(b.id);

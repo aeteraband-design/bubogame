@@ -633,6 +633,13 @@ const graphicsAdvice=(()=>{
         shown(){pending=false;shown=true}
     };
 })();
+// Одиночный подвисший кадр не догоняем. В серии медленных кадров
+// сохраняем обычный предел шага (100 мс), не сбрасывая время до 1/60.
+let previousFrameMs = 0;
+function flightFrameInterval(ms, previous) {
+    if (ms >= 0 && ms <= 100) return ms;
+    return ms > 100 && ms <= 400 && previous >= 70 && previous <= 400 ? 100 : 16.666;
+}
 let dtEma = 0, dtDebt = 0, dtOut = 0;   // сглаженная длительность кадра, накопленная разница со временем, счётчик выбившихся кадров
 const touchDisplay=navigator.maxTouchPoints>0 || matchMedia('(pointer:coarse)').matches;
 const continueFlightText=touchDisplay?'Тапни, чтобы продолжить':'Нажми, чтобы продолжить';
@@ -893,7 +900,8 @@ function releaseFlightPictures(){
     nightPark.release();routeGates.release();routeMotion.releasePictures();
     moonSprite=moonSpriteW=null;moonRendered=-1;
     parkPlanetSprite.image=null;parkPlanets.length=0;
-    cloudSprite=null;STORM.cloudSpr=null;sandFx.plume=null;
+    cloudSprite=null;STORM.cloudSpr=null;STORM.glows=null;sandFx.plume=null;
+    __owlLitCv=__owlShCv=null;
     snowDust=snowFlake=null;snowCaps.length=0;
     window.__starGlow=null;
     __flapSnow=__flapBubble=null;
@@ -998,8 +1006,10 @@ function gameLoop(timestamp) {
     // Не привязываем расход энергии к максимальной герцовке телефона.
     // Движение и таймеры по-прежнему используют весь интервал между кадрами.
     // Сохраняем частоту заставки до завершения подъёма труб.
+    // При 90 и 165 Гц прежний порог 14,5 мс оставлял 45 и 55 кадров/с.
+    // В полёте принимаем интервалы 11,1 и 12,1 мс, на 120 Гц — каждый второй кадр.
     const minStep = menu && window.__logoDrop ? 14.5 :
-        menu || window.__bootIdle ? 29 : touchDisplay || window.__booting ? 14.5 : 0;
+        menu || window.__bootIdle ? 29 : window.__booting ? 14.5 : touchDisplay ? 10.5 : 0;
     if (lastTime && !covered && !backdropHeld && !canvas.__resized &&
         !tutorialSession && timestamp-lastTime<minStep) {
         requestAnimationFrame(gameLoop);
@@ -1016,13 +1026,14 @@ function gameLoop(timestamp) {
     if (tutorialPausePreview?.owlTransform) tutorialCameraDrunk = tutorialPausePreview.cameraDrunk;
     tutorialPausePreview = null;
     if (tutorialIceShineOffset && currentFreezeFactor <= 0.01) tutorialIceShineOffset = 0;
-    if (!lastTime) { lastTime = timestamp; dtDebt = dtEma = dtOut = 0; }
+    if (!lastTime) { lastTime = timestamp; previousFrameMs = dtDebt = dtEma = dtOut = 0; }
     let dt = timestamp - lastTime;
     lastTime = timestamp;
 
     const rawDt = dt;
     flightMeter?.sample(rawDt);
-    if (dt > 100 || dt < 0) dt = 16.666; 
+    dt = flightFrameInterval(rawDt, previousFrameMs);
+    previousFrameMs = rawDt;
     // Одиночный пропуск кадра не должен за один шаг переносить сову и трубы
     // на двойное расстояние. Возвращаем пропущенное время небольшими долями.
     if (!dtEma) dtEma = dt;
@@ -1037,7 +1048,7 @@ function gameLoop(timestamp) {
     const target = dtEma + Math.max(-dtEma * .12, Math.min(dtEma * .12, (available - dtEma) * .12));
     const step = Math.min(available, Math.max(available - Math.min(32, 2 * dtEma), dt * .5, target));
     dtDebt = available - step;
-    dt = step;
+    dt = Math.min(100, step);
     dtMult = dt / 16.666;
     if (!tutorialSession&&window.FlightQuiz)dtMult*=FlightQuiz.scale(dt);
     if (tutorialSession?.lesson) dtMult *= tutorialSession.lesson.timeScale(dt);

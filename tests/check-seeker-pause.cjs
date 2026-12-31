@@ -28,12 +28,12 @@ module.exports = async function checkSeekerPause(phase = 'all') {
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
         !PG.xp && !route.pending && !route.draw && ['all', 'prepare', 'verify'].includes(phase), 'Нужен тестовый профиль');
     if (phase !== 'verify') {
-        check(!coinsGet() && !PS.att && !runHelp.seeker && !shopStock().sold.seeker &&
+        check(coinsGet() === 5 && !PS.att && !runHelp.seeker && !shopStock().sold.seeker &&
             selectedTopic() === 'all' && FlightAttempts.free() === 2, 'Нужен новый профиль после пропуска');
         attempts += 2;
         paidAttempts += 2;
         select('geo');
-        coinsAdd(150);
+        coinsAdd(150 - coinsGet()); // Учитываем подарок за первый вход.
         openShop();
         try {
             const tap = () => document.querySelector('#shGrid button[data-sh="seeker"]').click();

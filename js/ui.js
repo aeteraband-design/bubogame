@@ -43,19 +43,23 @@ function armAudioUnlock() {
 armAudioUnlock();
 // Игру свернули / ушли на другую вкладку: музыка затихает, а полёт ставится на паузу (открывается меню)
 function pauseIfHidden() {
-    if(window.FlightQuiz?.frozen){FlightQuiz.suspend();return}
+    window.FlightQuiz?.suspend();
+    if(window.FlightQuiz?.frozen||BuboStorage.stopped)return;
     if(gameActive&&!tutorialSession)StorageManager.saveLocal();
     if (tutorialSession?.lesson) { tutorialSession.lesson.freeze(); return; }
     let active = false;
     try { active = gameActive; } catch (e) {}
     if (active) holdFlight(true);
 }
+function onGameHidden() {
+    try { pauseIfHidden(); }
+    finally { AudioFX.onHidden(); }
+}
 document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { pauseIfHidden(); AudioFX.onHidden(); }
+    if (document.hidden) onGameHidden();
     else if (!container.inert || window.BuboTutorial?.musicActive) AudioFX.onVisible();
 });
-window.addEventListener('pagehide', pauseIfHidden);
-window.addEventListener('pagehide', () => AudioFX.onHidden());
+window.addEventListener('pagehide', onGameHidden);
 // отложенное сохранение (во время полёта) записываем сразу, если вкладку закрывают или сворачивают
 window.addEventListener('pagehide', () => { try { StorageManager.flushPending(); } catch (e) {} });
 document.addEventListener('visibilitychange', () => { if (document.hidden) { try { StorageManager.flushPending(); } catch (e) {} } });
@@ -142,7 +146,30 @@ if (musicToggleBtn) {
 }
 
 const openRulesBtn = document.getElementById('openRulesBtn');
-if (openRulesBtn) openRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); AudioFX.resume(); document.getElementById('rulesModal').classList.remove('hidden'); });
+if (openRulesBtn) {
+    openRulesBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        AudioFX.resume();
+        document.getElementById('rulesModal').classList.remove('hidden');
+    });
+    // Во время въезда кнопка успевает уйти из-под пальца до браузерного click.
+    let tap=null;
+    openRulesBtn.addEventListener('touchstart', e => {
+        tap=e.touches.length===1 && openRulesBtn.getAnimations().some(a=>a.id==='menu-arrive')
+            ?e.touches[0]:null;
+    },{passive:true});
+    openRulesBtn.addEventListener('touchcancel',()=>{tap=null},{passive:true});
+    openRulesBtn.addEventListener('touchend', e => {
+        const start=tap, end=e.changedTouches[0];
+        tap=null;
+        if(!start||e.touches.length||start.identifier!==end.identifier||!e.cancelable||e.defaultPrevented)return;
+        if(Math.hypot(start.clientX-end.clientX,start.clientY-end.clientY)>10)return;
+        const under=document.elementFromPoint(end.clientX,end.clientY);
+        if(openRulesBtn.contains(under)||!openRulesBtn.getClientRects().length||openRulesBtn.closest('[inert]'))return;
+        e.preventDefault();
+        openRulesBtn.click();
+    },{passive:false});
+}
 
 const closeRulesBtn = document.getElementById('closeRulesBtn');
 if (closeRulesBtn) closeRulesBtn.addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('rulesModal').classList.add('hidden'); });

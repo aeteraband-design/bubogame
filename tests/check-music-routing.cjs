@@ -9,7 +9,7 @@ module.exports=async function checkMusicRouting(){
     const speed=speedBoostTime,slow=slowMotionTime,steps=[];
     const saved={state:SHZ.state,left:SHZ.left};
     try{
-        for(const leg of [1,2,3]){
+        for(const leg of [1,2,4,3]){
             a._inSky=true;a._skyLeg=leg;
             const beat=(boost,slowdown,superMode)=>{
                 speedBoostTime=boost;slowMotionTime=slowdown;

@@ -27,6 +27,7 @@ module.exports = async function checkShowcase() {
             const label = id + ' ' + n + '%';
             check(d.open && d.dataset.topic === id && d.classList.contains('showcase'), label + ' — окно');
             const room = one('.figstage.in-studio'), image = one('img.figure');
+            check(!shareFigureMask||image.crossOrigin==='anonymous',label+' — запросы картинки и маски должны совпадать');
             check(room === stage.node && room.classList.contains('open') === m.opened, label + ' — стекло');
             check(one('.figure-display').classList.contains('revealed') === m.opened, label + ' — видимость');
             check(+one('.gem-track').getAttribute('aria-valuenow') === n, label + ' — шкала');
@@ -63,7 +64,7 @@ module.exports = async function checkShowcase() {
     try {
         HTMLImageElement.prototype.decode = function() {
             const decoded = decode.call(this);
-            return this.src === ready.node.querySelector('img.figure').src ? Promise.all([decoded, wait]) : decoded;
+            return this.src.includes('/figures/') ? Promise.all([decoded, wait]) : decoded;
         };
         preparedStage = null;
         const late = prepareStage(ready.id);
@@ -93,8 +94,8 @@ module.exports = async function checkShowcase() {
         preparedStage=ready;
         close();
     }
-    // У двух новых тем окно должно показать ту же сову до декодирования большого файла.
-    for(const id of ['all','internet']){
+    // Проверяем и специальные копии, и резервную миниатюру до декодирования оригинала.
+    for(const id of ['all','internet','geo']){
         const m=GemBook.data(id), n=id==='all'?40:100;
         m.units=n*GemBook.unit/100;
         m.opened=n===100;
@@ -122,7 +123,7 @@ module.exports = async function checkShowcase() {
                     one('.plinth-reflection').width===img.naturalWidth,id+' — '+folder);
                 return img.getBoundingClientRect();
             };
-            const rect=checkImage('preview');
+            const rect=checkImage(showcasePreview[id]?'preview':'thumb');
             done();
             await stage.pending;
             const full=checkImage('studio');

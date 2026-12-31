@@ -6,6 +6,10 @@
 const GFX_KEY = 'bubo_gfx_quality';
 let gfxQuality = 'medium';
 try { const q = BuboStorage.getItem(GFX_KEY); if (q === 'low' || q === 'medium' || q === 'high') gfxQuality = q; } catch (e) {}
+// Прямоугольное отсечение прозрачных полей ускоряет WebKit. В Blink
+// дополнительный clip меняет округление при фильтрации изображений.
+const clipSpriteMargins = /AppleWebKit/.test(navigator.userAgent) &&
+    !/Chrome|Chromium|Android/.test(navigator.userAgent);
 let renderScale = 1;
 function computeRenderScale() {
     const dpr = window.devicePixelRatio || 1;

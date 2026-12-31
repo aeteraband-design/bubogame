@@ -749,9 +749,10 @@ function closeShop(e) {
     try { updateHUDAll(); } catch (er) {}
 }
 function shopSyncBtn() {
-    const mc = document.getElementById('menuCoinsN'); if (mc) mc.textContent = String(coinsGet());
+    const c = coinsGet(), mc = document.getElementById('menuCoinsN');
+    if (mc && mc.textContent !== String(c)) mc.textContent = String(c);
     const b = document.getElementById('openShopBtn'); if (!b || typeof pfLoad !== 'function') return;
-    const c = coinsGet(), stock = shopStock();
+    const stock = shopStock();
     const guide = attemptGuide(stock);
     b.classList.toggle('attempt-guide',guide?.target===b.id);
     b.classList.toggle('has-c', SHOP_ITEMS.some(it => shopLeft(it.key,stock) && c >= shopPrice(it,stock)));
@@ -773,7 +774,7 @@ function shopSyncBtn() {
 // остаётся только фон, кнопки не светятся сквозь окно. Закрыли окно — меню плавно возвращается.
 (function () {
     const st = document.createElement('style');
-    st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}#startScreen.menu-under-pop *{animation-play-state:paused!important}';
+    st.textContent = '#startScreen > *{transition:opacity .25s ease}#startScreen.menu-under-pop > *{opacity:0!important;pointer-events:none!important}#startScreen.menu-under-pop *,#startScreen.menu-under-pop *::before,#startScreen.menu-under-pop *::after{animation-play-state:paused!important}';
     document.head.appendChild(st);
     const POPS = ['cityModal', 'accessModal', 'authModal', 'profModal', 'rouletteModal', 'shopModal', 'rulesModal', 'settingsModal', 'adminModal', 'admLogin', 'resetConfirmModal', 'winModal'];
     const sync = () => {
@@ -802,7 +803,7 @@ function shopSyncBtn() {
         windows.observe(document.body,{childList:true});
         windows.observe(document.getElementById('gameContainer'),{childList:true});
     } catch (e) {}
-    setInterval(sync, 500);
+    setInterval(() => { if (!document.hidden && !gameActive) sync(); }, 500);
     sync();
 })();
 
@@ -825,9 +826,12 @@ function shopSyncBtn() {
     document.head.appendChild(st);
     const mc = document.getElementById('menuCoins');
     shopSyncBtn();
-    setInterval(shopSyncBtn, 2000);
     const openAdm = () => { const b = document.getElementById('openAdminBtn'); if (b) b.click(); };
     const ss = document.getElementById('startScreen');
+    // Пока меню закрыто, изменения кошелька и покупки сами вызывают shopSyncBtn.
+    setInterval(() => {
+        if (!document.hidden && !ss?.classList.contains('hidden')) shopSyncBtn();
+    }, 2000);
     // Считаем максимальное число одновременных касаний. Третий палец
     // при жесте диагностики не должен успеть открыть админку.
     let peak = 0, menuTouch = false;

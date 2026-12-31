@@ -221,8 +221,8 @@ function updateDifficultyHUD() {
         const mask = document.getElementById(dId(prefix, 'Mask'));
         const glow = document.getElementById(dId(prefix, 'Glow'));
         const card = document.getElementById(dId(prefix, 'Card'));
-        if (label) label.textContent = info.idx + 1;
-        if (pct) pct.textContent=percent+'%';
+        if (label && label.textContent !== String(info.idx + 1)) label.textContent = info.idx + 1;
+        if (pct && pct.textContent !== percent+'%') pct.textContent=percent+'%';
         if (mask) mask.style.width = `${p}%`;
         if (card) {
             if(!prefix&&!tutorialSession){
@@ -230,12 +230,13 @@ function updateDifficultyHUD() {
                 const legs=SkyFlight.legs();
                 for(let i=0;i<stops.length;i++){
                     const leg=i===stops.length-1?3:legs[i];
-                    stops[i].hidden=!leg;
+                    if (stops[i].hidden !== !leg) stops[i].hidden=!leg;
                     if(!leg)continue;
                     const at=SkyFlight.goal(leg);
                     stops[i].style.left=(at*100/FLIGHT_GOAL)+'%';
                     stops[i].classList.toggle('reached',total>=at);
-                    stops[i].setAttribute('aria-label',(leg===3?'Блиц':'Небо')+' · '+at);
+                    const name=(leg===3?'Блиц':'Небо')+' · '+at;
+                    if (stops[i].getAttribute('aria-label')!==name) stops[i].setAttribute('aria-label',name);
                 }
             }
             card.style.setProperty('--lvl', info.color);

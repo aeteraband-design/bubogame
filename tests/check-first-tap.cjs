@@ -23,7 +23,8 @@ module.exports = async function checkFirstTap(page) {
             const log = window.__flightTapCheck = {before:read(), flaps:0};
             owl.flap = function(...args) { log.flaps++; return flap.apply(this,args); };
             // Читаем скорость до следующего кадра с гравитацией.
-            window.addEventListener('pointerdown', () => { log.after=read(); }, {once:true});
+            // Полёт стартует при нажатии, а пауза снимается при отпускании.
+            window.addEventListener(log.before.held ? 'pointerup' : 'pointerdown', () => { log.after=read(); }, {once:true});
             window.addEventListener('pointerup', () => { owl.flap=flap; }, {once:true});
             return [Math.round(rect.left+rect.width*.5), Math.round(rect.top+rect.height*.44)];
         });

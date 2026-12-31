@@ -208,7 +208,7 @@ function whenFigureVisible(stage){
 }
 function figureStage(topic,unlocked,showcase=false){
     const studio=showcase&&showcaseArt[topic.id];
-    const cors=studio&&showcasePreview[topic.id]&&shareFigureMask?' crossorigin="anonymous"':'';
+    const cors=studio&&shareFigureMask?' crossorigin="anonymous"':'';
     const full=unlocked||studio;
     const sparkles=showcase?[]:[
         topic.id==='russian' ? [19,21,15] : [22,29,17],

@@ -518,12 +518,20 @@ const AudioFX = {
     setMode(newMode, opts) {
         if(newMode==='game'&&this._inSky)newMode='sky';
         const eff = this._pendMode || this.mode;
-        if (eff === newMode) {
-            if (this._pendMode && this._pendMode === this.mode) { clearTimeout(this._fadeT); this._pendMode = null; this._stopAt = 0; this._fadeIn(); }
+        if(eff===newMode&&(!this._pendMode||this._pendMode!==this.mode))return;
+        // При быстрой смене экрана сброс таймера не отменяет поставленные
+        // в очередь удары. Снимаем только те, которые ещё не прозвучали.
+        if(this._bridge){
+            const now=this.ctx.currentTime;
+            for(const [source,start] of this._bridge)if(start>now)source.stop(now);
+            this._bridge=null;
+        }
+        clearTimeout(this._fadeT);
+        if(eff===newMode){
+            this._pendMode=null;this._stopAt=0;this._fadeIn();
             return;
         }
         const smooth = this.ctx && this.musicGain && this.ctx.state === 'running' && !this.isMusicMuted;
-        clearTimeout(this._fadeT);
         if (!smooth) {
             const wasFading = !!this._pendMode; this._pendMode = null; this._stopAt = 0;
             this.mode = newMode; this.step = 0; this.stopMusic(); this.startMusicLoop();
@@ -549,19 +557,19 @@ const AudioFX = {
         g.cancelScheduledValues(nowT); g.setValueAtTime(Math.max(0.0001, g.value), nowT);
         g.linearRampToValueAtTime(vol * Math.max(dip, kind === 'ee' ? 0.8 : dip + 0.1), T); g.linearRampToValueAtTime(vol * dip, T + 0.05); g.linearRampToValueAtTime(vol, T + back);
         try {
-            const out = this.musicGain;
+            const out = this.musicGain, bridge=this._bridge=[];
             const hit = (t, type, freq, v, dur, q, f2) => {   // шумовой удар (малый барабан / тарелка / «вжух»)
                 const ns = ac.createBufferSource(), fl = ac.createBiquadFilter(), gg = ac.createGain();
                 ns.buffer = this._iceNoise(); fl.type = type; fl.frequency.value = freq; fl.frequency.setValueAtTime(freq, t); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
                 if (q) { fl.Q.value = q; fl.Q.setValueAtTime(q, t); }
                 gg.gain.value = 0.0001; gg.gain.setValueAtTime(0.0001, t); gg.gain.linearRampToValueAtTime(v, t + 0.004); gg.gain.exponentialRampToValueAtTime(0.001, t + dur);
-                ns.connect(fl); fl.connect(gg); gg.connect(out); ns.start(t); ns.stop(t + dur + 0.02);
+                ns.connect(fl); fl.connect(gg); gg.connect(out); ns.start(t); ns.stop(t + dur + 0.02); bridge.push([ns,t]);
             };
             const tone = (t, type, fr, v, att, dur, f2) => {
                 const o = ac.createOscillator(), gg = ac.createGain();
                 o.type = type; o.frequency.value = fr; o.frequency.setValueAtTime(fr, t); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur * 0.8);
                 gg.gain.value = 0.0001; gg.gain.setValueAtTime(0.0001, t); gg.gain.linearRampToValueAtTime(v, t + att); gg.gain.exponentialRampToValueAtTime(0.001, t + dur);
-                o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.02);
+                o.connect(gg); gg.connect(out); o.start(t); o.stop(t + dur + 0.02); bridge.push([o,t]);
             };
             const kick = (t, v) => tone(t, 'sine', 120, v, 0.004, 0.24, 45);
             const swell = (t, v) => {   // мягкий аккорд в тональности новой музыки — «мостик» между мелодиями
@@ -592,6 +600,7 @@ const AudioFX = {
             }
         } catch (e) {}
         this._fadeT = setTimeout(() => {
+            this._bridge=null;
             const m = this._pendMode; this._pendMode = null; this._stopAt = 0; if (!m) return;
             this.mode = m; this.step = 0; this._nextStartAt = T; this.stopMusic(); this.startMusicLoop();
         }, Math.max(0, (T - nowT) * 1000 - 70));
@@ -704,9 +713,19 @@ const AudioFX = {
         try {
             if (!this.ctx || this.ctx.state !== 'running') return;
             const t = this.ctx.currentTime;
+            // Часы контекста не идут, пока вкладка спит. Дожидаемся затухания
+            // погоды и выключаем оба шума и модуляторы до следующей грозы.
+            const wx=this._wx;
+            if(wx?.retireAt && t>=wx.retireAt){
+                clearTimeout(wx.dropTimer);
+                for(const source of wx.sources)source.stop();
+                wx.rg.disconnect();wx.wg.disconnect();
+                this._wx=null;
+            }
             if (this._stopAt && !this._pendMode) this._stopAt = 0;
             if (this._pendMode && this._stopAt && t > this._stopAt + 1.5) {   // таймер перехода потерялся (вкладка спала) — доводим переход сами
                 clearTimeout(this._fadeT);
+                this._bridge=null;
                 const m = this._pendMode; this._pendMode = null; this._stopAt = 0;
                 this.mode = m; this.step = 0; this.stopMusic(); this.startMusicLoop(); this._fadeIn();
                 return;
@@ -2459,7 +2478,7 @@ const AudioFX = {
         const l2 = ctx.createOscillator(); l2.frequency.value = 0.17; const l2g = ctx.createGain(); l2g.gain.value = 0.25; l2.connect(l2g); l2g.connect(gust.gain);
         const t = ctx.currentTime;
         rs.start(t, 0.37); ws.start(t, 2.1); l1.start(t); l2.start(t);
-        this._wx = { rg, wg, lp };
+        this._wx = { rg, wg, lp, sources:[rs,ws,l1,l2] };
     },
     // отдельные капли: короткий звонкий щелчок (полоса шума с быстрым затуханием), высота и громкость случайные
     _rainDrop(t, vol) {
@@ -2503,16 +2522,16 @@ const AudioFX = {
             const front=band(190,.8,.29,.86,.27);
             const whistle=band(760,4.4,.083,1.14,1.4);
             // Одна короткая дорожка вместо отдельного аудиоузла на каждую песчинку.
-            if (!w.grains) {
-                w.grains=c.createBuffer(1,Math.floor(c.sampleRate*3.7),c.sampleRate);
-                const data=w.grains.getChannelData(0), rnd=cityRng(80375);
+            if (!this._sandGrains || this._sandGrains.sampleRate!==c.sampleRate) {
+                this._sandGrains=c.createBuffer(1,Math.floor(c.sampleRate*3.7),c.sampleRate);
+                const data=this._sandGrains.getChannelData(0), rnd=cityRng(80375);
                 for (let i=0;i<740;i++) {
                     const len=Math.floor(c.sampleRate*(.003+rnd()*.017));
                     const start=Math.floor(rnd()*(data.length-len)), k=rnd()*.52;
                     for(let j=0;j<len;j++) data[start+j]+=(rnd()*2-1)*k*(1-j/len)**2;
                 }
             }
-            const grit=band(3100,1.3,.12,1,0,w.grains);
+            const grit=band(3100,1.3,.12,1,0,this._sandGrains);
             w.sand={out,sources,front,whistle,grit};
         }
         const {out,sources,front,whistle,grit}=w.sand;
@@ -2536,11 +2555,15 @@ const AudioFX = {
         this._wx.rg.gain.cancelScheduledValues(t); this._wx.wg.gain.cancelScheduledValues(t);
         // дождь из отдельных капель: сначала редкие «кап… кап», потом всё чаще, и только в сильный дождь их перекрывает сплошной шум ливня
         const W = this._wx; W.rainTarget = rain; W.quick = !!quick; if (fast) W.rain = rain;
+        // Новая погода отменяет остановку. Через десять постоянных времени
+        // даже с максимального уровня остаётся меньше 0,005% громкости.
+        const fade=quick ? 0.22 : fast ? 0.15 : 1.6;
+        W.retireAt=rain>0||wind>0||sand ? 0 : t+10*Math.max(.2,fade);
         if (!W.dropTimer && rain > 0.01) this._rainDropsLoop();
         const wash = rain < 0.2 ? 0 : Math.pow(Math.min(1, (rain - 0.2) / 0.8), 1.5);
-        this._wx.rg.gain.setTargetAtTime(0.1 * wash, t, quick ? 0.22 : fast ? 0.15 : 1.6);   // игра началась в дождь — шум сразу
+        this._wx.rg.gain.setTargetAtTime(0.1 * wash, t, fade);   // игра началась в дождь — шум сразу
         this._wx.lp.frequency.cancelScheduledValues(t); this._wx.lp.frequency.setTargetAtTime(2400 + 4400 * rain, t, 1.2);
-        this._wx.wg.gain.setTargetAtTime(wind < 0.015 ? 0 : wind * 0.11, t, quick ? 0.22 : fast ? 0.2 : 1.6);
+        this._wx.wg.gain.setTargetAtTime(wind < 0.015 ? 0 : wind * 0.11, t, fast&&!quick ? 0.2 : fade);
     },
     // далёкий гром: глухой низкий раскат с запаздыванием после вспышки (чем дальше, тем позже и тише)
     playThunder(delay, power) {

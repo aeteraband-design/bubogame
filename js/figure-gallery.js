@@ -59,7 +59,7 @@ const figureGallery=(()=>{
             if(image.getAttribute('src')===showcaseArt[id])return;
             const full=new Image();
             full.alt='';
-            if(shareFigureMask&&showcasePreview[id])full.crossOrigin='anonymous';
+            if(shareFigureMask)full.crossOrigin='anonymous';
             full.src=showcaseArt[id];
             if(await decodeFigure(full)&&tile.isConnected)image.replaceWith(full);
             return;

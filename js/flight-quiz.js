@@ -321,10 +321,13 @@ window.FlightQuiz=(()=>{
     }
     function suspend(){
         pressed.clear();
-        if(!active)return;
+        if(!active||BuboStorage.stopped)return;
         if(countAt)askReturn();
         if(event()?.phase==='ask'&&Date.now()>=event().deadline)pick(-1);
-        if(!sample)bank.save();
+        // Просроченный ответ выше тоже мог остановить запись профиля.
+        if(!sample&&!BuboStorage.stopped){
+            try{bank.save()}catch(e){if(!BuboStorage.stopped)throw e}
+        }
     }
     addEventListener('blur',suspend);
     canvas.addEventListener('contextlost',suspend);
@@ -334,8 +337,8 @@ window.FlightQuiz=(()=>{
     });
     addEventListener('pageshow',()=>{if(active&&event()?.phase==='ask'){cancelAnimationFrame(frameId);tick()}});
     document.addEventListener('visibilitychange',()=>{
-        if(document.hidden)suspend();
-        else if(active&&event()?.phase==='ask'){cancelAnimationFrame(frameId);tick()}
+        // При скрытии suspend уже вызывается общим обработчиком в ui.js.
+        if(!document.hidden&&active&&event()?.phase==='ask'){cancelAnimationFrame(frameId);tick()}
     });
     // Вариант опыта. В чистом воздухе взмах может только ускорить подъём.
     // Считаем нижнюю границу подъёма на самом крупном шаге движка.

@@ -157,7 +157,7 @@ const topicSlider=(()=>{
     }
     function scheduleHint(){
         clearTimeout(hint);
-        if(document.hidden||tutorialSession||reduce.matches)return;
+        if(document.hidden||tutorialSession||reduce.matches||menu.matches('.hidden,.menu-under-pop,[inert]'))return;
         // Отсчёт от открытия меню или окончания жеста. На средней странице
         // suggest чередует стороны, на краю показывает доступную соседку.
         hint=setTimeout(function remind(){
@@ -308,7 +308,7 @@ const topicSlider=(()=>{
     document.addEventListener('pointerup',release,true);
     document.addEventListener('pointercancel',release,true);
     document.addEventListener('visibilitychange',idle);
-    document.addEventListener('pointerdown',e=>{if(!viewport.contains(e.target)){stopEntry();idle()}},true);
+    document.addEventListener('pointerdown',e=>{if(!menu.classList.contains('hidden')&&!viewport.contains(e.target)){stopEntry();idle()}},true);
     document.addEventListener('scroll',idle,true);
     return {page,paint,go,pages,blockClick:()=>skip};
 })();

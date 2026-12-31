@@ -73,6 +73,10 @@ module.exports = async function checkShazamSeries(page) {
                 expect(5,4);
                 land();
                 pickup();expect(6,4);
+                climb(4); // Третий обычный подъём, ID 3 оставлен Блицу.
+                expect(6,4);
+                check(shazamNextCharged(),'Заряд потерян на третьем подъёме');
+                land();
                 climb(3);
                 pickup(true);expect(6,5);
                 shazamOnSpeedup();expect(6,5);
