@@ -134,10 +134,22 @@ const SkyPanel=(()=>{
     }
     // Берём неподвижную рамку HUD. Анимации входа и выхода не должны смещать
     // цель летящих знаков даже при повороте экрана.
+    const markOffset = -8.5;
+    let geometry=0;
+    if(typeof ResizeObserver!=='undefined'){
+        const resize=new ResizeObserver(()=>{geometry++});
+        resize.observe(hud);resize.observe(ring);
+    }
     function center(){
         const r=hud.getBoundingClientRect();
         const scale=r.width/(hud.offsetWidth||1);
-        return {x:r.left+r.width/2,y:r.top+r.height/2-8.5*scale};
+        if(!panel.hidden && ring.offsetWidth && ring.offsetParent===panel){
+            // offset* не включает временный сдвиг при выезде кольца.
+            const p=panel.getBoundingClientRect();
+            return {x:p.left+(ring.offsetLeft+ring.offsetWidth/2)*scale,
+                    y:p.top+(ring.offsetTop+ring.offsetHeight/2+markOffset)*scale};
+        }
+        return {x:r.left+r.width/2,y:r.top+r.height/2+markOffset*scale};
     }
     const {sin,cos,abs,PI}=Math,tau=2*PI;
     const smooth=(a,b,t)=>{const u=Math.max(0,Math.min(1,(t-a)/(b-a)));return u*u*(3-2*u)};
@@ -213,7 +225,7 @@ const SkyPanel=(()=>{
         // Знак из игрового атласа. Его центр совпадает с концом дуги.
         const side=50+5*pulse;
         if(k.finishFlag)text('\uf11e',-9,'900 19px "Font Awesome 6 Free"','#ffe28a');
-        else g.drawImage(SkyArt.token(color),-side/2,-8.5-side/2,side,side);
+        else g.drawImage(SkyArt.token(color),-side/2,markOffset-side/2,side,side);
         text(label,11.2,'830 11.5px Onest','#fff');
         g.restore();
         // Звёздочки огибают кольцо поверх заполненной шкалы.
@@ -227,5 +239,5 @@ const SkyPanel=(()=>{
             }
         }
     }
-    return {update,stage,hide,center,pickup};
+    return {update,stage,hide,center,pickup,get geometry(){return geometry}};
 })();

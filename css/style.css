@@ -814,6 +814,27 @@
 
         /* ===== Телефон: единый вид панелей, как на эталонном скриншоте (--phone-zoom ≈ 1 на обычных телефонах, --tb добирает размер текста и иконок) ===== */
         @media (max-width: 767px) { :is(#bottomHud, #tutorialControls) { zoom: var(--phone-zoom, 1); } }
+        /* Цели перелётов и слой частиц должны измеряться в одних CSS-пикселях.
+           На iOS сохраняем видимую ширину и поля без вложенного zoom. */
+        html.scale-flight-hud :is(#bottomHud, #tutorialControls) {
+            --panel-k: var(--phone-zoom, 1);
+            zoom: 1;
+            bottom: calc(.875rem * var(--panel-k));
+            left: calc(.875rem * var(--panel-k));
+            right: auto;
+            width: calc(100% / var(--panel-k) - 1.75rem);
+            transform-origin: left bottom;
+            transform: scale(var(--panel-k));
+        }
+        @media (min-width: 768px) {
+            html.scale-flight-hud :is(#bottomHud, #tutorialControls) {
+                --panel-k: var(--hud-zoom, 1);
+                width: max(calc(33.3333% / var(--panel-k)), calc(420px / var(--panel-k))) !important;
+                max-width: calc(100% / var(--panel-k) - 28px);
+                transform-origin: center bottom;
+                transform: translateX(-50%) scale(var(--panel-k));
+            }
+        }
         #tapToStartMsg > div { zoom: var(--phone-zoom, 1); }
         #bootLoader .bl-mid, #bootLoader .bl-go { zoom: var(--menu-zoom, 1); }
         #topHud [class*="text-[10px]"] { font-size: calc(10px * var(--tb, 1)) !important; }

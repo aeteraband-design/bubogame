@@ -442,11 +442,6 @@ function flyCrystalShards(x,y) {
     g.scale(dpr,dpr);
     c.style.zIndex='36';
     container.appendChild(c);
-    // Оптический центр граней выше центра строки шрифта. Метка движется вместе
-    // со значком при повороте, увеличении и изменении масштаба панели.
-    const center=document.createElement('span');
-    center.style.cssText='position:absolute;left:52%;top:50%;margin-top:-.11em;width:0;height:0;pointer-events:none';
-    icon.appendChild(center);
     const start=performance.now(), scale=uiFx();
     // Размах, высота броска, момент поворота, время прилёта, размер и цвет.
     const pieces=[
@@ -471,9 +466,9 @@ function flyCrystalShards(x,y) {
     }
     function tick(now){
         const ms=Math.max(0,now-start);
-        cancelled=!c.isConnected || !active() || !center.getClientRects().length;
+        cancelled=!c.isConnected || !active() || !icon.getClientRects().length;
         if(ms>=1040 || cancelled){
-            center.remove();c.remove();return;
+            c.remove();return;
         }
         // Планируем только ближайшие импульсы. После пропуска кадра не выдаём их пачкой.
         const live=Math.max(ms,performance.now()-start);
@@ -490,8 +485,11 @@ function flyCrystalShards(x,y) {
             nextTone=at+18;
             arrived++;
         }
-        const rect=center.getBoundingClientRect();
-        const tx=rect.left-box.left, ty=rect.top-box.top;
+        // Иконка пульсирует, а при повороте размер слоя меняется и после старта.
+        const rect=icon.getBoundingClientRect(), layer=c.getBoundingClientRect();
+        if (!layer.width || !layer.height) { c.remove(); return; }
+        const tx=(rect.left+rect.width/2-layer.left)*box.width/layer.width;
+        const ty=(rect.top+rect.height/2-layer.top)*box.height/layer.height;
         g.clearRect(0,0,box.width,box.height);
         if(ms<125) flash(x,y,(12+ms*.06)*scale,.84*(1-ms/125));
         for(const [dx,dy,turn,duration,size,color] of pieces){

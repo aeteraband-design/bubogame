@@ -188,7 +188,7 @@ const SkyFlight=(()=>{
         return Math.max(answered,Math.min(route.length*thresholds.length,answered+Math.min(available,left)));
     }
     function measure(force=false){
-        const key=width+'/'+height+'/'+viewScale+'/'+document.documentElement.classList.contains('hud-ll');
+        const key=width+'/'+height+'/'+viewScale+'/'+SkyPanel.geometry+'/'+document.documentElement.classList.contains('hud-ll');
         if(!force&&bounds&&layout===key)return bounds;
         layout=key;
         const hb=measureHudBounds()||{top:65,bottom:height-120};
