@@ -1242,7 +1242,7 @@ function handleSecretRoulette(originX, originY) {
         if (delta) return applySecretChange(delta);
     }
     // Берём тот же список несовместимых эффектов, что у предметов на пути.
-    const allowed = option => !shazamBlockedType(option.type);
+    const allowed = option => !shazamBlockedType(option.type) && (!option.healing || needsHealing());
     const negativeChance = getDifficultyMultipliers().negChance;
 
     if (FlightDice.draw('secret') < negativeChance) {
@@ -1322,7 +1322,7 @@ function handleSecretRoulette(originX, originY) {
             AudioFX.playCollect(true);
             return { label: `Бонус: Силы ${maxStamina}%`, color: '#67E8F9', icon: 'fa-feather-pointed', target: 'stamina' };
         } },
-        { w: 5, run() {
+        { w: 5, healing: true, run() {
             const before = lives;
             if (lives < maxLives) {
                 lives = Math.min(maxLives, Math.round((lives + 1.0) * 10) / 10);
@@ -1332,7 +1332,7 @@ function handleSecretRoulette(originX, originY) {
             AudioFX.playStarCollect();
             return { label: 'Бонус: ' + lifeChangeText(lives - before), color: '#EF4444', icon: 'fa-heart', target: 'heart' };
         } },
-        { w: 6, run() {
+        { w: 6, healing: true, run() {
             const before = lives;
             if (lives < maxLives) {
                 lives = Math.min(maxLives, Math.round((lives + 0.5) * 10) / 10);

@@ -42,12 +42,13 @@ function resize() {
     width = cw / (viewScale * WORLD_K);
     height = ch / (viewScale * WORLD_K);
     if (oldHeight && height && !tutorialSession && !document.getElementById('bottomHud').classList.contains('hidden')) {
-        if(oldWidth!==width||oldHeight!==height){
-            if(!gameActive)FlightRing.clear();
+        if(!gameActive&&(oldWidth!==width||oldHeight!==height)){
+            FlightRing.clear();
             window.FlightWallet?.clear();
         }
         fitFlightToScreen(oldWidth,oldHeight);
     }
+    window.FlightWallet?.retarget();
     renderScale = computeRenderScale();
     const pixelW=Math.round(cw*renderScale), pixelH=Math.round(ch*renderScale);
     canvas.__resized=true;

@@ -95,7 +95,10 @@ const routeFood = (() => {
  }
  function intoxicating(type){
     const map=city();
-    return map===5 ? type==='egyptBeer'||type==='oasisWine' : !(type==='mocktail'&&(map===3||map===4));
+    // Одинаковая роль даёт силы на всех картах, но напитки у них разные.
+    if(map===0)return type==='drink'||type==='mocktail'; // коктейль и пиво
+    if(map===5)return type==='egyptBeer'||type==='oasisWine';
+    return type==='drink'&&(map===2||map===3||map===4); // глинтвейн, медовуха, «Тропик»
  }
  return {intoxicating,get,svg,paint,drinkMotion,roles,art,city};
 })();

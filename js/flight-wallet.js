@@ -5,7 +5,7 @@ window.FlightWallet=(()=>{
     const wallet=document.getElementById('walletTotal');
     const box=document.querySelector('#skyPanel .sky-earned');
     const icon=box.querySelector('i'), number=document.getElementById('skyCoins');
-    const pending=new Map(), effects=new Set(), nodes=new Set();
+    const flights=new Set(), pending=new Map(), effects=new Set(), nodes=new Set();
     let shown, scheduled=false, paused=false, shift=null;
     const normal=()=>!tutorialSession&&!panel.classList.contains('sky-flight');
     const sky=()=>gameActive&&!tutorialSession&&collected?.quiz?.sky;
@@ -33,7 +33,7 @@ window.FlightWallet=(()=>{
     function stop(){
         for(const animation of effects)animation.cancel();
         for(const node of nodes)node.remove();
-        effects.clear();nodes.clear();pending.clear();shift=null;paused=false;
+        flights.clear();effects.clear();nodes.clear();pending.clear();shift=null;paused=false;
     }
     // Сумма уже в кошельке. При спуске только показываем её у новой панели.
     let transfer=null;
@@ -146,8 +146,8 @@ window.FlightWallet=(()=>{
     // К моменту приземления иконка сдвинется при переходе через десяток
     // или сотню. Примеряем итог без входной анимации плашки.
     function target(n,duration){
-        const old=getComputedStyle(number).width;
-        clearShift();
+        const old=duration?getComputedStyle(number).width:null;
+        if(duration)clearShift();
         const sample=box.cloneNode(true);
         sample.querySelectorAll('.wallet-glow').forEach(el=>el.remove());
         sample.classList.add('wallet-measure');
@@ -156,7 +156,7 @@ window.FlightWallet=(()=>{
         next.removeAttribute('id');
         next.textContent=n.toLocaleString('ru-RU');
         box.after(sample);
-        const size=getComputedStyle(next).width;
+        const size=duration?getComputedStyle(next).width:null;
         const rect=sample.querySelector('i').getBoundingClientRect();
         sample.remove();
         if(old!==size){
@@ -190,27 +190,71 @@ window.FlightWallet=(()=>{
             return true;
         });
     }
+    function retarget(){
+        if(!flights.size||!icon.getClientRects().length)return;
+        const host=container.getBoundingClientRect();
+        for(const update of flights)update(host);
+    }
     function flyCoin(x,y,total,duration,credit){
         const z=viewScale*WORLD_K,cx=x*z,cy=y*z;
         const host=container.getBoundingClientRect(),to=target(total,duration);
-        const dx=to.left+to.width/2-host.left-cx,dy=to.top+to.height/2-host.top-cy;
-        const path=(t,scale)=>'translate('+((dx+110)*t-110*t*t)+'px,'+((dy-200)*t+200*t*t)+'px) scale('+scale+')';
-        const frames=Array.from({length:36},(_,i)=>{
-            const u=i/35,t=u*u*(3-2*u);
-            return {transform:path(t,.95+.14*Math.sin(Math.PI*t)-.26*t),opacity:Math.min(1,.75+u*6)};
+        let dx=to.left+to.width/2-host.left-cx,dy=to.top+to.height/2-host.top-cy;
+        const transform=(x,y,s)=>'translate('+x+'px,'+y+'px) scale('+s+')';
+        const smooth=u=>u*u*(3-2*u);
+        const points=Array.from({length:36},(_,i)=>{
+            const u=i/35,t=smooth(u);
+            return {x:(dx+110)*t-110*t*t,y:(dy-200)*t+200*t*t,u};
+        });
+        const frames=j=>points.map(({x,y,u})=>{
+            const t=smooth(u);
+            return {transform:transform(x,y,.95+.14*Math.sin(Math.PI*t)-.26*t),
+                opacity:j==null?Math.min(1,.75+u*6):Math.sin(Math.PI*u)*(.85-.105*j)};
         });
         const coin=make('i','wallet-flight fa-solid fa-coins',container,cx-13,cy-13);
+        const trail=[];
         for(let j=0;j<7;j++){
             const dot=make('div','wallet-trail',container,cx-2,cy-2);
-            animate(dot,frames.map((f,i)=>({...f,opacity:Math.sin(Math.PI*i/35)*(.85-.105*j)})),
-                {duration,delay:13*j,fill:'both'},()=>remove(dot));
+            trail.push(animate(dot,frames(j),{duration,delay:13*j,fill:'both'},()=>remove(dot)));
         }
-        return animate(coin,frames,{duration,fill:'both'},()=>{
-            if(!credit())return;
-            animate(coin,[{transform:path(1,.69),opacity:1},{transform:path(1,.24),opacity:0}],
+        const motion=animate(coin,frames(),{duration,fill:'both'},()=>{
+            flights.delete(update);
+            if(!credit()){remove(coin);return}
+            animate(coin,[{transform:transform(dx,dy,.69),opacity:1},{transform:transform(dx,dy,.24),opacity:0}],
                 {duration:130,fill:'forwards'},()=>remove(coin));
             light();
         });
+        // Сохраняем текущий отрезок дуги и все предыдущие точки для следа.
+        // Время и пауза остаются у исходной анимации, начисление не перезапускается.
+        function update(bounds){
+            const now=motion.currentTime||0;
+            if(now>=duration)return;
+            const r=target(total,0);
+            const x=r.left+r.width/2-bounds.left-cx,y=r.top+r.height/2-bounds.top-cy;
+            const distance=Math.hypot(x-dx,y-dy);
+            if(distance<.1)return;
+            const step=duration/(points.length-1);
+            const segment=Math.ceil(now/step);
+            // При позднем изменении высоты оставляем время на мягкий доворот,
+            // кроме перехода к вопросу с уже назначенным временем открытия.
+            const extra=Math.min(140,distance*.9)-(duration-now);
+            if(extra>0&&sky()?.phase!=='unlock'){
+                const count=Math.ceil(extra/step);
+                for(let i=0;i<count;i++)points.push({...points.at(-1)});
+                duration=step*(points.length-1);
+                for(const a of [motion,...trail])a.effect.updateTiming({duration});
+            }
+            const first=Math.min(points.length-2,segment);
+            for(let i=first+1;i<points.length;i++){
+                const k=smooth((i-first)/(points.length-1-first));
+                points[i].x+=(x-dx)*k;
+                points[i].y+=(y-dy)*k;
+            }
+            dx=x;dy=y;
+            motion.effect.setKeyframes(frames());
+            trail.forEach((a,j)=>a.effect.setKeyframes(frames(j)));
+        }
+        flights.add(update);
+        return motion;
     }
     document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()});
     window.addEventListener('pagehide',clear);
@@ -222,5 +266,5 @@ window.FlightWallet=(()=>{
         }
         return ms/1000;
     }
-    return {sync,changed,collect,launch,flyCoin,hold,clear,skyTotal,deposited,remaining};
+    return {retarget,sync,changed,collect,launch,flyCoin,hold,clear,skyTotal,deposited,remaining};
 })();

@@ -25,6 +25,7 @@ module.exports=function checkSecretShazam(){
             for(const phase of ['intro','active']){
                 SHZ.state=phase;
                 lives=maxLives;stamina=maxStamina;__lastPick.neg=null;
+                for(const weight of [.6,.85,.999])check(roll(false,weight)==='fa-feather-pointed','Лечение при полном здоровье');
                 check(roll(true,0)==='fa-heart-crack'&&lives===maxLives-1,'Нет потери жизни');
                 check(roll(true,.999)==='fa-feather-pointed'&&stamina===maxStamina-35,'Нет штрафа силы');
                 check(roll(false,.999)==='fa-pizza-slice'&&lives===maxLives-.5,'Нет половины жизни');

@@ -17,7 +17,14 @@ module.exports=async function checkQuestionHaptics(page,mode='timeout'){
             const right=ev.order.indexOf(q.correct);
             ev.open=ev.ready=Date.now()-10000;
             if(mode==='timeout'){
-                for(const left of [3000,2000,1000]){
+                ev.readCue=ev.answerCue=false;
+                ev.open=Date.now()-5;
+                ev.ready=ev.open+5000;
+                ev.deadline=ev.ready+10000;
+                for(let i=0;i<2;i++)window.dispatchEvent(new Event('pageshow'));
+                ev.ready=Date.now()-5;
+                for(let i=0;i<2;i++)window.dispatchEvent(new Event('pageshow'));
+                for(const left of [5000,4000,3000,2000,1000]){
                     ev.deadline=Date.now()+left;
                     window.dispatchEvent(new Event('pageshow'));
                     await Promise.resolve();
@@ -37,7 +44,7 @@ module.exports=async function checkQuestionHaptics(page,mode='timeout'){
         }
     },mode);
     const expected={
-        timeout:[[[11],[11],[11],[24]],['tick','tick','tick','timeout'],true],
+        timeout:[[[24]],['readStart','answerStart','tick','tick','tick','tick','tick','timeout'],true],
         late:[[],[],true],hidden:[[],[],true],off:[[],['timeout'],true],
         correct:[[[17]],['correct'],false],wrong:[[[15,32,13]],['wrong'],false]
     };

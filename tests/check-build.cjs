@@ -61,7 +61,7 @@ for (const file of styles) {
 for (const {src} of JSON.parse(read('manifest.webmanifest')).icons) local('manifest.webmanifest', src);
 for (const file of ['sw.js','assets/figures/case-mist.svg']) local('index.html', file);
 check(styles.has('css/showcase.css') && app.indexOf('css/showcase.css')>app.indexOf('css/figure-gallery.css'), 'Порядок стилей витрины');
-for(const name of ['lake','owl','duck','cat','siren','wolf','heli'])local('js/audio.js','../assets/audio/'+name+'.wav');
+for(const name of ['lake','owl','duck','cat','siren','wolf','heli','coins'])local('js/audio.js','../assets/audio/'+name+'.wav');
 for(const id of ['all','internet'])local('app.html','assets/figures/preview/'+id+'.webp');
 const cities=read('js/cities.js');
 const figures=vm.runInNewContext(cities.slice(0,cities.indexOf('function freshRoute()'))+'\nFIGURE_TOPICS');

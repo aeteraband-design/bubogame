@@ -584,9 +584,8 @@ function createRouteEffects(preview=false){
     let count,limit,portion=1;
     if(type==='icecream'){
        count=iceCreamCount;limit=(route.current===3?3:FREEZE_TRIGGER)+skTreatLimit();
-    }else if(type==='oasisWine')return 3;
-    else if(type==='drink'||type==='mocktail'||type==='egyptBeer'){
-       if(!routeFood.intoxicating(type))return 0;
+    }else if(routeFood.intoxicating(type)){
+       if(type==='oasisWine')return 3;
        count=drinkCount;limit=DRUNK_TRIGGER+skTrig('drunk');
     }else{
        portion=CATEGORIES[type]?.portion;

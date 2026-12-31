@@ -42,11 +42,20 @@ const SkyArt=(()=>{
             ping(1280,2060,.09,.037,.13);ping(1860,2610,.105,.026,.29);
             return;
         }
+        if(kind==='readStart'){
+            ping(615,650,.18,.044);
+            return;
+        }
+        if(kind==='answerStart'){
+            ping(730,748,.12,.038);
+            ping(940,956,.17,.036,.087);
+            return;
+        }
         if(kind==='tick'||kind==='timeout'){
             if(document.hidden||AudioFX.sfxVolume===0)return;
             // Короткий сухой щелчок и одиночный нисходящий сигнал на нуле.
-            if(kind==='tick')ping(1440,1060,.085,.081);
-            else ping(1030,360,.32,.098);
+            if(kind==='tick')ping(1100,810,.058,.039);
+            else ping(770,490,.25,.068);
             return;
         }
         if(kind==='return'){

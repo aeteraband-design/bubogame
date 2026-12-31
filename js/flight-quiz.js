@@ -184,13 +184,21 @@ window.FlightQuiz=(()=>{
         if(!ev||ev.phase!=='ask')return;
         const now=Date.now();
         if(now>=ev.deadline){pick(-1);return}
+        // Один сигнал на границе каждой фазы, без повтора при возврате из фона.
+        if(now>=ev.open&&!ev.readCue){
+            ev.readCue=true;
+            if(!document.hidden&&now<ev.ready&&now-ev.open<300)SkyArt.sound('readStart');
+        }
+        if(now>=ev.ready&&!ev.answerCue){
+            ev.answerCue=true;
+            if(!document.hidden&&now-ev.ready<300)SkyArt.sound('answerStart');
+        }
         // Как на циферблате. При возврате не воспроизводим пропущенные тики.
         const left=ev.deadline-now,second=Math.ceil(left/1000);
-        if(now>=ev.ready&&second<=3&&second<(ev.tickSecond??(ev.warned?3:4))){
+        if(now>=ev.ready&&second<=5&&second<(ev.tickSecond??(ev.warned?3:6))){
             ev.tickSecond=second;
             if(!document.hidden&&second*1000-left<300){
                 SkyArt.sound('tick');
-                Haptics.vibrate(11);
             }
         }
         card.timer(ev,now);

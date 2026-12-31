@@ -272,6 +272,7 @@ const AudioFX = {
                 if (AudioCtx) {
                     this.ctx = new AudioCtx();
                     this.sfxGain = this.ctx.createGain();
+                    this.prepareCoins();
                     this.sfxGain.gain.setValueAtTime(this.isSfxMuted ? 0 : this.sfxVolume, this.ctx.currentTime);
                     this.master = this.ctx.createDynamicsCompressor();
                     this.master.threshold.setValueAtTime(-18, this.ctx.currentTime);
@@ -889,49 +890,39 @@ const AudioFX = {
             this._toneSweep(t,.16,392,293.66,1450,840,.11,'triangle',.012);
         }
     },
-    // Короткий удар ребром и затухание металла. Один буфер на все монеты,
-    // даже при частом подборе в ШАЗАМе. Без шумового слоя.
-    _coinStrike(t, pitch, volume) {
+    // CC0: freesound.org/s/435780/ (kinglseyzissou), /s/209578/ (Zott820).
+    // Два фрагмента в одном WAV. Загрузка не блокирует старт и не запускает звук.
+    prepareCoins() {
         const c = this.ctx;
+        if (!c || this._coinBuffer || this._coinLoading || performance.now() < this._coinRetry) return;
+        this._coinLoading = true;
+        fetch('assets/audio/coins.wav?v=0.21.42')
+            .then(r => { if (!r.ok) throw Error('coins'); return r.arrayBuffer(); })
+            .then(data => c.decodeAudioData(data))
+            .then(buffer => { this._coinBuffer = buffer; })
+            .catch(() => { this._coinRetry = performance.now() + 5000; })
+            .finally(() => { this._coinLoading = false; });
+    },
+    playCoin(deposit = false) {
+        const c = this.ctx;
+        if (c?.state !== 'running' || this.isSfxMuted || !this.sfxVolume || document.hidden) return;
+        const t = c.currentTime;
+        if (!deposit) {
+            const gap = t - this._lastCoin;
+            if (gap >= 0 && gap < .085) return;
+            this._lastCoin = t;
+        }
         if (!this._coinBuffer) {
-            const rate = 24000;
-            const buffer = c.createBuffer(1, Math.ceil(rate * .28), rate);
-            const data = buffer.getChannelData(0);
-            for (const [hz, level, decay] of [
-                [682, .054, .009], [1640, .079, .050], [1661, .028, .038],
-                [3148, .041, .023], [4393, .025, .014], [6064, .012, .006]
-            ]) {
-                const step = 2 * Math.PI * hz / rate, damp = Math.exp(-1 / (rate * decay));
-                for (let i = 0, amp = level; i < data.length && amp > .00002; i++, amp *= damp)
-                    data[i] += amp * Math.sin(i * step) * Math.min(1, i / 27, (data.length - i) / 240);
-            }
-            this._coinBuffer = buffer;
+            this.prepareCoins();
+            this._toneSweep(t, .09, 1950, 1740, 3100, 2200, .037, 'sine', .003);
+            return;
         }
         const src = c.createBufferSource(), gain = c.createGain();
         src.buffer = this._coinBuffer;
-        src.playbackRate.value = pitch;
-        gain.gain.value = volume;
+        gain.gain.value = deposit ? .67 : .72;
         src.connect(gain);
-        gain.connect(this.sfxGain || c.destination);
-        src.start(t);
-    },
-    playCoin(deposit = false) {
-        if (this.ctx?.state !== 'running' || this.isSfxMuted || !this.sfxVolume || document.hidden) return;
-        const t = this.ctx.currentTime;
-        if (deposit) {
-            // Отдельное зачисление не теряется сразу после последней монеты.
-            this._coinStrike(t, .63, .82);
-            this._coinStrike(t + .042, .84, .57);
-            this._coinStrike(t + .095, 1.16, .95);
-            this._coinStrike(t + .143, 1.165, .32);
-            return;
-        }
-        const gap = t - this._lastCoin;
-        if (gap >= 0 && gap < .085) return;
-        this._lastCoin = t;
-        const pitch = 1 + .024 * Math.sin(t * 17);
-        this._coinStrike(t, pitch, 1);
-        this._coinStrike(t + .037, pitch * 1.073, .49);
+        gain.connect(this.sfxGain);
+        src.start(t, deposit ? .25 : 0, deposit ? .57 : .25);
     },
     // Загружаем короткие записи только на нужной карте. Загрузка никогда
     // не запускает звук сама. Иначе при медленной сети крякнет уже в меню.

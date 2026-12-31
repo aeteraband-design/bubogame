@@ -82,7 +82,24 @@ module.exports=async function checkFlightWallet(page){
             check(flies().length===1,'Ожидалась одна дуга');
             const node=flies()[0],arc=node.getAnimations()[0];
             holdFlight(true);
-            await wait(550);
+            // Убралась панель браузера, пока монета на полпути к счётчику.
+            const saved=container.style.cssText, height=container.clientHeight;
+            const relativeY=el=>{
+                const r=el.getBoundingClientRect();
+                return r.top+r.height/2-container.getBoundingClientRect().top;
+            };
+            try{
+                arc.currentTime=220;
+                const at=relativeY(node),goal=relativeY(icon);
+                container.style.setProperty('height',height-80+'px','important');
+                resize();
+                await wait(550);
+                check(Math.abs(relativeY(icon)-goal)>40,'Не изменилась высота поля');
+                check(node.isConnected&&Math.abs(relativeY(node)-at)<1,'Скачок монеты при смене высоты');
+            }finally{
+                container.style.cssText=saved;
+                resize();
+            }
             check(arc.playState==='paused'&&total()===96,'Пауза не удержала прилёт');
             holdFlight(false);
             await arc.finished;
@@ -94,6 +111,8 @@ module.exports=async function checkFlightWallet(page){
             check(!node.isConnected||offset<1.5,'Дуга промахнулась на '+offset);
             check(total()===100&&coinsGet()===10000,'Неверный итог прилёта');
             await settled();
+            // После resize замороженный кадр отрисован с нулевым шагом.
+            dtMult=1;
             credit(3);credit(6);
             await Promise.resolve();
             check(flies().length===2&&total()===100&&coinsGet()===10009,'Два одновременных подбора');
