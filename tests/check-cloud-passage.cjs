@@ -36,7 +36,8 @@ module.exports = async function checkCloudPassage(step=1) {
             if (path instanceof Path2D && this.fillStyle==='#72d9ff' && this.globalAlpha>.1) drops++;
             return original.fill.apply(this, arguments);
         };
-        for (const leg of [1,2,3]) {
+        let done=0;
+        for (const leg of [1,2,4,3]) {
             if(shield){
                 shieldTime=240;
                 badShieldTime=shield==='red'?shieldTime:0;
@@ -44,7 +45,7 @@ module.exports = async function checkCloudPassage(step=1) {
             sheet = null;
             row = {leg,step,reduced,sounds:[],opacity:1,attached:0,spray:0,returnClouds:0};
             rows.push(row);
-            state.skyDone = (1 << (leg-1)) - 1;
+            state.skyDone = done;done|=1<<(leg-1);
             pipes.length = items.length = particles.length = 0;
             collected.question = collected.points.peak = SkyFlight.goal(leg);
             for (let n=0; n<1800 && state.sky?.phase!=='ready'; n++) {

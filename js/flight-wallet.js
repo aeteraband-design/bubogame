@@ -63,7 +63,7 @@ window.FlightWallet=(()=>{
             {filter:'brightness(1.34) drop-shadow(0 0 4px #ffbd51)',transform:still?'none':'scale(1.08)',offset:.3},
             {filter:'none'}],{duration:420});
         transfer={motion,glow,el};
-        AudioFX.playCoin();
+        AudioFX.playCoin(true);
         motion.onfinish=()=>{el.remove();if(transfer?.motion===motion)transfer=null};
     }
     function sync(){

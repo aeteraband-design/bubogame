@@ -35,7 +35,7 @@ module.exports=async function checkSkyFlag(){
             handleTap({keyboard:true});
             check(gameActive&&route.current===map,'Не начат полёт');
             let s=FlightRing.state();
-            s.skyDone=3;s.closed=true;
+            s.skyDone=SkyFlight.roadMask();s.closed=true;
             collected.question=collected.points.peak=FLIGHT_GOAL;
             pipes.length=items.length=0;dtMult=1;
             for(let i=0;i<800&&s.sky?.phase!=='ready';i++)SkyFlight.transition();
@@ -91,7 +91,7 @@ module.exports=async function checkSkyFlag(){
             }
             if(map===5){
                 for(let i=0;i<180&&s.sky;i++)SkyFlight.transition();
-                check(!s.sky&&s.skyDone===7&&s.finishing&&!flightHeld&&!s.queue.length,'Нет перехода к итогам');
+                check(!s.sky&&s.skyDone===(SkyFlight.roadMask()|4)&&s.finishing&&!flightHeld&&!s.queue.length,'Нет перехода к итогам');
             }
             returnToHome();
         }

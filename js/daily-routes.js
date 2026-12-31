@@ -18,7 +18,8 @@ const DailyRoutes=(()=>{
     // Раскладка колец и базовая скорость из SkyFlight. Для уже начатой
     // минуты не обещаем обязательного ускорения или ШАЗАМа.
     const normal=[30,73,93],final=[24,32,39,46,54];
-    const played=(s,progress,f)=>s?.skyDone??(Number(progress>SkyFlight.goal(1,f))+2*Number(progress>SkyFlight.goal(2,f)));
+    const played=(s,progress,f)=>s?.skyDone??SkyFlight.legs(f).reduce((mask,leg)=>
+        progress>SkyFlight.goal(leg,f)?mask|(1<<(leg-1)):mask,0);
     const lastMark=k=>((k.distance||0)+Math.max(0,60-k.elapsed)*60*3.03-206)/54;
     function reachable(k){
         if(k.phase==='down')return 0;
@@ -31,22 +32,24 @@ const DailyRoutes=(()=>{
             Number(k.phase==='question'||k.phase==='unlock'));
     }
     function forecast(s,progress,pool,now,f){
-        const legs=[0,0,0],first=[false,false],cap=FlightQuestions.plan().length;
+        const path=SkyFlight.legs(f),cap=FlightQuestions.plan().length;
+        const legs=Array(path.length+1).fill(0),first=Array(path.length).fill(false);
         const k=s?.sky,ev=reservation(s);
         const expired=!!ev?.deadline&&ev.deadline<=now;
         const review=k?.phase==='question'&&(!!s.queue[0]?.result||!!s.returning);
         const done=played(s,progress,f);
         let asked=s?.asked||0;
         if(!s?.blitz&&!s?.finishing){
-            for(let i=0;i<2;i++){
-                if((done&(1<<i))||k?.leg>i+1)continue;
-                const current=k?.leg===i+1;
+            for(let i=0;i<path.length;i++){
+                const leg=path[i];
+                if((done&(1<<(leg-1)))||k?.leg===3||path.indexOf(k?.leg)>i)continue;
+                const current=k?.leg===leg;
                 // Открытая карточка уже исключена из свободного банка. После
                 // ответа asked изменился, а opened дождётся закрытия разбора.
                 const own=Number(current&&!!ev);
                 const opened=current?k.opened+Number(review):0;
                 const spare=Math.max(asked||own?0:1,pool-cap);
-                let free=pool<2?0:Math.min(3,i===0?Math.ceil(spare/2):spare);
+                let free=pool<2?0:Math.min(3,Math.ceil(spare/(path.length-i)));
                 if(current)free=Math.min(free,Math.max(0,Math.min(k.limit-opened,
                     reachable(k)-Number(review))-own));
                 legs[i]=free+Number(own&&!expired);
@@ -64,7 +67,7 @@ const DailyRoutes=(()=>{
                 if(SkyFlight.collectionEnded(s)&&b)limit=Math.min(limit,b.size);
                 limit=Math.min(limit,answered+remaining);
             }
-            legs[2]=Math.max(0,Math.min(pool+own,limit-answered)-Number(own&&expired));
+            legs[path.length]=Math.max(0,Math.min(pool+own,limit-answered)-Number(own&&expired));
         }
         return {legs,first};
     }
@@ -75,13 +78,14 @@ const DailyRoutes=(()=>{
         const coinTours=Array(ROUND_GOAL).fill(0),coinCash=Array(ROUND_GOAL).fill(0);
         const done=played(s,progress,f),k=s?.sky;
         let coinPicks=0,coinBase=0,coinMax=0;
-        SkyFlight.coinPlans.forEach((plan,i)=>{
-            const leg=i+1;
-            if((done&(1<<i))||k?.leg>leg||s?.finishing||(s?.blitz&&leg<3))return;
+        const path=[...SkyFlight.legs(f),3];
+        SkyFlight.coinsFor(f).forEach((plan,i)=>{
+            const leg=path[i];
+            if((done&(1<<(leg-1)))||path.indexOf(k?.leg)>i||s?.finishing||(s?.blitz&&leg!==3))return;
             const active=k?.leg===leg;
             if(active&&(k.phase==='down'||k.elapsed>=60))return;
             const tour=coinRound(leg,f),last=active?lastMark(k):Infinity;
-            const layout=active?SkyFlight.coinPlan(k):plan;
+            const layout=active?SkyFlight.coinPlan(k,f):plan;
             layout.forEach(({group,part,coins,shift=0},index)=>{
                 // Выданное место расходуется даже при промахе. В старой паузе
                 // до переноса монет часть индексов уже могла пройти без выдачи.
@@ -111,11 +115,14 @@ const DailyRoutes=(()=>{
                 const s=paused?f.quiz:null;
                 if(s?.practice||(!free&&!held&&!s?.paused&&!s?.returning&&!s?.finishing))continue;
                 const progress=paused?Math.min(FLIGHT_GOAL,Math.max(f.question,f.points?.peak||0)):0;
-                const plan=counts?forecast(s,progress,pool,now,f||null):{legs:[0,0,0],first:[false,false]};
+                const stops=f?.nextSkyStops||f?.skyStops;
+                const trip=paused?f:stops?.length===3?{skyStops:stops}:null;
+                const plan=forecast(s,progress,counts?pool:0,now,trip);
+                if(!counts){plan.legs.fill(0);plan.first.fill(false)}
                 const row={city,topic,paused,held,current:city===route.current&&topic===selectedTopic(),
                     progress,left:FLIGHT_GOAL-progress,leftTours:ROUND_GOAL-roundAt(progress),
                     canContinue:!after&&!!(free||(held&&FlightAttempts.current(f.attempt))),
-                    ready:!!counts,...plan,...coins(paused?f:{skyStops:f?.nextSkyStops||f?.skyStops},progress,s)};
+                    ready:!!counts,...plan,...coins(trip,progress,s)};
                 if(after)row.after={city:after.city,topic:after.topic};
                 rows.push(row);
             }

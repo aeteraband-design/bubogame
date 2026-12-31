@@ -519,7 +519,7 @@ const SkyArt=(()=>{
         }
         if((gate||up)&&rise<.44){
             const u=min(.51,k.t);
-            const aim=width*k.startX-(2.45+.16*(k.leg-1))*60*u*(1-u/1.02);
+            const aim=width*k.startX-SkyFlight.gateSpeed(k.leg)*60*u*(1-u/1.02);
             const x=gate?k.x:aim+smooth(1.44,2.14,t)*(width*.39-aim);
             g.save();g.globalAlpha*=1-smooth(.26,.43,rise);
             SkyGates.draw(g,k.clock,x,b.gateY+rise*height*1.73,up?smooth(1.19,1.61,t):0,route.current,gfxQuality);

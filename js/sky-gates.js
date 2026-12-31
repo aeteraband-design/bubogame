@@ -53,17 +53,26 @@ window.SkyGates=(()=>{
     const skyTones=[
         {halo:'80',base:'76',glow:'#8262ff',rim:'#ba9aff',air:'#ddd1ff',star:'#faf7ff',spark:'#f1cfff',edge:'#462983'},
         {halo:'99',base:'77',glow:'#d04eac',rim:'#ff94bc',air:'#ffc7cc',star:'#fff9f4',spark:'#ffdaaf',edge:'#762865'},
+        {halo:'ac',base:'7e',glow:'#ee397c',rim:'#ff8287',air:'#ffb9ad',star:'#fff7e3',spark:'#ffda93',edge:'#7d2757'},
         {halo:'bf',base:'86',glow:'#ff244f',rim:'#ff7049',air:'#ffac91',star:'#fff5d3',spark:'#ffda77',edge:'#842549'}
     ];
+    // Сохраняем профиль блика на металле шахты, прогревая его к Блицу.
+    const stemStops=[0,.025,.10,.31,.58,.76,.815,.9,.975,1];
+    const stems=[
+        ['#55377b','#30184c','#25103d','#36175a','#492378','#693e9a','#7756a7','#432367','#301747','#755496'],
+        ['#823763','#4e173d','#34102a','#551547','#742063','#a44185','#bd639a','#6a224c','#46183a','#975270'],
+        ['#a83a4f','#5b1733','#3d0e23','#681337','#92204c','#c6426a','#db6781','#7d1f42','#53152d','#b44f68'],
+        ['#b73745','#67132a','#480c1c','#72132a','#a51a37','#db3b4c','#f2696a','#892038','#5e1427','#ca4a56']
+    ].map(row=>row.map((ink,i)=>[stemStops[i],ink]));
     const mapLight=['','#5caaff','#23ecda','#bcfe61','#38edab','#ffb947'];
-    function skyLight(g,t,p,q,map,level){
-        const final=level===2,tone=skyTones[level],h=215+254*p;
+    function skyLight(g,t,p,q,map,level,tone){
+        const final=level===2,h=215+254*p;
         const breath=.5+.5*sin(t*3.1),alpha=g.globalAlpha;
         g.save();
-        // Подсветка повторяет три оттенка облаков предстоящего участка.
+        // На первом подъёме у потока свой цвет карты. К Блицу он постепенно теплеет.
         g.globalAlpha=alpha*(.89+.11*breath);
         for(const side of [-1,1]){
-            haze(g,side*40,-h*.397,final?77:62,h*.67,tone.glow+(final?'9a':level?'71':'52'),side*.13);
+            haze(g,side*40,-h*.397,final?77:62,h*.67,(level?tone.glow:mapLight[map])+(final?'9a':level>1?'85':level?'71':'52'),side*.13);
         }
         haze(g,0,-19,94,64,mapLight[map]+'5c');
         // Выход частиц выше силуэта помогает прочесть высоту следующего подъёма.
@@ -125,8 +134,7 @@ window.SkyGates=(()=>{
     const bottomLight=new Path2D('M12 33.9H23Q33.8 33.8 33.8 23V19');
     const roofLine=new Path2D('M-36 19H-26V25H-17V31H10V28H23V22H30V16H36V36H-36Z');
     const glassLight=new Path2D('M-12 -36H3L-36 29V4Z M9 -36H13L-31 36H-35Z');
-    function city(g,t,p,q,level){
-        const lightSource=skyTones[level];
+    function city(g,t,p,q,level,lightSource,index){
         wind(g,t,p,q,level,lightSource);
         const grad=(x0,y0,x1,y1,stops)=>{
             const f=g.createLinearGradient(x0,y0,x1,y1);
@@ -147,10 +155,7 @@ window.SkyGates=(()=>{
         g.lineCap='round';g.lineJoin='round';
         // Гладкий крашеный металл. Мягкое отражение луны справа.
         const h=900;
-        const stem=grad(-44,0,44,0,[
-            [0,'#55377b'],[.025,'#30184c'],[.10,'#25103d'],[.31,'#36175a'],
-            [.58,'#492378'],[.76,'#693e9a'],[.815,'#7756a7'],[.9,'#432367'],
-            [.975,'#301747'],[1,'#755496']]);
+        const stem=grad(-44,0,44,0,stems[index]);
         g.fillStyle=stem;g.fillRect(-44,9,88,h);
         for(let cy=127;cy<h+9;cy+=111){
             box(0,cy,88,1.3,0,'#180b318f');
@@ -216,7 +221,7 @@ window.SkyGates=(()=>{
     }
 
     // Парк будущего. Из световой щели над турбиной поднимается двухцветный поток.
-    function park(g,t,p,q){
+    function park(g,t,p,q,level,tone){
         const alpha=g.globalAlpha,h=231+p*244;
         const pulse=.5+.5*sin(t*4);
         const pink='#ff84e9',ice='#80fdff';
@@ -261,7 +266,7 @@ window.SkyGates=(()=>{
         }
         g.globalAlpha=alpha;
         haze(g,-21,-h*.31,33,h*.59,'#27ceff58');
-        haze(g,22,-h*.29,34,h*.57,'#db7dff5e');
+        haze(g,22,-h*.29,34,h*.57,level?tone.rim+'5e':'#db7dff5e');
         haze(g,0,-36,47,85,'#73f9ff5b');
         // У нитей светлый верхний конец и короткий исчезающий след.
         for(let i=0;i<10+8*q;i++){
@@ -294,12 +299,12 @@ window.SkyGates=(()=>{
 
     // Север. Волна полярного света поднимается вдоль сложенного полотна.
     const iceStar=new Path2D('M-5 0H5M-2.5 -4.33L2.5 4.33M-2.5 4.33L2.5 -4.33M-4 -1.35L-2.65 0L-4 1.35M4 -1.35L2.65 0L4 1.35');
-    function north(g,t,p,q){
+    function north(g,t,p,q,level,tone){
         const alpha=g.globalAlpha,h=222+342*p;
         const quiet=goalMotion.matches;
         const dt=t*1.34+.5*p;
         northCrag(g,t,p,q,quiet);
-        haze(g,0,-h*.5,71,h*.64,'#14c8c75b');
+        haze(g,0,-h*.5,71,h*.64,level?tone.glow+'5b':'#14c8c75b');
         // Занавесы сходятся к жерлу. Тонкие прожилки движутся вверх вместе с воздухом.
         for(let j=2;j>=0;j--){
             const edge=['#64ffcb','#59e5ff','#c4a0ff'][j],a=dt+j*.76;
@@ -508,7 +513,7 @@ window.SkyGates=(()=>{
     // Лес. Ближние жучки крупнее, дальние гаснут перед выходом на свет.
     const leaf=new Path2D('M0 0Q-8 -3 -12 -15Q-8 -14 -6 -15Q4 -12 0 0Z');
     const vein=new Path2D('M-9 -13Q-4 -9 0 0');
-    function forest(g,t,p,q){
+    function forest(g,t,p,q,level,tone){
         const alpha=g.globalAlpha,h=211+293*p;
         forestSpring(g,t,p,q);
         const ph=t*2.35+p*2;
@@ -517,7 +522,7 @@ window.SkyGates=(()=>{
             const x=(18+27*sin(PI*u))*sin(a)+5*sin(u*6+ph)*smooth(0,.29,u);
             return [x,3-h*u+cos(a)*(3+5*smooth(0,.18,u)),cos(a)];
         };
-        haze(g,0,-h*.43,73,h*.64,'#51da7646');
+        haze(g,0,-h*.43,73,h*.64,level?tone.glow+'46':'#51da7646');
         haze(g,0,-22,50,59,'#85ff414d');
         for(let j=0;j<2;j++){
             const light=j?'#e1fc6f':'#6dff9f';
@@ -648,7 +653,7 @@ window.SkyGates=(()=>{
         fillPath(g,heartGlint,'#edffdb9c');star(g,-2,-4,3.8,'#fdffe5');
         g.restore();
     }
-    function jungle(g,t,p,q){
+    function jungle(g,t,p,q,level,tone){
         const alpha=g.globalAlpha,h=212+326*p;
         // Каменные швы без резких концов. Рельеф подсвечивается снизу вверх.
         for(let y=91,j=0;y<900;y+=61,j++){
@@ -679,7 +684,7 @@ window.SkyGates=(()=>{
             stroke(g,sigils[0],'#17303a',5.6);stroke(g,sigils[0],'#e6c374',2.3);g.restore();
         }
         plumes(g,44,81,-.56,.91);plumes(g,-34,125,.73,1.04);
-        haze(g,0,-h*.32,61,h*.70,'#17f6a24f');
+        haze(g,0,-h*.32,61,h*.70,level?tone.glow+'4f':'#17f6a24f');
         haze(g,0,-1,61,24,'#89ff9288');
         oval(g,0,1.5,43,2.4,'#7ffac3');
         oval(g,0,1,39,1.12,'#eaffb5');
@@ -705,13 +710,13 @@ window.SkyGates=(()=>{
     }
 
     // Пустыня. Светлая песчаная воронка со скользящими по спирали крупинками.
-    function desert(g,t,p,q){
+    function desert(g,t,p,q,level,tone){
         const alpha=g.globalAlpha,h=217+343*p,ph=4.4*t+2.6*p;
         desertTemple(g,t,p);
         const axis=u=>sin(u*6.4+ph*.64)*9*u;
         const size=u=>18+18*u+11*sin(PI*u)+5*sin(u*8+ph*.42);
         // Вертикальные струи соединяют солнечную турбину с песчаной спиралью.
-        haze(g,0,-23,38,86,'#ffb4386b');
+        haze(g,0,-23,38,86,level?tone.glow+'6b':'#ffb4386b');
         haze(g,0,-4,45,24,'#fff291af');
         for(let i=0;i<7;i++){
             const k=frac(.61*i+t*(.81+.045*i)+p*.33);
@@ -873,10 +878,15 @@ window.SkyGates=(()=>{
         g.save();
         try{
             g.translate(x,y);g.lineCap='round';g.lineJoin='round';
-            const level=typeof SkyFlight==='undefined'?0:(SkyFlight.current()?.leg||1)-1;
+            // В старых сохранениях 3 — Блиц. Для нового подъёма 4 оставляем
+            // высоту и количество частиц между вторым входом и Блицем.
+            const leg=typeof SkyFlight==='undefined'?1:SkyFlight.current()?.leg;
+            const index=leg===3?3:leg===4?2:leg===2?1:0;
+            const level=index===3?2:index===2?1.5:index;
+            const tone=skyTones[index];
             const p=clamp(power||0);
-            if(city&&gates[city])skyLight(g,t,p,q,city,level);
-            (gates[city]||gates[0])(g,t,p,q,level);
+            if(city&&gates[city])skyLight(g,t,p,q,city,level,tone);
+            (gates[city]||gates[0])(g,t,p,q,level,tone,index);
         }finally{g.restore()}
     }
     return {draw};

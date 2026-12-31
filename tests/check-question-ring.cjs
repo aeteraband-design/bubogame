@@ -26,10 +26,11 @@ module.exports = async function checkQuestionRing() {
     try {
         dtMult = 1;
         SkyArt.sound = kind => sounds.push(kind);
-        for (const leg of [1,2,3]) {
+        let done=0;
+        for (const leg of [1,2,4,3]) {
             const base = FlightRing.state();
             delete base.sky;
-            base.skyDone = (1 << (leg-1)) - 1;
+            base.skyDone = done;done|=1<<(leg-1);
             pipes.length = items.length = 0;
             collected.question = collected.points.peak = SkyFlight.goal(leg);
             for (let i=0; i<800 && base.sky?.phase!=='ready'; i++) SkyFlight.transition();
@@ -140,7 +141,7 @@ module.exports = async function checkQuestionRing() {
             run('финиш',1,'unlock');
             // Первый вопрос обычного неба гарантирован. В Блице нужен весь набор.
             run('финиш',2,leg===3?'':'unlock');
-            if (leg<3) run('последняя бронь',1,'unlock');
+            if (leg!==3) run('последняя бронь',1,'unlock');
             collected.quiz = base;
         }
         return rows;

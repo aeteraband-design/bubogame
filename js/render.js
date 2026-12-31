@@ -370,8 +370,9 @@ function drawTutorialPause(timestamp) {
     }
 }
 
-// Только для ручного прогона по ссылке ?qa=1. Без сети, записи и перехвата ввода.
-const flightMeter = new URLSearchParams(location.search).get('qa') === '1' ? (() => {
+// ?qa=pause показывает только сводку после остановки. Без сети и записи.
+const flightMeterMode = new URLSearchParams(location.search).get('qa');
+const flightMeter = ['1','pause'].includes(flightMeterMode) ? (() => {
     const panel = document.createElement('div');
     panel.style.cssText = 'position:fixed;right:4px;top:calc(10% + 10px);z-index:1999;pointer-events:none;background:#160b32df;color:white;padding:5px;border-radius:6px;white-space:pre;font:11px/1.35 monospace';
     panel.id = 'flightMeter';
@@ -416,6 +417,7 @@ const flightMeter = new URLSearchParams(location.search).get('qa') === '1' ? (()
             if (dt>33.34) g.slow++;
             g.hist[Math.min(500,Math.round(dt))]++;
         }
+        if (flightMeterMode === 'pause') return;
         // Интервал относится к предыдущему нарисованному кадру.
         if (wasFlash) flash = Math.max(flash,dt);
         worst = Math.max(worst,dt);
@@ -719,6 +721,8 @@ canvas.addEventListener('contextlost',()=>{
 // на них могут исчезнуть. Следующий кадр заново создаст только нужные
 // слои. Координаты, физика, генераторы маршрута и выплаты не меняются.
 function releaseFlightPictures(){
+    clearSkyBand=null;
+    forestLayers.vision=forestLayers.tilt=null;
     SkyArt.release();
     OutfitArt.release();
     invalidateCityLayers();

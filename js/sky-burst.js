@@ -14,6 +14,11 @@
         ['#ffdaaf','#ffafbc','#c689ca','#9069bf','#6243a9'],
         ['#ffe9b6','#ffc6ac','#f3acbe','#c187cc','#9a69cf']
     ];
+    const rose=[
+        ['#fabab2','#ce719b','#97438d','#642d79','#3f1e5f'],
+        ['#ffd79f','#ff9b8f','#d36890','#9b4a8e','#622e82'],
+        ['#ffedb3','#ffc291','#f9988b','#d56892','#9b4894']
+    ];
     const sunset = [
         ['#ffae84','#d95465','#96265e','#5d1a5e','#35144e'],
         ['#ffd38f','#ff8762','#df4755','#a52b5d','#62185a'],
@@ -36,7 +41,7 @@
     const sprites = [];
     function sprite(shape, light, leg=1) {
         const idx = shape*3+light;
-        const tint = (leg===3 ? sunset : leg===2 ? dusk : colours)[light];
+        const tint = (leg===3 ? sunset : leg===4 ? rose : leg===2 ? dusk : colours)[light];
         if (sprites[idx]?.tint===tint) return sprites[idx].image;
         const image = document.createElement('canvas');
         image.width = 640; image.height = 336;
@@ -80,6 +85,13 @@
         [  7,-463, 1.16, 1.24,1,1,1], [177,-497, .87, .87,0,2,1],
         [364,-501,-1.26, 1.55,0,2,1]
     ];
+    // Порядок в полёте: первый, второй, третий, Блиц. У Блица прежний ID 3.
+    const lighting=[
+        ['#ffd3c2','#c7beff','#968ee7','#7264bf','#51448f'],
+        ['#ffd1ad','#ebb0dc','#a474c0','#8257ae','#542f80'],
+        ['#ffcf99','#f59aa1','#b6588d','#853e87','#55246a'],
+        ['#ffcd85','#ff8366','#c73c59','#88255f','#551853']
+    ];
     window.cloudBurst = (g,t,x,y,rise,front,leg=1,ascending=false) => {
         if (rise<=.14 || rise>=1) return;
         const p=rise, z=p-.5;
@@ -99,12 +111,12 @@
             if(cy<1510) {
                 g.save(); g.translate(0,cy);
                 const depth = g.createLinearGradient(0,-557,0,562);
-                const blitz=leg===3,evening=leg===2;
-                depth.addColorStop(0,blitz?'#ffcd85':evening?'#ffd1ad':'#ffd3c2');
-                depth.addColorStop(.16,blitz?'#ff8366':evening?'#ebb0dc':'#c7beff');
-                depth.addColorStop(.5,blitz?'#c73c59':evening?'#a474c0':'#968ee7');
-                depth.addColorStop(.86,blitz?'#88255f':evening?'#8257ae':'#7264bf');
-                depth.addColorStop(1,blitz?'#551853':evening?'#542f80':'#51448f');
+                const lightColors=lighting[leg===3?3:leg===4?2:leg===2?1:0];
+                depth.addColorStop(0,lightColors[0]);
+                depth.addColorStop(.16,lightColors[1]);
+                depth.addColorStop(.5,lightColors[2]);
+                depth.addColorStop(.86,lightColors[3]);
+                depth.addColorStop(1,lightColors[4]);
                 g.fillStyle=depth; g.fill(bank); g.restore();
                 banks.forEach(([cx,dy,sx,sy,shape,light,alpha],i)=>{
                     const drift=Math.sin(t*1.6+i*2.7);

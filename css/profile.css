@@ -462,7 +462,6 @@ html.menu-pc #pfWin .sk-t {padding:12px 9px 10px;gap:7px}
 #pfWin:not(.in-closet):has(#goalTabs) .pf-tabs.pinned::before{
     bottom:-12px;background:var(--pf-rank,#1d0936)
 }
-#pfWin .pf-x{will-change:transform;backface-visibility:hidden}
 #pfWin:not(.in-closet) .ru-nav.pinned::before{
     inset:-18px -18px -20px;background:linear-gradient(var(--pf-rank,#1d0936) calc(100% - 16px),transparent)
 }

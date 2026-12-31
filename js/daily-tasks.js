@@ -112,7 +112,7 @@ const DailyTasks=(()=>{
     }
     function fits(id,p){
         if(!p)return ['A01','A02','A03','A04','N1','N2','N11'].includes(id);
-        const [l,r,b]=p.legs, path=l+r, total=path+b;
+        const b=p.legs.at(-1), road=p.legs.slice(0,-1), path=road.reduce((a,v)=>a+v,0), total=path+b;
         const lengths=ROUND_ENDS.slice(1).map((end,i)=>Math.max(0,end-Math.max(p.progress,ROUND_ENDS[i])));
         const [,key,n]=short[id]||long[id];
         switch(key){
@@ -131,8 +131,8 @@ const DailyTasks=(()=>{
             case 'best':return total>=n+2;
             case 'road':return path>=n;
             case 'blitz':return b>=n;
-            case 'sky':return Math.max(l,r)>=n;
-            case 'firstRight':return l>0&&r>0&&p.first.every(Boolean);
+            case 'sky':return Math.max(...road)>=n;
+            case 'firstRight':return p.first.filter(Boolean).length>=n;
             case 'found':return coinBudget(p)>=n;
             case 'pickups':return p.coinPicks>=n;
             default:return true;

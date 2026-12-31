@@ -289,9 +289,9 @@ function flightNextStop(f){
         if(s.sky?.leg===3 || s.blitz) return 'Финальный Блиц';
         return s.sky.phase==='down'?'Возвращайся на карту':'Лови знаки и заполняй кольцо';
     }
-    const leg=!(done&1)?1:!(done&2)?2:3;
+    const leg=SkyFlight.legs(f).find(id=>!(done&(1<<(id-1))))??3;
     const target=SkyFlight.goal(leg,f), left=target-f.question;
-    if(left<=0 || leg<3 && f.points?.peak>=target)return leg===3?'Впереди Блиц':'Впереди подъём в небо';
+    if(left<=0 || leg!==3 && f.points?.peak>=target)return leg===3?'Впереди Блиц':'Впереди подъём в небо';
     return (leg===3?'До Блица':'До подъёма в небо')+' <b>'+left+' '+ruPlural(left,['значок','значка','значков'])+'</b>';
 }
 function renderFigureGoals(source='info',prepared=null) {
@@ -354,9 +354,9 @@ function renderFigureGoals(source='info',prepared=null) {
                 <div class="goal-counter"><span><i class="fa-solid fa-flag-checkered"></i>Тур ${Math.min(rounds+1,ROUND_GOAL)} из ${ROUND_GOAL}</span>
                 <span><i class="fa-solid fa-layer-group" aria-hidden="true"></i>${launch?'<span class="sr-only">Значки</span>':'Значки'}<b>${f.question}<small>/${FLIGHT_GOAL}</small></b></span></div>
                 <div class="goal-road-bar" aria-hidden="true"><i style="width:${100*flightShare(f)}%"></i>${ROUND_ENDS.slice(1,-1).map(n=>'<b style="left:'+100*n/FLIGHT_GOAL+'%"></b>').join('')}</div>
-                <div class="sky-stops">${[1,2,3].map(leg=>{
+                <div class="sky-stops${SkyFlight.legs(f).length===3?' compact':''}">${[...SkyFlight.legs(f),3].map(leg=>{
                     const n=SkyFlight.goal(leg,f);
-                    return '<span aria-label="'+(leg===3?'Блиц':'Подъём в небо')+' после '+n+' '+ruPlural(n,['значка','значков','значков'])+'" style="left:'+100*n/FLIGHT_GOAL+'%"><i aria-hidden="true" class="fa-solid '+(leg===3?'fa-bolt':'fa-cloud')+'"></i>'+(leg===3?'Блиц':'Небо')+' '+n+'</span>';
+                    return '<span aria-label="'+(leg===3?'Блиц':'Подъём в небо')+' после '+n+' '+ruPlural(n,['значка','значков','значков'])+'" style="left:'+100*n/FLIGHT_GOAL+'%"><i aria-hidden="true" class="fa-solid '+(leg===3?'fa-bolt':'fa-cloud')+'"></i>'+(SkyFlight.legs(f).length===3?'':leg===3?'Блиц ':'Небо ')+n+'</span>';
                 }).join('')}</div>
             </div>
             ${live?'<div class="next-stop">'+flightNextStop(f)+'</div>':stage?'<div class="stage-slot"></div>':'<div class="figstage">'+figureSymbol(topic)+'</div>'}
@@ -509,11 +509,11 @@ function renderFigureGoals(source='info',prepared=null) {
             counter.textContent=pfFmt(n);
         }
         const s=f.quiz?.complete&&launch?null:f.quiz;
-        const info=FlightQuestions.stock(s,topic.id);
+        const info=FlightQuestions.stock(s,topic.id,f);
         if(!info)return;
         const {count,size,target}=info;
         if(live){
-            const road=SkyFlight.roadSize(s,info);
+            const road=SkyFlight.roadSize(s,info,f);
             const total=road+size, correct=(s?.right||0)+(s?.blitzRight||0);
             const score=d.querySelector('.answer-count');
             score.classList.toggle('is-empty',!(s?.asked||s?.blitzAsked));

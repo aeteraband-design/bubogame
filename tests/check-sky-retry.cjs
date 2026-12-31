@@ -9,7 +9,7 @@ module.exports=async function checkSkyRetry(){
     const frame=dtMult;
     try{
         for(let map=0;map<6;map++){
-            const leg=[1,3,2,3,1,2][map];
+            const leg=[1,3,2,3,4,2][map];
             attempts=3;
             chooseCity(map,false,'all');
             topicFlight().goalsSeen=true;
@@ -19,10 +19,10 @@ module.exports=async function checkSkyRetry(){
             check(gameActive&&FlightAttempts.held(collected),'Старт на карте '+map);
             collected.question=collected.points.peak=SkyFlight.goal(leg);
             delete s.sky;
-            s.skyDone=(1<<(leg-1))-1;
+            s.skyDone = leg===3 ? SkyFlight.roadMask() : leg===4 ? 3 : leg-1;
             pipes.length=items.length=0;dtMult=1;
             for(let i=0;i<800&&s.sky?.phase!=='ready';i++)SkyFlight.transition();
-            check(s.sky?.phase==='ready'&&SkyFlight.tap(),'Подъём '+leg);
+            check(s.sky?.leg===leg && s.sky.phase==='ready'&&SkyFlight.tap(),'Подъём '+leg);
             const k=s.sky;
             Object.assign(k,{elapsed:10,bonus:1000,first:1000,collected:3,total:3,pickedCoins:8});
             const light=map===0||map===2||map===3;
@@ -76,15 +76,15 @@ module.exports=async function checkSkyRetry(){
             returnToHome();FlightAttempts.release(collected);resetTopicRun(collected);
         }
         const layouts=[];
-        for(let leg=1;leg<=3;leg++){
+        for(const leg of [...SkyFlight.legs(),3]){
             const seen=new Set();
             for(let seed=0;seed<1000;seed++){
                 const k={leg,coinSeed:seed*702371};
                 const plan=SkyFlight.coinPlan(k);
-                check(plan.filter(Boolean).length===[22,18,16][leg-1]&&
-                    plan.reduce((a,b)=>a+b.coins,0)===[43,61,88][leg-1],'Не сошлась сумма');
+                check(plan.filter(Boolean).length===[19,13,12,12][leg-1]&&
+                    plan.reduce((a,b)=>a+b.coins,0)===[35,37,68,52][leg-1],'Не сошлась сумма');
                 let last=-1;
-                plan.forEach((v,i)=>{check(i-last<=2,'Пустой участок');last=i});
+                plan.forEach((v,i)=>{check(i-last<=(leg===3||leg===4?3:2),'Пустой участок');last=i});
                 const id=JSON.stringify(plan);
                 check(id===JSON.stringify(SkyFlight.coinPlan({...k})),'Изменилось при повторном входе');
                 seen.add(id);

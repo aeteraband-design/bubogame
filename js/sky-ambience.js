@@ -32,13 +32,14 @@ window.SkyAmbience=(()=>{
         g.fillRect(-1,-1,2,2);
         g.restore();
     }
-    function atmosphere(city,second,blitz) {
+    function atmosphere(city,second,blitz,third) {
         const [top,sky,dawn,base,glow]=palette[city];
         return texture(195,422,g=>{
             g.scale(.5,.5);
             // В Блице цвет карты виден в полутенях. У горизонта светит
             // золотая дымка, сам коридор полёта остаётся тёмным.
             if(blitz)g.globalAlpha=.31;
+            else if(third)g.globalAlpha=.65;
             const grad=g.createLinearGradient(0,0,0,844);
             grad.addColorStop(0,top);
             grad.addColorStop(.41,sky);
@@ -64,8 +65,8 @@ window.SkyAmbience=(()=>{
                 shine(g,10,416,230,258,'#ff724e',.38,-.16);
                 shine(g,322,484,209,187,'#ffcd72',.32,.2);
             }
-            if(blitz){
-                g.globalAlpha=1;
+            if(blitz||third){
+                g.globalAlpha=blitz?1:.5;
                 shine(g,181,530,201,72,'#ffb950',.31);
                 shine(g,89,468,159,23,'#ffd978',.095,1.04);
                 shine(g,132,463,131,12,'#ffc460',.11,1.25);
@@ -162,12 +163,12 @@ window.SkyAmbience=(()=>{
     // Один комплект для текущего пролёта. После смены карты он освобождается.
     let scene;
     function draw(g,t,rise,travel,city,leg,quality=1,span=390){
-        const second=leg===2,blitz=leg===3;
+        const third=leg===4,second=leg===2||third,blitz=leg===3;
         if((!city&&!blitz)||!palette[city]||rise<=.35)return;
         const w=Math.ceil(span);
         if(scene?.city!==city||scene.leg!==leg||scene.w!==w){
             scene={city,leg,w,
-                sky:atmosphere(city,second,blitz),
+                sky:atmosphere(city,second,blitz,third),
                 light:city===4?moonlight(second||blitz):null,
                 bands:city===2?aurora(w):null,
                 halo:texture(36,36,c=>shine(c,18,18,18,18,blitz&&city!==3?'#ffda79':palette[city][4],1))
@@ -189,7 +190,7 @@ window.SkyAmbience=(()=>{
         if(city===1)drawOrbit(g,t,travel,second,scene.halo,span);
         if(city===2){
             const x=-62+29*sin(t*.21)-travel*.19;
-            g.save();g.globalAlpha*=(blitz?.39:second?.56:.71)+.09*sin(.61*t);
+            g.save();g.globalAlpha*=(blitz?.39:third?.475:second?.56:.71)+.09*sin(.61*t);
             g.drawImage(scene.bands,x,12*sin(.35*t));
             if(full){
                 g.globalAlpha*=.42;

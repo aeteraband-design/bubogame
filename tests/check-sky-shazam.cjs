@@ -12,12 +12,12 @@ module.exports = function checkSkyShazam() {
     check(gameActive && FlightAttempts.held(collected), 'Нет полёта');
     pipes.length = items.length = 0;
     dtMult = 1;
-    for (const leg of [1,2,3]) {
+    for (const leg of [...SkyFlight.legs(),3]) {
         delete s.sky;
-        s.skyDone = (1 << (leg - 1)) - 1;
+        s.skyDone = leg===3 ? SkyFlight.roadMask() : leg===4 ? 3 : leg-1;
         collected.question = collected.points.peak = SkyFlight.goal(leg);
         for (let i=0; i<800 && s.sky?.phase!=='ready'; i++) SkyFlight.transition();
-        check(s.sky?.phase==='ready' && SkyFlight.tap(), 'Нет входа в небо ' + leg);
+        check(s.sky?.leg===leg && s.sky.phase==='ready' && SkyFlight.tap(), 'Нет входа в небо ' + leg);
         const base = structuredClone(s.sky);
         const target = leg===3 ? 24 : 30;
         for (const mode of ['intro','peak','fade','last','saved','normal']) {

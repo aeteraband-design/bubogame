@@ -251,8 +251,10 @@ const FlightRing=(()=>{
         if(last!==collected||goalMotion.matches||!dt){display=target;last=collected}
         else display+=(target-display)*(1-Math.exp(-dt/5));
         if(Math.abs(target-display)<.06)display=target;
+        // В облаках виден SkyPanel. Продолжаем интерполяцию, но не перерисовываем скрытое кольцо.
+        if(dt&&sky&&s.sky?.phase==='fly'&&!s.sky.finishFlag&&el?.inert)return;
         const n=Math.round(display*10);
-        const end=example===null&&(sky?s.skyDone===7&&!s.sky:s?.closed||s?.finalOnly||s?.empty)&&!s.queue.length;
+        const end=example===null&&(sky?(s.skyDone&4)&&!s.sky:s?.closed||s?.finalOnly||s?.empty)&&!s.queue.length;
         const flags=(sky&&s.sky?64000:0)+n+(s?.empty?16000:0)+(target===100?2000:0)+(end?4000:0)+(s?.idle>config.grace?8000:0);
         const k=sky&&s.sky;
         let status='';

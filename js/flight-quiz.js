@@ -91,7 +91,7 @@ window.FlightQuiz=(()=>{
         // Сотый знак открывает последний подъём. Сохранённый классический
         // Блиц версии 0.19 доигрывается без смены уже выданных вопросов.
         if(!s.finishing&&!s.complete&&!s.blitz&&!s.queue.length&&!(s.skyDone&4)){
-            s.skyDone|=3;
+            s.skyDone|=SkyFlight.roadMask();
             return false;
         }
         if(s.sky)return false;

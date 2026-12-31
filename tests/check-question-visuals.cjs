@@ -21,7 +21,14 @@ module.exports = function checkQuestionVisuals() {
         CATEGORIES.question.color=color;
         const ev={sample,tour:1,blitz:blitz?5:0,sky:sample?undefined:leg,order:'ABCD',phase:'ask',prize:5};
         const s=collected.quiz={queue:[ev],blitz:{size:5,target:4},blitzRight:3,blitzAsked:4};
-        if(!sample)s.sky={leg,color,phase:'question',elapsed:45};
+        if(!sample)s.sky={leg,color,phase:'question',elapsed:45,opened:leg===1?0:1,limit:leg===4?2:3};
+        s.answers=[{ok:true},{ok:true},{ok:false}];
+        function progress(right) {
+            if(sample||blitz)return;
+            const label=at('.fq-title small').textContent.replace(/\s+/g,' ');
+            test(label.startsWith('Вопрос '+(s.sky.opened+1)+' из '+s.sky.limit+' ·'),'номер вопроса');
+            test(at('.fq-target').textContent.trim().replace(/\s+/g,' ')==='Верно '+right+' из '+s.sky.limit,'счёт подъёма');
+        }
         card.open(sample&&blitz);
         card.question(s,ev,q);
         test(root.dataset.blitz===String(blitz),'неверный режим');
@@ -29,6 +36,7 @@ module.exports = function checkQuestionVisuals() {
         if(blitz)test(root.style.getPropertyValue('--clock-ink')==='#ff785f','изменён таймер Блица');
 
         // Сравниваем пиксели перелёта с таким же оттиском на чистом холсте.
+        progress(0);
         function flight(ms,stage) {
             const mark=at('.fq-comet canvas');
             if(reduced) {
@@ -87,7 +95,9 @@ module.exports = function checkQuestionVisuals() {
         tick(ev.deadline-1,.01,1,true);
         if(reduced)test(!ring.getAnimations({subtree:true}).length,'анимация секунд при сокращении движения');
         ev.result={chosen:q.correct,ok:true,coins:5,xp:4};
+        s.answers.push(ev.result);
         card.question(s,ev,q);
+        progress(1);
         test(!at('.fq-timer') && !at('[data-pick]:enabled') && at('[data-fq=next]:enabled'),'разбор');
         flight(card.fold(),'Отлёт');
         card.close();
@@ -101,6 +111,7 @@ module.exports = function checkQuestionVisuals() {
         SkyArt.sound=()=>{};
         run('all',1);
         run('geometry',2);
+        run('geometry',4);
         run('geometry',3);
         run('space',1,true);
         run('space',3,true);

@@ -166,7 +166,7 @@ module.exports=async function checkFlightWallet(page){
             k.elapsed=59.995;k.cool=0;k.first=k.bonus=1000;
             const coinSound=AudioFX.playCoin;
             let jingles=0;
-            AudioFX.playCoin=()=>{jingles++};
+            AudioFX.playCoin=deposit=>{check(deposit===true,'Сигнал кассы');jingles++};
             try{
                 dtMult=1;SkyFlight.advance(k);
                 check(k.phase==='down'&&coinsGet()===paid,'Начало спуска');

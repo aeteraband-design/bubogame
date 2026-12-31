@@ -62,16 +62,16 @@ module.exports=async function checkSkyVisitors(){
             startOrResumeFlight(selectedTopic());
             handleTap({keyboard:true});
             check(gameActive&&route.current===map,'Не начат полёт');
-            for(let leg=1;leg<=3;leg++){
+            for(const leg of [...SkyFlight.legs(),3]){
                 scene=map+' / небо '+leg;
                 dtMult=1;
                 const s=FlightRing.state();
                 delete s.sky;
-                s.skyDone=(1<<(leg-1))-1;
+                s.skyDone = leg===3 ? SkyFlight.roadMask() : leg===4 ? 3 : leg-1;
                 pipes.length=items.length=0;
                 collected.question=collected.points.peak=SkyFlight.goal(leg);
                 for(let i=0;i<800&&s.sky?.phase!=='ready';i++)SkyFlight.transition();
-                check(s.sky?.phase==='ready'&&SkyFlight.tap(),'Вход в небо');
+                check(s.sky?.leg===leg && s.sky.phase==='ready'&&SkyFlight.tap(),'Вход в небо');
                 FlightDice.init(s,521+map*3+leg);
                 const base=structuredClone(s),cost=leg===3?24:30;
                 let k=reset(base,false);

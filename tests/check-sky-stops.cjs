@@ -7,34 +7,44 @@ module.exports=async function checkSkyStops(page){
             FLIGHT_GOAL!==100||gameActive||attempts!==2||collected.question||collected.quiz?.uid)
             throw Error('Нужен новый локальный профиль после пропуска урока');
         const check=(v,msg)=>{if(!v)throw Error(msg)};
-        const marks=f=>[1,2,3].map(leg=>SkyFlight.goal(leg,f));
-        const count=new Map(),lengths=[new Set(),new Set(),new Set()];
-        const random=Math.random;
+        const marks=f=>[...SkyFlight.legs(f),3].map(leg=>SkyFlight.goal(leg,f));
+        const count=new Map(),random=Math.random;
         try{
             for(let i=0;i<2048;i++){
                 Math.random=()=>(i+.5)/2048;
                 const f=PairBook.fresh();
                 check(SkyFlight.plan(f),'Выбор нового маршрута');
-                const [a,b,c]=marks(f);
-                check(c===100,'Финиш');
-                [a,b-a,c-b].forEach((n,j)=>{
-                    check(n>=23&&n<=43,'Промежуток '+j+' = '+n);
-                    lengths[j].add(n);
-                });
-                check(!SkyFlight.plan(f)&&marks(f).join()===[a,b,c].join(),'Повторное открытие');
-                count.set(a+'/'+b,(count.get(a+'/'+b)||0)+1);
+                const stops=marks(f),[a,b,c,d]=stops;
+                check(d===100&&a>=9&&b-a>=15&&c-b>=15&&d-c>=15,'Промежутки '+stops);
+                const tours=[a,b,c].map(n=>roundAt(n-1)+1);
+                check(tours.every((n,j)=>n===2*j+1||n===2*j+2),'Туры '+tours);
+                check(!SkyFlight.plan(f)&&marks(f).join()===stops.join(),'Повторное открытие');
+                count.set(tours.join(),(count.get(tours.join())||0)+1);
                 SkyFlight.renew(f);
-                check(marks(f).join()!==[a,b,c].join(),'Перезапуск');
+                check(marks(f).join()!==stops.join(),'Перезапуск');
             }
         }finally{Math.random=random}
-        check(lengths.every(set=>set.size===21),'Не все сдвиги достижимы');
-        let expected=0;
-        for(let a=23;a<=43;a++)for(let b=57;b<=77;b++)if(b-a>=23&&b-a<=43){
-            check(count.has(a+'/'+b),'Пропущен маршрут '+a+'/'+b);
-            expected++;
+        check(count.size===8&&[...count.values()].every(n=>n===256),'Восемь равновероятных сочетаний');
+        const classic={skyStops:[23,57],question:5};
+        check(!SkyFlight.plan(classic)&&marks(classic).join()==='23,57,100','Прежние две границы сохранены');
+        const fresh={skyStops:[23,57],question:0};
+        check(SkyFlight.plan(fresh)&&marks(fresh).length===4,'Неначатый полёт получил три подъёма');
+        for(const [f,sizes] of [[classic,[22,18,16]],[fresh,[19,13,12,12]]]){
+            for(let seed=1;seed<=128;seed++){
+                let slot=0,cash=0;
+                [...SkyFlight.legs(f),3].forEach((leg,j)=>{
+                    const k={leg,coinSeed:seed*48311};
+                    const plan=SkyFlight.coinPlan(k,f);
+                    check(plan.length<=26&&plan.filter(Boolean).length===sizes[j],'Потеря монеты '+leg);
+                    check(JSON.stringify(plan)===JSON.stringify(SkyFlight.coinPlan({...k},f)),'Повтор плана');
+                    plan.forEach(({group,part,coins})=>{
+                        check(group*COINS_PER_ROUND+part===slot++,'Повтор или пропуск места');
+                        cash+=coins;
+                    });
+                });
+                check(slot===56&&cash===192,'Бюджет монет '+cash);
+            }
         }
-        check(count.size===expected,'Лишние маршруты');
-        check(count.get('33/67')>count.get('23/57'),'Редкие крайние положения');
         for(const f of [{question:25},{question:0,rest:{}},{question:0,quiz:{uid:'prev'}},{question:0,points:{peak:9}}]){
             check(!SkyFlight.plan(f)&&marks(f).join()==='33,67,100','Прежний активный полёт');
         }
@@ -43,6 +53,9 @@ module.exports=async function checkSkyStops(page){
         const edge={skyStops:[23,57]},other={skyStops:[43,77]};
         for(let goal=10;goal<=100;goal+=10){
             check(changeFlightGoal(goal),'Выбор дистанции');
+            const scaled=marks(fresh);
+            check(scaled.length===4&&scaled.every((n,i)=>n===Math.round((fresh.skyStops[i]??100)*goal/100)),
+                'Масштаб трёх уже сохранённых подъёмов '+goal);
             for(const f of [edge,other]){
                 const [a,b,c]=marks(f);
                 const [x,y]=goal<70?[goal/3,goal*2/3]:f.skyStops.map(n=>goal*n/100);
@@ -52,7 +65,7 @@ module.exports=async function checkSkyStops(page){
         return {routes:count.size,first:marks(edge),last:marks(other)};
     });
     const read=()=>page.evaluate(()=>({
-        marks:[1,2,3].map(k=>SkyFlight.goal(k)),
+        marks:[...SkyFlight.legs(),3].map(k=>SkyFlight.goal(k)),
         seen:[...document.querySelectorAll('#goalsDialog[open] .sky-stops span')].map(e=>Number(e.textContent.match(/\d+/)[0])),
         attempts,free:FlightAttempts.free(),signs:collected.question,won:hasWonGame,stopped:BuboStorage.stopped
     }));
@@ -78,13 +91,13 @@ module.exports=async function checkSkyStops(page){
     assert.deepEqual((await read()).marks,first.seen);
     const trace=await page.evaluate(()=>{
         const s=collected.quiz,trace=[];
-        for(let leg=1;leg<=3;leg++){
+        for(const leg of [...SkyFlight.legs(),3]){
             const n=SkyFlight.goal(leg);
             collected.question=collected.points.peak=n-1;
             const before=SkyFlight.pending();
             collected.question=collected.points.peak=n;
             const at=SkyFlight.pending();
-            if(leg<3)collected.question-=2;
+            if(leg!==3)collected.question-=2;
             const after=SkyFlight.pending();
             s.skyDone|=1<<(leg-1);
             const done=SkyFlight.pending();
@@ -98,7 +111,7 @@ module.exports=async function checkSkyStops(page){
         if(!StorageManager.saveLocal())throw Error('Не записана победа');
         return trace;
     });
-    assert.deepEqual(trace,[[0,1,1,0],[0,2,2,0],[0,3,3,0]]);
+    assert.deepEqual(trace,[[0,1,1,0],[0,2,2,0],[0,4,4,0],[0,3,3,0]]);
     await reload();
     const next=await menu();
     assert.equal(next.won,true);

@@ -227,11 +227,15 @@ function updateDifficultyHUD() {
         if (card) {
             if(!prefix&&!tutorialSession){
                 const stops=card.querySelectorAll('.diff-stop');
+                const legs=SkyFlight.legs();
                 for(let i=0;i<stops.length;i++){
-                    const at=SkyFlight.goal(i+1);
+                    const leg=i===stops.length-1?3:legs[i];
+                    stops[i].hidden=!leg;
+                    if(!leg)continue;
+                    const at=SkyFlight.goal(leg);
                     stops[i].style.left=(at*100/FLIGHT_GOAL)+'%';
                     stops[i].classList.toggle('reached',total>=at);
-                    stops[i].setAttribute('aria-label',(i===2?'Блиц':'Небо')+' · '+at);
+                    stops[i].setAttribute('aria-label',(leg===3?'Блиц':'Небо')+' · '+at);
                 }
             }
             card.style.setProperty('--lvl', info.color);
@@ -296,7 +300,8 @@ function layoutHintTag(tag, sx, sy, pair) {
     const group=pair || [];
     group.unshift(tag);
     const w=Math.max(...group.map(el=>el.offsetWidth*z));
-    const h=group.reduce((sum,el)=>sum+el.offsetHeight*z+gap,-gap);
+    const heights=group.map(el=>el.offsetHeight*z);
+    const h=heights.reduce((sum,value)=>sum+value+gap,-gap);
     const topHud=document.getElementById('topHud'), bottomHud=document.getElementById('bottomHud');
     const minY=topHud.offsetHeight ? topHud.getBoundingClientRect().bottom-frame.top+6 : 8;
     const maxY=(bottomHud.offsetHeight ? bottomHud.getBoundingClientRect().top-frame.top-6 : frame.height-8)-h;
@@ -334,10 +339,10 @@ function layoutHintTag(tag, sx, sy, pair) {
         const cost=hits*10000+(coversPickup?1000:0)+(crossesOwl?800:0)+Math.abs(t-y0)+1.4*Math.abs(l-x0);
         if(cost<best){best=cost;left=l;top=t;}
     }
-    for(const el of group){
+    for(const [index,el] of group.entries()){
         el.style.left=left+'px';
         el.style.top=top+'px';
-        top+=el.offsetHeight*z+gap;
+        top+=heights[index]+gap;
     }
 }
 
@@ -794,13 +799,18 @@ function alignBuffBar() {
         const left = document.documentElement.classList.contains('hud-ll');
         const kids = [...hud.children].filter(e => e.offsetWidth);
         if (!kids.length) return;
-        positionHudTimers(hud, container.getBoundingClientRect());
         // край панели жизней/кнопок берём на экране (getBoundingClientRect), а отступ таймеров подбираем так,
         // чтобы край самих таймеров совпал с ним. Замеры только по экрану: без offset*, zoom и transform (на iPhone они расходятся)
         const prop = left ? 'left' : 'right', other = left ? 'right' : 'left';
-        const hudEdge = () => { const rs = kids.map(e => e.getBoundingClientRect()); return left ? Math.min(...rs.map(r => r.left)) : Math.max(...rs.map(r => r.right)); };
+        const edges = kids.map(e => e.getBoundingClientRect());
+        const hudEdge = left ? Math.min(...edges.map(r => r.left)) : Math.max(...edges.map(r => r.right));
         const barEdge = () => { const r = bb.getBoundingClientRect(); return left ? r.left : r.right; };
-        const gap = () => (left ? 1 : -1) * (barEdge() - hudEdge());   // 0 — края совпали
+        // При повторном подлёте сохраняем отступ, если физические края совпадают.
+        const aligned = bb.style.getPropertyPriority(prop) === 'important' && !bb.style[other] &&
+            Math.abs(barEdge() - hudEdge) < .3;
+        positionHudTimers(hud, container.getBoundingClientRect());
+        if (aligned) return;
+        const gap = () => (left ? 1 : -1) * (barEdge() - hudEdge);   // 0 — края совпали
         const put = (v) => bb.style.setProperty(prop, Math.max(-40, v).toFixed(2) + 'px', 'important');
         const trSave = bb.style.transition; bb.style.transition = 'none';   // без анимации: иначе замер идёт по старому месту, а панель «едет»
         bb.style.removeProperty(other);
@@ -891,18 +901,25 @@ function renderLivesHUD() {
     if (cont.innerHTML !== html) cont.innerHTML = html;
 }
 
+let shownStamina, shownInfinite;
+function staminaHudChanged() {
+    return shownStamina !== Math.round(stamina) || shownInfinite !== (infiniteStaminaTime > 0);
+}
 function renderStaminaHUD() {
+    if (!staminaHudChanged()) return;
     const badge = document.getElementById('staminaBadge');
     const icon = document.getElementById('staminaIcon');
     const val = document.getElementById('staminaVal');
     if (!badge || !val || !icon) return;
     const st = Math.round(stamina);
     const infOn = infiniteStaminaTime > 0;
-    badge.classList.toggle('stamina-max', infOn); // волшебное перо: плашка сил подсвечена фиолетовым
-    const stKey = `${st}|${infOn}`;
-    if (stKey === window.__lastStHUD) return;
-    window.__lastStHUD = stKey;
-    val.innerText = `${st}%`;
+    if (shownStamina !== st) val.textContent = st + '%';
+    const band = n => n <= 25 ? 0 : n <= 50 ? 1 : 2;
+    const recolor = shownInfinite !== infOn || band(shownStamina) !== band(st);
+    shownStamina = st;
+    shownInfinite = infOn;
+    if (!recolor) return;
+    badge.classList.toggle('stamina-max', infOn);
 
     badge.classList.remove('stamina-critical', 'border-yellow-400', 'border-[#22c55e]/60', 'border-[#00F0FF]/60');
     icon.classList.remove('text-red-400', 'text-yellow-400', 'text-[#22c55e]', 'text-[#00F0FF]', 'animate-bounce');

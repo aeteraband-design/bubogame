@@ -601,6 +601,9 @@ function shopRender() {
     const c = coinsGet(), pend = shopPend();
     shopEarnVisibility();
     document.getElementById('shCoinsN').textContent = String(c);
+    // Сбрасываем отступ предыдущего раздела до измерения нового. Иначе в WebKit
+    // короткий список меняет высоту окна ещё раз внутри ResizeObserver.
+    if (!shRoot.querySelector('#shTabs [data-group="' + shGroup + '"][aria-pressed="true"]')) g.style.removeProperty('--tab-end');
     shRoot.querySelectorAll('[data-group]').forEach((tab, i) => tab.setAttribute('aria-pressed', String(i === shGroup)));
     syncSectionTabs(shRoot.querySelector('.sh-tabs'),true);
     g.classList.toggle('help', shGroup === 0);

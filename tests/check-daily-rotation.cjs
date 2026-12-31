@@ -6,7 +6,7 @@ module.exports=async function checkDailyRotation(){
     const check=(v,s)=>{if(!v)throw Error(s)};
     const {pick,short,long,maps}=DailyTasks;
     const path=DailyRoutes.available().find(p=>p.current&&p.left===100);
-    check(path?.coinBase===192&&path.legs.join()==='3,3,5'&&path.canContinue,'Нужен новый профиль');
+    check(path?.coinBase===192&&path.legs.join()==='3,3,3,5'&&path.canContinue,'Нужен новый профиль');
     const date=i=>new Date(Date.UTC(2026,11,27+i)).toISOString().slice(0,10);
     const all=maps.map((_,city)=>({...path,city,current:city===0}));
     const empty=()=>[];

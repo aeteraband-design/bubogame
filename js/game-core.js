@@ -90,7 +90,7 @@ function buildDiffBars() {
                     <div class="diff-mask" id="${dId(prefix, 'Mask')}"><div class="diff-shine"></div></div>
                 </div>
                 ${ticks}
-                ${prefix||tutorialSession?'':'<i class="diff-stop fa-solid fa-cloud"></i><i class="diff-stop fa-solid fa-cloud"></i><i class="diff-stop fa-solid fa-bolt"></i>'}
+                ${prefix||tutorialSession?'':'<i class="diff-stop fa-solid fa-cloud"></i><i class="diff-stop fa-solid fa-cloud"></i><i class="diff-stop fa-solid fa-cloud" hidden></i><i class="diff-stop fa-solid fa-bolt"></i>'}
                 <div class="diff-glow" id="${dId(prefix, 'Glow')}"></div>
             </div>`;
         const mask=card.querySelector('.diff-mask');

@@ -57,7 +57,7 @@ function shazamTap() {
 
 // ускорение взяли: каждое N-е само включает ШАЗАМ
 function shzEvery() { return Math.max(1, (typeof ADMIN_CFG !== 'undefined' && ADMIN_CFG.shazamEvery) || 5); }   // меняется в админке
-// На карте остаётся прежняя серия boosts. Счётчик обоих подъёмов и Блица
+// На карте остаётся прежняя серия boosts. Счётчик обычных подъёмов и Блица
 // хранится рядом с ней в записи полёта, а не во временном состоянии подъёма.
 function shazamSkyRun() {
     return !tutorialSession && collected?.quiz?.sky ? collected.quiz : null;

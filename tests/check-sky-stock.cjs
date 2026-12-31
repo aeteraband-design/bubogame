@@ -45,6 +45,29 @@ module.exports = async function checkSkyStock() {
     const ring = document.querySelector('#flightTopic .topic-ring');
     try {
         route = {...route, current:0, selected:route.selected.map(() => 'geo'), journal:{}};
+        // Три окна по три вопроса. Проверяем малый и полный банк, а также
+        // неполное распределение карточек без расхода резерва Блица.
+        for(const [available,expected] of [[0,[0,0,0]],[1,[0,0,0]],[2,[1,0,0]],[7,[1,1,0]],[9,[2,1,1]],[14,[3,3,3]],[20,[3,3,3]]]){
+            const state=sample(0,0);
+            delete state.blitz;
+            delete state.sky;
+            collected.skyStops=[19,47,79];
+            Object.assign(state,{closed:false,asked:0,right:0,skyDone:0});
+            stock(available);
+            const size=SkyFlight.roadSize(state,bank.stock(state));
+            check(size===expected.reduce((a,b)=>a+b,0),'Вопросы пути при запасе '+available);
+            for(const [i,leg] of SkyFlight.legs().entries()){
+                stock(available-state.asked);
+                state.sky={leg,phase:'fly',opened:0,limit:3};
+                bank.refresh(state);
+                check(state.sky.limit===expected[i],'Запас '+available+', подъём '+(i+1));
+                state.asked+=state.sky.limit;
+                state.skyDone|=1<<(leg-1);
+                delete state.sky;
+            }
+            stock(available-state.asked);
+            check(bank.stock(state).size===Math.min(5,available-state.asked),'Блиц не вытеснен, запас '+available);
+        }
         stock(2);
         let s = sample(0,0);
         const info = bank.stock(s);

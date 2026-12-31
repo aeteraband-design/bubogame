@@ -22,7 +22,7 @@ const FlightCard=(()=>{
         el.style.setProperty('--mark-ink',sky?.color||CATEGORIES.question.color);
         el.style.setProperty('--clock-ink',blitz?'#ff785f':sky?.color||mapColor);
         // В отсчёте возвращаем цвет карты, с закатным светом второго неба и Блица.
-        el.style.setProperty('--return-ink',blitz?'var(--clock-ink)':sky?.leg===2?
+        el.style.setProperty('--return-ink',blitz?'var(--clock-ink)':sky?.leg===2||sky?.leg===4?
             'color-mix(in srgb,'+mapColor+' 56%,#ffb3af)':mapColor);
         if(conf.background==='frost'){
             const k=Math.min(1,270/canvas.width),w=Math.ceil(canvas.width*k),h=Math.ceil(canvas.height*k);
@@ -144,8 +144,10 @@ const FlightCard=(()=>{
     document.addEventListener('visibilitychange',()=>{if(document.hidden)clearConfetti()});
     function question(s,ev,q){
         const t=qzTheme(selectedTopic()),result=ev.result,answer=!!result,lv=qzLevel(ev.actual||q.lvl);
+        const sky=ev.sky&&ev.sky!==3&&s.sky?.leg===ev.sky?s.sky:null;
+        const number=(sky?.opened??0)+1, total=Math.max(number,sky?.limit??3);
         const heading=ev.blitz?'Блиц · '+ev.blitz+' из '+s.blitz.size:
-            ev.sky===1||ev.sky===2?'Подъём '+ev.sky+' из 2':'Тур '+ev.tour+' из '+ROUND_GOAL;
+            sky?'Вопрос '+number+' из '+total:'Тур '+ev.tour+' из '+ROUND_GOAL;
         let blurb='';
         if(ev.blitz){
             const need=s.blitz.target-s.blitzRight;
@@ -160,6 +162,12 @@ const FlightCard=(()=>{
             if(left>0&&need>s.blitz.size-s.blitzAsked&&!ev.sample&&!s.practice){
                 blurb='<div class="fq-missed">'+blurb+'<p>'+txt('Получай монеты и опыт за верные ответы.')+'</p></div>';
             }
+        }else if(sky){
+            // Как в SkyPanel, берём хвост журнала текущего подъёма. До закрытия
+            // разбора ответ уже в журнале, но в opened ещё не входит.
+            const answered=number-1+Number(answer);
+            const right=answered?s.answers.slice(-answered).filter(a=>a.ok).length:0;
+            blurb='<div class="fq-target">'+icon('check')+'<span>'+txt('Верно '+right+' из '+total)+'</span></div>';
         }
         const key=(i,small=false)=>{
             const letter=ev.order[i],text=q.options[letter];

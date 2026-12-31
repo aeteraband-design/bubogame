@@ -33,9 +33,9 @@ function checkJourney({route, questions, pauses, verify, onboarding}) {
     assert.equal(new Set(answers.map(x=>String(x.id))).size,answers.length,'Повтор вопроса');
     assert.equal(new Set(answers.map(x=>x.key)).size,answers.length,'Повтор события');
     assert.equal(initial.history,answers.length,'Нет ответа в истории');
-    const legs = [1,2,3].map(leg=>({leg,opened:0,right:0,coins:0,xp:0,times:[]}));
+    const legs = (events.some(e=>e.leg===4)||questions.some(e=>e.q.leg===4)?[1,2,4,3]:[1,2,3]).map(leg=>({leg,opened:0,right:0,coins:0,xp:0,times:[]}));
     for (const [j,{q,picked,ms}] of questions.entries()) {
-        const a = answers[j], row = legs[q.leg-1];
+        const a = answers[j], row = legs.find(v=>v.leg===q.leg);
         assert.equal(q.key,a.key,'Порядок выдачи');
         assert.equal(q.id,a.id,'Карточка и журнал');
         assert.equal(picked.ok,a.ok,'Результат на экране');
@@ -73,7 +73,7 @@ function checkJourney({route, questions, pauses, verify, onboarding}) {
     }
     for(const k of ['keys','history'])assert.deepEqual(reloaded[k],initial[k],'После загрузки изменились '+k);
     assert.equal(initial.result.total,obs.current,'Очки за полёт');
-    const ascents=new Set(events.filter(x=>x.phase==='up' && (x.leg===1||x.leg===2)).map(x=>x.n));
+    const ascents=new Set(events.filter(x=>x.phase==='up' && (x.leg===1||x.leg===2||x.leg===4)).map(x=>x.n));
     const checkpoints=events.filter(x=>x.why==='sign' && (x.n%10===0||x.n===obs.goal||ascents.has(x.n)))
         .map(x=>({sign:x.n,seconds:seconds(x.t),coins:x.coins,xp:x.xp,score:x.current,hp:x.hp}));
     return {map:obs.mapName,topic:obs.topic,seed:obs.origin,checks:checkpoints,legs,income,

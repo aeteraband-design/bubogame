@@ -186,7 +186,7 @@
             }
             var dismissed = false, exitT0 = 0, entryT0 = 0, revealed = false;
             // Длительности под исходные звуки. Анимация ждёт реальных этапов загрузки.
-            var entryMs = 990, introMs = 0;
+            var entryMs = 900, introMs = 0;
             var stages = [[16, entryMs], [38, 1180], [58, 640], [64, 390], [87, 930], [100, 240]];
             // звуки загрузки — те же, что в игре. Пока по экрану ни разу не нажимали, браузер звук не пускает: тогда они просто молчат
             // Пик исходного звука зарядки приходится на 85% от 1,6 с.
@@ -355,8 +355,12 @@
                 var ep = introMs / entryMs;
                 // движение: прилетает слева тремя прыжками, как в игре (взмах — подскок — снижение), и садится в центр
                 if (entryT0 && ep < 1) {
-                    var ex = 1 - Math.pow(1 - ep, 1.6), hp = ep * 3, u = hp % 1, amp = 23 * (1 - ep * 0.55);
-                    MV.x = -MV.half * .64 * (1 - ex); MV.y = -(Math.sin(u * Math.PI) ** 2) * amp; MV.rot = -0.23 * Math.sin(u * 2 * Math.PI);
+                    var hp = ep * 3, u = hp % 1, amp = 26 * (1 - ep * .55);
+                    // Быстрый взмах и мягкое торможение на последней дуге.
+                    var arc = Math.sin(u * Math.PI);
+                    MV.x = -MV.half * .82 * Math.pow(1 - ep, 1.6);
+                    MV.y = -amp * arc * (.85 + .15 * arc);
+                    MV.rot = -.26 * Math.sin(u * 2 * Math.PI) * (1 - .3 * ep);
                     MV.wing = u < 0.42 ? Math.sin(Math.PI * u / 0.42) : 0;
                     sfx('hop' + Math.floor(hp), 'playFlap');   // каждый прыжок — взмах
                 } else if (exitT0) {
@@ -377,12 +381,12 @@
                 }
                 loFrame += k;
                 // состояния идут по очереди и плавно перетекают друг в друга: пьяная → замёрзшая → толстая → в конце обычная
-                var d = ph(16, 22) * (1 - ph(36, 42)), fz = ph(38, 44) * (1 - ph(58, 60.5)), ov = ph(64, 71) * (1 - ph(80, 87));
+                var d = ph(16, 21) * (1 - ph(35, 40)), fz = ph(38, 43) * (1 - ph(58, 60.5)), ov = ph(64, 70) * (1 - ph(80, 87));
                 var fin = ready || exitT0 ? 1 : ph(88, 100);
                 if (shown > 58 && !SND.thaw) { SND.thaw = 1; MV.thaw = true; }   // заморозка кончается — лёд осыпается
-                if (d > .01) sfx('d', 'playDrunk');
-                if (fz > .01) sfx('f', 'playFreeze');
-                if (ov > .01) sfx('o', 'playOverEat');   // звука ускорения на загрузке нет — он только у ШАЗАМа
+                if (d > .1) sfx('d', 'playDrunk');
+                if (fz > .1) sfx('f', 'playFreeze');
+                if (ov > .1) sfx('o', 'playOverEat');   // звука ускорения на загрузке нет — он только у ШАЗАМа
                 // фон показывает скорость совы: в ускорении небо и дома плывут быстрее, при рывке ШАЗАМа — мчатся
                 var bgT = 1 + 2.4 * fin;
                 if (exitT0) { var et = (now - exitT0) / chargeMs; bgT = et < 1 ? 3.6 : 9; }

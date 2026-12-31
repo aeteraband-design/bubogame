@@ -1,4 +1,4 @@
-// Два участка и финальный Блиц в одном вылете. Положение совы, предметы, эффекты и скорость
+// Три участка и финальный Блиц в одном вылете. Положение совы, предметы, эффекты и скорость
 // принадлежат обычному миру. В quiz храним только путь и фазу подъёма.
 const SkyFlight=(()=>{
     const duration=60, thresholds=[30,73,93], finalThresholds=[24,32,39,46,54], spacing=54, speed=3.03;
@@ -6,34 +6,48 @@ const SkyFlight=(()=>{
     const smooth=(a,b,t)=>{const u=clamp((t-a)/(b-a));return u*u*(3-2*u)};
     const lerp=(a,b,t)=>a+(b-a)*t;
     const current=()=>!tutorialSession&&gameActive&&collected.quiz?.sky||null;
-    // Взлёты делят дистанцию, а семь туров по-прежнему управляют сложностью.
-    // Храним отметки в долях от сотни. Все три отрезка, включая путь
-    // к Блицу, близки к трети. Умеренные сдвиги выпадают чаще крайних.
-    function validStops(pair){
-        if(!Array.isArray(pair)||pair.length!==2)return false;
-        const [a,b]=pair;
+    // Блиц сохраняет ID 3, бит 4 и журнал прошлых версий. Новому подъёму
+    // принадлежит свободный ID 4. Его позиция в пути определяется списком.
+    const classic=Object.freeze([1,2]), extended=Object.freeze([1,2,4]);
+    const defaultStops=Object.freeze([19,47,79]);
+    const windows=[[[9,11],[18,20]],[[35,38],[46,48]],[[63,67],[76,82]]];
+    function validStops(stops){
+        if(!Array.isArray(stops))return false;
+        if(stops.length===3)return windows.every((pair,i)=>Number.isInteger(stops[i])&&
+            pair.some(([from,to])=>stops[i]>=from&&stops[i]<=to));
+        if(stops.length!==2)return false;
+        const [a,b]=stops;
         return Number.isInteger(a)&&Number.isInteger(b)&&a>=23&&a<=43&&
             b>=57&&b<=77&&b-a>=23&&b-a<=43;
     }
-    const routes=[];
-    for(let a=23;a<=43;a++)for(let b=57;b<=77;b++){
-        if(!validStops([a,b]))continue;
-        routes.push([a,b]);
-        if(Math.max(Math.abs(a-33),Math.abs(b-a-33),Math.abs(b-67))<=6)routes.push([a,b]);
-    }
+    const expanded=stops=>stops?.length===3&&validStops(stops);
+    const legs=(f=collected)=>!tutorialSession&&(f===null?FLIGHT_GOAL>=70:expanded(f?.skyStops))?extended:classic;
+    const roadMask=(f=collected)=>legs(f)===extended?11:3;
     function roll(previous){
-        const choices=previous?routes.filter(([a,b])=>previous[0]!==a||previous[1]!==b):routes;
-        return choices[Math.floor(Math.random()*choices.length)].slice();
+        // По одному взлёту в I–II, III–IV и V–VI туре, все восемь сочетаний равновероятны.
+        const pattern=Math.floor(Math.random()*8);
+        const stops=windows.map((pair,i)=>{
+            const [from,to]=pair[(pattern>>i)&1];
+            return from+Math.floor(Math.random()*(to-from+1));
+        });
+        if(previous&&stops.every((n,i)=>n===previous[i])){
+            const [from,to]=windows[0][pattern&1];
+            stops[0]=stops[0]===to?from:stops[0]+1;
+        }
+        return stops;
     }
     function goal(leg,f=collected){
         if(leg===3)return FLIGHT_GOAL;
-        if(!tutorialSession&&FLIGHT_GOAL>=70&&validStops(f?.skyStops))
-            return Math.round(FLIGHT_GOAL*f.skyStops[leg-1]/100);
+        const path=legs(f), index=path.indexOf(leg);
+        if(index<0)return FLIGHT_GOAL;
+        const stops=f===null?defaultStops:f?.skyStops;
+        if(path===extended||!tutorialSession&&FLIGHT_GOAL>=70&&validStops(stops))
+            return Math.round(FLIGHT_GOAL*stops[index]/100);
         return Math.round(FLIGHT_GOAL*leg/3);
     }
     // Старые начатые полёты без сохранённых отметок заканчиваются на прежних третях.
     function plan(f){
-        if(tutorialSession||FLIGHT_GOAL<70||validStops(f.skyStops)||f.quiz?.uid||FlightAttempts.ongoing(f))return false;
+        if(tutorialSession||FLIGHT_GOAL<70||expanded(f.skyStops)||f.quiz?.uid||FlightAttempts.ongoing(f))return false;
         f.skyStops=roll();
         return true;
     }
@@ -41,7 +55,7 @@ const SkyFlight=(()=>{
         if(tutorialSession||BuboStorage.stopped)return f;
         if(hasWonGame&&f===collected){
             // Сохраняем результат победы до реального старта следующего полёта.
-            if(FLIGHT_GOAL>=70&&!validStops(f.nextSkyStops)){
+            if(FLIGHT_GOAL>=70&&!expanded(f.nextSkyStops)){
                 f.nextSkyStops=roll(f.skyStops);
                 StorageManager.saveLocal();
             }
@@ -51,12 +65,13 @@ const SkyFlight=(()=>{
         return f;
     }
     function renew(f){
-        if(!tutorialSession&&FLIGHT_GOAL>=70)f.skyStops=validStops(f.nextSkyStops)?f.nextSkyStops:roll(f.skyStops);
+        if(!tutorialSession&&FLIGHT_GOAL>=70)f.skyStops=expanded(f.nextSkyStops)?f.nextSkyStops:roll(f.skyStops);
         else delete f.skyStops;
         delete f.nextSkyStops;
     }
     const peak=()=>Math.max(collected.question,collected.points?.peak||0);
-    const nextLeg=s=>!(s.skyDone&1)?1:!(s.skyDone&2)?2:!(s.skyDone&4)?3:0;
+    const nextLeg=s=>s.skyDone&4?0:legs().find(id=>!(s.skyDone&(1<<(id-1))))||3;
+    const gateSpeed=leg=>2.45+.16*(leg===4?1.5:leg-1);
     const collectionEnded=s=>!!(s.skyDone&4)||s.sky?.leg===3&&(s.sky.phase==='down'||s.sky.elapsed>=duration);
     const count=k=>k.leg===3?finalThresholds[Math.min(k.opened,4)]:thresholds[Math.min(k.opened,2)];
     // Пока сбор идёт, можно открыть все доступные вопросы. В 0:00 остаются
@@ -74,15 +89,16 @@ const SkyFlight=(()=>{
         }
         return limit-s.blitzAsked;
     }
-    const level=k=>k.leg===3?FlightRing.state().blitz?.levels[k.opened]:k.leg===1?(k.opened===2?'m':'l'):(k.opened?'m':'l');
+    const level=k=>k.leg===3?FlightRing.state().blitz?.levels[k.opened]:k.leg===1?(k.opened===2?'m':'l'):(k.leg===4||k.opened?'m':'l');
     const byId=id=>document.getElementById(id);
     const clock=byId('skyClock'),caption=byId('skyContinue'),panel=byId('flightTopic');
-    let bounds=null,layout='',lastTimeText='',lastPhase='',trail=[];
+    let bounds=null,layout='',lastSeconds=-1,lastPhase='',trail=[];
     function init(s){
         // У начатой в 0.19.0 пары остаются уже заработанные карточки и ответы.
         // Давно пройденную границу задним числом не вставляем.
         if(!Number.isInteger(s.skyDone)){
-            s.skyDone=(peak()>goal(1)?1:0)|(peak()>goal(2)?2:0);
+            s.skyDone=0;
+            for(const id of legs())if(peak()>goal(id))s.skyDone|=1<<(id-1);
             s.charge=0;s.idle=0;
         }
         trail=[];layout='';lastPhase='';
@@ -96,11 +112,12 @@ const SkyFlight=(()=>{
         container.classList.remove('blitz-finale','blitz-clear');
         container.style.removeProperty('--blitz-alpha');
         SkyPanel.hide(landed);
-        clock.hidden=caption.hidden=true;
+        if(!clock.hidden)clock.hidden=true;
+        if(!caption.hidden)caption.hidden=true;
         panel.classList.remove('sky-flight');
         window.FlightWallet?.sync();
         BlitzIntro.hide();SkyArt.release();AudioFX.skyMix(false);FlightQuestions.cool();
-        layout='';lastPhase=lastTimeText='';
+        layout='';lastPhase='';lastSeconds=-1;
         trail=[];
     }
     function pending(s=collected?.quiz){
@@ -113,7 +130,8 @@ const SkyFlight=(()=>{
         if(!k||k.phase==='gate'||k.phase==='up'){
             const leg=nextLeg(s);
             if(!leg)return 0;
-            const start=leg===1?0:goal(leg-1);
+            const route=legs(),idx=leg===3?route.length:route.indexOf(leg);
+            const start=idx>0?goal(route[idx-1]):0;
             return 100*clamp((visiblePeak-start)/Math.max(1,goal(leg)-start));
         }
         if(k.finishFlag)return 100;
@@ -121,14 +139,15 @@ const SkyFlight=(()=>{
         if(k.chargedAt!=null||k.phase==='unlock'||k.phase==='question'||k.opened>=k.limit)return 100;
         return 100*clamp(k.collected/count(k));
     }
-    // Доступные вопросы двух подъёмов вместе с уже заданными.
+    // Доступные вопросы всех подъёмов вместе с уже заданными.
     // Банк не бронируем. Пропущенное окно не переносим в следующий подъём.
-    function roadSize(s,stock){
+    function roadSize(s,stock,f=collected){
         const answered=s?.asked||0, k=s?.sky;
         if(s?.blitz||s?.finishing||s?.complete||stock.finalOnly)return answered;
         let left=0;
-        for(let leg=1;leg<=2;leg++){
-            if((s?.skyDone&(1<<(leg-1)))||k?.leg>leg)continue;
+        const route=legs(f);
+        for(const leg of route){
+            if((s?.skyDone&(1<<(leg-1)))||k?.leg===3||route.indexOf(k?.leg)>route.indexOf(leg))continue;
             if(k?.leg!==leg){left+=thresholds.length;continue}
             if(k.phase==='down')continue;
             const review=k.phase==='question'&&(s.queue?.[0]?.result||s.returning);
@@ -143,7 +162,7 @@ const SkyFlight=(()=>{
             left+=Math.max(0,limit-k.opened-Number(!!review));
         }
         const available=Math.max(0,stock.count-stock.size);
-        return Math.max(answered,Math.min(2*thresholds.length,answered+Math.min(available,left)));
+        return Math.max(answered,Math.min(route.length*thresholds.length,answered+Math.min(available,left)));
     }
     function measure(force=false){
         const key=width+'/'+height+'/'+viewScale+'/'+document.documentElement.classList.contains('hud-ll');
@@ -188,23 +207,24 @@ const SkyFlight=(()=>{
                 caption.style.setProperty('--city',CITIES[route.current].color);
                 caption.querySelector('.prompt-text').textContent=continueFlightText;
             }
-            clock.hidden=!running;
+            clock.hidden=!running||!!k.finishFlag;
             clock.style.setProperty('--sky-accent',k.leg===3?'#ff785f':k.color);
             panel.classList.toggle('sky-flight',running);
             window.FlightWallet?.sync();
             lastPhase=k.phase;layout='';
         }
-        if(k.finishFlag)clock.hidden=true;
-        caption.hidden=k.phase!=='ready';
+        // В WebKit повторная запись hidden всё равно создаёт мутацию DOM.
+        if(k.finishFlag&&!clock.hidden)clock.hidden=true;
+        const hidePrompt=k.phase!=='ready';
+        if(caption.hidden!==hidePrompt)caption.hidden=hidePrompt;
         if(!caption.hidden&&waitingFirstTap)byId('tapToStartMsg').classList.add('hidden');
         measure();
         if(!running){SkyPanel.update(k,0,count(k),k.opened);return}
         const secs=Math.max(0,Math.ceil(duration-k.elapsed));
-        const value=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
-        if(value!==lastTimeText){
-            clock.lastElementChild.textContent=value;
+        if(secs!==lastSeconds){
+            clock.lastElementChild.textContent=Math.floor(secs/60)+':'+String(secs%60).padStart(2,'0');
             clock.classList.toggle('last',secs<=10);
-            lastTimeText=value;
+            lastSeconds=secs;
         }
         const total=!!k.finishFlag||k.opened>=k.limit,opening=k.chargedAt!=null||k.phase==='unlock'||k.phase==='question';
         const pending=arrivals(k),wanted=count(k);
@@ -222,7 +242,8 @@ const SkyFlight=(()=>{
         if(n<2||s.empty)return 0;
         // Сохраняем резерв финала. При малом остатке действуют правила Блица.
         const pool=Math.max(s.asked||reserved?0:1,n-FlightQuestions.plan().length);
-        return Math.min(3,leg===1?Math.ceil(pool/2):pool);
+        const route=legs();
+        return Math.min(3,Math.ceil(pool/(route.length-route.indexOf(leg))));
     }
     // До загрузки банка лимит предварительный. К моменту брони у темы уже
     // мог остаться только запас Блица. Показанную карточку не подменяем.
@@ -289,7 +310,6 @@ const SkyFlight=(()=>{
     }
     function change(k,phase){
         k.phase=phase;k.t=0;
-        if(phase!=='ready')caption.hidden=true;
         hud(k);FlightRing.state().dirty=true;
     }
     const pull=dx=>smooth(236,73,dx);
@@ -361,7 +381,7 @@ const SkyFlight=(()=>{
     }
     function drift(k,h,b){
         if(route.current===1)encounters.departDrone(h,true);
-        const pace=2.45+.16*(k.leg-1),step=pace*h;
+        const pace=gateSpeed(k.leg),step=pace*h;
         k.x-=step;
         if(route.current===0&&k.x-owl.x<=134&&k.x+step-owl.x>134)SkyArt.sound('vent');
         if(k.exitPipes){
@@ -547,7 +567,7 @@ const SkyFlight=(()=>{
     // Один знак каждые 54 единицы мира. Частоты трёх волн не совпадают,
     // поэтому ряды меняют уклон, но при развороте не образуют вертикальных стен.
     function lane(k,i,b=measure()){
-        const u=i/3,second=k.leg===2;
+        const u=i/3,second=k.leg===2||k.leg===4;
         if(k.leg===3){
             // Длинная дуга, смена уклона, короткое обратное движение.
             // Размах ограничен доступным пространством между панелями.
@@ -559,7 +579,7 @@ const SkyFlight=(()=>{
         const wave=second
             ?-.65*Math.sin((u-.35)*1.69)+.23*Math.sin(u*2.7+.3)-.19*Math.sin(u*.87)
             :-.62*Math.sin((u-.41)*1.51)+.22*Math.sin(u*2.39+.74)-.19*Math.sin(.82*u+.5);
-        return b.mid+span*wave;
+        return b.mid+span*(k.leg===4?-wave:wave);
     }
     const position=(k,i)=>getOwlStartX()+206+spacing*i-k.distance;
     // Одно и то же положение для рисования и касания. Пролетевшие мимо знаки
@@ -599,26 +619,45 @@ const SkyFlight=(()=>{
     // 56 мест за вылет. Данные прежнего кошелька и уже показанные значки
     // читаются по старым группам, даже если тема начата до переноса в небо.
     // Держим отдельную дорожку между угощениями, не вытесняя их и вопросы.
-    const coinPlans=[22,18,16].map((n,leg)=>{
-        const start=[0,22,40][leg],plan=[];
-        for(let j=0;j<n;j++){
-            const slot=start+j,group=Math.floor(slot/COINS_PER_ROUND),part=slot%COINS_PER_ROUND;
-            const coins=Math.floor((COIN_PATH_VALUES[group]+part%2)/2);
-            plan[Math.round(j*25/(n-1))]={group,part,coins};
-        }
-        return plan;
-    });
-    // На каждой минуте остаётся прежнее число мест. Распределяем
-    // паузы между ними по отдельным отрезкам, без длинной пустой серии.
+    function makePlans(counts){
+        let slot=0;
+        return counts.map(n=>{
+            const plan=[];
+            for(let j=0;j<n;j++,slot++){
+                const group=Math.floor(slot/COINS_PER_ROUND),part=slot%COINS_PER_ROUND;
+                const coins=Math.floor((COIN_PATH_VALUES[group]+part%2)/2);
+                plan[Math.round(j*25/(n-1))]={group,part,coins};
+            }
+            return plan;
+        });
+    }
+    const coinPlans=makePlans([22,18,16]), newPlans=makePlans([19,13,12,12]);
+    const coinsFor=(f=collected)=>legs(f)===extended?newPlans:coinPlans;
     const layouts=new WeakMap();
-    function coinPlan(k){
-        const base=coinPlans[k.leg-1];
+    function coinPlan(k,f=collected){
+        const plans=coinsFor(f);
+        const base=plans[k.leg===3?plans.length-1:legs(f).indexOf(k.leg)];
         if(k.coinSeed==null)return base;
         const old=layouts.get(k);
-        if(old?.seed===k.coinSeed&&old.leg===k.leg)return old.plan;
+        if(old?.seed===k.coinSeed&&old.base===base)return old.plan;
         const offers=base.filter(Boolean),slots=26,empty=slots-offers.length;
         const omit=new Set();
         let seed=k.coinSeed;
+        if(plans===newPlans){
+            // Одна монета на каждый отрезок. При 12 монетах пропусков
+            // больше, чем монет, поэтому не пытаемся разнести сами пропуски.
+            const plan=[];
+            seed=FlightDice.next(seed);
+            const offset=seed/4294967296;
+            for(let i=0;i<offers.length;i++){
+                const index=Math.floor((i+offset)*slots/offers.length);
+                seed=FlightDice.next(seed);
+                plan[index]={...offers[i],shift:seed%3-1,side:seed<0x60000000?-1:1};
+            }
+            layouts.set(k,{seed:k.coinSeed,base,plan});
+            return plan;
+        }
+        // Сохранённые полёты продолжаем с прежней последовательностью.
         for(let i=0;i<empty;i++){
             seed=FlightDice.next(seed);
             const first=Math.max(1,Math.floor(i*slots/empty)),last=Math.floor((i+1)*slots/empty)-1;
@@ -632,12 +671,13 @@ const SkyFlight=(()=>{
             seed=FlightDice.next(seed);
             plan[i]={...offers[j++],shift:seed%3-1,side:seed<0x60000000?-1:1};
         }
-        layouts.set(k,{seed:k.coinSeed,leg:k.leg,plan});
+        layouts.set(k,{seed:k.coinSeed,base,plan});
         return plan;
     }
     function offerCoin(k,b,pace,index){
+        if(FLIGHT_GOAL<70||collected.quiz?.practice)return;
         const offer=coinPlan(k)[index];
-        if(!offer||FLIGHT_GOAL<70||collected.quiz?.practice)return;
+        if(!offer)return;
         const {group,part,coins}=offer;
         if(collected.coins[group]>part)return;
         collected.coins[group]=part+1;
@@ -879,7 +919,10 @@ const SkyFlight=(()=>{
         k.windTravel=(k.windTravel||0)+extra*h/60*1.52;
         if(k.finishFlag){if(items.length)updateFlightItems(0,0,true);approachFlag(k,b,h/60);return}
         while(k.missedMarks?.length&&position(k,k.missedMarks[0])< -32)k.missedMarks.shift();
-        trail=trail.filter(p=>k.clock>=p.born&&k.clock-p.born<p.travel+.19);
+        for(let i=trail.length-1;i>=0;i--){
+            const p=trail[i];
+            if(k.clock<p.born||k.clock-p.born>=p.travel+.19)trail.splice(i,1);
+        }
         bonus(k,b,pace);
         updateFlightItems(pace,0);
         if(!gameActive)return;
@@ -975,5 +1018,5 @@ const SkyFlight=(()=>{
         }
         SkyArt.draw(g,k,measure(),forEachMark,trail);
     }
-    return {gateTap,approach,lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,plan,preview,renew,coinPlans,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
+    return {gateTap,approach,lessonPose:pose,lessonBounds:measure,bounce,init,retry,goal,legs,roadMask,gateSpeed,defaultStops,plan,preview,renew,coinPlans,coinsFor,coinPlan,roadSize,pending,current,progress,collectionEnded,blitzLeft,transition,advance,tap,syncLimit,afterCard,loss,hide,hud,draw};
 })();

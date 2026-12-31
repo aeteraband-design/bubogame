@@ -23,17 +23,19 @@ module.exports=async function checkBlitzFinale(page,mode='win'){
             k.elapsed=59.995;k.first=k.bonus=1000;
             return k;
         }
-        // Первые два участка сохраняют обычный спуск и возврат на трассу.
-        for(const leg of [1,2]){
+        // Три обычных подъёма сохраняют обычный спуск и возврат на трассу.
+        let done=0;
+        for(const leg of [1,2,4]){
+            done|=1<<(leg-1);
             const k=enter(leg);
             k.opened=1;k.total=30;
             SkyFlight.advance(k);
             for(let i=0;i<160&&s.sky;i++)SkyFlight.transition();
             if(flightHeld)handleTap({keyboard:true});
-            if(s.sky||k.t<2.4||!pipes.length||s.finishing||s.skyDone!==(1<<leg)-1||blitzFrame)
+            if(s.sky||k.t<2.4||!pipes.length||s.finishing||s.skyDone!==done||blitzFrame)
                 throw Error('Изменён спуск '+leg);
         }
-        s.closed=true;s.asked=6;s.right=5;
+        s.closed=true;s.asked=9;s.right=7;
         const k=enter(3);
         collected.points=FlightScore.restore({peak:100,first:89,clean:94,coins:77,xp:117},100);
         if(mode==='win'){
@@ -98,7 +100,7 @@ module.exports=async function checkBlitzFinale(page,mode='win'){
     assert.equal(result.asked,gold?4:mode==='cards'?2:0);
     if(mode==='cards')assert.equal(result.coins,12);
     assert.ok(result.cleared&&result.finished&&!result.held&&!result.queued);
-    assert.equal(result.done,7);assert.equal(result.wins,1);
+    assert.equal(result.done,15);assert.equal(result.wins,1);
     assert.equal(result.sky,3);
     assert.equal(result.gold,Number(gold));assert.equal(result.spin,Number(!gold));
     if(!start.reduce)assert.ok(result.confetti>0);

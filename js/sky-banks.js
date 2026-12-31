@@ -186,6 +186,13 @@
         ['#ebace0','#ab6fc2','#602d89','#301b5e'],
         ['#cf9bdf','#925eb2','#48266b','#1c1042']
     ];
+    const roseBanks=[
+        ['#ffe0cb','#fab49e','#e0707b','#a43a71'],
+        ['#ffdeba','#f69797','#c24d7c','#7e2d71'],
+        ['#ffcdb7','#eb7e98','#9b397f','#522167'],
+        ['#f5a3b0','#c15d94','#6a2874','#341856'],
+        ['#e68eb3','#9d4f91','#4b2163','#1c0e41']
+    ];
     const blitzBanks=[
         ['#fff0ae','#ffbe72','#f17057','#b5315c'],
         ['#ffda96','#ff8f61','#d5425b','#87225e'],
@@ -199,6 +206,15 @@
     const dusk=[
         [0,'#120d39'],[.21,'#281559'],[.41,'#552087'],[.57,'#943da5'],
         [.71,'#e472af'],[.81,'#ffb3af'],[1,'#803885']];
+    const rose=[
+        [0,'#150b39'],
+        [0.215,'#301456'],
+        [0.385,'#5f1a6b'],
+        [0.545,'#a62e76'],
+        [0.675,'#f0637a'],
+        [0.775,'#ffb387'],
+        [1,'#892d6f']
+    ];
     const sunset=[
         [0,'#170939'],[.22,'#381352'],[.36,'#68144f'],[.52,'#b81e46'],
         [.64,'#fc5444'],[.74,'#ffb35e'],[1,'#922258']];
@@ -311,28 +327,35 @@
         x:(span,travel)=>span*.74-6*(1-Math.exp(-travel/34)),
         y:span=>149+Math.min(19,(span-390)*.22)
     };
+    // Порядок в полёте: первый, второй, третий, Блиц. У Блица прежний ID 3.
+    const lighting=[
+        ['#443ec8','#a54bcb','#ffa6d8','#ffc6eb','#ffa8ee','#ffa6d7','#908ffc'],
+        ['#5933b9','#d04eac','#ffb1ba','#ffceca','#ff9fc4','#ff9e99','#b576ca'],
+        ['#592ba1','#e85971','#ffc7a1','#ffd7aa','#ff9c8d','#ffa67e','#cd6fa8'],
+        ['#582388','#ff6436','#ffdd88','#ffdf8a','#ff9855','#ffad62','#e46885']
+    ];
     window.highSide=(g,t,rise,travel=0,slip=0,city=0,leg=1,open=1,span=390,windTravel=0,phase)=>{
         const margin=Math.max(0,(span-390)*.5);
         const lift=1-Math.max(0,Math.min(1,rise));
         const f=Math.max(0,Math.min(1,travel/1.1)),k=f*f*(3-2*f);
         g.save();g.translate(margin,0);
-        const blitz=leg===3,evening=leg===2;
-        const tints=blitz?blitzBanks:evening?duskBanks:null;
-        g.fillStyle=stops(g.createLinearGradient(0,-28*lift,0,794-28*lift),blitz?sunset:evening?dusk:night);
+        const lightColors=lighting[leg===3?3:leg===4?2:leg===2?1:0];
+        const tints=leg===3?blitzBanks:leg===4?roseBanks:leg===2?duskBanks:null;
+        g.fillStyle=stops(g.createLinearGradient(0,-28*lift,0,794-28*lift),leg===3?sunset:leg===4?rose:leg===2?dusk:night);
         g.fillRect(-margin,0,390+2*margin,844);
-        light(g,5-margin*.67,158-24*lift,254+margin*.57,376,blitz?'#582388':evening?'#5933b9':'#443ec8',.34,-.53);
-        light(g,367+margin*.62,396-56*lift,191+margin*.5,303,blitz?'#ff6436':evening?'#d04eac':'#a54bcb',.32,.37);
-        light(g,200,600-52*lift,310+margin*.82,149,blitz?'#ffdd88':evening?'#ffb1ba':'#ffa6d8',.81);
+        light(g,5-margin*.67,158-24*lift,254+margin*.57,376,lightColors[0],.34,-.53);
+        light(g,367+margin*.62,396-56*lift,191+margin*.5,303,lightColors[1],.32,.37);
+        light(g,200,600-52*lift,310+margin*.82,149,lightColors[2],.81);
         starlight(g,t,rise);wideStars(g,t,rise,margin);
         if(!tutorialSession&&city!==1)moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32,phase);
         distantClouds(g,t,travel,k,lift,open,margin,leg);
         for(let i=0;i<ridges.length;i++){
             cloudBand(g,i,t,travel,lift,k,slip,open,margin,tints,windTravel);
-            if(i===0)light(g,188,590-lift*62,240,111,blitz?'#ffdf8a':evening?'#ffceca':'#ffc6eb',.48);
-            if(i===1)light(g,213,638-lift*105,185,76,blitz?'#ff9855':evening?'#ff9fc4':'#ffa8ee',.33);
+            if(i===0)light(g,188,590-lift*62,240,111,lightColors[3],.48);
+            if(i===1)light(g,213,638-lift*105,185,76,lightColors[4],.33);
             if(i===2 && margin>0){
-                light(g,258+margin*.74,593-lift*121,155+margin*.21,152,blitz?'#ffad62':evening?'#ff9e99':'#ffa6d7',.23);
-                light(g,57-margin*.56,536-lift*122,169+margin*.27,184,blitz?'#e46885':evening?'#b576ca':'#908ffc',.24);
+                light(g,258+margin*.74,593-lift*121,155+margin*.21,152,lightColors[5],.23);
+                light(g,57-margin*.56,536-lift*122,169+margin*.27,184,lightColors[6],.24);
             }
         }
         g.restore();

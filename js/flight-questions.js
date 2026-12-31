@@ -27,7 +27,7 @@ const FlightQuestions=(()=>{
     // Последние вопросы оставляем к финишу без бронирования конкретных ID.
     // Банк по-прежнему общий. В другой паре игрок может встретить их раньше.
     const target=size=>size?Math.max(1,size-1):0;
-    function stock(s, topic=selectedTopic()){
+    function stock(s, topic=selectedTopic(), f=collected){
         if(!qzBankReady)return null;
         const left=eligible(topic).length;
         // Общий журнал уже исключил из left и свою, и чужую бронь.
@@ -41,9 +41,9 @@ const FlightQuestions=(()=>{
         const keep=conf.reserveFinish!==false;
         const road=s?.asked||0;
         const roadCard=s?.queue?.some(e=>!e.blitz);
-        // После двух подъёмов освободившаяся карточка попадёт только в Блиц.
-        // У начатого второго подъёма нулевой лимит уже не вырастет (syncLimit).
-        const roadOver=(s?.skyDone&3)===3||s?.sky?.leg===2&&s.sky.limit===0||s?.blitz?.aerial;
+        // После последнего обычного подъёма карточки остаются только для Блица.
+        const mask=SkyFlight.roadMask(f);
+        const roadOver=(s?.skyDone&mask)===mask||s?.sky?.leg===SkyFlight.legs(f).at(-1)&&s.sky.limit===0||s?.blitz?.aerial;
         const finalOnly=!roadCard&&(count===0||!!(roadOver&&s?.noRoad)||
             keep&&(count<=1||road>0&&count<=cap));
         const needed=held.size||(keep&&!roadOver&&!s?.closed&&!s?.finishing&&!road&&count>1?1:0);

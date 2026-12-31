@@ -318,6 +318,7 @@
         }
         // После «Сразу в игру» учебная реплика больше не относится к открытому меню.
         if (!canRun() || (tutorialPrompts.includes(flags.say) && !needsTutorial())) { stop(); return; }
+        owlMarker.track();
         const L = sizeCanvas(), t = (now - t0) / 1000, { tx, ty, ts } = L;
         g.clearRect(0, 0, L.w, L.h);
         const OS = ts * 1.3, col = state.glow;
@@ -665,18 +666,22 @@
     // Маркер живёт ровно столько, сколько реплика. Рисуем с небольшим нахлёстом,
     // измеряя видимую кнопку после масштабирования и без изменения зоны нажатия.
     const owlMarker=(()=>{
-        let active;
+        let active, drawnAt, track;
         const buttons={
             awards:'openDailyBtn',goals:'openDailyBtn',shop:'openShopBtn',coin:'openShopBtn',
             'na-shop':'openShopBtn','na-spin':'openRouletteBtn',spin:'openRouletteBtn',
+            'na-midnight':'menuAttempts','na-short':'menuAttempts',
+            'retry-topic':'menuAttempts','resume-held':'menuAttempts',
             collection:'profPlate',skills:'profPlate',medals:'profPlate'
         };
         function hide(now){
             const svg=active;
             if(!svg)return;
             active=null;
+            track=null;
             if(now||matchMedia('(prefers-reduced-motion: reduce)').matches)svg.remove();
             else{
+                if(performance.now()-drawnAt>=800)svg.classList.add('erase');
                 svg.classList.add('vanish');
                 setTimeout(()=>svg.remove(),390);
             }
@@ -690,47 +695,84 @@
             return 'M'+(w-12)+' 0 Q'+w+' -1 '+w+' 11 V32 Q'+w+' 44 '+(w-11)+' 44 H'+bottom+
                 ' '+left+' Q4 0 12 0 H'+(w-8);
         }
+        // Длинная строка с низкими буквами требует отдельного росчерка.
+        function attemptPath(x){
+            const mid=x/2;
+            return 'M'+(mid+10)+' -5 C'+(mid-8)+' -7 5 -7 0 -4 C-9 -1 -9 14 -1 16 '+
+                'C10 19 '+(x-8)+' 19 '+x+' 16 C'+(x+8)+' 13 '+(x+8)+' -2 '+x+' -4 '+
+                'Q'+(x-7)+' -7 '+(mid-7)+' -4';
+        }
         function show(h){
             hide(true);
             const el=document.getElementById(h.target||buttons[h.id]);
             const menu=document.getElementById('startScreen');
             if(!el||!menu.contains(el)||!el.offsetWidth)return;
-            const m=menu.getBoundingClientRect(),z=menu.offsetWidth/m.width;
-            let r=el.getBoundingClientRect();
-            // Когда подсказка объясняет точку, обводим саму точку в масштабе аватара.
-            const dot=h.id==='badge' && el.matches('.has-awards') && el.querySelector('.pp-av');
-            if(dot){
-                const box=dot.getBoundingClientRect(),style=getComputedStyle(dot,'::after');
-                const k=box.width/dot.offsetWidth;
-                const x=box.left+(parseFloat(style.left)+parseFloat(style.width)/2)*k;
-                const y=box.top+(parseFloat(style.top)+parseFloat(style.height)/2)*k;
-                r=new DOMRect(x-9*k,y-9*k,18*k,18*k);
-            }
-            let step=0;
-            if(h.id==='quiz'){
-                const coins=el.querySelector('.pp-coins'),pct=el.querySelector('.pp-pct');
-                if(!coins?.offsetWidth||!pct?.offsetWidth)return;
-                const line=document.createRange();
-                line.selectNodeContents(pct);
-                const top=coins.getBoundingClientRect(),bottom=pct.getBoundingClientRect(),k=r.height/44;
-                const number=line.getBoundingClientRect().left,left=Math.min(top.left,number);
-                step=(number-left)*z;
-                r=new DOMRect(left-4.5*k,top.top-4.5*k,top.right-left+9*k,bottom.bottom-top.top+8*k);
-            }
-            const w=r.width*z,hgt=r.height*z;
+            const attempts=el.id==='menuAttempts';
             const pen=document.createElementNS('http://www.w3.org/2000/svg','svg');
-            pen.setAttribute('viewBox','0 0 '+w+' '+hgt);
             pen.setAttribute('aria-hidden','true');
             pen.setAttribute('class','owl-marker');
             pen.dataset.for=el.id;
-            const s=hgt/(dot?30:44);
-            Object.assign(pen.style,{width:w+'px',height:hgt+'px',left:((r.left-m.left)*z+menu.scrollLeft)+'px',top:((r.top-m.top)*z+menu.scrollTop)+'px'});
-            const x=w/s,mid=x*.5,edge=x+4;
-            const path=h.id==='quiz'?rewardPath(x,step/s):dot?'M17 1 C7 -1 1 6 1 15 C1 24 7 29 15 29 C24 29 30 22 29 13 C28 5 21 1 11 2':'M'+(mid+8)+' -3 C'+(mid-3)+' -9 -6 -3 -5 23 C-4 44 5 51 '+(mid+5)+' 48 Q'+(edge+1)+' 45 '+edge+' 18 C'+(edge-1)+' 2 '+(x-5)+' -6 '+(mid-10)+' -3 Q'+(mid-18)+' -2 '+(mid-20)+' 1';
-            pen.innerHTML='<g transform="scale('+s+')" fill="none" stroke-linecap="round"><path pathLength="1" stroke="#ff9a22" stroke-width="4" opacity=".58" d="'+path+'"/><path pathLength="1" stroke="#ffe875" stroke-width="2.55" d="'+path+'"/></g>';
-            menu.append(pen);active=pen;
+            pen.innerHTML='<g fill="none" stroke-linecap="round"><path stroke-width="4" opacity=".58"/><path stroke-width="2.55"/></g>';
+            const group=pen.firstChild;
+            Object.assign(pen.style,{width:'100px',height:'100px',left:'0px',top:'0px'});
+            menu.append(pen);
+            active=pen;
+            drawnAt=performance.now();
+            let lastStep;
+            function place(){
+                if(active!==pen)return;
+                // Сверяемся с фактическим масштабом SVG. В WebKit zoom панели
+                // и координаты относительно родителя могут различаться.
+                const b=pen.getBoundingClientRect();
+                if(!b.width||!b.height||!el.offsetWidth)return hide(true);
+                const zx=parseFloat(pen.style.width)/b.width,zy=parseFloat(pen.style.height)/b.height;
+                let r=el.getBoundingClientRect();
+                // Когда подсказка объясняет точку, обводим саму точку в масштабе аватара.
+                const dot=h.id==='badge' && el.matches('.has-awards') && el.querySelector('.pp-av');
+                if(dot){
+                    const box=dot.getBoundingClientRect(),style=getComputedStyle(dot,'::after');
+                    const k=box.width/dot.offsetWidth;
+                    const x=box.left+(parseFloat(style.left)+parseFloat(style.width)/2)*k;
+                    const y=box.top+(parseFloat(style.top)+parseFloat(style.height)/2)*k;
+                    r=new DOMRect(x-9*k,y-9*k,18*k,18*k);
+                }
+                let step=0;
+                if(h.id==='quiz'){
+                    const coins=el.querySelector('.pp-coins'),pct=el.querySelector('.pp-pct');
+                    if(!coins?.offsetWidth||!pct?.offsetWidth)return hide(true);
+                    const line=document.createRange();
+                    line.selectNodeContents(pct);
+                    const top=coins.getBoundingClientRect(),bottom=pct.getBoundingClientRect(),k=r.height/44;
+                    const number=line.getBoundingClientRect().left,left=Math.min(top.left,number);
+                    step=(number-left)*zx;
+                    r=new DOMRect(left-4.5*k,top.top-4.5*k,top.right-left+9*k,bottom.bottom-top.top+8*k);
+                }
+                if(attempts){
+                    const value=el.querySelector('strong').getBoundingClientRect();
+                    r=new DOMRect(r.left,r.top,value.right-r.left,r.height);
+                }
+                const left=parseFloat(pen.style.left)+(r.left-b.left)*zx;
+                const top=parseFloat(pen.style.top)+(r.top-b.top)*zy;
+                if(Math.abs(r.left-b.left)>.05)pen.style.left=left+'px';
+                if(Math.abs(r.top-b.top)>.05)pen.style.top=top+'px';
+                if(lastStep===step&&Math.abs(r.width-b.width)<.05&&Math.abs(r.height-b.height)<.05)return;
+                const w=r.width*zx,hgt=r.height*zy,s=hgt/(dot?30:attempts?12:44);
+                if(!w||!s)return hide(true);
+                const x=w/s,mid=x*.5,edge=x+4;
+                const path=h.id==='quiz'?rewardPath(x,step/s):attempts?attemptPath(x):dot?'M17 1 C7 -1 1 6 1 15 C1 24 7 29 15 29 C24 29 30 22 29 13 C28 5 21 1 11 2':'M'+(mid+8)+' -3 C'+(mid-3)+' -9 -6 -3 -5 23 C-4 44 5 51 '+(mid+5)+' 48 Q'+(edge+1)+' 45 '+edge+' 18 C'+(edge-1)+' 2 '+(x-5)+' -6 '+(mid-10)+' -3 Q'+(mid-18)+' -2 '+(mid-20)+' 1';
+                pen.style.width=w+'px';
+                pen.style.height=hgt+'px';
+                pen.setAttribute('viewBox','0 0 '+w+' '+hgt);
+                group.setAttribute('transform','scale('+s+')');
+                lastStep=step;
+                for(const line of group.children)line.setAttribute('d',path);
+                pen.style.setProperty('--mark-length',Math.ceil(group.firstChild.getTotalLength()));
+            }
+            // Уже работающий цикл совы ведёт маркер за движением панели.
+            track=place;
+            place();
         }
-        return {show,hide};
+        return {show,hide,track(){track?.();}};
     })();
     function sayShow(h, L) {
         if (!h || h.id==='quiz'&&!quizPays()) return;

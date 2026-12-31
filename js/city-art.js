@@ -329,11 +329,11 @@ function northSceneUnit(bottom){
 // Линия лесного берега (390 + 60) в координатах панорамы высотой 660.
 const ROUTE_SHORE=450/660;
 function northLift(){return height*(394/540-ROUTE_SHORE)}
-// При ясной погоде оба вертикальных градиента неподвижны. Сохраняем
+// У неба меняется только вертикальный градиент. Сохраняем
 // столбец во всю физическую высоту холста, включая слой качания в лесу.
 let clearSkyBand;
 function paintRouteSky(sky, tint) {
-    if(tint && stormCover===0 && ctx.globalAlpha===1){
+    if(ctx.globalAlpha===1){
         const m=ctx.getTransform(), h=ctx.canvas.height;
         if(!m.b&&!m.c&&!m.f&&m.d>0&&Math.abs(m.d*height-h)<1){
             if(!clearSkyBand){
@@ -343,16 +343,22 @@ function paintRouteSky(sky, tint) {
             const band=clearSkyBand;
             const g=band.getContext('2d',{alpha:false});
             if(g&&!g.isContextLost?.()){
-                if(band.sky!==sky||band.tint!==tint||band.height!==h||band.scale!==m.d){
+                const opacity=tint ? .8*(1-.82*stormCover):0;
+                if(band.sky!==sky||band.tint!==tint||band.height!==h||band.scale!==m.d||band.opacity!==opacity){
                     if(band.width!==8)band.width=8;
                     if(band.height!==h)band.height=h;
                     g.setTransform(1,0,0,m.d,0,0);
                     g.fillStyle=sky;g.fillRect(0,0,8,height+1);
-                    g.globalAlpha=.8;g.fillStyle=tint;g.fillRect(0,0,8,height+1);
+                    if(tint){g.globalAlpha=opacity;g.fillStyle=tint;g.fillRect(0,0,8,height+1)}
+                    band.opacity=opacity;
                     g.globalAlpha=1;
                     band.sky=sky;band.tint=tint;band.scale=m.d;
                 }
+                // По высоте один к одному, по ширине все столбцы одинаковы.
+                const smooth=ctx.imageSmoothingEnabled;
+                ctx.imageSmoothingEnabled=false;
                 ctx.drawImage(band,0,0,width,h/m.d);
+                ctx.imageSmoothingEnabled=smooth;
                 return;
             }
         }

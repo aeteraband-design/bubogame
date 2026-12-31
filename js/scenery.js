@@ -604,6 +604,16 @@ function patrolReflection(layer,off,t){
     }
     ctx.restore();
 }
+// У ближней панорамы непрозрачные фасады. Таблица строится один раз
+// на ленту. Зазор оставляет видимыми карнизы, швы и край фильтрации.
+function cityOccluders(layer){
+    if(!layer.columns){
+        const columns=new Array(layer.tileW);
+        for(const b of layer.bodies)columns.fill(b,Math.ceil(b.x),Math.floor(b.x+b.w));
+        layer.columns=columns;
+    }
+    return layer.columns;
+}
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
     const i = tutorialSession ? 0 : route.current;
@@ -775,6 +785,9 @@ function drawCity() {
         // окна мягко светятся (ореол из готовой картинки, режим «свет»); в дождь — чуть сильнее, город будто подсвечен
         const wRain = (typeof stormCover === 'number' && typeof stormSmooth === 'function') ? stormSmooth(0.2, 1, stormCover) : 0;
         const wGlow = (li > 0 ? 0.95 : 0.65) * (1 + 1.2 * wRain), wCore = 1.15 + 0.5 * wRain, wPad = li > 0 ? 6 : 4;
+        const near=far?citySprites[li+1]:null;
+        const cover=near&&cityOccluders(near);
+        const shift=near?((cityOffset*near.speed)%near.tileW+near.tileW)%near.tileW:0;
         const glowL = L.glowBuffer ||= [];
         let used = 0;
         for (let wl = 0; wl < 2; wl++) { const arr = wl ? L.wrapped : L.windows; if (!arr) continue;   // без склейки массивов каждый кадр (меньше мусора в памяти)
@@ -788,6 +801,12 @@ function drawCity() {
             for (let x = -off; x < width; x += L.tileW) {
                 const sx = x + wn.x;
                 if (sx < -5 || sx > width + 5) continue;
+                // Яркость обновляем и за стеной. Пропускаем только отрисовку
+                // окна, если весь ореол с запасом перекрыт соседним слоем.
+                if(cover&&sx>wPad+3&&sx+wn.w+wPad+3<width&&wn.y+wn.h+wPad+3<L.H){
+                    const lx=(sx+shift)%near.tileW, face=cover[Math.floor(lx)];
+                    if(face&&lx-wPad-3>face.x&&lx+wn.w+wPad+3<face.x+face.w&&L.H-wn.y+wPad+3<face.h)continue;
+                }
                 ctx.fillStyle = src.rgb;
                 if (li > 0) {   // мягкий ореол только у ближних окон
                     ctx.globalAlpha = src.a * 0.18;

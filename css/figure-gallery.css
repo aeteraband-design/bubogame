@@ -382,6 +382,10 @@ html.menu-pc #pfWin>.closet.gallery{display:flex;flex-direction:column}
 }
 .sky-stops span{position:absolute;top:6px;translate:-100% 0;white-space:nowrap;padding-right:11px}
 .sky-stops span:last-child{padding-right:8px}
+.sky-stops.compact span:not(:last-child){translate:-50% 0;padding-right:0;display:flex;align-items:center;gap:4px}
+.sky-stops.compact span:not(:last-child) i{position:static;translate:none}
+.sky-stops.compact span:not(:last-child)::before{left:50%}
+
 .sky-stops span::before{
     content:'';position:absolute;top:-12px;left:100%;translate:-50% 0;
     width:6px;height:6px;border-radius:50%;background:var(--panel-ink);box-shadow:0 0 0 2px #100921;

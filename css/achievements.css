@@ -39,8 +39,11 @@ html[data-flight-map="5"] #startScreen{--daily-tone:#ffbd8b;--spin-tone:#92e7ff;
 #startScreen #openDailyBtn.bonus-day{color:#ffdc75!important;border-color:#ffca44!important;box-shadow:0 0 14px #ffc44d57}
 #openDailyBtn.bonus-day:after{content:"";position:absolute;top:-2px;right:-2px;width:10px;height:10px;border:2px solid #37145b;background:#ffca49;border-radius:100%}
 .owl-marker{position:absolute;z-index:8;pointer-events:none;overflow:visible!important;filter:drop-shadow(0 1px 2px #41162ec9);opacity:1;transition:opacity .36s ease}
-.owl-marker path{stroke-dasharray:1;stroke-dashoffset:1;animation:markTour .64s cubic-bezier(.36,.02,.28,1) .14s forwards}
+.owl-marker path{stroke-dasharray:var(--mark-length);stroke-dashoffset:var(--mark-length);animation:markTour .64s cubic-bezier(.36,.02,.28,1) .14s forwards}
 .owl-marker.vanish{opacity:0}
+.owl-marker.erase path{animation:markErase .34s cubic-bezier(.36,.02,.55,1) forwards}
+#startScreen:has(>.owl-marker[data-for="menuAttempts"]) #menuAttempts:enabled:after{visibility:hidden}
+@keyframes markErase{from{stroke-dashoffset:0}to{stroke-dashoffset:calc(-1 * var(--mark-length))}}
 @keyframes markTour{to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.owl-marker path{animation:none;stroke-dashoffset:0}.owl-marker{transition:none}}
 

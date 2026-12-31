@@ -153,9 +153,17 @@ const SkyPanel=(()=>{
     function disc(radius,ink){
         g.fillStyle=ink;g.beginPath();g.arc(0,0,radius,0,tau);g.fill();
     }
+    let glow,glowSize,glowTint,inner,innerTint;
+    const metrics=new Map(); // последняя подпись каждого из двух шрифтов
+    document.fonts?.addEventListener('loadingdone',()=>metrics.clear());
     function text(s,y,font,c){
         g.font=font;g.fillStyle=c;
-        const m=g.measureText(s);
+        let entry=metrics.get(font);
+        if(entry?.s!==s){
+            entry={s,m:g.measureText(s)};
+            metrics.set(font,entry);
+        }
+        const m=entry.m;
         g.fillText(s,(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,
             y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
     }
@@ -171,18 +179,13 @@ const SkyPanel=(()=>{
         g.clearRect(-137,-76,274,152);
         g.save();g.scale(1.45,.79);
         g.globalAlpha=.18+f*.42+smooth(.58,1,f)*(.18+.09*cos(t*9))+.16*pulse;
-        const size=64+29*f,glow=g.createRadialGradient(0,0,0,0,0,size);
-        glow.addColorStop(0,color+'b9');glow.addColorStop(.5,color+'52');glow.addColorStop(1,color+'00');
-        disc(size,glow);g.restore();
-        if(f>.36&&!quiet){
-            for(let i=0;i<stars.length;i++){
-                const s=stars[i],angle=i*2.39+t*s.speed,r=s.radius+12*sin(i*7+t*2.3);
-                const x=r*cos(angle);
-                if(abs(x)>=47)continue;
-                const z=smooth(.3,1,f)*(1-smooth(41,47,abs(x)))*(.5+.5*cos(angle*4+i));
-                gleam(x,r*sin(angle),z*s.size,i%3?color:'#fff');
-            }
+        const size=64+29*f;
+        if(size!==glowSize||color!==glowTint){
+            glowSize=size;glowTint=color;
+            glow=g.createRadialGradient(0,0,0,0,0,size);
+            glow.addColorStop(0,color+'b9');glow.addColorStop(.5,color+'52');glow.addColorStop(1,color+'00');
         }
+        disc(size,glow);g.restore();
         g.save();g.scale(1+.04*pulse,1+.04*pulse);
         disc(42,'#110729e8');disc(40,color+'80');disc(39.2,'#24133f');disc(37.5,'#160d31');
         g.lineCap='round';
@@ -201,14 +204,28 @@ const SkyPanel=(()=>{
             const a=start+tau*i/16;
             g.beginPath();g.moveTo(31*cos(a),31*sin(a));g.lineTo(37*cos(a),37*sin(a));g.stroke();
         }
-        const inner=g.createLinearGradient(0,-29,0,29);
-        inner.addColorStop(0,color+'47');inner.addColorStop(1,color+'09');disc(29,inner);
+        if(innerTint!==color){
+            innerTint=color;
+            inner=g.createLinearGradient(0,-29,0,29);
+            inner.addColorStop(0,color+'47');inner.addColorStop(1,color+'09');
+        }
+        disc(29,inner);
         // Знак из игрового атласа. Его центр совпадает с концом дуги.
         const side=50+5*pulse;
         if(k.finishFlag)text('\uf11e',-9,'900 19px "Font Awesome 6 Free"','#ffe28a');
         else g.drawImage(SkyArt.token(color),-side/2,-8.5-side/2,side,side);
         text(label,11.2,'830 11.5px Onest','#fff');
         g.restore();
+        // Звёздочки огибают кольцо поверх заполненной шкалы.
+        if(f>.36&&!quiet){
+            for(let i=0;i<stars.length;i++){
+                const s=stars[i],angle=i*2.39+t*s.speed,r=s.radius+12*sin(i*7+t*2.3);
+                const x=r*cos(angle);
+                if(abs(x)>=47)continue;
+                const z=smooth(.3,1,f)*(1-smooth(41,47,abs(x)))*(.5+.5*cos(angle*4+i));
+                gleam(x,r*sin(angle),z*s.size,i%3?color:'#fff');
+            }
+        }
     }
     return {update,stage,hide,center,pickup};
 })();

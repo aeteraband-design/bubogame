@@ -46,11 +46,11 @@ module.exports=async function checkDailyRoutes(){
         check(open.length===52&&open.every(r=>r.city===0||r.city===5),'Две открытые карты без выдачи новых ключей');
         check(open.filter(r=>r.current).length===1&&pair(open).current&&!pair(open).paused,'Выбранная пара');
         check(JSON.stringify(route)===original&&reads<=1,'Один обход истории без создания пар');
-        check(here().left===100&&here().leftTours===7&&plan()==='335','Вся дистанция и 11 вопросов');
+        check(here().left===100&&here().leftTours===7&&plan()==='3335','Вся дистанция и 14 вопросов');
         const full=here();
         check(full.coinPicks===56&&full.coinBase===192&&full.coinMax===6,'Полёт с 56 монетными значками');
-        check(full.coinTours.join()==='0,0,22,0,18,0,16'&&full.coinCash.join()==='0,0,43,0,61,0,88',
-            'Монеты в небе и Блице отнесены к турам 33, 67, 100');
+        check(full.coinTours.join()==='0,19,0,13,0,12,12'&&full.coinCash.join()==='0,35,0,37,0,52,68',
+            'Монеты в небе и Блице отнесены к турам 19, 47, 79, 100');
         const coins=pause(0,'internet',66);
         coins.coins[4]=7;
         const lateCoins=here();
@@ -92,13 +92,13 @@ module.exports=async function checkDailyRoutes(){
         setup();
         qzBankReady=false;
         const loading=here();
-        check(!loading.ready&&loading.legs.join('')==='000','До сборки банка нет обещания вопросов');
+        check(!loading.ready&&loading.legs.join('')==='0000','До сборки банка нет обещания вопросов');
         qzBankReady=true;
-        const table=['000','001','101','102','103','104','105','115','215','225','325','335','335'];
+        const table=['0000','0001','1001','1002','1003','1004','1005','1105','1115','2115','2215','2225','3225','3325','3335'];
         table.forEach((value,i)=>{
             keep(i);
             const row=here();
-            check(row.ready&&row.legs.join('')===value&&row.first.join()===[i>=2,i>=7].join(),'Остаток '+i+' → '+value);
+            check(row.ready&&row.legs.join('')===value&&row.first.join()===[i>=2,i>=7,i>=8].join(),'Остаток '+i+' → '+value);
         });
 
         setup();
@@ -148,7 +148,7 @@ module.exports=async function checkDailyRoutes(){
         check(plan()==='101'&&here().first[0],'Своя бронь возвращена один раз');
         check(pair(api.available(),0,'all')===undefined,'Защита последней попытки');
         attempts=2;
-        check(pair(api.available(),0,'all').legs.join('')==='001','В «Обо всём» чужая бронь недоступна');
+        check(pair(api.available(),0,'all').legs.join('')==='0001','В «Обо всём» чужая бронь недоступна');
         ev.deadline=Date.now()-1;
         check(plan()==='001'&&!here().first[0],'Истёкший вопрос не даёт нового верного ответа');
         ev.result=route.journal[ev.id].result={ok:true};s.asked=1;
@@ -182,7 +182,7 @@ module.exports=async function checkDailyRoutes(){
         k.phase='down';s.queue=[];
         check(plan()==='000','Спуск Блица закрывает сбор');
         s.complete=true;f.wins=1;delete f.attempt;
-        check(!here().paused&&here().progress===0&&plan()==='335','После победы начинается новый полёт');
+        check(!here().paused&&here().progress===0&&plan()==='2225','После победы начинается новый полёт с остатком 11 вопросов, прогноз '+plan());
 
         setup();
         const late=pause(0,'internet',83);
@@ -195,7 +195,7 @@ module.exports=async function checkDailyRoutes(){
         check(pair(now).canContinue&&later.length&&later.every(r=>!r.canContinue)&&!api.next(later).length,
             'После победы не строим цепочку из нескольких новых полётов');
         check(replay.after.city===0&&replay.after.topic==='internet'&&!replay.paused&&replay.left===100,'Своя карта доступна после победы');
-        check(replay.legs.join('')==='101'&&pair(later,0,'all').legs.join('')==='102','Следующий заход учитывает расход своей и общей темы');
+        check(replay.legs.join('')==='1001'&&pair(later,0,'all').legs.join('')==='1002','Следующий заход учитывает расход своей и общей темы');
         check(pair(later,0,'kino')&&!pair(later,5,'kino'),'Следующий запуск не трогает другую паузу');
         check(JSON.stringify(route)===copy&&new Set(later.map(r=>r.city+'/'+r.topic)).size===later.length,'Прогноз не меняет профиль и не дублирует пары');
         late.attempt.day='2000-01-01';attempts=1;

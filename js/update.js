@@ -157,11 +157,10 @@ function update() {
     if (infiniteStaminaTime > 0) {
         infiniteStaminaTime -= dtMult;
         stamina = maxStamina;
-        updateStaminaHUD();
     } else {
         stamina = Math.max(0, stamina - 0.0462 * staminaDrainMult() * skStamMul() * skFocusMul(stamina,sky) * dtMult);
-        updateStaminaHUD();
     }
+    if (staminaHudChanged()) updateStaminaHUD();
 
     // Воздушный поток удерживает сову на последнем сердце даже без сил.
     // После спуска шанс поймать настоящее перо, без автоматического лечения.
@@ -984,19 +983,23 @@ function renderBuffBar(bar, list) {
     const before = new Map();
     els.forEach((el, k) => before.set(k, el.getBoundingClientRect().top));
     const keep = new Set(list.map(b => b.key));
-    // закончившиеся: плавно тают, не занимая места
+    // Если несколько эффектов закончились одновременно, замеряем каждый
+    // таймер до удаления соседей из потока. Иначе второй прыгает на место первого.
+    const leaving = [];
+    const left = document.documentElement.classList.contains('hud-ll');
     els.forEach((el, k) => {
         if (keep.has(k)) return;
-        el.dataset.leaving = '1';
-        // запоминаем место ДО отрыва от потока и держим таймер ровно там (со своей стороны экрана), затем быстро растворяем — никуда не улетает
-        const lft = document.documentElement.classList.contains('hud-ll');
-        const ol = el.offsetLeft, orr = bar.clientWidth - ol - el.offsetWidth, ot = el.offsetTop;
-        el.style.transition = 'none'; el.style.position = 'absolute'; el.style.top = ot + 'px';
-        if (lft) { el.style.left = ol + 'px'; el.style.right = 'auto'; } else { el.style.left = 'auto'; el.style.right = orr + 'px'; }
-        void el.offsetWidth;
-        el.style.transition = shazamBusy()?'opacity .4s ease':'opacity 0.22s ease'; el.style.opacity = '0';
-        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, shazamBusy()?420:270);
+        const edge = left ? el.offsetLeft : bar.clientWidth - el.offsetLeft - el.offsetWidth;
+        leaving.push({el, edge, top:el.offsetTop});
     });
+    for (const {el, edge, top} of leaving) {
+        el.dataset.leaving = '1';
+        el.style.transition = 'none';
+        el.style.position = 'absolute';
+        el.style.top = top + 'px';
+        el.style.left = left ? edge + 'px' : 'auto';
+        el.style.right = left ? 'auto' : edge + 'px';
+    }
     // обновляем / добавляем в нужном порядке
     list.forEach((b, index) => {
         let el = els.get(b.key);
@@ -1019,7 +1022,15 @@ function renderBuffBar(bar, list) {
         el.style.transition = 'none';
         el.style.transform = `translateY(${dy}px)`;
     }
-    if (moves.length) void bar.offsetWidth;
+    if (moves.length || leaving.length) void bar.offsetWidth;
+    if (leaving.length) {
+        const busy = shazamBusy();
+        for (const {el} of leaving) {
+            el.style.transition = busy ? 'opacity .4s ease' : 'opacity 0.22s ease';
+            el.style.opacity = '0';
+            setTimeout(() => el.remove(), busy ? 420 : 270);
+        }
+    }
     for (const {el} of moves) {
         el.style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s';
         el.style.transform = '';
@@ -1230,6 +1241,8 @@ function handleSecretRoulette(originX, originY) {
         const delta = secretChange(Math.floor(FlightDice.draw('secret') * 400));
         if (delta) return applySecretChange(delta);
     }
+    // Берём тот же список несовместимых эффектов, что у предметов на пути.
+    const allowed = option => !shazamBlockedType(option.type);
     const negativeChance = getDifficultyMultipliers().negChance;
 
     if (FlightDice.draw('secret') < negativeChance) {
@@ -1278,13 +1291,13 @@ function handleSecretRoulette(originX, originY) {
                 triggerTopHUDPop('stamina');
                 return penalty;
             } },
-            { w: 13, kind: 'compress', run() {
+            { w: 13, kind: 'compress', type: 'compress', run() {
                 AudioFX.playCompressStart((1 - currentCompressionFactor) / COMPRESS_STEP / 60);
                 compressionTime = ADMIN_CFG.compressSec * 60;
                 Haptics.powerup();
                 return { label: `Сжатие ${ADMIN_CFG.compressSec}с`, color: '#D946EF', icon: 'svg-compress' };
             } },
-            { w: 14, kind: 'speed', run() {
+            { w: 14, kind: 'speed', type: 'speedup', run() {
                 AudioFX.playStarCollect();
                 slowMotionTime = 0;
                 speedBoostTime = ADMIN_CFG.speedSec * 60;
@@ -1297,7 +1310,7 @@ function handleSecretRoulette(originX, originY) {
                 const fx=startBadShield();
                 return {label:fx.text,color:fx.color,icon:fx.icon};
             }}]:[]),
-        ]).run();
+        ].filter(allowed)).run();
     }
 
     __lastPick.neg = null;   // выпал бонус — серия штрафов прервалась
@@ -1328,14 +1341,14 @@ function handleSecretRoulette(originX, originY) {
             AudioFX.playCollect(true);
             return { label: 'Бонус: ' + lifeChangeText(lives - before), color: '#F97316', icon: 'fa-pizza-slice', target: 'heart' };
         } },
-        { w: 18, run() {
+        { w: 18, type: 'shield', run() {
             shieldTime = Math.max(shieldTime, shieldSecs() * 60);
             shieldAppearAnim = 12;
             AudioFX.playShieldCollect();
             Haptics.powerup();
             return { label: skShieldText(), color: '#22C55E', icon: 'fa-shield-halved' };
         } },
-        { w: 17, run() {
+        { w: 17, type: 'slowmo', run() {
             speedBoostTime = 0;
             slowMotionTime = ADMIN_CFG.slowSec * 60;
             AudioFX.playStarCollect();
@@ -1343,7 +1356,7 @@ function handleSecretRoulette(originX, originY) {
             Haptics.powerup();
             return { label: `Замедление ${ADMIN_CFG.slowSec}с`, color: '#38BDF8', icon: 'fa-hourglass-half' };
         } },
-    ]).run();
+    ].filter(allowed)).run();
 }
 
 // Короткая подпись без задержки панели жизней и перехода к итогу попытки.

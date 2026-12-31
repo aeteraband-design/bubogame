@@ -4,7 +4,7 @@ const DailyProgress=(()=>{
     function attempt(t){
         const id=PairBook.key(route.current,selectedTopic()),uid=collected.quiz?.uid||id;
         const runs=t.runs??={};
-        if(runs[id]?.uid!==uid)runs[id]={uid,signs:0,answers:0,sky:[0,0,0],tours:{}};
+        if(runs[id]?.uid!==uid)runs[id]={uid,signs:0,answers:0,sky:[0,0,0,0],tours:{}};
         return runs[id];
     }
     // Монеты, в том числе в Блице, принадлежат туру последнего значка темы.
@@ -57,7 +57,8 @@ const DailyProgress=(()=>{
             r.answers++;
             m.flightAnswers=Math.max(m.flightAnswers||0,r.answers);
             if(value.leg===3)m.blitz=Math.max(m.blitz||0,++r.sky[2]);
-            else if(value.leg===1||value.leg===2){
+            else if(value.leg===1||value.leg===2||value.leg===4){
+                r.sky[value.leg-1]??=0;
                 m.sky=Math.max(m.sky||0,++r.sky[value.leg-1]);
                 if(value.first)m.firstRight=(m.firstRight||0)+1;
             }
@@ -181,7 +182,7 @@ const DailyProgress=(()=>{
             case 'flightSigns':
                 return active?current([run?.signs],['В этом полёте поймай '+goal+' значков темы']):best('Лучший полёт за день');
             case 'sky':
-                return sky===1||sky===2?current([run?.sky?.[sky-1]],['В этом подъёме дай '+goal+' верных ответа']):best('Лучший подъём за день');
+                return sky===1||sky===2||sky===4?current([run?.sky?.[sky-1]],['В этом подъёме дай '+goal+' верных ответа']):best('Лучший подъём за день');
             case 'blitz':
                 return sky===3||(active&&q.blitz&&!q.sky&&!q.finishing&&!(q.skyDone&4))
                     ?current([run?.sky?.[2]],['В этом Блице дай '+goal+' верных ответа']):best('Лучший Блиц за день');
