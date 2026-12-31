@@ -1,14 +1,8 @@
 #bootLoader { position: fixed; inset: 0; z-index: 9999; font-family: 'Onest', sans-serif; background: #07010f; }
-/* фон загрузки — центральная колонка с небом игры (на телефоне она на весь экран, на ПК — треть экрана по центру, по бокам тёмное поле) */
-#bootLoader::before { content: ''; position: absolute; inset: 0;
-    background: linear-gradient(180deg, #1E0842 0%, #140326 50%, #090117 100%); }
 #bootLoader .bl-name, #bootLoader .bl-pct, #bootLoader .bl-tap { font-family: 'Onest', sans-serif; }
 #bootLoader { --bl-col: 100vw; }
 #bootLoader { --bl-pad: 24px; }
 @media (min-width: 768px) { #bootLoader { --bl-col: max(33.333vw, 380px); --bl-pad: 0px; } }   /* на ПК полоска загрузки — ровно центральная треть экрана, фон — на всю ширину */
-#bootLoader .bl-stars { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
-/* тёплая дымка у горизонта — тот же градиент, что за городом в игре (от 45% высоты вниз, до 11% оранжевого) */
-#bootLoader .bl-haze { position: absolute; left: 0; right: 0; top: 45%; bottom: 0; pointer-events: none; background: linear-gradient(180deg, rgba(254, 140, 60, 0), rgba(254, 140, 60, 0.11)); }
 #bootLoader:not(.reveal) .bl-owlbox { visibility: hidden; }
 #bootLoader .bl-logo { visibility: hidden; position: absolute; left: 50%; top: 42px; transform: translateX(-50%) scale(1.17); transform-origin: 50% 0; display: flex; align-items: center; white-space: nowrap;
     filter: drop-shadow(0 2px 20px rgba(254, 118, 0, 0.65)); }
@@ -19,7 +13,7 @@
 #bootLoader .bl-txt { display: flex; align-items: center; gap: 6px; font-weight: 900; font-size: 30px; letter-spacing: -0.025em; line-height: 1; }
 /* сова — в центре экрана */
 #bootLoader .bl-owlbox { position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; zoom: var(--menu-zoom, 1); transform: scale(0.88); transform-origin: 50% 50%; }   /* уменьшение одним масштабом: рисунок не искажается */
-#bootLoader .bl-owlbox::before { content: ''; position: absolute; width: 534px; height: 534px; margin: -267px 0 0 -267px; border-radius: 50%; background: radial-gradient(circle, rgba(146, 72, 251, 0.40) 0%, rgba(106, 32, 212, 0.20) 45%, transparent 70%); animation: blHalo 3s ease-in-out infinite; }   /* свечение в цвет совы */
+#bootLoader .bl-glow::before { content: ''; position: absolute; width: 534px; height: 534px; margin: -267px 0 0 -267px; border-radius: 50%; background: radial-gradient(circle, rgba(146, 72, 251, 0.40) 0%, rgba(106, 32, 212, 0.20) 45%, transparent 70%); animation: blHalo 3s ease-in-out infinite; }   /* свечение в цвет совы */
 #bootLoader .bl-owlcv { position: relative; width: 360px; height: 360px; display: block; }
 /* внизу: слева подпись, справа крупные проценты, под ними тонкая полоска на всю ширину */
 #bootLoader .bl-foot { position: absolute; left: calc(50% - var(--bl-col) / 2 + var(--bl-pad)); right: calc(50% - var(--bl-col) / 2 + var(--bl-pad)); bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }   /* максимально прижато к низу, внутри центральной колонки */
@@ -32,7 +26,7 @@
 #bootLoader .bl-pct { font-size: 52px; font-weight: 900; line-height: 1; letter-spacing: -0.01em;
     background: linear-gradient(90deg, #FE7600 0%, #A855F7 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #bootLoader .bl-bar { position: relative; height: 4px; width: 100%; margin-top: 14px; border-radius: 9999px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
-#bootLoader .bl-mask { position: absolute; top: 0; bottom: 0; left: 0; width: 0; border-radius: 9999px; background: linear-gradient(90deg, #FE7600, #A855F7); box-shadow: 0 0 10px rgba(254, 118, 0, 0.6); }
+#bootLoader .bl-mask { position: absolute; top: 0; bottom: 0; left: 0; width: 100%; transform-origin: left; transform: scaleX(0); border-radius: 9999px; background: linear-gradient(90deg, #FE7600, #A855F7); box-shadow: 0 0 10px rgba(254, 118, 0, 0.6); }
 /* когда всё готово — аккуратная надпись под полоской; нажать можно в любом месте экрана */
 #bootLoader .bl-tap { zoom: var(--menu-zoom, 1); position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; text-align: center; opacity: 0; pointer-events: none; }
 #bootLoader .bl-tap, #tutorialLaunch.bl-tap { font-size: 14px; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: #b7aed3; text-shadow: 0 0 10px rgba(183, 174, 211, 0.55); }
@@ -43,24 +37,14 @@
 @keyframes blHalo { 0%, 100% { transform: scale(0.94); opacity: 0.8; } 50% { transform: scale(1.06); opacity: 1; } }
     
 
-/* загрузка поверх живой сцены игры: когда игра начала рисовать небо, город и облака — тёмная подложка и свои звёзды плавно уходят */
-#bootLoader { transition: opacity 0.45s ease, background-color 0.35s ease; }
-#bootLoader::before { transition: opacity 0.35s ease; }
-#bootLoader .bl-stars, #bootLoader .bl-haze { transition: opacity 0.35s ease; }
+#bootLoader { transition: background-color .2s ease-out; }
+#bootLoader:not(.reveal) #buildTag, #bootLoader:not(.reveal) .bl-foot:not(.done) { visibility: hidden; }
 #bootLoader.reveal { background-color: transparent; }
-#bootLoader.reveal::before, #bootLoader.reveal .bl-stars, #bootLoader.reveal .bl-haze { opacity: 0; }
 html.booting #startScreen { visibility: hidden !important; }   /* меню появится только после тапа */
 
-/* v0.13.66: свечение совы с загрузки остаётся в главном меню — тот же размер, место и пульс, без рывка */
-#menuHalo { position: fixed; inset: 0; z-index: 1; pointer-events: none; transition: opacity 1.2s ease; }
-#menuHalo.off { opacity: 0; }
-#menuHalo:not(.off) { transition: none; }   /* в меню появляется сразу, гаснет при уходе в игру плавно */
-html.booting #menuHalo { visibility: hidden; }
-#menuHalo .mh { position: absolute; left: 50%; top: 50%; width: 360px; height: 360px; margin: -180px 0 0 -180px; zoom: var(--menu-zoom, 1); transform: scale(0.88); transform-origin: 50% 50%; }
-#menuHalo .mh::before { content: ''; position: absolute; left: 50%; top: 50%; width: 534px; height: 534px; margin: -267px 0 0 -267px; border-radius: 50%; background: radial-gradient(circle, rgba(146, 72, 251, 0.40) 0%, rgba(106, 32, 212, 0.20) 45%, transparent 70%); animation: blHalo 3s ease-in-out infinite; }
-#bootLoader.handoff .bl-owlbox::before { visibility: hidden; }   /* при переходе в меню свечение берёт на себя #menuHalo */
-#bootLoader .bl-owlbox::before { left: calc(50% + var(--hx, 0px)); top: calc(50% + var(--hy, 0px)); -webkit-filter: opacity(var(--ho, 1)); filter: opacity(var(--ho, 1)); }   /* v0.13.82: свечение следует за совой и тает, когда она улетает */
-#menuHalo { display: none !important; }   /* v0.13.83: в меню свечения нет */
+#bootLoader.handoff .bl-glow { visibility: hidden; }
+#bootLoader .bl-glow { position: absolute; top: 50%; left: 50%; will-change: transform, opacity; }
+#bootLoader .bl-glow::before { left: 0; top: 0; }
 
 /* Подсказка уходит ещё во время зарядки, до выезда панелей. */
 #bootLoader.departing :is(.bl-foot,#buildTag){opacity:0;transition:opacity .2s ease-out}

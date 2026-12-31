@@ -18,7 +18,6 @@
                 go.textContent = 'Сбой загрузки. Повторить';
                 go.classList.add('ready');
                 el.querySelector('.bl-foot').classList.add('done');
-                window.removeEventListener('resize', initStars);
                 window.removeEventListener('error', assetError, true);
             }
             window.addEventListener('error', assetError, true);
@@ -38,38 +37,7 @@
                     .then(function () { fontsOk = true; });
             }
             document.addEventListener('DOMContentLoaded', function () { owlOk = true; }, {once:true});
-            // звёзды на фоне — такие же, как в игре: белые точки разного размера, мерцают, у крупных мягкое свечение
-            var sc = document.getElementById('blStars'), sctx = sc.getContext('2d'), bgStars = [], starGlow = null, sdpr = 1;
-            var starsUntil = Infinity;
-            function initStars() {
-                sdpr = Math.min(2, window.devicePixelRatio || 1);
-                var w = sc.clientWidth || window.innerWidth, h = sc.clientHeight || window.innerHeight;   // звёзды — по размеру колонки
-                sc.width = Math.round(w * sdpr); sc.height = Math.round(h * sdpr);
-                bgStars.length = 0;
-                for (var i = 0, n = Math.round(75 * Math.max(1, (w * h) / 356000)); i < n; i++) {
-                    bgStars.push({ x: Math.random() * w, y: Math.random() * h, size: Math.random() * 1.15 + 0.4, alpha: Math.random() * 0.8 + 0.2 });
-                }
-            }
-            function drawStars(k) {
-                if (!starGlow) {
-                    starGlow = document.createElement('canvas'); starGlow.width = starGlow.height = 32;
-                    var g = starGlow.getContext('2d'), rg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-                    rg.addColorStop(0, 'rgba(255,255,255,0.75)'); rg.addColorStop(0.35, 'rgba(255,255,255,0.28)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
-                    g.fillStyle = rg; g.fillRect(0, 0, 32, 32);
-                }
-                sctx.setTransform(1, 0, 0, 1, 0, 0); sctx.clearRect(0, 0, sc.width, sc.height);
-                sctx.setTransform(sdpr, 0, 0, sdpr, 0, 0); sctx.fillStyle = '#FFFFFF';
-                for (var i = 0; i < bgStars.length; i++) {
-                    var st = bgStars[i];
-                    st.alpha += (Math.random() - 0.5) * 0.05 * k; st.alpha = Math.max(0.2, Math.min(0.95, st.alpha));
-                    sctx.globalAlpha = st.alpha;
-                    if (st.size > 1.2) sctx.drawImage(starGlow, st.x - 6, st.y - 6, 12, 12);
-                    sctx.beginPath(); sctx.arc(st.x, st.y, st.size, 0, Math.PI * 2); sctx.fill();
-                }
-                sctx.globalAlpha = 1;
-            }
-            initStars(); window.addEventListener('resize', initStars);
-            var owlBox = el.querySelector('.bl-owlbox'), owlCssW = 0, owlCssH = 0;
+            var owlBox = el.querySelector('.bl-owlbox'), halo = el.querySelector('.bl-glow'), owlCssW = 0, owlCssH = 0;
             var LS = { stars: [], acc: 0 };   // звёздочки ускорения для финального вида совы на загрузке
             var MV = { x: 0, y: 0, rot: 0, wing: -1, half: 200 };   // движение совы: прилёт слева прыжками и улёт вправо
             function drawOwl(now, d, fz, ov, fin, stepDt) {   // рисуем сову игры в нужном состоянии (значения игры возвращаем на место сразу после)
@@ -77,11 +45,11 @@
                 try {
                     if (typeof owl === 'undefined' || typeof ctx === 'undefined' || !owl.draw) return;
                     var dpr = Math.min(2, window.devicePixelRatio || 1);
-                    var zz = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1;
+                    var zz = parseFloat(document.documentElement.style.getPropertyValue('--menu-zoom')) || 1;
                     var cssW = Math.max(360, Math.ceil(window.innerWidth / (zz * 0.88)));   // холст на всю ширину экрана (с учётом масштаба): звёздочки улетают до самого края
                     if (cssW !== owlCssW) { owlCssW = cssW; oc.style.width = cssW + 'px'; owlBox.style.width = cssW + 'px'; owlBox.style.marginLeft = (-cssW / 2) + 'px'; }
                     // холст совы — на всю высоту экрана (сова по центру как прежде): осколки льда падают до самого низа и нигде не обрезаются
-                    var cssH = ready && !exitT0 && !LS.shards?.length ? 360 : Math.max(360, Math.ceil(window.innerHeight / (zz * 0.88)) + 60);
+                    var cssH = (shown < 52 || ready) && !LS.shards?.length ? 360 : Math.max(360, Math.ceil(window.innerHeight / (zz * 0.88)) + 60);
                     if (cssH !== owlCssH) { owlCssH = cssH; oc.style.height = cssH + 'px'; oc.style.marginTop = ((360 - cssH) / 2) + 'px'; }
                     var W = Math.round(cssW * dpr), H = Math.round(cssH * dpr);
                     if (oc.width !== W || oc.height !== H) { oc.width = W; oc.height = H; }
@@ -167,7 +135,15 @@
             }
             var clone = null, cloneWrap = null, natW = 0, natH = 0, lastKey = '', stable = 0, shownLogo = false;
             logo.style.visibility = 'hidden';   // свой логотип загрузки не показываем — сразу точная копия логотипа меню, без прыжков
+            var logoPose = null;
+            function invalidateLogo() { stable = 0; logoPose = null; }
+            window.addEventListener('resize', invalidateLogo);
+            document.fonts?.ready.then(invalidateLogo);
             function syncLogo() {   // копия логотипа главного меню того же размера, вверху экрана; появляется плавно, когда место уже не меняется
+                if (logoPose) {
+                    if (exitT0) placeLogo(logoPose);
+                    return;
+                }
                 var ic = document.querySelector('#startScreen .fa-gamepad');
                 var m = ic && ic.parentElement && ic.parentElement.parentElement;
                 if (!m) return;
@@ -187,21 +163,26 @@
                     cloneWrap.appendChild(clone); el.appendChild(cloneWrap);
                     var cr = clone.getBoundingClientRect(); natW = cr.width; natH = cr.height;
                 }
-                natW = clone.offsetWidth || natW; natH = clone.offsetHeight || natH;   // шрифт мог догрузиться — ширину копии меряем каждый кадр
+                natW = clone.offsetWidth || natW; natH = clone.offsetHeight || natH;
                 if (clone && window.__logoOwlPut) { var ct = clone.querySelector('.shrink-0'); if (ct && !ct.querySelector('.lg-owl')) window.__logoOwlPut(ct); }   // в копии — тоже сова
                 if (!natW) return;
                 // размер — как у логотипа в меню, место — вверху экрана по центру (над совой)
-                var sc = r.width / natW, z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--menu-zoom')) || 1;
+                var sc = r.width / natW, z = parseFloat(document.documentElement.style.getPropertyValue('--menu-zoom')) || 1;
                 var x = (window.innerWidth - r.width) / 2, y = Math.round(Math.min(46 * z, x));   // отступ сверху — как слева и справа (на ПК не больше прежнего)
-                if (exitT0) {   // тап: логотип чуть приседает и улетает вверх за край экрана (~0,7 с)
+                var key = Math.round(x) + ',' + y + ',' + Math.round(r.width) + ',' + Math.round(natW);
+                stable = key === lastKey ? stable + 1 : 0; lastKey = key;
+                if (!shownLogo && revealed) { shownLogo = true; cloneWrap.style.opacity = '1'; }
+                var pose = { x, y, sc, z };
+                if (shownLogo && stable >= 2 && clone.querySelector('.lg-owl')) logoPose = pose;
+                placeLogo(pose);
+            }
+            function placeLogo({x, y, sc, z}) {
+                if (exitT0) {
                     var lp = Math.min(1, (performance.now() - exitT0) / 700), dip = 14 * z;
                     if (lp < 0.3) { var e1 = lp / 0.3; y += dip * e1 * (2 - e1); }
                     else { var e2 = (lp - 0.3) / 0.7; y += dip - (dip + y + natH * sc + 40) * e2 * e2; }
                 }
                 cloneWrap.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + sc.toFixed(4) + ')';
-                var key = Math.round(x) + ',' + y + ',' + Math.round(r.width) + ',' + Math.round(natW);
-                stable = key === lastKey ? stable + 1 : 0; lastKey = key;
-                if (!shownLogo && revealed) { shownLogo = true; cloneWrap.style.opacity = '1'; }
             }
             var dismissed = false, exitT0 = 0, entryT0 = 0, revealed = false;
             // Длительности под исходные звуки. Анимация ждёт реальных этапов загрузки.
@@ -254,7 +235,31 @@
                 cue('playShazamCharge', [23, 24, 32]);
             }
             function finishDismiss() {
-                window.removeEventListener('resize', initStars);
+                // После вылета новые искры не рождаются, оставшиеся продолжают движение.
+                // Общий снос выполняет браузер даже во время сборки меню.
+                // Остаток скорости, вращение и затухание остаются у каждой искры.
+                var last = performance.now();
+                if (LS.stars.length && oc.animate) {
+                    var carry = 2, duration = 480;
+                    var dx = -carry * 2.5 * duration * .06;
+                    oc.animate([{transform:'translateX(0)'},{transform:'translateX(' + dx + 'px)'}],
+                        {duration:duration, easing:'linear', fill:'forwards'});
+                    for (var spark of LS.stars) spark.vx += carry;
+                }
+                (function drift(now) {
+                    if (!el.isConnected || !LS.stars.length) return;
+                    advanceSpeedStars(LS.stars, Math.max(0, now - last) * .06);
+                    last = Math.max(last, now);
+                    octx.save();
+                    octx.resetTransform();
+                    octx.clearRect(0, 0, oc.width, oc.height);
+                    octx.restore();
+                    var main = ctx;
+                    try { ctx = octx; drawSpeedStars(LS.stars); }
+                    finally { ctx = main; }
+                    if (LS.stars.length) requestAnimationFrame(drift);
+                })(performance.now());
+                window.removeEventListener('resize', invalidateLogo);
                 window.__bootIdle = false;
                 var exitSpeed = window.__bgSpeed || 1;
                 document.documentElement.classList.remove('booting'); window.__booting = false; try { if (window.__exitArm) window.__exitArm(); } catch (e) {}
@@ -329,10 +334,10 @@
                     (fontsOk || now - t0 > 1600)) {
                     syncLogo();
                     if (stable >= 1 || now - t0 > 1800) {
+                        var zoom = parseFloat(document.documentElement.style.getPropertyValue('--menu-zoom')) || 1;
+                        MV.half = Math.max(360, window.innerWidth / (zoom * .88)) / 5;
                         entryT0 = now;
                         revealed = true;
-                        starsUntil = now + 380;
-                        el.classList.add('reveal');
                     }
                 }
                 if (entryT0 && !ready && now > entryT0) {
@@ -351,7 +356,7 @@
                 // движение: прилетает слева тремя прыжками, как в игре (взмах — подскок — снижение), и садится в центр
                 if (entryT0 && ep < 1) {
                     var ex = 1 - Math.pow(1 - ep, 1.6), hp = ep * 3, u = hp % 1, amp = 23 * (1 - ep * 0.55);
-                    MV.x = -(MV.half + 50) * (1 - ex); MV.y = -(Math.sin(u * Math.PI) ** 2) * amp; MV.rot = -0.23 * Math.sin(u * 2 * Math.PI);
+                    MV.x = -MV.half * .64 * (1 - ex); MV.y = -(Math.sin(u * Math.PI) ** 2) * amp; MV.rot = -0.23 * Math.sin(u * 2 * Math.PI);
                     MV.wing = u < 0.42 ? Math.sin(Math.PI * u / 0.42) : 0;
                     sfx('hop' + Math.floor(hp), 'playFlap');   // каждый прыжок — взмах
                 } else if (exitT0) {
@@ -366,15 +371,11 @@
                     }
                 } else { MV.x = 0; MV.y = 0; MV.rot = 0; MV.wing = -1; }
                 if (!ready) {
-                    fill.style.width = shown.toFixed(1) + '%';
-                    pct.textContent = Math.round(shown) + '%';
+                    fill.style.transform = 'scaleX(' + shown / 100 + ')';
+                    var percent = Math.round(shown) + '%';
+                    if (pct.textContent !== percent) pct.textContent = percent;
                 }
                 loFrame += k;
-                if (now < starsUntil) drawStars(k);
-                else if (sc.width) {
-                    window.removeEventListener('resize', initStars);
-                    sc.width = sc.height = 0;
-                }
                 // состояния идут по очереди и плавно перетекают друг в друга: пьяная → замёрзшая → толстая → в конце обычная
                 var d = ph(16, 22) * (1 - ph(36, 42)), fz = ph(38, 44) * (1 - ph(58, 60.5)), ov = ph(64, 71) * (1 - ph(80, 87));
                 var fin = ready || exitT0 ? 1 : ph(88, 100);
@@ -387,8 +388,10 @@
                 if (exitT0) { var et = (now - exitT0) / chargeMs; bgT = et < 1 ? 3.6 : 9; }
                 if (window.__booting) window.__bgSpeed = (window.__bgSpeed || 1) + (bgT - (window.__bgSpeed || 1)) * Math.min(1, 0.06 * k);
                 drawOwl(now, d, fz, ov, fin, k);
+                if (entryT0 === now) el.classList.add('reveal');
                 // свечение — всегда за совой: прилетает с ней, а при ШАЗАМе улетает вместе с ней за край и тает
-                if (owlBox) { owlBox.style.setProperty('--hx', (MV.x * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--hy', (MV.y * 2.5).toFixed(1) + 'px'); owlBox.style.setProperty('--ho', Math.max(0, 1 - (MV.exit || 0) * 1.1).toFixed(3)); }
+                halo.style.transform = 'translate3d(' + (MV.x * 2.5).toFixed(1) + 'px,' + (MV.y * 2.5).toFixed(1) + 'px,0)';
+                halo.style.opacity = Math.max(0, 1 - (MV.exit || 0) * 1.1).toFixed(3);
                 if (revealed) syncLogo();
                 // Сначала показываем последний кадр вылета через открытый проём.
                 if (exitT0 && MV.exit === 1) {

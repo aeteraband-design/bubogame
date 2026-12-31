@@ -1260,18 +1260,21 @@ function updateSpeedStars() {
     } else {
         speedStarAcc = 0;
     }
-    for (let i = speedStars.length - 1; i >= 0; i--) {
-        const s = speedStars[i];
-        s.x += s.vx * dtMult; s.y += s.vy * dtMult; s.rot += s.vr * dtMult;
-        s.life -= s.decay * dtMult;
-        if (s.life <= 0) speedStars.splice(i, 1);
+    advanceSpeedStars(speedStars, dtMult);
+}
+function advanceSpeedStars(list, dt) {
+    for (let i = list.length - 1; i >= 0; i--) {
+        const s = list[i];
+        s.x += s.vx * dt; s.y += s.vy * dt; s.rot += s.vr * dt;
+        s.life -= s.decay * dt;
+        if (s.life <= 0) list.splice(i, 1);
     }
 }
-function drawSpeedStars() {
-    if (!speedStars.length) return;
+function drawSpeedStars(list = speedStars) {
+    if (!list.length) return;
     ctx.save();
     const alpha=ctx.globalAlpha;
-    for (const s of speedStars) {
+    for (const s of list) {
         const sz = s.size * (0.6 + 0.4 * s.life);
         ctx.globalAlpha = alpha*Math.max(0, s.life) * 0.1;
         ctx.fillStyle = s.color;

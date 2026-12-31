@@ -5,11 +5,20 @@ const FlightRing=(()=>{
     // Состояние начисления сохраняется сразу. Счётчик и дуга ждут прилёта
     // значка. Время берём из шага игры, чтобы остановиться вместе с паузой.
     const marks=[],travelSteps=38;
+    // Сам значок покачивается. Целимся в центр кольца в координатах контейнера.
+    function destination(){
+        const ring=document.querySelector('#flightTopic .topic-ring');
+        const rect=ring?.getBoundingClientRect();
+        if(!rect?.width||!rect.height)return null;
+        const host=container.getBoundingClientRect();
+        if(!host.width||!host.height)return null;
+        return {x:(rect.left+rect.width/2-host.left)*container.offsetWidth/host.width-container.clientLeft,
+                y:(rect.top+rect.height/2-host.top)*container.offsetHeight/host.height-container.clientTop};
+    }
     function launch(x,y,previousPeak,item){
         if(tutorialSession||goalMotion.matches||window.__quiet019||!gameActive)return;
-        const icon=document.getElementById('flightTopicIcon');
-        const rect=icon.getBoundingClientRect(),host=container.getBoundingClientRect();
-        if(!rect.width)return;
+        const dest=destination();
+        if(!dest)return;
         // Оболочка остаётся в мире, в кольцо летит только светящаяся пиктограмма.
         const node=document.createElement('canvas'),g=node.getContext('2d');
         if(!g)return false;
@@ -26,7 +35,7 @@ const FlightRing=(()=>{
         g.shadowColor=color;g.shadowBlur=6*scale;
         paintTopicGlyph(g,CATEGORIES.question);
         const a=((x-width/2)*camZoom+width/2)*z,b=((y-height/2)*camZoom+height/2)*z;
-        const dx=rect.left+rect.width/2-host.left-a,dy=rect.top+rect.height/2-host.top-b;
+        const dx=dest.x-a,dy=dest.y-b;
         node.style.left=(a-size/2)+'px';node.style.top=(b-size/2)+'px';
         node.style.opacity='0';
         container.append(node);
@@ -162,8 +171,17 @@ const FlightRing=(()=>{
     function land(dt){
         if(!marks.length)return;
         if(marks[0].f!==collected||goalMotion.matches||window.__quiet019){clear();return}
+        const dest=destination();
         for(let i=marks.length-1;i>=0;i--){
             const m=marks[i],t=Math.min(1,(m.t+=dt)/travelSteps);
+            if(dest&&(m.dx!==dest.x-m.a||m.dy!==dest.y-m.b)){
+                m.dx=dest.x-m.a;
+                m.dy=dest.y-m.b;
+                if(m.dust){
+                    m.dust.style.left=(dest.x-48*m.k)+'px';
+                    m.dust.style.top=(dest.y-48*m.k)+'px';
+                }
+            }
             const u=smooth(Math.max(0,(t-.12)/.88)),bow=6.75*t*(1-t)*(1-t);
             m.x=m.dx*u+m.arc*bow;
             m.y=m.dy*u-m.arc*.45*bow;

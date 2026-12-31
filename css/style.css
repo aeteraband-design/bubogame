@@ -211,7 +211,7 @@
             border-radius: 4px;
         }
 
-        html { text-size-adjust: 100%; color-scheme: only light; }
+        html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; color-scheme: only light; }
         html, body, button, canvas, div, span, i, strong { forced-color-adjust: none; -webkit-forced-color-adjust: none; }
         button { appearance: none; -webkit-tap-highlight-color: transparent; }
         * { -webkit-tap-highlight-color: transparent; }

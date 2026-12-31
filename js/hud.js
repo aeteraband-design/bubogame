@@ -37,7 +37,10 @@ function resize() {
     width = cw / (viewScale * WORLD_K);
     height = ch / (viewScale * WORLD_K);
     if (oldHeight && height && !tutorialSession && !document.getElementById('bottomHud').classList.contains('hidden')) {
-        if(oldWidth!==width||oldHeight!==height){FlightRing.clear();window.FlightWallet?.clear()}
+        if(oldWidth!==width||oldHeight!==height){
+            if(!gameActive)FlightRing.clear();
+            window.FlightWallet?.clear();
+        }
         fitFlightToScreen(oldWidth,oldHeight);
     }
     renderScale = computeRenderScale();
@@ -54,12 +57,21 @@ function resize() {
         });
     }
 }
-window.addEventListener('resize', resize);
+
 // На iPhone Safari размеры страницы меняются без события resize (адресная строка, загрузка, поворот) — холст тогда растягивался.
 // Следим за реальным размером колонки и пересчитываем, как только он изменился.
 (function () {
-    let lw = 0, lh = 0;
-    const chk = () => { try { const w = container.clientWidth, h = container.clientHeight; if (w && h && (w !== lw || h !== lh)) { lw = w; lh = h; resize(); } } catch (e) {} };
+    let lastSize = '';
+    function chk() {
+        const w = container.clientWidth, h = container.clientHeight;
+        if (!w || !h) { lastSize = ''; return; }
+        const key = [w,h,pageZoomFactor(),computeRenderScale()].join('|');
+        if (key === lastSize) return;
+        resize();
+        if (typeof updateMenuZoom === 'function') updateMenuZoom();
+        lastSize = key;
+    }
+    window.addEventListener('resize', chk);
     try { if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(chk)).observe(container); } catch (e) {}
     if (window.visualViewport) window.visualViewport.addEventListener('resize', chk);
     window.addEventListener('orientationchange', () => setTimeout(chk, 250));
@@ -67,7 +79,6 @@ window.addEventListener('resize', resize);
     setInterval(chk, 700);
     chk();
 })();
-resize();
 
 function getTotalCollectedThemes() {
     return collected.question;
