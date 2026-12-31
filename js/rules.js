@@ -332,6 +332,7 @@ function syncPinnedTabs(panel) {
     ];
     const sections = {themes:'main', bonus:'flight', danger:'flight', levels:'flight', prof:'profile', daily:'profile', shop:'profile'};
 
+    let renderedRules;
     function selectTab(id, smooth = false) {
         const tab = TABS.find(t => t.id === (sections[id] || id)) || TABS[0];
         const cur = tab.id;
@@ -342,21 +343,12 @@ function syncPinnedTabs(panel) {
             button.tabIndex = active ? 0 : -1;
         }
         syncSectionTabs(tabsEl, smooth);
-        paneEl.innerHTML = tab.build();
-        const cube=paneEl.querySelector('.ru-cube');
-        if(cube){
-            const g=cube.getContext('2d');
-            g.setTransform(3,0,0,3,60,59);
-            drawSecretCube(g,{cubeTime:0},3,true);
-        }
-        // Объединяем короткие предлоги и единицы с соседним словом, не ломая разметку.
-        for(const row of paneEl.querySelectorAll('p, .ru-hint p>span')){
-            if(row.childElementCount)continue;
-            let text=formatOwlSpeech(formatOwlSpeech(row.textContent))
-                .replace(/(\d) (?=жиз|серд|сил|единиц|секунд|монет|очк|попыт|звёзд|знак)/gu,'$1\u00a0');
-            // Начало следующего предложения не оставляем одним словом на предыдущей строке.
-            text=text.replace(/([.!?] )([А-ЯЁ][а-яё]+,?) (?=\S)/gu,'$1$2\u00a0');
-            row.textContent=text;
+        const html=tab.build();
+        if(renderedRules!==html){
+            renderedRules=html;
+            fillRules(html);
+        } else {
+            for(const detail of paneEl.querySelectorAll('details[open]'))detail.open=false;
         }
         paneEl.setAttribute('aria-label', tab.name);
         win.scrollTop = 0;
@@ -413,6 +405,24 @@ function syncPinnedTabs(panel) {
             e.target.scrollIntoView({block:'start'});
     }, true);
     let pending = 'main';
+    function fillRules(html){
+        paneEl.innerHTML = html;
+        const cube=paneEl.querySelector('.ru-cube');
+        if(cube){
+            const g=cube.getContext('2d');
+            g.setTransform(3,0,0,3,60,59);
+            drawSecretCube(g,{cubeTime:0},3,true);
+        }
+        // Объединяем короткие предлоги и единицы с соседним словом, не ломая разметку.
+        for(const row of paneEl.querySelectorAll('p, .ru-hint p>span')){
+            if(row.childElementCount)continue;
+            let text=formatOwlSpeech(formatOwlSpeech(row.textContent))
+                .replace(/(\d) (?=жиз|серд|сил|единиц|секунд|монет|очк|попыт|звёзд|знак)/gu,'$1\u00a0');
+            // Начало следующего предложения не оставляем одним словом на предыдущей строке.
+            text=text.replace(/([.!?] )([А-ЯЁ][а-яё]+,?) (?=\S)/gu,'$1$2\u00a0');
+            row.textContent=text;
+        }
+    }
     function onOpen() {
         selectTab(pending);
         pending = 'main';

@@ -257,21 +257,38 @@ const pfAwards=(()=>{
         replaceQuestionTask(d,r);
         const list=goals(d,r);
         const nav=sections.map(([id,icon,name])=>`<button type="button" class="ru-tab" style="--c:#ffd58b" data-goals="${id}" aria-pressed="${section===id}">${icon?'<i class="fa-solid '+icon+'"></i>':dailyRocket()}${name}</button>`);
-        pane.innerHTML='<div class="ru-nav"><div id="goalTabs" role="group" aria-label="Цели" class="goals-nav ru-tabs">'+nav.join('')+'</div></div><div class="goals-body"></div>';
+        if(!pane.querySelector('.goals-nav'))pane.innerHTML='<div class="ru-nav"><div id="goalTabs" role="group" aria-label="Цели" class="goals-nav ru-tabs">'+nav.join('')+'</div></div><div class="goals-body"></div>';
         const body=pane.querySelector('.goals-body');
-        pane.querySelector('.goals-nav').onclick=e=>{
+        const tabs=pane.querySelector('.goals-nav');
+        for(const b of tabs.children)b.setAttribute('aria-pressed',String(b.dataset.goals===section));
+        tabs.onclick=e=>{
             const button=e.target.closest('[data-goals]');
             if(!button||section===button.dataset.goals)return;
+            // При смене контейнера прокрутки Chrome пересчитывает всю раскладку
+            // для старого фокуса. Ниже фокус сразу получит выбранная вкладка.
+            if(tabs.contains(document.activeElement))document.activeElement.blur();
             pfFeedback();
             render(pane,button.dataset.goals);
             pane.closest('#pfWin').scrollTop=0;
             pane.querySelector('[data-goals][aria-pressed=true]').focus({preventScroll:true});
         };
         const daily=section==='daily',total=list.filter(g=>g.paid).length;
-        if(!daily)body.classList.add('goals-career');
-        body.innerHTML=daily?`<div class="goals-heading">Испытания до полуночи<b>${total} из 3</b></div>
-            ${list.map(g=>card(DailyProgress.view(g,d))).join('')}${calendar(r,d.day)}`:medals.list();
-        medals.scroll(pane.closest('#pfWin'),!daily);
+        if(!daily){
+            const career=medals.career(tabs);
+            medals.scroll(pane.closest('#pfWin'),true);
+            if(body!==career)body.replaceWith(career);
+        }else{
+            const html=`<div class="goals-heading">Испытания до полуночи<b>${total} из 3</b></div>
+            ${list.map(g=>card(DailyProgress.view(g,d))).join('')}${calendar(r,d.day)}`;
+            if(tabs.dailyPanel?.html!==html){
+                const today=document.createElement('div');
+                today.className='goals-body';
+                today.innerHTML=html;
+                tabs.dailyPanel={html,body:today};
+            }
+            if(body!==tabs.dailyPanel.body)body.replaceWith(tabs.dailyPanel.body);
+            medals.scroll(pane.closest('#pfWin'),false);
+        }
         // Положение закреплённых вкладок зависит от высоты уже заполненной панели.
         syncSectionTabs(pane.querySelector('.goals-nav'));
         midnight();

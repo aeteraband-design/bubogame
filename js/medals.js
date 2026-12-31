@@ -171,13 +171,34 @@ const medals = (() => {
             .replace('<svg ','<svg aria-hidden="true" ');
     }
     const glue=s=>s.replace(/(^|\s)(на|по|с|из|и|в|от|во|к|без|за|у|до|\d+) /gi,'$1$2 ');
-    function list(ids=null) {
-        const s=ids?read():sync(true)||read();
+    // Храним одну панель только у текущего переключателя целей. SVG получают
+    // уникальные id при сборке, поэтому сравниваем данные до генерации SVG.
+    function career(nav){
+        const s=sync(true)||read();
+        const key=JSON.stringify([s.got,s.counts]);
+        if(nav.careerPanel?.key===key)return nav.careerPanel.body;
+        const body=document.createElement('div');
+        body.className='goals-body goals-career';
+        body.innerHTML=list(null,s);
+        nav.careerPanel={key,body};
+        return body;
+    }
+    // У закрытых наград искры неподвижны. Один векторный рисунок на знак
+    // избавляет список от сотен SVG-узлов. Открытые сохраняют живую анимацию.
+    const mutedArt=new Map();
+    function lockedArt(b){
+        if(!mutedArt.has(b.number)){
+            const svg=b.svg.replaceAll('class="spark"','class="spark" opacity=".5"');
+            mutedArt.set(b.number,'<img alt="" width="52" height="52" style="flex:none;display:block;filter:grayscale(1);opacity:.69" src="data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'">');
+        }
+        return mutedArt.get(b.number);
+    }
+    function list(ids=null,s=ids?read():sync(true)||read()) {
         const cards=medalArt.filter(b=>!ids||ids.includes(b.number)).map(b=>{
             const n=b.number, done=!!s.got[n], target=targets[n];
             const value=done?target:Math.min(target,s.counts[n]||0);
             const meter=target?'<div class="meter"><span style="--pct:'+100*value/target+'%"></span>'+value+' / '+target+'</div>':'';
-            return '<div class="med '+(done?'open':'')+'" data-medal="'+n+'" style="--co:'+b.color+'">'+art(b)+
+            return '<div class="med '+(done?'open':'')+'" data-medal="'+n+'" style="--co:'+b.color+'">'+(done||ids?art(b):lockedArt(b))+
                 '<div><strong>'+glue(b.name)+'</strong>'+glue(b.goal)+meter+'</div>'+
                 (done?'<i class="fa-solid fa-check" aria-label="Открыто"></i>':'')+'</div>';
         });
@@ -389,5 +410,5 @@ const medals = (() => {
         BuboStorage.removeItem(key);BuboStorage.removeItem(legacyKey);
     }
     return {defer,leaveMenu,endFlight,add,crystal,combo,meal,health,damage,question,finish,answer,bonus,daily,notify,
-        list,scroll,place,resume:show,reset,sync,receipt};
+        list,career,scroll,place,resume:show,reset,sync,receipt};
 })();

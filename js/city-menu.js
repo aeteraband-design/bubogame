@@ -20,6 +20,7 @@ cityModal.innerHTML = `<section id="cityWindow" role="dialog" aria-modal="true" 
 document.getElementById('gameContainer').appendChild(cityModal);
 // Оба кадра рисуются из актуальной сцены без растяжения.
 const cityThumbnails = [];
+function cityPreviewPosition(i){return 'center '+[62,55,36,49,61,51][i]+'%'}
 function cityPreview(el,i) {
     const home=el===cityButton, kind=home?'home':'route';
     const cache=cityThumbnails[i]??={};
@@ -37,7 +38,7 @@ function cityPreview(el,i) {
         cityPictures.delete(i+':'+mode+':false');
     }
     const img=el.querySelector('img');
-    if(!home)img.style.objectPosition='center '+[62,55,36,49,61,51][i]+'%';
+    if(!home)img.style.objectPosition=cityPreviewPosition(i);
     else if(i===0)img.style.objectPosition='left';
     img.src=cache[kind];
 }
@@ -502,8 +503,12 @@ function turnCityLock(card,reduce){
     path.append(motion);
     motion.beginElement();
 }
+// Сравниваем исходную разметку без временных состояний выбора и анимации замка.
+const cityCardMarkup = new WeakMap();
 function renderCities() {
-    cityList.querySelector('.route-cards').innerHTML=PairBook.maps().map((i,index)=>{
+    const grid=cityList.querySelector('.route-cards');
+    const order=PairBook.maps();
+    const html=order.map((i,index)=>{
         const c=CITIES[i];
         const locked=!PairBook.open(i);
         const ids=PairBook.topics(), wins=ids.map(id=>PairBook.get(i,id,false)).filter(f=>f?.wins);
@@ -517,30 +522,40 @@ function renderCities() {
         const stars=wins.reduce((n,f)=>n+f.best,0);
         const badge=stars && !locked ? '<span class="city-star-count" aria-label="Звёзд на карте"><i class="fa-solid fa-star"></i>'+stars+'</span>' : '';
         return `<div class="city-stop" style="--city:${c.color}">
-            <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="'+(cityChoice===i)+'"'} ${route.pending||route.draw?'disabled':''}>
+            <button class="city-card" data-city="${i}" ${locked?'aria-expanded="false" aria-label="Как открыть карту '+c.name+'?"':'aria-pressed="false"'} ${route.pending||route.draw?'disabled':''}>
             <span class="city-scene"><img alt="" width="560" height="302"><span class="city-caption">
             <small>КАРТА ${index+1}<i class="fa-solid fa-check" aria-hidden="true"></i></small><b>${c.name}</b><em>${badge}${status}</em></span>
             </span>
             <span class="city-info"><span class="city-topics">${topics}</span>${locked?'<span class="city-instruction" role="status">'+cityUnlockHint()+'</span>':''}</span>
             <span class="unlock-seal" aria-hidden="true"><svg viewBox="0 0 60 60"><path d="${locked?cityShackle(0,0):cityShackle(1,1)}"/></svg><b></b></span></button>
         </div>`;
-    }).join('');
-    // Сначала видимые карты, не больше одной новой миниатюры за кадр.
-    const cards=[...cityList.querySelectorAll('.city-card')].sort((a,b)=>Math.abs(a.dataset.city-cityChoice)-Math.abs(b.dataset.city-cityChoice));
-    const paintNext=()=>{
-        while (cards.length) {
-            const el=cards.shift(), i=Number(el.dataset.city);
-            if (!el.isConnected) return;
-            const cached=!!cityThumbnails[i]?.route;
-            cityPreview(el,i);
-            if (!cached && cards.length) { requestAnimationFrame(paintNext); break; }
-        }
-    };
-    paintNext();
+    });
+    while(grid.children.length>html.length) grid.lastElementChild.remove();
+    html.forEach((text,index)=>{
+        const old=grid.children[index];
+        if(old && cityCardMarkup.get(old)===text && !old.querySelector('.unlocking'))return;
+        if(old)old.outerHTML=text;
+        else grid.insertAdjacentHTML('beforeend',text);
+        const row=grid.children[index],card=row.querySelector('.city-card'),i=order[index];
+        cityCardMarkup.set(row,text);
+        // PNG сняты с cityPreview в исходном размере. Без файла работает прежний генератор.
+        const img=card.querySelector('img');
+        img.style.objectPosition=cityPreviewPosition(i);
+        img.onerror=()=>{
+            img.onerror=null;
+            requestAnimationFrame(()=>{if(card.isConnected)cityPreview(card,i)});
+        };
+        // Движки по-разному применяют яркость и сглаживание на холсте.
+        const variant=clipSpriteMargins?'webkit/':'';
+        img.src='assets/route-previews/'+variant+i+'.png';
+    });
     syncCityChoice();
 }
 function renderCityHint(s){
     const hint=document.getElementById('cityHint');
+    const state=[!!(route.pending||route.draw),s.first,s.keys,s.locked,s.progress,s.price].join('|');
+    if(hint.dataset.state===state)return;
+    hint.dataset.state=state;
     if(route.pending||route.draw){
         hint.textContent='Сначала забери свой приз в рулетке.';
         return;
@@ -568,7 +583,8 @@ function syncCityChoice(){
     action.disabled=cityChoice<0;
     const [icon,text]=pending?['dice',route.draw||route.prize?'Забрать приз':'Вращать рулетку']:
         cityChoice<0?['map','Выбери карту']:!locked?['circle-check','Выбрать карту']:s.keys?['lock-open','Открыть за 1 ключ']:['house','В меню'];
-    action.innerHTML='<i class="fa-solid fa-'+icon+'" aria-hidden="true"></i><span>'+text+'</span>';
+    if(!action.firstElementChild?.classList.contains('fa-'+icon) || action.lastElementChild.textContent!==text)
+        action.innerHTML='<i class="fa-solid fa-'+icon+'" aria-hidden="true"></i><span>'+text+'</span>';
     action.setAttribute('aria-label',text+(cityChoice<0||pending||locked&&!s.keys?'':' · '+CITIES[cityChoice].name));
 }
 function unlockChosenCity(restoreFocus){

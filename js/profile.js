@@ -745,7 +745,11 @@ function pfRenderTabs() {
     const dots = {skills: PG.pts};
     document.querySelector('#pfWin .pf-foot [data-pf=wardrobe]')?.classList.toggle('has-new',fresh);
     pfAwardBadge();
-    t.innerHTML = PF_TABS.map(x => `<button type="button" class="ru-tab pf-tab${x.id === pfTab ? ' on' : ''}" aria-pressed="${x.id === pfTab}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='owl' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<i class="wardrobe-dot" aria-label="${x.id==='skills'?'Очки обучения':'Награды'} · ${dots[x.id]}"></i>` : ''}</button>`).join('');
+    const tabs = PF_TABS.map(x => `<button type="button" class="ru-tab pf-tab${x.id === pfTab ? ' on' : ''}" aria-pressed="${x.id === pfTab}" data-pf="tab:${x.id}" style="--c:${x.c}"><i class="fa-solid ${x.icon}"></i><span>${x.name}</span>${x.id==='owl' && fresh ? '<i class="wardrobe-dot" aria-label="Новинки в гардеробе"></i>' : dots[x.id] > 0 ? `<i class="wardrobe-dot" aria-label="${x.id==='skills'?'Очки обучения':'Награды'} · ${dots[x.id]}"></i>` : ''}</button>`).join('');
+    if(t._tabs!==tabs){
+        t.innerHTML=tabs;
+        t._tabs=tabs;
+    }
     syncSectionTabs(t,true);
 }
 function pfShowTab(id) {
@@ -886,15 +890,53 @@ function pfSkillInfo(key,source) {
     pfRoot.querySelector('[data-pf="skills-back"]').focus({preventScroll:true});
 }
 function pfFooter(detail = false) {
-    pfRoot.querySelector('.pf-foot').innerHTML = `
+    const foot=pfRoot.querySelector('.pf-foot');
+    const buttons = `
         ${pfTab === 'owl' ? `<div class="glinks"><button type="button" class="look-link${newClothes(pfGet()).length?' has-new':''}" data-pf="wardrobe"><i class="fa-solid fa-shirt"></i>Гардероб<i class="fa-solid fa-chevron-right"></i></button><button class="look-link" type="button" id="toys" data-pf="figures"><i class="fa-solid fa-gem" aria-hidden="true"></i>Фигурки<i class="fa-solid fa-chevron-right"></i></button></div>` : ''}
         ${detail ? '<button type="button" class="pf-fb st" data-pf="skills-back"><i class="fa-solid fa-arrow-left"></i>К НАВЫКАМ</button>' : ''}
         <button type="button" class="pf-fb" data-pf="close"><i class="fa-solid fa-house"></i>${detail ? 'В МЕНЮ' : 'В ГЛАВНОЕ МЕНЮ'}</button>`;
+    foot.querySelectorAll('.pf-toast').forEach(t=>t.remove());
+    if(foot._buttons!==buttons){
+        foot.innerHTML=buttons;
+        foot._buttons=buttons;
+    }
+}
+// Сравниваем исходную разметку, а не сериализацию SVG. Порядок доступных
+// навыков меняется при смене ранга, уровня или остатка монет.
+function pfSkillGrid(el, header, offers, cards) {
+    let grid=el.querySelector('.sk-grid');
+    if(!grid){
+        el.innerHTML=header+'<div class="sk-grid"></div><div class="sk-note">Очки обучения можно копить. Нажми на значок информации, чтобы посмотреть все десять ступеней.</div>';
+        grid=el.querySelector('.sk-grid');
+        grid.innerHTML=cards.join('');
+        cards.forEach((text,i)=>grid.children[i]._card=text);
+    }else{
+        if(grid._header!==header){
+            while(grid.previousElementSibling)grid.previousElementSibling.remove();
+            grid.insertAdjacentHTML('beforebegin',header);
+        }
+        const byKey=new Map([...grid.children].map(card=>[card.dataset.sk,card]));
+        offers.forEach(({s},i)=>{
+            const card=byKey.get(s.k);
+            if(card._card!==cards[i]){
+                card.outerHTML=cards[i];
+                const next=grid.querySelector('[data-sk="'+s.k+'"]');
+                next._card=cards[i];
+                byKey.set(s.k,next);
+            }
+        });
+        offers.forEach(({s},i)=>{
+            const card=byKey.get(s.k);
+            if(grid.children[i]!==card)grid.insertBefore(card,grid.children[i]);
+        });
+    }
+    grid._header=header;
 }
 function pfRenderPane() {
     medals.scroll(document.getElementById("pfWin"), false);
     pfFooter();
     const el = document.getElementById('pfPane'); if (!el) return;
+    if(pfTab!=='owl')el._owl=null;
     if (pfTab === 'questions') return qzOpenCollection(el);
     if (pfTab === 'awards') return pfAwards.render(el);
     const p = pfGet() || {};
@@ -930,7 +972,7 @@ function pfRenderPane() {
             h+='<div class="sk-transfer"><b>Перенос навыков</b><span>'+ranks+'Очки после переноса — '+pfFmt(move.points)+'.'+coins+'</span></div>';
         }
         const offers = PF_SK.map(s=>pfSkillOffer(s,c)).sort((a,b)=>a.group-b.group);
-        h += `<div class="sk-grid">` + offers.map(({s,rank:r,group,price,level,needs}) => {
+        const cards = offers.map(({s,rank:r,group,price,level,needs}) => {
             const max = group===2;
             let btn, levelHint = '';
             if (max) btn = `<div class="sk-b done"><i class="fa-solid fa-crown"></i>МАКСИМУМ</div>`;
@@ -954,7 +996,8 @@ function pfRenderPane() {
             const info = `<button type="button" class="sk-info" data-pf="info:${s.k}" aria-label="Все ступени навыка «${s.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
             return `<div class="sk-t${max ? ' max' : ''}${r ? ' has' : ''}" data-sk="${s.k}" style="--c:${s.col}">${info}${pfSkillRing(s,r,true)}`
                 + `<div class="sk-n">${s.name}</div><div class="sk-d">${s.short}</div>${fx}<div class="sk-buy">${levelHint}${btn}</div></div>`;
-        }).join('') + `</div><div class="sk-note">Очки обучения можно копить. Нажми на значок информации, чтобы посмотреть все десять ступеней.</div>`;
+        });
+        return pfSkillGrid(el,h,offers,cards);
     } else if (pfTab === 'stats') {
         const daily = pfTodayXp();
         const subjects = PairBook.topics().filter(id=>id!=='all');
@@ -994,6 +1037,10 @@ function pfRenderPane() {
             + `<button type="button" class="pf-vk" data-pf="${vk ? 'vkOut' : 'vk'}"><span class="vk-l" aria-hidden="true">VK</span>${vk ? 'Выйти из профиля VK' : 'Войти через ВКонтакте'}</button>`
             + `<div class="pf-note"><i class="fa-solid fa-circle-info"></i><span>${vk ? 'Профиль VK и его прогресс хранятся в этом браузере.' : 'Локальный профиль и его прогресс хранятся в этом браузере.'}</span></div>`;
     }
+    if(pfTab==='owl'){
+        if(el._owl===h && el.querySelector('.pf-card'))return;
+        el._owl=h;
+    }
     el.innerHTML = h;
     pfPaintAll(el);
 }
@@ -1031,7 +1078,13 @@ function pfSkTap(k) {
     const refresh=(hero=false)=>{
         const was=document.activeElement,focused=was?.dataset.pf==='sk:'+k;
         const keyboard=focused&&was.matches(':focus-visible');
-        if(hero)pfRenderHero();
+        if(hero){
+            const chip=pfRoot.querySelector('.pf-ptschip');
+            chip.classList.toggle('hidden',PG.pts<=0);
+            chip.setAttribute('aria-label','Очки обучения, '+PG.pts);
+            chip.lastChild.textContent=String(PG.pts);
+            pfRenderTabs();
+        }
         pfRenderPane();
         const card=pfRoot.querySelector(`.sk-t[data-sk="${k}"]`);
         if(focused)card?.querySelector('button.sk-b:not([disabled])')?.focus({preventScroll:!keyboard});
@@ -1065,7 +1118,7 @@ function pfSkTap(k) {
     shopSyncBtn();
     pfFeedback(true);
     refresh(true)?.classList.add('up');
-    pfPlateSync();
+    pfPlateCoins();
     const footer = pfRoot.querySelector('.pf-foot');
     const notice = document.createElement('div');
     notice.className = 'pf-toast sk-toast';
