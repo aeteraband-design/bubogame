@@ -309,6 +309,11 @@ function stormCloudY(c,cover) {
     return height*c.y-(1-stormSmooth(c.threshold,c.threshold+.62,cover))*28;
 }
 function stormDrawCloudLayer(layer, sprites, cover) {
+    // Только полностью невидимые блики. Для повёрнутого холста оставляем оба.
+    const m=clipSpriteMargins && ctx.getTransform();
+    const straight=m && !m.b && !m.c && m.a>0;
+    const leftEdge=straight ? (-2-m.e)/m.a : -Infinity;
+    const rightEdge=straight ? (ctx.canvas.width+2-m.e)/m.a : Infinity;
     layer.offset=(layer.offset+layer.speed*dtMult/60)%layer.span;
     const mp=window.__moonPos;
     const mx=mp ? mp[0]+mp[2]/2 : width*.8;
@@ -334,16 +339,16 @@ function stormDrawCloudLayer(layer, sprites, cover) {
         }
         // Радиусы бликов заканчиваются у x=141 и x=59 в спрайте 200×114.
         // Отсекаем прозрачный край с запасом на фильтрацию, сохраняя матрицу.
-        if (side<1) {
+        if (side<1 && ox+w*.74+3>=leftEdge) {
             ctx.save();
-            ctx.beginPath(); ctx.rect(ox-3,oy-3,w*.74+6,h+6); ctx.clip();
+            ctx.beginPath(); ctx.rect(ox+w*.035-3,oy+h*.02-3,w*.705+6,h*.92+6); ctx.clip();
             ctx.globalAlpha=glow*(1-side)*.5;
             ctx.drawImage(cloud.left,ox,oy,w,h);
             ctx.restore();
         }
-        if (side>-1) {
+        if (side>-1 && ox+w*.26-3<=rightEdge) {
             ctx.save();
-            ctx.beginPath(); ctx.rect(ox+w*.26-3,oy-3,w*.74+6,h+6); ctx.clip();
+            ctx.beginPath(); ctx.rect(ox+w*.26-3,oy+h*.02-3,w*.705+6,h*.92+6); ctx.clip();
             ctx.globalAlpha=glow*(1+side)*.5;
             ctx.drawImage(cloud.right,ox,oy,w,h);
             ctx.restore();
@@ -469,8 +474,8 @@ function stormDrawCityLight() {
         g.addColorStop(0, 'rgba(16, 6, 30, 0)'); g.addColorStop(1, 'rgba(16, 6, 30, 1)');
         STORM.cityGrad = g; STORM.cityGradH = height;
     }
-    ctx.globalAlpha = 0.28 * sk; ctx.fillStyle = STORM.cityGrad;
-    ctx.fillRect(0, cityTop, width, height - cityTop);
+    ctx.globalAlpha = 0.28 * sk;
+    fillMist(STORM.cityGrad,cityTop,height-cityTop);
     ctx.globalAlpha = 1;
 }
 // Маски засветов слоя (строятся один раз на слой, в половинном разрешении — мягкие края без «лесенок»):
@@ -577,7 +582,9 @@ function stormGrade() {
         ctx.restore();
         return;
     }
-    ctx.globalCompositeOperation = 'saturation';
+    // Для нейтрального серого оба режима дают яркость фона без насыщенности.
+    // В WebKit для этой однотонной заливки быстрее режим color.
+    ctx.globalCompositeOperation = clipSpriteMargins ? 'color' : 'saturation';
     ctx.fillStyle = `rgba(128,128,128,${(0.42 * k).toFixed(3)})`;
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = 'multiply';
@@ -665,7 +672,29 @@ function stormDrawHotFx(k, cz) {
 // в дождь значки не тускнеют: рисуются поверх серой «пелены» в полную яркость и мягко светят вокруг, как огоньки в темноте.
 // Сова, подлетая к значку, плавно возвращает свои цвета и окрашивается его светом с той стороны, где значок.
 let __owlLitCv = null;
-function stormDrawLitTokens(k, cz) {
+// Дополнительные проходы света не должны двигать капли.
+let stormLightPass=false;
+function stormLightOwlLayer(cv, box, frozen) {
+    const S=viewScale*renderScale, px=Math.ceil(box*S);
+    if(!cv || cv.width!==px){
+        cv=document.createElement('canvas');
+        cv.width=cv.height=px;
+    }
+    const fc=cv.getContext('2d'), main=ctx;
+    fc.resetTransform();
+    fc.clearRect(0,0,px,px);
+    fc.save();
+    fc.setTransform(S,0,0,S,(box/2-owl.x)*S,(box/2-owl.y)*S);
+    ctx=fc;
+    stormLightPass=true;
+    try {
+        if(frozen && typeof drawFrozenOwl==='function') drawFrozenOwl();
+        else owl.draw();
+    } finally { stormLightPass=false; ctx=main; fc.restore(); }
+    return cv;
+}
+function stormDrawLitTokens(k, cz, share) {
+    let litOwl=null;
     if (!items.length) return;
     ctx.save();
     if (Math.abs(cz - 1) > 0.0005) { ctx.translate(width / 2, height / 2); ctx.scale(cz, cz); ctx.translate(-width / 2, -height / 2); }
@@ -690,12 +719,22 @@ function stormDrawLitTokens(k, cz) {
     if (best && bestA > 0.02 && (currentFreezeFactor || 0) < 0.05 && owl.visible) {
         try {
             const S = viewScale * renderScale, box = 150, px = Math.ceil(box * S);
-            if (!__owlLitCv || __owlLitCv.width !== px) { __owlLitCv = document.createElement('canvas'); __owlLitCv.width = __owlLitCv.height = px; }
-            const fc = __owlLitCv.getContext('2d'), main = ctx;
-            fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = 1; fc.clearRect(0, 0, px, px);
-            fc.setTransform(S, 0, 0, S, (box / 2 - owl.x) * S, (box / 2 - owl.y) * S);
-            ctx = fc; try { owl.draw(); } finally { ctx = main; }
-            fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'source-atop';
+            // Обе подсветки используют один силуэт только при точном совмещении пикселей.
+            const inset=40*S;
+            if(share && gameActive && (shieldTime>0 || SHZ.k>.05) && !(currentFreezeFactor>.01)
+                && Math.abs(inset-Math.round(inset))<1e-6){
+                litOwl=__owlShCv=stormLightOwlLayer(__owlShCv,230,false);
+                if(!__owlLitCv || __owlLitCv.width!==px){
+                    __owlLitCv=document.createElement('canvas');
+                    __owlLitCv.width=__owlLitCv.height=px;
+                }
+                const crop=__owlLitCv.getContext('2d');
+                crop.resetTransform();
+                crop.clearRect(0,0,px,px);
+                crop.drawImage(litOwl,-Math.round(inset),-Math.round(inset));
+            } else __owlLitCv=stormLightOwlLayer(__owlLitCv,box,false);
+            const fc=__owlLitCv.getContext('2d');
+            fc.globalCompositeOperation = 'source-atop';
             const ux = best.dx / (best.dist || 1), uy = best.dy / (best.dist || 1);
             const gx = px / 2 + ux * px * 0.16, gy = px / 2 + uy * px * 0.16;
             const g = fc.createRadialGradient(gx, gy, 0, gx, gy, px * 0.3);
@@ -709,11 +748,12 @@ function stormDrawLitTokens(k, cz) {
     }
     items.forEach(encounters.drawPickup);   // сами значки — в полную яркость
     ctx.restore();
+    return litOwl;
 }
 // в дождь щит и ШАЗАМ не тускнеют: сова в сфере щита (или в ШАЗАМе) рисуется поверх серой «пелены» в своих цветах,
 // подсвеченная светом щита (зелёным) или ШАЗАМа (оранжевым); искры и кольца ШАЗАМа — тоже яркие
 let __owlShCv = null;
-function stormDrawLitOwl(k, cz) {
+function stormDrawLitOwl(k, cz, litOwl) {
     if (!owl || !owl.visible || !gameActive) return;
     const shz = (typeof SHZ !== 'undefined' && SHZ.k > 0.05) ? SHZ.k : 0, sh = shieldTime > 0;
     if (!sh && !shz) return;
@@ -721,11 +761,8 @@ function stormDrawLitOwl(k, cz) {
         ctx.save();
         if (Math.abs(cz - 1) > 0.0005) { ctx.translate(width / 2, height / 2); ctx.scale(cz, cz); ctx.translate(-width / 2, -height / 2); }
         const S = viewScale * renderScale, box = 230, px = Math.ceil(box * S);
-        if (!__owlShCv || __owlShCv.width !== px) { __owlShCv = document.createElement('canvas'); __owlShCv.width = __owlShCv.height = px; }
-        const fc = __owlShCv.getContext('2d'), main = ctx;
-        fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'source-over'; fc.globalAlpha = 1; fc.clearRect(0, 0, px, px);
-        fc.setTransform(S, 0, 0, S, (box / 2 - owl.x) * S, (box / 2 - owl.y) * S);
-        ctx = fc; try { if ((currentFreezeFactor || 0) > 0.01 && typeof drawFrozenOwl === 'function') drawFrozenOwl(); else owl.draw(); } finally { ctx = main; }
+        __owlShCv=litOwl || stormLightOwlLayer(__owlShCv,box,currentFreezeFactor>.01);
+        const fc=__owlShCv.getContext('2d');
         // свет щита/ШАЗАМа ложится на сову
         fc.setTransform(1, 0, 0, 1, 0, 0); fc.globalCompositeOperation = 'source-atop';
         const col = shz ? '#FF8A1F' : '#4ADE80';
@@ -978,11 +1015,11 @@ function stormDrawOwlWet(g, o) {
     const wet = Math.max(citySnow() || citySand() ? 0 : STORM.wet || 0, o._wWet || 0), P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;   // мокнет в дождь или под «Водонапором»
     const B = o._wb || (o._wb = []);
     if (!P || (wet < 0.03 && !B.length && !(o._wbb && o._wbb.length))) return;
-    const n = P.length, dt = (typeof dtMult === 'number' ? dtMult : 1);
+    const n = P.length, dt = stormLightPass ? 0 : (typeof dtMult === 'number' ? dtMult : 1);
     const at = (t) => { const i = ((Math.floor(t) % n) + n) % n, j = (i + 1) % n, f = t - Math.floor(t); return [P[i][0] + (P[j][0] - P[i][0]) * f, P[i][1] + (P[j][1] - P[i][1]) * f, i, j]; };
     // новые капли — на верхней половине контура (голова, спина, грудка)
     const shielded = typeof shieldTime !== 'undefined' && shieldTime > 0;   // щит прикрывает: новые капли на сову не садятся
-    if (!shielded && wet > 0.1 && B.length < 6 + Math.round(wet * 8) && Math.random() < 0.05 * wet * dt) {
+    if (!stormLightPass && !shielded && wet > 0.1 && B.length < 6 + Math.round(wet * 8) && Math.random() < 0.05 * wet * dt) {
         let t = 0, tries = 0;
         do { t = Math.random() * n; tries++; } while (at(t)[1] > 3 && tries < 8);
         if (at(t)[1] <= 3) B.push({ t, r: 0.4 + Math.random() * 1.15, age: 0, v: 0 });
@@ -990,7 +1027,7 @@ function stormDrawOwlWet(g, o) {
     // капли и на самом теле: на голове, боку, крыле — разного размера, медленно сползают вниз и пропадают
     const BB = o._wbb || (o._wbb = []);
     const inBody = (x, y) => { let c = false; for (let i = 0, j = n - 1; i < n; j = i++) { const xi = P[i][0], yi = P[i][1], xj = P[j][0], yj = P[j][1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-    if (!shielded && wet > 0.1 && BB.length < 3 + Math.round(wet * 7) && Math.random() < 0.04 * wet * dt) {
+    if (!stormLightPass && !shielded && wet > 0.1 && BB.length < 3 + Math.round(wet * 7) && Math.random() < 0.04 * wet * dt) {
         for (let tr = 0; tr < 10; tr++) {
             const x = -13 + Math.random() * 24, y = -13 + Math.random() * 24;
             if (inBody(x, y) && Math.hypot(x - 5.2, y + 4) > 6.5) { BB.push({ x, y, r: 0.35 + Math.random() * 1.0, age: 0, v: 0.004 + Math.random() * 0.012 }); break; }
@@ -1019,7 +1056,7 @@ function stormDrawOwlWet(g, o) {
         // стекает вниз по контуру: в сторону соседней точки, которая ниже; набирая вес, чуть быстрее
         const [x0, y0] = at(b.t), yF = at(b.t + 0.5)[1], yB = at(b.t - 0.5)[1];
         const dir = yF > yB ? 1 : -1, slope = Math.abs(yF - yB);
-        b.v = Math.min(0.06, b.v + 0.0006 * dt * (0.3 + slope)) * (slope < 0.15 ? 0.9 : 1);
+        if (!stormLightPass) b.v = Math.min(0.06, b.v + 0.0006 * dt * (0.3 + slope)) * (slope < 0.15 ? 0.9 : 1);
         b.t += dir * b.v * dt;
         const [x, y, i, j] = at(b.t);
         // внизу капля срывается

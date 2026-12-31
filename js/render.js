@@ -68,11 +68,21 @@ function drawView(preview,output,sky) {
         try{
             const scale=viewScale*renderScale*WORLD_K;
             if(composite)camera.setTransform(scale,0,0,scale,0,0);
-            camera.fillStyle='#090117';
-            camera.fillRect(0,0,width,height);
-            camera.translate(width/2,height/2);
-            camera.rotate(Math.sin(frame*.035)*.04*df);
+            const angle=Math.sin(frame*.035)*.04*df;
             const z=1+(.07+.025*Math.sin(frame*.05+1))*df;
+            // Непрозрачный лес закрывает фон, если даже после поворота все углы внутри.
+            // Запас в 4 пикселя с каждой стороны учитывает фильтрацию и округление.
+            const w=output.canvas.width,h=output.canvas.height;
+            const covered=composite && ctx.canvas===forestLayers.tilt &&
+                camera.globalAlpha===1 && camera.globalCompositeOperation==='source-over' &&
+                Math.abs(width*scale-w)<1 && Math.abs(height*scale-h)<1 &&
+                (z-1)*Math.min(w,h)>Math.abs(angle)*Math.max(w,h)+8;
+            if(!covered){
+                camera.fillStyle='#090117';
+                camera.fillRect(0,0,width,height);
+            }
+            camera.translate(width/2,height/2);
+            camera.rotate(angle);
             camera.scale(z,z);
             camera.translate(-width/2,-height/2);
             if(composite)camera.drawImage(ctx.canvas,0,0,output.canvas.width/scale,output.canvas.height/scale);
@@ -304,8 +314,8 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
         if(!booting) {
             const lk=stormGradeK();
             stormDrawHotFx(lk,camZoom);
-            stormDrawLitTokens(lk,camZoom);
-            if(!preview) stormDrawLitOwl(lk,camZoom);
+            const litOwl=stormDrawLitTokens(lk,camZoom,!preview);
+            if(!preview) stormDrawLitOwl(lk,camZoom,litOwl);
         }
     }
     if(owlInPlay && !preview && (routeEffects.visible() || routeEffects.scattering)){
@@ -892,6 +902,7 @@ canvas.addEventListener('contextlost',()=>{
 // слои. Координаты, физика, генераторы маршрута и выплаты не меняются.
 function releaseFlightPictures(){
     clearSkyBand=null;
+    mistBands=new WeakMap();
     forestLayers.vision=forestLayers.tilt=null;
     SkyArt.release();
     OutfitArt.release();

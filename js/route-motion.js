@@ -15,15 +15,18 @@ const routeMotion=(()=>{
         }
         return brushes.get(key);
     }
+    // Границы считаем один раз на план. При наклоне камеры не отсекаем.
+    let hazeLeft=-Infinity,hazeRight=Infinity;
     function haze(col,x,y,w,h,a) {
         if(a<=.003)return;
+        ctx.globalAlpha=opacity*a;
+        if(x+w<hazeLeft || x-w>hazeRight)return;
         let c=brushes.get(col);
         if(!c)c=sprite(col,96,96,g=>{
             const f=g.createRadialGradient(48,48,0,48,48,48);
             f.addColorStop(0,col);f.addColorStop(.4,col+'85');f.addColorStop(1,col+'00');
             g.fillStyle=f;g.fillRect(0,0,96,96);
         });
-        ctx.globalAlpha=opacity*a;
         ctx.drawImage(c,x-w,y-h,w*2,h*2);
     }
 
@@ -85,6 +88,14 @@ const routeMotion=(()=>{
         ctx.save();
         ctx.translate(-off,id==='north'?-northLift():(id==='forest'||id==='jungle'||id==='desert')?60*unit:0);
         ctx.scale(unit,unit);
+        hazeLeft=-Infinity;hazeRight=Infinity;
+        if(id==='forest'){
+            const m=ctx.getTransform();
+            if(!m.b&&!m.c&&m.a>0){
+                hazeLeft=(-2-m.e)/m.a;
+                hazeRight=(ctx.canvas.width+2-m.e)/m.a;
+            }
+        }
     }
     // Дорожка расходится к зрителю. Всплески колеблются в обе стороны вокруг источника.
     function reflection(x,y,len,spread,col,strength,phase=0) {

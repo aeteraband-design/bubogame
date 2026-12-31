@@ -614,6 +614,51 @@ function cityOccluders(layer){
     }
     return layer.columns;
 }
+// Дымка однородна по горизонтали. Сохраняем каждую физическую строку
+// с исходной прозрачностью, не смешивая её заранее с движущимся городом.
+let mistBands=new WeakMap();
+function fillMist(gradient,top,span) {
+    ctx.fillStyle=gradient;
+    const m=clipSpriteMargins && ctx.getTransform(), h=ctx.canvas.height;
+    if(!m || m.b || m.c || m.e || m.f || m.d<=0 ||
+       Math.abs(m.a*width-ctx.canvas.width)>.001 || Math.abs(m.d*height-h)>.001 ||
+       ctx.globalCompositeOperation!=='source-over' || ctx.shadowBlur || (ctx.filter && ctx.filter!=='none')){
+        ctx.fillRect(0,top,width,span);
+        return;
+    }
+    let band=mistBands.get(gradient);
+    if(!band){
+        band=document.createElement('canvas');
+        band.width=8;
+        band.addEventListener('contextrestored',()=>{band.scale=null});
+        mistBands.set(gradient,band);
+    }
+    const g=band.getContext('2d');
+    if(!g || g.isContextLost?.()){
+        ctx.fillRect(0,top,width,span);
+        return;
+    }
+    if(band.height!==h || band.scale!==m.d || band.opacity!==ctx.globalAlpha || band.top!==top || band.span!==span){
+        if(band.height!==h)band.height=h;
+        g.resetTransform();
+        g.clearRect(0,0,8,h);
+        g.setTransform(1,0,0,m.d,0,0);
+        g.globalAlpha=ctx.globalAlpha;
+        g.fillStyle=gradient;
+        g.fillRect(0,top,8,span);
+        band.scale=m.d;
+        band.opacity=ctx.globalAlpha;
+        band.top=top;
+        band.span=span;
+    }
+    const y=Math.floor(top*m.d);
+    ctx.save();
+    ctx.resetTransform();
+    ctx.globalAlpha=1;
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(band,0,y,8,h-y,0,y,ctx.canvas.width,h-y);
+    ctx.restore();
+}
 function drawCity() {
     const S = Math.max(1, viewScale * renderScale);
     const i = tutorialSession ? 0 : route.current;
@@ -670,8 +715,7 @@ function drawCity() {
             far:gradient(.44,.082,171,87,227),
             near:gradient(.64,.046,186,95,210)};
     }
-    ctx.fillStyle=mist.sky;
-    ctx.fillRect(0,height*.43,width,height*.57);
+    fillMist(mist.sky,height*.43,height*.57);
     encounters.sky();
     const fwL = fireworks.length ? fwLightsNow() : [];
     citySprites.forEach((L, li) => {
@@ -773,9 +817,8 @@ function drawCity() {
         }
         // Стёкла, огни и кошка остаются чёткими поверх дымки.
         const far=li<citySprites.length-1;
-        ctx.fillStyle=far?mist.far:mist.near;
         const top=height*(far?.44:.64);
-        ctx.fillRect(0,top,width,height-top);
+        fillMist(far?mist.far:mist.near,top,height-top);
         if(far)patrolReflection(L,off,encounters.streetTime);
         // жизнь в окнах: свет то загорается, то гаснет, плавно
         for (let t = 0; t < 2; t++) {
@@ -1632,6 +1675,11 @@ function drawPipe(pipe) {
     }
     const moonWhite=window.__moonWhite || 0;
     const alpha=ctx.globalAlpha;
+    // Шов может оказаться за верхней или нижней границей даже на видимой трубе.
+    const stemView=ctx.getTransform();
+    const axisAligned=!stemView.b&&!stemView.c&&stemView.d>0;
+    const seamMin=axisAligned?(-2-stemView.f)/stemView.d:-Infinity;
+    const seamMax=axisAligned?(ctx.canvas.height+2-stemView.f)/stemView.d:Infinity;
     let seam;
     function paintStem(y,h,firstSeam,step) {
         ctx.fillStyle=pgc.stem;
@@ -1649,6 +1697,7 @@ function drawPipe(pipe) {
         ctx.globalAlpha=alpha;
         for (let sy=firstSeam; sy>y-6 && sy<y+h+6; sy+=step) {
             seam ||= pipeSeamSprite(pipe.width);
+            if(sy+seam.y>seamMax || sy+seam.y+seam.h<seamMin)continue;
             ctx.drawImage(seam.c, pipe.width / 2 + seam.x, sy + seam.y, seam.w, seam.h);
         }
     }

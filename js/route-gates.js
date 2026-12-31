@@ -1590,12 +1590,18 @@ function draw(pipe,top,bottom,menu,mirage=false){
  const city=mirage?5:route.current
  if(pipe.x>width+120 || pipe.x+pipe.width < -120)return
  const variant=variantFor(city,pipe,menu),idx=kinds[city][variant]
- const sprite=texture(city,variant),scale=sprite.width/172
  const c=pipe.width/2
+ // Отсекаем только неподвижную текстуру. Птицы, миражи и анимация продолжаются.
+ let showStem=true
+ if(pipe.x>width-100 || pipe.x<100){
+    const m=ctx.getTransform()
+    if(!m.b&&!m.c&&m.a>0)showStem=m.e+(c+86)*m.a>=-2 && m.e+(c-86)*m.a<=ctx.canvas.width+2
+ }
+ const sprite=showStem?texture(city,variant):null,scale=showStem?sprite.width/172:0
  const stroke=city===1&&!menu?Math.max(0,currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel()):0
  if(city===3)perches(pipe,c,top,bottom,variant)
  // Продлеваем стволы до края на вытянутых экранах, не растягивая кромки.
- for(const upper of [true,false]){
+ if(showStem)for(const upper of [true,false]){
    const edge=upper?top:bottom,len=upper?edge:height-edge
    if(len<=-bleed)continue
    const full=Math.max(0,len+30), h=full>300?158:full
