@@ -122,3 +122,18 @@
     mix-blend-mode:screen;
     z-index:5;
 }
+
+/* Посадка после неба. Золотые диски сходятся к центру стопки. */
+#normalCoins > i {position:relative}
+.deposit-coin {
+    position:absolute;left:50%;top:50%;margin:-10px;width:20px;height:20px;
+    pointer-events:none;border-radius:50%;box-sizing:border-box;
+    background:linear-gradient(140deg,#fff3ac 5%,#ffcf47 42%,#f69513 92%);
+    border:1.5px solid #fff1a0;
+    box-shadow:0 2px 0 #b96212,0 0 9px #ffbd4680,inset 0 0 0 2px #e28a19;
+}
+.deposit-coin::before{
+    content:"";position:absolute;inset:23%;border-radius:50%;
+    background:linear-gradient(125deg,#fff2ac 15%,#ffcb36 60%);
+    box-shadow:0 1px 0 #d68b1a;
+}

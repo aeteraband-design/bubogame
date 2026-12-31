@@ -98,9 +98,10 @@ function syncPinnedTabs(panel) {
     const zoom = panel.currentCSSZoom || (panel.offsetWidth && panel.getBoundingClientRect().width / panel.offsetWidth) || 1;
     const top = panel.getBoundingClientRect().top + (panel.clientTop + parseFloat(style.paddingTop)) * zoom;
     panel.querySelectorAll('.ru-nav').forEach(nav => {
+        if(panel.id==='shScroll' && nav.parentElement===panel)return;
         const limit = parseFloat(getComputedStyle(nav).top);
         const distance=(nav.getBoundingClientRect().top-top)/zoom-limit;
-        if(profile||nav.parentElement===panel&&(panel.id==='rlWin'||panel.id==='shScroll')){
+        if(profile||nav.parentElement===panel&&panel.id==='rlWin'){
             // Подложка набирает плотность ещё до закрепления вкладок.
             const t=Math.max(0,Math.min(1,panel.scrollTop/36,1-distance/28));
             nav.style.setProperty('--tab-shade',t*t*(3-2*t));

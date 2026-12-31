@@ -39,7 +39,11 @@ window.FlightWallet=(()=>{
     let transfer=null;
     function clearDeposit(){
         if(!transfer)return;
-        transfer.motion.cancel();transfer.glow.cancel();transfer.el.remove();transfer=null;
+        const current=transfer;
+        transfer=null;
+        for(const a of current.animations)a.cancel();
+        for(const el of current.nodes)el.remove();
+        if(normal())paint(coinsGet());
     }
     function deposited(amount){
         clearDeposit();
@@ -53,23 +57,68 @@ window.FlightWallet=(()=>{
         const area=document.getElementById('normalCoins');
         area.append(el);
         const still=goalMotion.matches;
+        const anchor=area.querySelector('i');
+        const waves=still?0:Math.min(amount,3);
+        const state=transfer={animations:[],nodes:[el],remaining:waves?amount:0};
+        const arrive=wave=>{
+            if(transfer!==state)return;
+            const last=wave===waves;
+            const left=last?0:amount-Math.round(amount*wave/waves);
+            if(!still&&left>=state.remaining)return;
+            state.remaining=left;
+            paint(Math.max(0,coinsGet()-left));
+            const glow=wallet.animate([{filter:'none'},
+                {filter:'brightness(1.34) drop-shadow(0 0 4px #ffbd51)',transform:still?'none':last?'scale(1.08)':'scale(1.045)',offset:.3},
+                {filter:'none'}],{duration:last?420:170});
+            state.animations.push(glow);
+            AudioFX.playCoin(last,last?1:.42);
+        };
+        // Координаты отсчитываются от значка кошелька. При повороте экрана
+        // цель переезжает вместе с монетами, без нового измерения на каждый кадр.
+        const first=590, spacing=185;
+        if(still)arrive(0);
+        else {
+            paint(Math.max(0,coinsGet()-amount));
+            for(let w=1;w<=waves;w++){
+                const count=Math.min(w===2?3:2,Math.round(amount*w/waves)-Math.round(amount*(w-1)/waves));
+                for(let j=0;j<count;j++){
+                    const coin=document.createElement('span');
+                    coin.className='deposit-coin';
+                    anchor.append(coin);state.nodes.push(coin);
+                    const x=[-48,-13,-66][w-1]+(j-(count-1)/2)*27;
+                    const y=-Math.max(90,Math.min(320,innerHeight*.5-185))-j*12;
+                    const path=[];
+                    for(let i=0;i<=16;i++){
+                        const t=i/16, k=t*t, bend=Math.sin(Math.PI*t);
+                        const dx=x*(1-t)+(w===2?19:-22)*bend;
+                        const dy=y*(1-.28*t-.72*k);
+                        const scale=(.8+.28*bend-.4*k);
+                        const spin=.38+.62*Math.abs(Math.cos(t*Math.PI*1.6+j*.7));
+                        path.push({opacity:Math.min(1,t*5,(1-t)*9),
+                            transform:'translate('+dx+'px,'+dy+'px) rotate('+(t*155-45)+'deg) scale('+scale*spin+','+scale+')'});
+                    }
+                    const a=coin.animate(path,{duration:420,delay:first-420+(w-1)*spacing-(count-1-j)*38,fill:'both'});
+                    state.animations.push(a);
+                    a.onfinish=()=>{coin.remove();if(j===count-1)arrive(w)};
+                }
+            }
+        }
         const motion=el.animate(still?[{opacity:1},{opacity:1,offset:.87},{opacity:0}]:[
             {opacity:0,transform:'translateY(17px) scale(.92)'},
             {opacity:1,transform:'translateY(-3px)',offset:.2},
             {opacity:1,transform:'translateY(-9px)',offset:.7},
             {opacity:0,transform:'translateY(-20px)'}
-        ],{duration:1380,fill:'both',easing:'ease-out'});
-        const glow=area.animate([{filter:'none'},
-            {filter:'brightness(1.34) drop-shadow(0 0 4px #ffbd51)',transform:still?'none':'scale(1.08)',offset:.3},
-            {filter:'none'}],{duration:420});
-        transfer={motion,glow,el};
-        AudioFX.playCoin(true);
-        motion.onfinish=()=>{el.remove();if(transfer?.motion===motion)transfer=null};
+        ],{delay:waves?first+(waves-1)*spacing:0,duration:1380,fill:'both',easing:'ease-out'});
+        state.animations.push(motion);
+        motion.onfinish=()=>{if(transfer===state)clearDeposit()};
     }
     function sync(){
         const active=normal(),k=sky();
         panel.classList.toggle('normal-mode',active);
-        if(active&&typeof coinsGet==='function')paint(coinsGet());
+        if(active&&typeof coinsGet==='function'){
+            const incoming=transfer?.remaining??(k?.phase==='down'&&k.leg!==3?k.pickedCoins||0:0);
+            paint(Math.max(0,coinsGet()-incoming));
+        }
         if(!pending.size&&!effects.size)return;
         if(!visible(k)){stop();return}
         // На подлёте к карточке подбор уже оплачен, но сжатие предметов
@@ -96,7 +145,7 @@ window.FlightWallet=(()=>{
     }
     function hold(on){
         if(transfer){
-            for(const a of [transfer.motion,transfer.glow]){
+            for(const a of transfer.animations){
                 if(on&&a.playState==='running')a.pause();
                 if(!on&&a.playState==='paused')a.play();
             }

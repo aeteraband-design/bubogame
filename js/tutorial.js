@@ -608,6 +608,7 @@ function startLesson() {
             if(m.coin){
                 if(!preview&&Math.hypot(x-owl.x,y-owl.y)<owl.radius+19){
                     m.hit=true;d.coins++;
+                    Haptics.collectTheme(false,true);
                     SkyPanel.pickup(d.panel,1,x,y);
                     AudioFX.playCoin();
                     if(reducedMotion.matches)d.paid=d.coins;

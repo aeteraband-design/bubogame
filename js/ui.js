@@ -128,6 +128,8 @@ function updateMenuZoom() {
 }
 updateMenuZoom();
 window.addEventListener('resize', updateMenuZoom);
+// В WebKit контейнер может поменять ширину за кадр до события resize.
+if (window.ResizeObserver) new ResizeObserver(updateMenuZoom).observe(container);
 
 if (tutorialSession) AudioFX.setMuted(true);
 AudioFX.init();

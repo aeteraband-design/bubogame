@@ -141,10 +141,9 @@ function pfLevelUp(L, i) {
     }
     setTimeout(() => {
         if(document.querySelector('#winModal:not(.hidden)')||BuboStorage.stopped)return;
-        try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
         if (flying) {
             try {
-                showFlightCue({title:'Новый уровень!',detail:`Уровень ${L} · +${c} монет`,icon:'fa-angles-up',color:'#C9A4FF'});
+                showFlightCue({onShow:()=>progressFeedback(false,true),title:'Новый уровень!',detail:`Уровень ${L} · +${c} монет`,icon:'fa-angles-up',color:'#C9A4FF'});
             } catch (e) {}
         } else pfLvToast(L, pts, c);
     }, i * 1400);
@@ -158,6 +157,7 @@ function pfLvToast(L, pts, c) {
     el.addEventListener('click', (e) => { e.stopPropagation(); el.remove(); openProfile('skills'); });
     ['pointerdown', 'touchstart'].forEach(ev => el.addEventListener(ev, e => e.stopPropagation()));
     host.appendChild(el);
+    progressFeedback(false,true);
     setTimeout(() => { if (el.parentNode) el.remove(); }, 3700);
 }
 function pfPl(n, f) { n = Math.abs(n) % 100; const a = n % 10; return (n > 10 && n < 20) ? f[2] : a === 1 ? f[0] : (a >= 2 && a <= 4) ? f[1] : f[2]; }

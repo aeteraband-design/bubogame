@@ -875,11 +875,14 @@ function rwBuildWheel() {
 // Победа (100%): попытка не тратится, даём вращение рулетки и показываем окно «Победа» (рулетка — по кнопке)
 function triggerVictory() {
     gameActive = false; waitingFirstTap = false;
+    const session=collected.quiz;
+    const key=!!session?.keyCuePending, level=!!session?.levelReward;
+    if(key)delete session.keyCuePending;
     StorageManager.save();
-    Haptics.powerup();
     returnToHome();
     AudioFX.setMode('victory');
-    AudioFX.playLevelUp();
+    if(key||level)progressFeedback(key,level);
+    else { Haptics.powerup(); AudioFX.playLevelUp(); }
     openVictoryModal();
 }
 function vicSpinsWord(n) { return n + ' ' + ruPlural(n, ['вращение', 'вращения', 'вращений']); }

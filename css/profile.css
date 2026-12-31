@@ -17,6 +17,11 @@
 html.menu-pc #profPlate {
     max-width: clamp(170px, calc(27vw / var(--ui-zoom, 1) - 14px), 196px);
 }
+/* Для мобильной шапки место справа резервируется в том же кадре, что и кнопки. */
+@media(max-width:700px){
+    #startScreen #profPlate{max-width:calc(100% - 52px - 3 * var(--menu-top-size,44px))}
+    html.needs-tutorial #startScreen #profPlate{max-width:calc(100% - 44px - 2 * var(--menu-top-size,44px))}
+}
 #profPlate.hidden { display: none; }
 #profPlate:active { transform: scale(.97); }
 /* В шапке показываем саму сову без отдельной плитки. */

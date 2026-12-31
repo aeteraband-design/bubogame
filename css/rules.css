@@ -240,5 +240,9 @@ html.menu-pc #rulesModal > #rlWin {--menu-zoom:1.05;max-width:620px!important}
     opacity:var(--tab-shade,0);
     background:linear-gradient(var(--tab-base,#230d39) calc(100% - 21px),transparent)
 }
-#shWin #shScroll>.ru-nav::before{inset-inline:-18px;--tab-base:#210d3d}
+/* Подложка следует за sticky-вкладками даже при задержке события scroll. */
+#shWin #shScroll>.ru-nav::before{
+    inset-inline:-18px;opacity:1;
+    background:linear-gradient(transparent,#210d3d 18px,#210d3d calc(100% - 21px),transparent)
+}
 #rulesModal #rlWin>#closeRulesBtn{position:absolute!important;z-index:5}

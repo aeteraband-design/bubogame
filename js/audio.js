@@ -1,5 +1,11 @@
 // BUBO Quiz Owl Flight — звук, музыка и вибрация (грузится первым)
 
+function progressFeedback(key,level){
+    if(document.hidden)return;
+    try { AudioFX.playProgressReward(key,level); } catch {}
+    Haptics.vibrate(key ? (level ? [22,44,14,100,30] : [22,44,14]) : [23,24,32],true);
+}
+
 const Haptics = {
     _enabled: true,
     get enabled() { return this._enabled; },
@@ -10,7 +16,8 @@ const Haptics = {
     _timers: new Set(),
     _until: 0,
     _priority: 0,
-    _lightUntil: 0,
+    _lastCollect: -Infinity,
+    _lastMark: -Infinity,
     _flapUntil: 0,
     schedule(pattern, delayMs, valid) {
         if (!this.enabled || document.hidden) return;
@@ -31,7 +38,8 @@ const Haptics = {
         if (this._until > performance.now()) {
             try { navigator.vibrate?.(0); } catch (e) {}
         }
-        this._until = this._priority = this._flapUntil = this._lightUntil = 0;
+        this._until = this._priority = this._flapUntil = 0;
+        this._lastCollect = this._lastMark = -Infinity;
     },
     vibrate(pattern, immediate = false) {
         if (!this.enabled || document.hidden || navigator.userActivation?.hasBeenActive === false) return;
@@ -91,24 +99,31 @@ const Haptics = {
     // Один лёгкий отклик на близкие касания и знаки. Сильные сигналы не задерживаем.
     flap(immediate = false) {
         const now=performance.now();
-        if(now<this._lightUntil)return;
-        this._flapUntil=now+48;
-        this.vibrate(8, immediate);
+        const native=typeof navigator.vibrate==='function';
+        // На Android объединяем только практически одновременные знак и взмах.
+        // В WebKit оставляем прежнее окно одного отклика на жест.
+        if(now-this._lastMark<(native?20:100))return;
+        this._flapUntil=now+(native?20:48);
+        this.vibrate(native&&immediate?10:8, immediate);
     },
     skyMark() {
         const now=performance.now();
-        if(now<this._lightUntil||now<this._flapUntil||now<this._until||!this.enabled||document.hidden)return;
-        this._lightUntil=now+100;
-        this.vibrate(11);
+        const native=typeof navigator.vibrate==='function';
+        if(now-this._lastMark<(native?40:100)||now<this._flapUntil||now<this._until||!this.enabled||document.hidden)return;
+        this._lastMark=now;
+        this.vibrate(11,native);
     },
-    collectTheme(isTopic=false) {
+    collectTheme(isTopic=false, immediate=false) {
         const now = performance.now();
         if (!this.enabled || document.hidden) return;
         // В одной серии значок темы важнее обычной монеты.
-        if (now - this._lastCollect < 110 && (!isTopic || this._lastWasTopic)) return;
+        const native=typeof navigator.vibrate==='function';
+        const gap=native ? (this._lastWasTopic ? 58 : 40) : 110;
+        if (now - this._lastCollect < gap && (!isTopic || this._lastWasTopic)) return;
+        if (native && now<this._until && this._priority>(isTopic?19:13)) return;
         this._lastWasTopic = isTopic;
         this._lastCollect = now;
-        this.vibrate(isTopic ? [19, 29, 10] : 13);
+        this.vibrate(isTopic ? [19, 29, 10] : 13, native && immediate);
     },
     answer(ok) { this.vibrate(ok ? 17 : [15, 32, 13]); },
     powerup() { this.vibrate([23, 24, 32]); },
@@ -890,20 +905,20 @@ const AudioFX = {
             this._toneSweep(t,.16,392,293.66,1450,840,.11,'triangle',.012);
         }
     },
-    // CC0: freesound.org/s/435780/ (kinglseyzissou), /s/209578/ (Zott820).
+    // Синтезированные звуки монет и кассы.
     // Два фрагмента в одном WAV. Загрузка не блокирует старт и не запускает звук.
     prepareCoins() {
         const c = this.ctx;
         if (!c || this._coinBuffer || this._coinLoading || performance.now() < this._coinRetry) return;
         this._coinLoading = true;
-        fetch('assets/audio/coins.wav?v=0.21.42')
+        fetch('assets/audio/coins.wav?v=metal-1')
             .then(r => { if (!r.ok) throw Error('coins'); return r.arrayBuffer(); })
             .then(data => c.decodeAudioData(data))
             .then(buffer => { this._coinBuffer = buffer; })
             .catch(() => { this._coinRetry = performance.now() + 5000; })
             .finally(() => { this._coinLoading = false; });
     },
-    playCoin(deposit = false) {
+    playCoin(deposit = false, volume = 1) {
         const c = this.ctx;
         if (c?.state !== 'running' || this.isSfxMuted || !this.sfxVolume || document.hidden) return;
         const t = c.currentTime;
@@ -914,12 +929,12 @@ const AudioFX = {
         }
         if (!this._coinBuffer) {
             this.prepareCoins();
-            this._toneSweep(t, .09, 1950, 1740, 3100, 2200, .037, 'sine', .003);
+            this._toneSweep(t, .09, 1950, 1740, 3100, 2200, .037*volume, 'sine', .003);
             return;
         }
         const src = c.createBufferSource(), gain = c.createGain();
         src.buffer = this._coinBuffer;
-        gain.gain.value = deposit ? .67 : .72;
+        gain.gain.value = (deposit ? .67 : .72)*volume;
         src.connect(gain);
         gain.connect(this.sfxGain);
         src.start(t, deposit ? .25 : 0, deposit ? .57 : .25);
@@ -2945,6 +2960,49 @@ const AudioFX = {
                 os.connect(lp); lp.connect(g); g.connect(out); os.start(t0); os.stop(t0 + 0.42);
             }
         } catch (e) {}
+    },
+    // Короткое касание металла и ответ кольца ключа. Для уровня — мягкий
+    // восходящий перелив. На общем финише хвост ключа переходит в перелив.
+    playProgressReward(key,level) {
+        const ctx=this.ctx, out=this.sfxGain;
+        if(!ctx||ctx.state!=='running'||!out||this.isSfxMuted||document.hidden)return;
+        const now=ctx.currentTime;
+        const ping=(delay,hz,end,volume,length,attack=.004)=>{
+            const t=now+delay, osc=ctx.createOscillator(), env=ctx.createGain();
+            osc.frequency.setValueAtTime(hz,t);
+            osc.frequency.exponentialRampToValueAtTime(end,t+length*.64);
+            env.gain.setValueAtTime(0,t);
+            env.gain.linearRampToValueAtTime(volume,t+attack);
+            env.gain.exponentialRampToValueAtTime(.0001,t+length);
+            env.gain.linearRampToValueAtTime(0,t+length+.012);
+            osc.connect(env);env.connect(out);
+            osc.start(t);osc.stop(t+length+.014);
+        };
+        if(key){
+            ping(0,1220,930,.087,.06);
+            ping(.002,2860,2780,.027,.08);
+            ping(.066,1766,1760,.099,.32);
+            ping(.067,2356,2349,.046,.23);
+            ping(.072,3810,3804,.013,.13);
+        }
+        if(level){
+            const t=key ? .18 : 0;
+            // Объёмный удар, светлый металлический край и два тихих отражения.
+            ping(t,175,79,.112,.42,.009);
+            ping(t,314,183,.063,.34,.007);
+            ping(t+.006,1910,1530,.018,.105);
+            ping(t+.015,2890,2460,.012,.09);
+            ping(t+.015,244,365,.044,.48,.073);
+            ping(t+.034,490,732,.025,.42,.086);
+            for(const [delay,gain] of [[0,1],[.137,.22],[.283,.09]]){
+                const start=t+.094+delay;
+                ping(start,366,368,.083*gain,.92,.035);
+                ping(start,732,736,.049*gain,.82,.023);
+                ping(start,1107,1102,.037*gain,.68,.018);
+                ping(start,1525,1519,.019*gain,.49,.011);
+                ping(start,2368,2362,.009*gain,.32,.007);
+            }
+        }
     },
     playLevelUp() {
         try {

@@ -62,9 +62,15 @@ const pipePickups = (() => {
         registerWater();
     }
     function shake(pipe) {
-        if (!charge) return 0;
-        const age=charge.duration-charge.wait;
-        return (.3+1.05*Math.min(1,age/charge.duration))*Math.sin(age*1.35+pipe.top);
+        if (pipe.wardrobe || (!charge && !(waterTime>0 && pipe._wFlow))) return 0;
+        // Только смещение рисунка. Одна фаза при наборе давления и после открытия струи.
+        const wave=Math.sin(frame*.94+pipe.top);
+        if(charge){
+            const progress=Math.min(1,1-charge.wait/charge.duration);
+            return (.5+1.6*progress)*wave;
+        }
+        const surge=Math.max(0,1-(WATERFX.SEC*60-waterTime)/22);
+        return (1.45+.65*surge)*Math.min(1,waterTime/15)*wave;
     }
     function spawnQuiet(p) {
         if(p.wardrobe)return;

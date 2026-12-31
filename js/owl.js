@@ -279,8 +279,8 @@ const owl = {
     rotation: 0,
     wing: 0,
     visible: true,
-    flap(soft=false) {
-        Haptics.flap(true);
+    flap(soft=false, pulseSent=false) {
+        if(!pulseSent)Haptics.flap(true);
         const previous=this.vy;
         this.vy = this.jump * ((typeof SHZ !== 'undefined' && SHZ.state === 'active') ? 0.9 : 1);   // в ШАЗАМе взмах мягче — управлять приятнее на скорости
         if (currentFreezeFactor > 0) {
@@ -846,7 +846,8 @@ const owl = {
             ctx.moveTo(13.2, 0.6); ctx.lineTo(15.4, 0.4); ctx.lineTo(14.5, 0.5 + 6.0 * fz);
             ctx.closePath(); ctx.fill();
             // в дождь или под струёй «Водонапора» замёрзшая сова обрастает льдом
-            const ice = typeof STORM==='undefined'?0:(STORM.ice||0);
+            const cloudIce=typeof SkyFlight==='undefined'?0:SkyFlight.current()?.cloudIce||0;
+            const ice=Math.min(1,(typeof STORM==='undefined'?0:STORM.ice||0)+cloudIce);
             const P = (typeof OWL_BODY_PTS !== 'undefined') ? OWL_BODY_PTS.p : null;
             if (ice > 0.02 && P) {
                 // Лёд облепляет сову целиком: льдинки-треугольники разных ледяных оттенков, под разными углами,

@@ -18,7 +18,26 @@ module.exports=async function checkHaptics(){
         same(commands,[[11]],'Серия знаков и взмах');
         Haptics.cancel();commands.length=0;
         Haptics.flap(true);Haptics.skyMark();await Promise.resolve();
-        same(commands,[[8]],'Одновременный взмах и подбор');
+        same(commands,[[10]],'Одновременный взмах и подбор');
+        Haptics.cancel();commands.length=0;
+        const clock=Object.getOwnPropertyDescriptor(performance,'now');
+        try {
+            let time=1000;
+            Object.defineProperty(performance,'now',{configurable:true,value:()=>time});
+            Haptics.skyMark();
+            same(commands,[[11]],'Знак в момент касания');
+            time+=30;Haptics.flap(true);
+            time+=30;Haptics.skyMark();
+            time+=45;Haptics.collectTheme(false,true);
+            time+=50;Haptics.collectTheme(false,true);
+            time+=50;Haptics.collectTheme(true,true);
+            time+=64;Haptics.flap(true);
+            same(commands,[[11],[10],[11],[13],[13],[19,29,10],[10]],'Быстрые взмахи и сборы без ожидания кадра');
+            Haptics.cancel();commands.length=0;
+            Haptics.collectTheme(false,true);Haptics.cancel();commands.length=0;
+            Haptics.collectTheme(false,true);
+            same(commands,[[13]],'После паузы нет блокировки подбора');
+        } finally {restore(performance,'now',clock)}
         Haptics.cancel();commands.length=0;
         Haptics.collectTheme();Haptics.collectTheme(true);await Promise.resolve();
         Haptics.flap(true);Haptics.collectTheme(true);await Promise.resolve();

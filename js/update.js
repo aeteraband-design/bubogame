@@ -21,7 +21,9 @@ function restoreFlightEnergy(it,units,art=routeFood.get(it.type)) {
     const before=Math.round(stamina);
     stamina=Math.min(maxStamina,stamina+units);
     const gain=Math.round(stamina)-before;
-    it.pendingFX={target:gain?'stamina':'other',text:gain?'+'+gain+'% сил':'Силы полные',color:art.color,icon:art.faClass};
+    const toppedUp=it.type==='stamina' && gain>0 && gain<units && stamina===maxStamina;
+    const text=toppedUp?'Силы '+Math.round(maxStamina)+'%':gain?'+'+gain+'% сил':'Силы полные';
+    it.pendingFX={target:gain?'stamina':'other',text,color:art.color,icon:art.faClass};
     updateStaminaHUD();
 }
 // Вся анимация настоящей цели идёт через её игровую координату.
@@ -577,7 +579,7 @@ function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
             it.isCollecting = true;
             it.shrinkStep = 0;
             it.scale = 1.0;
-            if(!it.findTopic&&!it.type.startsWith('relic'))Haptics.collectTheme(it.type==='question');
+            if(!it.findTopic&&!it.type.startsWith('relic'))Haptics.collectTheme(it.type==='question',it.type==='question'||it.type==='coin'||it.type==='stamina');
 
             if (tutorialSession && it.type === 'tutorialFinish') {
                 AudioFX.playCollect(false);

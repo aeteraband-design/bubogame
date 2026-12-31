@@ -154,6 +154,9 @@ function nextFlightCue() {
     cue.classList.toggle('split-cue',!!detail?.includes('\n'));
     cue.querySelector('span').textContent=detail;
     cue.classList.add('visible');
+    // Пауза возвращает эту же плашку в очередь. Сигнал звучит только при первом показе.
+    const onShow=activeCue.onShow;
+    if(onShow){delete activeCue.onShow;onShow()}
     flightCueTimer=setTimeout(()=>{
         activeCue=null;cue.classList.remove('visible');
         flightCueTimer=setTimeout(nextFlightCue,240);
@@ -1665,6 +1668,10 @@ function handleTap(e) {
         // Продолжение после Дрёмы запускает плавный разгон без второго толчка к верхней колонне.
         if(waking){AudioFX.resume();return}
     }
+    // Первый настоящий взмах — до подготовки звука, запаса и отрисовки касания.
+    const launchPulse=waitingFirstTap && !FlightWorld.waiting && !routeEffects.locked() &&
+        !routeFauna.held() && typeof navigator.vibrate==='function';
+    if(launchPulse)Haptics.flap(true);
     AudioFX.resume();
     if (e && e.clientX && e.clientY && !routeEffects.locked()) {
         createTapRipple(e.clientX, e.clientY);
@@ -1702,7 +1709,7 @@ function handleTap(e) {
         } else {
             if (pipes.length === 0) spawnInitialPipes();
             if (typeof shopOnFlightStart === 'function') shopOnFlightStart();
-            if (!routeEffects.chip(e) && !routeFauna.tug()) {flightMeter?.input(flightInputTime(e));owl.flap()}
+            if (!routeEffects.chip(e) && !routeFauna.tug()) {flightMeter?.input(flightInputTime(e));owl.flap(false,launchPulse)}
             return;
         }
     }

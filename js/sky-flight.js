@@ -332,6 +332,11 @@ const SkyFlight=(()=>{
             !approachingHint&&!StarBook.blocking()&&!deathFreeze&&!flightHeld;
     }
     function change(k,phase){
+        if(phase==='fly' && (freezeTime>0||owl.spinAngle)){
+            // Продолжаем с видимого угла, не возвращаясь к позе до облаков или вопроса.
+            owl.spinAngle=owl.rotation;
+            owl.spinVel=freezeTime>0?clamp(owl.spinVel||.035,-.045,.045):0;
+        }
         k.phase=phase;k.t=0;
         hud(k);FlightRing.state().dirty=true;
     }
@@ -364,12 +369,13 @@ const SkyFlight=(()=>{
         return true;
     }
     function snap(k){
-        k.initX=owl.x/width;k.initY=owl.y/height;k.initTilt=owl.rotation;
+        k.initX=owl.x/width;k.initY=owl.y/height;k.initTilt=Math.atan2(Math.sin(owl.rotation),Math.cos(owl.rotation));
         k.initWing=owl.wing;k.initV=owl.vy;
     }
     function rise(k){
         FlightRing.clear();
         snap(k);k.air=1.12;
+        if(freezeTime>0)k.iceSpin=clamp(owl.spinVel||0,-.16,.16);
         k.entryMoon=moonPhase<0?moonPhaseTarget():moonPhase;
         k.startX=k.x/width;
         change(k,'up');SkyArt.sound('up');
@@ -420,7 +426,12 @@ const SkyFlight=(()=>{
     }
     function pose(k,b){
         const t=k.t+1.12,close=smooth(1.12,1.48,t),rise=smooth(1.46,2.68,t);
-        const dry=shieldTime>0;
+        const frozen=freezeTime>0, dry=shieldTime>0||frozen;
+        if(frozen){
+            // Тот же иней, что в дождь. Облачный слой не утяжеляет сову.
+            currentFreezeFactor=Math.max(currentFreezeFactor,smooth(0,.62,k.t));
+            if(shieldTime<=0)k.cloudIce=.52*smooth(1.23,2.1,k.t);
+        }
         const sway=Math.sin((t-2.84)*53),shake=dry?0:Math.exp(-(((t-3.1)/.2)**2));
         const scale=Math.min(1.25,height/844),settle=smooth(3.21,3.55,t);
         const lift=smooth(1.14,1.97,t),dive=smooth(1.96,2.49,t),hop=smooth(2.44,2.84,t);
@@ -437,7 +448,10 @@ const SkyFlight=(()=>{
         if(k.phase==='up'&&u<.65)cityOffset+=2.32*dtMult*(1-smooth(.02,.65,u));
         if(!k.rustled&&u>=1.74){k.rustled=true;if(!dry)SkyArt.sound('shake')}
         const tilt=smooth(1.25,1.66,t)*(1-smooth(2.04,2.71,t));
-        owl.rotation=lerp(k.initTilt,-.66*tilt+.24*shake*sway+.045*Math.sin(t*5),close);
+        if(frozen||owl.spinAngle){
+            const entry=k.initTilt+(k.iceSpin||0)*5*(1-Math.exp(-12*u));
+            owl.rotation=lerp(entry,-.32*tilt+.045*Math.sin(t*5),smooth(0,1.12,u));
+        }else owl.rotation=lerp(k.initTilt,-.66*tilt+.24*shake*sway+.045*Math.sin(t*5),close);
         owl.wing=lerp(k.initWing,.5+.5*Math.sin(t*14.8+rise*9.4+(dry?0:3.1*smooth(2.71,3.34,t))),close);
         owl.vy=0;
         if(k.leg===3&&k.phase==='up'&&t>=3.83&&!k.introduced){
@@ -457,6 +471,7 @@ const SkyFlight=(()=>{
     function land(k){
         const s=FlightRing.state();
         s.skyDone|=1<<(k.leg-1);delete s.sky;s.dirty=true;
+        if(owl.spinAngle||freezeTime>0)owl.spinAngle=owl.rotation;
         owl.x=getOwlStartX();owl.vy=-1.65;owl.wing=1;owl.baseY=owl.y;
         items.length=0;hide(k.leg!==3);
         if(k.leg===3){
@@ -911,7 +926,8 @@ const SkyFlight=(()=>{
             owl.y=ceiling;
             if(owl.vy<0){
                 owl.vy=clamp(-owl.vy*.78,2.4,4.35);
-                owl.rotation=.08;owl.wing=.32;
+                if(!freezeTime&&!owl.spinAngle)owl.rotation=.08;
+                owl.wing=.32;
                 if(shieldTime>0)shieldBump(-Math.PI/2,.45);
             }
         }
@@ -926,6 +942,7 @@ const SkyFlight=(()=>{
     function advance(k){
         const b=measure(),h=dtMult;
         const dt=Math.min(h/60,Math.max(0,duration-k.elapsed));
+        if(k.cloudIce&&freezeTime<=0)k.cloudIce=Math.max(0,k.cloudIce-.025*h);
         k.clock+=h/60;k.air+=h/60;k.t+=h/60;
         k.cool=Math.max(0,(k.cool||0)-h/60);
         if(k.cool===0)k.elapsed=Math.min(duration,k.elapsed+dt);

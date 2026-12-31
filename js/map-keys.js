@@ -60,7 +60,9 @@ const MapKeys=(()=>{
             const s=FlightRing.state(f);
             s.keyCount=(s.keyCount||0)+earned.keys-before;
             s.dirty=true;
+            s.keyCuePending=true;
             if(gameActive)showFlightCue({title:'Новый ключ!',detail:'Можно открыть любую карту',
+                onShow:()=>{delete s.keyCuePending;progressFeedback(true,false)},
                 icon:'fa-key',color:'#ffdc80',duration:2800});
         }
         return delta;

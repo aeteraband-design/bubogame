@@ -331,7 +331,7 @@ const SkyArt=(()=>{
         g.restore();
     }
     function drops(g,k,t,zoom){
-        if(shieldTime>0||goalMotion.matches||t<2.39||t>3.885)return;
+        if(shieldTime>0||freezeTime>0||goalMotion.matches||t<2.39||t>3.885)return;
         let origins=sprayByAscent.get(k);
         if(!origins)sprayByAscent.set(k,origins=[]);
         const rot=owl.rotation+(owl.lean||0),sc=zoom*owlBodyScale(SHZ);
@@ -399,7 +399,7 @@ const SkyArt=(()=>{
         const depth=load*(15*press-4.5*lift);
         const turn=.28+(min(0,owl.rotation)-.28)*smooth(-.02,.07,age);
         return {x,depth,light:load*(press+.56*lift),settle,
-            turn:turn-owl.rotation,squeeze:force*(.156*press-.057*lift)};
+            turn:freezeTime>0||owl.spinAngle?0:turn-owl.rotation,squeeze:force*(.156*press-.057*lift)};
     }
     function pressCloud(g,b,wave){
         if(!wave.light)return;

@@ -44,6 +44,14 @@ html:not(.needs-tutorial) #startScreen #startBtnLabel,#goalsDialog .flight-launc
 #startScreen :is(#topicChoices,.topic-peek) .city-stars svg{width:12px;height:12px;flex:none}
 #startScreen :is(#topicChoices,.topic-peek) .city-stars svg.shine{scale:.9;translate:0 .75px}
 #startScreen :is(#topicChoices,.topic-peek) .star-socket path:last-child{transform:none}
+/* В сетке 390 px кнопка имеет 224 px внутри. WebKit повторно масштабирует cqw при zoom. */
+@media(min-width:320px) and (max-width:390px){
+html:not(.needs-tutorial) #startScreen #startBtnLabel{font-size:14.96px}
+html:not(.needs-tutorial) #startScreen #startBtnSub{font-size:11.5px}
+html:not(.needs-tutorial) #startScreen #startBtn>div>i{font-size:12.77px}
+#startScreen #startBtn.no-attempts>div>i{font-size:14px}
+#startScreen #startBtn.no-attempts #startBtnLabel{font-size:14.43px}
+}
 @media(max-width:319px){
 html:not(.needs-tutorial) #startScreen .flight-actions{grid-template-columns:52px minmax(0,1fr) 52px}
 html:not(.needs-tutorial) #startScreen .flight-actions :is(#startBtn,#openRulesBtn,#openSettingsBtn){height:52px}

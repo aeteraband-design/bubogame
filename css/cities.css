@@ -573,7 +573,7 @@ html:not(.tutorial-flight) #topHud #staminaVal {font-size:calc(11.5px * var(--tb
 #goalsDialog:not([data-topic="hp"]) .goals-pair b span{color:color-mix(in srgb,var(--accent) 78%,transparent)}
 
 @media(max-width:390px){
-    #goalsDialog.album[open]{zoom:var(--window-scale,1);width:356px;max-width:none;max-height:calc(94dvh / var(--window-scale,1))}
+    #goalsDialog.album[open]{zoom:var(--window-scale,1);width:356px;max-width:calc(94vw / var(--window-scale,1));max-height:calc(94dvh / var(--window-scale,1))}
     #goalsDialog.briefing .relic-grid{width:100%}
 
     #goalsDialog .goals-prize strong{font-size:18px}
