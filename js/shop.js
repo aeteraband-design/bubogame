@@ -523,6 +523,10 @@ function shopBuild() {
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;
     host.appendChild(shRoot);
+    const balance = shRoot.querySelector('#shCoins');
+    balance.addEventListener('animationend', e => {
+        if (e.animationName === 'shPaid') balance.classList.remove('bump');
+    });
     const scroll=shRoot.querySelector('#shScroll');
     const syncFade=()=>{
         const remain=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight;
@@ -598,7 +602,7 @@ function shopReserved(key) {
 }
 function shopRender() {
     const g = document.getElementById('shGrid'); if (!g) return;
-    const c = coinsGet(), pend = shopPend();
+    const c = coinsGet();
     shopEarnVisibility();
     document.getElementById('shCoinsN').textContent = String(c);
     // Сбрасываем отступ предыдущего раздела до измерения нового. Иначе в WebKit
@@ -635,7 +639,23 @@ function shopRender() {
         supplyClock = setTimeout(tick,1000);
     };
     tick();
-    g.innerHTML = group.keys.map(key => {
+    shopUpdateItems(g, group, stock, c, false);
+}
+
+// При подтверждении и покупке сохраняем вкладки, часы и неизменившиеся карточки.
+// Доступность соседних товаров тоже зависит от остатка монет и купленной помощи.
+const shopMarkup = new WeakMap();
+function shopRefreshItems() {
+    const g = document.getElementById('shGrid');
+    if (!g || shRoot.classList.contains('hidden') || SHOP_GROUPS[shGroup].fitting) return;
+    const c = coinsGet();
+    const balance = document.getElementById('shCoinsN');
+    if (balance.textContent !== String(c)) balance.textContent = String(c);
+    shopUpdateItems(g, SHOP_GROUPS[shGroup], shopStock(), c, true);
+}
+function shopUpdateItems(g, group, stock, c, partial) {
+    const pend = shopPend();
+    const cards = group.keys.map(key => {
         const it = SHOP_ITEMS.find(item => item.key === key);
         const price = shopPrice(it,stock);
         const left = shopLeft(key,stock);
@@ -660,7 +680,18 @@ function shopRender() {
         const supply = left ? shopRemaining(key,left) : 'Завоз в полночь';
         const ds = (it.inv ? '' : `<span>${shopText(desc)}</span>`) + `<b>${supply}</b>`;
         return `<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}">${shopInfoButton(it)}<div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${shopText(it.name)}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
-    }).join('');
+    });
+    if (!partial || g.children.length !== cards.length) {
+        g.innerHTML = cards.join('');
+        cards.forEach((html, i) => shopMarkup.set(g.children[i], html));
+        return;
+    }
+    cards.forEach((html, i) => {
+        const node = g.children[i];
+        if (shopMarkup.get(node) === html) return;
+        node.outerHTML = html;
+        shopMarkup.set(g.children[i], html);
+    });
 }
 // первое нажатие — «Купить?», второе (в течение 3 с) — покупка
 function shopTap(key, button) {
@@ -675,7 +706,7 @@ function shopTap(key, button) {
             return;
         }
     }
-    if (shSure !== key) { shSure = key; clearTimeout(shSureT); shSureT = setTimeout(() => { shSure = null; shopRender(); }, 3000); shopRender(); try { Haptics.flap(); } catch (e) {} return; }
+    if (shSure !== key) { shSure = key; clearTimeout(shSureT); shSureT = setTimeout(() => { shSure = null; shopRefreshItems(); }, 3000); shopRefreshItems(); try { Haptics.flap(); } catch (e) {} return; }
     shSure = null; clearTimeout(shSureT);
     const price = shopPrice(it,stock);
     const c = coinsGet(); if (c < price) { shopRender(); return; }
@@ -708,9 +739,15 @@ function shopTap(key, button) {
     shopSyncBtn();
     try { updateHUDAll(); } catch (e) {}
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
-    shopRender();
+    shopRefreshItems();
     const tile = document.querySelector(`#shGrid [data-it="${key}"]`); if (tile) tile.classList.add('bought');
-    const cn = document.getElementById('shCoins'); if (cn) { cn.classList.remove('bump'); void cn.offsetWidth; cn.classList.add('bump'); }
+    const cn = document.getElementById('shCoins');
+    if (cn) {
+        if (cn.classList.contains('bump')) {
+            const pulse = cn.getAnimations().find(a => a.animationName === 'shPaid');
+            if (pulse) pulse.currentTime = 0;
+        } else cn.classList.add('bump');
+    }
     // Подтверждение на месте иконки оставляет цену и остаток видимыми.
     const icon = tile?.querySelector('.sh-ic');
     if (icon) {
