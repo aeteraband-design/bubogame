@@ -396,5 +396,5 @@ const pfAwards=(()=>{
             window.addEventListener('pageshow',wake);
         });
     }
-    return {dailyCards,key,noticeKey,notice,record,prepare,goals,update,event,badge,render,spendReserve,addReserve,canReserve,reserveLimit,menuReady};
+    return {dailyCards,reserveCoins,key,noticeKey,notice,record,prepare,goals,update,event,badge,render,spendReserve,addReserve,canReserve,reserveLimit,menuReady};
 })();

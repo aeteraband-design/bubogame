@@ -29,21 +29,21 @@ module.exports = function checkAwardHints() {
         return collected;
     }
     check(!gameActive && !tutorialSession && !BuboStorage.stopped && pfGet()?.tutorialSkipped &&
-        !PG.xp && !coinsGet() && !pfAwards.record().days && FlightAttempts.free() === 2 &&
+        !PG.xp && coinsGet()===5 && pfAwards.record().days===1 && FlightAttempts.free() === 2 &&
         FLIGHT_GOAL === 100, 'Нужен новый профиль после пропуска');
 
     const geo = pause('geo', 100);
     const kino = pause('kino', 99);
     chooseCity(0, false, 'all');
     check(!FlightAttempts.free(), 'Обе попытки заняты');
-    const sky = text => text.includes('?') && /неб/iu.test(text) && !text.includes('значок темы');
-    const day = '2026-12-24';
-    check(sky(read(day).hint), 'Обе паузы не меняют условие «?»');
+    const calendar = text => text.includes('Зайди в главное меню') && !text.includes('?');
+    const day = new Date(Date.parse(todayKey()+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+    check(calendar(read(day).hint), 'Обе паузы не меняют подарок за вход');
     kino.question = 100;
     kino.points.peak = 100;
-    check(sky(read(day).hint), 'Обе паузы на 100/100');
+    check(calendar(read(day).hint), 'Обе паузы на 100/100');
     kino.question = 0;
-    check(sky(read(day).hint), 'Условие «?» после отката');
+    check(calendar(read(day).hint), 'Подарок за вход после отката');
     chooseCity(0, false, 'kino');
     kino.best = 3;
     attempts++;
@@ -52,7 +52,7 @@ module.exports = function checkAwardHints() {
     FlightRing.state();
     FlightWorld.capture(true);
     chooseCity(0, false, 'all');
-    check(sky(read(day).hint), 'Условие «?» в повторном полёте');
+    check(calendar(read(day).hint), 'Подарок за вход в повторном полёте');
     check(geo.question === 100 && geo.points.peak === 100, 'Первая пауза сохранена');
 
     // Монеты из секретного кубика идут в кошелёк, но не закрывают задание на значки.
@@ -60,7 +60,7 @@ module.exports = function checkAwardHints() {
     pfFlightCoins(2);
     pfFlightCoins(3);
     applySecretChange(5);
-    check(coinsGet() === 10 && pfTodayXp().found === 5, 'Кошелёк и подборы учтены отдельно');
+    check(coinsGet() === 15 && pfTodayXp().found === 5, 'Кошелёк и подборы учтены отдельно');
     for (const [a,n,count] of [['A03','N6',10],['A01','N1',35],['A01','N3',100],['A01','N4',200]]) {
         const {cards} = read(day,{a,n,map:0,kind:1,alt:35});
         check(cards.includes(count + ' монет в небе') && cards.includes('5/' + count), 'Монеты со значков ' + count);
