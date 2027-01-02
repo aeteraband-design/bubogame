@@ -296,6 +296,8 @@ const FlightCard=(()=>{
         stopMotion();
         if(goalMotion.matches||!panel.animate||document.hidden)return 0;
         const ms=leaving?788:894,height=el.clientHeight;
+        // Свет движется в координатах слоя, а карточка на ПК имеет собственный zoom.
+        const panelZoom=parseFloat(getComputedStyle(panel).zoom)||1;
         const focus=height*(leaving?-.22:.235);
         const edges=[],centers=[];
         const smooth=f=>f*f*(3-2*f);
@@ -312,7 +314,7 @@ const FlightCard=(()=>{
             const scale=1-.74*k;
             const tilt=(leaving?1:-1)*k*27;
             const opacity=leaving?1-smooth(clamp((t-.395)/.135)):smooth(clamp((t-.27)/.155));
-            edges.push({transform:'translate3d(0,'+y+'px,0) perspective(1350px) rotateX('+tilt+
+            edges.push({transform:'translate3d(0,'+(y/panelZoom)+'px,0) perspective(1350px) rotateX('+tilt+
                 'deg) scale('+scale+')',opacity});
         }
         const layer=questionFlight(leaving,ms,height,focus,centers);

@@ -44,3 +44,36 @@ html.menu-pc #rouletteModal > #rwWindow {
 html.menu-pc #goalsDialog.preflight[open]:is([data-view=menu], [data-view=start]) {
     width: clamp(420px, 38vw, 484px);
 }
+
+/* Список карт и коллекция на ПК. Детальная витрина остаётся отдельной. */
+@media (min-width: 960px) and (min-height: 600px) {
+    html.menu-pc #cityWindow { max-width: 510px; }
+    html.menu-pc #pfWin.in-closet:has(.gallery .book) { max-width: 565px; }
+    html.menu-pc #pfWin .gallery .book .folio {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 2.2cqw;
+        margin-block: 2.2cqw 4cqw;
+    }
+    html.menu-pc .gallery .book .tile {
+        border-radius: 3.5cqw;
+        padding-block: 2.3cqw 2.6cqw;
+        gap: 1.6cqw;
+    }
+    html.menu-pc .gallery .book .tile .toy { height: 29cqw; }
+    html.menu-pc .gallery .book .tile b { font-size: 2.9cqw; }
+    html.menu-pc .gallery .book .tile .toy i { font-size: 3.6cqw; }
+
+    /* Увеличиваем только карточку, оставляя фон и обратный отсчёт на месте. */
+    html.menu-pc #fqLayer .fq-panel:is([data-view=ask], [data-view=answer]) { max-width: 458px; }
+    html.menu-pc dialog.shop-info-modal { width: 398px; }
+    html.menu-pc dialog.gold-dialog.attempt-dialog { width: 412px; }
+}
+@media (min-width: 960px) and (min-height: 720px) {
+    html.menu-pc #fqLayer .fq-panel:is([data-view=ask], [data-view=answer]),
+    html.menu-pc dialog.shop-info-modal,
+    html.menu-pc dialog.gold-dialog.attempt-dialog {
+        --detail-zoom: min(1.25, var(--menu-zoom, 1));
+        zoom: var(--detail-zoom);
+        max-height: calc((100dvh - 40px) / var(--detail-zoom));
+    }
+}
