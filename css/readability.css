@@ -1,0 +1,46 @@
+/* Нижняя граница кегля учитывает масштаб узкого окна. */
+#pfWin, #stWin, #rwWindow {
+    --detail-size: max(11.5px, calc(10px / var(--window-scale, 1)));
+}
+#pfWin :is(.sk-rk, .sk-d, .sk-value, .sk-level, .pf-meta, .pf-st span, .pf-xpn),
+#pfWin .pf-records p,
+#stWin .st-ticks .gfx-tick {
+    font-size: var(--detail-size);
+}
+#pfWin .sk-d { min-height: 2.5em; }
+#pfWin .sk-value b { font-size: 12.5px; }
+#pfWin .pf-st span { line-height: 1.25; }
+#rouletteModal #rwWindow .rw-hint { font-size: max(12px, var(--detail-size)) !important; }
+@media (max-width: 390px) {
+    #startScreen #statsCard .topic-heading,
+    #startScreen #menuDiffCard .tour-caption,
+    #startScreen #menuDiffCard .tour-caption > span,
+    html:not(.needs-tutorial) #startScreen #startBtnSub {
+        font-size: max(12px, calc(10px / var(--window-scale, 1))) !important;
+    }
+}
+
+/* На мониторах ограничиваем длину ряда, сохраняя сетку и масштаб карточек. */
+html.menu-pc #shWin, html.menu-pc #settingsModal > #stWin {
+    max-width: calc(min(60vw, 1024px) / var(--menu-zoom, 1)) !important;
+}
+html.menu-pc #rouletteModal > #rwWindow {
+    max-width: calc(min(60vw, 1024px) / min(var(--menu-zoom, 1), 1.1)) !important;
+}
+@media (min-height: 940px) {
+    html.menu-pc #goalsDialog.preflight[open] { zoom: 1.12; }
+    html.menu-pc #rulesModal > #rlWin { --menu-zoom: 1.09; }
+    html.menu-pc #rwArchive #rwLog { zoom: 1.25; max-height: 74dvh; }
+}
+@media (min-height: 1040px) {
+    html.menu-pc #goalsDialog.preflight[open] { zoom: 1.22; }
+    html.menu-pc #rulesModal > #rlWin { --menu-zoom: 1.17; }
+}
+@media (min-height: 1250px) {
+    html.menu-pc #goalsDialog.preflight[open] { zoom: 1.42; }
+    html.menu-pc #rulesModal > #rlWin { --menu-zoom: 1.32; }
+    html.menu-pc #rwArchive #rwLog { zoom: 1.42; max-height: 65dvh; }
+}
+html.menu-pc #goalsDialog.preflight[open]:is([data-view=menu], [data-view=start]) {
+    width: clamp(420px, 38vw, 484px);
+}
