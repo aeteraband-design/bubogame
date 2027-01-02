@@ -102,7 +102,7 @@ module.exports = async function checkShopHeader(page) {
         const tile = () => document.querySelector('#shGrid [data-it=a1]');
         const geometry = () => {
             const root = tile();
-            if (root.querySelector('.sh-price').textContent !== '350') throw Error('Цена попытки');
+            if (root.querySelector('.sh-price').textContent !== '300') throw Error('Цена попытки');
             return ['', '.sh-ic', '.sh-buy', '.sh-price', '.sh-buy .sh-cg'].map(selector => {
                 const node = selector ? root.querySelector(selector) : root;
                 const {x,y,width,height} = node.getBoundingClientRect();

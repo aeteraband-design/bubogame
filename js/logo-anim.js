@@ -399,7 +399,7 @@
         { id:'feat', text:() => `Каждое ${FEATHERS_FOR_MAX_UP}-е перо с ∞ даёт +${MAX_STAMINA_STEP}% к запасу сил до конца попытки.` },
         { id:'shld', state:'shield', text:'Со щитом я отскакиваю от преград и не теряю сердца.' },
         { id:'badShield', text:'Красный щит отбивает даже знаки в небе. Лови их, когда щит лопнет!' },
-        { id:'dailySign', text:'На 3-й и 7-й дни — попытка. Если запас полон, получишь 100 монет!' },
+        { id:'dailySign', text:'На 3-й и 7-й дни — попытка. Если запас полон, получишь 50 монет!' },
         { id:'finishFlag', text:'После Блица поймай флажок. Промахнулся? Он появится снова.' },
         { id:'star', text:'Секретный кубик может дать бонус, а может и отнять сердце!' },
         { id:'food', state:'fat', text:'Еда вернёт 0,5 жизни. Три мигающие дуги? Я переем!' },
@@ -574,6 +574,10 @@
             window.__saySoon=false;
             return {id:'sett',target:'openSettingsBtn',shown:graphicsAdvice.shown,
                 text:gfxQuality==='high'?'Полёт тормозит? Попробуй среднюю графику в настройках.':'Полёт тормозит? Попробуй низкую графику в настройках.'};
+        }
+        if(!recent.includes('second-wind')&&!needsTutorial()){
+            const tip=secondWindHint();
+            if(tip){lastShown=true;window.__saySoon=false;return remember(tip)}
         }
         if(!route.pending&&!FlightAttempts.free()&&FlightAttempts.occupied().length&&!recent.includes('resume-held')){
             return remember({id:'resume-held',target:'menuAttempts',text:'Нажми «Попытки» и продолжи полёт на паузе. Новая попытка не нужна.'});

@@ -1,9 +1,13 @@
 // Шаги обучения. Индекс внутри таблицы на единицу меньше номера ступени.
 const PF_SK_MAX=10;
-const PF_SK_COST={
+// Цены до повышения нужны для возврата по старым профилям.
+const PF_SK_COST_V7={
     minor:{levels:[2,3,4,5,7,9,11,14,17,20],coins:[10,20,45,65,85,105,125,155,190,235]},
     major:{levels:[4,5,8,11,14,18,22,26,30,35],coins:[40,50,80,120,150,185,225,250,310,360]}
 };
+const PF_SK_COST=Object.fromEntries(Object.entries(PF_SK_COST_V7).map(([tier,list])=>[
+    tier,{...list,coins:list.coins.map((price,i)=>i<5?price:Math.round(price*1.25/5)*5)}
+]));
 const PF_SHORTER=[0,2,5,7,10,12,15,17,20,25,30];
 const PF_SK=[
     {k:'cold',tier:'minor',name:'Стойкость',icon:'fa-shield-heart',col:'#7DD3FC',short:'Время действия эффектов',topS:'порция',fx:r=>'время эффектов −'+PF_SHORTER[r]+'%'},
@@ -73,7 +77,7 @@ const Training=(()=>{
             steps+=rank;
             used+=n*(n+1)/2;
             const oldCost=total(early?legacy.early:legacy[item.tier],rank);
-            back+=Math.max(0,oldCost-total(PF_SK_COST[item.tier].coins,n));
+            back+=Math.max(0,oldCost-total(PF_SK_COST_V7[item.tier].coins,n));
         }
         // Уже купленное сокращение хмеля остаётся у игрока. При прокачке берём
         // лучший результат, не умножаем две скидки на один и тот же таймер.

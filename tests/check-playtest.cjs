@@ -84,12 +84,12 @@ module.exports = async function checkPlaytest() {
     route.journal[1] = record(1,true);
     route.journal[11] = record(11,true,true);
     route.journal[12] = {key:'day/12',reserved:Date.now()};
-    check(attemptDiscount()?.right===3 && attemptPrice()===350,'three correct, practice and duplicate excluded');
+    check(attemptDiscount()?.right===3 && attemptPrice()===300,'three correct, practice and duplicate excluded');
     old.start=10;
     old.ids.push(13);
     old.res.push(true);
     saveOld();
-    check(attemptPrice()===350,'unfinished legacy batch');
+    check(attemptPrice()===300,'unfinished legacy batch');
     route.journal[14] = record(14,true);
     check(attemptDiscount()?.right===4 && attemptPrice()===60,'3+1 discount');
     BuboStorage.removeItem('bubo_quiz_day10');
@@ -103,7 +103,7 @@ module.exports = async function checkPlaytest() {
     check(FlightAttempts.start() && collected.attempt.source === 'paid', 'start with paid attempt');
     FlightAttempts.loss();
     check(!attempts && !paidAttempts && zeroDay === todayKey(), 'paid attempt spent once');
-    check(attemptPrice() === 350, 'no second discount');
+    check(attemptPrice() === 300, 'no second discount');
     for(const {key} of INV_TYPES){
         invSetCount(key,2);
         invAdd(key);

@@ -20,6 +20,7 @@ const pfAwards=(()=>{
             if(data.last&&data.last<day&&data.last!==previousDay(day)){
                 // Сбрасываем серию и отметки недели, сохраняя запас.
                 delete data.thirdPrize;
+                delete data.thirdCoins;
                 delete data.newCalendarFrom;
                 data.days=0;
                 delete data.welcomePrize;
@@ -54,6 +55,7 @@ const pfAwards=(()=>{
     }
     const cycle=days=>days?(days-1)%7+1:0;
     // Ноль в недельном расписании означает запасную попытку.
+    const reserveCoins=50;
     const schedule=[5,10,0,15,20,25,0];
     const dailyCoins=days=>schedule[cycle(days)-1];
     const giftDay=days=>dailyCoins(days)===0;
@@ -99,9 +101,9 @@ const pfAwards=(()=>{
                 present='coins';
                 if(giftDay(r.days)){
                     if(addReserve(r))present='attempt';
-                    else coins+=100;
+                    else coins+=reserveCoins;
                     r.prizeLimit=present==='coins'&&r.reserve<reserveLimit();
-                    if(cycle(r.days)===3)r.thirdPrize=present;
+                    if(cycle(r.days)===3){r.thirdPrize=present;r.thirdCoins=coins;}
                 }
                 // Отдельно от испытаний. Состав запаса может измениться до конца дня.
                 r.lastPrize=present;
@@ -195,7 +197,7 @@ const pfAwards=(()=>{
             const attempt=giftDay(n)&&(done?paid==='attempt':!full);
             const former=done&&n>=3&&n<7&&(!r.newCalendarFrom||r.days-progress+n<r.newCalendarFrom);
             const prize=attempt?1:n===7&&oldWeek?25:former?n*5:
-                giftDay(n)?100:dailyCoins(n)+(legacy==='coins'?100:0);
+                giftDay(n)?(!done?reserveCoins:n===3?(r.thirdCoins??100):r.prizeCoins):dailyCoins(n)+(legacy==='coins'?100:0);
             const description=legacy==='attempt'?', ещё 1 запасная попытка':'';
             const current=n===(today?progress:progress+1);
             const state=(done?' received':'')+(current?' near':'');
@@ -214,12 +216,12 @@ const pfAwards=(()=>{
         let note;
         if(credited&&(progress===7||progress===3&&r.thirdPrize||r.days===2&&r.welcomePrize)&&r.lastPrize==='coins'){
             const reason=r.prizeLimit?'Лимит 99 попыток':'Запас был полон';
-            note=reason+'. За попытку — 100 монет.';
+            note=reason+'. За попытку — '+(r.days===2?100:r.prizeCoins)+' монет.';
         }else if(progress===7){
             note=oldWeek?'Следующий подарок начнёт новую неделю.':'Неделя пройдена! Попытка начислена.';
         }else{
             const n=progress+1;
-            const amount=giftDay(n)?100:dailyCoins(n);
+            const amount=giftDay(n)?reserveCoins:dailyCoins(n);
             note=(today?'Завтра — ':'Сегодня — ')+(giftDay(n)&&!full?'запасная попытка':amount+' монет');
         }
         return `<div class="goals-heading cal-title"><span><i class="fa-solid fa-gift"></i> Подарки за вход</span><b class="gift-stock">Запас попыток <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>${r.reserve}/${reserveLimit()}</b></div>
@@ -327,14 +329,14 @@ const pfAwards=(()=>{
             if(seen.day===d.day&&seen[tag])return null;
             const t=!upcoming&&r.days&&FLIGHT_GOAL>=70&&!BuboStorage.stopped?prepare(d,r):null;
             text=upcoming&&canReserve(r)?dayAction()+' и получи запасную попытку!':
-                upcoming?dayAction()+' и получи ещё 100 монет!':
+                upcoming?dayAction()+' и получи ещё '+reserveCoins+' монет!':
                 t?.bank?'Сегодня в «Полной копилке» до 100 монет! Загляни в испытания.':
                 t?.map>=0?'Сегодня задание на карте «'+CITIES[t.map].name+'». Загляни в испытания!':
                 FlightAttempts.free()===2&&attempts-paidAttempts-Number(r.reserve)===2?'Две попытки на сегодня готовы! Загляни в испытания.':
                 'На сегодня есть три испытания. Нажми на ракету!';
         }else if(upcoming){
             tag='gift';
-            text=canReserve(r)?'Зайди завтра и получи запасную попытку!':'Зайди завтра и получи 100 монет!';
+            text=canReserve(r)?'Зайди завтра и получи запасную попытку!':'Зайди завтра и получи '+reserveCoins+' монет!';
         }else{
             const left=goals(d,r).filter(g=>!g.paid);
             if(!left.length){tag='all';text='Три из трёх! Завтра приготовлю новые задания.'}

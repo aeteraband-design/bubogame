@@ -55,7 +55,7 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         const card=pfAwards.goals(pfTodayXp(),book())[2];
         eq(card.bank||null,bank?{earned:10+gift(n),found:n}:null,'Фактические суммы на карточке');
         assert(r.m41 && r.m42,'Нужны медали №41 и №42');
-        eq([r.days,r.last,r.attempts,r.reserve,r.price],[1,day,2,0,350],'Календарь и попытки');
+        eq([r.days,r.last,r.attempts,r.reserve,r.price],[1,day,2,0,300],'Календарь и попытки');
         eq(topicFlight().points.coins,n,'В итог полёта входят только подборы');
         eq(pfLoad(PG_KEY,{}).daily?.found,n,'Сохранение подбора');
         eq(pfLoad(PS_KEY,{}).coins,r.earned,'Сохранение статистики дохода');
@@ -79,7 +79,7 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         pfAwards.update('skySign');
         pfAwards.update('skySign');
         const r=stable();
-        eq([r.days,r.last,r.signs,r.reserve,r.attempts,r.price],[2,day,1,0,2,350],'Второй день без добавочной попытки');
+        eq([r.days,r.last,r.signs,r.reserve,r.attempts,r.price],[2,day,1,0,2,300],'Второй день без добавочной попытки');
         eq([r.paid,r.total,r.extra,r.coins],[[false,false,false],100,0,expected.coins+10],'Новые места, без повторного начисления');
         eq([r.m41,r.m42],[expected.m41,expected.m42],'Награды не переоткрыты');
         return r;
@@ -193,10 +193,10 @@ module.exports = async function checkDailyPayout({step='full', to=1001, expected
         } finally { closeShop(); }
         const r=stable();
         eq([r.coins,r.earned,r.attempts,r.paidAttempts,r.price,r.used,r.found,r.total],
-            [0,60,1,1,350,true,35,100],'Покупка не меняет статистику дохода и счётчик испытания');
+            [0,60,1,1,300,true,35,100],'Покупка не меняет статистику дохода и счётчик испытания');
         lose();
         const spent=stable();
-        eq([spent.attempts,spent.paidAttempts,spent.price,spent.used],[0,0,350,true],'Повторной скидки нет');
+        eq([spent.attempts,spent.paidAttempts,spent.price,spent.used],[0,0,300,true],'Повторной скидки нет');
         return spent;
     }
     assert(Number.isSafeInteger(to) && to>=pfTodayXp().found && to<=2000,'Неверный порог');

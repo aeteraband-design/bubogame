@@ -18,11 +18,11 @@ module.exports=function checkGoldAmounts(){
         const profile={...original,ownedLooks:rwWardrobe.map(it=>it.id)};
         pfSet(profile);
         Math.random=()=>.9;
-        check(rwPickPrize(true)==='coins200','Полная коллекция');
+        check(rwPickPrize(true)==='coins100','Полная коллекция');
         Math.random=roll;
         rwMode(true);
         check(RL_PATTERN.filter(k=>RL_PRIZES[k].coins).length===4,'Лента');
-        for(const [key,n] of Object.entries({coins100:100,coins200:200,coins350:350,coins700:700,coins:300,coins500:500,coins1000:1000,[rwWardrobe[0].id]:200})){
+        for(const [key,n] of Object.entries({coins100:100,coins200:200,coins350:350,coins700:700,coins:300,coins500:500,coins1000:1000,[rwWardrobe[0].id]:100})){
             const was=coinsGet(),length=route.history.length;
             route.draw={key,at:Date.now(),gold:true};
             rw.prize=key;
@@ -31,7 +31,7 @@ module.exports=function checkGoldAmounts(){
             check(rwEl('rwResCard').textContent.replace(/\s/g,"").includes(String(n)),'Карточка '+key);
             claimRoulettePrize();claimRoulettePrize();
             check(!route.draw&&coinsGet()===was+n&&route.history.length===length+1,'Выплата '+key);
-            check(route.history[0].key===(duplicate?'coins200':key),'История '+key);
+            check(route.history[0].key===(duplicate?'coins100':key),'История '+key);
         }
         return counts;
     }finally{Math.random=roll;pfSet(original);route.history=history}

@@ -43,7 +43,7 @@ module.exports = async function checkAttempts() {
     check(!seats.start(collected) && seats.held(collected), 'Перезапуск без свободной не стирает полёт');
     FlightRing.state();
     FlightWorld.capture(true);
-    await buy(350);
+    await buy(300);
     balance(3, 1, 1, 0);
     check(StorageManager.loadLocal() && collected.rest, 'Загрузка двух пауз после покупки');
     check(collected.attempt.source === 'day', 'Новая покупка не заменяет занятую дневную попытку');
@@ -78,11 +78,11 @@ module.exports = async function checkAttempts() {
         seats.loss();
     }
     balance(0, 0, 0, 0);
-    check(StorageManager.loadLocal() && attemptPrice() === 350, 'Остались вчерашние полёты');
+    check(StorageManager.loadLocal() && attemptPrice() === 300, 'Остались вчерашние полёты');
     start('all', 'day');
     check(lives === 2, 'Сохранились жизни первой темы');
     seats.loss();
-    check(attemptPrice() === 350, 'Вторая тема всё ещё на паузе');
+    check(attemptPrice() === 300, 'Вторая тема всё ещё на паузе');
     start('geo', 'day');
     seats.loss();
     balance(0, 0, 0, 0);
@@ -104,7 +104,7 @@ module.exports = async function checkAttempts() {
         const info = document.querySelector('.shop-info-modal.attempt-info[open]');
         check(info && attemptPrice() === 60, 'Справка со скидкой перед полуночью');
         nextDay();
-        check(!info.open && attemptPrice() === 350 && !shopStock().attemptUsed, 'Старая цена убрана без покупки');
+        check(!info.open && attemptPrice() === 300 && !shopStock().attemptUsed, 'Старая цена убрана без покупки');
     } finally { closeShop(); }
 
     start('geo', 'day'); start('all', 'day');

@@ -201,7 +201,7 @@ function rwAvailablePrize(key) {
 // Ранее выбранный бонус ждёт места. Повторный вход в рулетку не расходует вращение.
 function rwAwardState(key){
     const p=RL_PRIZES[key];
-    if(p.look&&pfGet()?.ownedLooks?.includes(key))return 'coins200';
+    if(p.look&&pfGet()?.ownedLooks?.includes(key))return 'coins100';
     if(key==='seeker'&&!rwNeedsCrystals())return 'turn';
     if(!p.inv&&Object.hasOwn(NORMAL_WEIGHTS,key)&&!rwAvailablePrize(key))return 'wait';
     return 'give';
@@ -218,7 +218,7 @@ function rwPickPrize(gold=rw.gold) {
         if(key==='wardrobe'){
             const profile=pfGet();
             const missing=rwWardrobe.filter(it=>!ownsLook(profile,it));
-            return missing.length?missing[Math.floor(Math.random()*missing.length)].id:'coins200';
+            return missing.length?missing[Math.floor(Math.random()*missing.length)].id:'coins100';
         }
         return gold && rwPhysical(key) && !goldRemaining(key)?'coins200':key;
     }
@@ -651,7 +651,7 @@ function rwPresent(record, archived=false) {
     const mode=archived?(record.waiting?'wait':'history'):rwAwardState(key);
     const notes = special ? 'Карточка хранится на этом устройстве. Выдача приза пока недоступна.' :
         mode==='wait'?'Сейчас нет места. Когда оно освободится, зайди в рулетку и забери приз без нового вращения.':
-        mode==='coins200'?'Такая вещь уже есть. Получишь за неё 200 монет.':
+        mode==='coins100'?'Такая вещь уже есть. Получишь за неё 100 монет.':
         mode==='turn'?'Все фигурки собраны. Вместо искателя получишь ещё одно вращение.':
         archived ? 'Бонус начислен в момент получения.' :
         held?'Все три заряда на месте. Выигранный заряд добавится, когда потратишь один.':description[key] || p.desc;
@@ -762,9 +762,9 @@ function claimRoulettePrize() {
     try{
         BuboStorage.transaction(()=>{
             if(mode==='give')rwGrant(key,p);
-            if(mode==='coins200')coinsAdd(RL_PRIZES[mode].coins);
+            if(mode==='coins100')coinsAdd(RL_PRIZES[mode].coins);
             if(mode==='turn')rouletteSpins++;
-            const record=mode==='coins200'?{...route.draw,key:mode}:route.draw;
+            const record=mode==='coins100'?{...route.draw,key:mode}:route.draw;
             if(mode!=='wait')BuboStorage.setItem('bubo_last_prize',record.key+':'+Date.now());
             route.history.unshift(mode==='wait'?{...record,waiting:true}:record);
             if(route.draw.overflow&&unseen)delete collected.quiz.unseen;

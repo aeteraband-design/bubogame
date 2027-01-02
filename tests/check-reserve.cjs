@@ -37,7 +37,7 @@ module.exports = function checkReserve() {
         pfOnFlightQuestion(1);
     pfAwards.update('skySign');
         pfAwards.update();
-        check(coinsGet() - before === (expected ? 0 : 100), 'Замена при полном резерве или лимите 99');
+        check(coinsGet() - before === (expected ? 0 : 50), 'Замена при полном резерве или лимите 99');
         balance(total + expected, total + expected, Number(reserve) + expected);
     }
     preset(false);

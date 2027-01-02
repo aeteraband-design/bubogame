@@ -27,7 +27,7 @@ function shopOnFlightStart() {
 
 // товары. can() — можно ли купить сейчас (false → кнопка «нельзя» с пояснением why)
 const SHOP_ITEMS = [
-    { key: 'a1', name: '+1 попытка', desc: 'Не сгорит в полночь', icon: 'fa-rotate-right', col: '#FE7600', price: 350,
+    { key: 'a1', name: '+1 попытка', desc: 'Не сгорит в полночь', icon: 'fa-rotate-right', col: '#FE7600', price: 300,
       can() { return attempts >= 99 ? 'Максимум' : ''; },
       buy() { if(attempts<99){attempts++;paidAttempts++} zeroDay = failedTopic = ''; } },
     { key: 'life', name: '+1 жизнь', desc: 'Ещё одно сердце', icon: 'fa-heart-circle-plus', col: '#EC4899', price: 80,
@@ -52,7 +52,7 @@ const SHOP_ITEMS = [
     // эффекты в запас (до 3 каждого): в полёте — кнопкой сбоку, когда нужно
     { key: 'shield', name: 'Щит', desc: 'В запас — включишь в полёте', icon: 'fa-shield-halved', col: '#4ADE80', price: 120, inv: true,
       can() { return invCount('shield') >= INV_MAX ? 'Запас полон' : ''; } },
-    { key: 'speed', name: 'Ускорение', desc: 'В запас — включишь в полёте', icon: 'fa-bolt', col: '#FACC15', price: 75, inv: true,
+    { key: 'speed', name: 'Ускорение', desc: 'В запас — включишь в полёте', icon: 'fa-bolt', col: '#FACC15', price: 50, inv: true,
       can() { return invCount('speed') >= INV_MAX ? 'Запас полон' : ''; } },
     { key: 'slow', name: 'Замедление', desc: 'В запас — включишь в полёте', icon: 'fa-hourglass-half', col: '#38BDF8', price: 75, inv: true,
       can() { return invCount('slow') >= INV_MAX ? 'Запас полон' : ''; } },
@@ -118,6 +118,16 @@ function attemptDiscount(stock=shopStock()) {
 }
 function attemptPrice(stock=shopStock()){
     return attemptDiscount(stock)?.earned?FIRST_ATTEMPT_PRICE:attemptItem().price;
+}
+function secondWindHint(){
+    if(route.pending||tutorialSession||lives<=0||lives>2||shopReserved('breath'))return null;
+    const item=SHOP_ITEMS.find(it=>it.key==='breath');
+    if(item.can())return null;
+    const stock=shopStock(), price=shopPrice(item,stock);
+    if(price&&(!shopLeft(item.key,stock)||coinsGet()<price))return null;
+    return {id:'second-wind',target:'openShopBtn',text:price?
+        'В лавке «Второе дыхание» восстановит все сердца за '+price+' монет.':
+        'В лавке есть «Второе дыхание» из запаса. Восстанови все сердца бесплатно!'};
 }
 function attemptGuide(stock) {
     if(route.pending||document.documentElement.classList.contains('needs-tutorial'))return null;

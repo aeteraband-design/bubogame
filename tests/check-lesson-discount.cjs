@@ -61,8 +61,8 @@ module.exports=async function checkLessonDiscount(page){
     await page.waitForFunction(()=>shopStock().attemptUsed);
     await reload();
     const bought=await read();
-    assert.deepEqual(bought,{...after,balance:35,price:350,attempts:1,used:true});
+    assert.deepEqual(bought,{...after,balance:35,price:300,attempts:1,used:true});
     await page.evaluate(()=>{FlightAttempts.start();FlightAttempts.loss()});
-    assert.equal((await read()).price,350);
+    assert.equal((await read()).price,300);
     return {before,after,bought};
 };

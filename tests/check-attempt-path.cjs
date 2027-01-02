@@ -42,7 +42,7 @@ module.exports = async function checkAttemptPath(page) {
             handleRunFailure('Закончились силы',{delay:10});
         });
         await page.waitForSelector('#gameOverModal:not(.hidden)');
-        await point('потеря '+i,{coins:10,xp:i*20,signs:i*10,days:1,attempts:2-i,free:2-i,price:i===1?350:60});
+        await point('потеря '+i,{coins:10,xp:i*20,signs:i*10,days:1,attempts:2-i,free:2-i,price:i===1?300:60});
         await page.tap('#gameOverHomeBtn:visible,#gameOverOkBtn:visible,#earnAttemptBtn[data-action=home]:visible');
         await page.waitForSelector('#openDailyBtn:visible');
     }
@@ -67,7 +67,7 @@ module.exports = async function checkAttemptPath(page) {
     await page.tap(buy+'.sure');
     await page.waitForFunction(()=>shopStock().attemptUsed);
     await reload();
-    await point('покупка',{coins:0,attempts:1,free:1,paid:1,price:350,used:true});
+    await point('покупка',{coins:0,attempts:1,free:1,paid:1,price:300,used:true});
     await page.evaluate(()=>{
         if(!FlightAttempts.start()||collected.attempt.source!=='paid')throw Error('Источник');
         FlightRing.state();

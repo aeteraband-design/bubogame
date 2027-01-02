@@ -19,6 +19,9 @@ module.exports = function checkSkillDetails() {
         BuboStorage.setItem(COINS_KEY,String(coins));
         pfShowTab('skills');
     };
+    const amounts={minor:[10,20,45,65,85,130,155,195,240,295],major:[40,50,80,120,150,230,280,315,390,450]};
+    for(const skill of PF_SK)amounts[skill.tier].forEach((amount,i)=>
+        check(pfSkCost(skill,i).coins===amount,'Цена '+skill.k+' '+(i+1)));
     let cases = 0;
     for (const s of PF_SK) {
         for (let r=0; r<=PF_SK_MAX; r++) {
