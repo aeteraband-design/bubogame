@@ -296,15 +296,17 @@ const routeFauna = (() => {
         updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
         spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,color,'fa-heart-crack',null,'Камень');
     }
-    function moveToss(dt) {
+    function moveToss(dt,transit) {
         const b=toss;
         if(!b)return;
-        if(route.current!==4 || (!b.l.grumpy && shazamBusy())){toss=null;return;}
-        const covered=b.l.grumpy&&stoneProtected();
+        if(route.current!==4 || (!transit && !b.l.grumpy && shazamBusy())){toss=null;return;}
+        const covered=!transit&&b.l.grumpy&&stoneProtected();
         b.age+=dt;
         const u=b.age/b.frames;
         const flight=b.l.grumpy && u<1 ? u+.55*u*(1-u)**2 : u;
         b.x=b.x0+flight*b.dx;b.y=b.y0+b.dy*u+(b.l.grumpy?158:94)*u*(u-1);
+        const gone=u>1.85 || b.x< -20 || b.y>height+24;
+        if(transit){if(gone)toss=null;return}
         const distance=Math.hypot(b.x-owl.x,b.y-owl.y);
         const scale=owlBodyScale(),sx=b.x-owl.x-OWL_CX*scale,sy=b.y-owl.y-OWL_CY*scale;
         if(b.l.grumpy && shieldTime>0 && Math.hypot(sx,sy)<=owlShieldRadius()*scale+10*b.size){
@@ -320,7 +322,7 @@ const routeFauna = (() => {
             toss=null; // Снимок при получении награды уже не должен содержать летящий банан.
             if(b.l.grumpy)stoneHit();
             else catchMeal('pizza',b.x,b.y);
-        }else if(u>1.85 || b.x< -20 || b.y>height+24){if(b.l.grumpy&&!covered)FlightRing.add('dodge',1.5,b);b.l.miss=1;toss=null;}
+        }else if(gone){if(b.l.grumpy&&!covered)FlightRing.add('dodge',1.5,b);b.l.miss=1;toss=null;}
     }
     // У сидящей птицы трель синхронизирована с раскрытием клюва.
     const songs=[
@@ -356,17 +358,28 @@ const routeFauna = (() => {
             }
         }
     }
-    function tick(speed,squeeze,dt) {
+    function relax(l,dt){
+        if(l.shock)l.shock=Math.max(0,l.shock-dt/48);
+        if(l.snapped)l.snapped=Math.max(0,l.snapped-dt/23);
+        if(l.follow)l.follow=Math.max(0,l.follow-dt/24);
+        if(l.miss)l.miss=Math.max(0,l.miss-dt/29);
+        if(l.success)l.success=Math.max(0,l.success-dt/39);
+    }
+    function tick(speed,squeeze,dt,transit=false) {
         if(tutorialSession || !gameActive || dt<=0)return;
         if(flash && (flash.left-=dt)<=0)flash=null;
         if(route.current<3)return;
-        if(route.current===3){routeGates.advanceBirds();forestLife.tick(squeeze,dt)}
-        moveToss(dt);
+        if(route.current===3){routeGates.advanceBirds(transit);forestLife.tick(squeeze,dt,transit)}
+        moveToss(dt,transit);
         for(const p of pipes){
             const l=p.life;
             if(!l || p.lifeCity!==route.current)continue;
             const c=p.x+p.width/2,d=c-owl.x;
             if(l.hive || l.squirrel)continue;
+            if(transit){
+                relax(l,dt);
+                continue;
+            }
             if(l.birds)birds(p,l,d,squeeze,dt);
             // Во время торможения сохраняем актуальную точку головы вплоть до остановки.
             if(l.monkey&&(!l.warnChecked||approachingHint?.source===l)){
@@ -381,11 +394,7 @@ const routeFauna = (() => {
             }
             if(!l.action)continue;
             if(l.spider && !l.done)warnHazard('web',l,c,p.top+p.gap/2);
-            if(l.shock)l.shock=Math.max(0,l.shock-dt/48);
-            if(l.snapped)l.snapped=Math.max(0,l.snapped-dt/23);
-            if(l.follow)l.follow=Math.max(0,l.follow-dt/24);
-            if(l.miss)l.miss=Math.max(0,l.miss-dt/29);
-            if(l.success)l.success=Math.max(0,l.success-dt/39);
+            relax(l,dt);
             if(trap?.life===l){
                 const top=p.top+squeeze, bottom=p.top+p.gap-squeeze;
                 // После потери сердца не даём сове проскользнуть в древесину

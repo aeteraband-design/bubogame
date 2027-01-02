@@ -136,7 +136,7 @@
 #topicViewport{touch-action:pan-y}
 #startScreen .topic-peek{position:absolute;top:0;left:100%;width:calc(100% - var(--page-gap));pointer-events:none}
 #startScreen .topic-peek.previous{left:-100%}
-#startScreen #topicDots{position:relative}
+#startScreen #topicDots{position:relative;--step:24px}
 
 @media(prefers-reduced-motion:reduce){
  #topicDots::before,#topicDots::after{content:'';width:5px;height:5px;border-right:1.5px solid var(--map-ink);border-top:1.5px solid var(--map-ink);margin-inline:2px;opacity:.72;transform:rotate(45deg)}

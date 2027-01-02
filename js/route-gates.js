@@ -1456,10 +1456,10 @@ function birdContact(x,y,large,palette,onDamage){
  updateLivesHUD();StorageManager.save()
  return true
 }
-function advanceBirds(){
+function advanceBirds(transit=false){
  for(let j=flying.length-1;j>=0;j--){
    const b=flying[j],{x,y}=birdPath(b)
-   if(birdContact(x,y-12*b.size,false,plumage[b.tint])){
+   if(!transit && birdContact(x,y-12*b.size,false,plumage[b.tint])){
      flying.splice(j,1)
      if(!gameActive)return
      continue

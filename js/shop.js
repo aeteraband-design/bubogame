@@ -269,6 +269,7 @@ function renderAttemptExit() {
 #shWin .sh-info{position:absolute;right:0;top:0;width:26px;height:26px;display:grid;place-items:center;z-index:2;color:color-mix(in srgb,var(--c,#bf99ff) 55%,white);font-size:13px;cursor:pointer;border-radius:50%}
 #shWin .sh-info:active{transform:scale(.92)}
 #shWin .sh-buy.no{overflow-wrap:anywhere}
+#shWin button.sh-buy.no[data-shortfall]{cursor:pointer}
 #shWin .fit-entry{position:relative;display:grid;min-width:0}
 
 .shop-info-modal{box-sizing:border-box;margin:auto;width:min(330px,92vw);max-height:92dvh;overflow:hidden;padding:0 18px 16px;border:1px solid #ae82f87a;border-radius:24px;color:white;text-align:center;background:radial-gradient(ellipse 85% 140px at 50% 0,color-mix(in srgb,var(--tone) 23%,#190731),#190731);font-family:Onest,sans-serif}
@@ -297,7 +298,7 @@ function renderAttemptExit() {
  .shop-info-modal.attempt-info p,.shop-info-modal .sh-attempt-note{font-size:13px;line-height:1.4}
 }
 #shWin #shGrid.help .attempt-deal{grid-column:1/-1}
-#shScroll{position:relative;display:flex;flex-direction:column;gap:12px;padding:18px 16px 12px;margin-bottom:-12px}
+#shScroll{position:relative;display:flex;flex-direction:column;gap:12px;padding:18px 16px 12px}
 #shWin .sh-summary{display:grid;align-content:center;min-height:36px;gap:5px;text-wrap-style:auto}
 #shWin .sh-nm{font:850 13px/1.2 Onest,sans-serif}
 #shWin .sh-ds{font:550 11.5px/1.25 Onest,sans-serif;color:rgba(221,214,254,.8)}
@@ -419,9 +420,9 @@ const SHOP_GROUPS = [
     { name: 'Облик', color: '#c084fc', icon: 'fa-shirt', fitting: true, keys: [] }
 ];
 let supplyClock;
-let shRoot = null, shSure = null, shSureT = 0, shGroup = 0;
+let shRoot = null, shSure = null, shSureT = 0, shGroup = 0, syncShopFade;
 const SHOP_INFO = {
-    a1:'Сначала используются дневные попытки, затем запасные и купленные. Запасные и купленные не сгорают в полночь.',
+    a1:'Купленная попытка не сгорит в полночь.',
     life:'Добавляет одно сердце, пока есть пустые. Между попытками добавляет сердце к стартовому запасу.',
     hearts:'Заполняет все шесть сердец и повышает максимум до шести на эту попытку.',
     wings:'На полёт и взмахи уходит на 20% меньше сил до конца попытки. Разовые штрафы за препятствия остаются прежними.',
@@ -435,53 +436,65 @@ const SHOP_INFO = {
 function shopInfoButton(it) {
     return `<button type="button" class="sh-info" data-info="${it.key||it.id}" aria-label="Подробнее о товаре «${it.name}»"><i class="fa-solid fa-circle-info"></i></button>`;
 }
+function shopShortfall(missing){
+    return 'Не хватает '+missing+' '+ruPlural(missing,['монеты','монет','монет']);
+}
 function showShopInfo(key) {
     const it=SHOP_ITEMS.find(item=>item.key===key);
     if (!it) return;
-    if (shSure) {clearTimeout(shSureT);shSure=null;shopRender();}
+    if (shSure) {clearTimeout(shSureT);shSure=null;shopRefreshItems();}
     const d=document.createElement('dialog');
     d.className='shop-info-modal';
     d.setAttribute('aria-labelledby','shopInfoTitle');
     d.style.setProperty('--tone',it.col||it.colors?.[0]||'#cca6ff');
-    const note=SHOP_INFO[key]+(it.inv?' Попадает в запас. Включи кнопкой сбоку во время полёта.':'');
+    const note=SHOP_INFO[key]+(it.inv?' В полёте нажми на значок сбоку, чтобы включить эффект.':'');
     d.innerHTML=`<div class="sh-info-body">${windowEmblem(it.icon)}<h2 id="shopInfoTitle"></h2><p></p></div><button class="btn-bubo" type="button"><span>ПОНЯТНО</span></button>`;
     d.querySelector('h2').textContent=shopText(it.name);
     const stock = shopStock();
     let extra = '', offer = '';
     extra = ` В лавке осталось ${shopLeft(key,stock)}. Новый завоз в 00:00.`;
-    if (it.inv) extra += ` В запасе ${invCount(key)}.`;
+    if (it.inv) extra = ' Новый завоз в 00:00.';
     if (beginnerShop() && key==='life') extra += ' До конца 3-го уровня первое сердце каждый день стоит 30 монет.';
     if (key==='a1' && !stock.attemptUsed) {
         const deal=attemptDiscount(stock);
         if(deal?.earned){
-            offer=deal.early?'За первые две попытки тебе выпало меньше четырёх вопросов.':'У тебя уже есть четыре верных ответа за день.';
-            offer+=' До полуночи можно купить одну попытку за '+attemptCostText(FIRST_ATTEMPT_PRICE)+'. Скидка разовая.';
+            offer='Разовая скидка до полуночи.';
         }else if(beginnerShop()&&shopLeft(key,stock)&&!pfTodayXp().wins){
-            offer='До конца 3-го уровня есть разовая скидка. Если за день нет побед и попытки кончились, 4 верных ответа за день снижают цену до '+attemptCostText(FIRST_ATTEMPT_PRICE)+'.';
-            if(attemptRules.early)offer+=' Скидка действует и тогда, когда за две первые попытки выпало меньше 4 вопросов.';
+            offer='Верные ответы могут открыть разовую скидку на попытку.';
         }
     }
     const description=d.querySelector('p');
+    const price=shopPrice(it,stock),balance=coinsGet(),left=shopLeft(key,stock),missing=price-balance;
+    const coin='<i class="fa-solid fa-coins" aria-hidden="true"></i>';
+    const statusLine=text=>{
+        const status=document.createElement('div');
+        status.className='sh-attempt-note';
+        status.textContent=formatItemDescription(text);
+        description.before(status);
+    };
     if(key==='a1'){
         d.classList.add('attempt-info');
-        const price=shopPrice(it,stock),balance=coinsGet(),left=shopLeft(key,stock),missing=price-balance;
         const reason=shopReserved(key)?'Попытка уже ждёт в рулетке':!left?'Сегодня всё раскупили':it.can()?'Достигнут лимит попыток':
-            missing>0?'Не хватает '+missing+' '+ruPlural(missing,['монеты','монет','монет']):'';
-        if(!left)extra=' Новый завоз в 00:00.';
+            missing>0?shopShortfall(missing):'';
+        extra=left?'':' Новый завоз в 00:00.';
         const free=FlightAttempts.free();
         const facts=document.createElement('div');
         facts.className='sh-attempt-facts';
-        const coin='<i class="fa-solid fa-coins" aria-hidden="true"></i>';
         facts.innerHTML='<span>Цена<b aria-label="'+attemptCostText(price)+'">'+coin+price+'</b></span>'+
             '<span>На счету<b aria-label="'+attemptCostText(balance)+'">'+(balance<100000?coin:'')+pfFmt(balance)+'</b></span>'+
             '<span>Попытки<b>'+free+(reason?'':' → '+(free+1))+'</b></span>';
         description.before(facts);
-        if(reason){
-            const status=document.createElement('div');
-            status.className='sh-attempt-note';
-            status.textContent=formatItemDescription(reason);
-            description.before(status);
+        if(reason)statusLine(reason);
+    }else{
+        if(it.inv){
+            const facts=document.createElement('div');
+            facts.className='sh-attempt-facts';
+            facts.innerHTML='<span>Цена<b aria-label="'+attemptCostText(price)+'">'+coin+price+'</b></span>'+
+                '<span>В лавке<b>'+left+' из '+SHOP_LIMITS[key]+'</b></span>'+
+                '<span>Твой запас<b>'+invCount(key)+' из '+INV_MAX+'</b></span>';
+            description.before(facts);
         }
+        if(missing>0&&left&&!shopReserved(key)&&!it.can?.())statusLine(shopShortfall(missing));
     }
     description.textContent=formatItemDescription(note+extra);
     if (offer) {
@@ -509,7 +522,7 @@ function shopBuild() {
     shRoot = document.createElement('div'); shRoot.id = 'shopModal'; shRoot.className = 'hidden';
     const tw = [[-50, -18, 8, 0], [52, 10, 7, .9], [36, -40, 6, 1.7]].map(([x, y, s, d]) => `<i class="sh-tw" style="left:calc(${50 + x * 100 / 106}% - ${s / 2}px);top:calc(${50 + y * 100 / 106}% - ${s / 2}px);--s:${s}px;--d:${d}s">✦</i>`).join('');
     shRoot.innerHTML = `<div id="shWin">
-        <div id="shScroll">
+        <div id="shViewport"><div id="shScroll">
         ${coinBadge("shCoins")}
         <button type="button" class="sh-x" data-sh="close" aria-label="Закрыть"><i class="fa-solid fa-xmark"></i></button>
         <div class="sh-top">
@@ -517,27 +530,37 @@ function shopBuild() {
         <div class="sh-title"><div class="sh-heading"><b>ЛАВКА</b></div><span>Помощь в полёте и образы для совы</span></div>
         <div class="ru-nav"><div id="shTabs" class="sh-tabs ru-tabs" role="group" aria-label="Разделы лавки">${SHOP_GROUPS.map((group,i) => `<button type="button" class="ru-tab" style="--c:${group.color}" data-group="${i}" aria-controls="shGrid"><i class="fa-solid ${group.icon}"></i>${group.name}</button>`).join('')}</div></div>
         <div class="sh-grid" id="shGrid"></div>
-        </div>
+        </div></div>
         <div class="sh-earn" id="shEarn"><i class="fa-solid fa-circle-question"></i><span>Собирай <b>монеты</b> в&nbsp;небе и&nbsp;отвечай на&nbsp;вопросы, чтобы накопить на&nbsp;товары.</span><button type="button" class="sh-ex" data-sh="hideearn" aria-label="Скрыть"><i class="fa-solid fa-xmark"></i></button></div>
         <div class="sh-foot">
         <button type="button" class="sh-back" data-sh="close"><i class="fa-solid fa-house"></i>В ГЛАВНОЕ МЕНЮ</button></div>
     </div>`;
     host.appendChild(shRoot);
+    shRoot.addEventListener('animationend',e=>{
+        if(e.animationName==='shBought')e.target.classList.remove('bought');
+    });
     const balance = shRoot.querySelector('#shCoins');
     balance.addEventListener('animationend', e => {
         if (e.animationName === 'shPaid') balance.classList.remove('bump');
     });
     const scroll=shRoot.querySelector('#shScroll');
-    const syncFade=()=>{
-        const remain=scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight;
-        scroll.style.setProperty('--shop-top',Math.max(0,Math.min(10,scroll.scrollTop))+'px');
-        scroll.style.setProperty('--shop-fade',Math.max(0,Math.min(24,remain))+'px');
+    const viewport=scroll.parentElement;
+    let lastTop=-1,lastBottom=-1;
+    syncShopFade=()=>{
+        const y=scroll.scrollTop;
+        const top=Math.max(0,Math.min(10,y));
+        const bottom=Math.max(0,Math.min(24,scroll.scrollHeight-scroll.clientHeight-y));
+        if(top===lastTop&&bottom===lastBottom)return;
+        if(top!==lastTop)viewport.style.setProperty('--shop-top',top+'px');
+        if(bottom!==lastBottom)viewport.style.setProperty('--shop-fade',bottom+'px');
+        viewport.toggleAttribute('data-fade',top+bottom>0);
+        lastTop=top;lastBottom=bottom;
     };
-    scroll.addEventListener('scroll',syncFade,{passive:true});
+    scroll.addEventListener('scroll',syncShopFade,{passive:true});
     const tabs=scroll.querySelector('.ru-nav'),grid=scroll.querySelector('#shGrid');
     const layout=new ResizeObserver(()=>{
         if(!shRoot.classList.contains('fitting'))fitTabScroll(scroll,tabs,grid);
-        syncFade();syncPinnedTabs(scroll);
+        syncShopFade();syncPinnedTabs(scroll);
     });
     for(const node of [scroll,...scroll.children]) layout.observe(node);
     ['click', 'pointerdown', 'touchstart'].forEach((ev) => shRoot.addEventListener(ev, (e) => e.stopPropagation()));
@@ -556,6 +579,8 @@ function shopBuild() {
             if(changed) shopScrollHome();
             return;
         }
+        const short=e.target.closest('[data-shortfall]');
+        if(short){showShopInfo(short.dataset.shortfall);return}
         const choice = e.target.closest('[data-fit]');
         if (choice && SHOP_GROUPS[shGroup].fitting) { fitAction(choice.dataset.fit); return; }
         const b = e.target.closest('[data-sh]'); if (!b) return;
@@ -663,34 +688,42 @@ function shopUpdateItems(g, group, stock, c, partial) {
         const sale = key==='life' && price<it.price;
         const badge = sale ? `<strong class="sh-sale">−${Math.round(100*(1-price/it.price))}%</strong><s>${it.price}</s>` : '';
         const cost = `<i class="fa-solid fa-coins sh-cg"></i><span class="sh-price">${price}</span>${badge}`;
+        const shortfall=label=>`<button type="button" class="sh-buy no" data-shortfall="${key}" aria-label="${it.name}. Узнать, сколько монет не хватает">${label}</button>`;
         let btn;
         if (why === 'own') btn = `<div class="sh-buy own"><i class="fa-solid fa-check"></i>Ждёт полёта</div>`;
         else if (why) btn = `<div class="sh-buy no${it.help && why==='Активно'?' active-help':''}">${why}</div>`;
-        else if (c < price) btn = `<div class="sh-buy no">${cost}</div>`;
+        else if (c < price) btn = shortfall(cost);
         else if (shSure === it.key) btn = `<button type="button" class="sh-buy sure" data-sh="${it.key}"><span class="sh-confirm">КУПИТЬ?</span>${key==='a1'?cost:''}</button>`;
         else btn = `<button type="button" class="sh-buy" data-sh="${it.key}">${cost}</button>`;
         if (key==='breath' && !price && !why)
             btn='<button class="sh-buy" data-sh="breath">'+(shSure===key?'ПРИМЕНИТЬ?':'ИЗ ЗАПАСА')+'</button>';
         if (key==='a1' && price < it.price && !why) {
-            const action = c < price ? `<div class="sh-buy no">Не хватает ${price - c} мон.</div>`
+            const action = c < price ? shortfall(`Не хватает ${price - c} мон.`)
                 : `<button type="button" class="sh-buy${shSure === key ? ' sure' : ''}" data-sh="a1"><span>${shSure === key ? 'ПОДТВЕРДИТЬ ПОКУПКУ?' : 'КУПИТЬ ПОПЫТКУ'}</span></button>`;
-            return attemptDeal(price, action);
+            return {html:attemptDeal(price, action)};
         }
         const desc = key === 'life' && lives <= 0 ? 'К началу новой попытки' : it.desc;
         const supply = left ? shopRemaining(key,left) : 'Завоз в полночь';
         const ds = (it.inv ? '' : `<span>${shopText(desc)}</span>`) + `<b>${supply}</b>`;
-        return `<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}">${shopInfoButton(it)}<div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${shopText(it.name)}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
+        const html=`<div class="sh-it" data-it="${it.key}" data-price="${price}" style="--c:${it.col}">${shopInfoButton(it)}<div class="sh-ic"><i class="fa-solid ${it.icon}"></i></div><div class="sh-summary"><div class="sh-nm">${shopText(it.name)}</div><div class="sh-ds">${ds}</div></div>${btn}</div>`;
+        return {html,price,btn,ds,key};
     });
     if (!partial || g.children.length !== cards.length) {
-        g.innerHTML = cards.join('');
-        cards.forEach((html, i) => shopMarkup.set(g.children[i], html));
+        g.innerHTML = cards.map(card=>card.html).join('');
+        cards.forEach((card, i) => shopMarkup.set(g.children[i], card));
         return;
     }
-    cards.forEach((html, i) => {
-        const node = g.children[i];
-        if (shopMarkup.get(node) === html) return;
-        node.outerHTML = html;
-        shopMarkup.set(g.children[i], html);
+    cards.forEach((card,i)=>{
+        const node=g.children[i],prev=shopMarkup.get(node);
+        if(prev?.html===card.html)return;
+        // При подтверждении и изменении доступности сохраняем плитку, её иконку и эффекты.
+        // Скидка на попытку имеет другую структуру и заменяется целиком.
+        if(card.key&&prev?.key===card.key&&!node.querySelector('.sh-toast')){
+            if(prev.price!==card.price)node.dataset.price=card.price;
+            if(prev.ds!==card.ds)node.querySelector('.sh-ds').innerHTML=card.ds;
+            if(prev.btn!==card.btn)node.querySelector('.sh-buy').outerHTML=card.btn;
+        }else node.outerHTML=card.html;
+        shopMarkup.set(g.children[i],card);
     });
 }
 // первое нажатие — «Купить?», второе (в течение 3 с) — покупка
@@ -737,7 +770,7 @@ function shopTap(key, button) {
     }
     if (it.inv) invRender();
     shopSyncBtn();
-    try { updateHUDAll(); } catch (e) {}
+    // Скрытое меню обновляется в closeShop. В лавке меняем только видимые счётчики.
     try { AudioFX.playAttemptBonus(); Haptics.powerup(); } catch (e) {}
     shopRefreshItems();
     const tile = document.querySelector(`#shGrid [data-it="${key}"]`); if (tile) tile.classList.add('bought');
@@ -765,6 +798,8 @@ function shopTap(key, button) {
 function shopScrollHome(){
     const scroll=shRoot.querySelector('#shScroll');
     scroll.scrollTop=0;
+    // В коротком разделе scroll может не прийти, если WebKit уже сбросил позицию.
+    syncShopFade();
     syncPinnedTabs(scroll);
 }
 function openShop(e, group = 0) {

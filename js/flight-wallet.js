@@ -71,33 +71,60 @@ window.FlightWallet=(()=>{
                 {filter:'brightness(1.34) drop-shadow(0 0 4px #ffbd51)',transform:still?'none':last?'scale(1.08)':'scale(1.045)',offset:.3},
                 {filter:'none'}],{duration:last?420:170});
             state.animations.push(glow);
+            if(!still){
+                const ring=document.createElement('span');
+                ring.className='deposit-impact';
+                anchor.append(ring);state.nodes.push(ring);
+                const flash=ring.animate([
+                    {opacity:0,transform:'scale(.55)'},
+                    {opacity:1,transform:'scale(1)',offset:.18},
+                    {opacity:0,transform:'scale('+(last?2:1.55)+')'}
+                ],{duration:last?370:215,fill:'both',easing:'ease-out'});
+                state.animations.push(flash);
+                flash.onfinish=()=>ring.remove();
+            }
             AudioFX.playCoin(last,last?1:.42);
         };
         // Координаты отсчитываются от значка кошелька. При повороте экрана
         // цель переезжает вместе с монетами, без нового измерения на каждый кадр.
-        const first=590, spacing=185;
+        const first=1000, spacing=200, duration=880;
         if(still)arrive(0);
         else {
             paint(Math.max(0,coinsGet()-amount));
+            const pos=anchor.getBoundingClientRect();
+            const zoom=pos.height/anchor.offsetHeight||1;
+            const height=(pos.top+pos.height/2+24)/zoom;
+            const power=document.getElementById('staminaBadge').getBoundingClientRect();
+            const pause=document.getElementById('homeBtn').getBoundingClientRect();
+            const [left,right]=power.left<pause.left?[power,pause]:[pause,power];
+            const gap=right.left-left.right;
+            const entry=(left.right+right.left)/2;
+            const spread=Math.max(0,Math.min(9,gap/2-12));
+            const width=Math.min(innerWidth,520);
+            const straight=Math.min(.32,(Math.max(power.bottom,pause.bottom)+38)/(height*zoom));
             for(let w=1;w<=waves;w++){
                 const count=Math.min(w===2?3:2,Math.round(amount*w/waves)-Math.round(amount*(w-1)/waves));
                 for(let j=0;j<count;j++){
                     const coin=document.createElement('span');
                     coin.className='deposit-coin';
                     anchor.append(coin);state.nodes.push(coin);
-                    const x=[-48,-13,-66][w-1]+(j-(count-1)/2)*27;
-                    const y=-Math.max(90,Math.min(320,innerHeight*.5-185))-j*12;
+                    const lane=j-(count-1)/2;
+                    const start=(entry+spread*lane-pos.left-pos.width/2)/zoom;
+                    const sweep=width*(.145+.028*(w-2)-lane*.047)/zoom;
                     const path=[];
-                    for(let i=0;i<=16;i++){
-                        const t=i/16, k=t*t, bend=Math.sin(Math.PI*t);
-                        const dx=x*(1-t)+(w===2?19:-22)*bend;
-                        const dy=y*(1-.28*t-.72*k);
-                        const scale=(.8+.28*bend-.4*k);
-                        const spin=.38+.62*Math.abs(Math.cos(t*Math.PI*1.6+j*.7));
-                        path.push({opacity:Math.min(1,t*5,(1-t)*9),
-                            transform:'translate('+dx+'px,'+dy+'px) rotate('+(t*155-45)+'deg) scale('+scale*spin+','+scale+')'});
+                    for(let i=0;i<=44;i++){
+                        const t=i/44, u=1-t, arc=Math.sin(t*Math.PI);
+                        // Единая дуга. У самой стопки монета замедляется и ложится плашмя.
+                        const p=Math.max(0,Math.min(1,(t-straight)/(.82-straight)));
+                        const dx=start*(1-p*p*(3-2*p))-sweep*Math.sin(Math.PI*p)**2;
+                        const dy=-height*u*u*(1+1.32*t+.8*t*t);
+                        const scale=.9+.18*arc-.18*t*t*t;
+                        const spin=.24+.76*Math.abs(Math.cos(u*Math.PI*(2.2+lane*.25+w*.1)));
+                        path.push({opacity:Math.min(1,t*18),
+                            transform:'translate('+dx+'px,'+dy+'px) rotate('+(-22+arc*46+lane*24*u+22*t)+'deg) scale('+scale*spin+','+scale*(1-.53*t**12)+')'});
                     }
-                    const a=coin.animate(path,{duration:420,delay:first-420+(w-1)*spacing-(count-1-j)*38,fill:'both'});
+                    const delay=first-duration+(w-1)*spacing-(count-1-j)*60;
+                    const a=coin.animate(path,{duration,delay,fill:'both'});
                     state.animations.push(a);
                     a.onfinish=()=>{coin.remove();if(j===count-1)arrive(w)};
                 }

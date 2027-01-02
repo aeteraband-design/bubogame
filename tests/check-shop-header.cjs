@@ -75,10 +75,24 @@ module.exports = async function checkShopHeader(page) {
         await tap('#openShopBtn');
         await home(0);
     }
-    for (const group of [1,2,0]) {
+    // Возврат от длинного списка к разделу без переполнения. Кнопки остаются
+    // в скролле, а градиент должен принадлежать только неподвижной рамке.
+    for (const group of [1,2,0,1,2,1,0]) {
         if ((await header()).max > 1) await down();
         await tap('#shTabs [data-group="'+group+'"]');
         await home(group);
+        await page.evaluate(() => {
+            const scroll=document.getElementById('shScroll');
+            if(getComputedStyle(scroll).maskImage!=='none')throw Error('Маска на прокручиваемом списке');
+            const fades=getComputedStyle(scroll.parentElement).maskImage!=='none';
+            const tall=scroll.scrollHeight>scroll.clientHeight && !scroll.closest('.fitting');
+            if(fades!==tall)throw Error('Маска не соответствует длине списка '+JSON.stringify({fades,tall,h:scroll.scrollHeight,viewport:scroll.clientHeight,style:scroll.parentElement.style.cssText,group:scroll.querySelector('[aria-pressed=true]')?.dataset.group}));
+            for(const sel of ['#shCoins .sh-cg','#shWin .sh-x i']){
+                const el=scroll.querySelector(sel);
+                if(!el?.offsetWidth || !el.offsetHeight || getComputedStyle(el,'::before').content==='none')
+                    throw Error('Нет глифа '+sel);
+            }
+        });
     }
 
     // Запускаем наблюдение до подтверждения. Сравнение с обычной кнопкой

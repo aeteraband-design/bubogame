@@ -62,7 +62,7 @@ module.exports=async function checkSkyStops(page){
                         cash+=coins;
                     });
                 });
-                check(slot===56&&cash===192,'Бюджет монет '+cash);
+                check(slot===56&&cash===160,'Бюджет монет '+cash);
             }
         }
         for(const f of [{question:25},{question:0,rest:{}},{question:0,quiz:{uid:'prev'}},{question:0,points:{peak:9}}]){

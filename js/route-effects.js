@@ -4,7 +4,21 @@ function createRouteEffects(preview=false){
  const rng=cityRng(Date.now()^731);
  const {sin,cos,PI}=Math;
  let id=0,left=0,total=0,taps=0,stings=0,kick=0,burst=0,pulse=0,illusion=0,clean=true;
- const age=()=>(total-left)/60;
+ let transitTime=0;
+ const age=()=>(total-left+transitTime)/60;
+ // Над облаками нет опоры для сна. Снимаем ограничение взмаха сразу,
+ // веки и ореол открываются плавно. Не выдаём награду за принудительный выход.
+ function leaveRest(){
+    if(preview || id!==6)return;
+    nap=source=null;resume=fatigue=0;
+    hideIceHint();
+    if(!fading){fading=24;updateBuffHUD()}
+ }
+ function travel(dt){
+    if(!id)return;
+    if(fading){fading=Math.max(0,fading-dt);if(!fading)reset()}
+    else transitTime+=dt;
+ }
  const master=()=>skRank('cold')>=PF_SK_MAX;
  let fading=0;
  const opacity=()=>fading?fading/24:1;
@@ -81,6 +95,7 @@ function createRouteEffects(preview=false){
        resume=Math.max(0,resume-dt);
        return dt*smoothNap(1-resume/60);
     }
+    if(!preview && id===6 && (SkyFlight.current() || (!nap && SkyFlight.pending() && !nextRest())))leaveRest();
     if(!nap && active()===6 && !deathFreeze)approach();
     const n=nap;
     if(!n || active()!==6)return dt;
@@ -240,7 +255,7 @@ function createRouteEffects(preview=false){
  const locked=()=>active()===2;
  let fleeing=[],escapeFrame=0;
  function reset(){
-    nap=source=null;quiet=fatigue=resume=pickupDt=0;drowsy=awake=0;fading=0;fleeing.length=escapeFrame=0;
+    transitTime=0;nap=source=null;quiet=fatigue=resume=pickupDt=0;drowsy=awake=0;fading=0;fleeing.length=escapeFrame=0;
     idle=refill=iceClock=0;
     iceMatrix=null;chips.length=0;reading=false;
     hideIceHint();clearHeartbeat();
@@ -549,7 +564,7 @@ function createRouteEffects(preview=false){
        return;
     }
     if(!id||!active()||locked())return;
-    const elapsed=total-left,before=elapsed/60;
+    const elapsed=total-left,before=age();
     // В последнем кадре учитываем только время до конца эффекта. При равенстве взмах успевает.
     const activeStep=Math.min(dt,left);
     left=Math.max(0,left-dt);pulse=Math.max(0,pulse-dt);burst=Math.max(0,burst-dt);
@@ -1021,9 +1036,9 @@ function createRouteEffects(preview=false){
     const k=sin((17-pulse)*PI/17);
     ctx.translate(-Math.sign(bite.x)*(2+Math.abs(bite.x)*.35)*k,bite.dir*4*k);
  }
- return {seed(n){rng.state=n},buboSnapshot(){return {seed:rng.state,id,left,total,taps,stings,kick,burst,pulse,illusion,clean,fading,drowsy,awake,nap,resume,source,quiet,fatigue,pickupDt,fleeing,escapeFrame,swarmSize,stingForce,bites,orbitShield,hiveOrigin,idle,refill,iceClock,reading,heart,attacks,chips}},
-    buboRestore(data){rng.state=data.seed;({id,left,total,taps,stings,kick,burst,pulse,illusion,clean,fading,drowsy,awake,nap,resume,source,quiet,fatigue,pickupDt,fleeing,escapeFrame,swarmSize,stingForce,bites,orbitShield,hiveOrigin,idle,refill,iceClock,reading,heart}=data);attacks.splice(0,attacks.length,...data.attacks);chips.splice(0,chips.length,...data.chips);iceMatrix=null;},
-    shiftRest(dy){if(nap){nap.y+=dy;nap.center=null}},glide,sleepFrame,get pickupTime(){return pickupDt || dtMult},wake,perched,get napping(){return !!nap},get landing(){return nap?.step==='land'},sleepiness,get sleepGravity(){return active()===6?(master()?.16:.26)*drowsy:0},visible,sway,pickupVision,drawBee,pursuer,followBee,chaseBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
+ return {seed(n){rng.state=n},buboSnapshot(){return {seed:rng.state,id,left,total,transitTime,taps,stings,kick,burst,pulse,illusion,clean,fading,drowsy,awake,nap,resume,source,quiet,fatigue,pickupDt,fleeing,escapeFrame,swarmSize,stingForce,bites,orbitShield,hiveOrigin,idle,refill,iceClock,reading,heart,attacks,chips}},
+    buboRestore(data){transitTime=data.transitTime||0;rng.state=data.seed;({id,left,total,taps,stings,kick,burst,pulse,illusion,clean,fading,drowsy,awake,nap,resume,source,quiet,fatigue,pickupDt,fleeing,escapeFrame,swarmSize,stingForce,bites,orbitShield,hiveOrigin,idle,refill,iceClock,reading,heart}=data);attacks.splice(0,attacks.length,...data.attacks);chips.splice(0,chips.length,...data.chips);iceMatrix=null;},
+    leaveRest,travel,shiftRest(dy){if(nap){nap.y+=dy;nap.center=null}},glide,sleepFrame,get pickupTime(){return pickupDt || dtMult},wake,perched,get napping(){return !!nap},get landing(){return nap?.step==='land'},sleepiness,get sleepGravity(){return active()===6?(master()?.16:.26)*drowsy:0},visible,sway,pickupVision,drawBee,pursuer,followBee,chaseBee,hideIceHint,northHit,show,cancelForShazam,get scattering(){return fleeing.length>0},applyRecoil,get bites(){return id===3?bites:0},names,waves,refreeze,reset,start,tick,flap,chip,buff,locked,active,danger,warning,overlay,spiral,copies,bend,vision,mirage,
     hit(){clean=false},get status(){return id+'|'+(nap?'sleep':Math.ceil(left/60))+'|'+taps},
     get startled(){return id===1||pulse>0}
  };

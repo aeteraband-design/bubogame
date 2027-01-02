@@ -32,14 +32,30 @@ window.FlightWorld=(()=>{
         return objects[0];
     }
     const parts=()=>[forestLife,routeFauna,routeEffects,pipePickups,NorthShots,encounters,routeGates,visitorArt];
+    // Пока не видно карты, обе метки грозы заморожены. Паузы и вопросы
+    // внутри облаков не должны сдвигать их вторично.
+    let coveredAt=null;
+    const flightTime=()=>flightHeld?heldAt:performance.now();
+    function delayStorm(storm,ms){
+        if(storm.flashT0>=0)storm.flashT0+=ms;
+        if(storm.nextAt)storm.nextAt+=ms;
+    }
+    function weatherVisible(visible){
+        if(!visible){coveredAt??=flightTime();return}
+        if(coveredAt===null)return;
+        delayStorm(STORM,flightTime()-coveredAt);
+        coveredAt=null;STORM.lastT=0;
+    }
     function capture(restoring=false){
         if(tutorialSession||hasWonGame||lives<=0||deathFreeze||!gameActive&&!restoring)return;
         const {on,left,peak}=WX;
         const {flashT0,flashX,flashPow,flash,bolt,nextAt,wet,ice,fade}=STORM;
         const {count,...shazam}=SHZ;
         const storm={flashT0,flashX,flashPow,flash,bolt,nextAt,wet,ice,fade};
+        const t=flightTime();
+        if(coveredAt!==null)delayStorm(storm,t-coveredAt);
         const world={width,height,cityOffset,lake:route.current===3?routeMotion.lakeState():null,protection:FlightQuiz.protection,routeClock,camZoom,sobRate:window.__sobRate,soberLv:window.__soberLv,inWater:window.__owlInWater,
-            hazard:collected.hazard,questionClock,relicClock,lastPick:{...__lastPick},t:performance.now(),owl,wx:{on,left,peak},storm,shazam,pickupHistory,flightGaps,
+            hazard:collected.hazard,questionClock,relicClock,lastPick:{...__lastPick},t,owl,wx:{on,left,peak},storm,shazam,pickupHistory,flightGaps,
             waterId:WATERFX.id,waterWet:WATERFX.wetT,crystalId:CRYSTAL.id,crystalHeat:crystalRedK,flightT:STORM.flightT,modules:parts().map(m=>m.buboSnapshot()),pipes,items,frame,pipeDistanceTracker,gameSpeedFactor,gameSpeedFrom,gameSpeedTarget,gameSpeedT,spacingFactor,spacingFrom,spacingTarget,spacingT,
             invulnerableTime,shieldTime,badShieldTime,shieldAppearAnim,infiniteStaminaTime,speedBoostTime,slowMotionTime,compressionTime,currentCompressionFactor,currentDifficultySqueeze,
             foodPortions,drinkCount,overeatTime,drunkTime,currentOvereatFactor,currentDrunkFactor,iceCreamCount,freezeTime,currentFreezeFactor,
@@ -53,8 +69,7 @@ window.FlightWorld=(()=>{
     function shift(t){
         const pause=performance.now()-t;
         if(SHZ.state==='armed')SHZ.armUntil+=pause;
-        if(STORM.flashT0>=0)STORM.flashT0+=pause;
-        if(STORM.nextAt)STORM.nextAt+=pause;
+        if(coveredAt===null)delayStorm(STORM,pause);
         STORM.lastT=0;lastTime=0;
     }
     function restore(){
@@ -82,6 +97,8 @@ window.FlightWorld=(()=>{
         questionClock=o.questionClock||0;relicClock=o.relicClock||0;
         for(const k of Object.keys(__lastPick))delete __lastPick[k];
         Object.assign(__lastPick,o.lastPick);
+        coveredAt=null;
+        AudioFX._lastSpeedState=speedBoostTime>0?'boost':slowMotionTime>0?'slow':'normal';
         shift(o.t);
         fitFlightToScreen(o.width,o.height);
         // Запоминаем резерв в самом снимке, чтобы предпросмотр не создавал его снова.
@@ -127,6 +144,6 @@ window.FlightWorld=(()=>{
         if(!SkyFlight.current()&&nearbyGate())FlightQuiz.restoreProtection(Math.max(FlightQuiz.protection,48));
         return true;
     }
-    return {capture,restore,shift,resizePlan,preview,takeOff,get waiting(){return waiting},reset(){waiting=false}};
+    return {capture,restore,shift,weatherVisible,resizePlan,preview,takeOff,get waiting(){return waiting},reset(){weatherVisible(true);waiting=false}};
 
 })();

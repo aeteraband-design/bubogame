@@ -75,8 +75,8 @@ html.hud-ll #skyClock{left:auto;right:var(--sky-inset)}
 /* Текущий и будущий «?» имеют одну геометрию. Меняется только обводка. */
 #skyResults .fa-question{color:#c3b1db;font-size:12px}
 #skyResults .fa-question::before{translate:0 .26px}
-#skyResults .current{
-    color:var(--ice);background:color-mix(in srgb,var(--map-deep),var(--lit) 19%);
+#skyResults .current,.fq-steps .now{
+    color:var(--ice);background:color-mix(in srgb,var(--map-deep,#1e0933),var(--lit) 19%);
     box-shadow:inset 0 0 0 1.47px var(--ice),0 0 6px color-mix(in srgb,var(--lit) 35%,transparent)
 }
 @media(max-width:350px){

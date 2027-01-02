@@ -342,7 +342,7 @@ const pfAwards=(()=>{
                 tag='next'+left[0].id;
                 const [k,n,v]=left[0].parts[0], rem=n-v;
                 if(k==='signs'&&rem>0&&rem<=5)
-                    text='Ещё '+rem+' '+ruPlural(rem,['значок','значка','значков'])+' до награды!';
+                    text='Поймай ещё '+rem+' '+ruPlural(rem,['значок','значка','значков'])+' темы и получи '+left[0].coins+' '+ruPlural(left[0].coins,['монету','монеты','монет'])+'!';
                 else text='Загляни в испытания! На очереди «'+left[0].title+'».';
             }
         }

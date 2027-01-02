@@ -425,7 +425,12 @@ html.menu-pc #startScreen > .menu-logo-wrap {
 
 /* Содержимое лавки прокручивается отдельно от нижней кнопки. */
 #shScroll {overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-width:none;scroll-padding-block:60px 24px}
-#shopModal:not(.fitting) #shScroll {mask-image:linear-gradient(transparent,black var(--shop-top,0px),black calc(100% - var(--shop-fade,0px)),transparent)}
+/* Маска остаётся на рамке. Слой с монетой и крестиком уходит под неё вместе с содержимым. */
+#shViewport {display:flex;flex-direction:column;min-height:0;margin-bottom:-12px}
+#shopModal.fitting #shViewport {display:contents}
+#shopModal:not(.fitting) #shViewport[data-fade] {
+    mask-image:linear-gradient(transparent,black var(--shop-top,0px),black calc(100% - var(--shop-fade,0px)),transparent)
+}
 #shScroll:has(.fit-tabs){scroll-padding-top:108px}
 #shWin .sh-grid { overflow: visible !important; flex: 0 0 auto !important; min-height: auto !important; }
 

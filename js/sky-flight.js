@@ -298,11 +298,13 @@ const SkyFlight=(()=>{
         FlightQuestions.refresh(s);
     }
     function enter(s,leg){
+        routeEffects.leaveRest();
         const k=s.sky={leg,phase:'gate',t:0,clock:0,elapsed:0,distance:0,first:0,bonus:0,pickedCoins:0,
             coinSeed:FlightDice.next((s.origin||0)^Math.imul(leg,0x9e3779b9)),
             x:Math.min(width+75,owl.x+416),limit:capacity(s,leg),opened:0,collected:0,
             total:0,lastTap:-10};
         k.color=flightColor(qzTheme(selectedTopic()));
+        k.approachSpeed=FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor*shazamSpeedMul();
         if(leg===3){
             // Сотый знак взят между трубами. Видимые препятствия доезжают
             // за левый край с прежней скоростью. Ещё не вошедшие не выпускаем.
@@ -311,7 +313,7 @@ const SkyFlight=(()=>{
             const last=pipes.reduce((right,p)=>Math.max(right,p.x+p.width),0);
             k.x=Math.max(k.x+FLIGHT_PIPE_STEP,last+Math.max(FLIGHT_PIPE_STEP,owl.x+107));
             k.exitPipes=pipes.length>0;
-            k.exitSpeed=clamp(FLIGHT_BASE_SPEED*getDifficultyMultipliers().speedMult*gameSpeedFactor*shazamSpeedMul(),2.77,4.6);
+            k.exitSpeed=clamp(k.approachSpeed,2.77,4.6);
         }
         layout='';trail=[];
         pipeDistanceTracker=0;items=items.filter(it=>it.isCollecting);
@@ -410,18 +412,26 @@ const SkyFlight=(()=>{
     }
     function drift(k,h,b){
         if(route.current===1)encounters.departDrone(h,true);
-        const pace=gateSpeed(k.leg),step=pace*h;
+        // Первые кадры продолжают скорость карты, затем плавно переходят к потоку.
+        const ease=smooth(0,.64,k.t);
+        const pace=lerp(k.approachSpeed??gateSpeed(k.leg),gateSpeed(k.leg),ease),step=pace*h;
         k.x-=step;
         if(route.current===0&&k.x-owl.x<=134&&k.x+step-owl.x>134)SkyArt.sound('vent');
+        const flow=lerp(k.approachSpeed??2.32,2.32,ease);
+        const speed=k.exitPipes?lerp(k.approachSpeed??flow,k.exitSpeed??flow,ease):flow;
         if(k.exitPipes){
             for(let i=pipes.length-1;i>=0;i--){
                 const pipe=pipes[i];
-                pipe.x-=(k.exitSpeed||3.4)*h;
-                if(pipe.x+pipe.width< -48)pipes.splice(i,1);
+                pipe.x-=speed*h;
+                if(pipe.x+pipe.width< -64)pipes.splice(i,1);
             }
             if(!pipes.length)delete k.exitPipes;
         }
-        cityOffset+=2.32*h;
+        encounters.advanceBackdrop(h,speed);
+        const squeeze=currentDifficultySqueeze+currentCompressionFactor*compressionMaxForLevel();
+        crystalUpdate(speed,squeeze,true);
+        waterUpdate(speed,squeeze,true);
+        cityOffset+=flow*h;
         if(approach(k,h,b,pace))rise(k);
     }
     function pose(k,b){
@@ -530,23 +540,25 @@ const SkyFlight=(()=>{
         const s=collected.quiz;
         if(!s)return false;
         let k=s.sky;
+        if(k && routeEffects.active()===6)routeEffects.leaveRest();
         if(!k){
             const leg=pending(s);
             if(!leg||leg!==3&&!clear())return false;
-            if(leg===3&&(StarBook.blocking()||approachingHint||flightHeld||deathFreeze))return false;
+            if(leg===3&&(routeEffects.napping||routeFauna.held()||StarBook.blocking()||approachingHint||flightHeld||deathFreeze))return false;
             k=enter(s,leg);
         }
         if(k.phase==='fly')return false;
         const h=dtMult,b=measure();
         const wasVisible=SkyArt.mapVisible(k);
+        if(k.phase!=='question')routeEffects.travel(h);
         k.t+=h/60;k.clock+=h/60;
         // Фон живёт до перекрытия облаками. Новые встречи и столкновения не запускаем.
-        if(k.phase==='gate'||k.phase==='unlock'||k.phase==='down'&&k.t<.46){
+        if(k.phase==='gate'||k.phase==='up'||k.phase==='unlock'||k.phase==='down'&&k.t<.46){
             updateSpeedStars();updateIceShards();shazamAdvanceFx();
         }
+        if(k.phase!=='question')frame+=h;
         if(SkyArt.mapVisible(k)){
-            frame+=h;
-            encounters.advanceBackdrop(h);
+            if(k.phase!=='gate')encounters.advanceBackdrop(h);
         }else if(wasVisible)AudioFX.stopLake();
         if(k.air)k.air+=h/60;
         // Во время смены сцены завершаем только уже состоявшиеся подборы.
@@ -977,12 +989,24 @@ const SkyFlight=(()=>{
             particles.splice(j,1);
             if(k.opened<k.limit)collect(k,it.index,pt.x,pt.y,true);
         }
+        // Щит шире зоны подбора. Знак ещё может коснуться задней кромки,
+        // пока виден в ряду пропущенных. При отскоке оставляем только частицу.
+        const red=badShieldTime>0,reach=red?pickupShieldRadius({type:'skySign',radius:10}):0;
+        const reflect=(i,x,y)=>Math.abs(x-owl.x)<=reach&&
+            deflectPickup({type:'skySign',sky:true,index:i,leg:k.leg,radius:10,x,y},pace);
+        if(red&&k.opened<k.limit&&k.missedMarks?.length){
+            for(let j=k.missedMarks.length-1;j>=0;j--){
+                const i=k.missedMarks[j],x=position(k,i);
+                if(x<owl.x-reach)break;
+                if(reflect(i,x,markY(k,i,b)))k.missedMarks.splice(j,1);
+            }
+        }
         forEachMark(k,(i,x,y)=>{
             if(k.phase!=='fly'||i<k.first)return;
-            if(x<owl.x-radius){pass(k,i+1);return}
-            if(badShieldTime>0&&deflectPickup({type:'skySign',sky:true,index:i,leg:k.leg,radius:10,x,y},pace)){
+            if(red&&reflect(i,x,y)){
                 pass(k,i);k.first=i+1;
-            }else if(Math.hypot(x-owl.x,y-owl.y)<=radius)collect(k,i,x,y);
+            }else if(x<owl.x-radius)pass(k,i+1);
+            else if(!red&&Math.hypot(x-owl.x,y-owl.y)<=radius)collect(k,i,x,y);
         });
         // В ШАЗАМе можно поймать сразу два знака. Звук относится к итогу
         // этого шага, при заполнении уже прозвучал только захват.
@@ -1045,7 +1069,9 @@ const SkyFlight=(()=>{
     }
     function draw(g,k){
         // Выше облаков нет осадков. На спуске погоду снова ведёт stormUpdate.
-        if(!SkyArt.mapVisible(k)&&(STORM.sndRain||STORM.sndWind||STORM.sndSand)){
+        const visible=SkyArt.mapVisible(k);
+        FlightWorld.weatherVisible(visible);
+        if(!visible&&(STORM.sndRain||STORM.sndWind||STORM.sndSand)){
             STORM.sndRain=STORM.sndWind=STORM.sndSand=STORM.sndT=0;
             AudioFX.weatherSet(0,0,false,true);
         }

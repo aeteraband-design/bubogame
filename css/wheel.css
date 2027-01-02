@@ -1,3 +1,8 @@
+/* При смене рулетки фон меняется одновременно с цветом значков и надписи. */
+#rwWindow :is(#closeRouletteBtn,#rwLaterBtn){
+    transition-property:transform,scale,opacity,box-shadow,filter;
+}
+
 #rwWindow.rw-desert:not(.is-gold) .rwp-title{
     background-image:linear-gradient(104deg,#ffcb82 30%,#fff0c4 41%,#fff9e8 45%,#ffcb82 56%);
     filter:drop-shadow(0 1px 8px #fda82e44)!important;
@@ -7,6 +12,10 @@
 #rouletteModal #rwReel .rw-pointer{width:36px!important}
 #rouletteModal #rwReel .rw-pointer svg{height:25px;opacity:.82}
 #rwReel .rw-card{--pin-main:var(--c);--pin-glow:color-mix(in srgb,var(--c) 59%,transparent)}
+/* Яркость уже сглажена по положению ленты. CSS-переход сдвинул бы пик за указатель. */
+#rouletteModal #rwReel .rw-card:not(.rw-win) .rw-front::before{
+    opacity:calc(var(--aim,0)*.91);transition:none;
+}
 #rwWindow.is-gold .rw-pointer{--pin-main:#ffda54}
 /* У каждой искры своя неподвижная точка роста. */
 #rwReel .rw-glints{position:absolute;inset:0;pointer-events:none}

@@ -315,7 +315,44 @@
         }
         g.restore();
     }
-    window.releaseSkyBanks=()=>{banks.length=0};
+    // Четыре неподвижных заливки под звёздами. В промежуточных кадрах высота
+    // света меняется, поэтому там по-прежнему рисуем исходные градиенты.
+    let base;
+    function skyBase(g,lift,margin,leg,lightColors){
+        g.fillStyle=stops(g.createLinearGradient(0,-28*lift,0,794-28*lift),leg===3?sunset:leg===4?rose:leg===2?dusk:night);
+        g.fillRect(-margin,0,390+2*margin,844);
+        light(g,5-margin*.67,158-24*lift,254+margin*.57,376,lightColors[0],.34,-.53);
+        light(g,367+margin*.62,396-56*lift,191+margin*.5,303,lightColors[1],.32,.37);
+        light(g,200,600-52*lift,310+margin*.82,149,lightColors[2],.81);
+    }
+    function paintBase(g,span,margin,leg,lightColors){
+        // Размер мира не меняем. Только мягкий фон без деталей хранится
+        // в координатах неба. На малом холсте прямые заливки быстрее.
+        if(g.canvas.height<=1200 || span>600)return false;
+        const m=g.getTransform();
+        if(m.b||m.c){
+            // При сильном крене сияние выходит за границу неба. Не обрезаем его.
+            const inv=m.inverse();
+            const x=inv.a*g.canvas.width, y=inv.c*g.canvas.height;
+            if(inv.e+Math.min(0,x)+Math.min(0,y)<-margin ||
+               inv.e+Math.max(0,x)+Math.max(0,y)>390+margin)return false;
+        }
+        if(!base || base.span!==span || base.leg!==leg){
+            const c=document.createElement('canvas');
+            c.width=Math.ceil(span);c.height=844;
+            const layer=c.getContext('2d',{alpha:false});
+            if(!layer || layer.isContextLost?.())return false;
+            c.addEventListener('contextrestored',()=>{if(base?.c===c)base=null});
+            layer.scale(c.width/span,1);
+            layer.translate(margin,0);
+            skyBase(layer,0,margin,leg,lightColors);
+            base={c,span,leg,layer};
+        }
+        if(base.layer.isContextLost?.()){base=null;return false}
+        g.drawImage(base.c,-margin,0,span,844);
+        return true;
+    }
+    window.releaseSkyBanks=()=>{banks.length=0;base=null};
     // Небо и маска света используют одну точку. Ожидание тапа не уводит луну.
     // Координаты в виртуальном небе. Ограничиваем диаметр по ширине,
     // чтобы на узких экранах край колец оставался внутри кадра.
@@ -341,11 +378,8 @@
         g.save();g.translate(margin,0);
         const lightColors=lighting[leg===3?3:leg===4?2:leg===2?1:0];
         const tints=leg===3?blitzBanks:leg===4?roseBanks:leg===2?duskBanks:null;
-        g.fillStyle=stops(g.createLinearGradient(0,-28*lift,0,794-28*lift),leg===3?sunset:leg===4?rose:leg===2?dusk:night);
-        g.fillRect(-margin,0,390+2*margin,844);
-        light(g,5-margin*.67,158-24*lift,254+margin*.57,376,lightColors[0],.34,-.53);
-        light(g,367+margin*.62,396-56*lift,191+margin*.5,303,lightColors[1],.32,.37);
-        light(g,200,600-52*lift,310+margin*.82,149,lightColors[2],.81);
+        if(!clipSpriteMargins||lift||g.globalAlpha!==1||!paintBase(g,span,margin,leg,lightColors))
+            skyBase(g,lift,margin,leg,lightColors);
         starlight(g,t,rise);wideStars(g,t,rise,margin);
         if(!tutorialSession&&city!==1)moon(g,skyMoon.x(span,travel)-margin,skyMoon.y(span)-lift*32,phase);
         distantClouds(g,t,travel,k,lift,open,margin,leg);

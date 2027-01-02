@@ -264,6 +264,7 @@ function measureTextScale() {
     } catch (e) { deviceTextScale = 1; }
     return deviceTextScale;
 }
+const SPEED_RAMP_FRAMES = 54;   // Общая длительность разгона для физики и звука.
 let gameSpeedFactor = 1, gameSpeedFrom = 1, gameSpeedTarget = 1, gameSpeedT = 1;
 // расстояние между трубами меняется медленнее, чем скорость игры (около 2.5 секунд), чтобы трубы плавно сходились и расходились
 let spacingFactor = 1, spacingFrom = 1, spacingTarget = 1, spacingT = 1;
@@ -329,6 +330,7 @@ let zeroDay = '', failedTopic = '', playDay = '';   // playDay — день по
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 let stamina = 100.0;
 // Прибавки из лавки, рулетки и за перья действуют до потери попытки.
+const MAX_STAMINA_STEP = 10; // Проценты от стартовых 100, уже накопленный запас не пересчитываем.
 let FEATHERS_FOR_MAX_UP = ADMIN_CFG.feathersForMax;
 let featherMaxBonus = 0;
 let maxStamina = 100;

@@ -10,8 +10,8 @@ const GOLD_ITEMS={
     starsGold:['Взмах «Звёзды»','Звёзды','fa-star','#ffe965','эффект взмаха<br>крыльев']
 };
 // Веса на 100 000 исходов. Доли тестовых призов сохранены.
-const GOLD_WEIGHTS={coins:48000,pass:300,coins500:22000,bar:120,pass4:50,
-    coins700:7000,discTeam:20,coins1000:2500,passTeam:10,wardrobe:20000};
+const GOLD_WEIGHTS={coins100:48000,pass:300,coins200:22000,bar:120,pass4:50,
+    coins350:7000,discTeam:20,coins700:2500,passTeam:10,wardrobe:20000};
 function goldFresh(){
     return {month:goldStamp(),topics:[],completed:[],stock:0,waiting:0,spent:0,earned:0,pending:false,offer:false};
 }

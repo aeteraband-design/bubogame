@@ -123,7 +123,7 @@ const forestLife=(()=>{
  }
  // Шишка отрывается на разгоне, до полного разгибания лап.
  function releaseAt(l){return l.angry?29:32}
- function tick(sq,dt){
+ function tick(sq,dt,transit=false){
     for(let j=chase.length-1;j>=0;j--){
        const b=chase[j];b.age+=dt;
        if(b.age>=(b.duration||138))chase.splice(j,1);
@@ -136,7 +136,7 @@ const forestLife=(()=>{
        const lead=b.angry && b.age<32?.12*(1-Math.exp(-b.age/4))*(1-ease(b.age/32)):0;
        b.x=b.x0+(b.to-b.x0)*(u+lead);
        b.y=b.y0+(b.target-b.y0)*u+4*b.arc*u*(u-1);
-       if(Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+9){
+       if(!transit&&Math.hypot(b.x-owl.x,b.y-owl.y)<owl.radius+9){
           cone=null;
           if(!b.angry)catchMeal('icecream',b.x,b.y);
           else if(!shazamBusy() && invulnerableTime<=0 && shieldTime<=0){
@@ -146,7 +146,7 @@ const forestLife=(()=>{
              Haptics.hit();StorageManager.save();
           }
         }else if(u>1.55 || b.y>height+16){
-          if(b.angry&&!shazamBusy()&&invulnerableTime<=0&&shieldTime<=0)FlightRing.add('dodge',1.5,b);
+          if(!transit&&b.angry&&!shazamBusy()&&invulnerableTime<=0&&shieldTime<=0)FlightRing.add('dodge',1.5,b);
           cone=null;
        }
     }
@@ -154,15 +154,15 @@ const forestLife=(()=>{
        const l=p.life;
        if(!l || p.lifeCity!==3)continue;
        const c=p.x+p.width/2,top=p.top+sq,bottom=p.top+p.gap-sq;
-       if(l.point && !l.point.done && c<=width-36){
+       if(!transit && l.point && !l.point.done && c<=width-36){
           l.point.done=true;StorageManager.save();
        }
        if(l.squirrel){
           if(c+l.side*45<width-10 || l.wind!=null)l.age=(l.age||0)+dt;
-          if(l.gift && l.wind==null && c-62-owl.x<Math.min(186,width-owl.x-20))l.wind=0;
+          if(!transit && l.gift && l.wind==null && c-62-owl.x<Math.min(186,width-owl.x-20))l.wind=0;
           if(l.wind!=null){
              l.wind+=dt;
-             if(l.wind>=releaseAt(l) && !l.thrown){
+             if(!transit && l.wind>=releaseAt(l) && !l.thrown){
                 l.thrown=true;
                 const when=releaseAt(l),hand=arm(l,when),{x,y,tilt}=pose(l,top,bottom,when);
                 const x0=c+l.side*(x+size*(cos(tilt)*hand.x-sin(tilt)*(hand.y+1)));
@@ -174,7 +174,7 @@ const forestLife=(()=>{
        }
        if(!l.hive)continue;
        if(l.swing)l.swing=Math.max(0,l.swing-dt/72);
-       if(l.done)continue;
+       if(transit||l.done)continue;
        const h=position(l,top,bottom),x=c+h.x,y=h.y;
        warnHazard('hive',l,x,y);
        if(flightHeld)return;

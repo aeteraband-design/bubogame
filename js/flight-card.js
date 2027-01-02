@@ -108,7 +108,7 @@ const FlightCard=(()=>{
     // Визуальный итог читает уже начисленные значения. Повторный показ статичен.
     function outcomeHTML(s,ev,q){
         const {ok,timeout,coins,xp,bonus}=ev.result;
-        const paid=ok&&!ev.sample&&!s.practice;
+        const paid=ok&&!s.practice;
         const title=ok?'Верно!':timeout?'Время вышло':'Неверно';
         const mark=ok?'circle-check':timeout?'clock':'circle-xmark';
         const solution=ok?'':`<span class="fq-solution" hidden>${timeout?'Ответ':'Верный ответ'} — ${QZ_LABELS[ev.order.indexOf(q.correct)]}</span>`;
@@ -142,32 +142,45 @@ const FlightCard=(()=>{
         el.querySelector('.fq-confetti')?.remove();
     }
     document.addEventListener('visibilitychange',()=>{if(document.hidden)clearConfetti()});
+    const stepPaths={
+        right:'M4.6 9.1 7.6 12 13.4 6',
+        wrong:'M6 6 12 12M6 12 12 6',
+        late:'M9 4.5V9L12.5 11'
+    };
+    // До закрытия разбора текущий результат уже в журнале, но счётчик подъёма ещё не сдвинут.
+    function questionSteps(s,ev,sky){
+        const number=ev.blitz||sky.opened+1;
+        const total=ev.blitz?s.blitz.size:sky.limit;
+        const title=ev.blitz?'Блиц':'Вопрос';
+        const records=ev.sample?s.lessonAnswers:s.answers;
+        const offset=(records?.length||0)-(number-1)-Number(!!ev.result&&!ev.sample);
+        const names=[];
+        let steps='';
+        for(let i=0;i<total;i++){
+            const current=i===number-1;
+            const a=current?ev.result:i<number-1?records?.[offset+i]:null;
+            const state=a?a.ok?'right':a.timeout?'late':'wrong':current?'now':'next';
+            names.push(a?a.ok?'верно':a.timeout?'время вышло':'ошибка':current?'текущий':'впереди');
+            const mark=a?'<svg viewBox="0 0 18 18" aria-hidden="true"><path d="'+stepPaths[state]+'"/></svg>':icon('question');
+            steps+='<b class="'+state+(current?' current':'')+'">'+mark+'</b>';
+        }
+        const label=title+' '+number+' из '+total+'. '+names.join(', ');
+        return '<span class="fq-steps" role="img" aria-label="'+label+'">'+title+steps+'</span>';
+    }
     function question(s,ev,q){
         const t=qzTheme(selectedTopic()),result=ev.result,answer=!!result,lv=qzLevel(ev.actual||q.lvl);
         const sky=ev.sky&&ev.sky!==3&&s.sky?.leg===ev.sky?s.sky:null;
-        const number=(sky?.opened??0)+1, total=Math.max(number,sky?.limit??3);
-        const heading=ev.blitz?'Блиц · '+ev.blitz+' из '+s.blitz.size:
-            sky?'Вопрос '+number+' из '+total:'Тур '+ev.tour+' из '+ROUND_GOAL;
+        const goal=ev.blitz&&!ev.sample;
+        const heading=ev.blitz||sky?questionSteps(s,ev,sky):'Тур '+ev.tour+' из '+ROUND_GOAL;
         let blurb='';
-        if(ev.blitz){
+        if(goal){
             const need=s.blitz.target-s.blitzRight;
             const left=SkyFlight.blitzLeft(s);
-            let info;
-            if(ev.sample)info='Верно '+s.blitzRight+' из '+s.blitz.size;
-            else if(need<=0)info='Блиц зачтён · '+s.blitzRight+' '+ruPlural(s.blitzRight,['верный ответ','верных ответа','верных ответов']);
-            else if(need>left)info=s.practice?'Продолжай тренировку':'Третья звезда недоступна.';
-            else if(need===left)info=need===1?'Нужен ещё 1 верный ответ':'Верно '+s.blitzRight+' · ещё '+need+' без ошибок';
-            else info='Верно '+s.blitzRight+' · нужно '+s.blitz.target;
-            blurb='<div class="fq-target">'+(ev.sample?'':icon(need<=0?'check':'star'))+'<span>'+txt(info)+'</span></div>';
-            if(left>0&&need>s.blitz.size-s.blitzAsked&&!ev.sample&&!s.practice){
-                blurb='<div class="fq-missed">'+blurb+'<p>'+txt('Получай монеты и опыт за верные ответы.')+'</p></div>';
-            }
-        }else if(sky){
-            // Как в SkyPanel, берём хвост журнала текущего подъёма. До закрытия
-            // разбора ответ уже в журнале, но в opened ещё не входит.
-            const answered=number-1+Number(answer);
-            const right=answered?s.answers.slice(-answered).filter(a=>a.ok).length:0;
-            blurb='<div class="fq-target">'+icon('check')+'<span>'+txt('Верно '+right+' из '+total)+'</span></div>';
+            const missed=need>left;
+            const info=need<=0?'Блиц зачтён':missed?s.practice?'Продолжай тренировку':'3-я звезда недоступна':
+                need===left?need===1?'Нужен верный ответ':'Ещё '+need+' без ошибок':'Нужно '+s.blitz.target+' из '+s.blitz.size;
+            blurb='<div class="fq-progress"><div class="fq-target'+(missed?' missed':'')+'">'+
+                (missed?'':icon(need<=0?'check':'star'))+'<span>'+txt(info)+'</span></div></div>';
         }
         const key=(i,small=false)=>{
             const letter=ev.order[i],text=q.options[letter];
@@ -188,7 +201,7 @@ const FlightCard=(()=>{
         const headingIcon=ev.sample?'graduation-cap':t.icon.startsWith('fa-')?t.icon.substring(3):t.icon;
         page(answer?'answer':'ask',`
             <header><span class="fq-icon">${icon(headingIcon)}</span>
-                <div class="fq-title"><strong>${ev.sample?'Учебный полёт':txt(t.name)}</strong><small>${heading} · <span class="fq-level" style="--level:${lv.col}">${txt(lv.name)}</span></small></div>
+                <div class="fq-title"><strong>${ev.sample?'Учебный полёт':txt(t.name)}</strong><small>${heading}<span class="fq-dot" aria-hidden="true">·</span><span class="fq-level" style="--level:${lv.col}">${txt(lv.name)}</span></small></div>
                 ${answer?'<div class="fq-outcome '+(win?'correct':result.timeout?'late':'wrong')+'">'+icon(win?'check':result.timeout?'clock':'xmark')+'</div>':'<div class="fq-timer" role="timer"><b></b></div>'}
             </header>
             ${blurb}
@@ -339,13 +352,16 @@ const FlightCard=(()=>{
         const left=Math.max(0,t-now),ratio=left/Math.max(1,reading?ev.ready-ev.open:ev.deadline-ev.ready);
         const ring=at('.fq-timer');
         const phase=reading?'read':'pick';
-        if(panel.dataset.phase!==phase||!at('.fq-hint').textContent){
+        const seconds=reading?Math.ceil(Math.min(left,ev.ready-ev.open)/1000):0;
+        const change=panel.dataset.phase!==phase||ring.dataset.wait===undefined;
+        if(change||ring.dataset.wait!==String(seconds)){
+            ring.dataset.wait=String(seconds);
             panel.dataset.phase=phase;
-            panel.querySelectorAll('[data-pick]').forEach(b=>b.disabled=reading);
-            const hint=reading?'Прочитай вопрос':'Выбери ответ';
+            if(change)panel.querySelectorAll('[data-pick]').forEach(b=>b.disabled=reading);
+            const hint=reading?'Можно ответить через '+seconds+' с':'Выбери ответ';
             at('.fq-hint').textContent=hint;
             ring.setAttribute('aria-label',hint);
-            if(reading)ring.firstChild.innerHTML=icon('eye');
+            if(reading&&!ring.firstChild.firstElementChild)ring.firstChild.innerHTML=icon('eye');
         }
         // Пока карточка летит, чтение ещё не началось. Кольцо вокруг
         // глаза заполняется, затем вокруг секунд убывает с полного круга.

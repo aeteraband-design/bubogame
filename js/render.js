@@ -48,7 +48,7 @@ function drawView(preview,output,sky) {
         ctx.save();
         try{
             SkyFlight.draw(ctx,sky);
-            if(routeEffects.visible()){
+            if(sky.phase!=='gate' && routeEffects.visible()){
                 routeEffects.vision();
                 routeEffects.overlay();
             }
@@ -70,10 +70,12 @@ function drawView(preview,output,sky) {
             if(composite)camera.setTransform(scale,0,0,scale,0,0);
             const angle=Math.sin(frame*.035)*.04*df;
             const z=1+(.07+.025*Math.sin(frame*.05+1))*df;
-            // Непрозрачный лес закрывает фон, если даже после поворота все углы внутри.
+            // Слой леса, градиент карты и фон неба непрозрачны. Пропускаем заливку,
+            // когда после поворота все углы остаются внутри кадра.
             // Запас в 4 пикселя с каждой стороны учитывает фильтрацию и округление.
             const w=output.canvas.width,h=output.canvas.height;
-            const covered=composite && ctx.canvas===forestLayers.tilt &&
+            const covered=(composite && ctx.canvas===forestLayers.tilt ||
+                clipSpriteMargins && output===ctx && gameActive && !preview) &&
                 camera.globalAlpha===1 && camera.globalCompositeOperation==='source-over' &&
                 Math.abs(width*scale-w)<1 && Math.abs(height*scale-h)<1 &&
                 (z-1)*Math.min(w,h)>Math.abs(angle)*Math.max(w,h)+8;
@@ -189,9 +191,11 @@ function drawParticleList(list) {
     });
 }
 
-function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
+function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0,gate=null) {
     // Непрозрачный градиент неба сам заполняет холст целиком.
-    if (!preview && (!backgroundOnly || SkyFlight.current())) stormUpdate();
+    // Поворот экрана на паузе или на вопросе восстанавливает кадр без новой молнии.
+    if (!preview && (!backgroundOnly || SkyFlight.current()) &&
+        !(gameActive && (flightHeld || FlightWorld.waiting || FlightQuiz.frozen))) stormUpdate();
     drawRouteSky();
     if (!window.__starGlow) {
         const c = document.createElement('canvas'); c.width = c.height = 32;
@@ -242,9 +246,11 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
         drawClouds();
     }
     if(backgroundOnly)return;
+    if(gate)gate.paint();
 
+    const lens=gate?.lens??camZoom;
     ctx.save();
-    if (Math.abs(camZoom - 1) > 0.0005) { ctx.translate(width / 2, height / 2); ctx.scale(camZoom, camZoom); ctx.translate(-width / 2, -height / 2); }
+    if (Math.abs(lens - 1) > 0.0005) { ctx.translate(width / 2, height / 2); ctx.scale(lens, lens); ctx.translate(-width / 2, -height / 2); }
     if (preview) preview.owlTransform = ctx.getTransform();
     const owlInPlay = (gameActive || waitingFirstTap) && !isStartMenuOpen;   // в меню, его окнах и на экране поражения сову не рисуем
     const owlBehind = shazamOwlBehind() && owlInPlay;   // ШАЗАМ: сова пролетает за трубой — рисуем её до труб
@@ -313,17 +319,17 @@ function drawScene(preview,output=ctx,backgroundOnly=false,skyDrop=0) {
         stormGrade();
         if(!booting) {
             const lk=stormGradeK();
-            stormDrawHotFx(lk,camZoom);
-            const litOwl=stormDrawLitTokens(lk,camZoom,!preview);
-            if(!preview) stormDrawLitOwl(lk,camZoom,litOwl);
+            stormDrawHotFx(lk,lens);
+            const litOwl=stormDrawLitTokens(lk,lens,!preview);
+            if(!preview) stormDrawLitOwl(lk,lens,litOwl);
         }
     }
     if(owlInPlay && !preview && (routeEffects.visible() || routeEffects.scattering)){
-        ctx.save();ctx.translate(width/2,height/2);ctx.scale(camZoom,camZoom);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
+        ctx.save();ctx.translate(width/2,height/2);ctx.scale(lens,lens);ctx.translate(-width/2,-height/2);routeEffects.overlay();ctx.restore();
     }
     if(!preview && !routeEffects.locked() && !routeEffects.napping)routeEffects.hideIceHint();
-    stormDrawRain();
-    finishScene(output);
+    stormDrawRain(1,lens);
+    if(!gate)finishScene(output);
 }
 
 function drawFlightOwl() {
@@ -666,8 +672,8 @@ function setFlightButton(showPause) {
 const hazardWarnings={
     penguin:'Пингвин замахнулся! Увернись от броска. Снежок и лёд могут разбить значок.',
     orchid:'От сонной орхидеи я могу уснуть на следующей колонне.',
-    laser:'Возьмёшь значок — появится красный дрон. Он стреляет лазером — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
-    ram:'Возьмёшь значок — появится жёлтый дрон. Он идёт на таран — уворачивайся! Иногда дрон крадёт бонусы и значки на пути.',
+    laser:'Возьмёшь значок — взлетит красный дрон. Он крадёт значки и стреляет лазером. Увернись, чтобы не потерять полсердца!',
+    ram:'Возьмёшь значок — взлетит жёлтый дрон. Он сбивает значки и идёт на таран. Увернись, чтобы не потерять полсердца!',
     hive:routeEffects.names[3]+'! Облети улей и пчёл рядом с ним, иначе они погонятся за мной!',
     web:'Паутина задержит тебя. Быстро взмахивай крыльями, чтобы выбраться!',
     monkey:'Лови бананы и уворачивайся от камней! Злая обезьянка может утащить значок или швырнуть его вбок.',
@@ -846,7 +852,7 @@ function holdFlight(on,reason='') {
         heldAt = performance.now();
         renderCollectionHUD();
     }
-    else if (SHZ.state === 'armed') SHZ.armUntil += performance.now() - heldAt;
+    else FlightWorld.shift(heldAt);
     const prompt = document.getElementById('tapToStartMsg');
     // На остановке сразу после взлёта подсказка уже стоит под совой.
     prompt.classList.toggle('hidden', !on || SkyFlight.current()?.phase==='ready');
@@ -935,6 +941,7 @@ canvas.addEventListener('contextrestored',()=>{
     // Повторная потеря во время паузы не меняет момент остановки таймера ШАЗАМа.
     sceneRestoredAt=performance.now();
     const longBreak=sceneLostAt!=null&&sceneRestoredAt-sceneLostAt>=250;
+    if(longBreak&&!flightHeld)FlightWorld.shift(sceneLostAt);
     sceneLostAt=null;
     // Не снимаем ручную паузу, подсказку или паузу скрытой вкладки.
     if(longBreak&&!flightHeld)holdFlight(true);

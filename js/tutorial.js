@@ -662,7 +662,7 @@ function startLesson() {
             if(d.index===practiceCards.length)skyControls(false);
             owl.vy=0;mode='sky';skyRoad(d);d.visible=[];if(d.index<practiceCards.length)collectSky(d,SkyFlight.lessonBounds(),true);skyProgress();
             pauseLesson();canvas.focus({preventScroll:true});
-        });
+        },d.panel.lessonAnswers);
     }
     function skyFlap(soft=false){
         const energy=stamina;

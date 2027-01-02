@@ -126,14 +126,23 @@
 /* Посадка после неба. Золотые диски сходятся к центру стопки. */
 #normalCoins > i {position:relative}
 .deposit-coin {
-    position:absolute;left:50%;top:50%;margin:-10px;width:20px;height:20px;
+    position:absolute;left:50%;top:50%;margin:-7.5px;width:15px;height:15px;
     pointer-events:none;border-radius:50%;box-sizing:border-box;
-    background:linear-gradient(140deg,#fff3ac 5%,#ffcf47 42%,#f69513 92%);
-    border:1.5px solid #fff1a0;
-    box-shadow:0 2px 0 #b96212,0 0 9px #ffbd4680,inset 0 0 0 2px #e28a19;
+    background:linear-gradient(135deg,#fffde3 8%,#ffdb54 36%,#ed900c 60%,#fff5a2 83%);
+    box-shadow:0 1px #ffcd37,0 2px #dc7a08,0 0 5px #ffda54bd,0 0 10px #ffab3670;
 }
-.deposit-coin::before{
-    content:"";position:absolute;inset:23%;border-radius:50%;
-    background:linear-gradient(125deg,#fff2ac 15%,#ffcb36 60%);
-    box-shadow:0 1px 0 #d68b1a;
+.deposit-coin::before {
+    content:"";position:absolute;inset:1.5px;border-radius:50%;
+    background:linear-gradient(145deg,#fff59c,#ffcd32 46%,#f89d14 78%);
+    box-shadow:inset 0 1.5px 1px #bc600b,inset 0 -1px #fff3a7;
+}
+.deposit-coin::after {
+    content:"";position:absolute;inset:24%;
+    background:linear-gradient(125deg,#ffffed,#fff4a1 62%,#ffe366);
+    clip-path:polygon(50% 0,66% 32%,100% 50%,66% 67%,50% 100%,34% 67%,0 50%,34% 32%);
+}
+
+.deposit-impact {
+    position:absolute;pointer-events:none;inset:0;border-radius:50%;
+    border:1px solid #fff4ad;box-shadow:0 0 6px #ffba26,inset 0 0 5px #ffcc49;
 }

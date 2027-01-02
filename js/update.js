@@ -292,7 +292,7 @@ function update() {
     // Плавный разгон/торможение игры (~0.9 с), синхронно с музыкой
     const gsTarget = shazamGsTarget() || (speedBoostTime > 0 ? 1.30 : (slowMotionTime > 0 ? 0.70 : 1.0));
     if (gsTarget !== gameSpeedTarget) { gameSpeedFrom = gameSpeedFactor; gameSpeedTarget = gsTarget; gameSpeedT = 0; }
-    gameSpeedT = Math.min(1, gameSpeedT + dtMult / (shazamBusy() ? 100 : 54));   // в ШАЗАМ разгон плавный, начинается ещё на зарядке
+    gameSpeedT = Math.min(1, gameSpeedT + dtMult / (shazamBusy() ? 100 : SPEED_RAMP_FRAMES));   // в ШАЗАМ разгон плавный, начинается ещё на зарядке
     gameSpeedFactor = gameSpeedFrom + (gsTarget - gameSpeedFrom) * (gameSpeedT * gameSpeedT * (3 - 2 * gameSpeedT));
     currentSpeed *= gameSpeedFactor * shazamSpeedMul();   // ШАЗАМ: на зарядке игра почти замирает
     const spTarget = shazamBusy() ? 1.0 : gsTarget;   // в ШАЗАМе трубы не расходятся шире — скорость чувствуется
@@ -524,7 +524,7 @@ function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
                 it.centerX = it.x;
                 it.centerY = it.y;
             }
-            if (cityPipesActive() && pipePickups.step(it,currentSpeed,activeSqueeze)) {
+            if ((cityPipesActive() || it.fireHit) && pipePickups.step(it,currentSpeed,activeSqueeze)) {
                 items.splice(i,1);
                 continue;
             }
@@ -626,7 +626,7 @@ function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
                 magicFeathersCaught++;
                 let maxUp = false;
                 if (magicFeathersCaught % FEATHERS_FOR_MAX_UP === 0) {
-                    maxStamina += 20; featherMaxBonus += 20; maxUp = true;
+                    maxStamina += MAX_STAMINA_STEP; featherMaxBonus += MAX_STAMINA_STEP; maxUp = true;
                     setTimeout(triggerMaxStaminaUp, 650);   // блеск плашки, когда долетит шарик
                 }
                 stamina = maxStamina;
@@ -634,7 +634,7 @@ function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
                 StorageManager.save();
                 Haptics.powerup();
                 it.pendingFX = { target: 'stamina', text: `Макс. силы ${ADMIN_CFG.infiniteSec}с`, color: '#00F0FF', icon: 'svg-infinite-feather' };
-                if (maxUp) setTimeout(() => showFlightCue({title:'Запас сил вырос!',detail:'+20% к максимуму',icon:'fa-feather-pointed',color:'#75F5B8'}), 900);   // уведомление внизу, над панелью тем
+                if (maxUp) setTimeout(() => showFlightCue({title:'Запас сил вырос!',detail:`+${MAX_STAMINA_STEP}% к максимуму`,icon:'fa-feather-pointed',color:'#75F5B8'}), 900);   // уведомление внизу, над панелью тем
             } else if (it.type === 'drink') {
                 AudioFX.playCollect(true);
                 restoreFlightEnergy(it,15);StorageManager.save();
@@ -687,7 +687,7 @@ function updateFlightItems(currentSpeed,activeSqueeze,settling=false) {
                 Haptics.powerup();
                 it.pendingFX = { target: 'other', text: `Сжатие ${ADMIN_CFG.compressSec}с`, color: '#D946EF', icon: 'svg-compress' };
             } else if (it.type === 'speedup') {
-                AudioFX.playStarCollect();
+                if(speedBoostTime>0)AudioFX.playStarCollect();
                 slowMotionTime = 0;
                 const shzWas = shazamBusy();
                 speedBoostTime = ADMIN_CFG.speedSec * 60; const shz = shazamOnSpeedup();
@@ -1300,7 +1300,7 @@ function handleSecretRoulette(originX, originY) {
                 return { label: `Сжатие ${ADMIN_CFG.compressSec}с`, color: '#D946EF', icon: 'svg-compress' };
             } },
             { w: 14, kind: 'speed', type: 'speedup', run() {
-                AudioFX.playStarCollect();
+                if(speedBoostTime>0)AudioFX.playStarCollect();
                 slowMotionTime = 0;
                 speedBoostTime = ADMIN_CFG.speedSec * 60;
                 if (shazamOnSpeedup()) { AudioFX.onSpeedChanged(); Haptics.powerup(); return { label: `ШАЗАМ ${Math.round((SHZ.DUR + SHZ.FADE) / 60)}с`, color: '#FF7A00', icon: 'fa-bolt-lightning' }; }

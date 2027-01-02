@@ -495,9 +495,9 @@ function renderFigureGoals(source='info',prepared=null) {
         d.addEventListener('close',clear,{once:true});
     }
     const guide=d.querySelector('.goal-accuracy');
-    let roadTarget='—';
+    let roadTarget='от 70%';
     const preflightAccuracy=(need,target,size)=>{
-        guide.innerHTML=(need?(live?'<em>Нужно</em><span>В пути <b>'+roadTarget+'</b></span>':'<span>В небе <b>от 70%</b></span>'):'')+
+        guide.innerHTML=(need?(live?'<em>Нужно</em><span>В пути <b>'+roadTarget+'</b></span>':'<span>В небе <b>'+roadTarget+'</b></span>'):'')+
             '<span>'+(need?'Блиц':'Только Блиц')+' <b>'+target+' из '+size+'</b></span>';
     };
     preflightAccuracy(true,FlightQuestions.plan().length-1,FlightQuestions.plan().length);
@@ -512,17 +512,17 @@ function renderFigureGoals(source='info',prepared=null) {
         const info=FlightQuestions.stock(s,topic.id,f);
         if(!info)return;
         const {count,size,target}=info;
+        const road=FlightQuestions.roadSize(s,info,f);
         if(live){
-            const road=SkyFlight.roadSize(s,info,f);
             const total=road+size, correct=(s?.right||0)+(s?.blitzRight||0);
             const score=d.querySelector('.answer-count');
             score.classList.toggle('is-empty',!(s?.asked||s?.blitzAsked));
             score.innerHTML=total?correct+'<small>/'+total+'</small>':'—';
             score.parentElement.setAttribute('role','img');
             score.parentElement.setAttribute('aria-label',total?'Всего верно '+correct+' из '+total:'Вопросов нет');
-            roadTarget=road?FlightQuestions.needed(road)+' из '+road:'—';
-            preflightAccuracy(road>0,target,size);
         }
+        roadTarget=road?FlightQuestions.needed(road)+' из '+road:'—';
+        preflightAccuracy(road>0,target,size);
         if(launch){
             const tip=d.querySelector('.route-tip');
             if(s?.sky?.finishFlag&&!s.sky.finishFlag.caught)tip.textContent='Поймай финишный флажок';
@@ -530,16 +530,17 @@ function renderFigureGoals(source='info',prepared=null) {
             else if(s?.blitz?.aerial)tip.textContent=size>(s.blitzAsked||0)?'Продолжай Блиц над облаками':'Долетай до конца минуты';
             else if(!count&&!size)tip.textContent='Собирай значки темы, чтобы пройти маршрут';
             else if(info.finalOnly)tip.textContent='Лови значки темы. На финише Блиц';
+            else tip.innerHTML=flightNextStop(f);
         }
         if(!size&&s?.queue?.some(e=>e.id&&!e.blitz)){
-            guide.innerHTML='<span class="goal-notice">'+(live&&roadTarget!=='—'?'В пути нужно '+roadTarget:'В небе нужно 70% верных ответов')+'</span>';
+            guide.innerHTML='<span class="goal-notice">'+(roadTarget!=='—'?'В пути нужно '+roadTarget:'В небе нужно 70% верных ответов')+'</span>';
         }else if(!size){
             if(!s?.asked)d.querySelector('.goal-answer-tail').textContent='';
             // Новая карточка в общем банке не меняет уже начавшийся пустой Блиц.
             const message=count?'В этом полёте вопросов больше нет':FlightQuestions.emptyTitle(topic.id);
-            guide.innerHTML='<span class="goal-notice"><i class="fa-solid fa-book-open"></i>'+message+(s?.asked?'<br>В пути нужно '+(live?roadTarget:'70% верных ответов'):'')+'</span>';
+            guide.innerHTML='<span class="goal-notice"><i class="fa-solid fa-book-open"></i>'+message+(s?.asked?'<br>В пути нужно '+roadTarget:'')+'</span>';
         }else if(count<=FlightQuestions.plan().length+1||s?.blitz){
-            const need=live?roadTarget!=='—':s?.asked||!info.finalOnly;
+            const need=road>0;
             if(size===1&&!need){
                 d.querySelector('.goal-answer-tail').textContent=' и верный ответ';
                 // Чужая бронь может ещё вернуть второй вопрос. Показываем только окончательную ошибку.
@@ -549,9 +550,8 @@ function renderFigureGoals(source='info',prepared=null) {
                     return;
                 }
             }
-            if(!live||need)return preflightAccuracy(need,target,size);
-            guide.innerHTML=(need?'<span><i class="fa-solid fa-circle-check"></i>В пути <b>70%</b></span>':'')+
-              '<span><i class="fa-solid fa-bolt"></i>'+(need?'Блиц':'Только Блиц')+' <b>'+target+' из '+size+'</b></span>';
+            if(!live||need)return;
+            guide.innerHTML='<span><i class="fa-solid fa-bolt"></i>Только Блиц <b>'+target+' из '+size+'</b></span>';
         }
     };
     if(qzBankReady)syncStock();

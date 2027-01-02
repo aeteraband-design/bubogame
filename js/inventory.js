@@ -65,7 +65,8 @@ function invUse(k, btn) {
             endBadShield(); AudioFX.playShieldCollect(); shieldTime = Math.max(shieldTime, shieldSecs() * 60); shieldAppearAnim = 12;
             label = [skShieldText(), '#22C55E', 'fa-shield-halved'];
         } else if (k === 'speed') {
-            AudioFX.playStarCollect(); slowMotionTime = 0;
+            if(speedBoostTime>0)AudioFX.playStarCollect();
+            slowMotionTime = 0;
             speedBoostTime = ADMIN_CFG.speedSec * 60; const shz = shazamOnSpeedup(); AudioFX.onSpeedChanged();
             label = shz ? [`ШАЗАМ ${Math.round((SHZ.DUR + SHZ.FADE) / 60)}с`, '#FF7A00', 'fa-bolt-lightning'] : [`Ускорение ${ADMIN_CFG.speedSec}с`, '#FACC15', 'fa-bolt'];
         } else if (k === 'slow') {

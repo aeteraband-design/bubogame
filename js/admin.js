@@ -37,7 +37,7 @@
             rowDef('shazamEvery', 'До ШАЗАМа', '', 'fa-bolt-lightning', '#FF7A00', (n) => ruPlural(n, ['ускорение', 'ускорения', 'ускорений'])),
             rowDef('compressSec', 'Сжатие', '', 'fa-compress', '#D946EF', unitSec),
             rowDef('infiniteSec', 'Макс. силы', '', 'fa-feather-pointed', '#00F0FF', unitSec),
-            rowDef('feathersForMax', 'Рост запаса сил', '', 'fa-wand-magic-sparkles', '#00F0FF', (n) => ruPlural(n, ['перо до +20%', 'пера до +20%', 'перьев до +20%']))
+            rowDef('feathersForMax', 'Рост запаса сил', '', 'fa-wand-magic-sparkles', '#00F0FF', (n) => ruPlural(n, ['перо', 'пера', 'перьев']) + ` до +${MAX_STAMINA_STEP}%`)
         ],
         game: [
             rowDef('attempts', 'Попыток в начале', '', 'fa-rotate-right', '#FE7600', (n) => ruPlural(n, ['попытка', 'попытки', 'попыток'])),

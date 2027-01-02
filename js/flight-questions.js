@@ -60,11 +60,28 @@ const FlightQuestions=(()=>{
         }
         return {count,finalOnly,size,target:target(size)};
     }
+    // До Блица фиксируем и пропущенные слоты. Уменьшить цель может
+    // нехватка вопросов в общем банке, но не истечение минуты подъёма.
+    function roadSize(s,info,f=collected){
+        const asked=s?.asked||0;
+        // Старые итоги и начатые Блицы не пересчитываем задним числом.
+        const fixed=Number.isSafeInteger(s?.roadAvailable)?Math.max(asked,s.roadAvailable):asked;
+        if(!info||s?.blitz||s?.complete||s?.award||s?.finishing)return fixed;
+        const reachable=SkyFlight.roadSize(s,info,f);
+        const pool=Math.max(!asked&&info.count>1?1:0,info.count-info.size);
+        return Math.max(reachable,Math.min(fixed,asked+pool));
+    }
+    function rememberRoad(s,info){
+        const n=roadSize(s,info);
+        if(n!==s.roadAvailable){s.roadAvailable=n;s.dirty=true}
+    }
     function refresh(s){
         if(!qzBankReady||s.complete||s.award)return;
         if(s.blitz?.aerial){syncBlitz(s);return}
-        if(s.blitz||s.finishing||s.queue.length)return;
+        if(s.blitz||s.finishing)return;
         const info=stock(s);
+        rememberRoad(s,info);
+        if(s.queue.length)return;
         s.empty=info.count===0;
         s.finalOnly=info.finalOnly;
         s.noRoad=!s.asked&&info.finalOnly&&(!s.closed||!!s.noRoad);
@@ -87,7 +104,9 @@ const FlightQuestions=(()=>{
         if(!s.blitz){
             // Пока сеть догружает темы, сохраняем заработанный порог.
             // Число доступных карточек уточняется до первой брони.
-            const size=qzBankReady?Math.min(plan().length,eligible().length):plan().length;
+            const info=stock(s);
+            if(aerial&&info)rememberRoad(s,info);
+            const size=info?Math.min(plan().length,info.count):plan().length;
             const track=aerial?(plan().length===3?['l','m','x']:['l','m','m','x','x']):plan();
             s.blitz={size,levels:track,prices:prices(),target:target(size),aerial};
             if(!qzBankReady)s.blitz.awaitingBank=true;
@@ -116,6 +135,57 @@ const FlightQuestions=(()=>{
         delete b.awaitingBank;
     }
     // Предпочитаем ближайший уровень. При равной дистанции растём, не опускаемся.
+    // Редакционные номера объединяют косвенные формулировки, фотокадры
+    // и разные переводы названия. Выбор сохраняется через журнал ответов вылета.
+    const works=[
+        [241,246,268,278,279,289,305,307,317,333,339,344,2865,3821], // Игра престолов
+        [242,274,276,318,328,2862,3820], // Во все тяжкие
+        [243,286,3436],[244,283,297],[245,251,262,3298,3437,4116],
+        [247,302,3670],[249,259,287,348,2858],[252,306,313,316,325,3297,3673,4115],
+        [253,294,341,3299,3438],[255,3357],[256,265,275],[258,273,300,314,2859,3672,3899],
+        [261,280,331],[263,323],[266,321,352],[269,340],[271,315],[272,327,360,2860],
+        [277,2864,3439],[281,355,2861],[282,3869],[284,301,359],[288,291,342,2857],
+        [290,3876],[296,349],[298,320],[309,347,358],[310,2051,311,336,337,2863,2866],
+        [329,3206,4127],[335,2868,3855],[357,2867],[3203,3900],
+        [122,38,625,633,123,136,158,197,3154,3550],[126,161,195,221,4102],[127,154,2057,2106,2905,200,2851],
+        [131,6,176,3433],[132,169],[135,2080,2847,3668],[137,213,636,683,147,166,4111],[140,3964],
+        [141,4075],[142,3551],[144,3434],[145,2062,2083,3666],[150,223,3552],[151,170],
+        [155,3432],[159,2078,2852,3435],[165,199,3664],[175,2056,3661,2848],[177,3152],
+        [182,2854],[205,3667],[225,190,3665],[227,2856],[2855,3765],[334,470,2058],[2139,3669]
+    ];
+    const workByNumber=new Map(works.flatMap(group=>group.map(n=>[n,'#'+group[0]])));
+    const subjects=new WeakMap();
+    function subjectKeys(q){
+        if(subjects.has(q))return subjects.get(q);
+        const keys=new Set(),work=workByNumber.get(q.number);
+        if(work)keys.add(work);
+        // Для всех тем учитываем названия в условии и верном ответе.
+        // Ложные варианты и пояснение часто упоминают совсем другие произведения.
+        const answer=q.options?.[q.correct]||'';
+        function add(text){
+            const name=text.toLowerCase().replaceAll('ё','е').replace(/[^а-яa-z0-9]+/g,' ').trim();
+            if(name.length<3 || /^\d+$/.test(name))return;
+            keys.add(name);
+        }
+        for(const m of (q.question+' '+answer).matchAll(/«([^»]+)»|“([^”]+)”|"([^"]+)"/g))add(m[1]||m[2]||m[3]);
+        if(answer.length<=80)add(answer);
+        subjects.set(q,keys);
+        return keys;
+    }
+    function diverse(pool,s){
+        const used=new Set();
+        for(const answer of s.answers||[]){
+            const q=find(answer.id);
+            if(q)for(const key of subjectKeys(q))used.add(key);
+        }
+        if(!used.size)return pool;
+        const fresh=pool.filter(q=>{
+            for(const key of subjectKeys(q))if(used.has(key))return false;
+            return true;
+        });
+        // У исчерпанной темы не отнимаем оставшиеся новые вопросы.
+        return fresh.length?fresh:pool;
+    }
     function reserve(s,ev,failed=new Set(),preview=false){
         if(ev.id){
             const same=find(ev.id);
@@ -135,6 +205,7 @@ const FlightQuestions=(()=>{
         let pool=all.filter(q=>!failed.has(q.id));
         if(failed.size>=2&&pool.some(q=>!q.photo))pool=pool.filter(q=>!q.photo);
         if(!pool.length)throw Error('Нет готовых изображений');
+        pool=diverse(pool,s);
         const seed=ev.seed??(ev.seed=FlightDice.draw('card')*4294967296>>>0);
         const rand=cityRng(seed);
         const wanted=levels.indexOf(ev.lvl);
@@ -273,7 +344,8 @@ const FlightQuestions=(()=>{
     const needed=asked=>Math.ceil(7*asked/10);
     function marks(f){
         const s=f.quiz;
-        const normal=s.asked>0?s.right>=needed(s.asked):!!(s.noRoad||s.empty);
+        const road=roadSize(s);
+        const normal=road>0?s.right>=needed(road):!!(s.noRoad||s.empty);
         const b=s.blitz;
         // Учитываем доступный запас с сохранёнными ответами. Четыре верных
         // уже выполняют цель 4/5, даже если пятую карточку не открыли.
@@ -281,5 +353,5 @@ const FlightQuestions=(()=>{
             s.blitzAsked?s.blitzAsked===b?.size&&s.blitzRight>=target(s.blitzAsked):!!s.empty;
         return {normal,blitz};
     }
-    return {find,eligible,emptyTitle,plan,prices,stock,refresh,save,startBlitz,nextBlitz,syncBlitz,reserve,warm,cool,prepare,show,readMs,decide,advance,marks,needed};
+    return {find,eligible,emptyTitle,plan,prices,stock,roadSize,refresh,save,startBlitz,nextBlitz,syncBlitz,reserve,warm,cool,prepare,show,readMs,decide,advance,marks,needed};
 })();

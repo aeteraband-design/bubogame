@@ -1496,16 +1496,39 @@ function drawPipeCap(capX, capY, capW, capH, r, rimY, pw, red) {
         ctx.globalAlpha = alpha;
     }
 }
-// Две заготовки, один и тот же плавный переход для луны и отражения на ободке.
+// Один слой на кромку. Две наложенные шляпки удваивали яркость
+// полупрозрачных пикселей на границе во время смены освещения.
 function drawPipeCapSprite(capX, capY, capW, capH, r, rimY, pw, red, palette) {
-    const cold = window.__moonWhite || 0;
-    const alpha = ctx.globalAlpha;
-    if (cold < 1) paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, false);
-    if (cold > 0) {
-        ctx.globalAlpha = alpha * cold;
-        paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, true);
-        ctx.globalAlpha = alpha;
+    const cold=window.__moonWhite||0;
+    const warm=pipeCapImage(capX,capW,capH,r,rimY,pw,red,palette,false);
+    let spr=warm;
+    if(cold>0){
+        const rain=pipeCapImage(capX,capW,capH,r,rimY,pw,red,palette,true);
+        if(cold>=1)spr=rain;
+        else {
+            if(!warm.mix){
+                const c=document.createElement('canvas');
+                c.width=warm.c.width;c.height=warm.c.height;
+                warm.mix={...warm,c};
+                c.addEventListener('contextrestored',()=>{warm.mix.weight=null});
+            }
+            const m=warm.mix,g=m.c.getContext('2d');
+            if(g&&!g.isContextLost?.()){
+                if(m.weight!==cold){
+                    g.clearRect(0,0,m.c.width,m.c.height);
+                    g.globalAlpha=1-cold;
+                    g.drawImage(warm.c,0,0);
+                    g.globalCompositeOperation='lighter';
+                    g.globalAlpha=cold;
+                    g.drawImage(rain.c,0,0);
+                    g.globalCompositeOperation='source-over';
+                    m.weight=cold;
+                }
+                spr=m;
+            }
+        }
     }
+    ctx.drawImage(spr.c, capX + capW / 2 + spr.x, capY + capH / 2 + spr.y, spr.w, spr.h);
 }
 const CITY_CAP = {h:19, over:5, radius:6, stroke:.8};
 function tracePipeCap(g,capX,capW,capH,r) {
@@ -1521,9 +1544,9 @@ function tracePipeCap(g,capX,capW,capH,r) {
     g.quadraticCurveTo(capX, 0, capX + r, 0);
     g.closePath();
 }
-function paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, cold) {
+function pipeCapImage(capX, capW, capH, r, rimY, pw, red, palette, cold) {
     const devR = tokDevScale(ctx), hw = capW / 2 + 1, hh = capH / 2 + 1;
-    const spr = tokSprite(`cap9|${cold}|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
+    return tokSprite(`cap9|${cold}|${palette.id}|${red ? red : ''}|${pw}|${capW}|${capH}|${r}|${rimY}|${devR}`, devR, hw, hh, (g) => {
         g.translate(-(capX + capW / 2), -capH / 2);
         const path = () => tracePipeCap(g,capX,capW,capH,r);
         const cg = g.createLinearGradient(capX, 0, capX + capW, 0);
@@ -1552,7 +1575,6 @@ function paintPipeCap(capX, capY, capW, capH, r, rimY, pw, red, palette, cold) {
         g.beginPath(); g.moveTo(capX - 2, rimY); g.lineTo(capX + capW + 2, rimY); g.stroke();
         g.restore();
     });
-    ctx.drawImage(spr.c, capX + capW / 2 + spr.x, capY + capH / 2 + spr.y, spr.w, spr.h);
 }
 // поперечный шов трубы — выпуклый обод, окрашенный в тот же градиент, что и труба (повторяет её изгиб: слева в тени, справа блик от луны),
 // посередине щель, сверху и снизу от неё — по ряду болтов. Рисуется один раз в заготовку.
@@ -1786,7 +1808,7 @@ function pipeWater(pipe, dripY, topCapY, bottomY, capX, capW, stumpRim = null) {
         const gr = Math.min(1, b.age / 35), fd = Math.min(1, (b.life - b.age) / 60), r = b.rm * (0.4 + 0.6 * gr) * (0.6 + 0.4 * fd), y = stumpRim ? stumpRim(b.x,b.c) : edges[b.c];
         // Дождевые капли плавно набирают и теряют яркость вместе с влажностью.
         const rain = rainWet > 0 && !gw && !pipe._wet;
-        const visibility = rain ? gr * stormSmooth(.02,.32,rainWet) : 1;
+        const visibility = rain ? gr * stormSmooth(.02,.32,rainWet) * stormSmooth(0,12,b.life-b.age) : 1;
         ctx.globalAlpha = 0.72 * Math.min(1, fd + 0.2) * visibility;
         ctx.beginPath(); ctx.ellipse(b.x, y, r, r * 1.15, 0, Math.PI, 0); ctx.ellipse(b.x, y, r, r * 0.4, 0, 0, Math.PI); ctx.fill();
         ctx.globalAlpha = (rain ? .36 : .9) * fd * visibility; ctx.fillStyle = rain ? '#A8C6E8' : '#F2FAFF';

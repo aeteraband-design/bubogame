@@ -9,7 +9,7 @@ module.exports = function checkQuestionVisuals() {
         !BuboStorage.stopped && pfGet()?.tutorialSkipped && !FlightAttempts.occupied().length && !PG.xp,
         'Нужно открытое меню нового профиля');
     const before={route,collected,color:CATEGORIES.question.color,sound:SkyArt.sound,focus:document.activeElement};
-    const q={lvl:'l',question:'Сколько сторон у квадрата?',options:{A:'Две',B:'Четыре',C:'Шесть',D:'Восемь'},correct:'B'};
+    const q={lvl:'s',question:'Сколько сторон у квадрата?',options:{A:'Две',B:'Четыре',C:'Шесть',D:'Восемь'},correct:'B'};
     const rows=[], reduced=goalMotion.matches;
     function run(id,leg,sample=false) {
         const name=(sample?'Урок ':'')+id+' / '+(leg===3?'Блиц':'небо '+leg);
@@ -23,11 +23,25 @@ module.exports = function checkQuestionVisuals() {
         const s=collected.quiz={queue:[ev],blitz:{size:5,target:4},blitzRight:3,blitzAsked:4};
         if(!sample)s.sky={leg,color,phase:'question',elapsed:45,opened:leg===1?0:1,limit:leg===4?2:3};
         s.answers=[{ok:true},{ok:true},{ok:false}];
+        if(blitz)s.answers.push({ok:true});
+        if(sample)s.lessonAnswers=s.answers.slice();
         function progress(right) {
-            if(sample||blitz)return;
-            const label=at('.fq-title small').textContent.replace(/\s+/g,' ');
-            test(label.startsWith('Вопрос '+(s.sky.opened+1)+' из '+s.sky.limit+' ·'),'номер вопроса');
-            test(at('.fq-target').textContent.trim().replace(/\s+/g,' ')==='Верно '+right+' из '+s.sky.limit,'счёт подъёма');
+            if(sample&&!blitz)return;
+            const steps=at('.fq-steps'), n=blitz?ev.blitz:s.sky.opened+1, total=blitz?s.blitz.size:s.sky.limit;
+            test(steps.getAttribute('aria-label').startsWith((blitz?'Блиц ':'Вопрос ')+n+' из '+total+'.'),'номер вопроса');
+            if(blitz&&!sample)test(steps.parentElement===at('.fq-title small')&&steps.firstChild.textContent==='Блиц','Блиц рядом со знаками');
+            test(steps.querySelectorAll('.current').length===1,'один выделенный вопрос');
+            test(steps.querySelectorAll('.fa-question').length===total-n+Number(!right),'знаки у текущего и будущих вопросов');
+            if(!right){
+                const current=steps.querySelector('.now');
+                test(getComputedStyle(current).boxShadow.includes('inset'),'кольцо как в небе');
+                const level=at('.fq-level').getBoundingClientRect();
+                test(Math.abs(level.top+level.height/2-current.getBoundingClientRect().top-current.getBoundingClientRect().height/2)<2,'кружки и сложность в одной строке');
+                test(level.right<=at('.fq-timer').getBoundingClientRect().left,'сложность не перекрывает таймер');
+            }
+            test(steps.children.length===total&&steps.children[n-1].classList.contains('current'),'текущий кружок');
+            test(steps.children[n-1].classList.contains(right?'right':'now'),'результат');
+            if(!blitz)test(steps.querySelectorAll('.right').length===right&&!at('.fq-target'),'счёт подъёма');
         }
         card.open(sample&&blitz);
         card.question(s,ev,q);
@@ -61,7 +75,7 @@ module.exports = function checkQuestionVisuals() {
             const reading=seconds===null, part=now-ev.open+' мс';
             card.timer(ev,now);
             const eye=ring.querySelector('.fa-eye'), digit=ring.querySelector('b');
-            const hint=reading?'Прочитай вопрос':'Выбери ответ';
+            const hint=reading?'Можно ответить через '+Math.min(5,Math.ceil((ev.ready-now)/1000))+' с':'Выбери ответ';
             test(panel.dataset.phase===(reading?'read':'pick') && at('.fq-hint').textContent===hint &&
                 ring.getAttribute('aria-label')===hint,'фаза или подпись в '+part);
             test(reading?eye?.getClientRects().length && getComputedStyle(eye).visibility==='visible':!eye,

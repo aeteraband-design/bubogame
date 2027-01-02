@@ -513,6 +513,17 @@ const SkyArt=(()=>{
         const flying=!gate&&!up&&k.phase!=='ready'&&!down,finish=down&&k.leg===3;
         const t=k.t+1.12,rise=riseAt(k);
         const opening=up?smooth(2.24,3.8,t):1;
+        if(gate&&!tutorialSession){
+            // До подхвата продолжается та же сцена с погодой, водой, щитом и последними трубами.
+            const lens=1+(camZoom-1)*(1-smooth(0,.66,k.t));
+            drawScene(null,g,false,0,{lens,paint(){
+                g.save();
+                SkyGates.draw(g,k.clock,k.x,b.gateY,0,route.current,gfxQuality);
+                g.restore();
+            }});
+            reveal(k,b,trail);
+            return;
+        }
         if(rise<.585){
             g.save();
             drawScene(null,g,true,rise*height*.96);
@@ -570,8 +581,11 @@ const SkyArt=(()=>{
         }
         const coast=(down&&!k.fromCard)||k.phase==='unlock';
         const coastTime=unlockTime||.46;
-        if(gate||k.phase==='fly'||coast){
+        const departing=up&&rise<.585;
+        const weather=1-smooth(.06,.585,rise);
+        if(gate||k.phase==='fly'||coast||departing){
             g.save();
+            if(departing)g.globalAlpha*=weather;
             if(coast)g.globalAlpha*=1-smooth(0,coastTime,k.t);
             if(!coast||k.t<coastTime){
                 drawParticleList(particles);
@@ -598,11 +612,24 @@ const SkyArt=(()=>{
         if(wave)g.rotate(wave.turn);
         g.scale(zoom*(1+squeeze*.75),zoom*(1-squeeze));g.translate(-owl.x,-owl.y);
         try{drawFlightOwl()}finally{g.restore();owl.speedSquint=squint}
-        if(gate||k.phase==='fly'||coast&&k.t<coastTime){
+        if(gate||k.phase==='fly'||coast&&k.t<coastTime||departing){
             g.save();
+            if(departing)g.globalAlpha*=weather;
             if(coast)g.globalAlpha*=1-smooth(0,coastTime,k.t);
             drawShieldBubbles();shazamDrawFx();drawIceShards();
             g.restore();
+        }
+        if(!tutorialSession && (up||down) && weather>0){
+            if(!citySnow() && gfxQuality==='high' && stormGradeK()>=.02){
+                stormGrade(weather);
+                if(up){
+                    g.save();
+                    g.translate(owl.x,owl.y);g.scale(zoom,zoom);g.translate(-owl.x,-owl.y);
+                    stormDrawLitOwl(stormGradeK()*weather,1);
+                    g.restore();
+                }
+            }
+            stormDrawRain(weather,1);
         }
         if(up||down)front(g,t,rise,true,k.leg,up);
         reveal(k,b,trail);

@@ -54,7 +54,7 @@ module.exports = async function checkSkyStock() {
             collected.skyStops=[19,47,79];
             Object.assign(state,{closed:false,asked:0,right:0,skyDone:0});
             stock(available);
-            const size=SkyFlight.roadSize(state,bank.stock(state));
+            const size=bank.roadSize(state,bank.stock(state));
             check(size===expected.reduce((a,b)=>a+b,0),'Вопросы пути при запасе '+available);
             for(const [i,leg] of SkyFlight.legs().entries()){
                 stock(available-state.asked);
@@ -407,38 +407,38 @@ module.exports = async function checkSkyStock() {
         }
         try {
             FlightCard.open();
-            check(hint(5,0,24,1)==='Верно 0 · нужно 4' && !!FlightCard.el.querySelector('.fq-target .fa-star'),
+            check(hint(5,0,24,1)==='Нужно 4 из 5' && !!FlightCard.el.querySelector('.fq-target .fa-star'),
                 'До первого ответа видна цель Блица');
-            check(hint(5,4,54,60,true)==='Блиц зачтён · 5 верных ответов' &&
+            check(hint(5,4,54,60,true)==='Блиц зачтён' &&
                 !!FlightCard.el.querySelector('.fq-target .fa-check'),'Итог идеального Блица');
-            check(hint(5,3,46,59.99)==='Верно 3 · нужно 4',
+            check(hint(5,3,46,59.99)==='Нужно 4 из 5',
                 'До нуля четвёртый вопрос сохраняет подсказку полного Блица');
-            check(hint(5,3,46,60)==='Нужен ещё 1 верный ответ' &&
-                hint(5,3,46,60,false)==='Третья звезда недоступна.' && stars(collected.quiz)===2,
+            check(hint(5,3,46,60)==='Нужен верный ответ' &&
+                hint(5,3,46,60,false)==='3-я звезда недоступна' && stars(collected.quiz)===2,
                 'Последняя карточка в 0:00 не обещает запас ошибки или пятую после 3/4');
-            check(hint(5,3,46,60,true)==='Блиц зачтён · 4 верных ответа' && stars(collected.quiz)===3,
+            check(hint(5,3,46,60,true)==='Блиц зачтён' && stars(collected.quiz)===3,
                 'Четвёртый верный в 0:00 выполняет цель без пятого');
-            check(hint(2,0,24,60)==='Нужен ещё 1 верный ответ' &&
-                hint(2,0,24,60,false)==='Третья звезда недоступна.' && stars(collected.quiz)===2,
+            check(hint(2,0,24,60)==='Нужен верный ответ' &&
+                hint(2,0,24,60,false)==='3-я звезда недоступна' && stars(collected.quiz)===2,
                 'Для цели 1 из 2 единственный заработанный вопрос обязателен');
-            check(hint(2,0,55,60)==='Нужен ещё 1 верный ответ' &&
-                hint(2,0,56,60)==='Верно 0 · нужно 1' &&
-                hint(2,0,56,60,false)==='Нужен ещё 1 верный ответ',
+            check(hint(2,0,55,60)==='Нужен верный ответ' &&
+                hint(2,0,56,60)==='Нужно 1 из 2' &&
+                hint(2,0,56,60,false)==='Нужен верный ответ',
                 'Два заработанных кольца в 0:00 оставляют второй шанс');
 
-            check(hint(1,0,24,18,false)==='Третья звезда недоступна.' &&
-                !FlightCard.el.querySelector('.fq-missed'),
+            check(hint(1,0,24,18,false)==='3-я звезда недоступна' &&
+                !FlightCard.el.querySelector('.fq-value'),
                 'После единственного ответа Блица больше нет обещания монет');
             const gone=sample(3,1);
             Object.assign(gone.sky,{phase:'question',limit:5,elapsed:43});
             const ev={id:q.id,order:'ABCD',sky:3,blitz:4,prize:12,deadline:12345};
             FlightCard.question(gone,ev,q);
-            check(FlightCard.el.querySelector('.fq-missed p')?.textContent.includes('монеты'),
+            check(FlightCard.el.querySelector('.fq-target.missed') && FlightCard.el.querySelector('.fq-value')?.textContent.includes('+12'),
                 'При остатке вопросов без третьей звезды подсказка о монетах сохраняется');
             gone.blitzAsked=5;
             gone.sky.opened=4;
             FlightCard.question(gone,{...ev,blitz:5,result:{ok:false,timeout:true}},q);
-            check(!FlightCard.el.querySelector('.fq-missed'),'После пятого ответа нет обещания монет');
+            check(!FlightCard.el.querySelector('.fq-value'),'После пятого ответа нет обещания монет');
 
             // Разбор помечает только нужные варианты в экранном порядке.
             // Проверяем и нижние кнопки перед ответом, и повторное открытие.

@@ -246,13 +246,13 @@ function waterDripOwl(hx, hy) {
     const B = owl._wb || (owl._wb = []);
     if (B.length < 18) B.push({ t: bi + Math.random() * 0.5, r: 0.9 + Math.random() * 0.7, age: 0, v: 0, own: 1 });
 }
-function waterUpdate(speed, squeeze) {
+function waterUpdate(speed, squeeze, transit=false) {
     const dt = dtMult, shz = typeof shazamBusy === 'function' && shazamBusy();
     let lv0 = 0; try { lv0 = getDifficultyIndex(); } catch (e) {}
     // сила по ступеням: Суперлайт/Лайт — слабый напор, Медиум/Медиум+ — средний, Хард/Хард+ — сильный (внутри ступени чуть растёт)
     const lv = [0, .67, 1.47, 2.3, 3.2, 4.17, 5][lv0];
     if (waterTime > 0) {
-        waterTime -= dt;
+        if(!transit)waterTime -= dt;
         if (waterTime <= 0) { WATERFX.wetT = 900; if (!shz) { try { AudioFX.playWaterEnd(); } catch (e) {} } }   // после «Водонапора» трубы ещё ~15 с мокрые, как после дождя
         for (const p of pipes) {
             if (p.x + p.width < -40 || p.x > width + 40) continue;
@@ -317,9 +317,9 @@ function waterUpdate(speed, squeeze) {
             // значок под струёй: вода чуть-чуть стекает по нему в стороны (капля лишь немного отклоняется и летит дальше)
             if (!d.nudged) for (const it of obst) {
                 const ox = p.x + d.x - it.x, oy = d.y - it.y, rr = (it.radius || 16) + d.r * 0.5;
-                if (ox * ox + oy * oy < rr * rr) { if (gameActive && s.on && !shz) pipePickups.jet(it,p,ox,oy); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + drop() * 0.22); d.vy *= 0.92; break; }
+                if (ox * ox + oy * oy < rr * rr) { if (!transit && gameActive && s.on && !shz) pipePickups.jet(it,p,ox,oy); d.nudged = true; d.vx += (ox >= 0 ? 1 : -1) * (0.18 + drop() * 0.22); d.vy *= 0.92; break; }
             }
-            if (gameActive) {
+            if (!transit && gameActive) {
                 const wx = p.x + d.x, ddx = wx - owl.x, ddy = d.y - owl.y;
                 if (ddx * ddx + ddy * ddy < R * R) {
                     if (shz) {   // ШАЗАМ прорезает струю: капля на пути совы исчезает, а брызги отлетают вперёд, чуть вверх или вниз
@@ -454,7 +454,7 @@ function waterUpdate(speed, squeeze) {
     }
     window.__owlInWater = hits;   // сова под струёй — для протрезвления (update.js)
     if (owl._wWet) owl._wWet = Math.max(0, owl._wWet - 0.0015 * dt);
-    if (WATERFX.wetT > 0) WATERFX.wetT = Math.max(0, WATERFX.wetT - dt);   // сова понемногу обсыхает
+    if (!transit && WATERFX.wetT > 0) WATERFX.wetT = Math.max(0, WATERFX.wetT - dt);   // сова понемногу обсыхает
     if (hits && gameActive && !shz) {
         let k = imp;
         if (shieldTime > 0) k *= 0.55;            // щит тоже сносит, но слабее

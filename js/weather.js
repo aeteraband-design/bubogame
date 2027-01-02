@@ -562,8 +562,8 @@ function stormCityLayerLight(L, li, off, y0) {
 // ---------- дождь (поверх всего: труб, значков и совы) ----------
 // в дождь краски приглушаются: сова и трубы становятся серее и чуть темнее (фон и так серый — его почти не трогает)
 function stormGradeK() { if(citySnow()) return stormSmooth(.06,.92,stormCover); if(citySand()) return 0; return Math.min(1, Math.max(0, STORM.wet || 0) * 1.2) * Math.min(1, stormCover || 0); }
-function stormGrade() {
-    const k = stormGradeK();
+function stormGrade(visibility=1) {
+    const k = stormGradeK()*visibility;
     if (k < 0.02) return;
     ctx.save();
     // В обычном режиме один холодный полупрозрачный слой вместо двух
@@ -789,9 +789,9 @@ function cityJungle(){return !tutorialSession && route.current===4;}
 const sandFx={height:0,grains:[]};
 function sandStrength(){return stormSmooth(.04,1,stormCover);}
 function sandPulse(){return .78+.15*Math.sin(routeClock*2.7)+.07*Math.sin(routeClock*5.2);}
-function sandGusts(front){
+function sandGusts(front,visibility=1){
     if(stormCover<.001)return;
-    const t=routeClock, strength=sandStrength();
+    const t=routeClock, strength=sandStrength()*visibility;
     const gust=sandPulse();
     ctx.save();
     if(!front){
@@ -885,7 +885,7 @@ function prepareSnow(){
         g.stroke();
     });
 }
-function drawSnow(rk){
+function drawSnow(rk,visibility,lens){
     const flakes=STORM.snow, hits=STORM.snowHits;
     if(rk<=0 && !hits.length && !flakes.length)return;
     prepareSnow();
@@ -893,7 +893,7 @@ function drawSnow(rk){
     const density=gfxQuality==='low'?60:gfxQuality==='medium'?84:108;
     const target=Math.round(density*Math.min(2.3,Math.max(1,width/430))*Math.sqrt(rk));
     while(flakes.length<target)flakes.push({x:Math.random()*width,y:Math.random()*height,z:Math.random(),phase:Math.random()*6.28,alpha:0});
-    const cz=camZoom || 1, ox=width/2+(owl.x-width/2)*cz, oy=height/2+(owl.y-height/2)*cz;
+    const cz=lens || 1, ox=width/2+(owl.x-width/2)*cz, oy=height/2+(owl.y-height/2)*cz;
     const shielded=shieldTime>0, radius=(shielded?28:15)*cz;
     const canLand=(gameActive||waitingFirstTap)&&owl.visible;
     const wind=.24+.57*rk+.16*Math.sin(frame*.014);
@@ -918,7 +918,7 @@ function drawSnow(rk){
             f.y=-7;f.x=Math.random()*width;continue;
         }
         const big=z>.86, size=(big?7+z*3:2.4+z*4.6);
-        ctx.globalAlpha=(.4+z*.56)*f.alpha;
+        ctx.globalAlpha=visibility*(.4+z*.56)*f.alpha;
         ctx.drawImage(big?snowFlake:snowDust,f.x-size/2,f.y-size/2,size,size);
     }
     for(let i=hits.length-1;i>=0;i--) {
@@ -926,7 +926,7 @@ function drawSnow(rk){
         const t=h.t/(h.shielded?16:32);
         if(t>=1 || !canLand || h.shielded!==shielded){hits.splice(i,1);continue;}
         const x=ox+h.x, y=oy+h.y;
-        ctx.globalAlpha=1-t*t;
+        ctx.globalAlpha=visibility*(1-t*t);
         ctx.drawImage(snowFlake,x-4,y-4,8,8);
         if(t<.6)for(let k=-1;k<=1;k++){
             ctx.drawImage(snowDust,x+k*13*t-1.6,y-19*t+20*t*t-1.6,3.2,3.2);
@@ -934,10 +934,10 @@ function drawSnow(rk){
     }
     ctx.restore();
 }
-function stormDrawRain() {
+function stormDrawRain(visibility=1,lens=camZoom) {
     const si = Math.max(0, stormIntensity), rk = stormRainK(si);
-    if(citySand()){sandGusts(true);return;}
-    if(citySnow()){drawSnow(rk);return;}
+    if(citySand()){sandGusts(true,visibility);return;}
+    if(citySnow()){drawSnow(rk,visibility,lens);return;}
     const lowQ = gfxQuality === 'low', tropical=cityJungle(), N = tropical ? (lowQ?156:318) : (lowQ?110:220);
     const n = Math.round(N * rk);
     const D = STORM.drops;
@@ -954,7 +954,7 @@ function stormDrawRain() {
     const shOn = shieldTime > 0 && gameActive && owl && owl.visible;
     ctx.save();
     if (shOn) {
-        const cz = (typeof camZoom === 'number') ? camZoom : 1, ox = width / 2 + (owl.x - width / 2) * cz, oy = height / 2 + (owl.y - height / 2) * cz, R = 28 * cz;
+        const cz = lens, ox = width / 2 + (owl.x - width / 2) * cz, oy = height / 2 + (owl.y - height / 2) * cz, R = 28 * cz;
         ctx.beginPath(); ctx.rect(-50, -50, width + 100, height + 100); ctx.arc(ox, oy, R, 0, Math.PI * 2, true); ctx.clip('evenodd');
         // капля долетела до сферы: на этом месте — маленький всплеск, сама капля дальше не летит
         for (const d of D) {
@@ -981,7 +981,7 @@ function stormDrawRain() {
         // толщина — не тоньше ~1,2 экранного пикселя: иначе при пониженном качестве косые штрихи «рвутся» лесенкой
         const S = Math.max(0.5, (typeof viewScale === 'number' ? viewScale : 1) * renderScale * (typeof WORLD_K === 'number' ? WORLD_K : 1));
         const lw = Math.max(pass ? 1.1 : 0.8, (pass ? 1.5 : 1.2) / S);
-        ctx.globalAlpha = (pass ? (0.2 + 0.28 * heavy) : (0.14 + 0.22 * heavy)) * Math.min(1, (pass ? 1.1 : 0.8) / lw * 1.15);
+        ctx.globalAlpha = visibility * (pass ? (0.2 + 0.28 * heavy) : (0.14 + 0.22 * heavy)) * Math.min(1, (pass ? 1.1 : 0.8) / lw * 1.15);
         ctx.lineWidth = lw;
         ctx.stroke();
     }

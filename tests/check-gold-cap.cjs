@@ -38,14 +38,14 @@ module.exports=async function checkGoldCap(page,inspect=async()=>{}){
         try{
             rwPickPrize=gold=>{
                 if(!gold)throw Error('Выбрана обычная рулетка');
-                return 'coins500';
+                return 'coins200';
             };
             BuboStorage.transaction(()=>{cityFinish();cityFinish()});
         }finally{rwPickPrize=draw}
         triggerVictory();
     });
     const first=await read();
-    assert.equal(first.draw?.key,'coins500');
+    assert.equal(first.draw?.key,'coins200');
     assert(first.draw.overflow&&first.draw.gold&&first.unseen);
     assert.deepEqual([first.stock,first.waiting,first.earned,first.spent],[3,2,1,1]);
     assert(!await page.locator('#vicHomeBtn').isVisible());
@@ -67,7 +67,7 @@ module.exports=async function checkGoldCap(page,inspect=async()=>{}){
     await inspect('prize','#rwResCard');
     await page.evaluate(()=>{document.getElementById('rwClaimBtn').click();claimRoulettePrize()});
     const after=await read();
-    assert.equal(after.coins,first.coins+500);
+    assert.equal(after.coins,first.coins+200);
     assert.equal(after.history,first.history+1);
     assert.equal(after.draw,null);
     assert(!after.unseen);

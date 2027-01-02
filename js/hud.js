@@ -1,5 +1,5 @@
 // Прежняя цена пары сохранена в семи группах. Места выдачи определяет SkyFlight.
-const COIN_PATH_VALUES = [3, 4, 5, 6, 8, 10, 12];
+const COIN_PATH_VALUES = [3, 4, 4, 5, 6, 8, 10];
 let pipes = [];
 let items = [];
 let particles = [];
@@ -1207,7 +1207,11 @@ function rarePipeStep(pipe,prev,vb) {
     if(step<72||step<Math.abs(pipe.top-from)+10)return;
     let dir=roll&1?1:-1;
     if(from+dir*step<vb.min||from+dir*step>vb.max)dir=-dir;
-    const top=Math.round(from+dir*step);
+    // Сохраняем выбранную сторону и частоту. Добавляем до 8 единиц только
+    // при запасе высоты, оставляя прежний предел для низких экранов.
+    const room=dir>0?vb.max-from:from-vb.min;
+    const extra=Math.max(0,Math.min(8,Math.floor(room-step),Math.floor(span*.92)-step));
+    const top=Math.round(from+dir*(step+extra));
     if(top<vb.min||top>vb.max)return;
     pipe.top=top;
     pipe.bottom=height-pipe.gap-top;

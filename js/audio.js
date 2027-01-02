@@ -1148,12 +1148,33 @@ const AudioFX = {
             this._toneSweep(t, 3.0, 40, 170, 160, 1500, 0.12, 'sawtooth', 0.5); this._toneSweep(t, 3.0, 32, 90, 90, 400, 0.11, 'sine', 0.5); this._noiseBand(t, 3.0, 250, 1400, 0.8, 0.06, 0.55);   // время снова разгоняется
         } catch (e) {}
     },
-    playSpeedUpStart() {  // ускорение: нарастающий свист
-        try {
-            if (!this.ctx || this.ctx.state !== 'running') return;
-            const t = this.ctx.currentTime;
-            this._noiseBand(t, 3.6, 260, 1100, 0.9, 0.16, 0.4); this._noiseBand(t, 3.6, 700, 2100, 3.0, 0.03, 0.45); this._toneSweep(t, 3.6, 70, 150, 300, 700, 0.08, 'sawtooth', 0.4);   // ветер усиливается, поток свистит выше, гул набирает обороты
-        } catch (e) {}
+    playSpeedUpStart() {
+        const c=this.ctx;
+        if(!c || c.state!=='running' || this.isSfxMuted)return;
+        const t=c.currentTime, duration=SPEED_RAMP_FRAMES/60;
+        const bus=c.createGain();
+        bus.connect(this.sfxGain || c.destination);
+        const gain=bus.gain;
+        gain.setValueAtTime(0,t);
+        gain.linearRampToValueAtTime(.8,t+.05);
+        gain.linearRampToValueAtTime(1,t+duration*.54);
+        gain.linearRampToValueAtTime(0,t+duration);
+        // Высота повторяет плавный набор скорости в update(). Дыхание потока шире тона.
+        const osc=c.createOscillator(),level=c.createGain();
+        osc.type='triangle';
+        const curve=new Float32Array(55);
+        for(let i=0;i<curve.length;i++){
+            const u=i/(curve.length-1);
+            curve[i]=155*Math.pow(3.55,u*u*(3-2*u));
+        }
+        osc.frequency.setValueCurveAtTime(curve,t,duration);
+        level.gain.value=.185;
+        osc.connect(level);level.connect(bus);
+        osc.start(t);osc.stop(t+duration+.01);
+        this._noiseBand(t,duration,320,2280,1.1,.24,.48,bus);
+        this._noiseBand(t+.07,duration-.07,580,3140,3.8,.064,.55,bus);
+        this._boostEnvelope=bus;
+        osc.onended=()=>{if(this._boostEnvelope===bus)this._boostEnvelope=null;bus.disconnect()};
     },
     playSpeedUpEnd() {    // скорость возвращается к обычной
         try {
@@ -1169,8 +1190,15 @@ const AudioFX = {
             const prev = this._lastSpeedState || 'normal';
             if (st !== prev) {
                 this._lastSpeedState = st;
-                // отдельные звуки ускорения/замедления убраны: темп и высота музыки сами показывают, что игра ускорилась или замедлилась
-                if (st === 'slow') this.playSlowEnter(); else if (prev === 'slow') this.playSlowExit();   // вход в замедление и выход из него — короткие «оседание» и «подъём»
+                if(prev==='boost' && this._boostEnvelope){
+                    const a=this._boostEnvelope.gain,now=this.ctx.currentTime;
+                    const value=a.value;
+                    a.cancelScheduledValues(now);a.setValueAtTime(value,now);
+                    a.linearRampToValueAtTime(0,now+.03);
+                }
+                if(st==='boost' && !shazamBusy())this.playSpeedUpStart();
+                else if(st==='slow')this.playSlowEnter();
+                else if(prev==='slow' && !shazamBusy())this.playSlowExit();
             }
         } catch (e) {}
         this.updateSpeedFactor(); // фиксируем начало плавного разгона/торможения

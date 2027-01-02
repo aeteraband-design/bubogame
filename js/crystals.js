@@ -195,12 +195,12 @@ function crystalMistUpdate(speed, squeeze) {
         if (m.a <= 0 || m.x < -60) crystalMist.splice(i, 1);
     }
 }
-function crystalUpdate(speed, squeeze) {
+function crystalUpdate(speed, squeeze, transit=false) {
     const dt = dtMult, shz = typeof shazamBusy === 'function' && shazamBusy();
     crystalRedK = Math.max(0, Math.min(1, crystalRedK + (crystalTime > 0 ? 1 : -1) * dt / 50));   // трубы краснеют и остывают ~0,8 с
     crystalMistUpdate(speed, squeeze);
     if (crystalTime > 0) {
-        crystalTime -= dt;
+        if(!transit)crystalTime -= dt;
         if (crystalTime <= 0 && !shz) { try { AudioFX.playPipesCool(); } catch (e) {} }   // трубы остывают
         let lv = 0; try { lv = getDifficultyIndex(); } catch (e) {}
         const N = CRYSTAL.PER_PIPE[lv] || 1;
@@ -262,7 +262,7 @@ function crystalUpdate(speed, squeeze) {
         }
         let gone = c.x < -40 || c.y > height + 30 || c.y < -30;
         if (!inGap) { if (gone) crystals.splice(i, 1); continue; }
-        if (!gone && gameActive && !shz) {
+        if (!gone && !transit && gameActive && !shz) {
             pipePickups.fire(c,speed*dt);
             if(c.struck){crystals.splice(i,1);continue}
         }
@@ -271,9 +271,9 @@ function crystalUpdate(speed, squeeze) {
             c.kn = true; c.reflected=!shz; c.kl = 60; c.kvx = Math.cos(a) * pow + (shz ? 2 : 0); c.kvy = Math.sin(a) * pow - 1;
             crystalBurst(c.x, c.y, shz ? 8 : 5);
         };
-        if (!gone && gameActive && shz) {
+        if (!gone && !transit && gameActive && shz) {
             if (Math.hypot(owl.x - c.x, owl.y - c.y) < owl.radius * 2.4) knock(9);   // ШАЗАМ сдувает шары
-        } else if (!gone && gameActive) {
+        } else if (!gone && !transit && gameActive) {
             const d = Math.hypot(owl.x - c.x, owl.y - c.y);
             if (shieldTime > 0) {
                 if (d < owl.radius * 1.45 + rr * 0.5) { try { shieldBump(Math.atan2(c.y - owl.y, c.x - owl.x), 0.45); } catch (e) {} knock(5); }

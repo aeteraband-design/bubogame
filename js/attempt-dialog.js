@@ -28,7 +28,7 @@ const AttemptDialog=(()=>{
             row.f.question+'<small>/'+FLIGHT_GOAL+'</small></strong>';
     }
     function balance(free){
-        return '<div id="attemptBalance"><span>Попытки для новых полётов:</span>'+
+        return '<div id="attemptBalance"><span>Свободно попыток</span>'+
             '<strong><i class="fa-solid fa-rotate-right" aria-hidden="true"></i><span>'+free+'</span></strong></div>';
     }
     function paused(){
@@ -39,10 +39,10 @@ const AttemptDialog=(()=>{
         const pastDay=rows.some(row=>!FlightAttempts.current(row.f.attempt));
         const d=open('pause','Полёты на паузе',
             balance(free)+'<p id="attemptNote">'+
-            (rows.length===1?'Продолжай начатый полёт без новой попытки:':'Выбери полёт. Новая попытка не понадобится:')+'</p>'+
+            (rows.length===1?'Продолжай без новой попытки.':'Выбери полёт. Новая попытка не нужна.')+'</p>'+
             '<div class="ad-list">'+rows.map(row=>'<button type="button" class="ad-card" style="--ad-tone:'+flightColor(qzTheme(row.id))+'">'+
                 '<span class="sr-only">Продолжить полёт </span>'+label(row)+'<i aria-hidden="true" class="fa-solid fa-play"></i></button>').join('')+'</div>'+
-            '<p class="ad-save">'+(pastDay?'Полёты с прошлых дней можно завершить без расхода сегодняшних попыток.':'После победы попытку можно использовать снова.')+'</p>'+
+            (pastDay?'':'<p class="ad-save">После победы попытка снова свободна.</p>')+
             (!free?'<button type="button" class="gd-alt ad-shop"><i class="fa-solid fa-store" aria-hidden="true"></i><span class="font-black">В лавку</span></button>':''),paused);
         d.querySelectorAll('.ad-list button').forEach((b,index)=>b.onclick=()=>{
             if(!d.open)return;
@@ -56,14 +56,14 @@ const AttemptDialog=(()=>{
         const bound=FlightAttempts.held(row.f), target=collected, dest=route.current;
         if(row.f!==target)return;
         const free=FlightAttempts.free(),canStart=free>0;
-        const loss=bound?(row.f.question?'Ты потеряешь попытку и собранные значки.':'Если начать заново, эта попытка сгорит.'):'Значки этого полёта обнулятся.';
+        const loss=bound?(row.f.question?'Текущая попытка и значки сгорят.':'Текущая попытка сгорит.'):'Значки полёта обнулятся.';
         const note=(canStart?
-            'Чтобы начать заново, нужна одна попытка. '+loss:
-            'Для нового полёта нужна ещё одна попытка.');
+            'Ты начнёшь с новой попытки. '+loss:
+            'Нужна ещё одна попытка.');
         const d=open('triangle-exclamation','Начать заново?',
             '<div class="ad-card" style="--ad-tone:'+flightColor(qzTheme(row.id))+'">'+label(row)+'</div>'+
             balance(free)+'<p id="attemptNote">'+note+'</p>'+
-            '<p class="ad-save">'+(canStart?'Рекорды, монеты и награды останутся у тебя.':bound?'Можно продолжить полёт с той же попыткой.':'Значки сохранятся до возвращения.')+'</p>'+
+            '<p class="ad-save">'+(canStart?'Рекорды, монеты и награды сохранятся.':bound?'Текущий полёт можно продолжить.':'Значки сохранятся до возвращения.')+'</p>'+
             '<button type="button" class="btn-bubo gd-main ad-stay"><i class="fa-solid fa-play" aria-hidden="true"></i><span class="font-black">'+(bound||canStart?'Продолжить полёт':'Полёты на паузе')+'</span></button>'+
             '<button type="button" class="gd-alt ad-next"><i class="fa-solid '+(canStart?'fa-rotate-left':'fa-store')+'" aria-hidden="true"></i>'+
                 '<span class="font-black">'+(canStart?'Начать заново':'В лавку за попыткой')+'</span></button>',()=>restart(row));

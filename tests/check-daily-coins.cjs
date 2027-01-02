@@ -15,7 +15,7 @@ module.exports=async function checkDailyCoins(legacy=false){
     d.tasks={a:'A10',n:'N3',map:0,kind:1,alt:35};
     try{
         let done=0;
-        for(const [leg,tour,amount,price] of legacy?[[1,1,22,43],[2,4,18,61],[3,6,16,88]]:[[1,1,19,35],[2,3,13,37],[4,5,12,52],[3,6,12,68]]){
+        for(const [leg,tour,amount,price] of legacy?[[1,1,22,40],[2,4,18,48],[3,6,16,72]]:[[1,1,19,34],[2,3,13,30],[4,5,12,40],[3,6,12,56]]){
             delete s.sky;
             s.skyDone=done;done|=1<<(leg-1);
             pipes.length=items.length=0;
@@ -60,10 +60,10 @@ module.exports=async function checkDailyCoins(legacy=false){
                     'Блиц должен вести к итогам без спуска и повторной выплаты');
             }
         }
-        check(d.found===192&&d.pickups===56&&collected.points.coins===192,'Полная сумма и выдача');
-        check(d.tasks.counts.coinTours===(legacy?3:4)&&d.tasks.counts.richTours===(legacy?3:4)&&d.tasks.counts.bigCoin===6,
+        check(d.found===160&&d.pickups===56&&collected.points.coins===160,'Полная сумма и выдача');
+        check(d.tasks.counts.coinTours===(legacy?3:4)&&d.tasks.counts.richTours===(legacy?3:4)&&d.tasks.counts.bigCoin===5,
             'Разные туры, включая Блиц');
-        check(pfLoad(PG_KEY,{}).daily.found===192,'Доход дня сохранён');
+        check(pfLoad(PG_KEY,{}).daily.found===160,'Доход дня сохранён');
         return out;
     }finally{
         dtMult=step;

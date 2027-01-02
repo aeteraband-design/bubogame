@@ -831,7 +831,7 @@ const visitorArt=(()=>{
         return t<3.35?5.04+(t-3.35)*1.6:
             t<8.3?5.04+(t-3.35)*5.7/4.95:10.74+(t-8.3)*1.35;
     }
-    function tickLake(dt,speed){
+    function tickLake(dt,speed,transit=false){
         if(tutorialSession||route.current!==2)return;
         // Keep the throwing animation on its original clock; larger empty slabs drift slower.
         if(lakeScene&&!lakeScene.kind)dt*=lakeScene.role==='empty'?(lakeScene.near?.63:.81):.88;
@@ -845,6 +845,7 @@ const visitorArt=(()=>{
             lakeIndex++;
             lakeScene=null;
         }
+        if(transit&&!lakeScene)return;
         const scene=lakeScene??=nextLakeScene();
         if(scene.role==='seal'&&dt>0&&dt<30){
             const now=sealPhase(lakeTime),prev=sealPhase(lakeTime-dt/60);
@@ -857,6 +858,10 @@ const visitorArt=(()=>{
         // Если сова успела вылечиться, тюлень оставляет рыбку себе.
         if(scene.role==='seal' && scene.kind && scene.released===undefined && !needsHealing())scene.kind=null;
         if(!scene.kind)scene.beat=AudioFX.flightBeat()??lakeTime*1.82;
+        if(transit){
+            if(scene.kind&&lakeTime>=releaseTime)scene.released??=false;
+            return;
+        }
         if(scene.kind&&scene.point&&lakeTime>=3.9&&lakeTime<releaseTime){
             const {x,y,k}=floe(scene,lakeTime);
             // Во время объяснения льдина не должна закрывать лапу и снежок.

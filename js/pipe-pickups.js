@@ -122,6 +122,30 @@ const pipePickups = (() => {
         if (p.pickup!==it) return;
         washDown(it,p,ox,oy);
     }
+    function knock(it,dx,dy,radius,dir) {
+        it.fireHit=true;
+        const side=Math.max(-1,Math.min(1,dx/radius));
+        if (feather(it)) {
+            it.drift=dir*5;
+            it.sway=side*2;
+        } else {
+            const sign=Math.max(-1,Math.min(1,dx/4));
+            // Майка остаётся в своём окне подбора. Возврат в десятом проёме
+            // по-прежнему определён самим проходом, а не случайным ударом.
+            it.kick=it.findTopic?{vx:0,vy:dir*2.35,home:it.baseY}:
+                {vx:side*3+sign*.8,vy:dir*(3.8-Math.abs(side))};
+        }
+        press(it,'fire',-dx,dy?-dy:-dir);
+    }
+    // Проверяем весь путь корпуса за кадр, включая рывки при низком FPS.
+    function ram(it,x,y,dx,dy){
+        if(!loose(it)||it.fireHit||it.isCollecting||it.recovered||it.x>width-it.radius)return false;
+        const u=Math.max(0,Math.min(1,((it.x-x)*dx+(it.y-y)*dy)/(dx*dx+dy*dy||1)));
+        const rx=it.x-x-u*dx,ry=it.y-y-u*dy,r=it.radius+15;
+        if(rx*rx+ry*ry>r*r)return false;
+        knock(it,rx,ry,r,Math.sign(ry)||Math.sign(dy)||1);
+        return true;
+    }
     function fire(c,advance=0) {
         if (c.struck || !cityPipesActive()) return;
         for (const it of items) {
@@ -130,19 +154,7 @@ const pipePickups = (() => {
             const dx=it.x-advance-c.x, dy=it.y-c.y, radius=it.radius+6;
             if (dx*dx+dy*dy>radius*radius) continue;
             c.struck=true;
-            it.fireHit=true;
-            const side=Math.max(-1,Math.min(1,dx/radius));
-            if (feather(it)) {
-                it.drift=c.d*5;
-                it.sway=side*2;
-            } else {
-                const sign=Math.max(-1,Math.min(1,dx/4));
-                // Майка остаётся в своём окне подбора. Возврат в десятом проёме
-                // по-прежнему определён самим проходом, а не случайным ударом.
-                it.kick=it.findTopic?{vx:0,vy:c.d*2.35,home:it.baseY}:
-                    {vx:side*3+sign*.8,vy:c.d*(3.8-Math.abs(side))};
-            }
-            press(it,'fire',-dx,dy?-dy:-c.d);
+            knock(it,dx,dy,radius,c.d);
             break;
         }
     }
@@ -237,5 +249,5 @@ const pipePickups = (() => {
     }
     return {buboSnapshot(){return {charge,wash}},
     buboRestore(data){({charge,wash}=data);},
-    followsDrop,spawnTarget,detach,reserved,shake,jet,fire,fitsMouth,step,rebound,ageContact,prime,quiet,advance,spawnQuiet,reset};
+    followsDrop,spawnTarget,detach,reserved,shake,jet,fire,ram,fitsMouth,step,rebound,ageContact,prime,quiet,advance,spawnQuiet,reset};
 })();

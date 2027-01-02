@@ -115,7 +115,7 @@ const SkyPanel=(()=>{
         answers(k);
         const total=!!k.finishFlag||k.opened>=k.limit;
         const ready=credits>k.opened;
-        const text=k.finishFlag?'Финиш':total?String(n):ready?'Готово':'Ещё '+(wanted-n);
+        const text=k.finishFlag?'Финиш':total?String(n):ready?'Готово':n+'/'+wanted;
         const fill=total?Number(!!k.limit):ready?1:n/wanted;
         const tint=k.color||flightColor(qzTheme(selectedTopic()));
         if(text!==label||tint!==color||target!==fill||previous!==k.opened){

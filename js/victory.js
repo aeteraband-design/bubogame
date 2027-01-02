@@ -27,7 +27,8 @@ function renderWinQuiz(node,f) {
     else if(stars===2){
         const missing=[];
         if(total<FlightScore.thresholds[2])missing.push(pfFmt(FlightScore.thresholds[2])+' очков');
-        if(!mark.normal)missing.push(s.asked?FlightQuestions.needed(s.asked)+' из '+s.asked+' в пути':'ответы в пути');
+        const available=FlightQuestions.roadSize(s);
+        if(!mark.normal)missing.push(available?FlightQuestions.needed(available)+' из '+available+' в пути':'ответы в пути');
         if(!mark.blitz)missing.push(s.blitz?.size?s.blitz.target+' из '+s.blitz.size+' в Блице':'ответы в Блице');
         hint='Цель на три звезды — '+new Intl.ListFormat('ru').format(missing);
     }
@@ -245,7 +246,7 @@ function showCityResult() {
 
 function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic,f,view='score') {
     const {thresholds,max,baseMax,bonusMax}=FlightScore;
-    const fmt=pfFmt, mark=FlightQuestions.marks(f);
+    const fmt=pfFmt, mark=FlightQuestions.marks(f), roadSize=FlightQuestions.roadSize(f.quiz);
     const percent=total*100/max;
     // Шкала звёзд заканчивается на последнем пороге. Процент выше считается от максимума очков.
     const lastThreshold=thresholds[thresholds.length-1];
@@ -294,7 +295,7 @@ function buildFlightDetails({base,earned,extra,bonus,total,stars,noLoss},c,topic
             ${stars===1?'<div class="hint third-goal">Для третьей звезды</div>':''}
             <div class="star-conditions">
                 ${condition(total>=thresholds[2],stars===2 && total<thresholds[2] ? 'Ещё '+fmt(thresholds[2]-total)+' '+pointsLabel(thresholds[2]-total) : fmt(thresholds[2])+' очков')}
-                ${condition(mark.normal,f.quiz.asked?FlightQuestions.needed(f.quiz.asked)+' из '+f.quiz.asked+' в пути':mark.normal?'Нет вопросов в пути':'Нужны ответы в пути')}
+                ${condition(mark.normal,roadSize?FlightQuestions.needed(roadSize)+' из '+roadSize+' в пути':mark.normal?'Нет вопросов в пути':'Нужны ответы в пути')}
                 ${condition(mark.blitz,f.quiz.blitz?.size?f.quiz.blitz.target+' из '+f.quiz.blitz.size+' в Блице':mark.blitz?'Нет вопросов в Блице':'Нужен Блиц')}
             </div>
         </div>

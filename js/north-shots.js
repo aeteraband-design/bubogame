@@ -77,13 +77,13 @@ const NorthShots = (() => {
         return false;
     }
 
-    function tick(dt,speed=0){
+    function tick(dt,speed=0,transit=false){
         if(route.current!==2){reset();return;}
-        if(!dt || flightHeld || routeEffects.locked() || deathFreeze>0)return;
+        if(!dt || flightHeld || (!transit && routeEffects.locked()) || deathFreeze>0)return;
         if(splash && (splash.age+=dt)>24)splash=null;
         const b=shot;
         if(!b)return;
-        if(shazamBusy()){
+        if(!transit&&shazamBusy()){
             shot=null;
             if(!b.resolved)b.onResult?.(false);
             return;
@@ -92,19 +92,19 @@ const NorthShots = (() => {
         const u=b.age/(b.frames??frames);
         b.x=b.x0+b.dx*u;
         b.y=b.y0+b.dy*u+b.gravity*u*(u-1);
-        if(b.kind==='bottle'&&bottleOnIce(b,dt,speed)){
+        if(!transit&&b.kind==='bottle'&&bottleOnIce(b,dt,speed)){
             shot=null;
             if(!b.resolved)b.onResult?.(false);
             return;
         }
         // До выхода на передний план касание совы на экране не считается попаданием.
         if(b.target){
-            if(!b.resolved&&u>=.88&&u<=1.17&&NorthFrost.impact(b,speed,dt)){
+            if(!transit&&!b.resolved&&u>=.88&&u<=1.17&&NorthFrost.impact(b,speed,dt)){
                 shot=null;
                 b.onResult?.(true,b.target);
                 return;
             }
-        }else if(!b.resolved && u>=.88 && u<=1.17){
+        }else if(!transit && !b.resolved && u>=.88 && u<=1.17){
             const dx=b.x-owl.x, dy=b.y-owl.y;
             const shield=b.attack && shieldTime>0;
             const radius=shield?Math.max(owl.radius,owlShieldRadius()*owlBodyScale()):owl.radius;

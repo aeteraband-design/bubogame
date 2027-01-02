@@ -154,7 +154,7 @@ const encounters = (() => {
     }
     const lootTypes=new Set(['shield','slowmo','speedup','infinite','heart','coin','apple','pizza','burger','hotdog','question']);
     function canSteal(it){
-        return !it.collected && (lootTypes.has(it.type) || it.type==='stamina' && stamina>35);
+        return !it.collected && !it.fireHit && !it.fadeAway && !it.recovered && !it.isCollecting && !it.missed && (lootTypes.has(it.type) || it.type==='stamina' && stamina>35);
     }
     function plan(p){
         const item=p.pickup;
@@ -251,14 +251,13 @@ const encounters = (() => {
         }
     }
     function hit(d){
-        if(!d.hit && stamina>=15 && !routeFauna.protectedNow()){
+        if(!d.hit && (d.ram || stamina>=15) && !routeFauna.protectedNow()){
             d.hit=true;
-            if(d.ram){routeFauna.energy(-5,'fa-robot',true,'Таран дрона');return}
             AudioFX.playHit();Haptics.hit();
-            if(lives<=.5){handleRunFailure('В сову попал лазер дрона');return}
+            if(lives<=.5){handleRunFailure(d.ram?'Таран дрона':'В сову попал лазер дрона');return}
             cityMarkDamage();lives-=.5;invulnerableTime=70;
             updateLivesHUD();triggerTopHUDPop('heart');StorageManager.save();
-            spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,'#ff667a','fa-heart-crack',null,'Лазер дрона');
+            spawnFlyingArrivalFX(owl.x,owl.y,'heart',HALF_HEART_LOSS,'#ff667a','fa-heart-crack',null,d.ram?'Таран дрона':'Лазер дрона');
         }
     }
     function updateDrone(dt,speed,sq){
@@ -302,15 +301,17 @@ const encounters = (() => {
                 it.x<=owl.x+owl.radius+it.radius || it.x+it.radius>width){
                 d.target=null;d.phase='follow';d.left=45;return;
             }
-            const u=ease(1-d.left/d.liftFrames);
+            const u=ease(1-d.left/d.liftFrames),x=d.x,y=d.y;
             d.x=d.fromX+(it.x-d.fromX)*u;
             d.y=d.fromY+(it.y-d.fromY)*u-28*Math.sin(Math.PI*u);
-            if(d.left<=0){
+            if(d.ram){
+                if(!pipePickups.ram(it,x,y,d.x-x,d.y-y)&&d.left>0)return;
+            }else if(d.left<=0){
                 items.splice(items.indexOf(it),1);
                 sound('steal');
                 spawnFlyingArrivalFX(d.x,d.y,'other','Дрон украл значок','#ffbd86','fa-robot');
-                d.intercept=false;d.target=null;d.phase='follow';d.left=75;d.above*=-1;
-            }
+            }else return;
+            d.intercept=false;d.target=null;d.phase='follow';d.left=75;d.above*=-1;
             return;
         }
         if(d.phase==='aim' && d.ram)d.x=Math.min(width-34,d.readyX+25*ease(1-d.left/34));
@@ -338,6 +339,7 @@ const encounters = (() => {
             d.y=d.fromY+(d.aim-d.fromY)*(d.x-d.fromX)/(owl.x-d.fromX);
             // Контакт с корпусом на всей траектории кадра, без конуса следа.
             const dx=d.x-x,dy=d.y-y;
+            for(const it of items)if(canSteal(it))pipePickups.ram(it,x,y,dx,dy);
             const v=clamp(((owl.x-x)*dx+(owl.y-y)*dy)/(dx*dx+dy*dy||1));
             if(Math.hypot(x+dx*v-owl.x,y+dy*v-owl.y)<=owl.radius+15)hit(d);
         }
@@ -349,7 +351,19 @@ const encounters = (() => {
     }
     const toucanFeathers=[['#0e1227','#1c2744','#fff7dd','#F19524'],['#201730','#57416e','#ffe3ce','#ED4740']];
     function perch(b,p,sq){return (b.upper?p.top+sq-b.depth:height-p.bottom-sq+b.depth)}
-    function tick(speed,sq,dt){
+    // На подходе к потоку двигаем уже видимых персонажей без новых встреч и попаданий.
+    // После отрыва остаётся только городской фон.
+    function advanceBackdrop(dt,speed){
+        if(route.current===0){citySky(dt,true);return}
+        if(speed==null||tutorialSession||!gameActive||dt<=0)return;
+        if(route.current===2){
+            NorthShots.tick(dt,speed,true);
+            visitorArt.tickLake(dt,speed,true);
+        }
+        if(route.current>=3)routeFauna.tick(speed,0,dt,true);
+        if(route.current===4||route.current===5)tick(speed,0,dt,true);
+    }
+    function tick(speed,sq,dt,transit=false){
         if(!gameActive||tutorialSession||dt<=0)return;
         if(route.current===0){citySky(dt);return}
         if(route.current!==1 && route.current!==4 && route.current!==5)return;
@@ -360,7 +374,7 @@ const encounters = (() => {
             const lift=ease(b.age/24);
             b.x+=(-speed+(b.side*2.7+speed*.5)*lift)*dt;
             b.y-=dt*(.4+1.55*lift+.25*Math.sin(b.age*.1));
-            if(route.current===4 && routeGates.birdContact(b.x,b.y-14*b.scale,true,toucanFeathers[b.crest?1:0])){
+            if(!transit && route.current===4 && routeGates.birdContact(b.x,b.y-14*b.scale,true,toucanFeathers[b.crest?1:0])){
                 flyers.splice(i,1);
                 if(!gameActive)return;
                 continue;
@@ -379,6 +393,10 @@ const encounters = (() => {
             const x=p.x+p.width/2,dx=x-owl.x;
             const v=p.visitor;
             if(p.bug)p.bug.age+=dt/60;
+            if(transit){
+                if(p.toucans)for(const b of p.toucans)if(b.sing>0)b.sing-=dt;
+                continue;
+            }
             if(v && route.current===5 && v.behavior==='fly' && !v.gone && dx<87){
                 const edge=v.upper?p.top+sq:height-p.bottom-sq;
                 v.gone=true;
@@ -425,7 +443,7 @@ const encounters = (() => {
         return fake;
     }
     function drawPickup(it){
-        if(drone?.target===it){
+        if(drone?.target===it&&!drone.ram){
             const u=ease(1-drone.left/9);
             drawToken({...it,x:it.x+(drone.x-it.x)*u,y:it.y+(drone.y-it.y)*u,scale:1-.93*u});
             return;
@@ -508,7 +526,7 @@ const encounters = (() => {
             }
         }
     }
-    return {advanceBackdrop(dt){if(route.current===0)citySky(dt,true)},streetDuration,streetPosition,get streetKind(){return streetKind},get streetTime(){return streetTime},seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {streetTime,streetKind,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
+    return {advanceBackdrop,streetDuration,streetPosition,get streetKind(){return streetKind},get streetTime(){return streetTime},seed(n){random.state=n;sceneryRandom.state=n^8463;lastKind=null;deck=[]},buboSnapshot(){return {streetTime,streetKind,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory,lastKind,deck,nextDecor,skyTime,pass,liner,flyers,beetles,seed:random.state,decor:sceneryRandom.state}},
     buboRestore(data){streetVoice=null;({streetTime=-20,streetKind=0,drone,nextDock,firstDock,nextActivation,nextBird,nextSpell,dust,lastMask,maskHistory={},lastKind,deck,nextDecor,skyTime,pass,liner}=data);flyers.splice(0,flyers.length,...data.flyers);beetles.splice(0,beetles.length,...data.beetles);random.state=data.seed;sceneryRandom.state=data.decor;},
     departDrone,drawDeparture(){if(drone?.phase==='leave')visitorArt.patrol(drone)},
     get drone(){return drone && drone.phase!=='leave'?drone:null},reset,prepare,sky,tick,launch,reveal,drawGate,drawPickup,draw};
